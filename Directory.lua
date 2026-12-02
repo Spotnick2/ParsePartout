@@ -176,8 +176,10 @@ end
 -- The character a link's words name, or nil and why ("missing", "ambiguous",
 -- "self"). The name leads: its first word, maybe with the next. In order,
 -- the first that finds anyone decides:
---   1. a first name and the start of its surname ("Lucinda S", "Mila Sauge",
---      the whole name);
+--   0. a whole name, the holder's own included: "Main: Mila Sauge" names
+--      Mila Sauge even beside a Mila Saugeline, and written by Mila Sauge
+--      herself it is a self-link (Codex, #21);
+--   1. a first name and the start of its surname ("Lucinda S");
 --   2. a first name or a surname, whole ("Karuzo", "Macphisto");
 --   3. after "Main:" or "Alt de" only, the start of one, 4 letters or more
 --      ("Alt de Orval", a note cut short); a note that is only a word
@@ -198,13 +200,19 @@ local function matchName(words, holder, index, prefixOk)
     end
     local hits = {}
     if w2 then
+        local whole, self = {}, false
+        for _, c in ipairs(index.first[w1] or {}) do
+            if c.sur == w2 then
+                if c == holder then self = true else whole[#whole + 1] = c end
+            end
+        end
+        if self then return nil, "self" end
+        if #whole == 1 then return whole[1], nil, #words == 2 end
+        if #whole > 1 then return nil, "ambiguous" end
         for _, c in ipairs(index.first[w1] or {}) do
             if c.sur:sub(1, #w2) == w2 then hits[c] = true end
         end
-        if next(hits) then
-            local m, why = decide(hits)
-            return m, why, m and #words == 2 and m.sur == w2
-        end
+        if next(hits) then return decide(hits) end
     end
     for _, c in ipairs(index.first[w1] or {}) do hits[c] = true end
     for _, c in ipairs(index.sur[w1] or {}) do hits[c] = true end
@@ -232,10 +240,14 @@ local function leads(a, b)
 end
 
 -- "leader", "raider", "friend", or nil for a rank this guild hasn't mapped.
+-- Case and spaces don't count, accents do: a rank decides who may run the
+-- officer check, so "Côre Lead" is an unrecognized rank, never "Core Lead"
+-- (Codex, #21). Accents are folded only where nothing is authorized (search,
+-- alt notes).
 function Directory.RoleOf(rankName, rankIndex)
     if rankIndex == 0 then return "leader" end
     if type(rankName) ~= "string" then return nil end
-    return Directory.RANKS[key(rankName)]
+    return Directory.RANKS[lower(collapse(rankName))]
 end
 
 --------------------------------------------------------------------------------

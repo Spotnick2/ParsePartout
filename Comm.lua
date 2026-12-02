@@ -74,9 +74,13 @@ function Comm.Send(text, channel, target, done)
         if done then done(ok, code) end
     end
     if not registered and not Comm.Register() then return finish(false, "prefix") end
+    -- Only from inside Parse Partout, read live: the roster the protocol
+    -- checks is a read behind a guild change for up to a second (Codex, #21).
+    -- Both send paths; a queued message is checked again when it leaves.
+    local guild = API.GuildKey()
+    if guild == nil or guild ~= PP.Directory.GUILD_NAME then return finish(false, "guild") end
     local ctl = rawget(_G, "ChatThrottleLib")
     if type(ctl) == "table" and type(ctl.SendAddonMessage) == "function" then
-        local guild = API.GuildKey()
         local ok = pcall(ctl.SendAddonMessage, ctl, Comm.PRIORITY, Wire.PREFIX, text, channel, target, Comm.QUEUE,
             function(_, didSend, result) finish(didSend == true, result) end)
         if not ok then return finish(false, "error") end

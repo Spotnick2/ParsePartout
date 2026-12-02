@@ -28,9 +28,10 @@ plan, which Codex reviewed to consensus (2026-12-02).
   answered or recorded. Leaving the guild closes the directory. Once the name is known to be
   Parse Partout, a fresh roster is requested.
 - **Ranks**, by the roster's rank name (trimmed, spaces collapsed, case-insensitive, accents
-  kept): `Guild Master`, `Conclave`, `Officier`, `Core Lead` lead; `Raider` raids; `Member` is a
-  friend of the guild. Rank index 0 always leads, whatever its name. Any other rank goes to
-  **Rangs non reconnus**, never mapped silently.
+  kept, `Directory.Lower`): `Guild Master`, `Conclave`, `Officier`, `Core Lead` lead; `Raider`
+  raids; `Member` is a friend of the guild. Rank index 0 always leads, whatever its name. Any
+  other rank goes to **Rangs non reconnus**, never mapped silently: a leader rank authorizes the
+  version check, so `Côre Lead` is not `Core Lead` (only search and alt notes fold accents).
 - **Teams**: a note names a team when exactly one distinct team word (`gris`, `vert`, `bleu`,
   `mauve`, `noir`) is among its words. Punctuation, UTF-8 dashes and quotes split words; case and
   accents are dropped (`Directory.Fold`). `Vertigo`, `Noirâtre` and `Parse Vert/Bleu` name none.
@@ -44,8 +45,10 @@ plan, which Codex reviewed to consensus (2026-12-02).
     an Initiate makes the Initiate the alt); otherwise it stays a plain note, never flagged
     (`Dorvin`, a name from another game).
   - X is the note's first word after the keyword, without articles, link words and team words,
-    and maybe the next: in order, a first name plus the start of its surname (`Lucinda S`, the
-    whole name); a whole first name or surname (`Karuzo`, `Ventebrune`); after an explicit
+    and maybe the next: in order, a whole name, the character's own included (beside a Mila
+    Saugeline, `Main: Mila Sauge` is Mila Sauge, and a self-link when she wrote it: Codex, #21);
+    a first name plus the start of its surname (`Lucinda S`); a whole first name or surname
+    (`Karuzo`, `Ventebrune`); after an explicit
     keyword only, the start of either, 4 letters or more (`Alt de Orval`). The name must lead:
     `Ami de Karuzo` links nothing.
   - A link to an alt goes on to that alt's main; two characters naming each other: the higher

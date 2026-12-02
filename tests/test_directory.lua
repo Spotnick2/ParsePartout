@@ -101,6 +101,8 @@ eq(blank.sections.unlinked[2].unlinked, "missing", "  nor does one with only spa
 -- Ranks: rank 0 leads under any name; an unmapped rank is shown, not guessed.
 eq(D.RoleOf("Le Chef", 0), "leader", "a renamed rank 0 still leads")
 eq(D.RoleOf("  core   LEAD ", 3), "leader", "rank names: trimmed, spaces collapsed, any case")
+eq(D.RoleOf("C\195\180re Lead", 3), nil, "  but accents count: 'C\195\180re Lead' is no leader rank (Codex, #21)")
+eq(D.RoleOf("\195\137LITE", 3), nil, "  an accented capital is lowered, never folded")
 eq(names(model.sections.unknown), "Init Iate", "an unmapped rank -> Rangs non reconnus")
 
 -- Text helpers.
@@ -197,6 +199,17 @@ local why = {}
 for _, p in ipairs(loud.sections.unlinked) do why[p.main.name] = p.unlinked end
 eq(why["Alt Kim"], "ambiguous", "'Alt de Kim', two Kims: to relink")
 eq(why["Loose Kim"], nil, "'Kim', two Kims: only a note")
+-- A whole name first, the holder's own included (Codex, #21): a surname
+-- that starts another's never steals the link.
+local whole = D.Build({ row("Mila Sauge", 5, "Main: Mila Sauge"), row("Mila Saugeline", 5) })
+local wholeWhy = {}
+for _, p in ipairs(whole.sections.unlinked or {}) do wholeWhy[p.main.name] = p.unlinked end
+eq(wholeWhy["Mila Sauge"], "self", "'Main: Mila Sauge' by Mila Sauge, beside Mila Saugeline: a self-link")
+local named = D.Build({ row("Mila Sauge", 4, "Parse Vert"), row("Mila Saugeline", 5), row("Nox Exact", 5, "Main: Mila Sauge") })
+local nox = named.personOf[named.sections.vert[1].main.guid]
+eq(nox.main.name .. ">" .. (nox.alts[1] and nox.alts[1].name or ""), "Mila Sauge>Nox Exact",
+    "'Main: Mila Sauge' by another, beside Mila Saugeline: Mila Sauge, not ambiguous")
+check(not nox.alts[1].linkGuess, "  a whole name: no guess")
 
 --------------------------------------------------------------------------------
 -- The list

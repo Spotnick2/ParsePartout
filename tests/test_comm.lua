@@ -224,6 +224,23 @@ WoW.advance(10)
 eq(#sentOf("VR"), 0, "another guild: a leader's query isn't answered")
 check(not check0.Ask(), "  no check leaves")
 eq(#WoW.addonSent, 0, "  nothing sent at all")
+-- Back in Parse Partout, a leader's query answered after its delay: leaving
+-- the guild in that delay, before the roster is read again, sends nothing.
+-- The live guild is checked on every send (Codex, #21).
+WoW.guild.name = "Parse Partout"
+PP.Roster.Update()
+WoW.advance(31)
+WoW.addonSent = {}
+receive(Wire.Encode("VQ", "9abd"), "GUILD", "Leia Lead")
+WoW.guild.name = "Autre Guilde"                    -- the roster not read again yet
+check(PP.Roster.Home(), "  the roster still says Parse Partout")
+WoW.advance(10)
+eq(#WoW.addonSent, 0, "left during the reply's delay: nothing sent")
+local refused
+Comm.Send(Wire.Encode("VR", "x", "1"), "WHISPER", "Leia Lead", function(ok, code) refused = { ok, code } end)
+eq(refused and tostring(refused[1]) .. "/" .. tostring(refused[2]), "false/guild", "  a send refused, and why")
+WoW.guild.name = "Parse Partout"
+PP.Roster.Update()
 WoW.addonMeta["X-Dev"] = nil
 
 done("test_comm")
