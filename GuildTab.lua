@@ -10,20 +10,21 @@
 -- Never SetDisplayMode, never open or toggle the window, never write a field
 -- of CommunitiesFrame, never touch the roster's columns or rows.
 --
--- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.openOnDirectory,
--- #24, off by default: the player's decision): each opening of the window owes the directory, shown
--- a frame after the guild's tabs are first there (as a click on our tab
--- does): at once, or when the guild's club arrives later (the session's first
--- open: no club yet, Blizzard shows Chat, then CLUB_ADDED selects the guild).
--- A click on any side tab, ours or Blizzard's, settles it; a closed window
--- never opens. And our tab comes second, right under the Chat tab, which
--- always stays first (the owner, 2026-12-02): the one place we move a piece
--- of Blizzard's, the Roster tab, one slot down under ours (every other tab,
--- Blizzard's and GuildSpy's, hangs under it). Its anchor is read just before
--- we move it and put back as soon as the option is off or our tab hides.
+-- Our tab is always second, right under the Chat tab, which stays first (the
+-- owner, 2026-12-02, #29): the one place we move a piece of Blizzard's, the
+-- Roster tab, one slot down under ours (every other tab, Blizzard's and
+-- GuildSpy's, hangs under it). Its anchor is read just before we move it and
+-- put back as soon as our tab hides (a community, another guild).
 --
--- With GuildSpy: ours goes under GuildSpy's tabs, re-placed when GuildSpy
--- places its own; showing ours hides GuildSpy's panel, and showing GuildSpy's
+-- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.openOnDirectory,
+-- #24, off by default: the player's decision) makes the directory the default
+-- view: each opening of the window owes it, shown a frame after the guild's
+-- tabs are first there (as a click on our tab does): at once, or when the
+-- guild's club arrives later (the session's first open: no club yet, Blizzard
+-- shows Chat, then CLUB_ADDED selects the guild). A click on any side tab,
+-- ours or Blizzard's, settles it; a closed window never opens.
+--
+-- With GuildSpy: showing ours hides GuildSpy's panel, and showing GuildSpy's
 -- hides ours. Either load order works (the hooks go on at PLAYER_LOGIN).
 
 ParsePartout = ParsePartout or {}
@@ -44,7 +45,7 @@ GuildTab.BLIZZARD_TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInf
 
 local tab, host
 local rosterAnchor, rosterMoved   -- the Roster tab's anchor before ours moved it; whether it's moved
-local pendingOpen             -- this opening still owes the directory (opened with the option on)
+local pendingOpen                 -- this opening still owes the directory (opened with the option on)
 
 local function guildSpyUI()
     local gs = rawget(_G, "GuildSpy")
@@ -107,19 +108,6 @@ local function restoreRoster(cf)
     anchorTo(cf.RosterTab, rosterAnchor)
 end
 
--- The lowest tab shown among Blizzard's last guild tabs and GuildSpy's.
-local function lowestTab(cf)
-    local below = cf.GuildInfoTab
-    local play = cf.GuildPreferredPlaySettingsTab
-    if play and play:IsShown() then below = play end
-    local gsui = guildSpyUI()
-    for _, key in ipairs({ "tab", "ptab" }) do
-        local t = gsui and rawget(gsui, key)
-        if type(t) == "table" and t.IsShown and t:IsShown() then below = t end
-    end
-    return below
-end
-
 -- After Blizzard (or GuildSpy) lays its tabs out.
 function GuildTab.Place()
     local cf = rawget(_G, "CommunitiesFrame")
@@ -135,18 +123,18 @@ function GuildTab.Place()
         restoreRoster(cf)
         return
     end
+    -- Second: ours where the Roster tab was (under Chat), the Roster tab a
+    -- slot down. Its anchor as it is now (Blizzard's, or a skin's), read
+    -- before each move. No Roster tab to take the place of: right under Chat.
     local roster = cf.RosterTab
-    -- Its anchor as it is now (Blizzard's, or a skin's), read before each move.
-    if openOnDirectory() and roster and not rosterMoved then keepRosterAnchor(roster) end
-    if openOnDirectory() and roster and #rosterAnchor > 0 then
-        -- Second: ours where the Roster tab was (under Chat), Roster a slot down.
+    if roster and not rosterMoved then keepRosterAnchor(roster) end
+    if roster and #rosterAnchor > 0 then
         anchorTo(tab, rosterAnchor)
         anchorTo(roster, { pack("TOPLEFT", tab, "BOTTOMLEFT", 0, -20) })
         rosterMoved = true
     else
-        restoreRoster(cf)
         tab:ClearAllPoints()
-        tab:SetPoint("TOPLEFT", lowestTab(cf), "BOTTOMLEFT", 0, -20)
+        tab:SetPoint("TOPLEFT", cf.ChatTab or info, "BOTTOMLEFT", 0, -20)
     end
     tab:Show()
     if pendingOpen then C_Timer.After(0, openPending) end
@@ -160,7 +148,7 @@ function GuildTab.Place()
     end
 end
 
--- Placed now, and again a frame later (after GuildSpy's own hook has run).
+-- Placed now, and again a frame later (after any other hook has run).
 local function placeSoon()
     GuildTab.Place()
     C_Timer.After(0, GuildTab.Place)
@@ -215,13 +203,12 @@ function GuildTab.Attach()
     placeSoon()
 end
 
--- GuildSpy's tabs: its own placing moves ours, its panel showing hides ours.
+-- GuildSpy's tabs: its panel showing hides ours.
 local hookedGuildSpy = false
 function GuildTab.HookGuildSpy()
     local gsui = guildSpyUI()
     if hookedGuildSpy or not gsui then return end
     hookedGuildSpy = true
-    if type(gsui.PlaceTab) == "function" then hooksecurefunc(gsui, "PlaceTab", placeSoon) end
     for _, name in ipairs({ "ShowInGuild", "ShowProfessions" }) do
         if type(gsui[name]) == "function" then hooksecurefunc(gsui, name, GuildTab.Hide) end
     end
