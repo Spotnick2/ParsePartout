@@ -219,7 +219,7 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
   accounts and players (#27). Opening the directory writes nothing in chat: neither "Guild:
   Parse Partout" nor "Guild created …", in any chat tab that shows system messages. A
   `/guildinfo` typed by hand still shows its two lines, also right after opening the directory
-  (typed before our reply came, ours shows too). After a join or a leave, the footer shows
+  (typed before our reply came, ours shows too), and right before opening it (both show). After a join or a leave, the footer shows
   "Alts reliés" alone until the next reply.
   The French client too (its own `GUILD_INFO_TEMPLATE`, `CHAT_GUILD_SEND`).
 - [ ] The minimap button (#22): the emblem on the ring; left-click opens and closes the window,

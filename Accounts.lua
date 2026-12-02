@@ -12,7 +12,8 @@
 -- filter: its two lines, once each, within WINDOW seconds of the ask
 -- (AltStable hides its echoes so; Guild Roster Manager does this very ask so
 -- on Forever). A /guildinfo the player types is read too, and stays in chat,
--- also while our reply is still to come. Only in Parse Partout; nothing is
+-- also while our reply is still to come, and when ours follows it within
+-- WINDOW seconds (then ours shows too). Only in Parse Partout; nothing is
 -- saved.
 
 ParsePartout = ParsePartout or {}
@@ -27,6 +28,7 @@ Accounts.WINDOW = 3    -- s after our ask during which its reply's lines are hid
 local current          -- { players, accounts, old }: the last reply, in this guild
 local lastAsk, askedAt, retrying
 local asking           -- our own GuildInfo() is running (the hook below)
+local typedAt          -- when another GuildInfo() last ran: the player's /guildinfo
 local members          -- the last complete read's members ([guid] = name)
 local hiding           -- our ask's reply lines not hidden yet: { name = true, stats = true }
 local hiddenAt = {}    -- [line] = the frame time it was hidden at (see the filter)
@@ -104,7 +106,10 @@ function Accounts.Ask(retry)
     end
     local ask = rawget(_G, "GuildInfo")
     if type(ask) ~= "function" then return false end
-    lastAsk, askedAt, hiding, hiddenAt = now, now, { name = true, stats = true }, {}
+    lastAsk, askedAt, hiddenAt = now, now, {}
+    -- The player asked just before: their reply may still be to come, and
+    -- ours may never come, so nothing is hidden (Codex, #28).
+    hiding = not (typedAt and now - typedAt <= Accounts.WINDOW) and { name = true, stats = true } or nil
     asking = true
     local ok, err = pcall(ask)
     asking = false
@@ -135,15 +140,17 @@ Accounts._test = {
     filter = filter,
     reset = function()
         current, lastAsk, askedAt, retrying, hiding, hiddenAt, asking, members = nil, nil, nil, nil, nil, {}, nil, nil
+        typedAt = nil
     end,
 }
 
 -- The player's own /guildinfo (the slash command calls the global), or
--- another addon's ask, while our reply is still to come: nothing more is
--- hidden, so theirs shows, and ours with it (Codex, #28).
+-- another addon's ask: while our reply is still to come, nothing more is
+-- hidden, so theirs shows, and ours with it; and an ask of ours within
+-- WINDOW seconds hides nothing (Accounts.Ask) (Codex, #28).
 if type(rawget(_G, "GuildInfo")) == "function" then
     hooksecurefunc("GuildInfo", function()
-        if not asking then hiding = nil end
+        if not asking then hiding, typedAt = nil, GetTime() end
     end)
 end
 

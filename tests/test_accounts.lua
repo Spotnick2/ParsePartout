@@ -211,9 +211,9 @@ eq(asks, 9, "(an ask the server doesn't answer)")
 eq(#chat, 2 * FRAMES, "  ours never answered, the player's within our window: it shows")
 chat = {}
 PP.Window.Hide()
--- Typed just before the directory shows: the first reply is taken for ours
--- and hidden, the second shows. The two are the same. (Frames apart: a
--- command typed, then a window opened.)
+-- Typed just before the directory shows (Codex, #28): the player's reply
+-- may still be to come, and ours may never come, so nothing is hidden.
+-- (Frames apart: a command typed, then a window opened.)
 WoW.advance(A.GAP)
 typed()
 WoW.advance(0.1)
@@ -221,7 +221,29 @@ show()
 WoW.advance(0.25)   -- the player's reply (the kit runs a timer at the advance's end)
 WoW.advance(0.1)    -- then ours
 eq(asks, 10, "(typed, then our ask)")
-eq(#chat, 2 * FRAMES, "  typed just before the directory shows: one of the two same replies shows")
+eq(#chat, 2 * 2 * FRAMES, "  typed just before the directory shows: nothing hidden, both replies show")
+chat = {}
+PP.Window.Hide()
+WoW.advance(A.GAP)
+typed()
+WoW.advance(0.1)
+server.silent = true
+show()
+server.silent = nil
+WoW.advance(0.25)
+WoW.advance(0.1)
+eq(asks, 11, "(typed, then our ask, which the server doesn't answer)")
+eq(#chat, 2 * FRAMES, "  the player's reply, their only one, shows")
+chat = {}
+PP.Window.Hide()
+-- Typed longer than WINDOW before: its reply is in, ours is hidden again.
+WoW.advance(A.GAP)
+typed()
+WoW.advance(A.WINDOW + 0.5)
+show()
+WoW.advance(0.3)
+eq(asks, 12, "(typed, then our ask past the window)")
+eq(#chat, 2 * FRAMES, "  typed past the window: the player's reply shows, ours is hidden")
 chat = {}
 
 -- One leaves as another joins between two reads, the count the same (Codex,
@@ -231,7 +253,7 @@ table.insert(WoW.guild.members, member("Jade Morin", 5))
 server.accounts = 2
 WoW.advance(A.GAP)
 PP.Roster.Update()
-eq(asks, 11, "one leaves as another joins, the same count: asked again")
+eq(asks, 13, "one leaves as another joins, the same count: asked again")
 eq(footer(), "Personnages : 7 · Alts reliés : 1", "  meanwhile the footer: the linked alts alone")
 WoW.advance(0.3)
 eq(footer(), "Personnages : 7 · Mains : 2 · Alts : 5 (1 relié)", "  then the new numbers")
