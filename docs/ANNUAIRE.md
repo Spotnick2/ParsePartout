@@ -88,8 +88,8 @@ plan, which Codex reviewed to consensus (2026-12-02).
 ## In-game checklist
 
 Deploy with `pwsh Tools\deploy.ps1` (add `-Probe` for the probe, `-Version 0.2.0` for a test
-version). **Restart the client once** for the new texture (`Media\Portrait.tga`), then
-`/console scriptErrors 1`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
+version), then `/console scriptErrors 1` and `/reload`, which loads the new texture
+(`Media\Portrait.tga`) too. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
 
 **One client**
 - [ ] The **Annuaire** tab shows under Blizzard's guild tabs (and under GuildSpy's, when loaded),

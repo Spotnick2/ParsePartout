@@ -115,6 +115,6 @@ if ($Probe) { Deploy-Probe }
 
 Write-Host ""
 Write-Host "Deployed as version $Version (X-Dev: 1)." -ForegroundColor Cyan
-Write-Host "/reload is enough, a brand-new addon folder included; restart the client only for new textures." -ForegroundColor Yellow
+Write-Host "Then /reload: it loads everything a deploy brings, new textures and TOC changes included." -ForegroundColor Yellow
 Write-Host "In game:  /console scriptErrors 1   then   /pp   (/pp aide for the commands)" -ForegroundColor Green
 if ($Probe) { Write-Host "Probe:    /fp partout (commands), /fp steps partout owner (the procedure)" -ForegroundColor Green }

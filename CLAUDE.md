@@ -79,7 +79,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   (`magick docs/images/logo.png -crop 900x900+177+40 +repage -resize 256x256 -alpha set -type TrueColorAlpha -compress none Media/Logo.tga`).
 - **`Media\Portrait.tga`**: the window's round portrait: 128×128, a tighter crop on the ring and key
   (`magick docs/images/logo.png -crop 760x760+247+170 +repage -resize 128x128 -alpha set -type TrueColorAlpha -compress none Media/Portrait.tga`).
-- A new texture needs a full client restart, not a `/reload`.
+- A `/reload` loads a new texture, a new file or a TOC change (porting guide §5, #13). A full
+  client exit is only for a persistence test.
 
 ## Forever basics (shared with the siblings)
 
