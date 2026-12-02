@@ -48,6 +48,10 @@ En bas de la liste, l'annuaire compte la guilde : ses **personnages**, ses **mai
 quand quelqu'un rejoint ou quitte la guilde. Entre parenthèses, les alts que les notes relient à
 leur main.
 
+Pour en faire la vue principale de la guilde, cochez **Ouvrir la fenêtre de guilde sur
+l'annuaire** dans les options : la fenêtre Guilde et communautés s'ouvre alors sur l'annuaire, et
+son onglet vient juste sous celui de la discussion. Les onglets du jeu restent à un clic.
+
 Le bouton **Équipes** ouvre un tiroir par équipe : son **Encadrement** et ses **Raideurs**.
 
 ### Les notes publiques : comment l'annuaire lit la guilde
@@ -170,6 +174,9 @@ its **characters**, **mains** and their **alts** (and the alts to link, if any),
 roster was read. The mains are the guild's **accounts**, which only the server knows: the directory
 asks it `/guildinfo`'s question each time it shows, without writing anything in your chat, and
 again when someone joins or leaves the guild. In brackets, the alts the notes link to their main.
+To make it the guild's main view, tick **Open the guild window on the directory**
+in the options: the Guild & Communities window then opens on the directory, and its tab comes
+right under the Chat tab. The game's tabs stay one click away.
 
 **Public notes** are the only source: `Parse Vert` (exactly one team word) sets the team, and
 `Main: First Surname` makes the character an alt. The directory also reads the notes members

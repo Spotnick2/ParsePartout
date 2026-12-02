@@ -10,6 +10,18 @@
 -- Never SetDisplayMode, never open or toggle the window, never write a field
 -- of CommunitiesFrame, never touch the roster's columns or rows.
 --
+-- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.openOnDirectory,
+-- #24, off by default: the player's decision): each opening of the window owes the directory, shown
+-- a frame after the guild's tabs are first there (as a click on our tab
+-- does): at once, or when the guild's club arrives later (the session's first
+-- open: no club yet, Blizzard shows Chat, then CLUB_ADDED selects the guild).
+-- A click on any side tab, ours or Blizzard's, settles it; a closed window
+-- never opens. And our tab comes second, right under the Chat tab, which
+-- always stays first (the owner, 2026-12-02): the one place we move a piece
+-- of Blizzard's, the Roster tab, one slot down under ours (every other tab,
+-- Blizzard's and GuildSpy's, hangs under it). Its anchor is read just before
+-- we move it and put back as soon as the option is off or our tab hides.
+--
 -- With GuildSpy: ours goes under GuildSpy's tabs, re-placed when GuildSpy
 -- places its own; showing ours hides GuildSpy's panel, and showing GuildSpy's
 -- hides ours. Either load order works (the hooks go on at PLAYER_LOGIN).
@@ -31,6 +43,8 @@ GuildTab.STRATA_ABOVE = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", H
 GuildTab.BLIZZARD_TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
 
 local tab, host
+local rosterAnchor, rosterMoved   -- the Roster tab's anchor before ours moved it; whether it's moved
+local pendingOpen             -- this opening still owes the directory (opened with the option on)
 
 local function guildSpyUI()
     local gs = rawget(_G, "GuildSpy")
@@ -55,6 +69,7 @@ end
 function GuildTab.Show()
     local cf = rawget(_G, "CommunitiesFrame")
     if not cf or not host then return end
+    pendingOpen = false
     PP.Window.Hide()
     local gsui = guildSpyUI()
     if gsui and type(gsui.HideInGuild) == "function" then pcall(gsui.HideInGuild) end
@@ -62,6 +77,34 @@ function GuildTab.Show()
     tab:SetChecked(true)
     blizzardTabs(cf, false)
     PP.Annuaire.Mount(host, GuildTab.PANEL_LEVEL, "guild", host)
+end
+
+local function openOnDirectory() return PP.db ~= nil and PP.db.openOnDirectory == true end
+
+-- The opening's directory, once our tab is there (run a frame after Blizzard
+-- has set its own view: its SetDisplayMode would hide ours).
+local function openPending()
+    local cf = rawget(_G, "CommunitiesFrame")
+    if pendingOpen and cf:IsShown() and tab:IsShown() then GuildTab.Show() end
+end
+
+-- Every point of a region, each with its count (a relative frame may be nil).
+local function pack(...) return { n = select("#", ...), ... } end
+local function keepRosterAnchor(roster)
+    rosterAnchor = {}
+    for i = 1, tonumber(roster:GetNumPoints()) or 1 do
+        local p = pack(roster:GetPoint(i))
+        if p[1] then rosterAnchor[#rosterAnchor + 1] = p end
+    end
+end
+local function anchorTo(region, points)
+    region:ClearAllPoints()
+    for _, p in ipairs(points) do region:SetPoint(unpack(p, 1, p.n)) end
+end
+local function restoreRoster(cf)
+    if not rosterMoved then return end
+    rosterMoved = false
+    anchorTo(cf.RosterTab, rosterAnchor)
 end
 
 -- The lowest tab shown among Blizzard's last guild tabs and GuildSpy's.
@@ -81,16 +124,32 @@ end
 function GuildTab.Place()
     local cf = rawget(_G, "CommunitiesFrame")
     if not cf or not tab then return end
+    -- The option turned off settles this opening: turned on again, it waits
+    -- for the next one (Codex, #25).
+    if not openOnDirectory() then pendingOpen = false end
     local info = cf.GuildInfoTab
     -- Only with the guild selected, and only in the guild the addon is for.
     if not (info and info:IsShown()) or not PP.Roster.Home() then
         tab:Hide()
         GuildTab.Hide()
+        restoreRoster(cf)
         return
     end
-    tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", lowestTab(cf), "BOTTOMLEFT", 0, -20)
+    local roster = cf.RosterTab
+    -- Its anchor as it is now (Blizzard's, or a skin's), read before each move.
+    if openOnDirectory() and roster and not rosterMoved then keepRosterAnchor(roster) end
+    if openOnDirectory() and roster and #rosterAnchor > 0 then
+        -- Second: ours where the Roster tab was (under Chat), Roster a slot down.
+        anchorTo(tab, rosterAnchor)
+        anchorTo(roster, { pack("TOPLEFT", tab, "BOTTOMLEFT", 0, -20) })
+        rosterMoved = true
+    else
+        restoreRoster(cf)
+        tab:ClearAllPoints()
+        tab:SetPoint("TOPLEFT", lowestTab(cf), "BOTTOMLEFT", 0, -20)
+    end
     tab:Show()
+    if pendingOpen then C_Timer.After(0, openPending) end
     -- Blizzard just re-checked one of its tabs: if that was a click on it,
     -- SetDisplayMode's hook hides us right after; if we're still shown a
     -- frame later, the panel is ours and its tab must be the checked one.
@@ -143,6 +202,16 @@ function GuildTab.Attach()
     -- A Blizzard tab clicked (even the current one) or a mode change.
     hooksecurefunc(cf, "SetDisplayMode", GuildTab.Hide)
     cf:HookScript("OnHide", GuildTab.Hide)
+    -- The option: each opening owes the directory (see the top), settled by
+    -- a click on a side tab: Blizzard's here, ours in Show.
+    cf:HookScript("OnShow", function()
+        pendingOpen = openOnDirectory()
+        C_Timer.After(0, openPending)
+    end)
+    for _, key in ipairs(GuildTab.BLIZZARD_TABS) do
+        local t = cf[key]
+        if t then t:HookScript("OnClick", function() pendingOpen = false end) end
+    end
     placeSoon()
 end
 
@@ -180,5 +249,7 @@ API.RegisterEvents(frame, { "ADDON_LOADED", "PLAYER_LOGIN" })
 GuildTab._test = {
     tab = function() return tab end,
     host = function() return host end,
-    reset = function() tab, host, hookedGuildSpy = nil, nil, false end,
+    reset = function()
+        tab, host, hookedGuildSpy, rosterAnchor, rosterMoved, pendingOpen = nil, nil, false, nil, false, false
+    end,
 }
