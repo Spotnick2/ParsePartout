@@ -35,7 +35,7 @@ WoW.guild.members = {
 -- Two chat frames show system lines, and the client runs the filters once per
 -- frame: `chat` is what the frames show (a line in both counts twice).
 local FRAMES = 2
-local asks, chat, server = 0, {}, { players = 5, accounts = 3 }
+local asks, chat, server, typing = 0, {}, { players = 5, accounts = 3 }, nil
 local function system(line)
     for _ = 1, FRAMES do
         local hidden = false
@@ -51,8 +51,14 @@ local function reply()
     system(("Guild created 11-4-2026, %d players, %d accounts"):format(server.players, server.accounts))
 end
 GuildInfo = function()
-    asks = asks + 1
+    if not typing then asks = asks + 1 end
     if not server.silent then C_Timer.After(0.3, reply) end
+end
+-- The player's /guildinfo: the slash command calls the global GuildInfo.
+local function typed()
+    typing = true
+    GuildInfo()
+    typing = nil
 end
 
 local PP = loadAddon()
@@ -184,10 +190,57 @@ eq(footer(), "Personnages : 7 · Mains : 3 · Alts : 4 (1 relié)", "  then the 
 eq(#chat, 0, "  nothing in chat")
 PP.Window.Hide()
 
+-- The player's /guildinfo while our reply is still to come (Codex, #28):
+-- nothing more is hidden, so theirs shows, and ours with it.
+WoW.advance(A.GAP)
+show()
+typed()
+WoW.advance(0.3)
+eq(asks, 8, "(our ask, then the player's /guildinfo before its reply)")
+eq(#chat, 2 * 2 * FRAMES, "typed while our reply is to come: both replies show")
+chat = {}
+PP.Window.Hide()
+WoW.advance(A.GAP)
+server.silent = true
+show()
+server.silent = nil
+WoW.advance(1)
+typed()
+WoW.advance(0.3)
+eq(asks, 9, "(an ask the server doesn't answer)")
+eq(#chat, 2 * FRAMES, "  ours never answered, the player's within our window: it shows")
+chat = {}
+PP.Window.Hide()
+-- Typed just before the directory shows: the first reply is taken for ours
+-- and hidden, the second shows. The two are the same. (Frames apart: a
+-- command typed, then a window opened.)
+WoW.advance(A.GAP)
+typed()
+WoW.advance(0.1)
+show()
+WoW.advance(0.25)   -- the player's reply (the kit runs a timer at the advance's end)
+WoW.advance(0.1)    -- then ours
+eq(asks, 10, "(typed, then our ask)")
+eq(#chat, 2 * FRAMES, "  typed just before the directory shows: one of the two same replies shows")
+chat = {}
+
+-- One leaves as another joins between two reads, the count the same (Codex,
+-- #28): the reply no longer counts the guild as it is.
+table.remove(WoW.guild.members, 4)
+table.insert(WoW.guild.members, member("Jade Morin", 5))
+server.accounts = 2
+WoW.advance(A.GAP)
+PP.Roster.Update()
+eq(asks, 11, "one leaves as another joins, the same count: asked again")
+eq(footer(), "Personnages : 7 · Alts reliés : 1", "  meanwhile the footer: the linked alts alone")
+WoW.advance(0.3)
+eq(footer(), "Personnages : 7 · Mains : 2 · Alts : 5 (1 relié)", "  then the new numbers")
+PP.Window.Hide()
+
 -- In English.
 PP.Settings.SetLanguage("en")
 eq(plain(PP.Annuaire.StatsText({ chars = 7, mains = 6, alts = 22, unlinked = 3 })),
-   "Characters: 7 · Mains: 3 · Alts: 4 (22 linked) · To link: 3", "in English, with a reply")
+   "Characters: 7 · Mains: 2 · Alts: 5 (22 linked) · To link: 3", "in English, with a reply")
 eq(plain(PP.Annuaire.StatsText({ chars = 426, mains = 404, alts = 22, unlinked = 3 })),
    "Characters: 426 · Linked alts: 22 · To link: 3", "  a reply that doesn't count these characters: the linked alts alone")
 PP.Settings.SetLanguage("fr")
@@ -196,7 +249,7 @@ PP.Settings.SetLanguage("fr")
 local secret = WoW.Secret("Guild created 11-4-2026, 7 players, 9 accounts")
 check(not A._test.filter(nil, "CHAT_MSG_SYSTEM", secret), "a secret line: not hidden")
 WoW.fire("CHAT_MSG_SYSTEM", secret)
-eq(A.Current(7).accounts, 3, "  nor read")
+eq(A.Current(7).accounts, 2, "  nor read")
 
 -- Another guild: nothing kept, nothing asked.
 WoW.guild.name = "Autre Guilde"

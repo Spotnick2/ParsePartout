@@ -5,13 +5,15 @@
 --
 -- Asked quietly (GuildInfo()) each time the directory shows, at most every
 -- GAP seconds, and again while it's shown when the numbers no longer count
--- the roster (a join, a /gquit, a kick): their players must equal the
--- roster's characters, or the footer shows the linked alts alone (Codex, #28).
+-- the roster (a join, a /gquit, a kick, also one leaving as another joins):
+-- their players must equal the roster's characters, and no member may have
+-- come or gone since, or the footer shows the linked alts alone (Codex, #28).
 -- Our own ask's reply is hidden from chat by a CHAT_MSG_SYSTEM message
 -- filter: its two lines, once each, within WINDOW seconds of the ask
 -- (AltStable hides its echoes so; Guild Roster Manager does this very ask so
--- on Forever). A /guildinfo the player types is read too, and stays in chat.
--- Only in Parse Partout; nothing is saved.
+-- on Forever). A /guildinfo the player types is read too, and stays in chat,
+-- also while our reply is still to come. Only in Parse Partout; nothing is
+-- saved.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -22,8 +24,10 @@ PP.Accounts = Accounts
 Accounts.GAP = 10      -- s between two asks
 Accounts.WINDOW = 3    -- s after our ask during which its reply's lines are hidden
 
-local current          -- { players, accounts }: the last reply, in this guild
+local current          -- { players, accounts, old }: the last reply, in this guild
 local lastAsk, askedAt, retrying
+local asking           -- our own GuildInfo() is running (the hook below)
+local members          -- the last complete read's members ([guid] = name)
 local hiding           -- our ask's reply lines not hidden yet: { name = true, stats = true }
 local hiddenAt = {}    -- [line] = the frame time it was hidden at (see the filter)
 
@@ -70,11 +74,11 @@ local function nameLine(msg)
 end
 
 -- The last reply's numbers while they count the roster as it is: their
--- players equal `chars`, the roster's characters. nil before a reply, and
--- while a join or a leave isn't in one yet (Codex, #28). A guild change
--- clears them.
+-- players equal `chars`, the roster's characters, and nobody came or went
+-- since. nil before a reply, and while a join or a leave isn't in one yet
+-- (Codex, #28). A guild change clears them.
 function Accounts.Current(chars)
-    if current and current.players == chars then return current end
+    if current and not current.old and current.players == chars then return current end
 end
 
 -- The numbers don't count the last complete read (or there's none yet).
@@ -101,7 +105,9 @@ function Accounts.Ask(retry)
     local ask = rawget(_G, "GuildInfo")
     if type(ask) ~= "function" then return false end
     lastAsk, askedAt, hiding, hiddenAt = now, now, { name = true, stats = true }, {}
+    asking = true
     local ok, err = pcall(ask)
+    asking = false
     if not ok then API.Fail("accounts", err) end
     return ok
 end
@@ -127,8 +133,19 @@ local function filter(_, _, msg)
 end
 Accounts._test = {
     filter = filter,
-    reset = function() current, lastAsk, askedAt, retrying, hiding, hiddenAt = nil, nil, nil, nil, nil, {} end,
+    reset = function()
+        current, lastAsk, askedAt, retrying, hiding, hiddenAt, asking, members = nil, nil, nil, nil, nil, {}, nil, nil
+    end,
 }
+
+-- The player's own /guildinfo (the slash command calls the global), or
+-- another addon's ask, while our reply is still to come: nothing more is
+-- hidden, so theirs shows, and ours with it (Codex, #28).
+if type(rawget(_G, "GuildInfo")) == "function" then
+    hooksecurefunc("GuildInfo", function()
+        if not asking then hiding = nil end
+    end)
+end
 
 -- Any reply, ours or the player's /guildinfo.
 local frame = CreateFrame("Frame")
@@ -144,14 +161,33 @@ local addFilter = rawget(_G, "ChatFrameUtil") and ChatFrameUtil.AddMessageEventF
     or rawget(_G, "ChatFrame_AddMessageEventFilter")
 if type(addFilter) == "function" then addFilter("CHAT_MSG_SYSTEM", filter) end
 
+-- Whether two member sets hold the same GUIDs.
+local function same(a, b)
+    local n = 0
+    for guid in pairs(a) do
+        if b[guid] == nil then return false end
+        n = n + 1
+    end
+    for _ in pairs(b) do n = n - 1 end
+    return n == 0
+end
+
 -- Someone joined or left while the directory is shown (the numbers no
--- longer count the roster): asked again, or when the gap ends. An incomplete
--- read gives the last complete model (Roster.Model), so its missing rows ask
--- nothing. Another guild: nothing of this one kept.
+-- longer count the roster): asked again, or when the gap ends. Each complete
+-- read's members are compared with the last one's, so one leaving as another
+-- joins (the same count) is seen too. An incomplete read compares nothing,
+-- and gives the last complete model (Roster.Model). Another guild: nothing
+-- of this one kept.
 PP.Roster.OnChange(function(what)
     if what == "guild" then
         current = nil
         return
+    end
+    local model, why = PP.Roster.Model()
+    if model and not why then
+        local now = PP.Roster.Names()
+        if current and members and not same(members, now) then current.old = true end
+        members = now
     end
     local panel = PP.Annuaire.Panel()
     if panel and panel:IsVisible() and stale() then Accounts.Ask(true) end
