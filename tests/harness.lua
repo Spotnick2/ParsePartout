@@ -19,6 +19,53 @@ LIBS = {
     [LIBGLASS_XML] = { env = "LIBGLASS", dir = "../LibGlass", xml = "LibGlass-1.0.xml" },
 }
 
+-- TOC lines the harness doesn't load: a test double stands in for each.
+DOUBLES = {
+    ["Libs\\ChatThrottleLib\\ChatThrottleLib.lua"] = "ChatThrottleLib (WoW.newCTL, wow_stubs.lua)",
+}
+
+-- Blizzard's guild window as far as the Annuaire's tab uses it (GuildSpy's
+-- test model, from CommunitiesFrame.lua:1078-1135): the side tabs, the list,
+-- the two methods it hooks. Any write of a field by the addon fails.
+function newCommunitiesFrame()
+    local cf = CreateFrame("Frame", "CommunitiesFrame", UIParent)
+    cf.CommunitiesList = CreateFrame("Frame", nil, cf)
+    for _, key in ipairs({ "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }) do
+        cf[key] = CreateFrame("CheckButton", nil, cf)
+        cf[key]:Hide()
+    end
+    cf.guildSelected = true
+    cf.displayMode = "ROSTER"
+    local modeTab = { CHAT = "ChatTab", ROSTER = "RosterTab", GUILD_BENEFITS = "GuildBenefitsTab", GUILD_INFO = "GuildInfoTab" }
+    -- As CommunitiesFrameMixin:UpdateCommunitiesTabs: show the guild's tabs
+    -- (only the chat and roster for a community), check the current mode's.
+    function cf:UpdateCommunitiesTabs()
+        for _, key in ipairs({ "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab" }) do
+            self[key]:SetShown(self.guildSelected or key == "ChatTab" or key == "RosterTab")
+            self[key]:SetChecked(false)
+        end
+        self[modeTab[self.displayMode]]:SetChecked(true)
+    end
+    -- As SetDisplayMode: returns early on the same mode, else updates the tabs.
+    function cf:SetDisplayMode(mode)
+        if self.displayMode == mode then return end
+        rawset(self, "displayMode", mode)
+        self:UpdateCommunitiesTabs()
+    end
+    -- What a tab click does: RightSideTabMixin checks it, then SetDisplayMode.
+    function cf:clickTab(key, mode) self[key]:SetChecked(true); self:SetDisplayMode(mode) end
+    -- Another club selected (a community, not the guild).
+    function cf:selectClub(isGuild)
+        rawset(self, "guildSelected", isGuild)
+        self:UpdateCommunitiesTabs()
+    end
+    local mt = getmetatable(cf)
+    setmetatable(cf, { __index = mt.__index, __newindex = function(_, k)
+        error("the addon wrote CommunitiesFrame." .. tostring(k), 2)
+    end })
+    return cf
+end
+
 function libRoot(line)
     local L = LIBS[line]
     local root = (os.getenv(L.env) or L.dir):gsub("\\", "/"):gsub("/$", "")
@@ -57,7 +104,9 @@ function loadAddon(opts)
     local ns = {}
     for _, line in ipairs(tocLines()) do
         local files = { line }
-        if LIBS[line] then
+        if DOUBLES[line] then
+            files = {}
+        elseif LIBS[line] then
             files = libScripts(line)
         elseif not line:match("%.lua$") then
             error("the harness can't load TOC line " .. line, 0)
@@ -111,6 +160,37 @@ function loadPartoutProbe()
     toc:close()
     WoW.fire("ADDON_LOADED", "PartoutProbe")
     return ns._test
+end
+
+-- Pure modules (Wire, Version, Directory) are loaded with every global but a
+-- few Lua builtins forbidden, reads AND writes (except the addon's own table):
+-- "pure" is then enforced, not claimed. GuildSpy's harness.
+local PURE_ALLOWED = { "math", "string", "table", "type", "setmetatable", "error", "tostring",
+                       "tonumber", "next", "ipairs", "pairs", "assert", "select" }
+function newPureEnv()
+    local env = {}
+    for _, k in ipairs(PURE_ALLOWED) do env[k] = _G[k] end
+    return setmetatable(env, {
+        __index = function(_, k)
+            if k == "ParsePartout" then return nil end   -- the file's own `X = X or {}`
+            error("a pure file read the global '" .. tostring(k) .. "'", 2)
+        end,
+        __newindex = function(t, k, v)
+            if k ~= "ParsePartout" then error("a pure file wrote the global '" .. tostring(k) .. "'", 2) end
+            rawset(t, k, v)
+        end,
+    })
+end
+
+-- Loads pure files into one forbidden-globals environment; returns its ParsePartout.
+function loadPure(...)
+    local env = newPureEnv()
+    for i = 1, select("#", ...) do
+        local chunk = assert(loadfile(select(i, ...)))
+        setfenv(chunk, env)
+        chunk("ParsePartout", {})
+    end
+    return env.ParsePartout
 end
 
 -- Chat lines printed since the last call.
