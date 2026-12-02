@@ -1,0 +1,120 @@
+![Parse Partout: a glass sack tied with a gold ring, a gold key hanging from it](https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/images/logo.png)
+
+*English first; la version française suit, plus bas.*
+
+# Parse Partout, the guild's own addon
+
+**Who's whose alt? Which team do they raid with? Who's online right now?** Parse Partout answers
+all three at a glance, for the members of the **Parse Partout** guild on **World of Warcraft:
+Forever**.
+
+## The whole guild, in order
+
+![The guild directory in the Guild & Communities window: the leadership, then the Parse Vert team, with each player's level, rank and team, zone and professions](https://media.forgecdn.net/attachments/2322/166/annuaire-jpg.jpg)
+
+The **directory** sorts every player into the leadership, the five raid teams (Gris, Vert, Bleu,
+Mauve and Noir), the raiders without a team and the friends of the guild. Each row has the level,
+rank and team, zone and both professions. Your own team is open first.
+
+## Every main, every alt
+
+One row per player: their main, and right under it the alt they're playing now, with its zone.
+One click unfolds the rest. Looking for an alchemist? Search for the profession, tick **Online
+players**, and right-click to whisper or invite.
+
+## Right where you look for it
+
+The directory is a tab of the Guild & Communities window, right under the Chat tab. Make it the
+window's default view if you like. Or open it on its own with `/pp` or the minimap button.
+
+## Ding! Level 60
+
+When a guildmate reaches level 60, the fanfare plays and your chat says who. Already running
+GuildSpy? It announces it instead, so you never hear it twice.
+
+## For the leadership: who needs to update?
+
+**Check** asks every online member's addon for its version, quietly. **To follow up** lists who
+still needs an update, against the version you set in the Guild Information.
+
+## Nothing to set up
+
+The directory reads what the guild already has: its ranks, the public notes members already write
+(`Parse Vert`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
+accounts, for its mains. French first, English too: it follows your game's language.
+
+## New in 0.2.0
+
+The first release: the directory, the version check and the level-60 announcement.
+
+## Get started
+
+Install Parse Partout, log in on your Parse Partout character, and open the guild window: the
+**Annuaire** tab is right under Chat. Or just type **`/pp`**.
+
+**For members of the Parse Partout guild on WoW Forever.** Anywhere else, it stays quiet.
+
+**[Full guide, notes and options](https://github.com/Spotnick2/ParsePartout#english)** ·
+**[Report a bug or suggest a feature](https://github.com/Spotnick2/ParsePartout/issues)**
+
+*By Spotnick, for Parse Partout.*
+
+---
+
+# Parse Partout, l'addon de la guilde
+
+**De qui ce personnage est-il l'alt ? Dans quelle équipe raide-t-il ? Qui est en ligne en ce
+moment ?** Parse Partout répond aux trois d'un coup d'œil, pour les membres de la guilde **Parse
+Partout** sur **World of Warcraft: Forever**.
+
+## Toute la guilde, en ordre
+
+L'**annuaire** range chaque joueur : la direction, les cinq équipes de raid (Gris, Vert, Bleu,
+Mauve et Noir), les raideurs sans équipe et les amis de la guilde. Chaque ligne donne le niveau,
+le rang et l'équipe, la zone et les deux métiers. Votre équipe est ouverte d'abord.
+
+## Chaque main, chaque alt
+
+Une ligne par joueur : son main, et juste dessous l'alt qu'il joue en ce moment, avec sa zone. Un
+clic déplie les autres. Vous cherchez un alchimiste ? Cherchez le métier, cochez **Joueurs en
+ligne**, et un clic droit pour chuchoter ou inviter.
+
+## Là où vous le cherchez
+
+L'annuaire est un onglet de la fenêtre Guilde et communautés, juste sous celui de la discussion.
+Faites-en la vue par défaut de la fenêtre si vous le voulez. Ou ouvrez-le seul, avec `/pp` ou le
+bouton de la minicarte.
+
+## Ding ! Niveau 60
+
+Quand un membre atteint le niveau 60, la fanfare joue et votre discussion dit qui. GuildSpy est
+déjà chargé ? C'est lui qui l'annonce : jamais deux fois.
+
+## Pour la direction : qui doit se mettre à jour ?
+
+**Vérifier** demande sa version à l'addon de chaque membre en ligne, discrètement. **À relancer**
+liste ceux qui doivent encore le mettre à jour, d'après la version inscrite dans les Informations
+de guilde.
+
+## Rien à configurer
+
+L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que les membres écrivent
+déjà (`Parse Vert`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
+donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
+
+## Nouveau dans la 0.2.0
+
+La première version : l'annuaire, la vérification des versions et l'annonce du niveau 60.
+
+## Pour commencer
+
+Installez Parse Partout, connectez-vous sur votre personnage de Parse Partout, et ouvrez la
+fenêtre de guilde : l'onglet **Annuaire** est juste sous la discussion. Ou tapez simplement
+**`/pp`**.
+
+**Pour les membres de la guilde Parse Partout sur WoW Forever.** Ailleurs, il reste discret.
+
+**[Le guide complet, les notes et les options](https://github.com/Spotnick2/ParsePartout#readme)** ·
+**[Signaler un bogue ou proposer une idée](https://github.com/Spotnick2/ParsePartout/issues)**
+
+*Par Spotnick, pour Parse Partout.*
