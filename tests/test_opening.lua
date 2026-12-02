@@ -224,6 +224,8 @@ WoW.advance(0)
 roster:ClearAllPoints()
 roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -10)
 cf:selectClub(true)
+eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -10 / TOPLEFT ours BOTTOMLEFT 0 -10",
+   "(at once, before the next frame's placement)")
 WoW.advance(0)
 eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -10 / TOPLEFT ours BOTTOMLEFT 0 -10",
    "EllesmereUI's 10 px gap: ours takes the Roster tab's place, the Roster tab the same gap under ours")
@@ -236,7 +238,8 @@ roster:ClearAllPoints()
 roster:SetPoint("TOPLEFT", tab, "BOTTOMLEFT", 0, -6)
 cf:UpdateCommunitiesTabs()
 WoW.advance(0)
-eq(at(roster), "TOPLEFT ours BOTTOMLEFT 0 -6", "  a gap a skin set under ours: kept")
+eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -6 / TOPLEFT ours BOTTOMLEFT 0 -6",
+   "  a gap a skin set under ours: kept, and the first gap follows it (Codex, #33)")
 cf:selectClub(false)
 WoW.advance(0)
 eq(at(roster), "TOPLEFT chat BOTTOMLEFT 0 -6", "  ours hidden: the Roster tab back under Chat, that gap kept")
@@ -261,13 +264,32 @@ eq(at(tab) .. " / " .. at(roster), "LEFT chat RIGHT 4 0 / LEFT ours RIGHT 4 0", 
 cf:selectClub(false)
 WoW.advance(0)
 eq(at(roster), "LEFT chat RIGHT 4 0", "  ours hidden: the row as it was")
--- A Roster tab a skin hung from anything but Chat: never moved.
+-- A Roster tab a skin hung from anything but Chat: never moved. Ours goes
+-- under the lowest shown side tab, by its bottom edge (Codex, #33: under
+-- Chat, it overlapped a Roster tab the skin put just below). The kit has no
+-- layout: the edges are given.
 roster:ClearAllPoints()
 roster:SetPoint("TOPLEFT", cf, "TOPRIGHT", 0, -80)
 cf:selectClub(true)
 WoW.advance(0)
 eq(at(roster), "TOPLEFT frame TOPRIGHT 0 -80", "a Roster tab hung from the window: left alone")
-eq(at(tab), "TOPLEFT chat BOTTOMLEFT 0 -20", "  ours right under Chat")
+eq(at(tab), "TOPLEFT chat BOTTOMLEFT 0 -20", "  before any layout (no edges): ours under Chat")
+local play = cf.GuildPreferredPlaySettingsTab
+local bottoms = { [chat] = 632, [roster] = 568, [cf.GuildBenefitsTab] = 504, [cf.GuildInfoTab] = 440, [play] = 300 }
+for t, b in pairs(bottoms) do t.GetBottom = function() return b end end
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(at(roster), "TOPLEFT frame TOPRIGHT 0 -80", "  laid out: the Roster tab still left alone")
+eq(at(tab), "TOPLEFT info BOTTOMLEFT 0 -20", "  ours under the lowest shown tab (not the hidden Preferred Play)")
+local gsTab = CreateFrame("CheckButton", nil, UIParent)
+gsTab.GetBottom = function() return 376 end
+NAMES[gsTab] = "guildspy"
+rawset(_G, "GuildSpy", { UI = { tab = gsTab } })
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(at(tab), "TOPLEFT guildspy BOTTOMLEFT 0 -20", "  GuildSpy's tab lower still: ours under it")
+rawset(_G, "GuildSpy", nil)
+for t in pairs(bottoms) do t.GetBottom = nil end
 cf:selectClub(false)
 WoW.advance(0)
 eq(at(roster), "TOPLEFT frame TOPRIGHT 0 -80", "  ours hidden: still left alone")

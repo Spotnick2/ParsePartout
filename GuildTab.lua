@@ -18,7 +18,8 @@
 -- only the frame it hangs from changes, Chat to ours and back, so a skin's
 -- chain keeps its gaps (EllesmereUI's 10 px, ElvUI's 1 px) and a later edit
 -- of them. A Roster tab hung from anything but Chat is a skin's own layout,
--- never moved (#32, AltStable #607).
+-- never moved; ours then goes under the lowest side tab, clear of them all
+-- (#32, AltStable #607).
 --
 -- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.openOnDirectory,
 -- #24, off by default: the player's decision) makes the directory the default
@@ -118,6 +119,24 @@ local function anchorTo(region, points, from, to)
         region:SetPoint(unpack(q, 1, p.n))
     end
 end
+-- The lowest shown side tab, Blizzard's or GuildSpy's, by its bottom edge;
+-- nil before the window is laid out (no edge yet: placed again a frame later).
+local function lowestTab(cf)
+    local low, bottom
+    local function consider(t)
+        if type(t) ~= "table" or t == tab or not t:IsShown() then return end
+        local b = t:GetBottom()
+        if type(b) == "number" and (bottom == nil or b < bottom) then low, bottom = t, b end
+    end
+    for _, key in ipairs(GuildTab.BLIZZARD_TABS) do consider(cf[key]) end
+    local gsui = guildSpyUI()
+    if gsui then
+        consider(rawget(gsui, "tab"))
+        consider(rawget(gsui, "ptab"))
+    end
+    return low
+end
+
 -- Ours hidden: the Roster tab under Chat again, where it hangs from ours.
 local function restoreRoster(cf)
     local roster, chat = cf.RosterTab, cf.ChatTab
@@ -144,18 +163,22 @@ function GuildTab.Place()
     -- Second: ours where the Roster tab hangs from Chat, as it is now
     -- (Blizzard's place, or a skin's, read on every placement: ElvUI lays it
     -- out again on each), and the Roster tab the same way from ours. Already
-    -- under ours: nothing to do. No Roster tab, or one a skin hung elsewhere
-    -- (left as it is, #32): ours right under Chat.
+    -- under ours: ours hangs from Chat as the Roster tab hangs from ours, so
+    -- a gap a skin set after our move is the first gap too (Codex, #33). A
+    -- Roster tab a skin hung elsewhere is left as it is (#32): ours under the
+    -- lowest side tab, clear of them all (Codex, #33). No Roster tab, or no
+    -- layout yet: right under Chat.
     local roster, chat = cf.RosterTab, cf.ChatTab
     local points = roster and chat and pointsOf(roster) or {}
     if hangsFrom(points, tab) then
-        -- second already
+        anchorTo(tab, points, tab, chat)
     elseif hangsFrom(points, chat) then
         anchorTo(tab, points)
         anchorTo(roster, points, chat, tab)
     else
+        local low = #points > 0 and lowestTab(cf) or nil
         tab:ClearAllPoints()
-        tab:SetPoint("TOPLEFT", chat or info, "BOTTOMLEFT", 0, -20)
+        tab:SetPoint("TOPLEFT", low or chat or info, "BOTTOMLEFT", 0, -20)
     end
     tab:Show()
     if pendingOpen then C_Timer.After(0, openPending) end
