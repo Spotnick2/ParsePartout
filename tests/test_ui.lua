@@ -4,11 +4,9 @@
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
--- Class art and colours, as the client has them (Blizzard_SharedXML/SharedConstants.lua),
--- and the roster's checkbox label (a client string, in its language).
+-- Class art and colours, as the client has them (Blizzard_SharedXML/SharedConstants.lua).
 CLASS_ICON_TCOORDS = { WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.49609375, 0, 0.25 } }
 RAID_CLASS_COLORS = { WARRIOR = { colorStr = "ffc69b6d" }, MAGE = { colorStr = "ff3fc7eb" } }
-COMMUNITIES_MEMBER_LIST_SHOW_OFFLINE = "Afficher les membres hors ligne"
 
 local n = 0
 local function member(name, rank, note, online, extra)
@@ -221,7 +219,7 @@ A.Refresh()
 WoW.guild.hideOffline = true
 PP.Roster.Update()
 check(personRow("Kira Orage"), "the last complete list stays")
-check(panel.footer:GetText():find("Afficher les membres hors ligne", 1, true), "  the footer says why, in the client's words")
+check(panel.footer:GetText():find("ne fournit que les membres en ligne", 1, true), "  the footer says why")
 
 -- Only in Parse Partout. Another guild: no tab, no panel, nothing read, and
 -- /pp says why instead of opening.
@@ -242,7 +240,7 @@ WoW.advance(0)
 check(tab:IsShown(), "back in Parse Partout: the tab again")
 click(tab)
 eq(#rows(), 0, "  nothing of the read from before")
-check(panel.empty:GetText():find("hors ligne sont masqués", 1, true), "  and the incomplete-roster notice")
+check(panel.empty:GetText():find("ne fournit que les membres en ligne", 1, true), "  and the incomplete-roster notice")
 WoW.guild.hideOffline = nil
 PP.Roster.Update()
 
@@ -295,6 +293,22 @@ click(headerRow("gris"))
 -- A Member's packaged build: Versions never opens, even when asked directly.
 D.Open("versions")
 eq(D.Current(), nil, "a Member's packaged build can't open Versions")
+
+-- The list narrows as the inside drawer slides: its rows follow at once,
+-- both ways, not at the next roster read (Codex, #21).
+panel.body._width = 500
+A.Refresh()
+check(personRow("Kira Orage").class:IsShown(), "a wide list shows the class column")
+click(panel.teams)
+panel.body._width = 300                       -- the drawer's width taken from the list
+clip._scripts.OnUpdate(clip, D.SLIDE / 2)
+check(not personRow("Kira Orage").class:IsShown(), "  the drawer sliding in narrows the rows")
+click(panel.teams)
+panel.body._width = 500
+D._test.finish()
+check(personRow("Kira Orage").class:IsShown(), "  and closing widens them again")
+panel.body._width = nil
+A.Refresh()
 
 -- Versions: a dev build shows it to any rank; opening it reads the target in the click.
 WoW.addonMeta["X-Dev"] = "1"

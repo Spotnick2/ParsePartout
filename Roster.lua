@@ -39,16 +39,23 @@ end
 local function str(v) if not API.IsSecret(v) and type(v) == "string" then return v end end
 local function num(v) if not API.IsSecret(v) and type(v) == "number" then return v end end
 
+-- Whether the legacy roster's show-offline flag reads off. Only names the
+-- cause of missing rows: Blizzard's guild window never sets it (its checkbox
+-- writes the communitiesShowOffline CVar and filters its own list,
+-- CommunitiesMemberList.lua:574-582), so no setting decides completeness.
+local function offlineHidden()
+    local showOffline = rawget(_G, "GetGuildRosterShowOffline")
+    if type(showOffline) ~= "function" then return false end
+    local ok, on = pcall(showOffline)
+    return ok and not API.IsSecret(on) and on == false
+end
+
 -- One read of the client's roster: its valid rows, and why it isn't complete
--- (nil when it is: a positive total, that many valid rows, distinct GUIDs,
--- "show offline" not off). GuildSpy's API.ReadRoster checks, measured 70338.
+-- (nil when it is: a positive total, that many valid rows, distinct GUIDs).
+-- The rows decide, whatever hides members (GuildSpy's API.ReadRoster checks,
+-- measured 70338); "offline" when rows are missing with the legacy flag off.
 function Roster.ReadClient()
     local out, reason = {}, nil
-    local showOffline = rawget(_G, "GetGuildRosterShowOffline")
-    if type(showOffline) == "function" then
-        local ok, on = pcall(showOffline)
-        if ok and not API.IsSecret(on) and on == false then reason = "offline" end
-    end
     local total = num((GetNumGuildMembers()))
     if not total or total <= 0 then return out, "empty" end
     local seen = {}
@@ -65,9 +72,10 @@ function Roster.ReadClient()
                 online = not API.IsSecret(online) and online == true,
             }
         else
-            reason = reason or "rows"
+            reason = "rows"
         end
     end
+    if reason and offlineHidden() then reason = "offline" end
     return out, reason
 end
 

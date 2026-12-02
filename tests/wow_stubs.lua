@@ -256,17 +256,32 @@ function GetNumGuildMembers()
     for _, m in ipairs(gd.members) do if m.online then online = online + 1 end end
     return #gd.members, online
 end
+-- With the legacy show-offline flag off, the roster lists the online members
+-- only while GetNumGuildMembers still counts everyone: Classic's GuildFrame
+-- semantics, the worst case (unmeasured on Forever: PartoutProbe's census).
+local function rosterRow(gd, i)
+    if not gd.hideOffline then return gd.members[i] end
+    local n = 0
+    for _, m in ipairs(gd.members) do
+        if m.online then n = n + 1; if n == i then return m end end
+    end
+end
 function GetGuildRosterInfo(i)
     local gd = guild()
-    local m = gd and gd.members[i]
+    local m = gd and rosterRow(gd, i)
     if not m then return nil end
     local onote = gd.canViewOfficer and m.onote or ""
     return m.name, gd.ranks[m.rank + 1], m.rank, m.level, m.className or m.class, m.zone or "",
         m.note or "", onote or "", m.online and true or false, 0, m.class, -1, 0, false, false, 3, m.guid
 end
--- The roster's "show offline members" (Blizzard's setting, never the addon's):
--- WoW.guild.hideOffline turns it off.
+-- The legacy roster's show-offline flag (SetGuildRosterShowOffline's; never
+-- the addon's): WoW.guild.hideOffline turns it off. Blizzard's guild window
+-- doesn't use it: its checkbox writes the communitiesShowOffline CVar and
+-- filters its own list (CommunitiesMemberList.lua:574-582), WoW.cvars here.
 function GetGuildRosterShowOffline() return not (guild() and guild().hideOffline) end
+WoW.cvars = { communitiesShowOffline = "1" }
+function GetCVarBool(name) return WoW.cvars[name] == "1" end
+function GetCVar(name) return WoW.cvars[name] end
 function GuildControlGetNumRanks() return guild() and #guild().ranks or 0 end
 CanGuildInvite = capability("canInvite")
 CanEditPublicNote = capability("canEditPublic")

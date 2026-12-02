@@ -372,6 +372,7 @@ local function build()
     -- The list's area: the inside drawer narrows it (Drawers.lua).
     local body = CreateFrame("Frame", nil, panel)
     panel.body = body
+    body:SetScript("OnSizeChanged", function() Annuaire.Reflow() end)
     local box = CreateFrame("Frame", nil, body, "WowScrollBoxList")
     box:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
     box:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -16, 0)
@@ -423,11 +424,23 @@ function Annuaire.HostKind() return panel and panel:IsShown() and hostKind or ni
 local function why(reason)
     if reason == "noguild" then return L("NOTICE_NOGUILD") end
     if reason == "notours" then return L("NOTICE_NOTOURS", PP.Directory.GUILD_NAME) end
-    if reason == "offline" then
-        return L("NOTICE_OFFLINE", rawget(_G, "COMMUNITIES_MEMBER_LIST_SHOW_OFFLINE") or "Show offline members")
-    end
+    -- No advice to tick Blizzard's checkbox: it only filters Blizzard's list.
+    if reason == "offline" then return L("NOTICE_OFFLINE") end
     if reason == "rows" then return L("NOTICE_ROWS") end
     return L("NOTICE_LOADING")
+end
+
+-- Whether the list is too narrow for the class column.
+local function isNarrow()
+    local w = panel.body:GetWidth() or 0
+    return w > 0 and w < Annuaire.NARROW
+end
+
+-- The list's width changed (the inside drawer sliding, the window resized):
+-- when it crosses NARROW, the rows are laid out again (Codex, #21).
+function Annuaire.Reflow()
+    if not panel or not panel:IsVisible() then return end
+    if isNarrow() ~= (panel.narrow == true) then Annuaire.Refresh() end
 end
 
 -- Redraws every text and the list. Cheap enough to run on each roster read
@@ -461,7 +474,7 @@ function Annuaire.Refresh()
     local w = panel.online.text.GetUnboundedStringWidth and panel.online.text:GetUnboundedStringWidth() or 100
     panel.cap:SetPoint("LEFT", panel.online, "RIGHT", (w or 100) + 10, 0)
 
-    panel.narrow = (panel.body:GetWidth() or 0) > 0 and panel.body:GetWidth() < Annuaire.NARROW
+    panel.narrow = isNarrow()
     local model, reason, at = Roster.Model()
     if not guild then model = nil end
     local items = {}

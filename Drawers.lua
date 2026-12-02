@@ -45,6 +45,8 @@ local function onUpdate(_, elapsed)
         clip:SetScript("OnUpdate", nil)
         if not current then for _, page in pairs(pages) do page:Hide() end end
     end
+    -- Inside, the list narrows with the drawer: its rows follow (Codex, #21).
+    if mode == "inside" then PP.Annuaire.Reflow() end
 end
 
 local function slide(to)

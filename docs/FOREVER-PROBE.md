@@ -41,7 +41,7 @@ timeout records a FAIL).
 | A whisper sent from a click, from a timer (no click) and from a chat link's click, to "First Surname" | The [Bienvenue] link, the [Répondre] link; whether anything can be sent without a click. | owner procedure |
 | A whisper's payload outside an instance: text, sender, GUID (arg 12), secret or not | Detection and the requester's GUID. | owner procedure (shape only) |
 | The join line in this client's language | Closing requests on a join. Measured enUS on 70338 (GuildSpy); French not yet. | `globals`, and passively: the probe logs every guild system line it recognizes |
-| Is the roster complete with "Show offline members" on, and with it off: rows = `GetNumGuildMembers()`, distinct GUIDs, no row without a name, rank name or GUID? | The Annuaire (#18) reads the whole roster: whether it must turn "show offline" on, or can only trust a complete read. | annuaire procedure, `census` |
+| Is the roster complete with "Show offline members" on, and with it off: rows = `GetNumGuildMembers()`, distinct GUIDs, no row without a name, rank name or GUID? The census logs both the legacy flag and the `communitiesShowOffline` CVar the checkbox writes (it never sets the legacy flag, `CommunitiesMemberList.lua:574-582`). | The Annuaire (#18) trusts only a complete read: whether Blizzard's checkbox can make the roster API drop offline rows. | annuaire procedure, `census` |
 | `C_GuildInfo.GetInfoText` from a click: does it work, is it secret, and is the Annuaire's marker (`Annuaire=x.y.z`, or `ParsePartout=x.y.z`) read back? | The version check's target version (#18). | annuaire procedure (length and marker only) |
 | Can a Member rewrite their own public note with the rank's "Edit Public Note" flag off, and does the other client see it? | Whether a note is a trustworthy source for teams and alt links, or #4's officer-pushed data must be the authority. | annuaire procedure (verdict only when the flag is readable and off; flag 10's label is logged to confirm the index) |
 | A GUILD addon query answered 2-5 s later by an addon WHISPER to the sender string exactly as the GUILD message carried it: delivered? Any system line ("No player named ...")? Same server field on both? | The version check's answers (#18) and #4's replies. | annuaire procedure |
@@ -65,7 +65,8 @@ the guild info text. ForeverProbe is a private developer tool: give the officer 
 
 **annuaire** (#18; the owner's two clients, both Member rank, both in the guild). Deploy `-Probe`
 on both; the panel runs on client A, and client B only needs the probe loaded, since it answers by
-itself. Client A's state: locale, the roster's completeness (`GetGuildRosterShowOffline()`,
+itself. Client A's state: locale, the roster's completeness (the legacy
+`GetGuildRosterShowOffline()`, the `communitiesShowOffline` CVar Blizzard's checkbox writes,
 `GetNumGuildMembers()` total and online against the rows read), rank names, `CanEditPublicNote()`
 and the own rank's "Edit Public Note" flag (`C_GuildInfo.GuildControlGetRankFlags`, flag 10, its
 client label logged). Then the roster re-counted with "Show offline members" unticked, and again

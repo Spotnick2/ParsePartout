@@ -95,6 +95,9 @@ eq(D.MainName(model, mila.guid), nil, "a main has no main")
 -- Two characters whose names only differ in case: ambiguous.
 local amb = D.Build({ row("Dup Name", 5), row("dup name", 5), row("Alt Dup", 5, "Main: Dup Name") })
 eq(amb.sections.unlinked[1].unlinked, "ambiguous", "a main name matching two characters")
+local blank = D.Build({ row("Alt Blank", 5, "Main:"), row("Alt Spaces", 5, "main :   ") })
+eq(blank.sections.unlinked[1].unlinked, "missing", "a blank 'Main:' names no one (Codex, #21)")
+eq(blank.sections.unlinked[2].unlinked, "missing", "  nor does one with only spaces")
 
 -- Ranks: rank 0 leads under any name; an unmapped rank is shown, not guessed.
 eq(D.RoleOf("Le Chef", 0), "leader", "a renamed rank 0 still leads")

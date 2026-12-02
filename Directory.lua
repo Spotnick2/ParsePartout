@@ -152,7 +152,10 @@ function Directory.Build(rows)
     for _, c in ipairs(chars) do
         local target = Directory.MainOf(c.note)
         if target then
-            local m = target ~= "" and byKey[key(target)]
+            -- A blank "Main:" names no one: missing, never the false that
+            -- marks two members of one name (Codex, #21).
+            local m
+            if target ~= "" then m = byKey[key(target)] end
             if m == false then why[c] = "ambiguous"
             elseif not m then why[c] = "missing"
             elseif m == c then why[c] = "self"

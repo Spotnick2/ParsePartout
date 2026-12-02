@@ -53,8 +53,9 @@ ailleurs.
 | Member | **Amis de la guilde**, même avec une note d'équipe |
 | un autre rang | **Rangs non reconnus**, jamais classé au hasard |
 
-Pour une liste complète, cochez **Afficher les membres hors ligne** dans l'onglet Membres. Sinon
-l'annuaire garde la dernière liste complète et le signale.
+L'annuaire n'utilise qu'une liste complète de la guilde. Si le jeu n'en donne qu'une partie, il
+garde la dernière liste complète et le signale. La case **Afficher les membres hors ligne** de
+l'onglet Membres ne change que l'affichage de Blizzard, pas l'annuaire.
 
 > **Pour la direction.** Selon les droits d'un rang, un membre peut parfois réécrire sa propre
 > note publique. Ce point est en cours de mesure. En attendant, les notes servent de base au
@@ -129,8 +130,9 @@ raiders.
 `Main: First Surname` (exactly one guild member, full name) makes the character an alt. Anything
 else goes to **Alts to link**: the directory never guesses. Only the main's rank and note count.
 Ranks: Guild Master, Conclave, Officier and Core Lead lead; Raider goes to their team; Member is a
-friend of the guild; any other rank is shown apart. Tick **Show offline members** in the Roster
-tab for a complete list.
+friend of the guild; any other rank is shown apart. The directory uses only a complete roster:
+when the game gives part of it, it keeps the last complete one and says so. Blizzard's **Show
+offline members** box only changes Blizzard's own list.
 
 > **For the leadership.** Depending on a rank's permissions, a member may be able to rewrite
 > their own public note. That is being measured. Until then, notes are the prototype's source,

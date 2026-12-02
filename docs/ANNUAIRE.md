@@ -42,9 +42,11 @@ plan, which Codex reviewed to consensus (2026-12-02).
   **Encadrement** in the drawer, not a raider. A raider with a team goes to the team, one without
   to **Raideurs sans équipe**. A friend goes to **Amis de la guilde**, even with a team note.
 - **Complete roster only**: a positive member count, that many rows, each with a name, a rank name
-  and a `Player-` GUID, all distinct, and "show offline" on. Otherwise the panel keeps the last
-  complete list of this session for the same guild, labelled with why and when, or a notice. A
-  guild change discards it.
+  and a `Player-` GUID, all distinct. The rows decide, never a setting: Blizzard's "Show offline
+  members" box writes the `communitiesShowOffline` CVar and only filters Blizzard's own list
+  (`CommunitiesMemberList.lua:574-582`); the legacy `GetGuildRosterShowOffline()` flag only names
+  the cause when rows are missing. Otherwise the panel keeps the last complete list of this
+  session for the same guild, labelled with why and when, or a notice. A guild change discards it.
 - **Filters**: a character passes when it meets every ticked filter (online; level = the client's
   cap). A person shows when one of its characters passes. Header counts are online persons over
   all persons, after the level filter but not the online one. Search is literal, on names, main
@@ -110,7 +112,8 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
 - [ ] Search an alt: its main opens with it. Filters: online, level 60, both.
 - [ ] Équipes: slides out on the right; with the window near the right edge, on the left. Inside
   the guild tab, it slides in and the list narrows. Closing keeps search and expansion.
-- [ ] "Show offline members" unticked: the stale label or the notice, in the client's words.
+- [ ] Blizzard's "Show offline members" unticked: the directory still lists everyone (the box
+  only filters Blizzard's list). If it doesn't, that's the probe's census to read.
 - [ ] Versions (dev build): the target from the Guild Information text, "Vérifier", the countdown,
   the end; the own version listed.
 - [ ] In combat: the panel opens and scrolls; no error.

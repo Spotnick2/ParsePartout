@@ -224,6 +224,11 @@ log = newLog()
 check(log:find("total 2, online 2, rows 2, distinct GUIDs 2, rows missing name/rank/GUID 0: COMPLETE", 1, true),
     "census counts the stub roster")
 check(log:find("show offline true", 1, true), "  and reads show-offline")
+check(log:find("communitiesShowOffline 1,", 1, true), "  and the CVar Blizzard's checkbox writes (Codex, #21)")
+WoW.cvars.communitiesShowOffline = "0"
+SlashCmdList.FOREVERPROBE("partout census")
+check(newLog():find("communitiesShowOffline 0,", 1, true), "  as it is")
+WoW.cvars.communitiesShowOffline = "1"
 local showOffline = GetGuildRosterShowOffline
 GetGuildRosterShowOffline = nil
 SlashCmdList.FOREVERPROBE("partout census")
@@ -287,6 +292,17 @@ WoW.advance(6)
 eq(WoW.addonSent[1] and WoW.addonSent[1].message, "AM 9 the marker", "  then says what that row's note is, by shape")
 WoW.guild.members[1].note = nil
 check(not P.annNoteSeen("edit")(), "the note wait waits")
+-- A reply that isn't a shape, a reply by whisper, a reply to another query:
+-- dropped, and its words never reach the log (Codex, #21).
+newLog()
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "AM 1 Carl Martin", "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "AM 1 the marker", "WHISPER", "Carl Martin", "Aline Dubois", 0, 0, "", 0)
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "AM 7 the marker", "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+check(not P.annNoteSeen("edit")(), "a name, a whisper or another query's number: not an answer")
+local forged = newLog()
+check(not forged:find("Carl", 1, true) and forged:find("not a shape: str11", 1, true), "  the name never logged, only its shape")
+eq(P.state.ann.notes[1], nil, "  nor kept")
+eq(P.state.ann.notes[7], nil, "  nor an answer to a query never sent")
 WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "AM 1 the marker", "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
 check(P.annNoteSeen("edit")(), "  and completes on client B's answer")
 eq(P.annVerdict(), "inconclusive (permission unreadable)", "an unreadable flag: the verdict is inconclusive")

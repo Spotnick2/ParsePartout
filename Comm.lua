@@ -126,6 +126,10 @@ function Comm.Check()
             end
         end,
     })
+    -- The saved reports of the guild known now: the roster may have announced
+    -- it at login before this check existed (Codex, #21).
+    local g = Roster.Guild()
+    if g then check.Prune(g) end
     return check
 end
 

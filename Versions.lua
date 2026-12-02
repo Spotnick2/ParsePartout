@@ -50,6 +50,10 @@ function Versions.NewCore(d)
         local s = d.store(g)
         s.reports = s.reports or {}
         s.reports[row.guid] = { n = row.name, v = version, t = d.time() }
+        -- The cap holds as reports come in, not only at the next prune (Codex, #21).
+        local n = 0
+        for _ in pairs(s.reports) do n = n + 1 end
+        if n > Versions.MAX_REPORTS then core.Prune(g) end
     end
 
     -- A check in progress ends without a result.

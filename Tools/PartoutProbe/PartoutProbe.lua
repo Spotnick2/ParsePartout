@@ -346,11 +346,27 @@ local function ping(target)
     return sendAddon("PING " .. state.pingN, target and "WHISPER" or "GUILD", target)
 end
 
+-- What an AM reply may carry after its number: a note's shape exactly as
+-- noteShape makes it ("the marker", "empty", "missing", or Probe.Shape's
+-- "<secret>", "str<length>" or a type name). Anything else, a name or a
+-- note's words, is never logged nor kept (Codex, #21).
+local SHAPE_WORDS = { ["the marker"] = true, empty = true, missing = true, ["<secret>"] = true,
+    ["nil"] = true, number = true, boolean = true, table = true, ["function"] = true,
+    userdata = true, thread = true }
+local function isNoteShape(s)
+    return plainString(s) and (SHAPE_WORDS[s] == true or s:match("^str%d+$") ~= nil)
+end
+
 -- Our own messages on the test prefix, logged as text; anything else by shape.
--- AN carries a GUID: logged by its shape.
-local OURS = { "^PING %d+$", "^PONG %d+$", "^AQ %d+$", "^AR %d+$", "^AM %d+ [%w <>]+$" }
+-- AN carries a GUID: logged by its shape. AM, only when it carries a shape.
+local OURS = { "^PING %d+$", "^PONG %d+$", "^AQ %d+$", "^AR %d+$" }
 local function addonText(text)
     for _, p in ipairs(OURS) do if text:match(p) then return show(text) end end
+    local m, rest = text:match("^AM (%d+) (.+)$")
+    if m then
+        if isNoteShape(rest) then return show(text) end
+        return show("AM " .. m) .. " [not a shape: " .. Probe.Shape(rest) .. "]"
+    end
     local n, guid = text:match("^AN (%d+) (%S+)$")
     if n then return show("AN " .. n) .. " [guid " .. Probe.Shape(guid) .. "]" end
     return Probe.Shape(text)
@@ -437,7 +453,14 @@ local function annHeard(text, channel, sender)
     end
     local nm, seen = text:match("^AM (%d+) (.+)$")
     if nm then
-        state.ann.notes[tonumber(nm)] = seen
+        local n = tonumber(nm)
+        -- Only the answer to our pending note query, on GUILD, carrying a
+        -- shape. Anything else is dropped, its words never logged nor kept.
+        if channel ~= "GUILD" or not isNoteShape(seen) or n ~= state.ann.noteN or state.ann.notes[n] ~= nil then
+            say("AM " .. nm .. " ignored: not a shape answering the pending note query")
+            return true
+        end
+        state.ann.notes[n] = seen
         say("AM " .. nm .. ": the other client sees " .. seen)
         return true
     end
@@ -660,13 +683,17 @@ local function census()
     local okS, so = Probe:Try("GetGuildRosterShowOffline", get("GetGuildRosterShowOffline"))
     local showOffline = "unreadable"
     if okS and not secret(so) and type(so) == "boolean" then showOffline = tostring(so) end
+    -- What Blizzard's checkbox writes (CommunitiesMemberList.lua:574-582):
+    -- logged beside the legacy flag, to see which one, if either, drops rows.
+    local okC, cv = Probe:Try("GetCVar", get("GetCVar"), "communitiesShowOffline")
+    local cvar = (okC and plainString(cv)) and cv or "unreadable"
     local c = countRows(total, function(i)
         local r = Probe.Pack(Probe:Try("GetGuildRosterInfo", get("GetGuildRosterInfo"), i))
         if not r[1] then return nil end
         return r[2], r[3], r[18]
     end)
-    local summary = string.format("show offline %s, total %s, online %s, rows %d, distinct GUIDs %d, rows missing name/rank/GUID %d: %s",
-        showOffline, show(total), show(online), c.rows, c.guids, c.missing, c.complete and "COMPLETE" or "INCOMPLETE")
+    local summary = string.format("show offline %s, communitiesShowOffline %s, total %s, online %s, rows %d, distinct GUIDs %d, rows missing name/rank/GUID %d: %s",
+        showOffline, cvar, show(total), show(online), c.rows, c.guids, c.missing, c.complete and "COMPLETE" or "INCOMPLETE")
     say("CENSUS " .. summary)
     return summary, showOffline
 end
@@ -913,10 +940,11 @@ Probe:Steps("annuaire", {
     { text = "In the Roster, UNTICK \"Show offline members\" (Afficher les membres hors ligne).\nThen press Count.",
       button = "Count", run = census },
     { text = "TICK \"Show offline members\" again.\nThen press Count.", button = "Count", run = census,
+      -- The checkbox writes the CVar, never the legacy flag: check what it set.
       check = function()
-          local ok, v = pcall(get("GetGuildRosterShowOffline") or error)
-          if ok and secret(v) then return false, "show offline <secret>" end
-          return ok and v == true, "show offline " .. show(ok and v)
+          local ok, v = pcall(get("GetCVar") or error, "communitiesShowOffline")
+          if ok and secret(v) then return false, "communitiesShowOffline <secret>" end
+          return ok and v == "1", "communitiesShowOffline " .. show(ok and v)
       end },
     { text = "Read the guild info text, from this click: its length and the Annuaire's version marker only (Annuaire=x.y.z or ParsePartout=x.y.z).",
       button = "Read", run = readInfoText },

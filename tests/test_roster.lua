@@ -66,14 +66,25 @@ WoW.advance(31)
 check(Roster.Request(), "one after")
 eq(requests, 2, "two requests in all")
 
--- "Show offline members" off: incomplete. The last complete read stays, labelled.
+-- The legacy flag off and offline rows missing: incomplete. The last complete
+-- read stays, labelled.
 local before = Roster.Model()
 WoW.guild.hideOffline = true
 Roster.Update()
 local stale, why = Roster.Model()
 eq(stale, before, "the last complete read is still shown")
 eq(why, "offline", "  and why the new one isn't")
+-- The rows decide, never a setting (Codex, #21): every row present with the
+-- legacy flag off, or with Blizzard's own checkbox off, is complete.
+for _, m in ipairs(WoW.guild.members) do m.wasOnline, m.online = m.online, true end
+Roster.Update()
+eq(select(2, Roster.Model()), nil, "the legacy flag off, every row there: complete")
+for _, m in ipairs(WoW.guild.members) do m.online, m.wasOnline = m.wasOnline, nil end
 WoW.guild.hideOffline = nil
+WoW.cvars.communitiesShowOffline = "0"
+Roster.Update()
+eq(select(2, Roster.Model()), nil, "Blizzard's checkbox off (its CVar): still complete")
+WoW.cvars.communitiesShowOffline = "1"
 
 -- A row the client hasn't filled yet, a duplicated GUID, a secret: incomplete.
 WoW.guild.members[2].guid = nil

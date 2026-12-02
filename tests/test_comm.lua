@@ -21,8 +21,18 @@ WoW.guild = {
     },
 }
 WoW.addonVersion = "v0.2.0"
+-- Reports saved by an earlier session: one past the 60 days, one recent.
+ParsePartoutDB = { versions = { ["Parse Partout"] = { reports = {
+    ["Player-1-0000DEAD"] = { n = "Old Timer", v = "0.0.1", t = WoW.epoch - 61 * 86400 },
+    ["Player-1-00000003"] = { n = "Mona Member", v = "0.0.9", t = WoW.epoch - 86400 },
+} } } }
 
 local PP = loadAddon()
+-- The roster may announce the guild at login before the check exists: the
+-- old reports are pruned anyway (Codex, #21).
+local loaded = ParsePartoutDB.versions["Parse Partout"].reports
+eq(loaded["Player-1-0000DEAD"], nil, "a report past 60 days is pruned at login")
+eq(loaded["Player-1-00000003"] and loaded["Player-1-00000003"].v, "0.0.9", "  a recent one kept")
 local Comm, Wire = PP.Comm, PP.Wire
 
 check(WoW.prefixes.ParsePartout, "the prefix is registered at load")
@@ -133,6 +143,23 @@ local db = ParsePartoutDB.versions["Parse Partout"]
 eq(db.reports["Player-1-00000003"].v, "0.1.0", "an answer is saved, by GUID")
 eq(db.reports["Player-1-00000003"].n, "Mona Member", "  with the name")
 eq(db.reports["Player-1-0000A11E"].v, "v0.2.0", "the asker's own version too")
+-- The cap holds as answers come in: over it, the oldest go at once.
+local cap = PP.Versions.MAX_REPORTS
+PP.Versions.MAX_REPORTS = 2
+WoW.epoch = WoW.epoch + 1
+receive(Wire.Encode("VR", check0.check.nonce, "0.2.0"), "WHISPER", "Leia Lead")   -- a repeat: ignored
+local kept = 0
+for _ in pairs(db.reports) do kept = kept + 1 end
+eq(kept, 3, "a repeated answer adds nothing")
+check0.check.replies["Player-1-00000003"] = nil                                     -- let Mona answer again, later
+receive(Wire.Encode("VR", check0.check.nonce, "0.1.1"), "WHISPER", "Mona Member")
+kept = 0
+for _ in pairs(db.reports) do kept = kept + 1 end
+eq(kept, 2, "over the cap, the oldest report goes at once")
+eq(db.reports["Player-1-0000A11E"], nil, "  the asker's, recorded first")
+eq(db.reports["Player-1-00000003"].v, "0.1.1", "  the newest stays")
+PP.Versions.MAX_REPORTS = cap
+db.reports["Player-1-0000A11E"] = { n = "Aline Dubois", v = "v0.2.0", t = WoW.epoch }
 
 -- The target, read only from a click: here the stub's text, with a marker.
 WoW.guild.info = "Bienvenue\nAnnuaire=0.2.0"
