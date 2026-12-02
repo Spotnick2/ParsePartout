@@ -42,7 +42,11 @@ page d'options (Échap > Options > AddOns > Parse Partout). La fenêtre `/pp` s'
 bouton d'agrandissement.
 
 En bas de la liste, l'annuaire compte la guilde : ses **personnages**, ses **mains** et leurs
-**alts** (et les alts à relier, s'il y en a), et dit quand la liste a été lue.
+**alts** (et les alts à relier, s'il y en a), et dit quand la liste a été lue. Les mains sont les
+**comptes** de la guilde, que seul le serveur connaît : l'annuaire lui pose la question de
+`/guildinfo` chaque fois qu'il s'affiche, sans rien écrire dans votre discussion, et de nouveau
+quand quelqu'un rejoint ou quitte la guilde. Entre parenthèses, les alts que les notes relient à
+leur main.
 
 Pour en faire la vue par défaut de la guilde, cochez **Ouvrir la fenêtre de guilde sur
 l'annuaire** dans les options : la fenêtre Guilde et communautés s'ouvre alors sur l'annuaire. Les
@@ -173,7 +177,10 @@ is kept between sessions. Right-click a player for the game's own menu (whisper,
 name...). **Show mains** is on the options page too (Esc > Options > AddOns > Parse Partout). The
 `/pp` window maximizes with its maximize button. At the bottom, the directory counts the guild:
 its **characters**, **mains** and their **alts** (and the alts to link, if any), and says when the
-roster was read. To make it the guild's default view, tick **Open the guild window on the
+roster was read. The mains are the guild's **accounts**, which only the server knows: the directory
+asks it `/guildinfo`'s question each time it shows, without writing anything in your chat, and
+again when someone joins or leaves the guild. In brackets, the alts the notes link to their main.
+To make it the guild's default view, tick **Open the guild window on the
 directory** in the options: the Guild & Communities window then opens on the directory. The game's
 tabs stay one click away.
 

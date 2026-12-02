@@ -214,8 +214,14 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
 - [ ] `/pp langue en` / `fr`: every open text follows.
 - [ ] On a character outside Parse Partout (another guild or none): no tab, and `/pp` prints
   "L'annuaire est réservé aux membres de la guilde Parse Partout." instead of opening.
-- [ ] The footer: "Personnages : N · Mains : N · Alts : N" (and "À relier : N" when there are
-  any), "Liste lue …" on the right; Mains matches the persons in the sections.
+- [ ] The footer: "Personnages : N · Mains : N · Alts : N (N reliés)" (and "À relier : N" when
+  there are any), "Liste lue …" on the right. Mains and Personnages match `/guildinfo`'s
+  accounts and players (#27). Opening the directory writes nothing in chat: neither "Guild:
+  Parse Partout" nor "Guild created …", in any chat tab that shows system messages. A
+  `/guildinfo` typed by hand still shows its two lines, also right after opening the directory
+  (typed before our reply came, ours shows too), and right before opening it (both show). After a join or a leave, the footer shows
+  "Alts reliés" alone until the next reply.
+  The French client too (its own `GUILD_INFO_TEMPLATE`, `CHAT_GUILD_SEND`).
 - [ ] The minimap button (#22): the emblem on the ring; left-click opens and closes the window,
   right-click the options page; dragging moves it, kept after `/reload`. Its tooltip: players
   online and the footer's line. "Bouton de la minicarte" unticked hides it, kept after

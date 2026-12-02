@@ -43,7 +43,7 @@ format specifiers (`test_locale` checks both). Never put a player-facing literal
 TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\ChatThrottleLib.lua`
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Roster.lua` → `Levels.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
+`Versions.lua` → `Roster.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
 `GuildTab.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
@@ -61,7 +61,10 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
     links, the model, `Flatten`; `GUILD_NAME`: the directory works only in Parse Partout,
     `Roster.Home()`), **`Versions.lua`** (the version check's protocol core, every
     client dependency injected);
-  - live: **`Roster.lua`** (the roster read, the complete-roster gate, lookups), **`Comm.lua`**
+  - live: **`Roster.lua`** (the roster read, the complete-roster gate, lookups),
+    **`Accounts.lua`** (#27: the guild's account count from `GuildInfo()`'s reply, asked on each
+    show and on a join or leave, our reply's two lines hidden by a `CHAT_MSG_SYSTEM` filter, once
+    each; the footer's mains = accounts, only while the reply's players are the roster's characters), **`Comm.lua`**
     (the `ParsePartout` prefix through ChatThrottleLib, receiving, the live check, saved reports:
     the transport #3 and #4 will reuse), **`Annuaire.lua`** (the one panel), **`Drawers.lua`**
     (Équipes, Versions), **`GuildTab.lua`** (the side tab in `CommunitiesFrame`, GuildSpy's
