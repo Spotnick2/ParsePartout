@@ -1,10 +1,10 @@
--- "Ouvrir la fenêtre de guilde sur l'annuaire" (#24): off by default; on, the
--- guild window opens on the directory (also when the guild's club arrives
--- after the window opened) and our tab comes second, right under the Chat
--- tab, which never moves: the Roster tab (and every tab under it) goes one
--- slot down. Its anchor, read just before the move, goes back when the option
--- is off or our tab hides. Nothing of CommunitiesFrame is written (the
--- harness's model fails any write).
+-- Our tab always second, right under the Chat tab, which never moves: the
+-- Roster tab (and every tab under it) goes one slot down; its anchor, read
+-- just before the move, goes back when our tab hides (#29). "Ouvrir la
+-- fenêtre de guilde sur l'annuaire" (#24), off by default, makes the
+-- directory the default view: the guild window opens on it (also when the
+-- guild's club arrives after the window opened). Nothing of CommunitiesFrame
+-- is written (the harness's model fails any write).
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
@@ -31,7 +31,6 @@ local CHAT, ROSTER = "TOPLEFT frame TOPRIGHT 0 -36", "TOPLEFT chat BOTTOMLEFT 0 
 -- Ours / the Roster tab / the Chat tab.
 local function layout() return at(tab) .. " / " .. at(roster) .. " / " .. at(chat) end
 local SECOND = ROSTER .. " / TOPLEFT ours BOTTOMLEFT 0 -20 / " .. CHAT
-local BLIZZARD = "TOPLEFT info BOTTOMLEFT 0 -20 / " .. ROSTER .. " / " .. CHAT
 -- What opening the window does: Blizzard's OnShow sets its own view (its
 -- SetDisplayMode hook hides ours), then our OnShow hook; a frame later, ours.
 local function open()
@@ -42,19 +41,19 @@ local function open()
 end
 
 -- Off by default (the owner, 2026-12-02: the player's decision): Blizzard's
--- view, our tab last, Blizzard's tabs where they were.
+-- view. Our tab second all the same (#29), the others still under the Roster tab.
 eq(PP.db.openOnDirectory, false, "off by default")
 eq(rawget(ParsePartoutDB, "openOnDirectory"), nil, "  nothing saved")
 open()
 WoW.advance(0)
 check(not T.IsShown(), "the window opens on Blizzard's view")
-eq(layout(), BLIZZARD, "  our tab under the Info tab, Blizzard's where they were")
+eq(layout(), SECOND, "  our tab second: where the Roster tab was, the Roster tab under ours, the Chat tab first")
+check(cf.GuildBenefitsTab._points[1][2] == roster, "  the Benefits tab still under the Roster tab")
 
--- On: our tab second, the Roster tab a slot down, the others still under it.
+-- On: the same tabs, the directory the default view.
 PP.Settings.SetOpenOnDirectory(true)
 eq(rawget(ParsePartoutDB, "openOnDirectory"), true, "on: saved")
-eq(layout(), SECOND, "  ours where the Roster tab was, the Roster tab under ours, the Chat tab first")
-check(cf.GuildBenefitsTab._points[1][2] == roster, "  the Benefits tab still under the Roster tab")
+eq(layout(), SECOND, "  the same tabs")
 check(not T.IsShown(), "  the view doesn't change before the window opens")
 
 -- Opening the window: the directory, a frame later.
@@ -181,30 +180,40 @@ cf:UpdateCommunitiesTabs()
 WoW.advance(0)
 eq(layout(), SECOND, "back in Parse Partout: ours second again")
 
--- Off again: everything back, and the window opens on Blizzard's view.
+-- Off again: the window opens on Blizzard's view, our tab still second.
 PP.Settings.SetOpenOnDirectory(false)
 eq(rawget(ParsePartoutDB, "openOnDirectory"), nil, "off again: nothing saved (the default)")
-eq(layout(), BLIZZARD, "  ours last, Blizzard's tabs back")
+eq(layout(), SECOND, "  our tab still second")
 open()
 WoW.advance(0)
 check(not T.IsShown(), "  the window opens on Blizzard's view")
 
--- Off, the Roster tab is never touched: a skin that moved it keeps it there.
+-- A skin's place for the Roster tab (Codex, #25): the one read when we move
+-- it, not when the addon loaded, and the one put back when ours hides.
+cf:selectClub(false)
+WoW.advance(0)
 roster:ClearAllPoints()
 roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 2, -24)
+cf:selectClub(true)
+WoW.advance(0)
+eq(at(tab), "TOPLEFT chat BOTTOMLEFT 2 -24", "a skin's place for the Roster tab: ours takes it")
 cf:UpdateCommunitiesTabs()
 WoW.advance(0)
-eq(at(roster), "TOPLEFT chat BOTTOMLEFT 2 -24", "off: the Roster tab left where a skin put it")
--- On again then off (Codex, #25): the skin's place is the one put back, read
--- when we move it, not when the addon loaded.
-PP.Settings.SetOpenOnDirectory(true)
-eq(at(tab), "TOPLEFT chat BOTTOMLEFT 2 -24", "  on again: ours takes the skin's place")
-cf:UpdateCommunitiesTabs()
+cf:selectClub(false)
 WoW.advance(0)
-PP.Settings.SetOpenOnDirectory(false)
-eq(at(roster), "TOPLEFT chat BOTTOMLEFT 2 -24", "  off again, after a re-layout: the Roster tab back at the skin's place")
+eq(at(roster), "TOPLEFT chat BOTTOMLEFT 2 -24", "  ours hidden, after a re-layout: the Roster tab back at the skin's place")
+-- No place of the Roster tab to take (a client without it laid out): ours
+-- right under Chat.
 roster:ClearAllPoints()
+cf:selectClub(true)
+WoW.advance(0)
+eq(at(tab), "TOPLEFT chat BOTTOMLEFT 0 -20", "no Roster place to take: ours right under Chat")
+cf:selectClub(false)
+WoW.advance(0)
 roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -20)
+cf:selectClub(true)
+WoW.advance(0)
+eq(layout(), SECOND, "  laid out again: ours second, the Roster tab under it")
 
 -- Its box on the options page, under "Afficher les mains".
 PP.Settings.SetOpenOnDirectory(true)
@@ -216,7 +225,7 @@ box:SetChecked(false)
 box:GetScript("OnClick")(box)
 eq(rawget(ParsePartoutDB, "openOnDirectory"), nil, "  unticking it turns it off")
 check(not box:GetChecked(), "  and the box stays unticked")
-eq(layout(), BLIZZARD, "  Blizzard's tabs back at once")
+eq(layout(), SECOND, "  our tab stays second")
 -- Ticked with the guild window open on Blizzard's view (Codex, #25): the tab
 -- moves at once, the view only from the next opening. (Opened with no
 -- layout after it shows: nothing else settles the opening.)
@@ -229,7 +238,7 @@ check(cf:IsShown() and not T.IsShown(), "  (the window open on Blizzard's view, 
 box:SetChecked(true)
 box:GetScript("OnClick")(box)
 eq(rawget(ParsePartoutDB, "openOnDirectory"), true, "  ticking it turns it back on")
-eq(layout(), SECOND, "  ours second at once")
+eq(layout(), SECOND, "  the same tabs")
 WoW.advance(0)
 check(not T.IsShown(), "  the open window keeps Blizzard's view")
 open()
