@@ -11,12 +11,16 @@
 -- of CommunitiesFrame, never touch the roster's columns or rows.
 --
 -- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.guildFirst,
--- #24): when the window opens with our tab there, our panel shows a frame
--- later, as a click on our tab does. And our tab takes Blizzard's first slot:
--- the one place we move a piece of Blizzard's, the Chat tab, one slot down
--- under ours (every other tab, Blizzard's and GuildSpy's, hangs under it).
--- Its anchor as it was is kept at Attach and put back as soon as the option
--- is off or our tab hides.
+-- #24, on by default): each opening of the window owes the directory, shown
+-- a frame after the guild's tabs are first there (as a click on our tab
+-- does): at once, or when the guild's club arrives later (the session's first
+-- open: no club yet, Blizzard shows Chat, then CLUB_ADDED selects the guild).
+-- A click on any side tab, ours or Blizzard's, settles it; a closed window
+-- never opens. And our tab takes Blizzard's first slot: the one place we move
+-- a piece of Blizzard's, the Chat tab, one slot down under ours (every other
+-- tab, Blizzard's and GuildSpy's, hangs under it). Its anchor is read just
+-- before we move it and put back as soon as the option is off or our tab
+-- hides.
 --
 -- With GuildSpy: ours goes under GuildSpy's tabs, re-placed when GuildSpy
 -- places its own; showing ours hides GuildSpy's panel, and showing GuildSpy's
@@ -39,7 +43,8 @@ GuildTab.STRATA_ABOVE = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", H
 GuildTab.BLIZZARD_TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
 
 local tab, host
-local chatAnchor, chatMoved   -- the Chat tab's anchor as Blizzard left it; whether ours moved it
+local chatAnchor, chatMoved   -- the Chat tab's anchor before ours moved it; whether it's moved
+local pendingOpen             -- this opening still owes the directory (when the option is on)
 
 local function guildSpyUI()
     local gs = rawget(_G, "GuildSpy")
@@ -64,6 +69,7 @@ end
 function GuildTab.Show()
     local cf = rawget(_G, "CommunitiesFrame")
     if not cf or not host then return end
+    pendingOpen = false
     PP.Window.Hide()
     local gsui = guildSpyUI()
     if gsui and type(gsui.HideInGuild) == "function" then pcall(gsui.HideInGuild) end
@@ -74,6 +80,13 @@ function GuildTab.Show()
 end
 
 local function guildFirst() return PP.db ~= nil and PP.db.guildFirst == true end
+
+-- The opening's directory, once our tab is there (run a frame after Blizzard
+-- has set its own view: its SetDisplayMode would hide ours).
+local function openPending()
+    local cf = rawget(_G, "CommunitiesFrame")
+    if pendingOpen and guildFirst() and cf:IsShown() and tab:IsShown() then GuildTab.Show() end
+end
 
 -- Every point of a region, each with its count (a relative frame may be nil).
 local function pack(...) return { n = select("#", ...), ... } end
@@ -120,7 +133,9 @@ function GuildTab.Place()
         return
     end
     local chat = cf.ChatTab
-    if guildFirst() and chat and chatAnchor and #chatAnchor > 0 then
+    -- Its anchor as it is now (Blizzard's, or a skin's), read before each move.
+    if guildFirst() and chat and not chatMoved then keepChatAnchor(chat) end
+    if guildFirst() and chat and #chatAnchor > 0 then
         -- First: ours where the Chat tab was, the Chat tab a slot down.
         anchorTo(tab, chatAnchor)
         anchorTo(chat, { pack("TOPLEFT", tab, "BOTTOMLEFT", 0, -20) })
@@ -131,6 +146,7 @@ function GuildTab.Place()
         tab:SetPoint("TOPLEFT", lowestTab(cf), "BOTTOMLEFT", 0, -20)
     end
     tab:Show()
+    if pendingOpen then C_Timer.After(0, openPending) end
     -- Blizzard just re-checked one of its tabs: if that was a click on it,
     -- SetDisplayMode's hook hides us right after; if we're still shown a
     -- frame later, the panel is ours and its tab must be the checked one.
@@ -179,20 +195,20 @@ function GuildTab.Attach()
     host.bg:SetColorTexture(unpack(GuildTab.BG))
     host:Hide()
 
-    if cf.ChatTab then keepChatAnchor(cf.ChatTab) end
     hooksecurefunc(cf, "UpdateCommunitiesTabs", placeSoon)
     -- A Blizzard tab clicked (even the current one) or a mode change.
     hooksecurefunc(cf, "SetDisplayMode", GuildTab.Hide)
     cf:HookScript("OnHide", GuildTab.Hide)
-    -- The option: the window opens on the directory. A frame later, once
-    -- Blizzard has set its own view (its SetDisplayMode would hide ours), and
-    -- only when our tab is there (the guild selected, in Parse Partout).
+    -- The option: each opening owes the directory (see the top), settled by
+    -- a click on a side tab: Blizzard's here, ours in Show.
     cf:HookScript("OnShow", function()
-        if not guildFirst() then return end
-        C_Timer.After(0, function()
-            if cf:IsShown() and tab:IsShown() then GuildTab.Show() end
-        end)
+        pendingOpen = true
+        C_Timer.After(0, openPending)
     end)
+    for _, key in ipairs(GuildTab.BLIZZARD_TABS) do
+        local t = cf[key]
+        if t then t:HookScript("OnClick", function() pendingOpen = false end) end
+    end
     placeSoon()
 end
 
@@ -230,5 +246,7 @@ API.RegisterEvents(frame, { "ADDON_LOADED", "PLAYER_LOGIN" })
 GuildTab._test = {
     tab = function() return tab end,
     host = function() return host end,
-    reset = function() tab, host, hookedGuildSpy, chatAnchor, chatMoved = nil, nil, false, nil, false end,
+    reset = function()
+        tab, host, hookedGuildSpy, chatAnchor, chatMoved, pendingOpen = nil, nil, false, nil, false, false
+    end,
 }

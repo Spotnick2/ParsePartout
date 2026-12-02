@@ -67,8 +67,15 @@ function newCommunitiesFrame()
         rawset(self, "displayMode", mode)
         self:UpdateCommunitiesTabs()
     end
-    -- What a tab click does: RightSideTabMixin checks it, then SetDisplayMode.
-    function cf:clickTab(key, mode) self[key]:SetChecked(true); self:SetDisplayMode(mode) end
+    -- What a tab click does: RightSideTabMixin checks it, then SetDisplayMode;
+    -- then the OnClick script's hooks.
+    function cf:clickTab(key, mode)
+        local t = self[key]
+        t:SetChecked(true)
+        self:SetDisplayMode(mode)
+        local hooks = t:GetScript("OnClick")
+        if hooks then hooks(t, "LeftButton", false) end
+    end
     -- Another club selected (a community, not the guild).
     function cf:selectClub(isGuild)
         rawset(self, "guildSelected", isGuild)

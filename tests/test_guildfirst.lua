@@ -1,8 +1,9 @@
--- "Ouvrir la fenêtre de guilde sur l'annuaire" (#24): off by default; on, the
--- guild window opens on the directory and our tab comes first, the Chat tab
--- (and every tab under it) one slot down. Its anchor goes back as it was when
--- the option is off or our tab hides. Nothing of CommunitiesFrame is written
--- (the harness's model fails any write).
+-- "Ouvrir la fenêtre de guilde sur l'annuaire" (#24): on by default; the
+-- guild window opens on the directory (also when the guild's club arrives
+-- after the window opened) and our tab comes first, the Chat tab (and every
+-- tab under it) one slot down. Its anchor, read just before the move, goes
+-- back when the option is off or our tab hides. Nothing of CommunitiesFrame
+-- is written (the harness's model fails any write).
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
@@ -34,8 +35,14 @@ local function open()
     cf:UpdateCommunitiesTabs()
 end
 
--- Off by default: Blizzard's view, our tab last, the Chat tab where it was.
-eq(PP.db.guildFirst, false, "off by default")
+-- On by default: our tab first from the start, nothing saved.
+eq(PP.db.guildFirst, true, "on by default")
+eq(rawget(ParsePartoutDB, "guildFirst"), nil, "  nothing saved")
+eq(at(tab) .. " / " .. at(chat), XML .. " / TOPLEFT ours BOTTOMLEFT 0 -20", "  ours first, the Chat tab under it")
+
+-- Off: Blizzard's view, our tab last, the Chat tab where it was.
+PP.Settings.SetGuildFirst(false)
+eq(rawget(ParsePartoutDB, "guildFirst"), false, "off: saved")
 open()
 WoW.advance(0)
 check(not T.IsShown(), "the window opens on Blizzard's view")
@@ -44,7 +51,7 @@ eq(at(chat), XML, "  the Chat tab where Blizzard put it")
 
 -- On: our tab first, the Chat tab a slot down, the others still under it.
 PP.Settings.SetGuildFirst(true)
-eq(rawget(ParsePartoutDB, "guildFirst"), true, "on: saved")
+eq(rawget(ParsePartoutDB, "guildFirst"), nil, "on again: nothing saved (the default)")
 eq(at(tab), XML, "  our tab where the Chat tab was")
 eq(at(chat), "TOPLEFT ours BOTTOMLEFT 0 -20", "  the Chat tab under ours")
 check(cf.RosterTab._points[1][2] == chat, "  the Roster tab still under the Chat tab")
@@ -88,6 +95,69 @@ check(not T.IsShown(), "  opening on a community shows Blizzard's view")
 cf:selectClub(true)
 WoW.advance(0)
 eq(at(tab) .. " / " .. at(chat), XML .. " / TOPLEFT ours BOTTOMLEFT 0 -20", "the guild again: ours first")
+check(T.IsShown(), "  and the guild's first view of that opening is the directory")
+cf:selectClub(false)
+cf:selectClub(true)
+WoW.advance(0)
+check(not T.IsShown(), "  once only: the guild again in the same opening, Blizzard's view")
+
+-- The session's first open (Codex, #25): no club yet, so Blizzard shows Chat
+-- with no club; a moment later CLUB_ADDED selects the guild and lays the tabs
+-- out again. The directory still opens.
+local function coldOpen()
+    cf:Hide()
+    cf:selectClub(false)
+    cf:Show()
+    WoW.advance(0)
+    WoW.advance(1)
+end
+coldOpen()
+check(not T.IsShown() and not tab:IsShown(), "first open, no club yet: Blizzard's view")
+cf:selectClub(true)
+check(not T.IsShown(), "  the guild arrives: not before Blizzard's view is set")
+WoW.advance(0)
+check(T.IsShown(), "  then the directory")
+-- A side tab clicked meanwhile settles it: Blizzard's view stays.
+coldOpen()
+cf:clickTab("ChatTab", "CHAT")
+cf:selectClub(true)
+WoW.advance(0)
+check(not T.IsShown(), "  a Blizzard tab clicked before the guild arrives: Blizzard's view")
+-- Closed before the guild arrives: nothing opens.
+coldOpen()
+cf:Hide()
+cf:selectClub(true)
+WoW.advance(0)
+check(not T.IsShown(), "  closed before the guild arrives: nothing")
+-- The option turned off while the opening waits: Blizzard's view.
+coldOpen()
+PP.Settings.SetGuildFirst(false)
+cf:selectClub(true)
+WoW.advance(0)
+check(not T.IsShown(), "  the option off before the guild arrives: Blizzard's view")
+PP.Settings.SetGuildFirst(true)
+-- As Blizzard does it: its tabs laid out inside its own OnShow, before our
+-- hook runs, and not again. The directory a frame later all the same.
+cf:Hide()
+cf:UpdateCommunitiesTabs()
+cf:Show()
+WoW.advance(0)
+check(T.IsShown(), "Blizzard's layout inside its OnShow: the directory a frame later")
+-- The opening alone owes it, whatever lays the tabs out: no layout at all
+-- after the window shows, the directory all the same.
+cf:Hide()
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+cf:Show()
+WoW.advance(0)
+check(T.IsShown(), "  no layout after the window shows: the directory all the same")
+-- A Blizzard tab clicked in the opening's first frame: its view.
+cf:Hide()
+cf:UpdateCommunitiesTabs()
+cf:Show()
+cf:clickTab("RosterTab", "CHAT")
+WoW.advance(0)
+check(not T.IsShown(), "  a Blizzard tab clicked in that frame: its view")
 
 -- Outside Parse Partout: nothing of ours, the Chat tab back.
 WoW.guild.name = "Autre Guilde"
@@ -106,7 +176,7 @@ eq(at(tab), XML, "back in Parse Partout: ours first again")
 
 -- Off again: everything back, and the window opens on Blizzard's view.
 PP.Settings.SetGuildFirst(false)
-eq(rawget(ParsePartoutDB, "guildFirst"), nil, "off: nothing saved")
+eq(rawget(ParsePartoutDB, "guildFirst"), false, "off again: saved")
 eq(at(chat), XML, "  the Chat tab back")
 eq(at(tab), "TOPLEFT info BOTTOMLEFT 0 -20", "  ours last again")
 open()
@@ -119,22 +189,32 @@ chat:SetPoint("TOPLEFT", cf, "TOPRIGHT", 2, -40)
 cf:UpdateCommunitiesTabs()
 WoW.advance(0)
 eq(at(chat), "TOPLEFT frame TOPRIGHT 2 -40", "off: the Chat tab left where a skin put it")
+-- On again then off (Codex, #25): the skin's place is the one put back, read
+-- when we move it, not when the addon loaded.
+PP.Settings.SetGuildFirst(true)
+eq(at(tab), "TOPLEFT frame TOPRIGHT 2 -40", "  on again: ours takes the skin's place")
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+PP.Settings.SetGuildFirst(false)
+eq(at(chat), "TOPLEFT frame TOPRIGHT 2 -40", "  off again, after a re-layout: the Chat tab back at the skin's place")
 chat:ClearAllPoints()
 chat:SetPoint("TOPLEFT", cf, "TOPRIGHT", 0, -36)
 
 -- Its box on the options page, under "Afficher les mains".
+PP.Settings.SetGuildFirst(true)
 PP.Options._test.panel:Show()
 local box = PP.Options._test.guildFirst
-check(not box:GetChecked(), "the options page's box: unticked by default")
+check(box:GetChecked() == true, "the options page's box: ticked (the default)")
 if type(box.text) == "table" then eq(box.text:GetText(), "Ouvrir la fenêtre de guilde sur l'annuaire", "  labelled in French") end
-box:SetChecked(true)
-box:GetScript("OnClick")(box)
-eq(rawget(ParsePartoutDB, "guildFirst"), true, "  ticking it turns it on")
-eq(at(tab), XML, "  ours first at once")
 box:SetChecked(false)
 box:GetScript("OnClick")(box)
-eq(rawget(ParsePartoutDB, "guildFirst"), nil, "  unticking it turns it off")
+eq(rawget(ParsePartoutDB, "guildFirst"), false, "  unticking it turns it off")
 check(not box:GetChecked(), "  and the box stays unticked")
+eq(at(chat), XML, "  the Chat tab back at once")
+box:SetChecked(true)
+box:GetScript("OnClick")(box)
+eq(rawget(ParsePartoutDB, "guildFirst"), nil, "  ticking it turns it back on")
+eq(at(tab), XML, "  ours first at once")
 PP.Options._test.panel:Hide()
 
 done("test_guildfirst")

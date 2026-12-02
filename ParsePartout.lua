@@ -12,7 +12,7 @@ local say = API.Print
 local DEFAULTS = {
     language = "auto",   -- "auto" (the client's: frFR -> French, else English), "fr" or "en"
     showMains = true,    -- the Annuaire groups alts under their main ("Afficher les mains")
-    guildFirst = false,  -- the guild window opens on the Annuaire, its tab first (GuildTab.lua)
+    guildFirst = true,   -- the guild window opens on the Annuaire, its tab first (GuildTab.lua)
 }
 PP.DEFAULTS = DEFAULTS
 
