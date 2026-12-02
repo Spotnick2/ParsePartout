@@ -1,8 +1,9 @@
--- PartoutProbe: what Parse Partout's guild invite requests (#9) need to know
--- about the live client, measured rather than assumed. A ForeverProbe module:
--- /fp partout for the commands, /fp steps partout <name> for the procedures.
+-- PartoutProbe: what Parse Partout's guild features (#9 invite requests, #18
+-- the Annuaire) need to know about the live client, measured rather than
+-- assumed. A ForeverProbe module: /fp partout for the commands, /fp steps
+-- partout <name> for the procedures.
 --
--- Two procedures (docs/FOREVER-PROBE.md says what each measures and why):
+-- Three procedures (docs/FOREVER-PROBE.md says what each measures and why):
 --   owner    the owner, two accounts in the guild, no invite rights: guild
 --            state and strings, the guild info text, addon messages between
 --            two clients, a whisper sent from a click, from a timer and from
@@ -11,14 +12,22 @@
 --            invite from a click, what comes back (sent, declined, joined,
 --            already in a guild, nobody by that name), whisper + invite in one
 --            click, the notes written from a click.
+--   annuaire the owner's two clients (#18): the roster's completeness (with
+--            "show offline" on and off), rank names, the guild info text's
+--            version marker from a click, a GUILD query answered 2-5 s later
+--            by an addon WHISPER to the sender string the GUILD message
+--            carried, and whether a member can rewrite their own public note.
+--            The other client answers by itself: it only needs the probe.
 --
 -- Rules (ForeverProbe's guide): lines go to /fp and PartoutProbeDB.log, never
 -- to chat; the only chat lines are deliberate stimuli (the link to click).
 -- Nothing another player wrote is logged: a whisper is logged by shape only,
 -- and the name it came from stays in memory for the whisper back. Other
--- players' names (the whisperer, the target, anyone in a guild line) are
--- logged as a label and a shape ("the target [2 words]"), never spelled out;
--- notes by shape and by whether they hold our marker, never their text.
+-- players' names (the whisperer, the target, anyone in a system line) are
+-- logged as a label and a shape ("the target [2 words]"), never spelled out:
+-- a system line is logged as the global it matches and its arguments' shapes,
+-- or by its shape alone when it matches none; notes by shape and by whether
+-- they hold our marker, never their text; GUIDs by shape.
 -- Addon messages use a test prefix of their own, never the addon's.
 
 local ADDON, NS = ...
@@ -33,6 +42,14 @@ local Probe = ForeverProbe:Module("PartoutProbe", { api = 1, cmd = "partout" })
 local function say(msg) Probe:Say(msg) end
 local show = Probe.Show
 
+local REPLY_MIN, REPLY_SPAN = 2, 3      -- seconds: the annuaire reply waits 2-5 s, as the addon's will
+local REPLY_WATCH = 5                    -- seconds: system lines after that reply are logged (a "No player named" line?)
+local NOTE_WAIT = 5                      -- seconds: the other client re-reads the roster before answering a note query
+-- Retail's rank flag 10 is "Edit Public Note": flags[i] is GUILDCONTROL_OPTION<i>
+-- (Blizzard_GuildControlUI.lua:103 and 424-431). The client's own label for it
+-- is logged next to the value, so the reading can be checked.
+local EDIT_PUBLIC_NOTE = 10
+
 -- In-memory state for the procedures; never saved (names of other players).
 local state = {
     target = nil,        -- the officer procedure's non-member, /fp partout target <name>
@@ -42,6 +59,11 @@ local state = {
     attempt = nil,       -- { what, name, t, lines } the action being watched
     linkResult = nil,    -- the chat link's click: { ok, err }
     timerResult = nil,   -- the timer whisper: { ok, err }
+    replyWatch = nil,    -- { t, n }: our annuaire whisper reply was just sent
+    ann = {              -- the annuaire procedure
+        n = 0, askAt = nil, route = {},   -- queries sent; route[n] = { channel, sender (shape), at, same }
+        noteN = 0, notes = {}, phase = {},  -- note queries; notes[n] = what the other client sees; phase.edit / .restore = n
+    },
 }
 
 -- A dotted global path read with rawget, so a strict stub never trips.
@@ -73,7 +95,10 @@ local function stimulus(msg) print("|cffe8b03aPartoutProbe|r " .. msg) end
 
 -- The globals a guild invite can answer with. ERR_GUILD_* is read whole
 -- from _G (whatever this build has); these are the others worth having.
-local EXTRA_GLOBALS = { "ERR_ALREADY_IN_GUILD_S", "ERR_ALREADY_INVITED_TO_GUILD_S", "ERR_INVITE_PLAYER_S",
+-- Not ERR_INVITE_PLAYER_S: that is the GROUP invite ("You have invited %s to
+-- join your group."), and counting it as a guild line put an invited
+-- player's name in the saved log (#18).
+local EXTRA_GLOBALS = { "ERR_ALREADY_IN_GUILD_S", "ERR_ALREADY_INVITED_TO_GUILD_S",
     "ERR_BAD_PLAYER_NAME_S", "ERR_CHAT_PLAYER_NOT_FOUND_S", "ERR_PLAYER_NOT_FOUND_S" }
 
 local function guildGlobals()
@@ -96,25 +121,72 @@ local function toPattern(fmt)
     return "^" .. p .. "$"
 end
 
-local patterns   -- { { name, pattern } }, built on first use
-local function guildPatterns()
-    if patterns then return patterns end
-    patterns = {}
-    for _, name in ipairs(guildGlobals()) do
+-- { { name, pattern, hasCaptures } } for a list of globals. A string with no
+-- %s has no capture: its match is the whole line, never an argument. With
+-- minLiteral, a string with fewer fixed characters is left out ("%s" alone
+-- would match every line).
+local function patternsOf(names, minLiteral)
+    local out = {}
+    for _, name in ipairs(names) do
         local ok, p = pcall(toPattern, rawget(_G, name))
-        if ok then patterns[#patterns + 1] = { name, p } end
+        local fixed = ok and #p:gsub("%(%.%+%)", ""):gsub("%%(.)", "%1") - 2
+        if ok and fixed >= (minLiteral or 0) then out[#out + 1] = { name, p, p:find("(.+)", 1, true) ~= nil } end
     end
+    return out
+end
+
+local patterns   -- the guild strings, built on first use
+local function guildPatterns()
+    if not patterns then patterns = patternsOf(guildGlobals()) end
     return patterns
 end
 
--- The global a line matches and its captures, or nil.
+-- Every other ERR_* string of this client: they name a line that isn't a
+-- guild one (a group invite, a "No player named") without logging its text,
+-- which can hold anyone's name. Built on first use, from whatever this build has.
+local others
+local function otherPatterns()
+    if others then return others end
+    local guild, names = {}, {}
+    for _, name in ipairs(guildGlobals()) do guild[name] = true end
+    for k, v in pairs(_G) do
+        if type(k) == "string" and k:find("^ERR_") and not guild[k] and plainString(v) and v ~= "" then
+            names[#names + 1] = k
+        end
+    end
+    table.sort(names)
+    others = patternsOf(names, 6)
+    return others
+end
+
+-- Under pcall: toPattern leaves a "%f" or a trailing "%" as it is, and Lua
+-- only rejects those when a match reaches them.
+local function matchIn(list, line)
+    for _, e in ipairs(list) do
+        local caps = { pcall(string.match, line, e[2]) }
+        if caps[1] and caps[2] then
+            table.remove(caps, 1)
+            return e[1], e[3] and caps or {}
+        end
+    end
+    return nil
+end
+
+-- The guild global a line matches and its captures, or nil.
 local function whichGlobal(text)
     if not plainString(text) then return nil end
+    return matchIn(guildPatterns(), Probe.Plain(text))
+end
+
+-- Any ERR_ global a line matches (guild ones first), its captures, and
+-- whether it is a guild line; nil when it matches none.
+local function whichAny(text)
+    if not plainString(text) then return nil end
     local line = Probe.Plain(text)
-    for _, e in ipairs(guildPatterns()) do
-        local caps = { line:match(e[2]) }
-        if caps[1] then return e[1], caps end
-    end
+    local g, caps = matchIn(guildPatterns(), line)
+    if g then return g, caps, true end
+    g, caps = matchIn(otherPatterns(), line)
+    if g then return g, caps, false end
     return nil
 end
 
@@ -226,14 +298,36 @@ local function readGlobals()
     return #names
 end
 
+-- The Annuaire's version marker in the guild info text (#18): "Annuaire=0.2.0"
+-- or "ParsePartout=0.2.0", any case. Returns the key and the version (a
+-- version string, fine to log), or nil. Nothing else of the text is kept.
+local MARKER_KEYS = { "annuaire", "parsepartout" }
+local function markerOf(text)
+    if not plainString(text) then return nil end
+    local low = text:lower()
+    for _, key in ipairs(MARKER_KEYS) do
+        local v = low:match(key .. "%s*=%s*v?(%d[%w%.%-]*)")
+        if v then return key, v:sub(1, 32) end
+    end
+    return nil
+end
+
+local function markerText(text)
+    if secret(text) then return "unreadable (secret)" end
+    local key, v = markerOf(text)
+    return key and (key .. "=" .. v) or "none"
+end
+
 -- C_GuildInfo.GetInfoText has HasRestrictions: read it from the click that
--- calls this, and log only its shape (the guild's text is the guild's).
+-- calls this, and log only its shape and the version marker (the guild's
+-- text is the guild's).
 local function readInfoText()
     local ok, text = Probe:Try("C_GuildInfo.GetInfoText", get("C_GuildInfo.GetInfoText"))
-    say("GetInfoText: " .. (ok and Probe.Shape(text) or "failed"))
+    local marker = ok and markerText(text) or "not read"
+    say("GetInfoText: " .. (ok and Probe.Shape(text) or "failed") .. ", marker " .. marker)
     local okG, textG = Probe:Try("GetGuildInfoText", get("GetGuildInfoText"))
     say("GetGuildInfoText: " .. (okG and Probe.Shape(textG) or "failed"))
-    return ok and Probe.Shape(text), okG and Probe.Shape(textG)
+    return ok and Probe.Shape(text), "marker " .. marker, okG and Probe.Shape(textG)
 end
 
 --------------------------------------------------------------------------------
@@ -252,21 +346,120 @@ local function ping(target)
     return sendAddon("PING " .. state.pingN, target and "WHISPER" or "GUILD", target)
 end
 
+-- Our own messages on the test prefix, logged as text; anything else by shape.
+-- AN carries a GUID: logged by its shape.
+local OURS = { "^PING %d+$", "^PONG %d+$", "^AQ %d+$", "^AR %d+$", "^AM %d+ [%w <>]+$" }
+local function addonText(text)
+    for _, p in ipairs(OURS) do if text:match(p) then return show(text) end end
+    local n, guid = text:match("^AN (%d+) (%S+)$")
+    if n then return show("AN " .. n) .. " [guid " .. Probe.Shape(guid) .. "]" end
+    return Probe.Shape(text)
+end
+
+-- A GUID's server field ("Player-<server>-<hex>"): a realm hint only, never
+-- a key (porting guide, "The realm is hidden"). Logged as a number.
+local function serverField(guid)
+    if not plainString(guid) then return nil end
+    return guid:match("^Player%-(%d+)%-")
+end
+
+local function rosterRowByGuid(guid)
+    if not plainString(guid) then return nil end
+    local okN, n = Probe:Try("GetNumGuildMembers", get("GetNumGuildMembers"))
+    if not okN or type(n) ~= "number" or secret(n) then return nil end
+    for i = 1, n do
+        local r = Probe.Pack(Probe:Try("GetGuildRosterInfo", get("GetGuildRosterInfo"), i))
+        if r[1] and plainString(r[18]) and r[18] == guid then
+            return { index = i, rankIndex = r[4], publicNote = r[8], guid = r[18] }
+        end
+    end
+    return nil
+end
+
+-- Whether another character's server field matches ours: "same", "different"
+-- or "unknown", plus both numbers (realm hints, no names).
+local function sameServer(name)
+    local mine = rosterRow(playerName())
+    local theirs = rosterRow(name)
+    local a, b = mine and serverField(mine.guid), theirs and serverField(theirs.guid)
+    if not a or not b then return "unknown", a, b end
+    return (a == b) and "same" or "different", a, b
+end
+
+local function noteShape(text)
+    if plainString(text) and text == MARKER then return "the marker" end
+    if plainString(text) and text == "" then return "empty" end
+    return Probe.Shape(text)
+end
+
+-- The other client's side of the annuaire procedure: it answers by itself.
+local function annAnswer(text, channel, sender)
+    local q = text:match("^AQ (%d+)$")
+    if q then
+        -- A GUILD query: the reply goes by WHISPER, 2-5 s later, to the
+        -- sender string exactly as the GUILD message carried it.
+        local delay = REPLY_MIN + math.random() * REPLY_SPAN
+        local same, a, b = sameServer(sender)
+        say(string.format("AQ %s on %s from %s (server field %s: mine %s, theirs %s): WHISPER reply in %.1f s",
+            q, show(channel), who(sender), same, show(a), show(b), delay))
+        C_Timer.After(delay, function()
+            sendAddon("AR " .. q, "WHISPER", sender)
+            state.replyWatch = { t = GetTime(), n = q }
+        end)
+        return true
+    end
+    local nq, guid = text:match("^AN (%d+) (%S+)$")
+    if nq then
+        -- A note query: re-read the roster, then say what that row's public
+        -- note is, by shape ("the marker", "empty", "str12", "missing").
+        Probe:Try("C_GuildInfo.GuildRoster", get("C_GuildInfo.GuildRoster"))
+        C_Timer.After(NOTE_WAIT, function()
+            local row = rosterRowByGuid(guid)
+            local seen = row and noteShape(row.publicNote) or "missing"
+            say("AN " .. nq .. ": that row's public note is " .. seen)
+            sendAddon("AM " .. nq .. " " .. seen, "GUILD")
+        end)
+        return true
+    end
+    return false
+end
+
+-- The asking client's side: the replies.
+local function annHeard(text, channel, sender)
+    local r = text:match("^AR (%d+)$")
+    if r then
+        local n = tonumber(r)
+        local same = sameServer(sender)
+        state.ann.route[n] = { channel = channel, sender = nameShape(sender), at = GetTime(), same = same }
+        local after = state.ann.askAt and string.format("%.1f s after the query", GetTime() - state.ann.askAt) or "no query sent"
+        say("AR " .. r .. " arrived on " .. show(channel) .. " from " .. who(sender) .. ", " .. after .. ", server field " .. same)
+        return true
+    end
+    local nm, seen = text:match("^AM (%d+) (.+)$")
+    if nm then
+        state.ann.notes[tonumber(nm)] = seen
+        say("AM " .. nm .. ": the other client sees " .. seen)
+        return true
+    end
+    return false
+end
+
 local function onAddon(prefix, text, channel, sender)
     if prefix ~= PREFIX or not plainString(text) or not plainString(sender) then return end
-    -- Only our own PING/PONG is logged as text; anything else on the prefix by shape.
-    local ours = text:match("^PING %d+$") or text:match("^PONG %d+$")
-    say("ADDON " .. show(channel) .. " from " .. who(sender) .. ": " .. (ours and show(text) or Probe.Shape(text)))
+    say("ADDON " .. show(channel) .. " from " .. who(sender) .. ": " .. addonText(text))
+    if sender == playerName() then return end   -- our own GUILD echo
     local n = text:match("^PING (%d+)$")
     if n then
-        if sender == playerName() then return end   -- our own GUILD echo
         if channel == "WHISPER" then sendAddon("PONG " .. n, "WHISPER", sender) else sendAddon("PONG " .. n, "GUILD") end
         return
     end
     n = text:match("^PONG (%d+)$")
-    if n and sender ~= playerName() then
+    if n then
         table.insert(state.pongs, { from = sender, channel = channel, n = tonumber(n) })
+        return
     end
+    if annAnswer(text, channel, sender) then return end
+    annHeard(text, channel, sender)
 end
 
 --------------------------------------------------------------------------------
@@ -292,24 +485,41 @@ local function startAttempt(what, name)
     say("ATTEMPT " .. what .. " " .. who(name))
 end
 
--- A guild line is logged as its global and its arguments' labels; any other
--- line with the whisperer's and the target's names replaced.
+-- A line that matches no global, by shape: its text can hold anyone's name.
+-- It says only whether the target's, the whisperer's or the made-up name is in it.
+local function unrecognized(text)
+    if not plainString(text) then return "unrecognized line " .. show(text) end
+    local plain, said = redact(Probe.Plain(text)), {}
+    if plain:find("<target>", 1, true) then said[#said + 1] = "the target" end
+    if plain:find("<whisperer>", 1, true) then said[#said + 1] = "the whisperer" end
+    if plain:find(NOBODY, 1, true) then said[#said + 1] = "the made-up name" end
+    return "unrecognized line " .. Probe.Shape(text) .. (#said > 0 and (", naming " .. table.concat(said, " and ")) or "")
+end
+
+-- A system line is logged as the global it matches and its arguments'
+-- labels, or by its shape when it matches none: never its text (#18: a group
+-- invite once logged the invited player's name). Only guild lines are
+-- logged outside an attempt, and collected past its first COLLECT seconds.
 local function note(kind, text)
     local a = state.attempt
-    local g, caps = whichGlobal(text)
+    local g, caps, isGuild = whichAny(text)
     local line
     if g then
         local args = {}
         for i, c in ipairs(caps) do args[i] = who(c) end
-        line = kind .. " [" .. g .. "] " .. table.concat(args, ", ")
+        line = kind .. " [" .. g .. "]" .. (#args > 0 and (" " .. table.concat(args, ", ")) or "")
     else
-        line = kind .. ": " .. (plainString(text) and show(redact(Probe.Plain(text))) or show(text))
+        line = kind .. ": " .. unrecognized(text)
+    end
+    local rw = state.replyWatch
+    if rw and GetTime() - rw.t <= REPLY_WATCH then
+        say("AFTER REPLY " .. rw.n .. ": " .. line)   -- the annuaire whisper reply: did it print anything?
     end
     local age = a and GetTime() - a.t
-    if a and (age <= COLLECT or (g and age <= RECORD)) then
+    if a and (age <= COLLECT or (isGuild and age <= RECORD)) then
         a.lines[#a.lines + 1] = string.format("+%.1fs %s", age, line)
         say("RESULT " .. a.what .. " " .. a.lines[#a.lines])
-    elseif g then
+    elseif isGuild then
         say("GUILD LINE " .. line)   -- passive: guild lines seen outside an attempt
     end
 end
@@ -349,13 +559,7 @@ local function sawGlobal(name)
 end
 
 -- Notes, by GUID, from the calling click (C_GuildInfo.SetNote has HasRestrictions).
--- A note as the log may hold it: its shape, and whether it is our marker.
-local function noteShape(text)
-    if plainString(text) and text == MARKER then return "the marker" end
-    if plainString(text) and text == "" then return "empty" end
-    return Probe.Shape(text)
-end
-
+-- A note as the log may hold it: noteShape (above), never its text.
 local saved = {}   -- the target's notes before the test, to put back (memory only)
 -- Returns ok and a redacted summary, never the row: a step's returns are saved.
 local function readNotes(name)
@@ -422,6 +626,159 @@ if registry and registry.RegisterCallback then
 end
 
 --------------------------------------------------------------------------------
+-- The Annuaire (#18): roster completeness, rank names, who can edit a note
+--------------------------------------------------------------------------------
+
+-- Rows a roster read gives: how many, how many distinct GUIDs, how many miss
+-- a name, a rank name or a GUID. readRow(i) returns name, rank name, GUID
+-- (or nil past the end); rows past `total` are read too (up to 5), in case
+-- the count and the rows disagree.
+local function countRows(total, readRow)
+    local c, seenGuid = { rows = 0, guids = 0, missing = 0 }, {}
+    for i = 1, (total or 0) + 5 do
+        local name, rank, guid = readRow(i)
+        if name ~= nil or guid ~= nil then
+            c.rows = c.rows + 1
+            local full = plainString(name) and name ~= "" and plainString(rank) and rank ~= ""
+                and plainString(guid) and guid ~= ""
+            if not full then c.missing = c.missing + 1 end
+            if plainString(guid) and guid ~= "" and not seenGuid[guid] then
+                seenGuid[guid] = true
+                c.guids = c.guids + 1
+            end
+        end
+    end
+    c.complete = type(total) == "number" and total > 0 and c.rows == total and c.guids == total and c.missing == 0
+    return c
+end
+
+-- The roster as this client sees it now, with "show offline" as it is.
+local function census()
+    local okT, total, online = Probe:Try("GetNumGuildMembers", get("GetNumGuildMembers"))
+    if not okT or secret(total) or type(total) ~= "number" then total = nil end
+    if secret(online) or type(online) ~= "number" then online = nil end
+    local okS, so = Probe:Try("GetGuildRosterShowOffline", get("GetGuildRosterShowOffline"))
+    local showOffline = "unreadable"
+    if okS and not secret(so) and type(so) == "boolean" then showOffline = tostring(so) end
+    local c = countRows(total, function(i)
+        local r = Probe.Pack(Probe:Try("GetGuildRosterInfo", get("GetGuildRosterInfo"), i))
+        if not r[1] then return nil end
+        return r[2], r[3], r[18]
+    end)
+    local summary = string.format("show offline %s, total %s, online %s, rows %d, distinct GUIDs %d, rows missing name/rank/GUID %d: %s",
+        showOffline, show(total), show(online), c.rows, c.guids, c.missing, c.complete and "COMPLETE" or "INCOMPLETE")
+    say("CENSUS " .. summary)
+    return summary, showOffline
+end
+
+-- The Member rank's "Edit Public Note" flag: our own rank's flags (the owner
+-- is a Member), flag EDIT_PUBLIC_NOTE. Returns true/false, or nil when it
+-- can't be read, and the client's label for that flag.
+local function readEditFlag()
+    local label = rawget(_G, "GUILDCONTROL_OPTION" .. EDIT_PUBLIC_NOTE)
+    label = plainString(label) and label or nil
+    local ok, _, _, rankIndex = Probe:Try("GetGuildInfo", get("GetGuildInfo"), "player")
+    if not ok or secret(rankIndex) or type(rankIndex) ~= "number" then return nil, label end
+    local okF, flags = Probe:Try("GuildControlGetRankFlags(" .. (rankIndex + 1) .. ")",
+        get("C_GuildInfo.GuildControlGetRankFlags"), rankIndex + 1)
+    if not okF or secret(flags) or type(flags) ~= "table" then return nil, label end
+    local v = flags[EDIT_PUBLIC_NOTE]
+    if secret(v) or type(v) ~= "boolean" then return nil, label end
+    return v, label
+end
+
+-- What the own-note test shows. Only a readable flag that is OFF lets a
+-- result say anything about members: with it on, editing proves nothing.
+local function selfEditVerdict(flag, sawMarker)
+    if flag == false then
+        return sawMarker and "self-edit possible with the permission off"
+            or "self-edit not possible with the permission off"
+    end
+    return "inconclusive (permission " .. (flag == true and "on" or "unreadable") .. ")"
+end
+
+local function annState()
+    local okL, locale = Probe:Try("GetLocale", get("GetLocale"))
+    say("locale " .. show(okL and locale))
+    local summary = census()
+    local names = {}
+    local okR, ranks = Probe:Try("GuildControlGetNumRanks", get("GuildControlGetNumRanks"))
+    if okR and not secret(ranks) and type(ranks) == "number" then
+        for r = 1, math.min(ranks, 10) do
+            local ok, n = Probe:Try("GuildControlGetRankName(" .. r .. ")", get("GuildControlGetRankName"), r)
+            names[#names + 1] = ok and show(n) or "?"
+        end
+    end
+    local rankText = #names > 0 and table.concat(names, ", ") or "unreadable"
+    say("rank names (1 = guild master): " .. rankText)
+    local okC, can = Probe:Try("CanEditPublicNote", get("CanEditPublicNote"))
+    local flag, label = readEditFlag()
+    local me = rosterRow(playerName())
+    local perms = "CanEditPublicNote " .. show(okC and can) .. ", own rank's flag " .. EDIT_PUBLIC_NOTE
+        .. " (" .. show(label) .. ") " .. show(flag) .. ", own server field " .. show(me and serverField(me.guid))
+    say(perms)
+    return show(okL and locale), summary, "ranks: " .. rankText, perms
+end
+
+local function annAsk()
+    state.ann.n = state.ann.n + 1
+    state.ann.route[state.ann.n] = nil
+    state.ann.askAt = GetTime()
+    local ok, res = sendAddon("AQ " .. state.ann.n, "GUILD")
+    return show(ok and res), "query " .. state.ann.n
+end
+
+-- The route step's own observation: the reply to the LAST query only.
+local function annRoute()
+    local got = state.ann.route[state.ann.n]
+    if got then
+        return true, string.format("AR %d on %s from [%s], %.1f s after the query, server field %s",
+            state.ann.n, show(got.channel), got.sender, got.at - (state.ann.askAt or got.at), got.same)
+    end
+    return false, "waiting for the other client's whisper (2-5 s)"
+end
+
+-- Ask the other client what it sees in our own public note (`phase`: "edit"
+-- or "restore"). The query carries our GUID; the log shows its shape.
+local function annNoteQuery(phase)
+    local me = rosterRow(playerName())
+    if not me or not plainString(me.guid) then return false, "own roster row not found" end
+    state.ann.noteN = state.ann.noteN + 1
+    state.ann.notes[state.ann.noteN] = nil
+    state.ann.phase[phase] = state.ann.noteN
+    local ok, res = sendAddon("AN " .. state.ann.noteN .. " " .. me.guid, "GUILD")
+    return show(ok and res), phase .. " query " .. state.ann.noteN
+end
+
+local function annNoteSeen(phase)
+    return function()
+        local n = state.ann.phase[phase]
+        local seen = n and state.ann.notes[n]
+        if seen then return true, "the other client sees: " .. seen end
+        return false, "waiting for the other client (about " .. NOTE_WAIT .. " s)"
+    end
+end
+
+local function annOwnNote()
+    local me = rosterRow(playerName())
+    local okC, can = Probe:Try("CanEditPublicNote", get("CanEditPublicNote"))
+    local flag, label = readEditFlag()
+    local text = "own public note " .. (me and noteShape(me.publicNote) or "(row not found)")
+        .. ", CanEditPublicNote " .. show(okC and can) .. ", flag " .. EDIT_PUBLIC_NOTE .. " (" .. show(label) .. ") " .. show(flag)
+    say(text)
+    return text
+end
+
+local function annVerdict()
+    local flag = readEditFlag()
+    local n = state.ann.phase.edit
+    local seen = n and state.ann.notes[n]
+    local verdict = selfEditVerdict(flag, seen == "the marker")
+    say("VERDICT own-note self-edit: " .. verdict .. " (flag " .. show(flag) .. ", the other client saw " .. show(seen) .. ")")
+    return verdict, "flag " .. show(flag), "seen " .. show(seen)
+end
+
+--------------------------------------------------------------------------------
 -- Commands
 --------------------------------------------------------------------------------
 
@@ -437,6 +794,7 @@ Probe:Command("ping", function(args)
     local name = (args or ""):match("^%s*(.-)%s*$")
     ping(name ~= "" and name or nil)
 end, "[First Surname]: a ping on the test prefix, GUILD (or WHISPER to a name)")
+Probe:Command("census", function() annState() end, "the roster's completeness, rank names, who can edit a note (#18)")
 Probe:Command("clear", function() Probe:ClearLog(); say("log cleared") end, "empty the saved log")
 
 --------------------------------------------------------------------------------
@@ -454,7 +812,7 @@ end
 
 Probe:Steps("owner", {
     title = "Owner: guild state, addon messages, whispers from clicks",
-    rev = 2,
+    rev = 3,
     { text = "Log in a character of Parse Partout on this account. Press Read.", button = "Read",
       run = readState, check = function() local f = get("IsInGuild"); return f ~= nil and f() == true, "in a guild" end },
     { text = "The guild strings of this client's language.", auto = true, run = readGlobals },
@@ -496,7 +854,7 @@ Probe:Steps("owner", {
 
 Probe:Steps("officer", {
     title = "Officer: guild invite from a click, results, notes",
-    rev = 2,
+    rev = 3,
     { text = "You need an officer who can invite, and a non-member online who agrees to be invited (a real recruit, or someone you remove after). Type /fp partout target First Surname with their exact name, then Next.",
       check = function() return state.target ~= nil, who(state.target) end },
     { text = "Your guild state.", auto = true, run = readState,
@@ -543,6 +901,65 @@ Probe:Steps("officer", {
     { text = "Type /reload to save the results.", reload = true },
 })
 
-NS._test = { Probe = Probe, state = state, toPattern = toPattern, whichGlobal = whichGlobal, PREFIX = PREFIX,
-    invite = invite, whisper = whisper, readNotes = readNotes, writeNote = writeNote, readInfoText = readInfoText,
-    collected = collected, sawGlobal = sawGlobal, ping = ping }
+-- The Annuaire (#18), on the owner's two clients. This client (A) runs the
+-- panel; the other (B) only needs the probe loaded: it answers by itself.
+Probe:Steps("annuaire", {
+    title = "Annuaire: roster completeness, the version marker, the reply route, own-note edits",
+    rev = 1,
+    { text = "Both accounts: deploy with -Probe, log in a guild character on each, /reload both.\nThis panel runs here (client A). The other client (B) answers by itself.\nOpen the guild window's Roster on this client, then press Next." },
+    { text = "This client's state: locale, the roster as it is now, rank names, who can edit a public note.",
+      auto = true, run = annState,
+      check = function() local f = get("IsInGuild"); return f ~= nil and f() == true, "in a guild" end },
+    { text = "In the Roster, UNTICK \"Show offline members\" (Afficher les membres hors ligne).\nThen press Count.",
+      button = "Count", run = census },
+    { text = "TICK \"Show offline members\" again.\nThen press Count.", button = "Count", run = census,
+      check = function()
+          local ok, v = pcall(get("GetGuildRosterShowOffline") or error)
+          if ok and secret(v) then return false, "show offline <secret>" end
+          return ok and v == true, "show offline " .. show(ok and v)
+      end },
+    { text = "Read the guild info text, from this click: its length and the Annuaire's version marker only (Annuaire=x.y.z or ParsePartout=x.y.z).",
+      button = "Read", run = readInfoText },
+    { text = "Press Ask: a GUILD query on the test prefix. Client B answers 2-5 s later by an addon WHISPER to the sender name the GUILD message carried.",
+      button = "Ask", run = annAsk },
+    { text = "Waiting for client B's whisper.", wait = annRoute, timeout = 15,
+      check = function()
+          local got = state.ann.route[state.ann.n]
+          return got ~= nil and got.channel == "WHISPER", got and ("on " .. show(got.channel)) or "nothing arrived"
+      end },
+    { text = "Did either client print a chat line about it, such as \"No player named ... is currently playing\"?",
+      ask = true },
+    { text = "Your own public note. In the Roster, look at your character's public note and WRITE IT DOWN somewhere (you put it back at the end).\nThen press Read.",
+      button = "Read", run = annOwnNote },
+    { text = "In the Roster, open your own character and set your public note to exactly:\nPartoutProbe\nCould you change it?",
+      ask = true },
+    { text = "Press Ask B: client B re-reads the roster and says what it sees in your note.", button = "Ask B",
+      run = function() return annNoteQuery("edit") end },
+    { text = "Waiting for client B (about 5 s).", wait = annNoteSeen("edit"), timeout = 40,
+      check = function()
+          local n = state.ann.phase.edit
+          local seen = n and state.ann.notes[n]
+          return seen == "the marker", "client B sees " .. show(seen)
+      end },
+    { text = "Put your public note back as it was (what you wrote down). Then press Ask B.", button = "Ask B",
+      run = function() return annNoteQuery("restore") end },
+    { text = "Waiting for client B (about 5 s).", wait = annNoteSeen("restore"), timeout = 40,
+      check = function()
+          local n = state.ann.phase.restore
+          local seen = n and state.ann.notes[n]
+          return seen ~= nil and seen ~= "the marker", "client B sees " .. show(seen)
+      end },
+    { text = "The own-note verdict.", auto = true, run = annVerdict },
+    { text = "Optional (Skip if not now): from inside a dungeon, with client B outside it, press Ask.",
+      button = "Ask", run = annAsk },
+    { text = "Waiting for client B's whisper.", wait = annRoute, timeout = 15 },
+    { text = "Type /reload on BOTH clients to save the results.", reload = true },
+})
+
+NS._test = { Probe = Probe, state = state, toPattern = toPattern, whichGlobal = whichGlobal, whichAny = whichAny,
+    PREFIX = PREFIX, invite = invite, whisper = whisper, readNotes = readNotes, writeNote = writeNote,
+    readInfoText = readInfoText, collected = collected, sawGlobal = sawGlobal, ping = ping,
+    markerOf = markerOf, countRows = countRows, census = census, selfEditVerdict = selfEditVerdict,
+    readEditFlag = readEditFlag, serverField = serverField, annState = annState, annAsk = annAsk,
+    annRoute = annRoute, annNoteQuery = annNoteQuery, annNoteSeen = annNoteSeen, annVerdict = annVerdict,
+    annOwnNote = annOwnNote }

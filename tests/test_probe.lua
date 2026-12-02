@@ -7,6 +7,16 @@
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
+-- Two client strings that aren't guild lines (enUS): a group invite and the
+-- "No player named" a whisper to a missing name prints. Set before the probe
+-- builds its patterns.
+ERR_INVITE_PLAYER_S = "You have invited %s to join your group."
+ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named '%s' is currently playing."
+-- Two the probe must survive: a "%f" Lua rejects when a match reaches it,
+-- and a catch-all that would match every line.
+ERR_ZZ_FRONTIER = "%f to go"
+ERR_ZZ_ANY = "%s"
+
 loadAddon()
 local FP = loadForeverProbe()
 local P = loadPartoutProbe()
@@ -39,7 +49,7 @@ check(log:find("own roster row: rankIndex 3", 1, true), "state finds the player'
 SlashCmdList.FOREVERPROBE("partout globals")
 log = newLog()
 check(log:find('ERR_GUILD_JOIN_S = "%s has joined the guild."', 1, true), "globals lists the join string")
-check(log:find("5 guild-related globals", 1, true), "  and counts them")
+check(log:find("6 guild-related globals", 1, true), "  and counts them (the group invite isn't one)")
 
 -- Patterns: names with a surname, positional specifiers.
 check(("Bob Smith has joined the guild."):find(P.toPattern(ERR_GUILD_JOIN_S)), "the join pattern takes a two-word name")
@@ -123,6 +133,28 @@ check(not log:find("Zed", 1, true) and not log:find("Bob", 1, true), "the target
 check(log:find("[ERR_GUILD_INVITE_S] the target [2 words]", 1, true), "  the target by label and shape")
 check(log:find("[ERR_GUILD_LEAVE_S] a name [2 words]", 1, true), "  anyone else by shape")
 
+-- A group invite is not a guild line, and no system line ever logs a name
+-- (#18: the saved log once held an invited player's name in full).
+eq(P.whichGlobal("You have invited Bob Smith to join your group."), nil, "a group invite is not a guild line")
+P.state.attempt = nil
+newLog()
+WoW.fire("CHAT_MSG_SYSTEM", "You have invited Bob Smith to join your group.")
+log = newLog()
+check(not log:find("GUILD LINE", 1, true), "  nor logged as one outside an attempt")
+check(not log:find("Bob", 1, true), "  and the invited player's name is never logged")
+P.invite("Zed Outsider", "plain")
+WoW.fire("CHAT_MSG_SYSTEM", "You have invited Bob Smith to join your group.")
+WoW.fire("CHAT_MSG_SYSTEM", "Bob Smith has come online.")
+WoW.fire("CHAT_MSG_SYSTEM", "Zed Outsider is not available.")
+log = newLog()
+check(not log:find("Bob", 1, true) and not log:find("Zed", 1, true), "lines collected in an attempt never log a name")
+check(log:find("[ERR_INVITE_PLAYER_S] a name [2 words]", 1, true), "  a known non-guild line: its global and shapes")
+check(log:find("unrecognized line str26", 1, true), "  an unknown one: its shape only")
+check(log:find("naming the target", 1, true), "  and whether it names the target")
+WoW.advance(11)
+WoW.fire("CHAT_MSG_SYSTEM", "You have invited Bob Smith to join your group.")
+eq(#P.state.attempt.lines, 3, "a non-guild line isn't collected after the window")
+
 -- A wait for the join completes on the join line only, however late (Codex P2 on #10).
 P.invite("Zed Outsider", "whisper+invite")
 local joined = P.collected(P.sawGlobal("ERR_GUILD_JOIN_S"))
@@ -158,16 +190,128 @@ eq(WoW.notesSet[1] and WoW.notesSet[1].guid, "Player-1-0000CA41", "SetNote takes
 eq(WoW.notesSet[1] and WoW.notesSet[1].isPublic, true, "  public note")
 check(not P.writeNote("Nobody Here", true, "x"), "a name not in the roster writes nothing")
 
+-- The Annuaire (#18): the version marker in the guild info text.
+eq(select(2, P.markerOf("Bienvenue !\nAnnuaire=1.4.2\nDiscord : x")), "1.4.2", "the marker's version is read")
+eq(P.markerOf("annuaire = v0.2.0-beta1"), "annuaire", "  in any case, with spaces and a v")
+eq(select(2, P.markerOf("annuaire = v0.2.0-beta1")), "0.2.0-beta1", "  a pre-release kept whole")
+eq(P.markerOf("ParsePartout=0.3.0"), "parsepartout", "  or under the ParsePartout key")
+eq(P.markerOf("Discord : discord.gg/exemple"), nil, "  none when absent")
+eq(P.markerOf(nil), nil, "  none without a text")
+WoW.guild.info = "Bienvenue ! Annuaire=1.4.2"
+newLog()
+SlashCmdList.FOREVERPROBE("partout info")
+log = newLog()
+check(log:find("marker annuaire=1.4.2", 1, true), "info logs the marker")
+check(not log:find("Bienvenue", 1, true), "  never the rest of the text")
+WoW.guild.info = "Discord : discord.gg/exemple"
+
+-- Roster completeness: rows, distinct GUIDs, rows missing a field.
+local function reader(rows)
+    return function(i) local r = rows[i]; if r then return r[1], r[2], r[3] end end
+end
+check(P.countRows(3, reader({ { "A B", "Raider", "G1" }, { "C D", "Raider", "G2" }, { "E F", "Member", "G3" } })).complete,
+    "three full rows of three: complete")
+local c = P.countRows(3, reader({ { "A B", "Raider", "G1" }, { "C D", "Raider", "G1" }, { "E F", "Member", "G3" } }))
+check(not c.complete and c.guids == 2, "a duplicated GUID is not complete")
+c = P.countRows(3, reader({ { "A B", "", "G1" }, { "C D", "Raider", "G2" }, { "E F", "Member", "G3" } }))
+check(not c.complete and c.missing == 1, "a row without a rank name is not")
+c = P.countRows(3, reader({ { "A B", "Raider", "G1" }, { "C D", "Raider", "G2" } }))
+check(not c.complete and c.rows == 2, "fewer rows than the total is not")
+check(not P.countRows(0, reader({})).complete, "an empty roster is not")
+newLog()
+SlashCmdList.FOREVERPROBE("partout census")
+log = newLog()
+check(log:find("total 2, online 2, rows 2, distinct GUIDs 2, rows missing name/rank/GUID 0: COMPLETE", 1, true),
+    "census counts the stub roster")
+check(log:find("show offline unreadable", 1, true), "  and says when show-offline can't be read")
+
+-- Who can rewrite a public note: the verdict needs the flag readable and off.
+eq(P.selfEditVerdict(false, true), "self-edit possible with the permission off", "verdict: flag off, marker seen")
+eq(P.selfEditVerdict(false, false), "self-edit not possible with the permission off", "  flag off, not seen")
+eq(P.selfEditVerdict(true, true), "inconclusive (permission on)", "  flag on: inconclusive, whatever was seen")
+eq(P.selfEditVerdict(nil, true), "inconclusive (permission unreadable)", "  unreadable: inconclusive")
+eq(P.readEditFlag(), nil, "the stub's rank flags have no flag 10: unreadable")
+
+-- The reply route, client B's side: a GUILD query answered 2-5 s later by an
+-- addon WHISPER to the sender string exactly as the GUILD message carried it.
+newLog()
+WoW.addonSent = {}
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "AQ 4", "GUILD", "Carl Martin-Doomhowl", "Aline Dubois", 0, 0, "", 0)
+eq(#WoW.addonSent, 0, "a query is not answered at once")
+WoW.advance(1.9)
+eq(#WoW.addonSent, 0, "  nor before 2 s")
+WoW.advance(3.2)
+local sent = WoW.addonSent[1]
+eq(sent and sent.message, "AR 4", "the query is answered within 5 s")
+eq(sent and sent.chatType, "WHISPER", "  by WHISPER")
+eq(sent and sent.target, "Carl Martin-Doomhowl", "  to the sender string exactly as the GUILD message carried it")
+WoW.fire("CHAT_MSG_SYSTEM", "No player named 'Carl Martin-Doomhowl' is currently playing.")
+log = newLog()
+check(log:find("AFTER REPLY 4: SYSTEM [ERR_CHAT_PLAYER_NOT_FOUND_S] a name [2 words-realm]", 1, true),
+    "a system line after the reply is logged, by its global")
+check(not log:find("Carl", 1, true), "  and no name is logged on the way")
+
+-- Client A's side: the query, then the whisper completes the wait.
+WoW.addonSent = {}
+P.annAsk()
+eq(WoW.addonSent[1] and WoW.addonSent[1].message, "AQ 1", "Ask sends a query")
+eq(WoW.addonSent[1] and WoW.addonSent[1].chatType, "GUILD", "  on GUILD (its own echo is not answered)")
+eq(#WoW.addonSent, 1, "  and nothing else")
+check(not P.annRoute(), "the route step waits")
+WoW.advance(3)
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "AR 1", "WHISPER", "Carl Martin", "Aline Dubois", 0, 0, "", 0)
+local okRoute, detail = P.annRoute()
+check(okRoute, "  and completes on the whisper")
+check(detail:find('on "WHISPER" from [2 words]', 1, true), "  recording its channel and the sender's shape")
+check(detail:find("server field same", 1, true), "  and whether both characters share a server field")
+P.annAsk()
+check(not P.annRoute(), "a new query waits for its own reply, not the last one")
+
+-- The own-note test: our GUID goes out; client B says what it sees.
+newLog()
+WoW.addonSent = {}
+P.annNoteQuery("edit")
+eq(WoW.addonSent[1] and WoW.addonSent[1].message, "AN 1 Player-1-0000A11E", "Ask B sends our GUID on GUILD")
+check(not newLog():find("0000A11E", 1, true), "  logged only by its shape")
+WoW.addonSent = {}
+WoW.guild.members[1].note = "PartoutProbe"
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "AN 9 Player-1-0000A11E", "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+eq(#WoW.addonSent, 0, "client B re-reads the roster before answering")
+WoW.advance(6)
+eq(WoW.addonSent[1] and WoW.addonSent[1].message, "AM 9 the marker", "  then says what that row's note is, by shape")
+WoW.guild.members[1].note = nil
+check(not P.annNoteSeen("edit")(), "the note wait waits")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "AM 1 the marker", "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+check(P.annNoteSeen("edit")(), "  and completes on client B's answer")
+eq(P.annVerdict(), "inconclusive (permission unreadable)", "an unreadable flag: the verdict is inconclusive")
+local realFlags = C_GuildInfo.GuildControlGetRankFlags
+GUILDCONTROL_OPTION10 = "Edit Public Note"
+C_GuildInfo.GuildControlGetRankFlags = function(rankOrder)   -- 1-based: only our Member rank (index 3) is off
+    local t = {}
+    for i = 1, 21 do t[i] = (rankOrder ~= 4) end
+    return t
+end
+local flag, label = P.readEditFlag()
+eq(flag, false, "flag 10 is read from our own rank's flags (a Member's, off)")
+eq(label, "Edit Public Note", "  with the client's own label for it")
+eq(P.annVerdict(), "self-edit possible with the permission off", "flag off and the marker seen: self-edit possible")
+WoW.guild.members[1].note = "PartoutProbe"
+check(P.annOwnNote():find("own public note the marker, CanEditPublicNote false, flag 10 (\"Edit Public Note\") false", 1, true),
+    "the own-note step reads our note by shape, the permission and the flag")
+WoW.guild.members[1].note = nil
+C_GuildInfo.GuildControlGetRankFlags = realFlags
+
 -- The procedures are defined.
 SlashCmdList.FOREVERPROBE("steps")
-local listed = { owner = false, officer = false }
+local listed = { owner = false, officer = false, annuaire = false }
 for _, l in ipairs(FP.lines) do
     for name in pairs(listed) do
-        if l.text:find("partout " .. name, 1, true) then listed[name] = true end
+        if l.text:find("partout " .. name .. "%f[^%w]") then listed[name] = true end   -- the whole name
     end
 end
 check(listed.owner, "the owner procedure is listed")
 check(listed.officer, "the officer procedure is listed")
+check(listed.annuaire, "the annuaire procedure is listed")
 
 -- Nothing in chat but the deliberate stimulus (none was printed here).
 eq(#newChat(), 0, "nothing in chat")

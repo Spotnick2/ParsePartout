@@ -7,8 +7,9 @@ updated in the same PR.
 The probe is `Tools/PartoutProbe`, a ForeverProbe module (`..\ForeverProbe\docs\GUIDE.md`).
 Deploy it with `pwsh Tools\deploy.ps1 -Probe`, then `/reload` in game:
 - `/fp partout` lists its commands: `state`, `globals`, `info`, `target <First Surname>`,
-  `ping [First Surname]`, `clear`.
-- `/fp steps partout owner` and `/fp steps partout officer` start the procedures below.
+  `ping [First Surname]`, `census`, `clear`.
+- `/fp steps partout owner`, `/fp steps partout officer` and `/fp steps partout annuaire` start
+  the procedures below.
 - Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log) and
   `ForeverProbe.lua` (`steps.records["PartoutProbe/<name>"]`), read after a `/reload`.
 
@@ -16,10 +17,15 @@ Addon messages in the probe use the test prefix `ParsePartoutT`, never the addon
 whisper is logged by shape only (type and length), never its words or its sender. Other players'
 names (the whisperer, the target, anyone in a guild line) are logged as a label and the name's
 shape, e.g. `the target [2 words]` or `a name [2 words-realm]` (so a realm suffix still shows),
-never spelled out; system lines that match no guild string have those two names replaced. Notes
-are logged and returned by shape, or as `the marker` when they hold the probe's `PartoutProbe`,
-never their text. After an invite, every line is collected for 10 s, then guild lines for 5
-minutes; the join and decline waits end only on that line (their timeout records a FAIL).
+never spelled out. A system line is logged as the client string it matches (`[ERR_...]`) with its
+arguments' shapes, or by its shape alone when it matches none (`unrecognized line str26`, plus
+whether the target's or the whisperer's name is in it), never its text. Only guild strings count
+as guild lines: the group invite (`ERR_INVITE_PLAYER_S`) is not one, since an earlier version
+counted it and saved an invited player's name (#18). Notes are logged and returned by shape, or as
+`the marker` when they hold the probe's `PartoutProbe`, never their text; GUIDs by shape, except
+the server field's number (a realm hint, porting guide). After an invite, every line is collected
+for 10 s, then guild lines for 5 minutes; the join and decline waits end only on that line (their
+timeout records a FAIL).
 
 ## Still open
 
@@ -35,6 +41,10 @@ minutes; the join and decline waits end only on that line (their timeout records
 | A whisper sent from a click, from a timer (no click) and from a chat link's click, to "First Surname" | The [Bienvenue] link, the [Répondre] link; whether anything can be sent without a click. | owner procedure |
 | A whisper's payload outside an instance: text, sender, GUID (arg 12), secret or not | Detection and the requester's GUID. | owner procedure (shape only) |
 | The join line in this client's language | Closing requests on a join. Measured enUS on 70338 (GuildSpy); French not yet. | `globals`, and passively: the probe logs every guild system line it recognizes |
+| Is the roster complete with "Show offline members" on, and with it off: rows = `GetNumGuildMembers()`, distinct GUIDs, no row without a name, rank name or GUID? | The Annuaire (#18) reads the whole roster: whether it must turn "show offline" on, or can only trust a complete read. | annuaire procedure, `census` |
+| `C_GuildInfo.GetInfoText` from a click: does it work, is it secret, and is the Annuaire's marker (`Annuaire=x.y.z`, or `ParsePartout=x.y.z`) read back? | The version check's target version (#18). | annuaire procedure (length and marker only) |
+| Can a Member rewrite their own public note with the rank's "Edit Public Note" flag off, and does the other client see it? | Whether a note is a trustworthy source for teams and alt links, or #4's officer-pushed data must be the authority. | annuaire procedure (verdict only when the flag is readable and off; flag 10's label is logged to confirm the index) |
+| A GUILD addon query answered 2-5 s later by an addon WHISPER to the sender string exactly as the GUILD message carried it: delivered? Any system line ("No player named ...")? Same server field on both? | The version check's answers (#18) and #4's replies. | annuaire procedure |
 
 ## The procedures
 
@@ -52,6 +62,21 @@ from the Invite button (received? then declined: what came back, including
 name nobody has (what came back); the notes read, written from a click, read back and restored;
 the guild info text. ForeverProbe is a private developer tool: give the officer the
 `ForeverProbe` and `PartoutProbe` folders, or run it on an officer's account yourself.
+
+**annuaire** (#18; the owner's two clients, both Member rank, both in the guild). Deploy `-Probe`
+on both; the panel runs on client A, and client B only needs the probe loaded, since it answers by
+itself. Client A's state: locale, the roster's completeness (`GetGuildRosterShowOffline()`,
+`GetNumGuildMembers()` total and online against the rows read), rank names, `CanEditPublicNote()`
+and the own rank's "Edit Public Note" flag (`C_GuildInfo.GuildControlGetRankFlags`, flag 10, its
+client label logged). Then the roster re-counted with "Show offline members" unticked, and again
+ticked. The guild info text from a click (length and marker). A GUILD query (`AQ n` on the test
+prefix): client B whispers `AR n` back 2-5 s later to the sender string as received, and logs any
+system line for 5 s after; client A waits 15 s (a timeout is a FAIL), then asks whether either
+client printed a line. The own-note test: write the note down, set it to `PartoutProbe` in
+Blizzard's roster, client B re-reads the roster and reports that row's note by shape
+(`AN`/`AM`, by GUID), put it back and check again; the verdict is "self-edit possible with the
+permission off" only when the flag is readable and off, otherwise "inconclusive". Optional: the
+query again from inside a dungeon. `/reload` both clients.
 
 ## Measured
 
