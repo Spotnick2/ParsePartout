@@ -92,7 +92,7 @@ end
 function Roster.Update()
     local g = API.GuildKey()
     if g ~= guild then
-        guild, complete = g, nil
+        guild, complete, lastRequest = g, nil, nil   -- a new guild's roster isn't held back by the gap
         notify("guild")
         if Roster.Home() then Roster.Request() end
     end
@@ -114,6 +114,13 @@ function Roster.Update()
     notify("rows")
 end
 
+-- The newest read's rows when it is complete, in Parse Partout; nil otherwise
+-- (no read yet, an incomplete read, another guild). Levels.lua compares them.
+function Roster.CompleteRows()
+    if why or not complete then return nil end
+    return complete.rows
+end
+
 -- A roster event: one read a second at most.
 function Roster.Changed()
     if pending then return end
@@ -124,8 +131,8 @@ function Roster.Changed()
     end)
 end
 
--- Asks the server for a fresh roster, at most every REQUEST_GAP seconds, and
--- only in the guild the addon is for.
+-- Asks the server for a fresh roster, at most every REQUEST_GAP seconds in one
+-- guild, and only in the guild the addon is for.
 function Roster.Request()
     if not Roster.Home() then return false end
     local now = GetTime()

@@ -124,6 +124,12 @@ Le **bouton de la minicarte** (aussi dans la liste des addons de la minicarte) :
 ou ferme l'annuaire, clic droit la page d'options. Son info-bulle compte les joueurs en ligne et
 la guilde. Pour le cacher : **Bouton de la minicarte**, sur la page d'options.
 
+Quand un membre de la guilde atteint le **niveau 60**, Parse Partout le dit dans votre
+discussion, avec une fanfare : « Nom a atteint le niveau 60, le niveau maximum ! ». Seulement ce
+qui se passe pendant que vous jouez : un niveau pris en votre absence n'est jamais annoncé comme
+une nouvelle. La ligne et le son se coupent chacun depuis la page d'options. Avec GuildSpy
+chargé, c'est lui qui l'annonce : Parse Partout se tait, pour ne pas le dire deux fois.
+
 ## Langue
 
 Le français est la langue principale de l'addon ; l'anglais est pris en charge aussi. Par défaut,
@@ -213,6 +219,12 @@ command also has its French name (`aide`, `langue`, `erreurs`).
 **Minimap button** (also in the minimap's addon list): left-click opens or closes the directory,
 right-click the options page. Its tooltip counts the players online and the guild. To hide it:
 **Minimap button**, on the options page.
+
+When a guildmate reaches **level 60**, Parse Partout says so in your chat, with a fanfare: "Name
+reached level 60, the level cap!". Only what happens while you play: a level gained while you
+were away is never announced as news. The line and the sound each turn off on the options page.
+With GuildSpy loaded, GuildSpy announces it and Parse Partout stays silent, so it's never said
+twice.
 
 **Language:** French is the addon's main language, and English is supported. By default it
 follows the game: a French client shows French, any other client English. `/pp language fr` or
