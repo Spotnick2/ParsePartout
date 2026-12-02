@@ -33,6 +33,9 @@ Release notes are in French first, then English.
 - Un bouton sur la minicarte, aussi dans la liste des addons de la minicarte : clic gauche,
   l'annuaire ; clic droit, les options. Son info-bulle compte les joueurs en ligne. Il se cache
   depuis les options.
+- Un membre qui atteint le niveau 60 est annoncé dans votre discussion, avec une fanfare ; la
+  ligne et le son se coupent chacun dans les options. Rien quand GuildSpy est chargé : il
+  l'annonce déjà.
 
 ---
 
@@ -61,6 +64,8 @@ Release notes are in French first, then English.
 - At the bottom of the directory: the guild's number of characters, mains and alts.
 - A minimap button, also in the minimap's addon list: left-click the directory, right-click the
   options. Its tooltip counts the players online. Hide it from the options.
+- A guildmate reaching level 60 is announced in your chat, with a fanfare; the line and the sound
+  each turn off in the options. Nothing when GuildSpy is loaded: it announces it already.
 
 ## v0.1.0
 

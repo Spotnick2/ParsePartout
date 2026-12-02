@@ -114,6 +114,13 @@ function Roster.Update()
     notify("rows")
 end
 
+-- The newest read's rows when it is complete, in Parse Partout; nil otherwise
+-- (no read yet, an incomplete read, another guild). Levels.lua compares them.
+function Roster.CompleteRows()
+    if why or not complete then return nil end
+    return complete.rows
+end
+
 -- A roster event: one read a second at most.
 function Roster.Changed()
     if pending then return end

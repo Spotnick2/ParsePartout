@@ -109,8 +109,29 @@ local function build()
     end
     Options._test.minimap = minimap
 
+    -- A guildmate reaching the level cap (#19): the chat line, the fanfare.
+    local above = minimap
+    for _, cap in ipairs({ { "capChat", "OPTIONS_CAP_CHAT", PP.Settings.SetCapChat },
+                           { "capSound", "OPTIONS_CAP_SOUND", PP.Settings.SetCapSound } }) do
+        local key, text, set = cap[1], cap[2], cap[3]
+        local box = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+        box:SetSize(24, 24)
+        box:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -4)
+        box:SetScript("OnClick", function(self) set(self:GetChecked() == true) end)
+        local boxLabel = box.text or label(panel, "", "GameFontHighlight", true)
+        if not box.text then boxLabel:SetPoint("LEFT", box, "RIGHT", 4, 0) end
+        refreshers[#refreshers + 1] = function()
+            box:SetChecked(PP.db[key] ~= false)
+            boxLabel:SetText(L(text, API.LevelCap()))
+        end
+        Options._test[key] = box
+        above = box
+    end
+    local capHint = label(panel, "OPTIONS_CAP_HINT", "GameFontDisableSmall")
+    capHint:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 28, 0)
+
     local language = label(panel, "OPTIONS_LANGUAGE", "GameFontNormal")
-    language:SetPoint("TOPLEFT", minimap, "BOTTOMLEFT", 4, -12)
+    language:SetPoint("TOPLEFT", capHint, "BOTTOMLEFT", -24, -12)
     local choices = {}
     for _, v in ipairs(PP.Locale.LANGUAGES) do choices[#choices + 1] = { v, "LANGUAGE_" .. v } end
     local last, group = radios(panel, language, choices, function() return PP.db.language end,

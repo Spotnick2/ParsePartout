@@ -1,0 +1,178 @@
+-- A guildmate reaching the level cap (#19): said in the player's own chat
+-- for what this session saw (never the session's first read), in French or
+-- English, the name in its class colour, with a fanfare once per read; the
+-- line and the sound each turned off on their own; never with GuildSpy
+-- loaded; an incomplete read waits for the next complete one; nothing of
+-- another guild.
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+RAID_CLASS_COLORS = { WARRIOR = { colorStr = "ffc69b6d" }, MAGE = { colorStr = "ff3fc7eb" } }
+
+-- Invented members.
+local n = 0
+local function member(name, level, class, online)
+    n = n + 1
+    return { name = name, rank = 3, level = level, class = class, online = online,
+             guid = string.format("Player-1-%08X", 0xB00 + n) }
+end
+WoW.guild.members = {
+    member("Aline Dubois", 40, "MAGE", true),
+    member("Bram Tilleul", 59, "WARRIOR", true),
+    member("Cora Vallon", 58, "MAGE", false),
+    member("Dino Pré", 60, "WARRIOR", false),
+    member("Fay Lunel", 59, "MAGE", true),
+}
+local function m(name)
+    for _, x in ipairs(WoW.guild.members) do if x.name == name then return x end end
+end
+local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local sounds = {}
+PlaySound = function(kit, channel) sounds[#sounds + 1] = tostring(kit) .. " " .. tostring(channel) end
+
+local PP = loadAddon()
+local L = PP.Levels
+local function read()
+    sounds = {}
+    PP.Roster.Update()
+    local out = {}
+    for _, line in ipairs(newChat()) do out[#out + 1] = plain(line) end
+    return out
+end
+
+-- The pure part.
+local r = { { guid = "g1", name = "Une", level = 70 }, { guid = "g2", name = "Deux", level = 70 } }
+local reached, now = L.Reached({ g1 = 69, g2 = 70 }, r, 70)
+eq(#reached == 1 and reached[1].name, "Une", "Reached: from under the cap to the cap, against the cap given")
+eq(now.g1, 70, "  the levels kept for the next read")
+eq(#L.Reached(nil, r, 70), 0, "  no earlier read: nothing")
+
+-- The session's first read only records: Dino, already 60, isn't news.
+newChat()
+L._test.reset()
+eq(#read(), 0, "the session's first read: nothing said")
+eq(#sounds, 0, "  no sound")
+
+-- Bram reaches 60: one line, his name in his class colour.
+m("Bram Tilleul").level = 60
+sounds = {}
+PP.Roster.Update()
+local raw = newChat()
+eq(raw[1] and plain(raw[1]), "Parse Partout Bram Tilleul a atteint le niveau 60, le niveau maximum !",
+   "a guildmate reaching the cap is said, in French")
+check(raw[1] and raw[1]:find("|cffc69b6dBram Tilleul|r", 1, true), "  the name in its class colour")
+eq(#raw, 1, "  once")
+eq(table.concat(sounds, "|"), "888 SFX", "  with GuildSpy's fanfare, through the game's sound effects")
+eq(#read(), 0, "the next read: not again")
+
+-- A level under the cap is no news; a member who joins at the cap isn't either.
+m("Cora Vallon").level = 59
+eq(#read(), 0, "a level under the cap: nothing")
+m("Cora Vallon").level = 60
+table.insert(WoW.guild.members, member("Eli Sorbier", 60, "MAGE", true))
+local lines = read()
+eq(table.concat(lines, "|"), "Parse Partout Cora Vallon a atteint le niveau 60, le niveau maximum !",
+   "Cora said; Eli, who joined at the cap, not")
+
+-- Two in one read: by name.
+table.insert(WoW.guild.members, member("Kim Abrial", 59, "MAGE", true))
+table.insert(WoW.guild.members, member("Kai Zelle", 59, "WARRIOR", true))
+read()
+m("Kim Abrial").level, m("Kai Zelle").level = 60, 60
+eq(table.concat(read(), "|"), "Parse Partout Kai Zelle a atteint le niveau 60, le niveau maximum !"
+   .. "|Parse Partout Kim Abrial a atteint le niveau 60, le niveau maximum !", "two in one read: by name")
+eq(#sounds, 1, "  one fanfare")
+
+-- An incomplete read waits: the level is said at the next complete one.
+WoW.guild.hideOffline = true
+m("Aline Dubois").level = 60
+check(PP.Roster.CompleteRows() ~= nil, "(the last read was complete)")
+eq(#read(), 0, "an incomplete read: nothing")
+check(PP.Roster.CompleteRows() == nil, "  (it is incomplete)")
+WoW.guild.hideOffline = nil
+eq(table.concat(read(), "|"), "Parse Partout Aline Dubois a atteint le niveau 60, le niveau maximum !",
+   "  the next complete read says it")
+
+-- A level the client hides keeps the earlier one.
+m("Fay Lunel").level = WoW.Secret("level")
+eq(#read(), 0, "a secret level: nothing, no error")
+m("Fay Lunel").level = 60
+eq(table.concat(read(), "|"), "Parse Partout Fay Lunel a atteint le niveau 60, le niveau maximum !",
+   "  then 59 to 60 is still seen")
+
+-- With GuildSpy loaded, GuildSpy says it: silent, and not said later either.
+table.insert(WoW.guild.members, member("Gus Ombrage", 59, "WARRIOR", true))
+read()
+WoW.loadedAddOns.GuildSpy = true
+m("Gus Ombrage").level = 60
+eq(#read(), 0, "GuildSpy loaded: silent")
+eq(#sounds, 0, "  no sound either")
+WoW.loadedAddOns.GuildSpy = nil
+eq(#read(), 0, "  and not said once it's gone")
+
+-- In English.
+table.insert(WoW.guild.members, member("Hal Brisé", 59, "MAGE", true))
+read()
+PP.Settings.SetLanguage("en")
+m("Hal Brisé").level = 60
+eq(table.concat(read(), "|"), "Parse Partout Hal Brisé reached level 60, the level cap!", "in English")
+PP.Settings.SetLanguage("fr")
+
+-- The chat line off: the fanfare still plays, the levels still followed;
+-- back on, nothing old is said.
+table.insert(WoW.guild.members, member("Lia Morvan", 59, "MAGE", true))
+read()
+PP.Settings.SetCapChat(false)
+eq(rawget(ParsePartoutDB, "capChat"), false, "the chat line off: saved")
+m("Lia Morvan").level = 60
+eq(#read(), 0, "  a level-up: no line")
+eq(#sounds, 1, "  the fanfare still plays")
+PP.Settings.SetCapChat(true)
+eq(rawget(ParsePartoutDB, "capChat"), nil, "  back on: nothing saved (the default)")
+eq(#read(), 0, "  the level-up seen while off isn't said")
+
+-- The sound off: the line, no fanfare. Turning it back on plays it once.
+table.insert(WoW.guild.members, member("Max Orrin", 59, "WARRIOR", true))
+read()
+PP.Settings.SetCapSound(false)
+eq(rawget(ParsePartoutDB, "capSound"), false, "the sound off: saved")
+m("Max Orrin").level = 60
+eq(#read(), 1, "  a level-up: the line")
+eq(#sounds, 0, "  no fanfare")
+sounds = {}
+PP.Settings.SetCapSound(true)
+eq(rawget(ParsePartoutDB, "capSound"), nil, "  back on: nothing saved (the default)")
+eq(table.concat(sounds, "|"), "888 SFX", "  turning it on plays it, to hear it")
+
+-- The two boxes on the options page, the cap in their labels.
+PP.Options._test.panel:Show()
+for _, case in ipairs({ { "capChat", "Annoncer dans la discussion qui atteint le niveau 60" },
+                        { "capSound", "Jouer un son quand un membre atteint le niveau 60" } }) do
+    local key, text = case[1], case[2]
+    local box = PP.Options._test[key]
+    check(box:GetChecked() == true, key .. "'s box: ticked by default")
+    eq(type(box.text) == "table" and box.text:GetText(), text, "  the cap in its label")
+    box:SetChecked(false)
+    box:GetScript("OnClick")(box)
+    eq(rawget(ParsePartoutDB, key), false, "  unticking it turns it off")
+    check(not box:GetChecked(), "  and the box stays unticked")
+    box:SetChecked(true)
+    box:GetScript("OnClick")(box)
+    eq(rawget(ParsePartoutDB, key), nil, "  ticking it turns it back on")
+end
+PP.Options._test.panel:Hide()
+
+-- Another guild: nothing; back in Parse Partout, its first read only records.
+table.insert(WoW.guild.members, member("Ivo Rance", 59, "WARRIOR", true))
+read()
+WoW.guild.name = "Autre Guilde"
+m("Ivo Rance").level = 60
+eq(#read(), 0, "another guild: nothing")
+WoW.guild.name = "Parse Partout"
+eq(#read(), 0, "back in Parse Partout: its first read only records")
+table.insert(WoW.guild.members, member("Jo Ferrand", 59, "MAGE", true))
+read()
+m("Jo Ferrand").level = 60
+eq(#read(), 1, "  then a level-up is said again")
+
+done("test_levels")
