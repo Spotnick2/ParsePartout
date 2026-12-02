@@ -75,9 +75,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the
   sound are two settings (`capChat`, `capSound`). Silent whenever GuildSpy is loaded
-  (`API.AddOnLoaded`, checked when it would speak). A level gained fires no roster event, so it
-  asks for the roster every 60 s while an announcement is on (GuildSpy's poll; not with GuildSpy
-  loaded, which asks for its own).
+  (`API.AddOnLoaded`, checked when it would speak). A level gained fires no roster event, nor may
+  the request, so it asks for the roster every 60 s and reads it 5 s later (GuildSpy's poll),
+  also with both announcements off, to keep the levels current; not with GuildSpy loaded.
 - **`Window.lua`**: the standalone window (`ParsePartoutWindow`), a native `PortraitFrameTemplate`
   (a plain fallback when the template is missing), movable, its place saved, closed by Esc
   (`UISpecialFrames`). It hosts the Annuaire's panel; the guild tab borrows the same panel.

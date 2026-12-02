@@ -162,43 +162,46 @@ for _, case in ipairs({ { "capChat", "Annoncer dans la discussion qui atteint le
 end
 PP.Options._test.panel:Hide()
 
--- A quiet session (Codex, #26): a level gained fires no roster event, so the
--- roster is asked for every POLL seconds while an announcement is on, and
--- its read says the level. Not with GuildSpy loaded (it asks for its own),
--- nor with both announcements off.
+-- A quiet session (Codex, #26): a level gained fires no roster event, and
+-- the request may fire none either (here, none ever does). So every POLL
+-- seconds the roster is asked for and read SETTLE seconds later, and the read
+-- says the level. Not with GuildSpy loaded (it asks for its own). With both
+-- announcements off it still polls: turned back on, no old level-up is said.
 local requests = 0
 local realRoster = C_GuildInfo.GuildRoster
-C_GuildInfo.GuildRoster = function()
-    requests = requests + 1
-    WoW.fire("GUILD_ROSTER_UPDATE", false)
-end
+C_GuildInfo.GuildRoster = function() requests = requests + 1 end
 local function poll()
     requests = 0
     WoW.advance(L.POLL)
-    return requests
+    local asked = requests
+    WoW.advance(L.SETTLE)              -- the kit runs a timer at the advance's end:
+    WoW.advance(PP.Roster.COALESCE)    -- one advance per step
+    local out = {}
+    for _, line in ipairs(newChat()) do out[#out + 1] = plain(line) end
+    return asked, out
 end
 table.insert(WoW.guild.members, member("Hugo Brun", 59, "MAGE", true))
+table.insert(WoW.guild.members, member("Iris Vidal", 59, "WARRIOR", true))
 read()
 m("Hugo Brun").level = 60
-eq(poll(), 1, "a quiet session: the roster asked for within " .. L.POLL .. " s")
-WoW.advance(PP.Roster.COALESCE)
-local said = newChat()
-check(#said == 1 and plain(said[1]):find("Hugo Brun a atteint le niveau 60", 1, true) ~= nil, "  and its read says the level")
-eq(poll(), 1, "  asked again " .. L.POLL .. " s later")
+local asked, said = poll()
+eq(asked, 1, "a quiet session: the roster asked for within " .. L.POLL .. " s")
+check(#said == 1 and said[1]:find("Hugo Brun a atteint le niveau 60", 1, true) ~= nil,
+      "  read with no roster event: the level said")
+eq((poll()), 1, "  asked again " .. L.POLL .. " s later")
 WoW.loadedAddOns.GuildSpy = true
-eq(poll(), 0, "GuildSpy loaded: not asked (it asks for its own)")
+eq((poll()), 0, "GuildSpy loaded: not asked (it asks for its own)")
 WoW.loadedAddOns.GuildSpy = nil
 PP.Settings.SetCapChat(false)
 PP.Settings.SetCapSound(false)
-eq(poll(), 0, "both announcements off: not asked")
-PP.Settings.SetCapSound(true)
-eq(poll(), 1, "  the sound alone on: asked")
-PP.Settings.SetCapSound(false)
+m("Iris Vidal").level = 60
+asked, said = poll()
+eq(asked, 1, "both announcements off: still asked (the levels kept current)")
+eq(#said, 0, "  nothing said")
 PP.Settings.SetCapChat(true)
-eq(poll(), 1, "  the chat line alone on: asked")
 PP.Settings.SetCapSound(true)
-WoW.advance(PP.Roster.COALESCE)
-newChat()
+asked, said = poll()
+eq(#said, 0, "  turned back on: the level gained meanwhile isn't said")
 C_GuildInfo.GuildRoster = realRoster
 
 -- Another guild: nothing; back in Parse Partout, its first read only records.

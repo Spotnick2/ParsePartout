@@ -10,8 +10,10 @@
 -- level gained meanwhile is said at the next complete read. Nothing is saved.
 --
 -- A level gained fires no roster event (GuildSpy measured it, hence its
--- Scanner.POLL), so the roster is asked for every POLL seconds while an
--- announcement is on (Codex, #26).
+-- Scanner.POLL), and a roster request may fire none either (Compat.lua), so
+-- every POLL seconds the roster is asked for, then read SETTLE seconds later
+-- (Codex, #26). Also with both announcements off: the levels stay current, so
+-- turning one back on never says an old level-up.
 --
 -- With it, GuildSpy's fanfare (its Scanner.CAP_SOUND), once per read, under
 -- its own setting: a muted chat line doesn't mute it (GuildSpy's rule). The
@@ -76,12 +78,14 @@ end
 PP.Roster.OnChange(onRoster)
 
 -- The poll. GuildSpy loaded asks for its own (and says the level itself);
--- Roster.Request keeps it to Parse Partout and to its own gap.
+-- Roster.Request keeps it to Parse Partout and to its own gap, and
+-- Roster.Changed shares a read with an event's.
 Levels.POLL = 60
+Levels.SETTLE = 5
 local function poll()
-    local db = PP.db
-    if db and (db.capChat ~= false or db.capSound ~= false) and not API.AddOnLoaded("GuildSpy") then
+    if not API.AddOnLoaded("GuildSpy") then
         PP.Roster.Request()
+        C_Timer.After(Levels.SETTLE, PP.Roster.Changed)
     end
     C_Timer.After(Levels.POLL, poll)
 end
