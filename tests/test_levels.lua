@@ -202,6 +202,35 @@ PP.Settings.SetCapChat(true)
 PP.Settings.SetCapSound(true)
 asked, said = poll()
 eq(#said, 0, "  turned back on: the level gained meanwhile isn't said")
+-- Turned back on before any read (Codex, #26): the first read after only
+-- records; the next level-up is said.
+table.insert(WoW.guild.members, member("Jules Pradel", 59, "MAGE", true))
+table.insert(WoW.guild.members, member("Kim Aubert", 59, "WARRIOR", true))
+read()
+PP.Settings.SetCapChat(false)
+PP.Settings.SetCapSound(false)
+read()
+m("Jules Pradel").level = 60
+PP.Settings.SetCapChat(true)
+PP.Settings.SetCapSound(true)
+eq(#read(), 0, "turned back on before any read: the level gained while muted isn't said")
+m("Kim Aubert").level = 60
+eq(#read(), 1, "  the next level-up is")
+-- One of the two off alone isn't muted: a level gained then is said at the
+-- next read, the other turned back on or not.
+table.insert(WoW.guild.members, member("Lou Garnier", 59, "MAGE", true))
+table.insert(WoW.guild.members, member("Mia Roche", 59, "WARRIOR", true))
+read()
+PP.Settings.SetCapChat(false)
+read()
+m("Lou Garnier").level = 60
+PP.Settings.SetCapChat(true)
+eq(#read(), 1, "the chat line alone off, then on again: the level-up said")
+PP.Settings.SetCapSound(false)
+read()
+m("Mia Roche").level = 60
+PP.Settings.SetCapSound(true)
+eq(#read(), 1, "the sound alone off, then on again: the level-up said")
 C_GuildInfo.GuildRoster = realRoster
 
 -- Another guild: nothing; back in Parse Partout, its first read only records.
