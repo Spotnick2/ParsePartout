@@ -26,6 +26,7 @@ Version.lua
 Directory.lua
 Versions.lua
 Roster.lua
+Accounts.lua
 Comm.lua
 Annuaire.lua
 Drawers.lua

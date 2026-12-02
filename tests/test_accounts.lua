@@ -1,0 +1,168 @@
+-- The guild's account count (#27), from the server's reply to GuildInfo():
+-- asked quietly each time the directory shows (at most every GAP seconds),
+-- again when someone joins or leaves while it's shown; our ask's two reply
+-- lines hidden from chat, a /guildinfo the player types read and left there.
+-- The footer: mains = accounts, alts = players - accounts, the linked ones in
+-- brackets; before a reply, the linked alts alone. The client is French.
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+-- The chat frames' message filters, and the reply's two lines as the client
+-- writes them (enUS; the French template is checked in game).
+local filters = {}
+ChatFrameUtil = { AddMessageEventFilter = function(event, fn) filters[#filters + 1] = { event, fn } end }
+GUILD_INFO_TEMPLATE = "Guild created %1$d-%2$d-%3$d, %4$d players, %5$d accounts"
+CHAT_GUILD_SEND = "Guild: "
+
+-- Invented members: a main and its linked alt, two mains, an alt no note links.
+local n = 0
+local function member(name, rank, note)
+    n = n + 1
+    return { name = name, rank = rank, level = 60, class = "WARRIOR", note = note or "", online = true,
+             guid = string.format("Player-1-%08X", 0x900 + n) }
+end
+WoW.guild.ranks = { "Guild Master", "Conclave", "Officier", "Core Lead", "Raider", "Member", "Initiate" }
+WoW.guild.members = {
+    member("Aline Dubois", 5),
+    member("Bram Tilleul", 4, "Parse Bleu"),
+    member("Bram Second", 5, "Main: Bram Tilleul"),
+    member("Cora Vallon", 5),
+    member("Dino Pré", 5),
+}
+
+-- The server: two system lines a moment after the ask. `chat` is what the
+-- chat frames show of the system lines (what no filter hides).
+local asks, chat, server = 0, {}, { players = 5, accounts = 3 }
+local function system(line)
+    local hidden = false
+    for _, f in ipairs(filters) do
+        if f[1] == "CHAT_MSG_SYSTEM" and f[2](nil, "CHAT_MSG_SYSTEM", line) then hidden = true end
+    end
+    if not hidden then chat[#chat + 1] = line end
+    WoW.fire("CHAT_MSG_SYSTEM", line)
+end
+local function reply()
+    system("Guild: Parse Partout")
+    system(("Guild created 11-4-2026, %d players, %d accounts"):format(server.players, server.accounts))
+end
+GuildInfo = function()
+    asks = asks + 1
+    C_Timer.After(0.3, reply)
+end
+
+local PP = loadAddon()
+local A = PP.Accounts
+PP.Roster.Update()
+WoW.advance(2)
+local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local function footer() return plain(PP.Annuaire.Panel().footer:GetText()) end
+
+-- The pure part: the template's own order, whatever it is.
+eq(select(2, A.Parse("Guild created 11-4-2026, 426 players, 320 accounts", GUILD_INFO_TEMPLATE)), 320,
+   "Parse: the accounts, the template's 5th argument")
+eq(A.Parse("Guild created 11-4-2026, 426 players, 320 accounts", GUILD_INFO_TEMPLATE), 426, "  the players, its 4th")
+local players, accounts = A.Parse("Guilde (créée le 2026.11.4) : 320 comptes pour 426 joueurs",
+                                  "Guilde (créée le %3$d.%2$d.%1$d) : %5$d comptes pour %4$d joueurs")
+eq(tostring(players) .. "/" .. tostring(accounts), "426/320", "  another order, magic characters in the text")
+eq(A.Parse("Guild created 11-4-2026, 426 players, 320 accounts", "Guild created %d-%d-%d, %d players, %d accounts"), 426,
+   "  plain %d")
+check(A.Parse("Guild: Parse Partout", GUILD_INFO_TEMPLATE) == nil, "  any other line: nil")
+check(A.Parse("Guild created 11-4-2026, 426 players, 320 accounts and more", GUILD_INFO_TEMPLATE) == nil, "  the whole line only")
+
+-- Nothing asked before the directory shows; the footer without a reply.
+eq(asks, 0, "nothing asked before the directory shows")
+SlashCmdList.PARSEPARTOUT("")
+eq(asks, 1, "showing the directory asks the server")
+eq(footer(), "Personnages : 5 · Alts reliés : 1", "  before the reply: the linked alts alone")
+WoW.advance(0.3)
+eq(#chat, 0, "  our ask's two lines: hidden from chat")
+eq(footer(), "Personnages : 5 · Mains : 3 · Alts : 2 (1 relié)", "  the reply: mains = accounts, alts = players - accounts")
+
+-- Shown again within the gap: not asked again.
+PP.Window.Hide()
+WoW.advance(1)
+SlashCmdList.PARSEPARTOUT("")
+eq(asks, 1, "shown again within " .. A.GAP .. " s: not asked again")
+PP.Window.Hide()
+WoW.advance(A.GAP)
+SlashCmdList.PARSEPARTOUT("")
+eq(asks, 2, "shown after the gap: asked again")
+WoW.advance(0.3)
+eq(#chat, 0, "  hidden again")
+
+-- The player's own /guildinfo, past our window: read, and left in chat.
+WoW.advance(A.WINDOW + 1)
+server.accounts = 4
+reply()
+eq(#chat, 2, "a /guildinfo the player types: left in chat")
+eq(footer(), "Personnages : 5 · Mains : 4 · Alts : 1 (1 relié)", "  and read")
+chat = {}
+server.accounts = 3
+
+-- Someone joins while the directory is shown: asked again, once the gap allows.
+table.insert(WoW.guild.members, member("Eli Sorbier", 5, "Main: Aline Dubois"))
+server.players = 6
+WoW.advance(A.GAP)
+PP.Roster.Update()
+eq(asks, 3, "a join while shown: asked again")
+WoW.advance(0.3)
+eq(footer(), "Personnages : 6 · Mains : 3 · Alts : 3 (2 reliés)", "  the new numbers")
+-- And leaves right after: the gap holds the ask back, then makes it.
+table.remove(WoW.guild.members)
+server.players = 5
+WoW.advance(1)
+PP.Roster.Update()
+eq(asks, 3, "a /gquit within the gap: held back")
+WoW.advance(A.GAP)
+eq(asks, 4, "  then asked when the gap ends")
+WoW.advance(0.3)
+eq(footer(), "Personnages : 5 · Mains : 3 · Alts : 2 (1 relié)", "  the numbers follow")
+eq(#chat, 0, "  nothing in chat")
+
+-- A read that changes nothing: no ask. An incomplete one (offline members
+-- missing) says nothing of who left: no ask either, nor once it's complete.
+WoW.advance(A.GAP)
+PP.Roster.Update()
+eq(asks, 4, "a read with the same members: no ask")
+WoW.guild.members[4].online = false
+WoW.guild.hideOffline = true
+PP.Roster.Update()
+WoW.advance(A.GAP)
+eq(asks, 4, "an incomplete read: no ask")
+WoW.guild.hideOffline = nil
+WoW.guild.members[4].online = true
+PP.Roster.Update()
+WoW.advance(A.GAP)
+eq(asks, 4, "  nor the complete one after it")
+-- Hidden: a join waits for the next show.
+PP.Window.Hide()
+table.insert(WoW.guild.members, member("Fay Lunel", 5))
+PP.Roster.Update()
+WoW.advance(A.GAP)
+eq(asks, 4, "a join while hidden: no ask")
+SlashCmdList.PARSEPARTOUT("")
+eq(asks, 5, "  the next show asks")
+PP.Window.Hide()
+
+-- In English.
+PP.Settings.SetLanguage("en")
+eq(plain(PP.Annuaire.StatsText({ chars = 426, mains = 404, alts = 22, unlinked = 3 })),
+   "Characters: 426 · Mains: 3 · Alts: 2 (22 linked) · To link: 3", "in English, with a reply")
+PP.Settings.SetLanguage("fr")
+
+-- A secret line: neither read nor hidden, no error.
+local secret = WoW.Secret("Guild created 11-4-2026, 9 players, 9 accounts")
+check(not A._test.filter(nil, "CHAT_MSG_SYSTEM", secret), "a secret line: not hidden")
+WoW.fire("CHAT_MSG_SYSTEM", secret)
+eq(PP.Accounts.Current().accounts, 3, "  nor read")
+
+-- Another guild: nothing kept, nothing asked.
+WoW.guild.name = "Autre Guilde"
+PP.Roster.Update()
+check(A.Current() == nil, "another guild: nothing kept")
+WoW.advance(A.GAP)
+check(not A.Ask(), "  nothing asked")
+reply()
+check(A.Current() == nil, "  a reply there isn't read")
+
+done("test_accounts")

@@ -91,7 +91,7 @@ local function compartmentTip()
     check(not GameTooltip:IsShown(), "  and hidden on leave")
     return table.concat(lines, "|")
 end
-eq(compartmentTip(), "Parse Partout|2 joueurs en ligne|Personnages : 6 · Mains : 3 · Alts : 2 · À relier : 1"
+eq(compartmentTip(), "Parse Partout|2 joueurs en ligne|Personnages : 6 · Alts reliés : 2 · À relier : 1"
     .. "|Clic gauche : ouvrir ou fermer l'annuaire|Clic droit : options", "the compartment's tooltip")
 local tip = { lines = {} }
 function tip:AddLine(text) self.lines[#self.lines + 1] = plain(text) end
@@ -107,7 +107,7 @@ check(stale ~= nil, "an incomplete read leaves the last complete list")
 local staleTip = compartmentTip()
 check(not staleTip:find("en ligne", 1, true), "  no online count in the tooltip")
 check(staleTip:find("|Liste incomplète : la dernière complète, lue ", 1, true)
-      and staleTip:find("|Personnages : 6 · Mains : 3 · Alts : 2 · À relier : 1|", 1, true),
+      and staleTip:find("|Personnages : 6 · Alts reliés : 2 · À relier : 1|", 1, true),
       "  the last complete list's numbers, labelled")
 WoW.guild.hideOffline = nil
 PP.Roster.Update()

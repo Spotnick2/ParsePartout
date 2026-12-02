@@ -42,7 +42,11 @@ page d'options (Échap > Options > AddOns > Parse Partout). La fenêtre `/pp` s'
 bouton d'agrandissement.
 
 En bas de la liste, l'annuaire compte la guilde : ses **personnages**, ses **mains** et leurs
-**alts** (et les alts à relier, s'il y en a), et dit quand la liste a été lue.
+**alts** (et les alts à relier, s'il y en a), et dit quand la liste a été lue. Les mains sont les
+**comptes** de la guilde, que seul le serveur connaît : l'annuaire lui pose la question de
+`/guildinfo` chaque fois qu'il s'affiche, sans rien écrire dans votre discussion, et de nouveau
+quand quelqu'un rejoint ou quitte la guilde. Entre parenthèses, les alts que les notes relient à
+leur main.
 
 Le bouton **Équipes** ouvre un tiroir par équipe : son **Encadrement** et ses **Raideurs**.
 
@@ -163,7 +167,9 @@ is kept between sessions. Right-click a player for the game's own menu (whisper,
 name...). **Show mains** is on the options page too (Esc > Options > AddOns > Parse Partout). The
 `/pp` window maximizes with its maximize button. At the bottom, the directory counts the guild:
 its **characters**, **mains** and their **alts** (and the alts to link, if any), and says when the
-roster was read.
+roster was read. The mains are the guild's **accounts**, which only the server knows: the directory
+asks it `/guildinfo`'s question each time it shows, without writing anything in your chat, and
+again when someone joins or leaves the guild. In brackets, the alts the notes link to their main.
 
 **Public notes** are the only source: `Parse Vert` (exactly one team word) sets the team, and
 `Main: First Surname` makes the character an alt. The directory also reads the notes members

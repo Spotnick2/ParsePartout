@@ -359,7 +359,7 @@ A.Refresh()
 -- The footer: the guild in numbers on the left, when it was read on the right.
 local stats = PP.Directory.Stats(PP.Roster.Model())
 eq(panel.footer:GetText(), A.StatsText(stats), "the footer counts the guild")
-check(stats.mains > 0 and panel.footer:GetText():find("Mains : |cffffffff" .. stats.mains .. "|r", 1, true),
+check(stats.alts > 0 and panel.footer:GetText():find("Alts reliés : |cffffffff" .. stats.alts .. "|r", 1, true),
       "  in French, the numbers in white")
 check(panel.stamp:GetText():find("Liste lue", 1, true), "  and says when the roster was read")
 
