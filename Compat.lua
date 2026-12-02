@@ -61,17 +61,80 @@ end
 -- A frame from a template, and whether the template really applied: a missing
 -- template doesn't throw, it returns a bare frame, so `proof` names a field
 -- the template makes (GlassUnitFrames' API.SafeFrame, via GlassMail).
-function API.SafeFrame(ftype, parent, template, proof)
-    local ok, f = pcall(CreateFrame, ftype, nil, parent, template)
-    if ok and f then return f, (proof == nil) or f[proof] ~= nil end
-    return CreateFrame(ftype, nil, parent), false
+-- `name`, optional, names the frame (UISpecialFrames needs one). A template's
+-- parentKey is a region or a frame, a table: never a method.
+function API.SafeFrame(ftype, parent, template, proof, name)
+    local ok, f = pcall(CreateFrame, ftype, name, parent, template)
+    if ok and f then return f, (proof == nil) or type(f[proof]) == "table" end
+    return CreateFrame(ftype, name, parent), false
 end
 
--- An addon's TOC Version, or nil (absent API, error, secret, not a string).
-function API.AddOnVersion(addon)
+-- A field of an addon's TOC, or nil (absent API, error, secret, not a string).
+function API.AddOnMeta(addon, field)
     local get = C_AddOns and C_AddOns.GetAddOnMetadata
     if not get then return nil end
-    local ok, v = pcall(get, addon, "Version")
+    local ok, v = pcall(get, addon, field)
     if not ok or API.IsSecret(v) or type(v) ~= "string" then return nil end
     return v
+end
+
+-- An addon's TOC Version, or nil.
+function API.AddOnVersion(addon) return API.AddOnMeta(addon, "Version") end
+
+-- The player's full name, "First Surname". GuildSpy's API.PlayerFullName
+-- (from AltStable, measured on 70009+): the surname is UnitName's SECOND
+-- return, the slot documented as the realm; a first return that already has
+-- a space is a whole name.
+function API.PlayerFullName()
+    local name, second = UnitName("player")
+    if type(name) ~= "string" or name == "" or API.IsSecret(name) then return nil end
+    if name:find(" ") then return name end
+    if type(second) == "string" and second ~= "" and not API.IsSecret(second) then
+        return name .. " " .. second
+    end
+    return name
+end
+
+-- The client's level cap (the "Niveau 60 uniquement" filter): the first of
+-- GetMaxLevelForPlayerExpansion and GetMaxPlayerLevel that answers a positive
+-- number, else 60. GuildSpy's API.LevelCap.
+local levelCap
+function API.LevelCap()
+    if levelCap then return levelCap end
+    for _, name in ipairs({ "GetMaxLevelForPlayerExpansion", "GetMaxPlayerLevel" }) do
+        local fn = rawget(_G, name)
+        if type(fn) == "function" then
+            local ok, v = pcall(fn)
+            if ok and type(v) == "number" and v > 0 then levelCap = v; return v end
+        end
+    end
+    return 60
+end
+
+-- The guild's key: its name. Guild names are unique region-wide and the realm
+-- is hidden since the 2026-11-20 hotfix (porting guide; GuildSpy #104).
+function API.GuildKey()
+    if not IsInGuild() then return nil end
+    local name = GetGuildInfo("player")
+    if type(name) ~= "string" or name == "" or API.IsSecret(name) then return nil end
+    return name
+end
+
+-- Asks the server for a fresh roster. The global GuildRoster is gone on
+-- Forever; C_GuildInfo.GuildRoster replaces it. It may fire no event when the
+-- roster is already loaded (porting guide, 70374): read what's there anyway.
+function API.RequestRoster()
+    if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+end
+
+-- The Guild Information text, ONLY from inside the player's click:
+-- C_GuildInfo.GetInfoText has HasRestrictions (GetMOTD, the same flag, is
+-- blocked from timers and events, GuildSpy). ok, text; ok false when absent,
+-- an error or a secret.
+function API.GuildInfoTextFromClick()
+    local get = C_GuildInfo and C_GuildInfo.GetInfoText
+    if not get then return false end
+    local ok, text = pcall(get)
+    if not ok or API.IsSecret(text) or type(text) ~= "string" then return false end
+    return true, text
 end

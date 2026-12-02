@@ -1,0 +1,159 @@
+-- Comm.lua: ParsePartout's guild transport (#18), and the live version check
+-- built on it. The transport is the base later features share (#3, #4):
+--   - the prefix "ParsePartout", registered at load;
+--   - sending through ChatThrottleLib (vendored, NORMAL priority), whose
+--     callback says whether the message left; without the library, the
+--     client's own call, whose result says it. A callback that never comes
+--     counts as a failure after SEND_TIMEOUT;
+--   - receiving: every argument checked for a secret before anything else,
+--     our own GUILD echo dropped (the server echoes it as "First Surname"),
+--     the text decoded (Wire) and handed to its kind's handler.
+-- Listens from login, whether or not the Annuaire is shown.
+
+ParsePartout = ParsePartout or {}
+local PP = ParsePartout
+local API, Wire = PP.API, PP.Wire
+local Comm = {}
+PP.Comm = Comm
+
+Comm.PRIORITY = "NORMAL"
+Comm.SEND_TIMEOUT = 10
+
+local handlers = {}
+function Comm.On(kinds, fn)
+    for _, k in ipairs(kinds) do handlers[k] = fn end
+end
+
+local registered = false
+function Comm.Register()
+    if registered then return true end
+    local reg = C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix
+    if type(reg) ~= "function" then
+        API.Fail("prefix", "no C_ChatInfo.RegisterAddonMessagePrefix")
+        return false
+    end
+    local ok, res = pcall(reg, Wire.PREFIX)
+    -- RegisterAddonMessagePrefixResult: 0 success, 1 already registered.
+    if ok and (res == 0 or res == 1) then
+        registered = true
+        return true
+    end
+    API.Fail("prefix", tostring(res))
+    return false
+end
+
+-- Sends one line. done(ok, code), if given, is called exactly once: when the
+-- message left (ok), or failed or never reported (code: the client's result,
+-- "error" or "timeout"). A message that doesn't fit was never built (Wire).
+function Comm.Send(text, channel, target, done)
+    local called = false
+    local function finish(ok, code)
+        if called then return end
+        called = true
+        if done then done(ok, code) end
+    end
+    if not registered and not Comm.Register() then return finish(false, "prefix") end
+    local ctl = rawget(_G, "ChatThrottleLib")
+    if type(ctl) == "table" and type(ctl.SendAddonMessage) == "function" then
+        local ok = pcall(ctl.SendAddonMessage, ctl, Comm.PRIORITY, Wire.PREFIX, text, channel, target, nil,
+            function(_, didSend, result) finish(didSend == true, result) end)
+        if not ok then return finish(false, "error") end
+        if done then C_Timer.After(Comm.SEND_TIMEOUT, function() finish(false, "timeout") end) end
+        return
+    end
+    local ok, result = pcall(C_ChatInfo.SendAddonMessage, Wire.PREFIX, text, channel, target)
+    if not ok then return finish(false, "error") end
+    finish(result == 0, result)
+end
+
+-- CHAT_MSG_ADDON: (prefix, text, channel, sender, ...).
+function Comm.OnAddonMessage(prefix, text, channel, sender)
+    if API.IsSecret(prefix) or API.IsSecret(text) or API.IsSecret(channel) or API.IsSecret(sender) then return end
+    if prefix ~= Wire.PREFIX or type(text) ~= "string" or type(sender) ~= "string" then return end
+    if channel == "GUILD" and sender == API.PlayerFullName() then return end   -- our own echo
+    local kind, fields = Wire.Decode(text)
+    local fn = kind and handlers[kind]
+    if not fn then return end
+    local ok, err = pcall(fn, kind, fields, channel, sender)
+    if not ok then API.Fail("comm:" .. kind, err) end
+end
+
+--------------------------------------------------------------------------------
+-- The live version check (Versions.lua's core on the real client)
+--------------------------------------------------------------------------------
+
+-- ParsePartoutDB.versions[guild] = { target = { v, at }, reports = { [guid] = { n, v, t } } }
+local function store(g)
+    local db = ParsePartoutDB
+    if type(db) ~= "table" then return { reports = {} } end   -- before the saved data: kept nowhere
+    if type(db.versions) ~= "table" then db.versions = {} end
+    local s = db.versions[g]
+    if type(s) ~= "table" then
+        s = {}
+        db.versions[g] = s
+    end
+    if type(s.reports) ~= "table" then s.reports = {} end
+    return s
+end
+
+local listeners = {}
+function Comm.OnVersionsChanged(fn) listeners[#listeners + 1] = fn end
+
+local check
+function Comm.Check()
+    if check then return check end
+    local Roster = PP.Roster
+    check = PP.Versions.NewCore({
+        send = Comm.Send,
+        now = GetTime,
+        time = time,
+        after = C_Timer.After,
+        random = function(lo, hi) return lo + math.random() * (hi - lo) end,
+        guild = Roster.Guild,
+        lookup = Roster.Lookup,
+        self = Roster.Self,
+        isLeader = Roster.IsLeader,
+        online = Roster.Online,
+        version = function() return PP.WireVersion() end,
+        mayAsk = function() return PP.MayCheckVersions() end,
+        store = store,
+        changed = function()
+            for _, fn in ipairs(listeners) do
+                local ok, err = pcall(fn)
+                if not ok then API.Fail("versions listener", err) end
+            end
+        end,
+    })
+    return check
+end
+
+Comm.On({ "VQ", "VR" }, function(kind, fields, channel, sender)
+    Comm.Check().OnMessage(kind, fields, channel, sender)
+end)
+
+PP.Roster.OnChange(function(what)
+    if not check then return end
+    if what == "guild" then
+        check.Reset()
+        local g = PP.Roster.Guild()
+        if g then check.Prune(g) end
+    else
+        check.RosterChanged()
+    end
+end)
+
+Comm.Register()
+local frame = CreateFrame("Frame")
+frame:SetScript("OnEvent", function(_, event, ...)
+    if event == "CHAT_MSG_ADDON" then
+        Comm.OnAddonMessage(...)
+    elseif event == "PLAYER_LOGIN" then
+        Comm.Check()
+    end
+end)
+API.RegisterEvents(frame, { "CHAT_MSG_ADDON", "PLAYER_LOGIN" })
+
+Comm._test = {
+    reset = function() registered, check = false, nil end,
+    store = store,
+}

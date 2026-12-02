@@ -223,6 +223,12 @@ SlashCmdList.FOREVERPROBE("partout census")
 log = newLog()
 check(log:find("total 2, online 2, rows 2, distinct GUIDs 2, rows missing name/rank/GUID 0: COMPLETE", 1, true),
     "census counts the stub roster")
+check(log:find("show offline true", 1, true), "  and reads show-offline")
+local showOffline = GetGuildRosterShowOffline
+GetGuildRosterShowOffline = nil
+SlashCmdList.FOREVERPROBE("partout census")
+log = newLog()
+GetGuildRosterShowOffline = showOffline
 check(log:find("show offline unreadable", 1, true), "  and says when show-offline can't be read")
 
 -- Who can rewrite a public note: the verdict needs the flag readable and off.

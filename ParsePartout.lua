@@ -38,22 +38,40 @@ function Settings.SetLanguage(choice)
     if not PP.Locale.IsValid(choice) then return false end
     PP.db.language = choice
     PP.Window.Refresh()
+    PP.GuildTab.Refresh()
+    PP.Annuaire.Refresh()
     PP.Options.Refresh()
     return true
 end
 
--- A dev build, by its version: "dev" from the deploy script, or the
--- packager's token left unreplaced (matched as a pattern, never written whole:
--- the packager would replace it here too). Unreadable is NOT dev.
+-- A dev build: the deploy script's "## X-Dev: 1" (written into its copy of
+-- the TOC, never committed: `deploy.ps1 -Version 0.2.0` keeps a numeric
+-- version AND the dev tools), or a version that is "dev" or the packager's
+-- token left unreplaced (matched as a pattern, never written whole: the
+-- packager would replace it here too). Unreadable is NOT dev.
+local function unversioned(v)
+    return v == nil or v == "" or v == "dev" or v:find("@project%-version@") ~= nil
+end
+
 function PP.IsDev()
+    if API.AddOnMeta(ADDON or "ParsePartout", "X-Dev") == "1" then return true end
     local v = API.AddOnVersion(ADDON or "ParsePartout")
-    return v ~= nil and (v == "dev" or v:find("@project%-version@") ~= nil)
+    return v ~= nil and unversioned(v)
 end
 
 function PP.VersionText()
     local v = API.AddOnVersion(ADDON or "ParsePartout")
-    if v == nil or v == "" or PP.IsDev() then return "dev" end
+    if unversioned(v) then return "dev" end
     return v
+end
+
+-- What this client answers an officer's version check with.
+function PP.WireVersion() return PP.VersionText() end
+
+-- Who sees the Versions drawer and may run a check: a leader rank, or anyone
+-- in a dev build (to test that the other clients ignore a non-leader).
+function PP.MayCheckVersions()
+    return PP.IsDev() or PP.Roster.IsLeader(PP.Roster.Self())
 end
 
 local function failures()
@@ -109,8 +127,9 @@ local function slash(msg)
     end
 end
 
-SLASH_PARSEPARTOUT1 = "/partout"
-SLASH_PARSEPARTOUT2 = "/parsepartout"
+SLASH_PARSEPARTOUT1 = "/pp"
+SLASH_PARSEPARTOUT2 = "/partout"
+SLASH_PARSEPARTOUT3 = "/parsepartout"
 SlashCmdList.PARSEPARTOUT = slash
 
 local function start(key, fn)

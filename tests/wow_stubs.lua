@@ -11,6 +11,14 @@
 dofile("tests/kit.lua")
 local Methods = WoW.Methods
 
+-- WowTestKit #96 (the intrinsics, after this pin): CreateFrame("EventFrame")
+-- and CreateFrame("DropdownButton") make their base type, as the kit does
+-- since 38c8a6c (wow-ui-source forever: Blizzard_SharedXML/Shared/Frame/
+-- EventFrame.xml:3, Blizzard_Menu/DropdownButton.xml:3).
+local kitCreateFrame = CreateFrame
+local INTRINSIC = { EventFrame = "Frame", DropdownButton = "Button" }
+function CreateFrame(ftype, ...) return kitCreateFrame(INTRINSIC[ftype] or ftype, ...) end
+
 --------------------------------------------------------------------------------
 -- Widgets: the methods the core doesn't have
 --------------------------------------------------------------------------------
@@ -28,6 +36,97 @@ function Methods.SetTextureSliceMargins(t, l, tp, r, b) t._slice = { l, tp, r, b
 -- Dragging: StartMoving / StopMovingOrSizing are only recorded.
 function Methods.SetMovable(w, on) w._movable = on == true end
 function Methods.IsMovable(w) return w._movable == true end
+-- A texture's coordinates and tint (the class icon, the section headers).
+function Methods.SetTexCoord(w, ...) w._texCoord = { ... } end
+function Methods.SetVertexColor(w, r, g, b) w._vertex = { r, g, b } end
+-- A FontString's text width: 7 px a visible character (colour codes take none).
+function Methods.GetUnboundedStringWidth(w)
+    local plain = (w._text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    return #plain * 7
+end
+-- A button lit while its drawer is open.
+function Methods.LockHighlight(w) w._locked = true end
+function Methods.UnlockHighlight(w) w._locked = false end
+
+-- Blizzard's mixins, which the dump's widget walk can't see (test_methods
+-- allows each pair, citing the file):
+-- A WowScrollBoxList's data: the list it was given (ScrollBoxListMixin:SetDataProvider).
+function Methods.SetDataProvider(w, dp) w._dataProvider = dp end
+-- A WowStyle1DropdownTemplate's menu (DropdownButtonMixin:SetupMenu): the
+-- generator, run by a test with a fake root; GenerateMenu re-reads the selection.
+function Methods.SetupMenu(w, fn) w._menu = fn end
+function Methods.GenerateMenu(w) w._generated = (w._generated or 0) + 1 end
+-- PortraitFrameMixin:SetPortraitToAsset and TitledPanelMixin:SetTitle
+-- (Blizzard_SharedXML/PortraitFrame.lua:47 and :11).
+function Methods.SetPortraitToAsset(w, tex) w._portrait = tex end
+function Methods.SetTitle(w, text) w._title = text end
+
+--------------------------------------------------------------------------------
+-- Templates: what each makes that the addon reaches (the field each is proved
+-- by, as API.SafeFrame checks), unless the test says the template is missing
+-- (WoW.missingTemplates[name]: CreateFrame then returns a bare frame, as the
+-- client does). Sources: wow-ui-source forever (CheckButtonTemplates.xml:50,
+-- RightSideTab.xml's parentKey="Icon", SharedUIPanelTemplates.xml:658).
+--------------------------------------------------------------------------------
+
+WoW.missingTemplates = {}
+local function templateFontString(w, font)
+    local fs = WoW.newWidget("FontString", w)
+    fs._fontTemplate = font
+    return fs
+end
+local function unlessMissing(build)
+    return function(w, t) if not WoW.missingTemplates[t] then build(w, t) end end
+end
+WoW.templates.UICheckButtonTemplate = unlessMissing(function(w) w.text = templateFontString(w, "GameFontNormalSmall") end)
+WoW.templates.UIPanelButtonTemplate = unlessMissing(function(w) w.Text = templateFontString(w, "GameFontNormal") end)
+WoW.templates.RightSideTabTemplate = unlessMissing(function(w) w.Icon = WoW.newWidget("Texture", w) end)
+WoW.templates.PortraitFrameTemplate = unlessMissing(function(w)
+    w.PortraitContainer = CreateFrame("Frame", nil, w)
+    w.PortraitContainer.portrait = WoW.newWidget("Texture", w.PortraitContainer)
+    w.CloseButton = CreateFrame("Button", nil, w)
+end)
+
+-- WowTestKit #68 (the edges, after this pin): GetRight reads _right, as the
+-- kit's d7f4e65 does. Nil until a test sets it, as before layout.
+Methods.GetRight = Methods.GetRight or function(w) return w._right end
+
+-- GameTooltip (FrameXML; the kit leaves it to each repo, as GuildSpy's stub
+-- does): it keeps its lines (_lines, SetText being line 1) and its owner.
+GameTooltip = CreateFrame("Frame", "GameTooltip", UIParent)
+GameTooltip._lines = {}
+function GameTooltip:SetOwner(owner) self._owner, self._lines = owner, {} end
+function GameTooltip:SetText(text) self._lines = { text } end
+function GameTooltip:AddLine(text) table.insert(self._lines, text) end
+function GameTooltip:Show() self._shown = true end
+function GameTooltip:Hide() self._shown, self._owner = false, nil end
+
+-- The retail list widgets Forever ships (Blizzard_SharedXML/Shared/Scroll):
+-- the view keeps its row initializer, so a test can draw a row with it.
+function CreateScrollBoxListLinearView()
+    local view = {}
+    function view:SetElementExtent(h) self.extent = h end
+    function view:SetElementInitializer(frameType, fn) self.rowType, self.initializer = frameType, fn end
+    return view
+end
+ScrollUtil = { InitScrollBoxListWithScrollBar = function(box, bar, view) box._view, box._bar = view, bar end }
+function CreateDataProvider(list)
+    local dp = { list = list or {} }
+    function dp:GetSize() return #self.list end
+    return dp
+end
+-- Draws every element of a list with its initializer, as the client would
+-- when it scrolls into view; returns how many.
+function WoW.drawList(box, parent)
+    local view, dp = box._view, box._dataProvider
+    if not (view and dp) then return 0 end
+    local rows = {}
+    for i, el in ipairs(dp.list) do
+        rows[i] = CreateFrame("Button", nil, parent or box)
+        view.initializer(rows[i], el)
+    end
+    return #dp.list, rows
+end
 
 --------------------------------------------------------------------------------
 -- Globals
@@ -38,14 +137,26 @@ UISpecialFrames = {}
 Enum = { UITextureSliceMode = { Stretched = 0, Tiled = 1 } }
 function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 function GetBuildInfo() return "1.60.1", "70790", "Nov 4 2026", 16001 end
+-- WowTestKit #103: the calendar clock. The pinned commit has no time() (the
+-- kit has one since b55711d); until the pin moves, time() reads WoW.epoch,
+-- which a test moves itself.
+WoW.epoch = WoW.epoch or 1790000000
+function time(t) if t then return os.time(t) end return WoW.epoch end
 -- The client's locale: French by default, the addon's main language.
 WoW.locale = "frFR"
 function GetLocale() return WoW.locale end
 
+-- The TOC: its Version (WoW.addonVersion), any other field (WoW.addonMeta,
+-- e.g. the deploy script's X-Dev), and the addons loaded (WoW.loadedAddOns).
 WoW.addonVersion = "dev"
 C_AddOns = {
-    GetAddOnMetadata = function(name, field) if field == "Version" then return WoW.addonVersion end end,
+    GetAddOnMetadata = function(name, field)
+        if field == "Version" then return WoW.addonVersion end
+        return WoW.addonMeta[field]
+    end,
+    IsAddOnLoaded = function(name) return WoW.loadedAddOns[name] == true end,
 }
+function GetMaxLevelForPlayerExpansion() return 60 end
 
 WoW.categories = {}
 Settings = {
@@ -74,6 +185,35 @@ Settings = {
 -- surname in its second return (AltStable #56).
 --------------------------------------------------------------------------------
 
+-- ChatThrottleLib v32 (vendored, Libs\ChatThrottleLib): the harness doesn't
+-- load the real one. This double sends through C_ChatInfo at once and calls
+-- back as v32 does, callbackFn(callbackArg, didSend, sendResult); with
+-- WoW.ctlHold it keeps them in WoW.ctlHeld until WoW.ctlDeliver(n), and with
+-- WoW.ctlNoCallback the callback never comes.
+local function ctlSend(m)
+    local result = C_ChatInfo.SendAddonMessage(m.prefix, m.text, m.chattype, m.target)
+    if m.callback and not WoW.ctlNoCallback then m.callback(m.arg, result == 0, result) end
+end
+function WoW.newCTL()
+    return {
+        version = 32,
+        SendAddonMessage = function(self, prio, prefix, text, chattype, target, queueName, callback, arg)
+            assert(#text <= 255, "ChatThrottleLib: message too long")
+            local m = { prio = prio, prefix = prefix, text = text, chattype = chattype, target = target,
+                        queueName = queueName, callback = callback, arg = arg }
+            if WoW.ctlHold then table.insert(WoW.ctlHeld, m) else ctlSend(m) end
+        end,
+    }
+end
+function WoW.ctlDeliver(n)
+    local sent = 0
+    while #WoW.ctlHeld > 0 and (not n or sent < n) do
+        ctlSend(table.remove(WoW.ctlHeld, 1))
+        sent = sent + 1
+    end
+    return sent
+end
+
 local function resetGuild()
     WoW.playerName, WoW.playerSurname = "Aline", "Dubois"
     WoW.guild = {
@@ -91,6 +231,9 @@ local function resetGuild()
     WoW.invites, WoW.notesSet = {}, {}
     WoW.lockdown = false
     WoW.itemRefCallbacks = {}
+    WoW.addonMeta, WoW.loadedAddOns = {}, {}
+    WoW.ctlHeld, WoW.ctlHold, WoW.ctlNoCallback = {}, false, false
+    ChatThrottleLib = WoW.newCTL()
 end
 table.insert(WoW.onReset, resetGuild)
 resetGuild()
@@ -118,9 +261,12 @@ function GetGuildRosterInfo(i)
     local m = gd and gd.members[i]
     if not m then return nil end
     local onote = gd.canViewOfficer and m.onote or ""
-    return m.name, gd.ranks[m.rank + 1], m.rank, m.level, m.class, m.zone or "",
+    return m.name, gd.ranks[m.rank + 1], m.rank, m.level, m.className or m.class, m.zone or "",
         m.note or "", onote or "", m.online and true or false, 0, m.class, -1, 0, false, false, 3, m.guid
 end
+-- The roster's "show offline members" (Blizzard's setting, never the addon's):
+-- WoW.guild.hideOffline turns it off.
+function GetGuildRosterShowOffline() return not (guild() and guild().hideOffline) end
 function GuildControlGetNumRanks() return guild() and #guild().ranks or 0 end
 CanGuildInvite = capability("canInvite")
 CanEditPublicNote = capability("canEditPublic")

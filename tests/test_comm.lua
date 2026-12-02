@@ -1,0 +1,194 @@
+-- Comm.lua (#18): the guild transport and the live version check, on the
+-- stub client: the prefix, ChatThrottleLib's callback (and the raw call
+-- without it), every received argument checked, our own echo dropped, and the
+-- version check wired to the roster and the saved data.
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+local function member(name, rank, guid, extra)
+    local m = { name = name, rank = rank, level = 60, class = "WARRIOR", className = "Guerrier",
+                note = "", online = true, guid = guid }
+    for k, v in pairs(extra or {}) do m[k] = v end
+    return m
+end
+WoW.guild = {
+    name = "Parse Partout", myRank = 5,
+    ranks = { "Guild Master", "Conclave", "Officier", "Core Lead", "Raider", "Member" },
+    members = {
+        member("Aline Dubois", 5, "Player-1-0000A11E"),
+        member("Leia Lead", 2, "Player-1-00000002"),
+        member("Mona Member", 5, "Player-1-00000003"),
+    },
+}
+WoW.addonVersion = "v0.2.0"
+
+local PP = loadAddon()
+local Comm, Wire = PP.Comm, PP.Wire
+
+check(WoW.prefixes.ParsePartout, "the prefix is registered at load")
+
+local function sentOf(kind)
+    local out = {}
+    for _, s in ipairs(WoW.addonSent) do
+        if s.prefix == "ParsePartout" and Wire.Decode(s.message) == kind then out[#out + 1] = s end
+    end
+    return out
+end
+local function receive(text, channel, sender) WoW.fire("CHAT_MSG_ADDON", "ParsePartout", text, channel, sender, sender, 0, 0, "", 0) end
+
+--------------------------------------------------------------------------------
+-- Sending
+--------------------------------------------------------------------------------
+local got
+Comm.Send(Wire.Encode("ZZ", "x"), "GUILD", nil, function(ok, code) got = { ok, code } end)
+eq(got and got[1], true, "ChatThrottleLib's callback: sent")
+eq(#WoW.addonSent, 1, "  through the client")
+
+-- ChatThrottleLib holds it and never calls back: a failure after 10 s.
+WoW.ctlHold, WoW.ctlNoCallback = true, true
+got = nil
+Comm.Send(Wire.Encode("ZZ", "y"), "GUILD", nil, function(ok, code) got = { ok, code } end)
+eq(got, nil, "nothing yet while it's held")
+WoW.advance(Comm.SEND_TIMEOUT)
+eq(got and got[2], "timeout", "a callback that never came is a failure")
+WoW.ctlDeliver()
+WoW.ctlHold, WoW.ctlNoCallback = false, false
+
+-- The client refuses (lockdown): the callback says so.
+WoW.addonResult = 11
+got = nil
+Comm.Send(Wire.Encode("ZZ", "z"), "GUILD", nil, function(ok, code) got = { ok, code } end)
+eq(got and got[1], false, "a refused send is a failure")
+eq(got and got[2], 11, "  with the client's result")
+WoW.addonResult = nil
+
+-- Without ChatThrottleLib: the client's own call and its result.
+local ctl = ChatThrottleLib
+ChatThrottleLib = nil
+WoW.addonResult = 3
+got = nil
+Comm.Send(Wire.Encode("ZZ", "w"), "GUILD", nil, function(ok, code) got = { ok, code } end)
+eq(got and got[1], false, "the raw call failed")
+eq(got and got[2], 3, "  with its result")
+WoW.addonResult = nil
+ChatThrottleLib = ctl
+
+--------------------------------------------------------------------------------
+-- Receiving: a member answers a leader's query by whisper
+--------------------------------------------------------------------------------
+WoW.addonSent = {}
+receive(Wire.Encode("VQ", "ab12"), "GUILD", "Leia Lead")
+eq(#sentOf("VR"), 0, "no answer before the random wait")
+WoW.advance(8)
+local vr = sentOf("VR")
+eq(#vr, 1, "one answer to an Officier's query")
+eq(vr[1] and vr[1].chatType, "WHISPER", "  by whisper")
+eq(vr[1] and vr[1].target, "Leia Lead", "  to the asker's name as it came")
+local _, fields = Wire.Decode(vr[1].message)
+eq(fields[1], "ab12", "  with the query's nonce")
+eq(fields[2], "v0.2.0", "  and this client's version")
+
+-- A Member's query, an unknown sender, a secret, another prefix: no answer.
+-- Each past the 30 s an asker waits between two answers, so none hides another.
+local function unanswered(what, fn)
+    WoW.advance(31)
+    WoW.addonSent = {}
+    fn()
+    WoW.advance(10)
+    eq(#sentOf("VR"), 0, "no answer to " .. what)
+end
+unanswered("a Member", function() receive(Wire.Encode("VQ", "cd34"), "GUILD", "Mona Member") end)
+unanswered("a stranger", function() receive(Wire.Encode("VQ", "ef56"), "GUILD", "Nobody Known") end)
+-- A secret string is still a string: only issecretvalue tells.
+unanswered("a secret text", function() receive(WoW.MarkSecret("PP1\tVQ\t9999"), "GUILD", "Leia Lead") end)
+unanswered("another prefix", function()
+    WoW.fire("CHAT_MSG_ADDON", "OtherAddon", Wire.Encode("VQ", "7777"), "GUILD", "Leia Lead", "Leia Lead", 0, 0, "", 0)
+end)
+WoW.advance(31)
+WoW.addonSent = {}
+receive(Wire.Encode("VQ", "8888"), "GUILD", "Leia Lead")
+WoW.advance(10)
+eq(#sentOf("VR"), 1, "  while the same leader, 30 s on, is answered")
+
+--------------------------------------------------------------------------------
+-- The player's own check (a dev build, so a Member may run it)
+--------------------------------------------------------------------------------
+WoW.addonMeta["X-Dev"] = "1"
+check(PP.MayCheckVersions(), "a dev build may check")
+local check0 = Comm.Check()
+WoW.addonSent = {}
+check(check0.Ask(), "the check leaves")
+local vq = sentOf("VQ")
+eq(#vq, 1, "one query")
+eq(vq[1].chatType, "GUILD", "  on GUILD")
+check(check0.check ~= nil, "the check started on ChatThrottleLib's callback")
+-- Our own echo is dropped: the player doesn't answer itself.
+WoW.advance(10)
+eq(#sentOf("VR"), 0, "our own query's echo isn't answered")
+-- Answers by whisper, from guild members.
+WoW.epoch = WoW.epoch + 60
+receive(Wire.Encode("VR", check0.check.nonce, "0.1.0"), "WHISPER", "Mona Member")
+receive(Wire.Encode("VR", check0.check.nonce, "0.2.0"), "WHISPER", "Leia Lead")
+local db = ParsePartoutDB.versions["Parse Partout"]
+eq(db.reports["Player-1-00000003"].v, "0.1.0", "an answer is saved, by GUID")
+eq(db.reports["Player-1-00000003"].n, "Mona Member", "  with the name")
+eq(db.reports["Player-1-0000A11E"].v, "v0.2.0", "the asker's own version too")
+
+-- The target, read only from a click: here the stub's text, with a marker.
+WoW.guild.info = "Bienvenue\nAnnuaire=0.2.0"
+check0.ReadTarget(PP.API.GuildInfoTextFromClick)
+local t, state = check0.Target()
+eq(t and t.v, "0.2.0", "the guild's target")
+eq(state, "verified", "  read now")
+local status = {}
+for _, r in ipairs(check0.Rows(PP.Roster.Names(), PP.Roster.Online())) do status[r.name] = r.status end
+eq(status["Mona Member"], "outdated", "0.1.0 needs updating")
+eq(status["Leia Lead"], "current", "0.2.0 is up to date")
+eq(status["Aline Dubois"], "current", "v0.2.0 is up to date")
+-- A secret or a failing read leaves the last target, unverified.
+local realInfo = C_GuildInfo.GetInfoText
+C_GuildInfo.GetInfoText = function() return WoW.Secret("Annuaire=9.9.9") end
+check0.ReadTarget(PP.API.GuildInfoTextFromClick)
+eq(select(2, check0.Target()), "unverified", "a secret text: the last target, unverified")
+C_GuildInfo.GetInfoText = function() error("blocked") end
+check0.ReadTarget(PP.API.GuildInfoTextFromClick)
+eq(select(2, check0.Target()), "unverified", "a blocked read: the same")
+C_GuildInfo.GetInfoText = realInfo
+
+-- A failed send: no check, and why.
+WoW.advance(31)
+WoW.addonResult = 11
+check0.Ask()
+eq(check0.check, nil, "a refused query starts no check")
+eq(check0.failed and check0.failed.code, 11, "  and keeps why")
+WoW.addonResult = nil
+
+-- An Officier's own query comes back as an echo, which it never answers.
+WoW.guild.members[1].rank = 2
+PP.Roster.Update()
+WoW.addonMeta["X-Dev"] = nil
+WoW.advance(31)
+WoW.addonSent = {}
+check(check0.Ask(), "an Officier checks")
+WoW.advance(10)
+eq(#sentOf("VR"), 0, "  and doesn't answer its own query's echo")
+WoW.guild.members[1].rank = 5
+PP.Roster.Update()
+WoW.addonMeta["X-Dev"] = "1"
+
+-- Without the dev flag, a Member may not check; the guild changing drops a check.
+WoW.addonMeta["X-Dev"] = nil
+WoW.addonVersion = "0.2.0"
+check(not PP.MayCheckVersions(), "a Member's packaged build may not check")
+local ok, why = check0.Ask()
+check(not ok and why == "rank", "  and a check is refused")
+WoW.addonMeta["X-Dev"] = "1"
+WoW.advance(31)
+check0.Ask()
+check(check0.check ~= nil, "a check runs")
+WoW.guild.name = "Autre Guilde"
+PP.Roster.Update()
+eq(check0.check, nil, "another guild: the check is dropped")
+WoW.addonMeta["X-Dev"] = nil
+
+done("test_comm")

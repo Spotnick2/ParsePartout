@@ -16,8 +16,22 @@ check(io.open("Media/Logo.tga", "rb") ~= nil, "Media/Logo.tga exists")
 -- The embedded material loads before any of our files: Glass.lua calls
 -- LibStub("LibGlass-1.0") at file scope.
 eq(tocLines()[1], LIBGLASS_XML, "LibGlass-1.0 loads first")
-eq(tocFiles()[1], "Compat.lua", "Compat is the first of our own files")
+-- ChatThrottleLib (v32, vendored, Public Domain) before the transport that
+-- uses it; it is the only .lua under Libs\ (the CI allowlist ships the TOC's .lua lines).
+local CTL = "Libs\\ChatThrottleLib\\ChatThrottleLib.lua"
+eq(tocLines()[2], CTL, "ChatThrottleLib loads second")
+check(io.open("Libs/ChatThrottleLib/ChatThrottleLib.lua", "rb") ~= nil, "ChatThrottleLib is vendored")
+check(io.open("Libs/ChatThrottleLib/ChatThrottleLib.lua"):read("*a"):find("local CTL_VERSION = 32", 1, true),
+      "ChatThrottleLib v32")
+eq(tocFiles()[2], "Compat.lua", "Compat is the first of our own files")
 eq(tocFiles()[#tocFiles()], "ParsePartout.lua", "the bootstrap loads last")
+-- The pure modules load before the code that builds on them.
+local at = {}
+for i, f in ipairs(tocFiles()) do at[f] = i end
+for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.lua" }, { "Directory.lua", "Roster.lua" },
+                        { "Roster.lua", "Comm.lua" }, { "Comm.lua", "Drawers.lua" }, { "Annuaire.lua", "Window.lua" } }) do
+    check(at[pair[1]] and at[pair[2]] and at[pair[1]] < at[pair[2]], pair[1] .. " loads before " .. pair[2])
+end
 
 -- Two places that must agree, never derived from each other (porting guide section 0).
 loadAddon()
