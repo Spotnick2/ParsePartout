@@ -1,6 +1,7 @@
 -- Our tab always second, right under the Chat tab, which never moves: the
--- Roster tab (and every tab under it) goes one slot down; its anchor, read
--- just before the move, goes back when our tab hides (#29). "Ouvrir la
+-- Roster tab (and every tab under it) goes one slot down, and back when our
+-- tab hides (#29). Each point keeps its shape and offsets, only the frame it
+-- hangs from changes, so a skin's layout is kept (#32). "Ouvrir la
 -- fenêtre de guilde sur l'annuaire" (#24), off by default, makes the
 -- directory the default view: the guild window opens on it (also when the
 -- guild's club arrives after the window opened). Nothing of CommunitiesFrame
@@ -214,6 +215,67 @@ roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -20)
 cf:selectClub(true)
 WoW.advance(0)
 eq(layout(), SECOND, "  laid out again: ours second, the Roster tab under it")
+
+-- A skin's layout (#32, AltStable #607): each point keeps its shape and its
+-- offsets; only the frame it hangs from changes, Chat to ours and back.
+-- EllesmereUI's chain, 10 px apart: the same gap under ours.
+cf:selectClub(false)
+WoW.advance(0)
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -10)
+cf:selectClub(true)
+WoW.advance(0)
+eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -10 / TOPLEFT ours BOTTOMLEFT 0 -10",
+   "EllesmereUI's 10 px gap: ours takes the Roster tab's place, the Roster tab the same gap under ours")
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -10 / TOPLEFT ours BOTTOMLEFT 0 -10", "  a re-layout: unchanged")
+-- Its one-time pass, run after our move, tightens the Roster tab under ours:
+-- the gap stays, also back under Chat.
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", tab, "BOTTOMLEFT", 0, -6)
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(at(roster), "TOPLEFT ours BOTTOMLEFT 0 -6", "  a gap a skin set under ours: kept")
+cf:selectClub(false)
+WoW.advance(0)
+eq(at(roster), "TOPLEFT chat BOTTOMLEFT 0 -6", "  ours hidden: the Roster tab back under Chat, that gap kept")
+-- ElvUI lays the tabs out again on each UpdateCommunitiesTabs, 1 px apart:
+-- the Roster tab under Chat again while ours shows.
+cf:selectClub(true)
+WoW.advance(0)
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -1)
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -1 / TOPLEFT ours BOTTOMLEFT 0 -1",
+   "ElvUI's re-layout while ours shows: ours second again, at its gap")
+-- A row: ours second in it.
+cf:selectClub(false)
+WoW.advance(0)
+roster:ClearAllPoints()
+roster:SetPoint("LEFT", chat, "RIGHT", 4, 0)
+cf:selectClub(true)
+WoW.advance(0)
+eq(at(tab) .. " / " .. at(roster), "LEFT chat RIGHT 4 0 / LEFT ours RIGHT 4 0", "a skin's row: ours second in it")
+cf:selectClub(false)
+WoW.advance(0)
+eq(at(roster), "LEFT chat RIGHT 4 0", "  ours hidden: the row as it was")
+-- A Roster tab a skin hung from anything but Chat: never moved.
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", cf, "TOPRIGHT", 0, -80)
+cf:selectClub(true)
+WoW.advance(0)
+eq(at(roster), "TOPLEFT frame TOPRIGHT 0 -80", "a Roster tab hung from the window: left alone")
+eq(at(tab), "TOPLEFT chat BOTTOMLEFT 0 -20", "  ours right under Chat")
+cf:selectClub(false)
+WoW.advance(0)
+eq(at(roster), "TOPLEFT frame TOPRIGHT 0 -80", "  ours hidden: still left alone")
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -20)
+cf:selectClub(true)
+WoW.advance(0)
+eq(layout(), SECOND, "Blizzard's layout again: ours second")
 
 -- Its box on the options page, under "Afficher les mains".
 PP.Settings.SetOpenOnDirectory(true)

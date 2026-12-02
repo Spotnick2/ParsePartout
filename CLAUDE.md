@@ -70,7 +70,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
     (Équipes, Versions), **`GuildTab.lua`** (the side tab in `CommunitiesFrame`, GuildSpy's
     pattern: never write a field of Blizzard's frame. The one exception (#29): ours is always
     second, under the Chat tab (always first), and the Roster tab moves a slot down under ours,
-    its anchor read just before and put back when our tab hides. The option `openOnDirectory`
+    and back when our tab hides: each of its points keeps its shape and offsets, only the frame it
+    hangs from changes (Chat, ours), so a skin's chain keeps its gaps (EllesmereUI, ElvUI); one a
+    skin hung elsewhere is never moved (#32, AltStable #607). The option `openOnDirectory`
     (#24, off by default) makes the directory the default view: each opening of the window owes
     it, shown a frame after our tab is first there (also when the guild's club arrives after the
     window opened), unless a side tab is clicked first).
