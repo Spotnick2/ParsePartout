@@ -189,6 +189,14 @@ check(check0.check ~= nil, "a check runs")
 WoW.guild.name = "Autre Guilde"
 PP.Roster.Update()
 eq(check0.check, nil, "another guild: the check is dropped")
+-- Another guild, even with the same members: no answer, no check, nothing sent.
+WoW.advance(31)
+WoW.addonSent = {}
+receive(Wire.Encode("VQ", "9abc"), "GUILD", "Leia Lead")
+WoW.advance(10)
+eq(#sentOf("VR"), 0, "another guild: a leader's query isn't answered")
+check(not check0.Ask(), "  no check leaves")
+eq(#WoW.addonSent, 0, "  nothing sent at all")
 WoW.addonMeta["X-Dev"] = nil
 
 done("test_comm")

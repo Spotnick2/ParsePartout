@@ -22,6 +22,11 @@ plan, which Codex reviewed to consensus (2026-12-02).
 
 ## Directory rules
 
+- **Parse Partout only** (`Directory.GUILD_NAME`; `Roster.Home()`). In any other guild, or before
+  the client knows the guild's name, the roster is neither requested nor read, the tab stays
+  hidden, `/pp` prints why instead of opening, and no message resolves a sender, so nothing is
+  answered or recorded. Leaving the guild closes the directory. Once the name is known to be
+  Parse Partout, a fresh roster is requested.
 - **Ranks**, by the roster's rank name (trimmed, spaces collapsed, case-insensitive, accents
   kept): `Guild Master`, `Conclave`, `Officier`, `Core Lead` lead; `Raider` raids; `Member` is a
   friend of the guild. Rank index 0 always leads, whatever its name. Any other rank goes to
@@ -110,6 +115,8 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
   the end; the own version listed.
 - [ ] In combat: the panel opens and scrolls; no error.
 - [ ] `/pp langue en` / `fr`: every open text follows.
+- [ ] On a character outside Parse Partout (another guild or none): no tab, and `/pp` prints
+  "L'annuaire est réservé aux membres de la guilde Parse Partout." instead of opening.
 
 **Two clients** (the owner's two accounts, Member rank): `/fp steps partout annuaire` first (the
 GUILD query → delayed WHISPER reply must be **seen delivered**, and the own-note test). Then the

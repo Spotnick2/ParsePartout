@@ -57,7 +57,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - The Annuaire (#18), `docs/ANNUAIRE.md`:
   - pure, loadable alone in tests: **`Wire.lua`** (the `PP1` message format), **`Version.lua`**
     (versions, the Guild Information marker, statuses), **`Directory.lua`** (ranks, teams, alt
-    links, the model, `Flatten`), **`Versions.lua`** (the version check's protocol core, every
+    links, the model, `Flatten`; `GUILD_NAME`: the directory works only in Parse Partout,
+    `Roster.Home()`), **`Versions.lua`** (the version check's protocol core, every
     client dependency injected);
   - live: **`Roster.lua`** (the roster read, the complete-roster gate, lookups), **`Comm.lua`**
     (the `ParsePartout` prefix through ChatThrottleLib, receiving, the live check, saved reports:

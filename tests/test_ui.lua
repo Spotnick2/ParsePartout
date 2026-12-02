@@ -217,16 +217,33 @@ check(not personRow("Kira Orage").class:IsShown(), "narrow: no class column")
 panel.body._width = nil
 A.Refresh()
 
--- An incomplete roster: the last complete list, labelled; none at all: the notice.
+-- An incomplete roster: the last complete list, labelled.
 WoW.guild.hideOffline = true
 PP.Roster.Update()
 check(personRow("Kira Orage"), "the last complete list stays")
 check(panel.footer:GetText():find("Afficher les membres hors ligne", 1, true), "  the footer says why, in the client's words")
+
+-- Only in Parse Partout. Another guild: no tab, no panel, nothing read, and
+-- /pp says why instead of opening.
 WoW.guild.name = "Autre Guilde"
 PP.Roster.Update()
-eq(#rows(), 0, "another guild, incomplete: nothing of the old one")
-check(panel.empty:GetText():find("hors ligne sont masqués", 1, true), "  and the notice")
-WoW.guild.name, WoW.guild.hideOffline = "Parse Partout", nil
+WoW.advance(0)
+check(not host:IsShown() and not tab:IsShown(), "another guild: no tab, no panel")
+eq(PP.Roster.Model(), nil, "  nothing of it read")
+newChat()
+SlashCmdList.PARSEPARTOUT("")
+check(not PP.Window.IsShown(), "  /pp doesn't open the directory")
+local said = newChat()
+check(said[1] and said[1]:find("réservé aux membres de la guilde Parse Partout", 1, true), "  and says why")
+-- Back in Parse Partout, offline members hidden: nothing of the read from before.
+WoW.guild.name = "Parse Partout"
+PP.Roster.Update()
+WoW.advance(0)
+check(tab:IsShown(), "back in Parse Partout: the tab again")
+click(tab)
+eq(#rows(), 0, "  nothing of the read from before")
+check(panel.empty:GetText():find("hors ligne sont masqués", 1, true), "  and the incomplete-roster notice")
+WoW.guild.hideOffline = nil
 PP.Roster.Update()
 
 --------------------------------------------------------------------------------

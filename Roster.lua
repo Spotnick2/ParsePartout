@@ -71,15 +71,24 @@ function Roster.ReadClient()
     return out, reason
 end
 
+-- True only in the guild the addon is for (Directory.GUILD_NAME). Anywhere
+-- else, and before the client knows the guild, the directory, its tab and
+-- its messages stay off.
+function Roster.Home()
+    return guild ~= nil and guild == PP.Directory.GUILD_NAME
+end
+
 -- Reads the roster now. Called (coalesced) on every roster event.
 function Roster.Update()
     local g = API.GuildKey()
     if g ~= guild then
         guild, complete = g, nil
         notify("guild")
+        if Roster.Home() then Roster.Request() end
     end
-    if not g then
-        rows, byKey, byGuid, why = {}, {}, {}, "noguild"
+    if not Roster.Home() then
+        -- Nothing of another guild is read or kept.
+        rows, byKey, byGuid, why = {}, {}, {}, g and "notours" or "noguild"
         notify("rows")
         return
     end
@@ -105,8 +114,10 @@ function Roster.Changed()
     end)
 end
 
--- Asks the server for a fresh roster, at most every REQUEST_GAP seconds.
+-- Asks the server for a fresh roster, at most every REQUEST_GAP seconds, and
+-- only in the guild the addon is for.
 function Roster.Request()
+    if not Roster.Home() then return false end
     local now = GetTime()
     if lastRequest and now - lastRequest < Roster.REQUEST_GAP then return false end
     lastRequest = now
@@ -131,7 +142,8 @@ function Roster.Lookup(name)
 end
 function Roster.ByGuid(guid) return byGuid[guid] end
 function Roster.Self() return Roster.Lookup(API.PlayerFullName()) end
-function Roster.Guild() return guild end
+-- The guild's key, only when it is the guild the addon is for.
+function Roster.Guild() return Roster.Home() and guild or nil end
 
 -- Who is online now, and every name, by GUID (the version list).
 function Roster.Online()
@@ -152,8 +164,7 @@ end
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
-        Roster.Update()
-        Roster.Request()
+        Roster.Update()        -- asks for a fresh roster once the guild is known to be ours
     else
         Roster.Changed()
     end

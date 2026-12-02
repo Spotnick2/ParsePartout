@@ -17,6 +17,11 @@ ParsePartout.Directory = Directory
 -- The guild's rank names (the guild's own data, the same on every client),
 -- compared trimmed, spaces collapsed, case-insensitive, accents kept. Rank
 -- index 0 is always the guild master, whatever its name.
+-- The guild this addon is for: the directory, its tab and its messages work
+-- only in it (owner, 2026-12-02). Guild names are unique region-wide and the
+-- same text in every client (Compat's API.GuildKey).
+Directory.GUILD_NAME = "Parse Partout"
+
 Directory.RANKS = {
     ["guild master"] = "leader", ["conclave"] = "leader", ["officier"] = "leader", ["core lead"] = "leader",
     ["raider"] = "raider",

@@ -101,14 +101,25 @@ Roster.Update()
 eq(Roster.Lookup("Leia Lead"), nil, "an ambiguous name is no one")
 table.remove(WoW.guild.members)
 
--- Another guild: nothing of the old one is shown.
+check(Roster.Home(), "Parse Partout is the guild the addon is for")
+
+-- Another guild: nothing of the old one is shown, and nothing of it is read
+-- or asked for. Only Parse Partout.
 seen = {}
 WoW.guild = guild()
 WoW.guild.name = "Autre Guilde"
-WoW.guild.hideOffline = true
+WoW.advance(31)
+local asked = requests
 Roster.Update()
 eq(seen[1], "guild", "the listeners hear the guild change first")
 eq(Roster.Model(), nil, "the old guild's list is gone")
+check(not Roster.Home(), "another guild isn't ours")
+eq(select(2, Roster.Model()), "notours", "  and says so")
+eq(Roster.Guild(), nil, "  it has no key for the version check")
+eq(Roster.Lookup("Leia Lead"), nil, "  its members aren't looked up")
+eq(Roster.Online()["Player-1-00000002"], nil, "  nor listed")
+check(not Roster.Request(), "  no roster asked for it")
+eq(requests, asked, "  none at all")
 -- No guild at all.
 WoW.guild = nil
 Roster.Update()
@@ -116,6 +127,17 @@ local none, noguild = Roster.Model()
 eq(none, nil, "no guild, no list")
 eq(noguild, "noguild", "  and why")
 eq(Roster.Lookup("Leia Lead"), nil, "  nor anyone to look up")
+-- The guild's name learned after login: the roster is asked for then.
+WoW.guild = guild()
+WoW.guild.name = nil
+Roster.Update()
+check(not Roster.Home(), "a guild without a name yet isn't ours yet")
+eq(requests, asked, "  nothing asked")
+WoW.guild.name = "Parse Partout"
+Roster.Update()
+check(Roster.Home(), "its name known: ours")
+eq(requests, asked + 1, "  and a fresh roster is asked for")
+check(Roster.Model() ~= nil, "  and read")
 
 C_GuildInfo.GuildRoster = realRoster
 done("test_roster")

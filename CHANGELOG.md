@@ -7,7 +7,7 @@ Release notes are in French first, then English.
 
 - **L'annuaire de la guilde** : qui est le main de ce personnage, dans quelle équipe de raid il
   joue. Dans l'onglet **Annuaire** de la fenêtre Guilde et communautés, ou dans sa propre fenêtre
-  avec `/pp`.
+  avec `/pp`. Réservé aux membres de la guilde Parse Partout.
 - Les sections : Direction, Parse Gris, Vert, Bleu, Mauve, Noir, Raideurs sans équipe, Amis de la
   guilde, et à part les rangs non reconnus et les alts à relier. Lues des rangs et des notes
   publiques (`Parse Vert`, `Main: Prénom Nom`). Les alts sont repliés sous leur main, et
@@ -23,7 +23,8 @@ Release notes are in French first, then English.
 ---
 
 - **The guild directory**: who is this character's main, which raid team they're on. In the
-  **Annuaire** tab of the Guild & Communities window, or in its own window with `/pp`.
+  **Annuaire** tab of the Guild & Communities window, or in its own window with `/pp`. For
+  members of the Parse Partout guild only.
 - Sections: Leadership, the five teams, Raiders without a team, Friends of the guild, and apart
   the unrecognized ranks and the alts to link. Read from ranks and public notes (`Parse Vert`,
   `Main: First Surname`). Alts fold under their main, and "On *alt*" shows where an offline main

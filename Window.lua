@@ -89,6 +89,13 @@ end
 
 function Window.Show()
     if PP.GuildTab.IsShown() then return end     -- the panel stays in the guild window's tab
+    -- Only in the guild the addon is for. The client may learn the guild
+    -- after login: read it again before saying no.
+    if not PP.Roster.Home() then PP.Roster.Update() end
+    if not PP.Roster.Home() then
+        API.Print(PP.L("NOTICE_NOTOURS", PP.Directory.GUILD_NAME))
+        return
+    end
     local f = Window.Get()
     f:Show()
     PP.Annuaire.Mount(f.content, f.content:GetFrameLevel(), "window", f)
@@ -101,5 +108,10 @@ end
 function Window.Toggle()
     if Window.IsShown() then Window.Hide() else Window.Show() end
 end
+
+-- Leaving the guild (or joining another) closes the directory.
+PP.Roster.OnChange(function(what)
+    if what == "guild" and not PP.Roster.Home() then Window.Hide() end
+end)
 
 Window._test = { FRAME_NAME = FRAME_NAME, frame = function() return frame end, reset = function() frame = nil end }

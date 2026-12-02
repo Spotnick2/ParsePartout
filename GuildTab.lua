@@ -82,7 +82,8 @@ function GuildTab.Place()
     local cf = rawget(_G, "CommunitiesFrame")
     if not cf or not tab then return end
     local info = cf.GuildInfoTab
-    if not (info and info:IsShown()) then
+    -- Only with the guild selected, and only in the guild the addon is for.
+    if not (info and info:IsShown()) or not PP.Roster.Home() then
         tab:Hide()
         GuildTab.Hide()
         return
@@ -156,6 +157,11 @@ function GuildTab.HookGuildSpy()
         if type(gsui[name]) == "function" then hooksecurefunc(gsui, name, GuildTab.Hide) end
     end
 end
+
+-- The guild known, left or changed: the tab shows or goes.
+PP.Roster.OnChange(function(what)
+    if what == "guild" and tab then placeSoon() end
+end)
 
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, event, name)

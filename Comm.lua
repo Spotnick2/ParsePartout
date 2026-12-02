@@ -70,6 +70,8 @@ end
 function Comm.OnAddonMessage(prefix, text, channel, sender)
     if API.IsSecret(prefix) or API.IsSecret(text) or API.IsSecret(channel) or API.IsSecret(sender) then return end
     if prefix ~= Wire.PREFIX or type(text) ~= "string" or type(sender) ~= "string" then return end
+    -- Outside Parse Partout the roster holds no rows (Roster.Home), so no
+    -- sender resolves and nothing is answered or recorded.
     if channel == "GUILD" and sender == API.PlayerFullName() then return end   -- our own echo
     local kind, fields = Wire.Decode(text)
     local fn = kind and handlers[kind]

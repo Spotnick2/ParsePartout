@@ -422,6 +422,7 @@ function Annuaire.HostKind() return panel and panel:IsShown() and hostKind or ni
 -- list shown is the last complete one.
 local function why(reason)
     if reason == "noguild" then return L("NOTICE_NOGUILD") end
+    if reason == "notours" then return L("NOTICE_NOTOURS", PP.Directory.GUILD_NAME) end
     if reason == "offline" then
         return L("NOTICE_OFFLINE", rawget(_G, "COMMUNITIES_MEMBER_LIST_SHOW_OFFLINE") or "Show offline members")
     end
@@ -476,7 +477,7 @@ function Annuaire.Refresh()
     panel.box:SetDataProvider(CreateDataProvider(items), constants and constants.RetainScrollPosition)
 
     local empty
-    if not model then empty = why(guild and reason or "noguild")
+    if not model then empty = why(guild and reason or (reason == "notours" and reason) or "noguild")
     elseif #items == 0 then empty = st.search:match("%S") and L("EMPTY_SEARCH") or L("EMPTY_FILTERS") end
     panel.empty:SetText(empty or "")
     panel.empty:SetShown(empty ~= nil)

@@ -15,7 +15,8 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 L'annuaire répond vite à trois questions : **qui est le main de ce personnage**, **dans quelle
 équipe de raid il joue**, et **qui doit mettre l'addon à jour**.
 
-Il s'ouvre à deux endroits :
+Il ne fonctionne que pour les membres de la guilde **Parse Partout** : ailleurs, pas d'onglet, rien
+n'est lu ni envoyé, et `/pp` le dit. Il s'ouvre à deux endroits :
 - l'onglet **Annuaire** sur le côté de la fenêtre Guilde et communautés, quand la guilde est
   sélectionnée ;
 - sa propre fenêtre, avec `/pp`.
@@ -110,7 +111,9 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 > time.
 
 **The directory** answers three questions fast: **who is this character's main**, **which raid team
-they're on**, and **who needs to update the addon**. It opens in two places: the **Annuaire** side
+they're on**, and **who needs to update the addon**. It works only for members of the **Parse
+Partout** guild: anywhere else there's no tab, nothing is read or sent, and `/pp` says so. It
+opens in two places: the **Annuaire** side
 tab of the Guild & Communities window (while the guild is selected), and its own window with
 `/pp`.
 
