@@ -36,9 +36,18 @@ DOUBLES = {
 function newCommunitiesFrame()
     local cf = CreateFrame("Frame", "CommunitiesFrame", UIParent)
     cf.CommunitiesList = CreateFrame("Frame", nil, cf)
+    local above
     for _, key in ipairs({ "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }) do
         cf[key] = CreateFrame("CheckButton", nil, cf)
         cf[key]:Hide()
+        -- Anchored as CommunitiesFrame.xml does: the Chat tab on the frame's
+        -- right edge, each next one under the one before.
+        if above then
+            cf[key]:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -20)
+        else
+            cf[key]:SetPoint("TOPLEFT", cf, "TOPRIGHT", 0, -36)
+        end
+        above = cf[key]
     end
     cf.guildSelected = true
     cf.displayMode = "ROSTER"
@@ -58,8 +67,15 @@ function newCommunitiesFrame()
         rawset(self, "displayMode", mode)
         self:UpdateCommunitiesTabs()
     end
-    -- What a tab click does: RightSideTabMixin checks it, then SetDisplayMode.
-    function cf:clickTab(key, mode) self[key]:SetChecked(true); self:SetDisplayMode(mode) end
+    -- What a tab click does: RightSideTabMixin checks it, then SetDisplayMode;
+    -- then the OnClick script's hooks.
+    function cf:clickTab(key, mode)
+        local t = self[key]
+        t:SetChecked(true)
+        self:SetDisplayMode(mode)
+        local hooks = t:GetScript("OnClick")
+        if hooks then hooks(t, "LeftButton", false) end
+    end
     -- Another club selected (a community, not the guild).
     function cf:selectClub(isGuild)
         rawset(self, "guildSelected", isGuild)
