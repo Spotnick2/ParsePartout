@@ -106,6 +106,27 @@ Roster.Update()
 local fresh, ok = Roster.Model()
 check(fresh ~= before and ok == nil, "complete again: a new model")
 
+-- Professions: the guild club's, by GUID, on each row. A secret, the same
+-- one twice or no club leaves them out; the roster still reads.
+WoW.guild.members[3].prof1 = { 171, "Alchimie" }
+WoW.guild.members[3].prof2 = { 182, "Herboristerie" }
+WoW.guild.members[4].prof1 = { 202, "Ingénierie" }
+WoW.guild.members[4].prof2 = { 202, "Ingénierie" }
+WoW.guild.members[2].prof1 = { 171, WoW.MarkSecret("Alchimie (secret)") }   -- still a string, like the client's
+Roster.Update()
+local kp = Roster.Lookup("Kira Orage").profs
+eq(kp and #kp, 2, "a member's two professions, from the guild club")
+eq(kp and (kp[1].name .. "/" .. kp[2].id), "Alchimie/182", "  in the club's order, names and skill lines")
+eq(#Roster.Lookup("Kira Bouclier").profs, 1, "  the same one twice: once")
+eq(Roster.Lookup("Leia Lead").profs, nil, "  a secret name: left out")
+eq(select(2, Roster.Model()), nil, "  the roster still complete")
+WoW.noClub = true
+Roster.Update()
+eq(Roster.Lookup("Kira Orage").profs, nil, "no guild club: no professions")
+WoW.noClub = nil
+for i = 2, 4 do WoW.guild.members[i].prof1, WoW.guild.members[i].prof2 = nil, nil end
+Roster.Update()
+
 -- Two members whose names only differ in case: neither is looked up.
 table.insert(WoW.guild.members, member("leia lead", 5, "Player-1-00000005"))
 Roster.Update()

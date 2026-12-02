@@ -23,11 +23,23 @@ n'est lu ni envoyé, et `/pp` le dit. Il s'ouvre à deux endroits :
 
 La liste groupe les joueurs par section : **Direction**, les cinq équipes (**Parse Gris**,
 **Parse Vert**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**), **Raideurs sans équipe**, **Amis
-de la guilde**, puis, s'il y en a, **Rangs non reconnus** et **Alts à relier**. Chaque joueur
-montre son main, avec ses alts repliés dessous. Un main hors ligne dont un alt est en ligne
-affiche « Sur *l'alt* » et sa zone. La recherche trouve aussi les alts. Deux filtres : **Joueurs
-en ligne** et **Niveau 60 uniquement**. Les noms de classes, de zones et de rangs restent ceux du
-jeu, dans sa langue.
+de la guilde**, puis, s'il y en a, **Rangs non reconnus** et **Alts à relier**. Les colonnes :
+**Niv.**, **Personnage**, **Rang · Équipe** (la direction : « Conclave · Vert »), **Zone** et
+**Métiers** (les deux métiers de chacun, en icônes, avec leur nom quand la fenêtre est agrandie ;
+le jeu ne donne pas leur niveau). Avec **Afficher les mains** (coché par défaut), chaque joueur
+montre son main ; l'alt qu'il joue en ce moment est juste dessous, avec sa zone, et la flèche
+déplie les autres. Le main s'affiche alors en ligne, et son clic droit vise cet alt. Décoché,
+chaque personnage a sa propre ligne. Au survol, chaque ligne décrit son personnage (le main d'un
+alt, ses métiers...). La recherche trouve les alts, et aussi les métiers (« alchimie »). Les
+filtres : **Joueurs en ligne**, **Afficher les mains** et **Niveau 60 uniquement** ; les en-têtes
+comptent alors les joueurs en ligne. Les noms de zones, de rangs et de métiers restent ceux du jeu,
+dans sa langue ; la classe se lit à l'icône et à la couleur du nom (et en entier au survol).
+
+Au premier affichage, seule votre équipe est ouverte (celle de votre main si vous jouez un alt).
+Ce que vous ouvrez ou fermez est gardé d'une session à l'autre. Le clic droit sur un joueur ouvre
+le menu du jeu (chuchoter, inviter, copier le nom...). **Afficher les mains** est aussi sur la
+page d'options (Échap > Options > AddOns > Parse Partout). La fenêtre `/pp` s'agrandit avec son
+bouton d'agrandissement.
 
 Le bouton **Équipes** ouvre un tiroir par équipe : son **Encadrement** et ses **Raideurs**.
 
@@ -39,11 +51,17 @@ ailleurs.
 | Note publique | Sens |
 |---|---|
 | `Parse Vert` (ou `vert`, `Parse Mauve - Tank`, …) | l'équipe du personnage |
-| `Main: Prénom Nom` | ce personnage est un alt de *Prénom Nom* |
+| `Main: Prénom Nom` | ce personnage est un alt de *Prénom Nom* (la forme la plus sûre) |
+| `Alt de Prénom`, `Alt of Nom`, `Reroll de …` | la même chose, avec le prénom, le nom, ou leur début |
+| `Prénom` ou `Nom` seul (`Karuzo`, `Karuzo - alch`) | probablement un alt de ce membre |
 
 - Une note d'équipe doit nommer **une seule** équipe : `Parse Vert/Bleu` ne compte pas.
-- Une note d'alt doit nommer exactement un membre de la guilde, avec son nom complet. Sinon
-  l'alt va dans **Alts à relier** : l'annuaire ne devine jamais.
+- Les accents et les majuscules ne comptent pas : `alt de elodie` trouve *Élodie*.
+- Une note `Main:` ou `Alt de` qui ne trouve personne, ou plusieurs membres, met l'alt dans
+  **Alts à relier**. Une note qui n'est qu'un nom et ne trouve personne (le nom d'un autre jeu)
+  reste une simple note.
+- Sans la forme `Main: Prénom Nom`, le lien est **deviné** et l'infobulle le dit : en cas
+  d'erreur, corrigez la note.
 - Seul le main compte pour l'équipe et le rang : un alt suit son main.
 
 | Rang de la guilde | Section |
@@ -120,15 +138,32 @@ tab of the Guild & Communities window (while the guild is selected), and its own
 
 Players are grouped into **Leadership**, the five teams (**Parse Gris**, **Vert**, **Bleu**,
 **Mauve**, **Noir**), **Raiders without a team**, **Friends of the guild**, then, when there are
-any, **Unrecognized ranks** and **Alts to link**. Each player shows their main, with their alts
-folded under it. An offline main with an online alt shows "On *the alt*" and its zone. The search
-finds alts too. There are two filters: **Online players** and **Level 60 only**. Class, zone and
-rank names stay the game's, in its language. The **Teams** drawer lists a team's leaders and
+any, **Unrecognized ranks** and **Alts to link**. The columns: **Lvl**, **Character**, **Rank ·
+Team** (the leadership: "Conclave · Vert"), **Zone** and **Professions** (everyone's two, as
+icons, with their names when the window is maximized; the game doesn't give their skill level).
+With **Show mains** (ticked by default), each player shows their main; the alt they play right
+now sits just under it, with its zone, and the arrow unfolds the others. The main then shows
+online, and right-click on it acts on that alt. Unticked, every character has its own row.
+Hovering a row describes its character (an alt's main, its professions...). The search finds
+alts, and professions too ("alchemy"). The filters: **Online players**, **Show mains** and
+**Level 60 only**; the headers then count the players online. Zone, rank and profession names stay
+the game's, in its language; the class shows by its icon and the name's colour (spelled out on
+hover). The **Teams** drawer lists a team's leaders and
 raiders.
 
-**Public notes** are the only source: `Parse Vert` (exactly one team word) sets the team,
-`Main: First Surname` (exactly one guild member, full name) makes the character an alt. Anything
-else goes to **Alts to link**: the directory never guesses. Only the main's rank and note count.
+On first open only your team is open (your main's, when you play an alt); what you open or close
+is kept between sessions. Right-click a player for the game's own menu (whisper, invite, copy the
+name...). **Show mains** is on the options page too (Esc > Options > AddOns > Parse Partout). The
+`/pp` window maximizes with its maximize button.
+
+**Public notes** are the only source: `Parse Vert` (exactly one team word) sets the team, and
+`Main: First Surname` makes the character an alt. The directory also reads the notes members
+actually write: `Alt de X`, `Alt of X`, `Reroll de X`, and a note that is only a name (`Karuzo`,
+`Karuzo - alch`), where X is a first name, a surname, or their start; accents and case don't
+count. A `Main:` or `Alt de` note that finds no one, or several members, goes to **Alts to
+link**; a note that is only a name and finds no one stays a plain note. Any link that isn't
+`Main: First Surname` is a **guess**, and the tooltip says so. Only the main's rank and note
+count.
 Ranks: Guild Master, Conclave, Officier and Core Lead lead; Raider goes to their team; Member is a
 friend of the guild; any other rank is shown apart. The directory uses only a complete roster:
 when the game gives part of it, it keeps the last complete one and says so. Blizzard's **Show

@@ -12,17 +12,43 @@ local API = PP.API
 local Window = {}
 PP.Window = Window
 
-Window.WIDTH, Window.HEIGHT = 560, 560
+Window.WIDTH, Window.HEIGHT = 640, 560
+Window.MAX_WIDTH, Window.MAX_HEIGHT = 880, 700    -- maximized, within the screen
 local FRAME_NAME = "ParsePartoutWindow"
 -- The round portrait: a tight square crop of the emblem (Media\Portrait.tga).
 Window.PORTRAIT = "Interface\\AddOns\\ParsePartout\\Media\\Portrait"
 
 local frame
 
+local function savedWindow()
+    if type(ParsePartoutDB) ~= "table" then return {} end
+    if type(ParsePartoutDB.window) ~= "table" then ParsePartoutDB.window = {} end
+    return ParsePartoutDB.window
+end
+
 local function savePosition()
     local left, top = frame:GetLeft(), frame:GetTop()
-    if left and top and type(ParsePartoutDB) == "table" then ParsePartoutDB.window = { x = left, y = top } end
+    if left and top then
+        local w = savedWindow()
+        w.x, w.y = left, top
+    end
 end
+
+-- The window's size, maximized or not (saved). The list's columns follow
+-- its width (Annuaire.Columns).
+function Window.SetMaximized(on)
+    savedWindow().max = on and true or nil
+    if not frame then return end
+    local w, h = Window.WIDTH, Window.HEIGHT
+    if on then
+        local sw, sh = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
+        w = math.max(Window.WIDTH, math.min(Window.MAX_WIDTH, sw > 0 and sw - 40 or Window.MAX_WIDTH))
+        h = math.max(Window.HEIGHT, math.min(Window.MAX_HEIGHT, sh > 0 and sh - 40 or Window.MAX_HEIGHT))
+    end
+    frame:SetSize(w, h)
+end
+
+function Window.IsMaximized() return savedWindow().max == true end
 
 local function build()
     local f, native = API.SafeFrame("Frame", UIParent, "PortraitFrameTemplate", "PortraitContainer", FRAME_NAME)
@@ -59,6 +85,19 @@ local function build()
     end
     f.native = native
 
+    -- Maximize / restore: Blizzard's own button pair, as on the guild window
+    -- (Blizzard_Communities/CommunitiesFrame.xml:354), left of the close button.
+    local maxMin, templated = API.SafeFrame("Frame", f, "MaximizeMinimizeButtonFrameTemplate", "MaximizeButton")
+    if templated and f.CloseButton then
+        maxMin:SetPoint("RIGHT", f.CloseButton, "LEFT", 0, 0)
+        maxMin:SetOnMaximizedCallback(function() Window.SetMaximized(true) end)
+        maxMin:SetOnMinimizedCallback(function() Window.SetMaximized(false) end)
+        if Window.IsMaximized() then maxMin:Maximize(true, true) else maxMin:Minimize(true, true) end
+        f.MaxMin = maxMin
+    else
+        maxMin:Hide()
+    end
+
     -- The panel's place: under the title bar, the portrait over its corner.
     local content = CreateFrame("Frame", nil, f)
     content:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -22)
@@ -79,7 +118,10 @@ function Window.Refresh()
 end
 
 function Window.Get()
-    if not frame then frame = build() end
+    if not frame then
+        frame = build()
+        Window.SetMaximized(Window.IsMaximized())
+    end
     return frame
 end
 

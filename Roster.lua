@@ -76,6 +76,8 @@ function Roster.ReadClient()
         end
     end
     if reason and offlineHidden() then reason = "offline" end
+    local profs = API.ClubProfessions()
+    for _, r in ipairs(out) do r.profs = profs[r.guid] end
     return out, reason
 end
 

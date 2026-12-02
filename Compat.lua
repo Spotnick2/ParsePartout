@@ -138,3 +138,81 @@ function API.GuildInfoTextFromClick()
     if not ok or API.IsSecret(text) or type(text) ~= "string" then return false end
     return true, text
 end
+
+-- The guild club's member with this GUID, as Blizzard's roster builds its
+-- right-click menu's data (Blizzard_Communities/CommunitiesMemberList.lua:
+-- 723-756): nil when the club or the member can't be read.
+local function clubMemberData(guid, owner)
+    local club = rawget(_G, "C_Club")
+    if type(club) ~= "table" or not club.GetGuildClubId then return nil end
+    local clubId = club.GetGuildClubId()
+    if clubId == nil or API.IsSecret(clubId) then return nil end
+    local info = club.GetClubInfo(clubId)
+    if type(info) ~= "table" then return nil end
+    for _, memberId in ipairs(club.GetClubMembers(clubId) or {}) do
+        local m = club.GetMemberInfo(clubId, memberId)
+        if type(m) == "table" and not API.IsSecret(m.guid) and m.guid == guid and type(m.name) == "string" then
+            local enum = rawget(_G, "Enum")
+            local presence = enum and enum.ClubMemberPresence
+            return {
+                name = m.name, clubMemberInfo = m, clubInfo = info,
+                clubPrivileges = club.GetClubPrivileges(clubId),
+                clubAssignableRoles = club.GetAssignableRoles(clubId, memberId),
+                isSelf = m.isSelf, guid = m.guid,
+                isMobile = presence ~= nil and m.presence == presence.OnlineMobile,
+                isGuildMember = true, ownerFrame = owner,
+            }
+        end
+    end
+    return nil
+end
+
+-- Each guild member's professions, by GUID: { { id, name }, ... } (one or
+-- two, in the club's order), from the guild club's member info
+-- (profession1ID/Name, profession2ID/Name: measured by GuildSpy on 70338 for
+-- every member, offline ones too, its docs/FOREVER-PROBE.md 9 and 13-17).
+-- The names are the client's own (its language). No skill: C_Club says 1 for
+-- everyone, and the server has nothing better. {} when the club can't be read.
+function API.ClubProfessions()
+    local out = {}
+    local club = rawget(_G, "C_Club")
+    if type(club) ~= "table" or type(club.GetGuildClubId) ~= "function" then return out end
+    local ok, clubId = pcall(club.GetGuildClubId)
+    if not ok or API.IsSecret(clubId) or clubId == nil then return out end
+    local okIds, ids = pcall(club.GetClubMembers, clubId)
+    if not okIds or type(ids) ~= "table" then return out end
+    for _, memberId in ipairs(ids) do
+        local okInfo, m = pcall(club.GetMemberInfo, clubId, memberId)
+        local guid = okInfo and type(m) == "table" and m.guid
+        if guid and not API.IsSecret(guid) and type(guid) == "string" then
+            local list, seen = {}, {}
+            for slot = 1, 2 do
+                local id, name = m["profession" .. slot .. "ID"], m["profession" .. slot .. "Name"]
+                if not API.IsSecret(id) and not API.IsSecret(name) and type(id) == "number"
+                    and type(name) == "string" and name ~= "" and not seen[id] then
+                    seen[id] = true
+                    list[#list + 1] = { id = id, name = name }
+                end
+            end
+            if #list > 0 then out[guid] = list end
+        end
+    end
+    return out
+end
+
+-- Blizzard's own right-click menu for a guild member: the roster's
+-- (COMMUNITIES_GUILD_MEMBER) with the club's data, else the chat name's
+-- (FRIEND, FRIEND_OFFLINE). Whisper, invite, ignore, copy the name: the
+-- client's own buttons. False when no menu opened (reported to /pp erreurs).
+function API.MemberMenu(name, guid, online, owner)
+    local open = rawget(_G, "UnitPopup_OpenMenu")
+    if type(open) ~= "function" or type(name) ~= "string" then return false end
+    local okData, data = pcall(clubMemberData, guid, owner)
+    local which = "COMMUNITIES_GUILD_MEMBER"
+    if not (okData and data) then
+        which, data = online and "FRIEND" or "FRIEND_OFFLINE", { name = name, guid = guid }
+    end
+    local ok, err = pcall(open, which, data)
+    if not ok then API.Fail("member menu", err) end
+    return ok
+end

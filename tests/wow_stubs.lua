@@ -86,6 +86,26 @@ WoW.templates.PortraitFrameTemplate = unlessMissing(function(w)
     w.PortraitContainer.portrait = WoW.newWidget("Texture", w.PortraitContainer)
     w.CloseButton = CreateFrame("Button", nil, w)
 end)
+-- MaximizeMinimizeButtonFrameMixin (Blizzard_SharedXML/Mainline/
+-- SharedUIPanelTemplates.lua:674-749): its two buttons, its callbacks, and
+-- which button shows (the maximize one while restored).
+WoW.templates.MaximizeMinimizeButtonFrameTemplate = unlessMissing(function(w)
+    w.MaximizeButton = CreateFrame("Button", nil, w)
+    w.MinimizeButton = CreateFrame("Button", nil, w)
+    function w:SetOnMaximizedCallback(fn) self.maximizedCallback = fn end
+    function w:SetOnMinimizedCallback(fn) self.minimizedCallback = fn end
+    function w:IsMinimized() return self.isMinimized end
+    function w:Maximize(_, skip)
+        if self.maximizedCallback and not skip then self.maximizedCallback(self) end
+        self.isMinimized = false
+        self.MaximizeButton:Hide(); self.MinimizeButton:Show()
+    end
+    function w:Minimize(_, skip)
+        if self.minimizedCallback and not skip then self.minimizedCallback(self) end
+        self.isMinimized = true
+        self.MaximizeButton:Show(); self.MinimizeButton:Hide()
+    end
+end)
 
 -- WowTestKit #68 (the edges, after this pin): GetRight reads _right, as the
 -- kit's d7f4e65 does. Nil until a test sets it, as before layout.
@@ -283,6 +303,35 @@ WoW.cvars = { communitiesShowOffline = "1" }
 function GetCVarBool(name) return WoW.cvars[name] == "1" end
 function GetCVar(name) return WoW.cvars[name] end
 function GuildControlGetNumRanks() return guild() and #guild().ranks or 0 end
+
+-- The guild as a club (C_Club), as far as Blizzard's member menu and the
+-- professions read it: member ids are the roster's indexes; a member's
+-- prof1 / prof2 = { skillLineId, name }, with rank 1 (all Forever serves,
+-- GuildSpy's probe). WoW.noClub: no guild club.
+C_Club = {
+    GetGuildClubId = function() if guild() and not WoW.noClub then return 77 end end,
+    GetClubInfo = function(id) if id == 77 then return { clubId = 77, clubType = 2, name = guild().name } end end,
+    GetClubMembers = function(id)
+        local out = {}
+        if id == 77 then for i in ipairs(guild().members) do out[#out + 1] = i end end
+        return out
+    end,
+    GetMemberInfo = function(id, memberId)
+        local m = id == 77 and guild().members[memberId]
+        if not m then return nil end
+        local p1, p2 = m.prof1 or {}, m.prof2 or {}
+        return { memberId = memberId, name = m.name, guid = m.guid, presence = m.online and 1 or 2,
+                 isSelf = m.name == WoW.playerName .. " " .. WoW.playerSurname,
+                 profession1ID = p1[1], profession1Name = p1[2], profession1Rank = p1[1] and 1,
+                 profession2ID = p2[1], profession2Name = p2[2], profession2Rank = p2[1] and 1 }
+    end,
+    GetClubPrivileges = function() return { canDestroy = false } end,
+    GetAssignableRoles = function() return {} end,
+}
+-- Blizzard's UnitPopup menus (Blizzard_UnitPopup): each open is kept, with
+-- its menu name and data, in WoW.menus.
+WoW.menus = {}
+function UnitPopup_OpenMenu(which, data) table.insert(WoW.menus, { which = which, data = data }) end
 CanGuildInvite = capability("canInvite")
 CanEditPublicNote = capability("canEditPublic")
 IsGuildLeader = capability("isLeader")

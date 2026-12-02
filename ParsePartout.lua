@@ -11,6 +11,7 @@ local say = API.Print
 -- Account-wide (ParsePartoutDB): settings, the same on every character.
 local DEFAULTS = {
     language = "auto",   -- "auto" (the client's: frFR -> French, else English), "fr" or "en"
+    showMains = true,    -- the Annuaire groups alts under their main ("Afficher les mains")
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -42,6 +43,14 @@ function Settings.SetLanguage(choice)
     PP.Annuaire.Refresh()
     PP.Options.Refresh()
     return true
+end
+
+-- "Afficher les mains": the Annuaire's checkbox and the options page's.
+function Settings.SetShowMains(on)
+    on = on == true
+    if on == DEFAULTS.showMains then PP.db.showMains = nil else PP.db.showMains = on end   -- `and on or nil` loses false
+    PP.Annuaire.Refresh()
+    PP.Options.Refresh()
 end
 
 -- A dev build: the deploy script's "## X-Dev: 1" (written into its copy of

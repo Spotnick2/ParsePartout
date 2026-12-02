@@ -23,8 +23,8 @@ WoW.guild = {
         member("Aline Dubois", 5, "", true, { class = "MAGE", className = "Mage", level = 40, guid = "Player-1-0000A11E" }),
         member("Gm Boss", 0),
         member("Emma Sapin", 1, "Parse Vert", true),
-        member("Kira Orage", 4, "Parse Vert", true),
-        member("Kira Bouclier", 5, "Main: Kira Orage"),
+        member("Kira Orage", 4, "Parse Vert", true, { prof1 = { 171, "Alchimie" }, prof2 = { 182, "Herboristerie" } }),
+        member("Kira Bouclier", 5, "Main: Kira Orage", false, { prof1 = { 202, "Ingénierie" } }),
         member("Mila Sauge", 4, "Parse Vert"),
         member("Nox Sauge", 5, "Main: Mila Sauge", true, { zone = "Ashenvale", level = 59 }),
         member("Max Tilleul", 4, "Parse Bleu", false, { level = 58 }),
@@ -152,33 +152,170 @@ eq(headerRow("unknown").hName:GetText(), "Rangs non reconnus", "an unmapped rank
 eq(headerRow("unlinked").hName:GetText(), "Alts à relier", "  and an unlinked alt")
 check(headerRow("noteam") == nil, "no 'without a team' section when empty")
 
--- Opening a team: its persons, the client's class names, an offline main's alt.
+-- First open: every section closed, Leadership and the friends too, since
+-- this player has no team (test_alts.lua has the player's team open).
+check(headerRow("direction").el.open == false and headerRow("friends").el.open == false,
+    "first open: Leadership and the friends closed")
+eq(next(ParsePartoutDB.annuaire.expanded or {}), nil, "  nothing saved until the player chooses")
+
+-- Opening a team: its persons, class colours, the alts played now in the
+-- nest, the others behind the chevron.
 click(h)
 eq(ParsePartoutDB.annuaire.expanded.vert, true, "an open section is saved")
 local kira = personRow("Kira Orage")
 check(kira, "Kira Orage is listed")
 check(kira.name:GetText():find("|cffc69b6d", 1, true), "  in his class colour")
-eq(kira.class:GetText(), "Guerrier", "  his class in the client's language")
-eq(kira.alts:GetText(), "+ 1 alt", "  one alt, folded")
+eq(kira.info:GetText(), "", "  a raider: nothing in the rank column (his section says it)")
+check(kira.chevron:IsShown() and kira.el.open == false, "  a chevron: an offline alt, folded")
+check(personRow("Kira Bouclier") == nil, "  that alt hidden")
+check(not kira.treeV:IsShown(), "  no tree line on a main")
 local mila = personRow("Mila Sauge")
-check(mila.name:GetText():find("|cff808080", 1, true), "an offline main is grey")
-check(mila.detail:GetText():find("Sur ", 1, true) and mila.detail:GetText():find("Nox Sauge", 1, true)
-      and mila.detail:GetText():find("Ashenvale", 1, true), "  'Sur Nox Sauge' and where")
-check(mila.dot:IsShown(), "  online through an alt")
-click(mila)
-check(personRow("Nox Sauge"), "a person opened shows its alts")
-eq(personRow("Mila Sauge").alts:GetText(), "- 1 alt", "  and says so")
+check(mila.name:GetText():find("|cffc69b6d", 1, true), "an offline main playing an alt shows online")
+check(mila.dot:IsShown(), "  the online dot")
+eq(mila.zone:GetText(), "", "  no zone of her own: her alt's row has it")
+check(not mila.chevron:IsShown(), "  no chevron: her only alt is the one she plays")
+local nox = personRow("Nox Sauge")
+check(nox and nox.el.kind == "alt", "the alt she plays, in the nest while she is folded")
+check(nox.treeV:IsShown() and nox.treeH:IsShown(), "  under a '└'")
+check(nox.iconDot:IsShown() and not nox.dot:IsShown(), "  its online dot on its class icon")
+eq(nox.zone:GetText(), "Ashenvale", "  its zone")
+eq(nox.level:GetText(), "59", "  its level")
+click(kira)
+check(personRow("Kira Bouclier") and personRow("Kira Bouclier").el.kind == "alt", "the chevron shows the offline alt")
+check(personRow("Kira Orage").el.open, "  the person open")
 check(personRow("Emma Sapin") == nil, "a leader isn't listed in the team")
 
--- The tooltip: rank (the guild's own name), note, alts.
-mila = personRow("Mila Sauge")
-mila._scripts.OnEnter(mila)
-local tip = {}
-for _, l in ipairs(GameTooltip._lines or {}) do tip[#tip + 1] = type(l) == "table" and (l.text or l[1]) or l end
-local text = table.concat(tip, "\n")
+-- The column headers, over their columns.
+local function x(fs) return fs._points[1][4] end
+eq(panel.colLevel.text:GetText(), "Niv.", "the column headers: Niv.")
+eq(panel.colName.text:GetText(), "Personnage", "  Personnage")
+eq(panel.colInfo.text:GetText(), "Rang · Équipe", "  Rang · Équipe")
+eq(panel.colZone.text:GetText(), "Zone", "  Zone")
+kira = personRow("Kira Orage")
+eq(x(panel.colInfo) + 4, x(kira.info), "  'Rang · Équipe' over its column")
+eq(x(panel.colZone) + 4, x(kira.zone), "  'Zone' over its column")
+
+-- The tooltip: on the main, rank (the guild's own name), note, alts, where
+-- they play; on an alt's row, the alt, its main.
+local function tipOf(r)
+    r._scripts.OnEnter(r)
+    local tip = {}
+    for _, l in ipairs(GameTooltip._lines or {}) do tip[#tip + 1] = type(l) == "table" and (l.text or l[1]) or l end
+    r._scripts.OnLeave(r)
+    return tip
+end
+local tip = tipOf(personRow("Mila Sauge"))
+local text = table.concat(tip, " | ")
+check(tip[1]:find("Mila Sauge", 1, true), "the main's tooltip: the main")
 check(text:find("Raider", 1, true) and text:find("Note : Parse Vert", 1, true) and text:find("Alts : ", 1, true),
-      "the tooltip: rank, note, alts")
-mila._scripts.OnLeave(mila)
+      "  rank, note, alts")
+check(text:find("En ligne sur", 1, true), "  and where she plays")
+local noxTip = tipOf(personRow("Nox Sauge"))
+check(noxTip[1]:find("Nox Sauge", 1, true) and table.concat(noxTip, " | "):find("Main : ", 1, true),
+    "the alt's row: the alt's own tooltip, naming its main")
+
+-- Columns: the zone at the same x on a main's row and its alt's; the name
+-- has the room the written class had.
+eq(x(personRow("Nox Sauge").zone), x(personRow("Mila Sauge").zone), "the zone column lines up under an alt")
+check(A.Columns(PP.Window.WIDTH - 54).nameW >= 170 and A.Columns(605).nameW >= 180,
+    "  the name column: >= 170 in the window, >= 180 in the guild tab, beside the professions")
+
+-- The professions (the guild club's): two cells at the end, icons only in
+-- the window and the guild tab, their names too in a wide list; searched.
+kira = personRow("Kira Orage")
+eq(panel.colProf.text:GetText(), "Métiers", "the professions' header: Métiers")
+eq(x(panel.colProf) + 4, x(kira.prof1Icon), "  over its column")
+check(kira.prof1Icon:IsShown() and kira.prof2Icon:IsShown(), "Kira: two profession icons")
+eq(kira.prof1Icon._file, "Interface\\Icons\\Trade_Alchemy", "  Alchimie's icon first")
+eq(kira.prof2Icon._file, A.PROF_ICONS[182], "  then Herboristerie's")
+check(not kira.prof1:IsShown(), "  no names: no room for them")
+check(x(kira.zone) + A.Columns().zoneW < x(kira.prof1Icon), "  the zone ends before them")
+check(not personRow("Mila Sauge").prof1Icon:IsShown(), "no profession: no icon")
+local kiraTip = table.concat(tipOf(kira), " | ")
+check(kiraTip:find("Métiers : Alchimie, Herboristerie", 1, true), "  the tooltip names them")
+eq(A.ProfIcon(999), "Interface\\Icons\\INV_Misc_QuestionMark", "an unknown skill line: the question mark")
+panel.body._width = 820
+A.Refresh()
+kira = personRow("Kira Orage")
+check(kira.prof1:IsShown() and kira.prof1:GetText() == "Alchimie", "a wide list: the names too")
+eq(kira.prof2:GetText(), "Herboristerie", "  both")
+eq(x(kira.prof2Icon), x(kira.prof1Icon) + A.Columns(820).profW + 4, "  the second in its own column")
+panel.body._width = 300
+A.Refresh()
+check(not personRow("Kira Orage").prof1Icon:IsShown() and not panel.colProf:IsShown(),
+    "narrow: no professions (the tooltip has them)")
+panel.body._width = nil
+A.Refresh()
+panel.search:SetText("ingenierie")
+panel.search._scripts.OnTextChanged(panel.search)
+local byProf = {}
+for _, r in ipairs(rows()) do byProf[#byProf + 1] = r.el.kind == "header" and ("#" .. r.el.key) or r.name:GetText() end
+check(#byProf == 3 and byProf[3]:find("Kira Bouclier", 1, true), "a search for a profession, without its accent: the alt that has it, under its main")
+panel.search:SetText("")
+panel.search._scripts.OnTextChanged(panel.search)
+
+-- A leader's row: one line, the guild's rank name and the team's short name
+-- in the rank column, the team in a colour that doesn't read as offline.
+click(headerRow("direction"))
+local emma = personRow("Emma Sapin")
+eq(emma.info:GetText(), "|cffffd100Conclave|r · " .. A.TeamText("vert"), "a leader: rank and team")
+check(A.TeamText("vert"):find("Vert|r", 1, true) and not A.TeamText("vert"):find("Parse", 1, true),
+    "  the team's short name")
+eq(A.TeamText("noir"), "|cffb8b8ccNoir|r", "Parse Noir's name lighter than its bar's grey")
+click(headerRow("direction"))
+eq(ParsePartoutDB.annuaire.expanded.direction, false, "  closing a section is saved too")
+
+-- Right-click: Blizzard's own guild member menu, with the club's data.
+WoW.menus = {}
+local kiraRow = personRow("Kira Orage")
+kiraRow._scripts.OnClick(kiraRow, "RightButton")
+local menu = WoW.menus[1]
+eq(menu and menu.which, "COMMUNITIES_GUILD_MEMBER", "right-click: the roster's own menu")
+eq(menu and menu.data.name, "Kira Orage", "  for that member")
+eq(menu and menu.data.clubInfo and menu.data.clubInfo.clubId, 77, "  with the guild club's data")
+eq(personRow("Kira Orage").el.open, true, "  without folding the person")
+WoW.noClub = true
+kiraRow._scripts.OnClick(kiraRow, "RightButton")
+eq(WoW.menus[2] and WoW.menus[2].which, "FRIEND", "no guild club: the chat name's menu")
+WoW.noClub = nil
+-- An offline main shown through its alt: the alt's menu, the one to
+-- whisper or invite; the alt's row, the same.
+mila = personRow("Mila Sauge")
+mila._scripts.OnClick(mila, "RightButton")
+eq(WoW.menus[3] and WoW.menus[3].data.name, "Nox Sauge", "a main shown through its alt: the alt's menu")
+nox = personRow("Nox Sauge")
+nox._scripts.OnClick(nox, "RightButton")
+eq(WoW.menus[4] and WoW.menus[4].data.name, "Nox Sauge", "  and the alt's own row")
+
+-- "Afficher les mains" unticked (the panel's checkbox, the options page's
+-- too): one row per character, by name.
+eq(panel.mains.text:GetText(), "Afficher les mains", "the mains checkbox")
+check(panel.mains:GetChecked(), "  ticked by default")
+eq(panel.mains._points[1][2], panel.online, "  after 'Joueurs en ligne'")
+eq(panel.cap._points[1][2], panel.mains, "  and before the level filter")
+panel.mains:SetChecked(false)
+click(panel.mains)
+eq(rawget(ParsePartoutDB, "showMains"), false, "  unticked: saved")
+local flat = {}
+for _, r in ipairs(rows()) do if r.el.kind ~= "header" then flat[#flat + 1] = r.el.kind .. ":" .. r.el.char.name end end
+eq(table.concat(flat, ","), "char:Kira Bouclier,char:Kira Orage,char:Mila Sauge,char:Nox Sauge",
+    "  Parse Vert: each character its own row, by name")
+check(not personRow("Nox Sauge").treeV:IsShown(), "  no nest")
+mila = personRow("Mila Sauge")
+check(mila.name:GetText():find("|cff808080", 1, true) and not mila.dot:IsShown(), "  Mila as she is: offline")
+check(not mila.chevron:IsShown(), "  no chevron")
+mila._scripts.OnClick(mila, "RightButton")
+eq(WoW.menus[5] and WoW.menus[5].data.name, "Mila Sauge", "  her own menu")
+PP.Options._test.panel:Show()
+local mainsBox = PP.Options._test.showMains
+eq(mainsBox.text:GetText(), "Afficher les mains", "the options page: the same setting")
+check(not mainsBox:GetChecked(), "  unticked there too")
+mainsBox:SetChecked(true)
+click(mainsBox)
+eq(rawget(ParsePartoutDB, "showMains"), nil, "  ticked again: the default isn't saved")
+check(panel.mains:GetChecked() and personRow("Nox Sauge").treeV:IsShown(), "  the panel follows")
+PP.Options._test.panel:Hide()
+click(personRow("Kira Orage"))                   -- folded again for what follows
 
 -- Search: an alt reveals itself under its main; the saved state doesn't change.
 panel.search:SetText("boucl")
@@ -191,6 +328,7 @@ panel.search:SetText("zzz")
 panel.search._scripts.OnTextChanged(panel.search)
 eq(#rows(), 0, "no match: nothing listed")
 check(panel.empty:IsShown() and panel.empty:GetText() == "Personne ne correspond à la recherche.", "  and why")
+check(not panel.colbar:IsShown(), "  and no column headers over nothing")
 panel.search:SetText("")
 panel.search._scripts.OnTextChanged(panel.search)
 
@@ -199,6 +337,8 @@ panel.online:SetChecked(true)
 click(panel.online)
 eq(ParsePartoutDB.annuaire.online, true, "the online filter is saved")
 check(personRow("Mila Sauge"), "online: Mila stays through Nox")
+eq(headerRow("vert").hCount:GetText(), "2 joueurs en ligne", "  a header counts the players online")
+eq(headerRow("bleu").hCount:GetText(), "", "  nothing when nobody is")
 panel.cap:SetChecked(true)
 click(panel.cap)
 check(personRow("Mila Sauge") == nil, "online and level 60: Nox is 59, Mila goes")
@@ -208,10 +348,11 @@ panel.cap:SetChecked(false)
 click(panel.cap)
 eq(ParsePartoutDB.annuaire.online, nil, "an unticked filter isn't saved")
 
--- A narrow list drops the class column.
+-- A narrow list: no rank column, one line per row.
 panel.body._width = 300
 A.Refresh()
-check(not personRow("Kira Orage").class:IsShown(), "narrow: no class column")
+check(not personRow("Kira Orage").info:IsShown() and not panel.colInfo:IsShown(), "narrow: no rank column")
+check(A.Columns(300).nameW > A.Columns(300).zoneW, "  the name gets the room")
 panel.body._width = nil
 A.Refresh()
 
@@ -298,15 +439,15 @@ eq(D.Current(), nil, "a Member's packaged build can't open Versions")
 -- both ways, not at the next roster read (Codex, #21).
 panel.body._width = 500
 A.Refresh()
-check(personRow("Kira Orage").class:IsShown(), "a wide list shows the class column")
+check(personRow("Kira Orage").info:IsShown(), "a wide list shows the rank column")
 click(panel.teams)
 panel.body._width = 300                       -- the drawer's width taken from the list
 clip._scripts.OnUpdate(clip, D.SLIDE / 2)
-check(not personRow("Kira Orage").class:IsShown(), "  the drawer sliding in narrows the rows")
+check(not personRow("Kira Orage").info:IsShown(), "  the drawer sliding in narrows the rows")
 click(panel.teams)
 panel.body._width = 500
 D._test.finish()
-check(personRow("Kira Orage").class:IsShown(), "  and closing widens them again")
+check(personRow("Kira Orage").info:IsShown(), "  and closing widens them again")
 panel.body._width = nil
 A.Refresh()
 
@@ -368,6 +509,15 @@ eq(D.Side(), "left", "the left when the right would leave the screen")
 click(panel.teams)
 D._test.finish()
 win._right, UIParent._right = nil, nil
+-- Maximize: Blizzard's button pair, a bigger window, saved; restore.
+check(win.MaxMin and win.MaxMin.MaximizeButton:IsShown(), "the window has a maximize button")
+win.MaxMin:Maximize()
+eq(win:GetWidth(), PP.Window.MAX_WIDTH, "maximized: wider")
+eq(ParsePartoutDB.window.max, true, "  saved")
+check(A.Columns(PP.Window.MAX_WIDTH - 14).nameW > A.Columns(PP.Window.WIDTH - 14).nameW, "  the name column grows with it")
+win.MaxMin:Minimize()
+eq(win:GetWidth(), PP.Window.WIDTH, "restored")
+eq(ParsePartoutDB.window.max, nil, "  saved")
 -- Our tab clicked while the window is open: the directory moves, the window closes.
 cf:UpdateCommunitiesTabs()
 WoW.advance(0)

@@ -18,9 +18,11 @@ PP.Annuaire = Annuaire
 
 Annuaire.ROW_HEIGHT = 20
 Annuaire.CONTROLS_Y = 44      -- the search and the filters, from the panel's top
-Annuaire.LIST_Y = 72          -- the list
+Annuaire.LIST_Y = 72          -- the column headers, then the list
+Annuaire.COLBAR_H = 19
 Annuaire.FOOTER_H = 22
-Annuaire.NARROW = 430         -- a list narrower than this drops the class column
+Annuaire.NARROW = 430         -- a list narrower than this keeps one column after the name
+Annuaire.DEFAULT_WIDTH = 600  -- the list's width before the client has laid it out
 Annuaire.LOGO = "Interface\\AddOns\\ParsePartout\\Media\\Logo"
 -- The guild roster's own art (Blizzard_Communities/CommunitiesMemberList.xml),
 -- as GuildSpy draws its panels, so the panel looks like the tab beside it.
@@ -37,33 +39,96 @@ Annuaire.ART = {
     middle = { 0.48046875, 0.98046875, 0.01562500, 0.26562500 },
     plus = "Interface\\Buttons\\UI-PlusButton-Up",
     minus = "Interface\\Buttons\\UI-MinusButton-Up",
+    -- The square buttons' arrows (Blizzard_UIPanelTemplates/Shared/
+    -- UIPanelTemplatesShared.lua:50, SQUARE_BUTTON_TEXCOORDS).
+    arrows = "Interface\\Buttons\\SquareButtonTextures",
+    arrowDown = { 0.45312500, 0.64062500, 0.20312500, 0.01562500 },
+    arrowRight = { 0.42187500, 0.23437500, 0.01562500, 0.20312500 },
+    -- The roster's column headers (ColumnDisplayButtonTemplate,
+    -- Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:1180-1264).
+    columns = "Interface\\FriendsFrame\\WhoFrame-ColumnTabs",
+    colLeft = { 0, 0.078125, 0, 0.75 },
+    colMiddle = { 0.078125, 0.90625, 0, 0.75 },
+    colRight = { 0.90625, 0.96875, 0, 0.75 },
 }
 local ART = Annuaire.ART
+
+-- Profession icons by skill line (GuildSpy's table: the classic icons, which
+-- the client ships; C_TradeSkillUI.GetTradeSkillTexture isn't in Forever's
+-- API dump).
+Annuaire.PROF_ICONS = {
+    [171] = "Interface\\Icons\\Trade_Alchemy",
+    [164] = "Interface\\Icons\\Trade_BlackSmithing",
+    [333] = "Interface\\Icons\\Trade_Engraving",
+    [202] = "Interface\\Icons\\Trade_Engineering",
+    [182] = "Interface\\Icons\\Spell_Nature_NatureTouchGrow",
+    [165] = "Interface\\Icons\\Trade_LeatherWorking",
+    [186] = "Interface\\Icons\\Trade_Mining",
+    [393] = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",
+    [197] = "Interface\\Icons\\Trade_Tailoring",
+    [356] = "Interface\\Icons\\Trade_Fishing",
+    [185] = "Interface\\Icons\\INV_Misc_Food_15",
+    [129] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice",
+}
+function Annuaire.ProfIcon(id)
+    return Annuaire.PROF_ICONS[id] or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
 
 local panel
 local hostKind                -- "window" or "guild"
 
 --------------------------------------------------------------------------------
 -- The view state: shared by both hosts. The search is for the session; the
--- filters and the open sections are saved (only what the player set).
+-- filters, the open sections and the open persons are saved (only what the
+-- player set): a section the player opened or closed stays so across
+-- sessions; one never touched follows the first-open default.
 --------------------------------------------------------------------------------
 
-local view = { search = "", open = {} }
+local view = { search = "" }
 
 local function saved()
     local db = ParsePartoutDB
-    if type(db) ~= "table" then return {} end
+    if type(db) ~= "table" then return { expanded = {}, people = {} } end
     if type(db.annuaire) ~= "table" then db.annuaire = {} end
     local s = db.annuaire
     if type(s.expanded) ~= "table" then s.expanded = {} end
+    if type(s.people) ~= "table" then s.people = {} end
     return s
 end
 
+-- The player's own team: their main's (an alt follows its main), as a raider
+-- or a leader's team note. Nil when it can't be told.
+function Annuaire.OwnTeam(model)
+    local me = model and PP.Roster.Self()
+    local p = me and me.guid and model.personOf[me.guid]
+    return p and (p.team or p.leads) or nil
+end
+
+-- Which sections are open: the player's choice (saved true or false), else
+-- the first-open default: only the player's own team.
+function Annuaire.Expanded(model)
+    local s, out = saved(), {}
+    local mine = Annuaire.OwnTeam(model)
+    for _, sk in ipairs(Directory.SECTIONS) do
+        local v = s.expanded[sk]
+        if type(v) ~= "boolean" then v = sk == mine end
+        out[sk] = v
+    end
+    return out
+end
+
+-- "Afficher les mains" (the filters' row and the options page, on by
+-- default): alts under their main, a main shown online through its alt, its
+-- right-click menu on that alt. Off: one row per character.
+function Annuaire.ShowMains()
+    return not (type(PP.db) == "table" and PP.db.showMains == false)
+end
+
 -- The state Directory.Flatten reads.
-function Annuaire.ViewState()
+function Annuaire.ViewState(model)
     local s = saved()
-    return { search = view.search, online = s.online == true, cap = s.cap == true,
-             expanded = s.expanded or {}, open = view.open }
+    return { search = view.search, online = s.online == true, cap = s.cap == true, mains = Annuaire.ShowMains(),
+             expanded = Annuaire.Expanded(model or PP.Roster.Model()), open = s.people }
 end
 
 function Annuaire.SetFilter(key, on)
@@ -76,19 +141,23 @@ function Annuaire.SetSearch(text)
     Annuaire.Refresh()
 end
 
--- A section's header clicked. The last team opened is the team drawer's.
+-- A section's header clicked: the choice is saved, open or closed. The last
+-- team opened is the team drawer's.
 function Annuaire.ToggleSection(key)
     local s = saved()
-    s.expanded[key] = not s.expanded[key] or nil
-    if s.expanded[key] and Directory.TEAM[key] then
+    local open = not Annuaire.Expanded(PP.Roster.Model())[key]
+    s.expanded[key] = open
+    if open and Directory.TEAM[key] then
         view.lastTeam = key
         if PP.Drawers.Current() == "teams" then PP.Drawers.SelectTeam(key) end
     end
     Annuaire.Refresh()
 end
 
+-- A person's alts shown or folded, saved by the main's GUID.
 function Annuaire.TogglePerson(guid)
-    view.open[guid] = not view.open[guid] or nil
+    local people = saved().people
+    people[guid] = not people[guid] or nil
     Annuaire.Refresh()
 end
 
@@ -112,10 +181,12 @@ function Annuaire.Ago(t, now)
     return L("AGO_DAY", math.floor(d / 86400))
 end
 
--- A character's name in its class colour, grey when offline.
-function Annuaire.Name(c)
+-- A character's name in its class colour, grey when offline (`online`, when
+-- given, decides: a main shown online through its alt).
+function Annuaire.Name(c, online)
     local name = esc(c.name)
-    if not c.online then return "|cff808080" .. name .. "|r" end
+    if online == nil then online = c.online end
+    if not online then return "|cff808080" .. name .. "|r" end
     local colors = rawget(_G, "RAID_CLASS_COLORS")
     local cc = c.classToken and type(colors) == "table" and colors[c.classToken]
     if cc and type(cc.colorStr) == "string" then return "|c" .. cc.colorStr .. name .. "|r" end
@@ -149,8 +220,40 @@ end
 
 local tipOwner
 
+-- The alts a person plays now, in their class colours ("A, B": a player on
+-- two accounts), or nil.
+function Annuaire.OnlineAltNames(p)
+    local names = {}
+    for _, a in ipairs(Directory.OnlineAlts(p)) do names[#names + 1] = Annuaire.Name(a) end
+    return #names > 0 and table.concat(names, ", ") or nil
+end
+
+-- The same as a sentence, for the tooltip: "En ligne sur A, B" when the main
+-- is offline, "Aussi en ligne sur A" when it isn't. Nil when no alt is online.
+function Annuaire.Presence(p)
+    local names = Annuaire.OnlineAltNames(p)
+    return names and L(p.main.online and "ALSO_ON_ALT" or "ON_ALT", names) or nil
+end
+
+-- A team's short name ("Mauve") in its colour; a dark team's in a lighter
+-- one (Directory.TEAMS' `text`), so it doesn't read as offline.
+function Annuaire.TeamText(key)
+    local t = Directory.TEAM[key]
+    local c = t and (t.text or t.color) or { 1, 1, 1 }
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
+        math.floor(c[3] * 255 + 0.5), L("TEAM_" .. key))
+end
+
+-- Who a row's right-click menu acts on: the row's character; for a main
+-- shown online through its alt, that alt (the one to whisper or invite).
+function Annuaire.Target(el)
+    if el.kind ~= "person" then return el.char end
+    return el.active or el.person.main
+end
+
 -- A person's or a character's tooltip: rank, level and class, zone, the
--- public note (every guild member can read it in the roster), the alts.
+-- public note (every guild member can read it in the roster), the alts or
+-- the main.
 function Annuaire.Tooltip(owner, c, p)
     if not c then return end
     tipOwner = owner
@@ -165,9 +268,19 @@ function Annuaire.Tooltip(owner, c, p)
         local names = {}
         for _, a in ipairs(p.alts) do names[#names + 1] = Annuaire.Name(a) end
         GameTooltip:AddLine(L("TIP_ALTS", table.concat(names, ", ")), 0.8, 0.8, 0.8, true)
+        local presence = Annuaire.Presence(p)
+        if presence then GameTooltip:AddLine(presence, 0.8, 0.8, 0.8, true) end
+    elseif p and p.main ~= c then
+        GameTooltip:AddLine(L("TIP_MAIN", Annuaire.Name(p.main)), 0.8, 0.8, 0.8, true)
+        if c.linkGuess then GameTooltip:AddLine(L("TIP_GUESS"), 1, 0.82, 0, true) end
     end
     if p and p.main == c and p.leads then
         GameTooltip:AddLine(L("LEADS", L("SECTION_" .. p.leads)), 1, 0.82, 0)
+    end
+    if c.profs then
+        local names = {}
+        for _, pr in ipairs(c.profs) do names[#names + 1] = esc(pr.name) end
+        GameTooltip:AddLine(L("TIP_PROFS", table.concat(names, ", ")), 0.8, 0.8, 0.8, true)
     end
     GameTooltip:Show()
 end
@@ -176,6 +289,12 @@ local function hideTip()
     GameTooltip:Hide()
 end
 Annuaire.HideTip = hideTip
+
+local function line(row)
+    local t = row:CreateTexture(nil, "ARTWORK")
+    t:SetColorTexture(0.6, 0.6, 0.6, 0.6)
+    return t
+end
 
 local function buildRow(row)
     -- A section header: Blizzard's collapsible-header bar, tinted.
@@ -217,73 +336,172 @@ local function buildRow(row)
     row.dot:SetSize(12, 12)
     row.level = font(row, "GameFontHighlightSmall", "CENTER")
     row.level:SetWidth(24)
+    -- A person with alts to unfold: Blizzard's square-button arrow, down when open.
+    row.chevron = row:CreateTexture(nil, "ARTWORK")
+    row.chevron:SetTexture(ART.arrows)
+    row.chevron:SetSize(12, 12)
+    -- An alt: a "└" from its main, and its online dot on its class icon.
+    row.treeV, row.treeH = line(row), line(row)
+    row.treeV:SetSize(1, 10)
+    row.treeH:SetSize(8, 1)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetTexture(ART.classes)
     row.icon:SetSize(16, 16)
+    row.iconDot = row:CreateTexture(nil, "OVERLAY")
+    row.iconDot:SetTexture(ART.online)
+    row.iconDot:SetSize(9, 9)
+    row.iconDot:SetPoint("CENTER", row.icon, "BOTTOMRIGHT", -1, 2)
     row.name = font(row, "GameFontHighlight", "LEFT")
     row.name:SetWordWrap(false)
-    row.class = font(row, "GameFontHighlightSmall", "LEFT")
-    row.class:SetWordWrap(false)
-    row.class:SetWidth(90)
-    row.alts = font(row, "GameFontNormalSmall", "RIGHT")
-    row.alts:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-    row.alts:SetWidth(60)
-    row.detail = font(row, "GameFontHighlightSmall", "LEFT")
-    row.detail:SetWordWrap(false)
-    row.detail:SetPoint("RIGHT", row.alts, "LEFT", -6, 0)
-    row:SetScript("OnClick", function(self)
+    row.info = font(row, "GameFontHighlightSmall", "LEFT")
+    row.info:SetWordWrap(false)
+    row.zone = font(row, "GameFontHighlightSmall", "LEFT")
+    row.zone:SetWordWrap(false)
+    -- The professions: an icon each, its name when the list is wide enough.
+    for i = 1, 2 do
+        local icon = row:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(14, 14)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        row["prof" .. i .. "Icon"] = icon
+        local text = font(row, "GameFontHighlightSmall", "LEFT")
+        text:SetWordWrap(false)
+        row["prof" .. i] = text
+    end
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
         local el = self.el
         if not el then return end
+        if button == "RightButton" then
+            if el.kind ~= "header" then
+                hideTip()
+                local c = Annuaire.Target(el)
+                API.MemberMenu(c.name, c.guid, c.online, self)
+            end
+            return
+        end
         if el.kind == "header" then Annuaire.ToggleSection(el.key)
         elseif el.kind == "person" and el.alts > 0 then Annuaire.TogglePerson(el.person.guid) end
     end)
+    -- Each row's own character: the main's on a person's row, the alt's on
+    -- an alt's.
     row:SetScript("OnEnter", function(self)
         local el = self.el
         if el and el.kind == "person" then Annuaire.Tooltip(self, el.person.main, el.person)
-        elseif el and el.kind == "alt" then Annuaire.Tooltip(self, el.char, el.person) end
+        elseif el and el.char then Annuaire.Tooltip(self, el.char, el.person) end
     end)
     row:SetScript("OnLeave", hideTip)
 end
 
 local HEADER_PARTS = { "hLeft", "hRight", "hMiddle", "toggle", "hName", "hCount" }
-local CHAR_PARTS = { "stripe", "dot", "level", "icon", "name", "class", "alts", "detail" }
+local CHAR_PARTS = { "stripe", "dot", "level", "chevron", "treeV", "treeH", "icon", "iconDot", "name", "info",
+                     "zone", "prof1Icon", "prof1", "prof2Icon", "prof2" }
 
--- Columns: x of each part, from the row's left; an alt is indented.
-local function place(row, indent, narrow)
-    row.dot:ClearAllPoints()
-    row.dot:SetPoint("LEFT", row, "LEFT", 6 + indent, 0)
-    row.level:ClearAllPoints()
-    row.level:SetPoint("LEFT", row, "LEFT", 20 + indent, 0)
-    row.icon:ClearAllPoints()
-    row.icon:SetPoint("LEFT", row, "LEFT", 46 + indent, 0)
-    row.name:ClearAllPoints()
-    row.name:SetPoint("LEFT", row, "LEFT", 66 + indent, 0)
-    row.name:SetWidth(136 - indent)
-    row.class:ClearAllPoints()
-    row.class:SetPoint("LEFT", row, "LEFT", 206, 0)
-    row.class:SetShown(not narrow)
-    row.detail:ClearAllPoints()
-    row.detail:SetPoint("LEFT", row, "LEFT", narrow and 206 or 300, 0)
-    row.detail:SetPoint("RIGHT", row.alts, "LEFT", -6, 0)
+-- The columns for a list `w` wide (the body's), under their headers: the
+-- level, the character (an alt's indent only shortens its name), the rank
+-- and team, the zone, the two professions, at the same x on every row. The
+-- name takes what the others leave; no written class (the icon and the
+-- name's colour say it, the tooltip spells it). The professions show their
+-- icons, and their names too from PROF_WIDE (the window maximized). Narrow
+-- (the inside drawer open): no rank and no professions, the tooltip has them.
+Annuaire.NAME_X, Annuaire.ALT_SHIFT = 80, 8
+Annuaire.PROF_WIDE = 760
+function Annuaire.Columns(w)
+    if not w or w <= 0 then w = Annuaire.DEFAULT_WIDTH end
+    local right = w - 16 - 8                          -- the scroll bar
+    local avail = right - Annuaire.NAME_X
+    if w < Annuaire.NARROW then
+        local nameW = math.floor(avail * 0.62)
+        local zoneX = Annuaire.NAME_X + nameW + 6
+        return { narrow = true, nameW = nameW, zoneX = zoneX, zoneW = right - zoneX, right = right }
+    end
+    local profNames = w >= Annuaire.PROF_WIDE
+    local profW = profNames and 104 or 28
+    local profX = right - (profW * 2 + 4)
+    local rest = profX - 8 - Annuaire.NAME_X
+    local nameW = math.floor((rest - 14) * 0.44)
+    local infoW = math.floor((rest - 14) * 0.30)
+    local infoX = Annuaire.NAME_X + nameW + 6
+    local zoneX = infoX + infoW + 8
+    return { nameW = nameW, infoX = infoX, infoW = infoW, zoneX = zoneX, zoneW = profX - 8 - zoneX,
+             profX = profX, profW = profW, profNames = profNames, right = right }
 end
 
--- The detail column: why an alt isn't linked, an unmapped rank's name, an
--- offline main's online alt and its zone, or the zone.
-local function detail(el, c)
-    local p = el.person
-    if el.kind == "person" then
-        if p.unlinked then return "|cffff8060" .. L("UNLINKED_" .. p.unlinked) .. "|r" end
-        if el.section == "unknown" then return esc(c.rank) end
-        if el.active then
-            return L("ON_ALT", Annuaire.Name(el.active)) .. (el.active.zone ~= "" and (" · " .. esc(el.active.zone)) or "")
+local function at(region, row, x)
+    region:ClearAllPoints()
+    region:SetPoint("LEFT", row, "LEFT", x, 0)
+end
+
+-- A person: dot, level, chevron, icon, name. An alt: a "└" under the level,
+-- its level under the chevron, its icon and name a little right.
+local function place(row, el, cols)
+    local alt = el.kind == "alt"
+    local shift = alt and Annuaire.ALT_SHIFT or 0
+    local x = Annuaire.NAME_X + shift
+    at(row.dot, row, 6)
+    at(row.level, row, alt and 38 or 18)
+    at(row.chevron, row, 44)
+    row.treeV:ClearAllPoints()
+    row.treeV:SetPoint("BOTTOM", row, "LEFT", 28, 0)
+    at(row.treeH, row, 28)
+    at(row.icon, row, 60 + shift)
+    at(row.name, row, x)
+    row.name:SetWidth(cols.nameW - shift)
+    if not cols.narrow then
+        at(row.info, row, cols.infoX)
+        row.info:SetWidth(cols.infoW)
+    end
+    at(row.zone, row, cols.zoneX)
+    row.zone:SetWidth(cols.zoneW)
+    if cols.profX then
+        for i = 1, 2 do
+            local x0 = cols.profX + (i - 1) * (cols.profW + 4)
+            at(row["prof" .. i .. "Icon"], row, x0)
+            at(row["prof" .. i], row, x0 + 18)
+            row["prof" .. i]:SetWidth(cols.profW - 18)
         end
     end
-    if c.zone == "" then return "" end
+end
+
+-- The rank column, for a person's main only (an alt has no authority of its
+-- own): a leader's rank and team ("Conclave · Vert"), an unmapped rank's
+-- name, why an alt isn't linked. Raiders and friends: their section says it.
+local GOLD = "|cffffd100"
+local function role(el)
+    if el.kind ~= "person" and el.kind ~= "char" then return "" end
+    local p = el.person
+    if (el.char or p.main) ~= p.main then return "" end
+    local c = p.main
+    if p.unlinked then return "|cffff8060" .. L("UNLINKED_" .. p.unlinked) .. "|r" end
+    if el.section == "direction" then
+        return GOLD .. esc(c.rank) .. "|r" .. (p.leads and (" · " .. Annuaire.TeamText(p.leads)) or "")
+    end
+    if el.section == "unknown" then return GOLD .. esc(c.rank) .. "|r" end
+    return ""
+end
+
+-- The zone column: where the character is. A main shown through its alt
+-- has none: the alt's row under it has the alt's.
+local function zone(el, c)
+    if el.kind == "person" and el.active then return "" end
+    if (c.zone or "") == "" then return "" end
     return c.online and esc(c.zone) or ("|cff808080" .. esc(c.zone) .. "|r")
 end
 
+local rowsMade = setmetatable({}, { __mode = "k" })
+
+-- A section header's count: the online persons over all; under the online
+-- filter, "N joueurs en ligne", nothing when nobody is.
+local function count(el)
+    if not (panel and panel.st and panel.st.online) then return L("COUNT_ONLINE", el.online, el.total) end
+    if el.online == 0 then return "" end
+    return el.online == 1 and L("COUNT_PLAYERS_ONE") or L("COUNT_PLAYERS", el.online)
+end
+
 function Annuaire.InitRow(row, el)
-    if not row.name then buildRow(row) end
+    if not row.name then
+        buildRow(row)
+        rowsMade[row] = true
+    end
     row.el = el
     local isHeader = el.kind == "header"
     for _, k in ipairs(HEADER_PARTS) do row[k]:SetShown(isHeader) end
@@ -293,22 +511,40 @@ function Annuaire.InitRow(row, el)
         for _, k in ipairs({ "hLeft", "hRight", "hMiddle" }) do row[k]:SetVertexColor(c[1], c[2], c[3]) end
         row.toggle:SetTexture(el.open and ART.minus or ART.plus)
         row.hName:SetText(L("SECTION_" .. el.key))
-        row.hCount:SetText(L("COUNT_ONLINE", el.online, el.total))
+        row.hCount:SetText(count(el))
         return
     end
-    local c = el.kind == "alt" and el.char or el.person.main
-    place(row, el.kind == "alt" and 18 or 0, panel and panel.narrow)
+    local alt, person = el.kind == "alt", el.kind == "person"
+    local c = el.char or el.person.main
+    local cols = panel and panel.cols or Annuaire.Columns()
+    place(row, el, cols)
     row.stripe:SetShown(el.odd == true)
-    row.dot:SetShown(c.online or el.active ~= nil)
+    row.dot:SetShown(not alt and (c.online or el.active ~= nil))
+    row.iconDot:SetShown(alt and c.online == true)
+    row.treeV:SetShown(alt)
+    row.treeH:SetShown(alt)
     row.level:SetText(c.level and tostring(c.level) or "")
+    local folds = person and el.alts > 0
+    row.chevron:SetShown(folds)
+    if folds then row.chevron:SetTexCoord(unpack(el.open and ART.arrowDown or ART.arrowRight)) end
     Annuaire.ClassIcon(row.icon, c.classToken)
-    row.name:SetText(Annuaire.Name(c))
-    row.class:SetText(esc(c.class))
-    row.detail:SetText(detail(el, c))
-    if el.kind == "person" and el.alts > 0 then
-        row.alts:SetText((el.open and "- " or "+ ") .. (el.alts == 1 and L("ALTS_ONE") or L("ALTS_MANY", el.alts)))
-    else
-        row.alts:SetText("")
+    row.name:SetText(Annuaire.Name(c, (person and el.active) and true or nil))
+    row.info:SetShown(not cols.narrow)
+    row.info:SetText(role(el))
+    row.zone:SetText(zone(el, c))
+    -- The row's own character's professions (the main's on a person's row),
+    -- greyed like its zone when it's offline.
+    local lit = c.online or (person and el.active ~= nil)
+    for i = 1, 2 do
+        local pr = c.profs and c.profs[i]
+        local icon, text = row["prof" .. i .. "Icon"], row["prof" .. i]
+        icon:SetShown(pr ~= nil and cols.profX ~= nil)
+        text:SetShown(pr ~= nil and cols.profNames == true)
+        if pr then
+            icon:SetTexture(Annuaire.ProfIcon(pr.id))
+            icon:SetVertexColor(lit and 1 or 0.5, lit and 1 or 0.5, lit and 1 or 0.5)
+            text:SetText(lit and esc(pr.name) or ("|cff808080" .. esc(pr.name) .. "|r"))
+        end
     end
 end
 
@@ -316,10 +552,36 @@ end
 -- The panel
 --------------------------------------------------------------------------------
 
-local function checkbox(parent, label)
+local function checkbox(parent)
     local cb = API.SafeFrame("CheckButton", parent, "UICheckButtonTemplate", "text")
     cb:SetSize(24, 24)
     return cb
+end
+
+-- A column header, in the roster's art (not clickable: no sorting).
+local function colHeader(bar)
+    local h = CreateFrame("Frame", nil, bar)
+    h:SetHeight(Annuaire.COLBAR_H)
+    local l = h:CreateTexture(nil, "BACKGROUND")
+    l:SetTexture(ART.columns)
+    l:SetTexCoord(unpack(ART.colLeft))
+    l:SetSize(5, Annuaire.COLBAR_H)
+    l:SetPoint("TOPLEFT", h, "TOPLEFT")
+    local r = h:CreateTexture(nil, "BACKGROUND")
+    r:SetTexture(ART.columns)
+    r:SetTexCoord(unpack(ART.colRight))
+    r:SetSize(4, Annuaire.COLBAR_H)
+    r:SetPoint("TOPRIGHT", h, "TOPRIGHT")
+    local m = h:CreateTexture(nil, "BACKGROUND")
+    m:SetTexture(ART.columns)
+    m:SetTexCoord(unpack(ART.colMiddle))
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT")
+    m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
+    h.text = font(h, "GameFontHighlightSmall", "LEFT")
+    h.text:SetPoint("LEFT", h, "LEFT", 8, 0)
+    h.text:SetPoint("RIGHT", h, "RIGHT", -4, 0)
+    h.text:SetWordWrap(false)
+    return h
 end
 
 local function build()
@@ -365,24 +627,35 @@ local function build()
     online:SetPoint("LEFT", search, "RIGHT", 12, 0)
     online:SetScript("OnClick", function(self) Annuaire.SetFilter("online", self:GetChecked()) end)
     panel.online = online
+    local mains = checkbox(panel)
+    mains:SetScript("OnClick", function(self) PP.Settings.SetShowMains(self:GetChecked() == true) end)
+    panel.mains = mains
     local cap = checkbox(panel)
     cap:SetScript("OnClick", function(self) Annuaire.SetFilter("cap", self:GetChecked()) end)
     panel.cap = cap
 
-    -- The list's area: the inside drawer narrows it (Drawers.lua).
+    -- The list's area: the column headers, then the list. The inside drawer
+    -- narrows both (Drawers.lua).
     local body = CreateFrame("Frame", nil, panel)
     panel.body = body
     body:SetScript("OnSizeChanged", function() Annuaire.Reflow() end)
+    local bar = CreateFrame("Frame", nil, body)
+    bar:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
+    bar:SetPoint("TOPRIGHT", body, "TOPRIGHT", -16, 0)
+    bar:SetHeight(Annuaire.COLBAR_H)
+    panel.colbar = bar
+    panel.colLevel, panel.colName = colHeader(bar), colHeader(bar)
+    panel.colInfo, panel.colZone, panel.colProf = colHeader(bar), colHeader(bar), colHeader(bar)
     local box = CreateFrame("Frame", nil, body, "WowScrollBoxList")
-    box:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
+    box:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -Annuaire.COLBAR_H - 2)
     box:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -16, 0)
-    local bar = CreateFrame("EventFrame", nil, body, "MinimalScrollBar")
-    bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 4, 0)
-    bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 4, 0)
+    local scroll = CreateFrame("EventFrame", nil, body, "MinimalScrollBar")
+    scroll:SetPoint("TOPLEFT", box, "TOPRIGHT", 4, 0)
+    scroll:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 4, 0)
     local list = CreateScrollBoxListLinearView()
     list:SetElementExtent(Annuaire.ROW_HEIGHT)
     list:SetElementInitializer("Button", Annuaire.InitRow)
-    ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, list)
+    ScrollUtil.InitScrollBoxListWithScrollBar(box, scroll, list)
     panel.box = box
     panel.empty = font(body, "GameFontDisable", "CENTER")
     panel.empty:SetPoint("LEFT", body, "LEFT", 20, 0)
@@ -430,17 +703,69 @@ local function why(reason)
     return L("NOTICE_LOADING")
 end
 
--- Whether the list is too narrow for the class column.
-local function isNarrow()
-    local w = panel.body:GetWidth() or 0
-    return w > 0 and w < Annuaire.NARROW
+-- The column headers over the rows' columns.
+local function layOutHeaders(cols)
+    local function span(h, from, to)
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", panel.colbar, "TOPLEFT", from, 0)
+        h:SetWidth(math.max(8, to - from))
+    end
+    span(panel.colLevel, 0, 58)
+    local nameEnd = (cols.narrow and cols.zoneX or cols.infoX) - 4
+    span(panel.colName, 56, nameEnd + 2)
+    if not cols.narrow then span(panel.colInfo, cols.infoX - 4, cols.zoneX - 2) end
+    panel.colInfo:SetShown(not cols.narrow)
+    span(panel.colZone, cols.zoneX - 4, (cols.profX and cols.profX - 6 or cols.right + 8))
+    if cols.profX then span(panel.colProf, cols.profX - 4, cols.right + 8) end
+    panel.colProf:SetShown(cols.profX ~= nil)
+    panel.colLevel.text:SetText(L("COL_LEVEL"))
+    panel.colName.text:SetText(L("COL_NAME"))
+    panel.colInfo.text:SetText(L("COL_ROLE"))
+    panel.colZone.text:SetText(L("COL_ZONE"))
+    panel.colProf.text:SetText(L("COL_PROFS"))
 end
 
--- The list's width changed (the inside drawer sliding, the window resized):
--- when it crosses NARROW, the rows are laid out again (Codex, #21).
+local function layOut()
+    local w = panel.body:GetWidth() or 0
+    panel.laidOutAt = w
+    panel.cols = Annuaire.Columns(w)
+    panel.narrow = panel.cols.narrow == true
+    layOutHeaders(panel.cols)
+end
+
+local function setItems(items)
+    local constants = rawget(_G, "ScrollBoxConstants")
+    panel.box:SetDataProvider(CreateDataProvider(items), constants and constants.RetainScrollPosition)
+end
+
+-- The list's width changed (the inside drawer sliding, the window maximized):
+-- the rows on screen are laid out again at once, without rebuilding the list
+-- (Codex, #21).
 function Annuaire.Reflow()
     if not panel or not panel:IsVisible() then return end
-    if isNarrow() ~= (panel.narrow == true) then Annuaire.Refresh() end
+    if (panel.body:GetWidth() or 0) == panel.laidOutAt then return end
+    layOut()
+    for row in pairs(rowsMade) do
+        if row.el and row.el.kind ~= "header" and row:IsShown() then Annuaire.InitRow(row, row.el) end
+    end
+end
+
+-- The filters' row: each checkbox after the previous one's label; the search
+-- box gives up width when the labels need it (French is longer).
+local function layOutFilters()
+    local function labelW(cb)
+        local fs = cb.text
+        local w = fs and fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
+        return (type(w) == "number" and w > 0) and w or 100
+    end
+    local w1, w2, w3 = labelW(panel.online), labelW(panel.mains), labelW(panel.cap)
+    local pw = panel:GetWidth() or 0
+    local free = pw - 16 - 12 - (24 + w1 + 10) - (24 + w2 + 10) - (24 + w3) - 10
+    panel.search:SetWidth(pw > 0 and math.max(90, math.min(170, free)) or 170)
+    panel.mains:ClearAllPoints()
+    panel.mains:SetPoint("LEFT", panel.online, "RIGHT", w1 + 10, 0)
+    panel.cap:ClearAllPoints()
+    panel.cap:SetPoint("LEFT", panel.mains, "RIGHT", w2 + 10, 0)
 end
 
 -- Redraws every text and the list. Cheap enough to run on each roster read
@@ -464,20 +789,31 @@ function Annuaire.Refresh()
     if open == "teams" then panel.teams:LockHighlight() else panel.teams:UnlockHighlight() end
     if open == "versions" then panel.versions:LockHighlight() else panel.versions:UnlockHighlight() end
 
-    local st = Annuaire.ViewState()
-    local levelCap = API.LevelCap()
-    panel.online.text:SetText(L("FILTER_ONLINE"))
-    panel.online:SetChecked(st.online)
-    panel.cap.text:SetText(L("FILTER_CAP", levelCap))
-    panel.cap:SetChecked(st.cap)
-    panel.cap:ClearAllPoints()
-    local w = panel.online.text.GetUnboundedStringWidth and panel.online.text:GetUnboundedStringWidth() or 100
-    panel.cap:SetPoint("LEFT", panel.online, "RIGHT", (w or 100) + 10, 0)
-
-    panel.narrow = isNarrow()
     local model, reason, at = Roster.Model()
     if not guild then model = nil end
+    local st = Annuaire.ViewState(model)
+    panel.st = st
+    local levelCap = API.LevelCap()
+    panel.online.text:SetText(L("FILTER_ONLINE"))
+    -- The search box's grey hint (InputBoxInstructionsTemplate's FontString).
+    local hint = panel.search.Instructions
+    if type(hint) == "table" then hint:SetText(L("SEARCH_HINT")) end
+    panel.online:SetChecked(st.online)
+    panel.mains.text:SetText(L("FILTER_MAINS"))
+    panel.mains:SetChecked(st.mains)
+    panel.cap.text:SetText(L("FILTER_CAP", levelCap))
+    panel.cap:SetChecked(st.cap)
+    layOutFilters()
+
+    layOut()
     local items = {}
+    if model and not reason then
+        -- Forget the persons no longer in the guild (only on a complete read).
+        for guid in pairs(st.open) do
+            local p = model.personOf[guid]
+            if not (p and p.guid == guid) then st.open[guid] = nil end
+        end
+    end
     if model then
         items = Directory.Flatten(model, st, levelCap)
         local odd = false
@@ -486,8 +822,8 @@ function Annuaire.Refresh()
         end
     end
     panel.items = items
-    local constants = rawget(_G, "ScrollBoxConstants")
-    panel.box:SetDataProvider(CreateDataProvider(items), constants and constants.RetainScrollPosition)
+    setItems(items)
+    panel.colbar:SetShown(#items > 0)
 
     local empty
     if not model then empty = why(guild and reason or (reason == "notours" and reason) or "noguild")
@@ -509,5 +845,5 @@ PP.Roster.OnChange(function() Annuaire.Refresh() end)
 Annuaire._test = {
     panel = function() return panel end,
     view = function() return view end,
-    reset = function() panel, hostKind, view = nil, nil, { search = "", open = {} } end,
+    reset = function() panel, hostKind, view = nil, nil, { search = "" } end,
 }

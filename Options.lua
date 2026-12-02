@@ -108,8 +108,24 @@ local function build()
         end)
     Options._test.languageRadios = group
 
+    local annuaire = label(panel, "OPTIONS_ANNUAIRE", "GameFontNormal")
+    annuaire:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -16)
+    local alt = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+    alt:SetSize(24, 24)
+    alt:SetPoint("TOPLEFT", annuaire, "BOTTOMLEFT", -4, -6)
+    alt:SetScript("OnClick", function(self) PP.Settings.SetShowMains(self:GetChecked() == true) end)
+    local altLabel = alt.text or label(panel, "", "GameFontHighlight", true)
+    if not alt.text then altLabel:SetPoint("LEFT", alt, "RIGHT", 4, 0) end
+    refreshers[#refreshers + 1] = function()
+        alt:SetChecked(PP.db.showMains ~= false)
+        altLabel:SetText(L("FILTER_MAINS"))
+    end
+    Options._test.showMains = alt
+    local altHint = label(panel, "OPTIONS_MAINS_HINT", "GameFontDisableSmall")
+    altHint:SetPoint("TOPLEFT", alt, "BOTTOMLEFT", 28, 0)
+
     local hint = label(panel, "OPTIONS_HINT", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -16)
+    hint:SetPoint("TOPLEFT", altHint, "BOTTOMLEFT", -24, -16)
 end
 
 function Options.Refresh()

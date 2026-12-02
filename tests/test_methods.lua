@@ -60,8 +60,11 @@ local A, D = PP.Annuaire, PP.Drawers
 local panel = A.Panel()
 for _, key in ipairs(PP.Directory.SECTIONS) do A.ToggleSection(key) end
 for _, r in ipairs(drawAll(panel.box, panel)) do
-    if r.el.kind == "person" and r.el.alts > 0 then click(r); break end
+    if r.el.kind == "person" and r.el.alts > 0 then click(r); r._scripts.OnClick(r, "RightButton"); break end
 end
+local win = PP.Window._test.frame()
+win.MaxMin:Maximize()
+win.MaxMin:Minimize()
 drawAll(panel.box, panel)
 panel.search:SetText("nox")
 panel.search._scripts.OnTextChanged(panel.search)
