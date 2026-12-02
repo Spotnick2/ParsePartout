@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: |cffe8b03aParse|r Partout
-## Notes: The Parse Partout guild's addon, for WoW: Forever. /partout
-## Notes-frFR: L'addon de la guilde Parse Partout, pour WoW: Forever. /partout
+## Notes: The Parse Partout guild's addon, for WoW: Forever: the guild directory, its teams and alts. /pp
+## Notes-frFR: L'addon de la guilde Parse Partout, pour WoW: Forever : l'annuaire de la guilde, ses équipes et ses alts. /pp
 ## Author: Spotnick
 ## IconTexture: Interface\AddOns\ParsePartout\Media\Logo
 ## Version: @project-version@
@@ -10,9 +10,19 @@
 ## SavedVariables: ParsePartoutDB
 
 Libs\LibGlass-1.0\LibGlass-1.0.xml
+Libs\ChatThrottleLib\ChatThrottleLib.lua
 Compat.lua
 Locale.lua
 Glass.lua
+Wire.lua
+Version.lua
+Directory.lua
+Versions.lua
+Roster.lua
+Comm.lua
+Annuaire.lua
+Drawers.lua
 Window.lua
+GuildTab.lua
 Options.lua
 ParsePartout.lua

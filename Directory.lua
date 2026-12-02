@@ -1,0 +1,585 @@
+-- Directory.lua: the Annuaire's rules (#18): who is whose alt, who goes in
+-- which section, and what the list shows for a search and filters. Pure: no
+-- client call, loaded with every global forbidden in its tests. The roster
+-- comes in as plain rows (Roster.lua reads it); the UI draws what Flatten
+-- returns.
+--
+-- The guild's teams, colours and rank names are hardcoded here: permanent
+-- data. Who is in which team is never hardcoded: it is read from the live
+-- roster's public notes, so an officer moves someone by editing one note.
+-- Notes are this prototype's source; officer-pushed data (#4) or Discord can
+-- become a second input to TeamOf without touching the UI.
+
+ParsePartout = ParsePartout or {}
+local Directory = {}
+ParsePartout.Directory = Directory
+
+-- The guild's rank names (the guild's own data, the same on every client),
+-- compared trimmed, spaces collapsed, case-insensitive, accents kept. Rank
+-- index 0 is always the guild master, whatever its name.
+-- The guild this addon is for: the directory, its tab and its messages work
+-- only in it (owner, 2026-12-02). Guild names are unique region-wide and the
+-- same text in every client (Compat's API.GuildKey).
+Directory.GUILD_NAME = "Parse Partout"
+
+Directory.RANKS = {
+    ["guild master"] = "leader", ["conclave"] = "leader", ["officier"] = "leader", ["core lead"] = "leader",
+    ["raider"] = "raider",
+    ["member"] = "friend",
+}
+
+-- The five raid teams, in the guild's order. `key` is the word a note names;
+-- the displayed names ("Parse Vert") are Locale.lua's SECTION_<key>.
+-- `color` tints a team's header bar; `text`, when given, is its name's colour
+-- in a row, lighter than the offline grey (a dark grey reads as disabled).
+Directory.TEAMS = {
+    { key = "gris",  color = { 0.62, 0.63, 0.66 }, text = { 0.82, 0.83, 0.86 } },
+    { key = "vert",  color = { 0.28, 0.72, 0.30 } },
+    { key = "bleu",  color = { 0.26, 0.50, 0.92 }, text = { 0.40, 0.62, 1.00 } },
+    { key = "mauve", color = { 0.62, 0.40, 0.88 } },
+    { key = "noir",  color = { 0.36, 0.36, 0.40 }, text = { 0.72, 0.72, 0.80 } },
+}
+local TEAM = {}
+for _, t in ipairs(Directory.TEAMS) do TEAM[t.key] = t end
+Directory.TEAM = TEAM
+
+-- The sections, in order. Optional ones show only when someone is in them.
+Directory.SECTIONS = { "direction", "gris", "vert", "bleu", "mauve", "noir", "noteam", "friends", "unknown", "unlinked" }
+Directory.OPTIONAL = { noteam = true, unknown = true, unlinked = true }
+Directory.SECTION_COLORS = {
+    direction = { 0.90, 0.69, 0.23 }, friends = { 0.74, 0.56, 0.30 },
+    noteam = { 0.55, 0.50, 0.45 }, unknown = { 0.55, 0.50, 0.45 }, unlinked = { 0.70, 0.30, 0.25 },
+}
+for _, t in ipairs(Directory.TEAMS) do Directory.SECTION_COLORS[t.key] = t.color end
+
+--------------------------------------------------------------------------------
+-- Text
+--------------------------------------------------------------------------------
+
+-- Lower case, with the Latin-1 capitals of UTF-8 too (É -> é, À -> à, Œ -> œ):
+-- Lua 5.1's lower() only knows ASCII.
+local function lower(s)
+    s = s:lower():gsub("\195([\128-\158])", function(c)
+        if c == "\151" then return nil end              -- × has no lower case
+        return "\195" .. string.char(c:byte() + 32)
+    end)
+    return (s:gsub("\197\146", "\197\147"))
+end
+Directory.Lower = lower
+
+-- Lower case without accents, for matching only (what is shown keeps them):
+-- "Éloïse" and "eloise" are the same name. The Latin-1 letters of UTF-8 and
+-- Œ; × and ÷ stay.
+local FOLD = {}
+do
+    local function range(from, to, base)
+        for b = from, to do FOLD["\195" .. string.char(b)] = base end
+    end
+    range(128, 133, "a") range(160, 165, "a")
+    range(136, 139, "e") range(168, 171, "e")
+    range(140, 143, "i") range(172, 175, "i")
+    range(146, 150, "o") range(178, 182, "o")
+    range(153, 156, "u") range(185, 188, "u")
+    FOLD["\195\134"], FOLD["\195\166"] = "ae", "ae"
+    FOLD["\195\135"], FOLD["\195\167"] = "c", "c"
+    FOLD["\195\144"], FOLD["\195\176"] = "d", "d"
+    FOLD["\195\145"], FOLD["\195\177"] = "n", "n"
+    FOLD["\195\152"], FOLD["\195\184"] = "o", "o"
+    FOLD["\195\157"], FOLD["\195\189"], FOLD["\195\191"] = "y", "y", "y"
+    FOLD["\195\158"], FOLD["\195\190"] = "th", "th"
+    FOLD["\195\159"] = "ss"
+    FOLD["\197\146"], FOLD["\197\147"] = "oe", "oe"
+end
+local function fold(s)
+    return (s:lower():gsub("[\195\197][\128-\191]", FOLD))
+end
+Directory.Fold = fold
+
+local function collapse(s)
+    return (s:gsub("%s+", " "):match("^ ?(.-) ?$"))
+end
+-- A name's matching key: no case, no accents, single spaces. Search, links
+-- and sorting use it.
+local function key(name) return fold(collapse(name)) end
+Directory.Key = key
+
+-- UTF-8 punctuation that separates words like ASCII punctuation does:
+-- — – ‘ ’ “ ” … « » · and the no-break spaces.
+local UTF8_PUNCT = {
+    "\226\128\148", "\226\128\147", "\226\128\152", "\226\128\153", "\226\128\156", "\226\128\157",
+    "\226\128\166", "\226\128\175", "\194\171", "\194\187", "\194\183", "\194\160",
+}
+
+-- A note's words, lower case, accents dropped. A word is a run of letters
+-- and digits ("Noirâtre" is one word, "noiratre", so it never reads as
+-- "noir"); an apostrophe splits ("d'Orval" is "d", "orval").
+function Directory.Words(note)
+    local s = fold(type(note) == "string" and note or "")
+    for _, p in ipairs(UTF8_PUNCT) do s = s:gsub(p, " ") end
+    s = s:gsub("[%p%c]", " ")
+    local words = {}
+    for w in s:gmatch("[%w\128-\255]+") do words[#words + 1] = w end
+    return words
+end
+
+-- The team a note names: exactly one distinct team word, else nil.
+-- "Parse Vert", "parse vert", "Parse Mauve - Tank", "Bleu" name one;
+-- "Vertigo" and "Parse Vert/Bleu" don't.
+function Directory.TeamOf(note)
+    local found
+    for _, w in ipairs(Directory.Words(note)) do
+        if TEAM[w] then
+            if found and found ~= w then return nil end
+            found = w
+        end
+    end
+    return found
+end
+
+-- Words that are never a name in a link: the links' own words, articles,
+-- the teams.
+local SKIP = { main = true, alt = true, alts = true, reroll = true, the = true, le = true, la = true,
+               les = true, of = true, de = true, d = true, du = true, parse = true }
+for _, t in ipairs(Directory.TEAMS) do SKIP[t.key] = true end
+local ALT_WORD = { alt = true, reroll = true }
+local GLUE = { of = true, de = true, d = true, du = true }
+
+-- What a public note says about its character's main, or nil (no link, a
+-- team note, an empty note). The owner's rule (2026-12-02): notes are
+-- whatever members wrote, so the directory "wings it" until officers have
+-- better tools.
+--   { how = "main", words }   "Main: X" (a colon): this character is X's alt
+--   { how = "of", words }     "Alt de X", "Alt of X", "Alt d'X", "Reroll de X": the same
+--   { how = "loose", words }  "Alt X", "Alt: X", or a note that is only a
+--                             name ("Karuzo", "Zorbak - alch"): maybe,
+--                             the direction decided by rank
+-- `words` are the note's words after the keyword, without the SKIP words;
+-- the name is the first of them, maybe with the next (a surname).
+function Directory.LinkOf(note)
+    if type(note) ~= "string" then return nil end
+    local words = Directory.Words(note)
+    if #words == 0 then return nil end
+    local how, from
+    if note:match("^%s*[Mm][Aa][Ii][Nn]%s*:") then how, from = "main", 2
+    elseif ALT_WORD[words[1]] and GLUE[words[2]] then how, from = "of", 3
+    elseif Directory.TeamOf(note) then return nil
+    elseif ALT_WORD[words[1]] then how, from = "loose", 2
+    else how, from = "loose", 1 end
+    local rest = {}
+    for i = from, #words do
+        if not SKIP[words[i]] then rest[#rest + 1] = words[i] end
+    end
+    if how == "loose" and #rest == 0 then return nil end
+    return { how = how, words = rest }
+end
+
+-- The character a link's words name, or nil and why ("missing", "ambiguous",
+-- "self"). The name leads: its first word, maybe with the next. In order,
+-- the first that finds anyone decides:
+--   0. a whole name, the holder's own included: "Main: Mila Sauge" names
+--      Mila Sauge even beside a Mila Saugeline, and written by Mila Sauge
+--      herself it is a self-link (Codex, #21);
+--   1. a first name and the start of its surname ("Lucinda S");
+--   2. a first name or a surname, whole ("Karuzo", "Macphisto");
+--   3. after "Main:" or "Alt de" only, the start of one, 4 letters or more
+--      ("Alt de Orval", a note cut short); a note that is only a word
+--      ("Heal") never matches a name's start ("Healix").
+-- The holder never names itself. Two or more found: ambiguous. `exact` when
+-- the words are a whole name and nothing else.
+local function matchName(words, holder, index, prefixOk)
+    local w1, w2 = words[1], words[2]
+    if not w1 then return nil, "missing" end
+    local function decide(hits)
+        local found, n, self = nil, 0, false
+        for c in pairs(hits) do
+            if c == holder then self = true else found, n = c, n + 1 end
+        end
+        if n == 1 then return found end
+        if n > 1 then return nil, "ambiguous" end
+        if self then return nil, "self" end
+    end
+    local hits = {}
+    if w2 then
+        local whole, self = {}, false
+        for _, c in ipairs(index.first[w1] or {}) do
+            if c.sur == w2 then
+                if c == holder then self = true else whole[#whole + 1] = c end
+            end
+        end
+        if self then return nil, "self" end
+        if #whole == 1 then return whole[1], nil, #words == 2 end
+        if #whole > 1 then return nil, "ambiguous" end
+        for _, c in ipairs(index.first[w1] or {}) do
+            if c.sur:sub(1, #w2) == w2 then hits[c] = true end
+        end
+        if next(hits) then return decide(hits) end
+    end
+    for _, c in ipairs(index.first[w1] or {}) do hits[c] = true end
+    for _, c in ipairs(index.sur[w1] or {}) do hits[c] = true end
+    if not next(hits) and prefixOk and #w1 >= 4 then
+        for part, list in pairs(index.first) do
+            if part:sub(1, #w1) == w1 then for _, c in ipairs(list) do hits[c] = true end end
+        end
+        for part, list in pairs(index.sur) do
+            if part:sub(1, #w1) == w1 then for _, c in ipairs(list) do hits[c] = true end end
+        end
+    end
+    if not next(hits) then return nil, "missing" end
+    local m, why = decide(hits)
+    return m, why, m and #words == 1 and m.first == w1 and m.sur == w1
+end
+
+-- Who leads a pair the notes leave undecided: the higher rank, then the
+-- higher level, then a team note, then the name.
+local function leads(a, b)
+    if (a.rankIndex or 99) ~= (b.rankIndex or 99) then return (a.rankIndex or 99) < (b.rankIndex or 99) end
+    if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) > (b.level or 0) end
+    local ta, tb = Directory.TeamOf(a.note) ~= nil, Directory.TeamOf(b.note) ~= nil
+    if ta ~= tb then return ta end
+    return a.key < b.key
+end
+
+-- "leader", "raider", "friend", or nil for a rank this guild hasn't mapped.
+-- Case and spaces don't count, accents do: a rank decides who may run the
+-- officer check, so "Côre Lead" is an unrecognized rank, never "Core Lead"
+-- (Codex, #21). Accents are folded only where nothing is authorized (search,
+-- alt notes).
+function Directory.RoleOf(rankName, rankIndex)
+    if rankIndex == 0 then return "leader" end
+    if type(rankName) ~= "string" then return nil end
+    return Directory.RANKS[lower(collapse(rankName))]
+end
+
+--------------------------------------------------------------------------------
+-- The model
+--------------------------------------------------------------------------------
+
+local FIELDS = { "name", "guid", "rank", "rankIndex", "level", "class", "classToken", "zone", "note", "online",
+                 "profs" }
+
+local function byName(a, b) return a.key < b.key end
+
+-- A character's professions in a steady order, so each column of the grid
+-- mostly reads one way: crafting first, gathering second (by skill line:
+-- Herbalism, Mining, Skinning), then by name. The club lists them as they
+-- were learned (seen in game, #21).
+Directory.GATHERING = { [182] = true, [186] = true, [393] = true }
+local function profOrder(a, b)
+    local ga, gb = Directory.GATHERING[a.id] == true, Directory.GATHERING[b.id] == true
+    if ga ~= gb then return gb end
+    return key(a.name or "") < key(b.name or "")
+end
+
+-- rows: { name, guid, rank (rank name), rankIndex, level, class (display, the
+-- client's language), classToken, zone, note, online }, one per member, from a
+-- COMPLETE roster (Roster.lua refuses an incomplete one).
+--
+-- A person is a main and its linked alts; everything about a person (its
+-- section, team, authority) comes from its main. Alt links are resolved
+-- before anything else, from the notes (Directory.LinkOf):
+--   - "Main: X" and "Alt de X" link this character to the one X names; when
+--     X names no one, two, or itself, the character goes to "unlinked";
+--   - a loose note ("Karuzo", "Alt Karuzo") links the pair when it names
+--     exactly one character, the higher rank the main; otherwise it is only
+--     a note;
+--   - a link to an alt goes on to that alt's main; two characters naming
+--     each other: the one that leads (`leads`) is the main.
+-- A link that isn't a whole name in a "Main:" or "Alt de" note is a guess
+-- (`c.linkGuess`): the tooltip says so.
+function Directory.Build(rows)
+    local chars = {}
+    local index = { first = {}, sur = {} }
+    local function add(t, k, c)
+        local list = t[k]
+        if not list then list = {} t[k] = list end
+        list[#list + 1] = c
+    end
+    for _, r in ipairs(rows) do
+        local c = {}
+        for _, f in ipairs(FIELDS) do c[f] = r[f] end
+        c.online = c.online == true
+        c.key = key(c.name)
+        -- Professions: { { id, name } } (the client's names), in profOrder,
+        -- searched folded.
+        c.profKeys = {}
+        if type(c.profs) == "table" then
+            local sorted = {}
+            for i, pr in ipairs(c.profs) do sorted[i] = pr end
+            table.sort(sorted, profOrder)
+            c.profs = sorted
+            for _, pr in ipairs(sorted) do c.profKeys[#c.profKeys + 1] = key(pr.name or "") end
+        else
+            c.profs = nil
+        end
+        c.first = c.key:match("^(%S+)") or ""
+        c.sur = c.key:match("(%S+)$") or ""
+        chars[#chars + 1] = c
+        add(index.first, c.first, c)
+        if c.sur ~= c.first then add(index.sur, c.sur, c) end
+    end
+
+    -- 1. Alt links: what each note says, then chains and pairs resolved.
+    local mainOf, why, guess, loose = {}, {}, {}, {}
+    for _, c in ipairs(chars) do
+        local link = Directory.LinkOf(c.note)
+        if link then
+            local m, reason, exact = matchName(link.words, c, index, link.how ~= "loose")
+            if link.how ~= "loose" then
+                if m then mainOf[c], guess[c] = m, not exact else why[c] = reason end
+            elseif m then
+                -- A loose note names its main, unless that one ranks lower:
+                -- then it names an alt.
+                if (m.rankIndex or 99) > (c.rankIndex or 99) then
+                    loose[m] = loose[m] or {}
+                    table.insert(loose[m], c)
+                else
+                    loose[c] = loose[c] or {}
+                    table.insert(loose[c], m)
+                end
+            end
+        end
+    end
+    -- A loose link counts when the character's own note links nothing and
+    -- every loose link agrees.
+    for c, mains in pairs(loose) do
+        if not mainOf[c] and not why[c] then
+            local one = mains[1]
+            for _, m in ipairs(mains) do if m ~= one then one = nil break end end
+            if one then mainOf[c], guess[c] = one, true end
+        end
+    end
+    -- Chains end at a main; a loop is broken at the character that leads.
+    for _, c in ipairs(chars) do
+        local seen, at = { [c] = true }, c
+        while mainOf[at] and not seen[mainOf[at]] do
+            at = mainOf[at]
+            seen[at] = true
+        end
+        if mainOf[at] then                        -- a loop: `at` points back into it
+            local top = at
+            local x = mainOf[at]
+            while x ~= at do
+                if leads(x, top) then top = x end
+                x = mainOf[x]
+            end
+            mainOf[top] = nil
+        end
+    end
+    for _, c in ipairs(chars) do
+        local m, hops = mainOf[c], 0
+        while m and mainOf[m] do m, hops = mainOf[m], hops + 1 end
+        if m then
+            if hops > 0 then guess[c] = true end
+            mainOf[c] = m
+            c.linkGuess = guess[c] == true
+        end
+    end
+
+    -- 2. People, grouped by their main.
+    local model = { sections = {}, teams = {}, personOf = {} }
+    for _, s in ipairs(Directory.SECTIONS) do model.sections[s] = {} end
+    for _, t in ipairs(Directory.TEAMS) do model.teams[t.key] = { leaders = {}, raiders = {} } end
+    local personFor = {}
+    for _, c in ipairs(chars) do
+        if not mainOf[c] then
+            local p = { main = c, alts = {}, guid = c.guid, key = c.key }
+            personFor[c] = p
+            model.personOf[c.guid] = p
+            if why[c] then
+                p.unlinked = why[c]
+                table.insert(model.sections.unlinked, p)
+            else
+                local role = Directory.RoleOf(c.rank, c.rankIndex)
+                p.role = role
+                if role == "leader" then
+                    table.insert(model.sections.direction, p)
+                    p.leads = Directory.TeamOf(c.note)
+                    if p.leads then table.insert(model.teams[p.leads].leaders, p) end
+                elseif role == "raider" then
+                    p.team = Directory.TeamOf(c.note)
+                    table.insert(model.sections[p.team or "noteam"], p)
+                    if p.team then table.insert(model.teams[p.team].raiders, p) end
+                elseif role == "friend" then
+                    table.insert(model.sections.friends, p)
+                else
+                    table.insert(model.sections.unknown, p)
+                end
+            end
+        end
+    end
+    for _, c in ipairs(chars) do
+        local m = mainOf[c]
+        if m then
+            local p = personFor[m]
+            table.insert(p.alts, c)
+            model.personOf[c.guid] = p
+        end
+    end
+
+    -- 3. Order: the leaders by rank, everyone else by name; alts by name.
+    local function byRank(a, b)
+        if a.main.rankIndex ~= b.main.rankIndex then return (a.main.rankIndex or 99) < (b.main.rankIndex or 99) end
+        return a.key < b.key
+    end
+    for s, list in pairs(model.sections) do table.sort(list, s == "direction" and byRank or byName) end
+    for _, t in pairs(model.teams) do
+        table.sort(t.leaders, byRank)
+        table.sort(t.raiders, byName)
+    end
+    for _, p in pairs(personFor) do table.sort(p.alts, byName) end
+    return model
+end
+
+-- The main's name beside an alt (the version list's "Main : X"), or nil.
+function Directory.MainName(model, guid)
+    local p = model and model.personOf[guid]
+    if p and p.main.guid ~= guid then return p.main.name end
+    return nil
+end
+
+-- A person's alts online now, by name (a player on two accounts has more
+-- than one).
+function Directory.OnlineAlts(p)
+    local out = {}
+    for _, c in ipairs(p.alts) do if c.online then out[#out + 1] = c end end
+    return out
+end
+
+-- An online alt standing in for an offline main ("En ligne sur <alt>"), or nil.
+function Directory.ActiveAlt(p)
+    if p.main.online then return nil end
+    return Directory.OnlineAlts(p)[1]
+end
+
+--------------------------------------------------------------------------------
+-- The list
+--------------------------------------------------------------------------------
+
+-- The display items for a view state:
+--   st = { search = "text", online = bool, cap = bool, mains = bool,
+--          expanded = { [sectionKey] = true }, open = { [mainGuid] = true } }
+--   levelCap: the client's level cap (the "Niveau 60 uniquement" filter).
+-- Items, in order:
+--   { kind = "header", key, online, total, open }
+--   { kind = "person", person, section, active (an online alt for an offline
+--     main, or nil), alts (how many it folds), open }
+--   { kind = "alt", char, person, section }: the alts the person plays now,
+--     folded or not, then (unfolded) the others by name
+-- or, with st.mains == false ("Afficher les mains" unticked), one row per
+-- character, by name within its person's section:
+--   { kind = "char", char, person, section }
+-- A character passes when it meets every checked filter. A person shows when
+-- one of its characters passes: its main row always, the alts it plays now
+-- (in the nest) if they pass; unfolded, all its alts. A search (a name or a
+-- profession) matches passing characters, and the main of a person listed
+-- (its row is shown); a match on an alt opens its person and section
+-- without changing the saved state. Header counts are
+-- online / total persons and follow the level filter, never the online
+-- filter (so "en ligne" never turns them into 4/4).
+function Directory.Flatten(model, st, levelCap)
+    st = st or {}
+    local expanded, open = st.expanded or {}, st.open or {}
+    local cap = levelCap or 60
+    local search = st.search and key(st.search) or ""
+    if search == "" then search = nil end
+    local function levelOk(c) return not st.cap or (c.level or 0) >= cap end
+    local function passes(c) return levelOk(c) and (not st.online or c.online) end
+    local function hit(c)
+        if c.key:find(search, 1, true) then return true end
+        for _, k in ipairs(c.profKeys or {}) do if k:find(search, 1, true) then return true end end
+        return false
+    end
+
+    local items = {}
+    for _, sk in ipairs(Directory.SECTIONS) do
+        local persons = model.sections[sk]
+        if #persons > 0 or not Directory.OPTIONAL[sk] then
+            local total, online, visible = 0, 0, {}
+            for _, p in ipairs(persons) do
+                local counted, on = false, false
+                local passing, matched = {}, {}
+                for i = 0, #p.alts do
+                    local c = i == 0 and p.main or p.alts[i]
+                    if levelOk(c) then
+                        counted = true
+                        if c.online then on = true end
+                    end
+                    if passes(c) then
+                        passing[#passing + 1] = c
+                        if search and hit(c) then matched[c] = true end
+                    end
+                end
+                -- A person listed through an alt still shows its main's row:
+                -- the main's name finds it, whatever the filters say of the
+                -- main itself (seen in game, #21). Not with one row per
+                -- character: the main has no row there.
+                if search and st.mains ~= false and hit(p.main) then
+                    matched[p.main] = true
+                end
+                if counted then
+                    total = total + 1
+                    if on then online = online + 1 end
+                end
+                if #passing > 0 and (not search or next(matched)) then
+                    visible[#visible + 1] = { p = p, passing = passing, matched = matched }
+                end
+            end
+            if not search or #visible > 0 then
+                local isOpen = expanded[sk] == true or search ~= nil
+                items[#items + 1] = { kind = "header", key = sk, online = online, total = total, open = isOpen }
+                if isOpen and st.mains == false then
+                    local chars = {}
+                    for _, v in ipairs(visible) do
+                        for _, c in ipairs(v.passing) do
+                            if not search or v.matched[c] then
+                                chars[#chars + 1] = { kind = "char", char = c, person = v.p, section = sk }
+                            end
+                        end
+                    end
+                    table.sort(chars, function(a, b) return a.char.key < b.char.key end)
+                    for _, it in ipairs(chars) do items[#items + 1] = it end
+                elseif isOpen then
+                    for _, v in ipairs(visible) do
+                        local p = v.p
+                        local userOpen = open[p.guid] == true
+                        -- The alts played now (that the filters let through)
+                        -- stay in the nest, folded or not: they say where the
+                        -- person is. The chevron folds all the others, whatever
+                        -- the filters: they pick persons, and the player who
+                        -- unfolds one wants its whole family (the owner, #21).
+                        local playing, inNest, folded, shown = {}, {}, 0, {}
+                        for _, c in ipairs(v.passing) do
+                            if c ~= p.main and c.online then
+                                playing[#playing + 1] = c
+                                inNest[c] = true
+                            end
+                        end
+                        for _, c in ipairs(p.alts) do
+                            if not inNest[c] then
+                                folded = folded + 1
+                                if userOpen or v.matched[c] then shown[#shown + 1] = c end
+                            end
+                        end
+                        items[#items + 1] = { kind = "person", person = p, section = sk,
+                                              active = Directory.ActiveAlt(p), alts = folded,
+                                              open = userOpen or #shown > 0 }
+                        for _, c in ipairs(playing) do
+                            items[#items + 1] = { kind = "alt", char = c, person = p, section = sk }
+                        end
+                        for _, c in ipairs(shown) do
+                            items[#items + 1] = { kind = "alt", char = c, person = p, section = sk }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return items
+end
+
+-- The team drawer: { leaders = {person...}, raiders = {person...} } for a team.
+function Directory.Team(model, teamKey)
+    return model and model.teams[teamKey] or { leaders = {}, raiders = {} }
+end
+
+return Directory

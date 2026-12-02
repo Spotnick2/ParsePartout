@@ -31,18 +31,26 @@ check(not panel:IsShown(), "the page is hidden at creation")
 panel:Show()
 check(PP.Options.built, "the page builds on its first show")
 
--- The window: not built at load, built on first open, closed by Esc.
+-- /pp, and the older names: one command.
+eq(SLASH_PARSEPARTOUT1, "/pp", "/pp")
+eq(SLASH_PARSEPARTOUT2, "/partout", "/partout")
+eq(SLASH_PARSEPARTOUT3, "/parsepartout", "/parsepartout")
+
+-- The window: not built at load, built on first open, closed by Esc. A
+-- native portrait frame, the emblem its portrait, the directory inside.
 check(PP.Window._test.frame() == nil, "the window isn't built at load")
 newChat()
 SlashCmdList.PARSEPARTOUT("")
-check(PP.Window.IsShown(), "/partout opens the window")
+check(PP.Window.IsShown(), "/pp opens the window")
 local w = PP.Window._test.frame()
 eq(UISpecialFrames[#UISpecialFrames], PP.Window._test.FRAME_NAME, "Esc closes it")
 eq(w:GetName(), PP.Window._test.FRAME_NAME, "  by its name")
-check(w.glass ~= nil, "the window is glass")
-check(w.body:GetText():find("L'addon de la guilde", 1, true), "it speaks French")
+check(w.native, "a native portrait frame")
+eq(w._portrait, PP.Window.PORTRAIT, "  the emblem its portrait")
+eq(w._title, "Annuaire de guilde", "  its title in French")
+check(PP.Annuaire.Panel():IsVisible() and PP.Annuaire.HostKind() == "window", "the directory is in it")
 SlashCmdList.PARSEPARTOUT("")
-check(not PP.Window.IsShown(), "/partout again closes it")
+check(not PP.Window.IsShown(), "/pp again closes it")
 SlashCmdList.PARSEPARTOUT("")
 eq(PP.Window._test.frame(), w, "it is built once")
 PP.Window.Hide()
@@ -94,7 +102,26 @@ WoW.addonVersion = "1.2.0"
 WoW.fire("PLAYER_ENTERING_WORLD", true, false)
 check(not warned(), "a release never warns")
 eq(PP.VersionText(), "1.2.0", "a release shows its version")
+check(not PP.IsDev(), "  and isn't a dev build")
+-- The deploy script's flag: a test version that keeps the dev tools.
+WoW.addonMeta["X-Dev"] = "1"
+check(PP.IsDev(), "X-Dev: 1 is a dev build")
+eq(PP.VersionText(), "1.2.0", "  that keeps its numeric version")
+eq(PP.WireVersion(), "1.2.0", "  on the wire too")
+WoW.addonMeta["X-Dev"] = nil
 WoW.addonVersion = "dev"
+eq(PP.WireVersion(), "dev", "a plain deploy answers dev")
 GetBuildInfo = realBuild
+
+-- Without the portrait template, a plain window, still titled and closable.
+PP.Window.Hide()
+PP.Window._test.reset()
+WoW.missingTemplates.PortraitFrameTemplate = true
+SlashCmdList.PARSEPARTOUT("")
+local plain = PP.Window._test.frame()
+check(not plain.native and plain.fallbackTitle and plain.CloseButton, "a fallback frame")
+eq(plain.fallbackTitle:GetText(), "Annuaire de guilde", "  titled")
+WoW.missingTemplates.PortraitFrameTemplate = nil
+PP.Window.Hide()
 
 done("test_boot")

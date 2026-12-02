@@ -1,0 +1,175 @@
+-- Roster.lua (#18): the roster read into rows, the complete-roster gate, the
+-- last complete read kept for its guild only, and "which ONE member is this".
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+local function member(name, rank, guid, extra)
+    local m = { name = name, rank = rank, level = 60, class = "WARRIOR", className = "Guerrier",
+                zone = "Orgrimmar", note = "", online = true, guid = guid }
+    for k, v in pairs(extra or {}) do m[k] = v end
+    return m
+end
+local function guild()
+    return {
+        name = "Parse Partout", myRank = 5,
+        ranks = { "Guild Master", "Conclave", "Officier", "Core Lead", "Raider", "Member" },
+        members = {
+            member("Aline Dubois", 5, "Player-1-0000A11E", { level = 40, class = "MAGE", className = "Mage" }),
+            member("Leia Lead", 2, "Player-1-00000002", { note = "Parse Vert" }),
+            member("Kira Orage", 4, "Player-1-00000003", { note = "Parse Vert", online = false }),
+            member("Kira Bouclier", 5, "Player-1-00000004", { note = "Main: Kira Orage" }),
+        },
+    }
+end
+WoW.guild = guild()
+
+local requests = 0
+local realRoster = C_GuildInfo.GuildRoster
+C_GuildInfo.GuildRoster = function() requests = requests + 1 end
+
+local PP = loadAddon()
+local Roster = PP.Roster
+local seen = {}
+Roster.OnChange(function(what) seen[#seen + 1] = what end)
+
+-- The read at login: complete, the model built from it.
+local model, reason = Roster.Model()
+check(model ~= nil, "a complete roster gives a model")
+eq(reason, nil, "  current")
+eq(#model.sections.vert, 1, "Kira Orage is under Parse Vert")
+eq(#model.sections.vert[1].alts, 1, "  with his alt")
+eq(Roster.Guild(), "Parse Partout", "the guild is known")
+eq(requests, 1, "a fresh roster was asked for at login")
+eq(Roster.ByGuid("Player-1-00000003").class, "Guerrier", "the class name is the client's")
+eq(Roster.ByGuid("Player-1-00000003").classToken, "WARRIOR", "  and its token kept for colours")
+
+-- Lookups: exactly one member, any case; never a guess.
+eq(Roster.Lookup("leia lead").guid, "Player-1-00000002", "a name, any case")
+eq(Roster.Lookup("Leia"), nil, "a partial name is no one")
+eq(Roster.Lookup(WoW.Secret("Leia Lead")), nil, "a secret name is no one")
+eq(Roster.Self().name, "Aline Dubois", "the player's own row, from UnitName's two parts")
+check(Roster.IsLeader(Roster.Lookup("Leia Lead")), "an Officier leads")
+check(not Roster.IsLeader(Roster.Self()), "a Member doesn't")
+eq(Roster.Online()["Player-1-00000003"], nil, "an offline member isn't online")
+eq(Roster.Names()["Player-1-00000003"], "Kira Orage", "every name by GUID")
+
+-- Roster events come in bursts: one read a second at most.
+local reads = #seen
+for _ = 1, 5 do WoW.fire("GUILD_ROSTER_UPDATE", false) end
+eq(#seen, reads, "nothing read during the burst")
+WoW.advance(1)
+eq(#seen, reads + 1, "one read after it")
+
+-- At most one request every 30 s.
+check(not Roster.Request(), "no second request within 30 s")
+WoW.advance(31)
+check(Roster.Request(), "one after")
+eq(requests, 2, "two requests in all")
+
+-- The legacy flag off and offline rows missing: incomplete. The last complete
+-- read stays, labelled.
+local before = Roster.Model()
+WoW.guild.hideOffline = true
+Roster.Update()
+local stale, why = Roster.Model()
+eq(stale, before, "the last complete read is still shown")
+eq(why, "offline", "  and why the new one isn't")
+-- The rows decide, never a setting (Codex, #21): every row present with the
+-- legacy flag off, or with Blizzard's own checkbox off, is complete.
+for _, m in ipairs(WoW.guild.members) do m.wasOnline, m.online = m.online, true end
+Roster.Update()
+eq(select(2, Roster.Model()), nil, "the legacy flag off, every row there: complete")
+for _, m in ipairs(WoW.guild.members) do m.online, m.wasOnline = m.wasOnline, nil end
+WoW.guild.hideOffline = nil
+WoW.cvars.communitiesShowOffline = "0"
+Roster.Update()
+eq(select(2, Roster.Model()), nil, "Blizzard's checkbox off (its CVar): still complete")
+WoW.cvars.communitiesShowOffline = "1"
+
+-- A row the client hasn't filled yet, a duplicated GUID, a secret: incomplete.
+WoW.guild.members[2].guid = nil
+Roster.Update()
+eq(select(2, Roster.Model()), "rows", "a row without a GUID")
+eq(Roster.Lookup("Kira Orage").guid, "Player-1-00000003", "lookups still use the valid rows")
+WoW.guild.members[2].guid = ""
+Roster.Update()
+eq(select(2, Roster.Model()), "rows", "a GUID that isn't a player's")
+WoW.guild.members[2].guid = "Player-1-00000003"
+Roster.Update()
+eq(select(2, Roster.Model()), "rows", "a duplicated GUID")
+WoW.guild.members[2].guid = "Player-1-00000002"
+WoW.guild.members[2].name = WoW.Secret("Leia Lead")
+Roster.Update()
+eq(select(2, Roster.Model()), "rows", "a secret name")
+WoW.guild.members[2].name = "Leia Lead"
+Roster.Update()
+local fresh, ok = Roster.Model()
+check(fresh ~= before and ok == nil, "complete again: a new model")
+
+-- Professions: the guild club's, by GUID, on each row. A secret, the same
+-- one twice or no club leaves them out; the roster still reads.
+WoW.guild.members[3].prof1 = { 171, "Alchimie" }
+WoW.guild.members[3].prof2 = { 182, "Herboristerie" }
+WoW.guild.members[4].prof1 = { 202, "Ingénierie" }
+WoW.guild.members[4].prof2 = { 202, "Ingénierie" }
+WoW.guild.members[2].prof1 = { 171, WoW.MarkSecret("Alchimie (secret)") }   -- still a string, like the client's
+Roster.Update()
+local kp = Roster.Lookup("Kira Orage").profs
+eq(kp and #kp, 2, "a member's two professions, from the guild club")
+eq(kp and (kp[1].name .. "/" .. kp[2].id), "Alchimie/182", "  in the club's order, names and skill lines")
+eq(#Roster.Lookup("Kira Bouclier").profs, 1, "  the same one twice: once")
+eq(Roster.Lookup("Leia Lead").profs, nil, "  a secret name: left out")
+eq(select(2, Roster.Model()), nil, "  the roster still complete")
+WoW.noClub = true
+Roster.Update()
+eq(Roster.Lookup("Kira Orage").profs, nil, "no guild club: no professions")
+WoW.noClub = nil
+for i = 2, 4 do WoW.guild.members[i].prof1, WoW.guild.members[i].prof2 = nil, nil end
+Roster.Update()
+
+-- Two members whose names only differ in case: neither is looked up.
+table.insert(WoW.guild.members, member("leia lead", 5, "Player-1-00000005"))
+Roster.Update()
+eq(Roster.Lookup("Leia Lead"), nil, "an ambiguous name is no one")
+table.remove(WoW.guild.members)
+
+check(Roster.Home(), "Parse Partout is the guild the addon is for")
+
+-- Another guild: nothing of the old one is shown, and nothing of it is read
+-- or asked for. Only Parse Partout.
+seen = {}
+WoW.guild = guild()
+WoW.guild.name = "Autre Guilde"
+WoW.advance(31)
+local asked = requests
+Roster.Update()
+eq(seen[1], "guild", "the listeners hear the guild change first")
+eq(Roster.Model(), nil, "the old guild's list is gone")
+check(not Roster.Home(), "another guild isn't ours")
+eq(select(2, Roster.Model()), "notours", "  and says so")
+eq(Roster.Guild(), nil, "  it has no key for the version check")
+eq(Roster.Lookup("Leia Lead"), nil, "  its members aren't looked up")
+eq(Roster.Online()["Player-1-00000002"], nil, "  nor listed")
+check(not Roster.Request(), "  no roster asked for it")
+eq(requests, asked, "  none at all")
+-- No guild at all.
+WoW.guild = nil
+Roster.Update()
+local none, noguild = Roster.Model()
+eq(none, nil, "no guild, no list")
+eq(noguild, "noguild", "  and why")
+eq(Roster.Lookup("Leia Lead"), nil, "  nor anyone to look up")
+-- The guild's name learned after login: the roster is asked for then.
+WoW.guild = guild()
+WoW.guild.name = nil
+Roster.Update()
+check(not Roster.Home(), "a guild without a name yet isn't ours yet")
+eq(requests, asked, "  nothing asked")
+WoW.guild.name = "Parse Partout"
+Roster.Update()
+check(Roster.Home(), "its name known: ours")
+eq(requests, asked + 1, "  and a fresh roster is asked for")
+check(Roster.Model() ~= nil, "  and read")
+
+C_GuildInfo.GuildRoster = realRoster
+done("test_roster")

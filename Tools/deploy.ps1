@@ -2,7 +2,9 @@
     deploy.ps1 - Copy Parse Partout into the Forever AddOns folder.
 
     The repo keeps "## Version: @project-version@" for the packager; the deployed
-    copy gets "dev". The repo copy is never modified.
+    copy gets "dev", or the -Version given, and "## X-Dev: 1": a deployed copy
+    keeps the dev tools (the Versions drawer for any rank) whatever its version.
+    The repo copy is never modified.
 
     The glass material is the embedded LibGlass-1.0. The packager fetches it
     into Libs\LibGlass-1.0 (.pkgmeta externals); for a dev copy this script
@@ -14,6 +16,7 @@
         pwsh Tools/deploy.ps1               # Parse Partout
         pwsh Tools/deploy.ps1 -Probe        # ...and PartoutProbe
         pwsh Tools/deploy.ps1 -ProbeOnly    # just PartoutProbe
+        pwsh Tools/deploy.ps1 -Version 0.2.0   # a test version, for the version check
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_forever_\Interface\AddOns"
 
     PartoutProbe is a ForeverProbe module, so -Probe and -ProbeOnly deploy the
@@ -23,12 +26,17 @@
 param(
     [string]$AddOnsPath = "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns",
     [switch]$Probe,
-    [switch]$ProbeOnly
+    [switch]$ProbeOnly,
+    [string]$Version = "dev"
 )
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path $AddOnsPath)) { Write-Error "AddOns path not found: $AddOnsPath"; exit 1 }
+# What Version.lua parses: an optional v, numbers, an optional -alphaN/-betaN.
+if ($Version -ne "dev" -and $Version -notmatch '^v?\d+(\.\d+)*(-(alpha|beta)\d+)?$') {
+    Write-Error "-Version must look like 0.2.0, v0.2.0 or 0.2.0-beta1 (got '$Version')"; exit 1
+}
 
 . (Join-Path $PSScriptRoot "LibGlassPin.ps1")
 $LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
@@ -84,8 +92,9 @@ foreach ($f in $files) {
     $to = Join-Path $dest $f
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
     if ($f -like "*.toc") {
-        (Get-Content -LiteralPath $src -Raw) -replace '## Version: @project-version@', '## Version: dev' |
-            Set-Content -LiteralPath $to -NoNewline
+        $toc = (Get-Content -LiteralPath $src -Raw) -replace '## Version: @project-version@', "## Version: $Version"
+        $toc = $toc -replace '(## Version: [^\r\n]*)(\r?\n)', '$1$2## X-Dev: 1$2'
+        Set-Content -LiteralPath $to -Value $toc -NoNewline
     } else {
         Copy-Item -LiteralPath $src -Destination $to -Force
     }
@@ -105,6 +114,7 @@ Get-ChildItem -LiteralPath $dest -File -Recurse | Where-Object { $_.FullName -no
 if ($Probe) { Deploy-Probe }
 
 Write-Host ""
-Write-Host "/reload is enough, a brand-new addon folder included; restart the client only for new textures." -ForegroundColor Yellow
-Write-Host "In game:  /console scriptErrors 1   then   /partout   (/partout aide for the commands)" -ForegroundColor Green
+Write-Host "Deployed as version $Version (X-Dev: 1)." -ForegroundColor Cyan
+Write-Host "Then /reload: it loads everything a deploy brings, new textures and TOC changes included." -ForegroundColor Yellow
+Write-Host "In game:  /console scriptErrors 1   then   /pp   (/pp aide for the commands)" -ForegroundColor Green
 if ($Probe) { Write-Host "Probe:    /fp partout (commands), /fp steps partout owner (the procedure)" -ForegroundColor Green }

@@ -61,17 +61,158 @@ end
 -- A frame from a template, and whether the template really applied: a missing
 -- template doesn't throw, it returns a bare frame, so `proof` names a field
 -- the template makes (GlassUnitFrames' API.SafeFrame, via GlassMail).
-function API.SafeFrame(ftype, parent, template, proof)
-    local ok, f = pcall(CreateFrame, ftype, nil, parent, template)
-    if ok and f then return f, (proof == nil) or f[proof] ~= nil end
-    return CreateFrame(ftype, nil, parent), false
+-- `name`, optional, names the frame (UISpecialFrames needs one). A template's
+-- parentKey is a region or a frame, a table: never a method.
+function API.SafeFrame(ftype, parent, template, proof, name)
+    local ok, f = pcall(CreateFrame, ftype, name, parent, template)
+    if ok and f then return f, (proof == nil) or type(f[proof]) == "table" end
+    return CreateFrame(ftype, name, parent), false
 end
 
--- An addon's TOC Version, or nil (absent API, error, secret, not a string).
-function API.AddOnVersion(addon)
+-- A field of an addon's TOC, or nil (absent API, error, secret, not a string).
+function API.AddOnMeta(addon, field)
     local get = C_AddOns and C_AddOns.GetAddOnMetadata
     if not get then return nil end
-    local ok, v = pcall(get, addon, "Version")
+    local ok, v = pcall(get, addon, field)
     if not ok or API.IsSecret(v) or type(v) ~= "string" then return nil end
     return v
+end
+
+-- An addon's TOC Version, or nil.
+function API.AddOnVersion(addon) return API.AddOnMeta(addon, "Version") end
+
+-- The player's full name, "First Surname". GuildSpy's API.PlayerFullName
+-- (from AltStable, measured on 70009+): the surname is UnitName's SECOND
+-- return, the slot documented as the realm; a first return that already has
+-- a space is a whole name.
+function API.PlayerFullName()
+    local name, second = UnitName("player")
+    if type(name) ~= "string" or name == "" or API.IsSecret(name) then return nil end
+    if name:find(" ") then return name end
+    if type(second) == "string" and second ~= "" and not API.IsSecret(second) then
+        return name .. " " .. second
+    end
+    return name
+end
+
+-- The client's level cap (the "Niveau 60 uniquement" filter): the first of
+-- GetMaxLevelForPlayerExpansion and GetMaxPlayerLevel that answers a positive
+-- number, else 60. GuildSpy's API.LevelCap.
+local levelCap
+function API.LevelCap()
+    if levelCap then return levelCap end
+    for _, name in ipairs({ "GetMaxLevelForPlayerExpansion", "GetMaxPlayerLevel" }) do
+        local fn = rawget(_G, name)
+        if type(fn) == "function" then
+            local ok, v = pcall(fn)
+            if ok and type(v) == "number" and v > 0 then levelCap = v; return v end
+        end
+    end
+    return 60
+end
+
+-- The guild's key: its name. Guild names are unique region-wide and the realm
+-- is hidden since the 2026-11-20 hotfix (porting guide; GuildSpy #104).
+function API.GuildKey()
+    if not IsInGuild() then return nil end
+    local name = GetGuildInfo("player")
+    if type(name) ~= "string" or name == "" or API.IsSecret(name) then return nil end
+    return name
+end
+
+-- Asks the server for a fresh roster. The global GuildRoster is gone on
+-- Forever; C_GuildInfo.GuildRoster replaces it. It may fire no event when the
+-- roster is already loaded (porting guide, 70374): read what's there anyway.
+function API.RequestRoster()
+    if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+end
+
+-- The Guild Information text, ONLY from inside the player's click:
+-- C_GuildInfo.GetInfoText has HasRestrictions (GetMOTD, the same flag, is
+-- blocked from timers and events, GuildSpy). ok, text; ok false when absent,
+-- an error or a secret.
+function API.GuildInfoTextFromClick()
+    local get = C_GuildInfo and C_GuildInfo.GetInfoText
+    if not get then return false end
+    local ok, text = pcall(get)
+    if not ok or API.IsSecret(text) or type(text) ~= "string" then return false end
+    return true, text
+end
+
+-- The guild club's member with this GUID, as Blizzard's roster builds its
+-- right-click menu's data (Blizzard_Communities/CommunitiesMemberList.lua:
+-- 723-756): nil when the club or the member can't be read.
+local function clubMemberData(guid, owner)
+    local club = rawget(_G, "C_Club")
+    if type(club) ~= "table" or not club.GetGuildClubId then return nil end
+    local clubId = club.GetGuildClubId()
+    if clubId == nil or API.IsSecret(clubId) then return nil end
+    local info = club.GetClubInfo(clubId)
+    if type(info) ~= "table" then return nil end
+    for _, memberId in ipairs(club.GetClubMembers(clubId) or {}) do
+        local m = club.GetMemberInfo(clubId, memberId)
+        if type(m) == "table" and not API.IsSecret(m.guid) and m.guid == guid and type(m.name) == "string" then
+            local enum = rawget(_G, "Enum")
+            local presence = enum and enum.ClubMemberPresence
+            return {
+                name = m.name, clubMemberInfo = m, clubInfo = info,
+                clubPrivileges = club.GetClubPrivileges(clubId),
+                clubAssignableRoles = club.GetAssignableRoles(clubId, memberId),
+                isSelf = m.isSelf, guid = m.guid,
+                isMobile = presence ~= nil and m.presence == presence.OnlineMobile,
+                isGuildMember = true, ownerFrame = owner,
+            }
+        end
+    end
+    return nil
+end
+
+-- Each guild member's professions, by GUID: { { id, name }, ... } (one or
+-- two, in the club's order), from the guild club's member info
+-- (profession1ID/Name, profession2ID/Name: measured by GuildSpy on 70338 for
+-- every member, offline ones too, its docs/FOREVER-PROBE.md 9 and 13-17).
+-- The names are the client's own (its language). No skill: C_Club says 1 for
+-- everyone, and the server has nothing better. {} when the club can't be read.
+function API.ClubProfessions()
+    local out = {}
+    local club = rawget(_G, "C_Club")
+    if type(club) ~= "table" or type(club.GetGuildClubId) ~= "function" then return out end
+    local ok, clubId = pcall(club.GetGuildClubId)
+    if not ok or API.IsSecret(clubId) or clubId == nil then return out end
+    local okIds, ids = pcall(club.GetClubMembers, clubId)
+    if not okIds or type(ids) ~= "table" then return out end
+    for _, memberId in ipairs(ids) do
+        local okInfo, m = pcall(club.GetMemberInfo, clubId, memberId)
+        local guid = okInfo and type(m) == "table" and m.guid
+        if guid and not API.IsSecret(guid) and type(guid) == "string" then
+            local list, seen = {}, {}
+            for slot = 1, 2 do
+                local id, name = m["profession" .. slot .. "ID"], m["profession" .. slot .. "Name"]
+                if not API.IsSecret(id) and not API.IsSecret(name) and type(id) == "number"
+                    and type(name) == "string" and name ~= "" and not seen[id] then
+                    seen[id] = true
+                    list[#list + 1] = { id = id, name = name }
+                end
+            end
+            if #list > 0 then out[guid] = list end
+        end
+    end
+    return out
+end
+
+-- Blizzard's own right-click menu for a guild member: the roster's
+-- (COMMUNITIES_GUILD_MEMBER) with the club's data, else the chat name's
+-- (FRIEND, FRIEND_OFFLINE). Whisper, invite, ignore, copy the name: the
+-- client's own buttons. False when no menu opened (reported to /pp erreurs).
+function API.MemberMenu(name, guid, online, owner)
+    local open = rawget(_G, "UnitPopup_OpenMenu")
+    if type(open) ~= "function" or type(name) ~= "string" then return false end
+    local okData, data = pcall(clubMemberData, guid, owner)
+    local which = "COMMUNITIES_GUILD_MEMBER"
+    if not (okData and data) then
+        which, data = online and "FRIEND" or "FRIEND_OFFLINE", { name = name, guid = guid }
+    end
+    local ok, err = pcall(open, which, data)
+    if not ok then API.Fail("member menu", err) end
+    return ok
 end

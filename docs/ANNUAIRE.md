@@ -1,0 +1,225 @@
+# The Annuaire (#18): rules, protocol, in-game checklist
+
+The guild directory answers three questions: who is this character's main, which raid team
+they're on, who needs to update the addon. The player-facing description is the README; this is
+the reference for the rules the code applies and how to check them in game. #18 summarises the
+plan, which Codex reviewed to consensus (2026-12-02).
+
+## Where the code is
+
+| File | What |
+|---|---|
+| `Directory.lua` | pure: ranks, teams, note parsing, alt links, the model, `Flatten` (search, filters, counts) |
+| `Version.lua` | pure: version parsing and comparison, the Guild Information marker, statuses, "À relancer" |
+| `Wire.lua` | pure: the `PP1` message format (tab-separated, `%XX`-escaped, ≤ 255 bytes) |
+| `Versions.lua` | pure protocol core of the version check, every client dependency injected |
+| `Roster.lua` | reads the roster into rows, the complete-roster gate, lookups by name and GUID |
+| `Comm.lua` | the prefix, ChatThrottleLib, receiving, the live version check and its saved reports |
+| `Annuaire.lua` | the panel, shared by both hosts |
+| `Drawers.lua` | Équipes and Versions, sliding outside the window or inside the guild tab |
+| `GuildTab.lua` | the side tab in Blizzard's Guild & Communities window (GuildSpy's pattern) |
+| `Window.lua` | the standalone window (`/pp`), a native `PortraitFrameTemplate` |
+
+## Directory rules
+
+- **Parse Partout only** (`Directory.GUILD_NAME`; `Roster.Home()`). In any other guild, or before
+  the client knows the guild's name, the roster is neither requested nor read, the tab stays
+  hidden, `/pp` prints why instead of opening, and no message resolves a sender, so nothing is
+  answered or recorded. Leaving the guild closes the directory. Once the name is known to be
+  Parse Partout, a fresh roster is requested.
+- **Ranks**, by the roster's rank name (trimmed, spaces collapsed, case-insensitive, accents
+  kept, `Directory.Lower`): `Guild Master`, `Conclave`, `Officier`, `Core Lead` lead; `Raider`
+  raids; `Member` is a friend of the guild. Rank index 0 always leads, whatever its name. Any
+  other rank goes to **Rangs non reconnus**, never mapped silently: a leader rank authorizes the
+  version check, so `Côre Lead` is not `Core Lead` (only search and alt notes fold accents).
+- **Teams**: a note names a team when exactly one distinct team word (`gris`, `vert`, `bleu`,
+  `mauve`, `noir`) is among its words. Punctuation, UTF-8 dashes and quotes split words; case and
+  accents are dropped (`Directory.Fold`). `Vertigo`, `Noirâtre` and `Parse Vert/Bleu` name none.
+- **Alt links** come first, read from notes as members write them (the owner, 2026-12-02: "wing
+  it" until officers have tools; this replaces the plan's "never a guess"). `Directory.LinkOf`:
+  - `Main: X` (a colon) and `Alt de X`, `Alt of X`, `Alt d'X`, `Reroll de X`: explicit; the
+    character is X's alt. X naming no one, two or more, or the character itself puts it in
+    **Alts à relier** (`missing`, `ambiguous`, `self`).
+  - `Alt X`, `Alt: X`, or a note that is only words (not a team note): loose. It links only
+    when it names exactly one character, the higher rank being the main (a Raider's note naming
+    an Initiate makes the Initiate the alt); otherwise it stays a plain note, never flagged
+    (`Dorvin`, a name from another game).
+  - X is the note's first word after the keyword, without articles, link words and team words,
+    and maybe the next: in order, a whole name, the character's own included (beside a Mila
+    Saugeline, `Main: Mila Sauge` is Mila Sauge, and a self-link when she wrote it: Codex, #21);
+    a first name plus the start of its surname (`Lucinda S`); a whole first name or surname
+    (`Karuzo`, `Ventebrune`); after an explicit
+    keyword only, the start of either, 4 letters or more (`Alt de Orval`). The name must lead:
+    `Ami de Karuzo` links nothing.
+  - A link to an alt goes on to that alt's main; two characters naming each other: the higher
+    rank, then the higher level, then a team note, then the name is the main.
+  - Every link but a whole name after `Main:` or `Alt de` is a guess (`c.linkGuess`); the alt's
+    tooltip says "Lien deviné d'après les notes".
+- A **person** is a main and its linked alts. Only the main's rank and note count. A leader goes
+  to **Direction** (by rank index, then name); its team note makes it that team's
+  **Encadrement** in the drawer, not a raider. A raider with a team goes to the team, one without
+  to **Raideurs sans équipe**. A friend goes to **Amis de la guilde**, even with a team note.
+- **Complete roster only**: a positive member count, that many rows, each with a name, a rank name
+  and a `Player-` GUID, all distinct. The rows decide, never a setting: Blizzard's "Show offline
+  members" box writes the `communitiesShowOffline` CVar and only filters Blizzard's own list
+  (`CommunitiesMemberList.lua:574-582`); the legacy `GetGuildRosterShowOffline()` flag only names
+  the cause when rows are missing. Otherwise the panel keeps the last complete list of this
+  session for the same guild, labelled with why and when, or a notice. A guild change discards it.
+- **"Afficher les mains"** (`showMains`, on by default; the filters' row and the options page
+  are the same setting): a person's main, then its alts under a "└" with their online dot on the
+  class icon. The alts being played stay in that nest, folded or not: they say where the person
+  is (the owner's mockup, #21). The chevron folds all the others, whatever the filters: they pick
+  persons, and unfolding one shows its whole family, offline alts in grey. A main whose alt is
+  online shows online (its dot, its class colour), with no zone of its own: the alt's row has it. Off: one row per character (`kind = "char"`), by name,
+  in its person's section; the filters and the search then pick characters.
+- **Rows**, one line each, under column headers (Niv., Personnage, Rang · Équipe, Zone, Métiers,
+  the roster's `WhoFrame-ColumnTabs` art): the level, the class icon, the name in its class colour
+  (no written class: the tooltip spells it), then, for a person's main only, a leader's rank and
+  short team name (a dark team's in a lighter colour, `Directory.TEAMS` `text`), an unmapped
+  rank, or why an alt isn't linked; the zone; the two professions. All at the same x on every row
+  (an alt's indent only shortens its name, `Annuaire.Columns`). A narrow list (the inside drawer
+  open) drops the rank and profession columns: the tooltip has both. Each row's tooltip is its
+  own character's: the main's on a person's row (its alts, where it plays), an alt's on the alt's
+  (its main, whether the link is a guess), professions on both. Under the online filter, a header
+  counts the players online ("N joueurs en ligne", nothing for none).
+- **Professions** come from the guild club's member info (`API.ClubProfessions`:
+  `profession1ID/Name`, `profession2ID/Name`), read with the roster, for every member, offline
+  ones too; GuildSpy measured it (its `docs/FOREVER-PROBE.md` 9 and 13-17). No skill level
+  (`C_Club` says 1 for everyone) and no recipes. The names are the client's; the icons are the
+  classic ones by skill line (GuildSpy's table). The club lists them as they were learned;
+  `Directory.Build` puts crafting first and gathering (Herbalism, Mining, Skinning) second, then
+  by name, so each column mostly reads one way. Two cells at the end of the grid: icons only,
+  and their names too from `Annuaire.PROF_WIDE` (760, the maximized window).
+- **Open sections** are saved as the player leaves them, open or closed
+  (`ParsePartoutDB.annuaire.expanded`), and win over the first-open default: only the player's own
+  team open (their main's when they play an alt, a leader's team note too). Persons opened are
+  saved by the main's GUID (`.people`), forgotten when they leave the guild (on a complete read).
+  A search never writes either.
+- **Right-click** opens Blizzard's own member menu, as the roster does (`COMMUNITIES_GUILD_MEMBER`
+  with the guild club's data, `CommunitiesMemberList.lua:723-756`; the chat name's `FRIEND` menu
+  when the club can't be read), on the row's character; for a main shown online through its
+  alt, that alt's.
+- **Filters**: a character passes when it meets every ticked filter (online; level = the client's
+  cap). A person shows when one of its characters passes. Header counts are online persons over
+  all persons, after the level filter but not the online one. Search is literal, on names (main
+  or alt) and profession names, both folded (accents and case ignored); it matches characters
+  that pass the filters, and the main of a person listed through an alt (its row is shown: an
+  offline main found under "Joueurs en ligne", seen in game). An alt the filters drop never
+  reveals itself. An alt match shows its main with that alt open, without changing the saved
+  expansion.
+
+## Version check
+
+- **The target**: the first `Annuaire=x.y.z` or `ParsePartout=x.y.z` in the Guild Information
+  text. `C_GuildInfo.GetInfoText` is restricted, so it is read only inside a click (opening
+  Versions, "Vérifier"). A read with no marker clears the target. A blocked, secret or failing
+  read keeps the last target, marked unverified, and nothing is judged until a read succeeds.
+- **Asking** (leader ranks, or anyone on a dev build): `VQ <nonce>` on GUILD, at most every 30 s.
+  The check starts only once the send succeeds (ChatThrottleLib's callback, or the raw result 0),
+  with a snapshot of who is online. A new attempt replaces the previous check, even if it fails.
+- **Answering** (every client): a `VQ` counts only on GUILD, from a sender who is exactly one
+  roster member of a leader rank. Each client answers once per nonce, at most once per 30 s per
+  asker and 8 a minute. It waits 0.5–8 s, rechecks the guild, the asker's rank and presence, then
+  whispers `VR <nonce> <version>` to the sender's name as received.
+- **Sending**: through ChatThrottleLib in our own queue (`Comm.QUEUE`). A message it queues
+  leaves only if the player is still in the same guild then, else it is reported unsent (Codex,
+  #21; `test_ctl.lua` runs the vendored v32, whose queued-message table this relies on).
+- **Collecting**: a `VR` counts only by WHISPER, for the current nonce, once per GUID, until 15 s
+  after the query left. Reports are saved by guild and GUID (`ParsePartoutDB.versions`), pruned
+  after 60 days, 1000 at most.
+- **Statuses**: an answer is **À jour** or **À mettre à jour** against a verified target, else
+  **Version déclarée**. An online character from the snapshot that didn't answer is **Sans
+  réponse**. Others show their **Dernière version connue**. **À relancer**: online and outdated or
+  unanswered. "Not installed" is never claimed.
+- **Dev builds**: `Tools\deploy.ps1` writes `## X-Dev: 1` into its copy of the TOC, and
+  `-Version 0.2.0` stamps a test version. A dev build shows Versions to any rank. Other clients
+  still answer only a leader rank, so a Member's dev check gets no answers.
+
+## What the tests cover
+
+`pwsh tests\run.ps1`, every new test mutation-checked:
+- `test_directory.lua`: ranks, team words, alt links (the notes members write: `Alt de`, first
+  names, surnames, starts, accents, loose notes, direction, chains, pairs), sections, `Flatten`
+  (the nest of alts being played, search by name and profession, filters, counts, one row per
+  character).
+- `test_version.lua`, `test_versions.lua`: parsing, the marker, statuses, the wire format; the protocol on a fake
+  GUILD/WHISPER network (ranks, nonces, throttles, floods, late and duplicate answers, a guild change).
+- `test_alts.lua`: a main and its alt end to end, from `/pp` to the drawn rows (the owner's
+  Karuzo Macphisto and Drakuza Memphisto): the online filter, Drakuza in Karuzo's nest folded or
+  not, a search and back, the alt logging off (then behind the chevron), the menu's target, the
+  mains off (Drakuza's own row), the own team open by default, choices kept across a reload.
+- `test_ctl.lua`: a queued message and a guild change, on the vendored ChatThrottleLib.
+- `test_roster.lua`: the complete-roster gate, the last complete read, lookups, another guild,
+  the guild club's professions (order, duplicates, secrets, no club).
+- `test_comm.lua`: ChatThrottleLib's callback and timeout, the raw fallback, refused sends,
+  secrets, the prefix, our own echo, the target read, a check end to end on the stub client.
+- `test_ui.lua`: the tab on a fake `CommunitiesFrame` that fails on any field write; with GuildSpy's
+  tabs; hidden on mode change, window hide and club switch; the list, search, filters, the
+  incomplete-roster notice; both drawers inside and outside (left fallback); the window.
+- `test_methods.lua`: every widget method the panel, drawers, tab and window call exists on the
+  pinned build (mixin methods allowed with their source).
+
+## In-game checklist
+
+Deploy with `pwsh Tools\deploy.ps1` (add `-Probe` for the probe, `-Version 0.2.0` for a test
+version), then `/console scriptErrors 1` and `/reload`, which loads the new texture
+(`Media\Portrait.tga`) too. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
+
+**One client**
+- [ ] The **Annuaire** tab shows under Blizzard's guild tabs (and under GuildSpy's, when loaded),
+  only while the guild is selected; it hides on a community.
+- [ ] Clicking it shows the directory over the content; Blizzard's tab unchecks. Any Blizzard tab,
+  and GuildSpy's tabs, hide it. Closing the window hides it.
+- [ ] With the tab open: sort the roster, edit a note, change a rank (if allowed): nothing blocked,
+  no taint error.
+- [ ] `/pp` opens the window with the emblem as its portrait; Esc closes it; it moves and keeps
+  its place.
+- [ ] Sections, counts ("N joueurs en ligne" under the online filter), colours; the column
+  headers over their columns.
+- [ ] Search an alt: its main opens with it. With "Joueurs en ligne", search an offline main
+  playing an alt: found. Search a profession ("alchimie", "ingenierie"):
+  the characters that have it. The search box's hint reads "Nom ou métier". Filters: online,
+  level 60, both.
+- [ ] Rows, one line each: no written class; long names whole in the guild tab, the window and
+  the maximized window; a leader's rank and team in "Rang · Équipe" (Parse Noir readable); zones
+  lined up, the drawer open and closed; with Équipes open inside the guild tab, no rank and no
+  profession column.
+- [ ] Professions: icons under "Métiers" in the guild tab and the window, crafting in the first
+  column and gathering in the second, the names too in the
+  maximized window; the right ones for a few members you know (Blizzard's roster has no column
+  for them on Forever: ask, or check GuildSpy's Professions tab); greyed for offline rows; the
+  tooltip names them.
+- [ ] First open: only your team open. Open and close sections and persons, `/reload`: as you
+  left them (a full client exit for the persistence test).
+- [ ] Right-click a member: the game's menu; Whisper and Copy Character Name work, nothing in
+  Bugsy (blocked or error). An officer: the rank and note entries too.
+- [ ] "Afficher les mains" unticked: one row per character, no nest; the options page shows it
+  unticked too; ticked again, the families come back.
+- [ ] The window's maximize button: bigger, and back; kept after `/reload`.
+- [ ] **Karuzo logged out, Drakuza logged in** (Drakuza's public note `Main: Karuzo Macphisto`):
+  "Joueurs en ligne" ticked, Amis de la guilde opened: Karuzo with the green dot and no zone,
+  Drakuza under her in the nest (level, Mage icon with its dot, Orgrimmar); Karuzo's arrow
+  unfolds her other alts, grey, after Drakuza;
+  hovering Karuzo: Karuzo's card, hovering Drakuza: hers ("Main : Karuzo Macphisto");
+  right-click Karuzo or Drakuza: Drakuza's menu; search "Drakuza" with everything folded: the
+  path opens, and folds back when cleared; "Afficher les mains" unticked: Drakuza's own row.
+- [ ] Équipes: slides out on the right; with the window near the right edge, on the left. Inside
+  the guild tab, it slides in and the list narrows. Closing keeps search and expansion.
+- [ ] Blizzard's "Show offline members" unticked: the directory still lists everyone (the box
+  only filters Blizzard's list). If it doesn't, that's the probe's census to read.
+- [ ] Versions (dev build): the target from the Guild Information text, "Vérifier", the countdown,
+  the end; the own version listed.
+- [ ] In combat: the panel opens and scrolls; no error.
+- [ ] `/pp langue en` / `fr`: every open text follows.
+- [ ] On a character outside Parse Partout (another guild or none): no tab, and `/pp` prints
+  "L'annuaire est réservé aux membres de la guilde Parse Partout." instead of opening.
+
+**Two clients** (the owner's two accounts, Member rank): `/fp steps partout annuaire` first (the
+GUILD query → delayed WHISPER reply must be **seen delivered**, and the own-note test). Then the
+owner's dev-build "Vérifier": the other client must **not** answer a Member. That proves the rank
+check only once the delivery above was seen.
+
+**Needs an officer**: a real leader's "Vérifier" answered by members (**À jour**, **À mettre à
+jour**, **Sans réponse**), and the marker read from a leader's click.
+
+Results go to `docs/FOREVER-PROBE.md`.

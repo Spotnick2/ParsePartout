@@ -1,0 +1,188 @@
+-- Roster.lua: the guild roster as the Annuaire reads it (#18). Reads the
+-- client's roster into plain rows, says whether a read is complete, keeps the
+-- last complete read of this session for this guild, and answers "which ONE
+-- member has this name" for the transport.
+--
+-- Never changes the guild window's settings: "Show offline members" is the
+-- player's (GuildSpy's rule). A read with it off, or with a row the client
+-- hasn't filled yet, is incomplete: the directory then shows the last
+-- complete read, labelled, or a notice. Lookups use the newest read anyway:
+-- a sender is online, so an online-only roster still has its row.
+
+ParsePartout = ParsePartout or {}
+local PP = ParsePartout
+local API = PP.API
+local Roster = {}
+PP.Roster = Roster
+
+Roster.REQUEST_GAP = 30   -- s between two roster requests to the server
+Roster.COALESCE = 1       -- s: a burst of GUILD_ROSTER_UPDATE is one read
+
+local guild               -- the guild key of what is held
+local rows, byKey, byGuid = {}, {}, {}
+local why = "notread"     -- why the newest read isn't complete, nil when it is
+local complete            -- { rows, at, model }: the last complete read of this guild
+local lastRequest, pending
+local listeners = {}
+
+-- fn(what): "guild" (the guild changed: drop everything about the old one),
+-- "rows" (a new read).
+function Roster.OnChange(fn) listeners[#listeners + 1] = fn end
+local function notify(what)
+    for _, fn in ipairs(listeners) do
+        local ok, err = pcall(fn, what)
+        if not ok then API.Fail("roster:" .. what, err) end
+    end
+end
+
+-- A value checked for a secret BEFORE anything else, then for its type.
+local function str(v) if not API.IsSecret(v) and type(v) == "string" then return v end end
+local function num(v) if not API.IsSecret(v) and type(v) == "number" then return v end end
+
+-- Whether the legacy roster's show-offline flag reads off. Only names the
+-- cause of missing rows: Blizzard's guild window never sets it (its checkbox
+-- writes the communitiesShowOffline CVar and filters its own list,
+-- CommunitiesMemberList.lua:574-582), so no setting decides completeness.
+local function offlineHidden()
+    local showOffline = rawget(_G, "GetGuildRosterShowOffline")
+    if type(showOffline) ~= "function" then return false end
+    local ok, on = pcall(showOffline)
+    return ok and not API.IsSecret(on) and on == false
+end
+
+-- One read of the client's roster: its valid rows, and why it isn't complete
+-- (nil when it is: a positive total, that many valid rows, distinct GUIDs).
+-- The rows decide, whatever hides members (GuildSpy's API.ReadRoster checks,
+-- measured 70338); "offline" when rows are missing with the legacy flag off.
+function Roster.ReadClient()
+    local out, reason = {}, nil
+    local total = num((GetNumGuildMembers()))
+    if not total or total <= 0 then return out, "empty" end
+    local seen = {}
+    for i = 1, total do
+        local name, rank, rankIndex, level, class, zone, note, _, online, _, token,
+              _, _, _, _, _, guid = GetGuildRosterInfo(i)
+        name, rank, rankIndex, guid = str(name), str(rank), num(rankIndex), str(guid)
+        if name and name ~= "" and rank and rankIndex and guid and guid:find("^Player%-") and not seen[guid] then
+            seen[guid] = true
+            out[#out + 1] = {
+                name = name, guid = guid, rank = rank, rankIndex = rankIndex,
+                level = num(level), class = str(class) or "", classToken = str(token),
+                zone = str(zone) or "", note = str(note) or "",
+                online = not API.IsSecret(online) and online == true,
+            }
+        else
+            reason = "rows"
+        end
+    end
+    if reason and offlineHidden() then reason = "offline" end
+    local profs = API.ClubProfessions()
+    for _, r in ipairs(out) do r.profs = profs[r.guid] end
+    return out, reason
+end
+
+-- True only in the guild the addon is for (Directory.GUILD_NAME). Anywhere
+-- else, and before the client knows the guild, the directory, its tab and
+-- its messages stay off.
+function Roster.Home()
+    return guild ~= nil and guild == PP.Directory.GUILD_NAME
+end
+
+-- Reads the roster now. Called (coalesced) on every roster event.
+function Roster.Update()
+    local g = API.GuildKey()
+    if g ~= guild then
+        guild, complete = g, nil
+        notify("guild")
+        if Roster.Home() then Roster.Request() end
+    end
+    if not Roster.Home() then
+        -- Nothing of another guild is read or kept.
+        rows, byKey, byGuid, why = {}, {}, {}, g and "notours" or "noguild"
+        notify("rows")
+        return
+    end
+    local read, reason = Roster.ReadClient()
+    local Key = PP.Directory.Key
+    rows, byKey, byGuid, why = read, {}, {}, reason
+    for _, r in ipairs(read) do
+        local k = Key(r.name)
+        if byKey[k] == nil then byKey[k] = r else byKey[k] = false end   -- false: two of them
+        byGuid[r.guid] = r
+    end
+    if not reason then complete = { rows = read, at = time() } end
+    notify("rows")
+end
+
+-- A roster event: one read a second at most.
+function Roster.Changed()
+    if pending then return end
+    pending = true
+    C_Timer.After(Roster.COALESCE, function()
+        pending = false
+        Roster.Update()
+    end)
+end
+
+-- Asks the server for a fresh roster, at most every REQUEST_GAP seconds, and
+-- only in the guild the addon is for.
+function Roster.Request()
+    if not Roster.Home() then return false end
+    local now = GetTime()
+    if lastRequest and now - lastRequest < Roster.REQUEST_GAP then return false end
+    lastRequest = now
+    API.RequestRoster()
+    return true
+end
+
+-- The directory's model from the last complete read, built once per read:
+-- model (or nil: no complete read yet), why the newest read isn't complete
+-- (nil: the model is current), and when the model's read was taken.
+function Roster.Model()
+    if complete and not complete.model then complete.model = PP.Directory.Build(complete.rows) end
+    return complete and complete.model, why, complete and complete.at
+end
+
+-- The ONE member with that name (any case, spaces collapsed), or nil: none,
+-- two (never guessed), or a name that isn't a plain string.
+function Roster.Lookup(name)
+    name = str(name)
+    if not name then return nil end
+    return byKey[PP.Directory.Key(name)] or nil
+end
+function Roster.ByGuid(guid) return byGuid[guid] end
+function Roster.Self() return Roster.Lookup(API.PlayerFullName()) end
+-- The guild's key, only when it is the guild the addon is for.
+function Roster.Guild() return Roster.Home() and guild or nil end
+
+-- Who is online now, and every name, by GUID (the version list).
+function Roster.Online()
+    local o = {}
+    for _, r in ipairs(rows) do if r.online then o[r.guid] = true end end
+    return o
+end
+function Roster.Names()
+    local n = {}
+    for _, r in ipairs(rows) do n[r.guid] = r.name end
+    return n
+end
+
+function Roster.IsLeader(row)
+    return row ~= nil and PP.Directory.RoleOf(row.rank, row.rankIndex) == "leader"
+end
+
+local frame = CreateFrame("Frame")
+frame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGIN" then
+        Roster.Update()        -- asks for a fresh roster once the guild is known to be ours
+    else
+        Roster.Changed()
+    end
+end)
+API.RegisterEvents(frame, { "PLAYER_LOGIN", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "GUILD_RANKS_UPDATE" })
+
+Roster._test = {
+    reset = function()
+        guild, rows, byKey, byGuid, why, complete, lastRequest, pending = nil, {}, {}, {}, "notread", nil, nil, nil
+    end,
+}
