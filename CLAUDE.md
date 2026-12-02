@@ -63,8 +63,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
     client dependency injected);
   - live: **`Roster.lua`** (the roster read, the complete-roster gate, lookups),
     **`Accounts.lua`** (#27: the guild's account count from `GuildInfo()`'s reply, asked on each
-    show and on a join or leave, our reply's two lines hidden by a `CHAT_MSG_SYSTEM` filter;
-    the footer's mains = accounts), **`Comm.lua`**
+    show and on a join or leave, our reply's two lines hidden by a `CHAT_MSG_SYSTEM` filter, once
+    each; the footer's mains = accounts, only while the reply's players are the roster's characters), **`Comm.lua`**
     (the `ParsePartout` prefix through ChatThrottleLib, receiving, the live check, saved reports:
     the transport #3 and #4 will reuse), **`Annuaire.lua`** (the one panel), **`Drawers.lua`**
     (Équipes, Versions), **`GuildTab.lua`** (the side tab in `CommunitiesFrame`, GuildSpy's

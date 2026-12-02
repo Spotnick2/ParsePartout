@@ -691,7 +691,7 @@ function Annuaire.Mount(host, level, kind, edge)
     PP.Drawers.Attach(panel, kind == "guild" and "inside" or "outside", edge)
     panel:Show()
     Annuaire.Refresh()
-    PP.Accounts.Ask()
+    PP.Accounts.Shown()
 end
 
 function Annuaire.Panel() return panel end
@@ -699,11 +699,12 @@ function Annuaire.HostKind() return panel and panel:IsShown() and hostKind or ni
 
 -- The footer's numbers, in white. With the server's account count
 -- (Accounts.lua, #27): mains = accounts, alts = players - accounts, then the
--- alts the notes link (Directory.Stats). Before it: the linked alts alone.
+-- alts the notes link (Directory.Stats). Before it, or while its players
+-- aren't the roster's characters: the linked alts alone.
 -- The minimap tooltip shows the same line.
 local function num(n) return "|cffffffff" .. n .. "|r" end
 function Annuaire.StatsText(s)
-    local acc, text = PP.Accounts.Current(), nil
+    local acc, text = PP.Accounts.Current(s.chars), nil
     if acc then
         text = L("FOOTER_STATS", num(s.chars), num(acc.accounts), num(acc.players - acc.accounts))
         if s.alts > 0 then text = text .. L(s.alts == 1 and "FOOTER_LINKED_ONE" or "FOOTER_LINKED", num(s.alts)) end
