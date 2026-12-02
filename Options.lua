@@ -157,8 +157,22 @@ local function build()
     local altHint = label(panel, "OPTIONS_MAINS_HINT", "GameFontDisableSmall")
     altHint:SetPoint("TOPLEFT", alt, "BOTTOMLEFT", 28, 0)
 
+    local openBox = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+    openBox:SetSize(24, 24)
+    openBox:SetPoint("TOPLEFT", altHint, "BOTTOMLEFT", -28, -8)
+    openBox:SetScript("OnClick", function(self) PP.Settings.SetOpenOnDirectory(self:GetChecked() == true) end)
+    local openLabel = openBox.text or label(panel, "", "GameFontHighlight", true)
+    if not openBox.text then openLabel:SetPoint("LEFT", openBox, "RIGHT", 4, 0) end
+    refreshers[#refreshers + 1] = function()
+        openBox:SetChecked(PP.db.openOnDirectory == true)
+        openLabel:SetText(L("OPTIONS_OPEN_DIRECTORY"))
+    end
+    Options._test.openOnDirectory = openBox
+    local openHint = label(panel, "OPTIONS_OPEN_DIRECTORY_HINT", "GameFontDisableSmall")
+    openHint:SetPoint("TOPLEFT", openBox, "BOTTOMLEFT", 28, 0)
+
     local hint = label(panel, "OPTIONS_HINT", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", altHint, "BOTTOMLEFT", -24, -16)
+    hint:SetPoint("TOPLEFT", openHint, "BOTTOMLEFT", -24, -16)
 end
 
 function Options.Refresh()

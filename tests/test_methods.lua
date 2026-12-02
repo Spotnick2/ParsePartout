@@ -110,6 +110,14 @@ cf:clickTab("RosterTab", "CHAT")
 cf:Hide()
 WoW.addonMeta["X-Dev"] = nil
 
+-- The guild window opening on the directory, its tab first (#24).
+PP.Settings.SetOpenOnDirectory(true)
+cf:Hide()
+cf:Show()
+WoW.advance(0)
+PP.Settings.SetOpenOnDirectory(false)
+cf:Hide()
+
 -- The minimap button, its setting, the compartment's tooltip.
 local mb = WoW.ldbi.buttons.ParsePartout
 mb:GetScript("OnClick")(mb, "LeftButton")
