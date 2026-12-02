@@ -44,7 +44,7 @@ GuildTab.BLIZZARD_TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInf
 
 local tab, host
 local rosterAnchor, rosterMoved   -- the Roster tab's anchor before ours moved it; whether it's moved
-local pendingOpen             -- this opening still owes the directory (when the option is on)
+local pendingOpen             -- this opening still owes the directory (opened with the option on)
 
 local function guildSpyUI()
     local gs = rawget(_G, "GuildSpy")
@@ -85,7 +85,7 @@ local function openOnDirectory() return PP.db ~= nil and PP.db.openOnDirectory =
 -- has set its own view: its SetDisplayMode would hide ours).
 local function openPending()
     local cf = rawget(_G, "CommunitiesFrame")
-    if pendingOpen and openOnDirectory() and cf:IsShown() and tab:IsShown() then GuildTab.Show() end
+    if pendingOpen and cf:IsShown() and tab:IsShown() then GuildTab.Show() end
 end
 
 -- Every point of a region, each with its count (a relative frame may be nil).
@@ -124,6 +124,9 @@ end
 function GuildTab.Place()
     local cf = rawget(_G, "CommunitiesFrame")
     if not cf or not tab then return end
+    -- The option turned off settles this opening: turned on again, it waits
+    -- for the next one (Codex, #25).
+    if not openOnDirectory() then pendingOpen = false end
     local info = cf.GuildInfoTab
     -- Only with the guild selected, and only in the guild the addon is for.
     if not (info and info:IsShown()) or not PP.Roster.Home() then
@@ -202,7 +205,7 @@ function GuildTab.Attach()
     -- The option: each opening owes the directory (see the top), settled by
     -- a click on a side tab: Blizzard's here, ours in Show.
     cf:HookScript("OnShow", function()
-        pendingOpen = true
+        pendingOpen = openOnDirectory()
         C_Timer.After(0, openPending)
     end)
     for _, key in ipairs(GuildTab.BLIZZARD_TABS) do
