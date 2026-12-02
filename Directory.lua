@@ -430,6 +430,26 @@ function Directory.Build(rows)
     return model
 end
 
+-- The guild in numbers, whatever the filters: characters; mains (one per
+-- person); the alts linked to them; the characters whose note names a main
+-- that can't be found ("unlinked", each counted once, any alt linked to it
+-- among the alts); persons with a character online, as the section headers
+-- count them. The footer and the minimap tooltip show them.
+function Directory.Stats(model)
+    local s = { chars = 0, mains = 0, alts = 0, unlinked = 0, online = 0 }
+    for _, sk in ipairs(Directory.SECTIONS) do
+        for _, p in ipairs(model.sections[sk]) do
+            if sk == "unlinked" then s.unlinked = s.unlinked + 1 else s.mains = s.mains + 1 end
+            s.alts = s.alts + #p.alts
+            local on = p.main.online == true
+            for _, a in ipairs(p.alts) do on = on or a.online == true end
+            if on then s.online = s.online + 1 end
+        end
+    end
+    s.chars = s.mains + s.unlinked + s.alts
+    return s
+end
+
 -- The main's name beside an alt (the version list's "Main : X"), or nil.
 function Directory.MainName(model, guid)
     local p = model and model.personOf[guid]

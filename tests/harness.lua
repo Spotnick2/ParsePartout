@@ -22,6 +22,12 @@ LIBS = {
 -- TOC lines the harness doesn't load: a test double stands in for each.
 DOUBLES = {
     ["Libs\\ChatThrottleLib\\ChatThrottleLib.lua"] = "ChatThrottleLib (WoW.newCTL, wow_stubs.lua)",
+    -- LibStub is the real one, from LibGlass; the minimap's libraries are fakes
+    -- (WoW.fakeLibs, wow_stubs.lua), set up once LibGlass has loaded.
+    ["Libs\\LibStub\\LibStub.lua"] = "LibStub (LibGlass-1.0's own copy)",
+    ["Libs\\CallbackHandler-1.0\\CallbackHandler-1.0.lua"] = "CallbackHandler-1.0 (unused by the fakes)",
+    ["Libs\\LibDataBroker-1.1\\LibDataBroker-1.1.lua"] = "LibDataBroker-1.1 (WoW.newLDB, wow_stubs.lua)",
+    ["Libs\\LibDBIcon-1.0\\LibDBIcon-1.0.lua"] = "LibDBIcon-1.0 (WoW.newLDBI, wow_stubs.lua)",
 }
 
 -- Blizzard's guild window as far as the Annuaire's tab uses it (GuildSpy's
@@ -114,6 +120,7 @@ function loadAddon(opts)
         for _, file in ipairs(files) do
             assert(loadfile((file:gsub("\\", "/"))))("ParsePartout", ns)
         end
+        if line == LIBGLASS_XML then WoW.fakeLibs(LibStub) end
     end
     if opts.db then ParsePartoutDB = opts.db end
     WoW.fire("ADDON_LOADED", "ParsePartout")

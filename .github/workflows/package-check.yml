@@ -109,9 +109,10 @@ jobs:
           args: -d
 
       # The zip is what players install, so assert its SHAPE: the TOC, every
-      # Lua file it loads, LICENSE, our Media/*.tga, and under Libs/LibGlass-1.0
-      # exactly what the library ships (its XML, every file the XML loads,
-      # LICENSE, Media/*.tga). NOTHING else.
+      # Lua file it loads, LICENSE, our Media/*.tga, every file git has under
+      # Libs/ (the vendored libraries and their notices), and under
+      # Libs/LibGlass-1.0 exactly what the library ships (its XML, every file
+      # the XML loads, LICENSE, Media/*.tga). NOTHING else.
       - name: The package is exactly the addon and its library
         run: |
           zip=$(ls .release/*.zip | head -1)
@@ -122,12 +123,13 @@ jobs:
             echo ParsePartout/LICENSE
             tr -d '\r' < ParsePartout.toc | grep -v '^#' | grep '\.lua$' | tr '\\' '/' | sed 's|^|ParsePartout/|'
             ls Media/*.tga | sed 's|^|ParsePartout/|'
+            git ls-files Libs | sed 's|^|ParsePartout/|'
             echo "$lib/LibGlass-1.0.xml"
             echo "$lib/LICENSE"
             tr -d '\r' < "$LIBGLASS/LibGlass-1.0.xml" | perl -0pe 's/<!--.*?-->//gs' |
               sed -n 's/.*<Script file="\([^"]*\)".*/\1/p' | tr '\\' '/' | sed "s|^|$lib/|"
             (cd "$LIBGLASS" && ls Media/*.tga) | sed "s|^|$lib/|"
-          } | sort > expected.txt
+          } | sort -u > expected.txt
           (cd unpacked && find . -type f | sed 's|^\./||' | sort) > actual.txt
           if ! diff -u expected.txt actual.txt; then
             echo "the package differs from the addon + library (- missing, + extra)"

@@ -33,11 +33,31 @@ docs/images/logo.png, resized for the game.
 THIRD-PARTY COMPONENTS
 
 The MIT terms above cover Parse Partout's own code. They do NOT relicense the
-library bundled under Libs/, which is redistributed under its own terms and
-remains the work of its author:
+libraries bundled under Libs/, which are redistributed unmodified under their
+own terms and remain the work of their authors. Each library's own notice is
+in its folder:
 
   Libs/LibGlass-1.0        LibGlass-1.0, copyright (c) 2026 Spotnick2.
                            MIT License; its own LICENSE ships beside it.
                            It bundles LibStub (public domain).
                            Fetched at build time, not kept in this
                            repository.
+  Libs/ChatThrottleLib     ChatThrottleLib, Mikk. Public domain (its
+                           header).
+  Libs/LibStub             LibStub, Kaelten, Cladhaire, ckknight, Mikk,
+                           Ammo, Nevcairiel, joshborke. Public domain (its
+                           header): Libs/LibStub/LICENSE.txt.
+  Libs/CallbackHandler-1.0 CallbackHandler-1.0, Nevcairiel and the Ace3
+                           Development Team. BSD licence, full text in
+                           Libs/CallbackHandler-1.0/LICENSE.txt.
+  Libs/LibDataBroker-1.1   LibDataBroker-1.1, tekkub. No licence text is
+                           published with it: its source repository has
+                           none, and its CurseForge page says "All Rights
+                           Reserved unless otherwise explicitly stated".
+                           Embedded unmodified, as the WoW addon ecosystem
+                           embeds it (LibDBIcon requires it).
+  Libs/LibDBIcon-1.0       LibDBIcon-1.0, funkydude. "Ace3 Style BSD"
+                           licence, full text in
+                           Libs/LibDBIcon-1.0/LICENSE.txt. Its terms forbid
+                           redistributing it as a stand-alone library; it
+                           ships here embedded, as it is meant to be.

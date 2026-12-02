@@ -29,6 +29,10 @@ Release notes are in French first, then English.
   les Informations de guilde (`Annuaire=0.2.0`).
 - `/pp` est la commande principale ; `/partout` et `/parsepartout` marchent toujours.
 - La fenêtre a maintenant l'allure du jeu, avec l'emblème de la guilde en portrait.
+- En bas de l'annuaire : le nombre de personnages, de mains et d'alts de la guilde.
+- Un bouton sur la minicarte, aussi dans la liste des addons de la minicarte : clic gauche,
+  l'annuaire ; clic droit, les options. Son info-bulle compte les joueurs en ligne. Il se cache
+  depuis les options.
 
 ---
 
@@ -54,6 +58,9 @@ Release notes are in French first, then English.
   (`Annuaire=0.2.0`).
 - `/pp` is the main command; `/partout` and `/parsepartout` still work.
 - The window now looks like the game's, with the guild's emblem as its portrait.
+- At the bottom of the directory: the guild's number of characters, mains and alts.
+- A minimap button, also in the minimap's addon list: left-click the directory, right-click the
+  options. Its tooltip counts the players online. Hide it from the options.
 
 ## v0.1.0
 

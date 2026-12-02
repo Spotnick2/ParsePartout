@@ -110,6 +110,15 @@ cf:clickTab("RosterTab", "CHAT")
 cf:Hide()
 WoW.addonMeta["X-Dev"] = nil
 
+-- The minimap button, its setting, the compartment's tooltip.
+local mb = WoW.ldbi.buttons.ParsePartout
+mb:GetScript("OnClick")(mb, "LeftButton")
+mb:GetScript("OnClick")(mb, "LeftButton")
+ParsePartout_OnAddonCompartmentEnter("ParsePartout", mb)
+ParsePartout_OnAddonCompartmentLeave("ParsePartout", mb)
+PP.Settings.SetMinimapButton(false)
+PP.Settings.SetMinimapButton(true)
+
 local recorded = Kit.checkMethods({ allow = {
     ["Frame:SetDataProvider"] = "ScrollBoxListMixin:SetDataProvider, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:703, ScrollTemplates.xml:4)",
     ["Frame:SetPortraitToAsset"] = "PortraitFrameMixin:SetPortraitToAsset (Blizzard_SharedXML/PortraitFrame.lua:47)",

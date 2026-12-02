@@ -41,6 +41,9 @@ le menu du jeu (chuchoter, inviter, copier le nom...). **Afficher les mains** es
 page d'options (Échap > Options > AddOns > Parse Partout). La fenêtre `/pp` s'agrandit avec son
 bouton d'agrandissement.
 
+En bas de la liste, l'annuaire compte la guilde : ses **personnages**, ses **mains** et leurs
+**alts** (et les alts à relier, s'il y en a), et dit quand la liste a été lue.
+
 Le bouton **Équipes** ouvre un tiroir par équipe : son **Encadrement** et ses **Raideurs**.
 
 ### Les notes publiques : comment l'annuaire lit la guilde
@@ -109,6 +112,10 @@ dossier `Interface\AddOns` de votre dossier de jeu Forever. Puis `/reload`, ou l
 
 Chaque commande a aussi son nom anglais (`help`, `language`, `failures`).
 
+Le **bouton de la minicarte** (aussi dans la liste des addons de la minicarte) : clic gauche ouvre
+ou ferme l'annuaire, clic droit la page d'options. Son info-bulle compte les joueurs en ligne et
+la guilde. Pour le cacher : **Bouton de la minicarte**, sur la page d'options.
+
 ## Langue
 
 Le français est la langue principale de l'addon ; l'anglais est pris en charge aussi. Par défaut,
@@ -154,7 +161,9 @@ raiders.
 On first open only your team is open (your main's, when you play an alt); what you open or close
 is kept between sessions. Right-click a player for the game's own menu (whisper, invite, copy the
 name...). **Show mains** is on the options page too (Esc > Options > AddOns > Parse Partout). The
-`/pp` window maximizes with its maximize button.
+`/pp` window maximizes with its maximize button. At the bottom, the directory counts the guild:
+its **characters**, **mains** and their **alts** (and the alts to link, if any), and says when the
+roster was read.
 
 **Public notes** are the only source: `Parse Vert` (exactly one team word) sets the team, and
 `Main: First Surname` makes the character an alt. The directory also reads the notes members
@@ -188,6 +197,10 @@ unzip it into the `Interface\AddOns` folder inside your Forever game folder.
 the addon's language, `/pp options` opens the options page, `/pp help` lists them all. Each
 command also has its French name (`aide`, `langue`, `erreurs`).
 
+**Minimap button** (also in the minimap's addon list): left-click opens or closes the directory,
+right-click the options page. Its tooltip counts the players online and the guild. To hide it:
+**Minimap button**, on the options page.
+
 **Language:** French is the addon's main language, and English is supported. By default it
 follows the game: a French client shows French, any other client English. `/pp language fr` or
 `en` forces one.
@@ -199,11 +212,12 @@ in French or English.
 
 Lua 5.1, no build step. The directory uses Blizzard's own templates; [LibGlass](https://github.com/Spotnick2/LibGlass)
 stays embedded for a later glass skin. Guild messages go through ChatThrottleLib (v32, vendored
-in `Libs\ChatThrottleLib`). Tests: `pwsh tests/run.ps1` (needs `..\LibGlass`; the scaffolding is
+in `Libs\ChatThrottleLib`); the minimap button is LibDataBroker-1.1 and LibDBIcon-1.0, vendored in
+`Libs\` with LibStub and CallbackHandler-1.0. Tests: `pwsh tests/run.ps1` (needs `..\LibGlass`; the scaffolding is
 [WowTestKit](https://github.com/Spotnick2/WowTestKit)). The directory's rules and the in-game
 checklist: [docs/ANNUAIRE.md](docs/ANNUAIRE.md).
 
 ## Licence / License
 
-MIT, except `Libs\ChatThrottleLib`, which its author released into the public domain. The guild's
-emblem is the guild's own artwork. See [LICENSE](LICENSE).
+MIT, except the libraries vendored in `Libs\`, which keep their own licences (listed in
+LICENSE). The guild's emblem is the guild's own artwork. See [LICENSE](LICENSE).

@@ -234,6 +234,53 @@ function WoW.ctlDeliver(n)
     return sent
 end
 
+-- Fake LibDataBroker-1.1 and LibDBIcon-1.0: the vendored Libs\ aren't loaded
+-- in tests (harness DOUBLES; GuildSpy's way). LibStub itself is the REAL one
+-- the embedded LibGlass-1.0 brings; WoW.fakeLibs then answers these two names
+-- with the fakes, every other from the real one. The fakes record what they
+-- are given: WoW.ldb.objects, WoW.ldbi.registered / .buttons. WoW.noMinimapLibs
+-- answers nil for both, as a client without them.
+local function fakeLib(major)
+    if WoW.noMinimapLibs then return nil end
+    if major == "LibDataBroker-1.1" then WoW.ldb = WoW.ldb or WoW.newLDB(); return WoW.ldb end
+    if major == "LibDBIcon-1.0" then WoW.ldbi = WoW.ldbi or WoW.newLDBI(); return WoW.ldbi end
+end
+function WoW.fakeLibs(stub)
+    setmetatable(stub, { __call = function(self, major, silent)
+        if WoW.noMinimapLibs and (major == "LibDataBroker-1.1" or major == "LibDBIcon-1.0") then
+            if silent then return nil end
+            error("Cannot find a library instance of " .. tostring(major), 2)
+        end
+        return fakeLib(major) or self:GetLibrary(major, silent)
+    end })
+end
+function WoW.newLDB()
+    local lib = { objects = {} }
+    function lib:NewDataObject(name, obj)
+        if self.objects[name] then return nil end   -- as the real one: a name already taken
+        self.objects[name] = obj
+        return obj
+    end
+    return lib
+end
+function WoW.newLDBI()
+    local lib = { registered = {}, buttons = {}, registrations = 0 }
+    function lib:Register(name, obj, db)
+        self.registrations = self.registrations + 1
+        local b = CreateFrame("Button", "LibDBIcon10_" .. name, UIParent)
+        b:SetScript("OnClick", function(self, mouse) obj.OnClick(self, mouse) end)
+        b.dataObject, b.db = obj, db
+        if db.hide then b:Hide() end
+        self.registered[name], self.buttons[name] = db, b
+    end
+    -- As the real one (LibDBIcon-1.0 MINOR 56): Show and Hide only show or
+    -- hide the button; neither touches the saved table.
+    function lib:Show(name) self.buttons[name]:Show() end
+    function lib:Hide(name) self.buttons[name]:Hide() end
+    function lib:GetMinimapButton(name) return self.buttons[name] end
+    return lib
+end
+
 local function resetGuild()
     WoW.playerName, WoW.playerSurname = "Aline", "Dubois"
     WoW.guild = {

@@ -97,8 +97,20 @@ local function build()
     refreshers[#refreshers + 1] = function() open:SetText(L("OPTIONS_OPEN")) end
     Options._test.open = open
 
+    local minimap = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+    minimap:SetSize(24, 24)
+    minimap:SetPoint("TOPLEFT", open, "BOTTOMLEFT", -4, -10)
+    minimap:SetScript("OnClick", function(self) PP.Settings.SetMinimapButton(self:GetChecked() == true) end)
+    local minimapLabel = minimap.text or label(panel, "", "GameFontHighlight", true)
+    if not minimap.text then minimapLabel:SetPoint("LEFT", minimap, "RIGHT", 4, 0) end
+    refreshers[#refreshers + 1] = function()
+        minimap:SetChecked(PP.MinimapButton.Shown())
+        minimapLabel:SetText(L("OPTIONS_MINIMAP"))
+    end
+    Options._test.minimap = minimap
+
     local language = label(panel, "OPTIONS_LANGUAGE", "GameFontNormal")
-    language:SetPoint("TOPLEFT", open, "BOTTOMLEFT", 0, -16)
+    language:SetPoint("TOPLEFT", minimap, "BOTTOMLEFT", 4, -12)
     local choices = {}
     for _, v in ipairs(PP.Locale.LANGUAGES) do choices[#choices + 1] = { v, "LANGUAGE_" .. v } end
     local last, group = radios(panel, language, choices, function() return PP.db.language end,

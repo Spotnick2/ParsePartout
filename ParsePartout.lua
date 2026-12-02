@@ -26,6 +26,9 @@ local function ensureDefaults()
         if db[k] == v then db[k] = nil end
     end
     if db.language ~= nil and not PP.Locale.IsValid(db.language) then db.language = nil end
+    -- LibDBIcon's own table (Minimap.lua): the button's place and `hide`. Made
+    -- once and never replaced, as LibDBIcon keeps a reference to it.
+    if type(rawget(db, "minimap")) ~= "table" then rawset(db, "minimap", {}) end
     setmetatable(db, { __index = DEFAULTS })
     return db
 end
@@ -50,6 +53,14 @@ function Settings.SetShowMains(on)
     on = on == true
     if on == DEFAULTS.showMains then PP.db.showMains = nil else PP.db.showMains = on end   -- `and on or nil` loses false
     PP.Annuaire.Refresh()
+    PP.Options.Refresh()
+end
+
+-- The minimap button, shown by default. Its `hide` is LibDBIcon's, in its own
+-- table: LibDBIcon's Show and Hide never write it (Minimap.lua).
+function Settings.SetMinimapButton(on)
+    if on == true then PP.db.minimap.hide = nil else PP.db.minimap.hide = true end
+    PP.MinimapButton.Apply()
     PP.Options.Refresh()
 end
 
@@ -154,6 +165,7 @@ boot:SetScript("OnEvent", function(_, event, arg1)
         -- SavedVariables are read here at the latest (porting guide: not at file scope).
         if not PP.db then PP.db = ensureDefaults() end
         start("options", PP.Options.Register)
+        start("minimap", PP.MinimapButton.Register)
     elseif event == "PLAYER_ENTERING_WORLD" then
         -- arg1 = isInitialLogin. The build warning asks the developer to
         -- check again; a player can't act on it, and /reload never repeats it.
