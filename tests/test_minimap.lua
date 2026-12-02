@@ -97,6 +97,22 @@ local tip = { lines = {} }
 function tip:AddLine(text) self.lines[#self.lines + 1] = plain(text) end
 obj.OnTooltipShow(tip)
 eq(tip.lines[#tip.lines], "Glisser : déplacer autour de la minicarte", "the button's tooltip adds dragging")
+-- A newer read that came back incomplete: the last complete list's numbers,
+-- labelled, and no online count (Codex, #23).
+WoW.guild.hideOffline = true
+PP.Roster.Update()
+WoW.advance(2)
+local _, stale = PP.Roster.Model()
+check(stale ~= nil, "an incomplete read leaves the last complete list")
+local staleTip = compartmentTip()
+check(not staleTip:find("en ligne", 1, true), "  no online count in the tooltip")
+check(staleTip:find("|Liste incomplète : la dernière complète, lue ", 1, true)
+      and staleTip:find("|Personnages : 6 · Mains : 3 · Alts : 2 · À relier : 1|", 1, true),
+      "  the last complete list's numbers, labelled")
+WoW.guild.hideOffline = nil
+PP.Roster.Update()
+WoW.advance(2)
+check(compartmentTip():find("|2 joueurs en ligne|", 1, true), "a complete read again: the online count is back")
 -- Outside Parse Partout: no numbers.
 WoW.guild.name = "Autre Guilde"
 PP.Roster.Update()

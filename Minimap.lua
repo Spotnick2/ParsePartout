@@ -60,13 +60,20 @@ end
 -- The title, the guild in numbers (players online, then the directory's
 -- footer line) while in Parse Partout (outside it the roster holds no list),
 -- and what the clicks do. LibDataBroker displays (bars) show this tooltip too.
+-- A newer read that came back incomplete leaves the last complete list (the
+-- directory labels it the same way): no online count then, only its numbers
+-- and when it was read (Codex, #23).
 local HINT = { 0.75, 0.78, 0.85 }
 local function tooltip(tip, drag)
     tip:AddLine("|cffe8b03aParse|r Partout")
-    local model = PP.Roster.Model()
+    local model, stale, at = PP.Roster.Model()
     if model then
         local s = PP.Directory.Stats(model)
-        tip:AddLine(s.online == 1 and L("COUNT_PLAYERS_ONE") or L("COUNT_PLAYERS", s.online), 1, 1, 1)
+        if stale then
+            tip:AddLine(L("TIP_STALE", PP.Annuaire.Ago(at)), 1, 0.5, 0.375)
+        else
+            tip:AddLine(s.online == 1 and L("COUNT_PLAYERS_ONE") or L("COUNT_PLAYERS", s.online), 1, 1, 1)
+        end
         tip:AddLine(PP.Annuaire.StatsText(s), 0.8, 0.8, 0.8)
     end
     tip:AddLine(L("TIP_CLICK_LEFT"), HINT[1], HINT[2], HINT[3])
