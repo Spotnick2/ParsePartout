@@ -18,6 +18,7 @@ PP.Comm = Comm
 
 Comm.PRIORITY = "NORMAL"
 Comm.SEND_TIMEOUT = 10
+Comm.QUEUE = "ParsePartout"     -- our own pipe in ChatThrottleLib's queue
 
 local handlers = {}
 function Comm.On(kinds, fn)
@@ -42,6 +43,26 @@ function Comm.Register()
     return false
 end
 
+-- A message ChatThrottleLib queued instead of sending leaves later: only if
+-- the player is still in the same guild by then, else it is reported unsent
+-- (Codex, #21: a reply must not reach a former guildmate, nor a query
+-- another guild). ChatThrottleLib has no hook for this. In v32 (the vendored
+-- copy, tests/test_ctl.lua runs it) a queued message is a table in our pipe,
+-- Prio[prio].ByName[queue], whose .f it calls with the message's fields; a
+-- false result is a failed send. Found nothing (sent at once, or another
+-- version): nothing to guard.
+local function guardQueued(ctl, text, target, guild)
+    local prio = type(ctl.Prio) == "table" and ctl.Prio[Comm.PRIORITY]
+    local pipe = type(prio) == "table" and type(prio.ByName) == "table" and prio.ByName[Comm.QUEUE]
+    local msg = type(pipe) == "table" and pipe[#pipe]
+    if type(msg) ~= "table" or msg[2] ~= text or msg[4] ~= target or type(msg.f) ~= "function" then return end
+    local send = msg.f
+    msg.f = function(...)
+        if guild == nil or API.GuildKey() ~= guild then return false end
+        return send(...)
+    end
+end
+
 -- Sends one line. done(ok, code), if given, is called exactly once: when the
 -- message left (ok), or failed or never reported (code: the client's result,
 -- "error" or "timeout"). A message that doesn't fit was never built (Wire).
@@ -55,9 +76,11 @@ function Comm.Send(text, channel, target, done)
     if not registered and not Comm.Register() then return finish(false, "prefix") end
     local ctl = rawget(_G, "ChatThrottleLib")
     if type(ctl) == "table" and type(ctl.SendAddonMessage) == "function" then
-        local ok = pcall(ctl.SendAddonMessage, ctl, Comm.PRIORITY, Wire.PREFIX, text, channel, target, nil,
+        local guild = API.GuildKey()
+        local ok = pcall(ctl.SendAddonMessage, ctl, Comm.PRIORITY, Wire.PREFIX, text, channel, target, Comm.QUEUE,
             function(_, didSend, result) finish(didSend == true, result) end)
         if not ok then return finish(false, "error") end
+        if not called then guardQueued(ctl, text, target, guild) end
         if done then C_Timer.After(Comm.SEND_TIMEOUT, function() finish(false, "timeout") end) end
         return
     end
