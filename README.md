@@ -44,6 +44,10 @@ bouton d'agrandissement.
 En bas de la liste, l'annuaire compte la guilde : ses **personnages**, ses **mains** et leurs
 **alts** (et les alts à relier, s'il y en a), et dit quand la liste a été lue.
 
+Pour en faire la vue principale de la guilde, cochez **Ouvrir la fenêtre de guilde sur
+l'annuaire** dans les options : la fenêtre Guilde et communautés s'ouvre alors sur l'annuaire, et
+son onglet passe en premier, avant celui de la discussion. Les onglets du jeu restent à un clic.
+
 Le bouton **Équipes** ouvre un tiroir par équipe : son **Encadrement** et ses **Raideurs**.
 
 ### Les notes publiques : comment l'annuaire lit la guilde
@@ -163,7 +167,9 @@ is kept between sessions. Right-click a player for the game's own menu (whisper,
 name...). **Show mains** is on the options page too (Esc > Options > AddOns > Parse Partout). The
 `/pp` window maximizes with its maximize button. At the bottom, the directory counts the guild:
 its **characters**, **mains** and their **alts** (and the alts to link, if any), and says when the
-roster was read.
+roster was read. To make it the guild's main view, tick **Open the guild window on the directory**
+in the options: the Guild & Communities window then opens on the directory, and its tab comes
+first, before the Chat tab. The game's tabs stay one click away.
 
 **Public notes** are the only source: `Parse Vert` (exactly one team word) sets the team, and
 `Main: First Surname` makes the character an alt. The directory also reads the notes members

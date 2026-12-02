@@ -136,8 +136,22 @@ local function build()
     local altHint = label(panel, "OPTIONS_MAINS_HINT", "GameFontDisableSmall")
     altHint:SetPoint("TOPLEFT", alt, "BOTTOMLEFT", 28, 0)
 
+    local first = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+    first:SetSize(24, 24)
+    first:SetPoint("TOPLEFT", altHint, "BOTTOMLEFT", -28, -8)
+    first:SetScript("OnClick", function(self) PP.Settings.SetGuildFirst(self:GetChecked() == true) end)
+    local firstLabel = first.text or label(panel, "", "GameFontHighlight", true)
+    if not first.text then firstLabel:SetPoint("LEFT", first, "RIGHT", 4, 0) end
+    refreshers[#refreshers + 1] = function()
+        first:SetChecked(PP.db.guildFirst == true)
+        firstLabel:SetText(L("OPTIONS_GUILD_FIRST"))
+    end
+    Options._test.guildFirst = first
+    local firstHint = label(panel, "OPTIONS_GUILD_FIRST_HINT", "GameFontDisableSmall")
+    firstHint:SetPoint("TOPLEFT", first, "BOTTOMLEFT", 28, 0)
+
     local hint = label(panel, "OPTIONS_HINT", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", altHint, "BOTTOMLEFT", -24, -16)
+    hint:SetPoint("TOPLEFT", firstHint, "BOTTOMLEFT", -24, -16)
 end
 
 function Options.Refresh()

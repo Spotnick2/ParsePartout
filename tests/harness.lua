@@ -36,9 +36,18 @@ DOUBLES = {
 function newCommunitiesFrame()
     local cf = CreateFrame("Frame", "CommunitiesFrame", UIParent)
     cf.CommunitiesList = CreateFrame("Frame", nil, cf)
+    local above
     for _, key in ipairs({ "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }) do
         cf[key] = CreateFrame("CheckButton", nil, cf)
         cf[key]:Hide()
+        -- Anchored as CommunitiesFrame.xml does: the Chat tab on the frame's
+        -- right edge, each next one under the one before.
+        if above then
+            cf[key]:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -20)
+        else
+            cf[key]:SetPoint("TOPLEFT", cf, "TOPRIGHT", 0, -36)
+        end
+        above = cf[key]
     end
     cf.guildSelected = true
     cf.displayMode = "ROSTER"

@@ -10,6 +10,14 @@
 -- Never SetDisplayMode, never open or toggle the window, never write a field
 -- of CommunitiesFrame, never touch the roster's columns or rows.
 --
+-- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.guildFirst,
+-- #24): when the window opens with our tab there, our panel shows a frame
+-- later, as a click on our tab does. And our tab takes Blizzard's first slot:
+-- the one place we move a piece of Blizzard's, the Chat tab, one slot down
+-- under ours (every other tab, Blizzard's and GuildSpy's, hangs under it).
+-- Its anchor as it was is kept at Attach and put back as soon as the option
+-- is off or our tab hides.
+--
 -- With GuildSpy: ours goes under GuildSpy's tabs, re-placed when GuildSpy
 -- places its own; showing ours hides GuildSpy's panel, and showing GuildSpy's
 -- hides ours. Either load order works (the hooks go on at PLAYER_LOGIN).
@@ -31,6 +39,7 @@ GuildTab.STRATA_ABOVE = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", H
 GuildTab.BLIZZARD_TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
 
 local tab, host
+local chatAnchor, chatMoved   -- the Chat tab's anchor as Blizzard left it; whether ours moved it
 
 local function guildSpyUI()
     local gs = rawget(_G, "GuildSpy")
@@ -64,6 +73,27 @@ function GuildTab.Show()
     PP.Annuaire.Mount(host, GuildTab.PANEL_LEVEL, "guild", host)
 end
 
+local function guildFirst() return PP.db ~= nil and PP.db.guildFirst == true end
+
+-- Every point of a region, each with its count (a relative frame may be nil).
+local function pack(...) return { n = select("#", ...), ... } end
+local function keepChatAnchor(chat)
+    chatAnchor = {}
+    for i = 1, tonumber(chat:GetNumPoints()) or 1 do
+        local p = pack(chat:GetPoint(i))
+        if p[1] then chatAnchor[#chatAnchor + 1] = p end
+    end
+end
+local function anchorTo(region, points)
+    region:ClearAllPoints()
+    for _, p in ipairs(points) do region:SetPoint(unpack(p, 1, p.n)) end
+end
+local function restoreChat(cf)
+    if not chatMoved then return end
+    chatMoved = false
+    anchorTo(cf.ChatTab, chatAnchor)
+end
+
 -- The lowest tab shown among Blizzard's last guild tabs and GuildSpy's.
 local function lowestTab(cf)
     local below = cf.GuildInfoTab
@@ -86,10 +116,20 @@ function GuildTab.Place()
     if not (info and info:IsShown()) or not PP.Roster.Home() then
         tab:Hide()
         GuildTab.Hide()
+        restoreChat(cf)
         return
     end
-    tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", lowestTab(cf), "BOTTOMLEFT", 0, -20)
+    local chat = cf.ChatTab
+    if guildFirst() and chat and chatAnchor and #chatAnchor > 0 then
+        -- First: ours where the Chat tab was, the Chat tab a slot down.
+        anchorTo(tab, chatAnchor)
+        anchorTo(chat, { pack("TOPLEFT", tab, "BOTTOMLEFT", 0, -20) })
+        chatMoved = true
+    else
+        restoreChat(cf)
+        tab:ClearAllPoints()
+        tab:SetPoint("TOPLEFT", lowestTab(cf), "BOTTOMLEFT", 0, -20)
+    end
     tab:Show()
     -- Blizzard just re-checked one of its tabs: if that was a click on it,
     -- SetDisplayMode's hook hides us right after; if we're still shown a
@@ -139,10 +179,20 @@ function GuildTab.Attach()
     host.bg:SetColorTexture(unpack(GuildTab.BG))
     host:Hide()
 
+    if cf.ChatTab then keepChatAnchor(cf.ChatTab) end
     hooksecurefunc(cf, "UpdateCommunitiesTabs", placeSoon)
     -- A Blizzard tab clicked (even the current one) or a mode change.
     hooksecurefunc(cf, "SetDisplayMode", GuildTab.Hide)
     cf:HookScript("OnHide", GuildTab.Hide)
+    -- The option: the window opens on the directory. A frame later, once
+    -- Blizzard has set its own view (its SetDisplayMode would hide ours), and
+    -- only when our tab is there (the guild selected, in Parse Partout).
+    cf:HookScript("OnShow", function()
+        if not guildFirst() then return end
+        C_Timer.After(0, function()
+            if cf:IsShown() and tab:IsShown() then GuildTab.Show() end
+        end)
+    end)
     placeSoon()
 end
 
@@ -180,5 +230,5 @@ API.RegisterEvents(frame, { "ADDON_LOADED", "PLAYER_LOGIN" })
 GuildTab._test = {
     tab = function() return tab end,
     host = function() return host end,
-    reset = function() tab, host, hookedGuildSpy = nil, nil, false end,
+    reset = function() tab, host, hookedGuildSpy, chatAnchor, chatMoved = nil, nil, false, nil, false end,
 }

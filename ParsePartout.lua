@@ -12,6 +12,7 @@ local say = API.Print
 local DEFAULTS = {
     language = "auto",   -- "auto" (the client's: frFR -> French, else English), "fr" or "en"
     showMains = true,    -- the Annuaire groups alts under their main ("Afficher les mains")
+    guildFirst = false,  -- the guild window opens on the Annuaire, its tab first (GuildTab.lua)
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -53,6 +54,15 @@ function Settings.SetShowMains(on)
     on = on == true
     if on == DEFAULTS.showMains then PP.db.showMains = nil else PP.db.showMains = on end   -- `and on or nil` loses false
     PP.Annuaire.Refresh()
+    PP.Options.Refresh()
+end
+
+-- "Ouvrir la fenêtre de guilde sur l'annuaire": its tab moves first now; the
+-- window opens on the directory from its next opening.
+function Settings.SetGuildFirst(on)
+    on = on == true
+    if on == DEFAULTS.guildFirst then PP.db.guildFirst = nil else PP.db.guildFirst = on end
+    PP.GuildTab.Place()
     PP.Options.Refresh()
 end
 

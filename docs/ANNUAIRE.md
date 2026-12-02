@@ -220,6 +220,13 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
   online and the footer's line. "Bouton de la minicarte" unticked hides it, kept after
   `/reload`. In the minimap's addon list: the same click and tooltip. In Glass MiniMap Bar, one
   entry, not two.
+- [ ] "Ouvrir la fenêtre de guilde sur l'annuaire" (#24) ticked: our tab first, the Chat tab and
+  every tab under it (GuildSpy's too) one slot down, nothing overlapping. Close and open the
+  window (the guild key, the micro button): it opens on the directory, our tab checked; the
+  session's first open too (after `/reload`). A Blizzard tab goes back to its view. A community:
+  Blizzard's view, the tabs as Blizzard had them. Unticked: the Chat tab back at the top, and
+  the window opens on Blizzard's view. With the option on: sort the roster, edit a note, nothing
+  blocked.
 
 **Two clients** (the owner's two accounts, Member rank): `/fp steps partout annuaire` first (the
 GUILD query → delayed WHISPER reply must be **seen delivered**, and the own-note test). Then the
