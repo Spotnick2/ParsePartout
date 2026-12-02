@@ -162,6 +162,45 @@ for _, case in ipairs({ { "capChat", "Annoncer dans la discussion qui atteint le
 end
 PP.Options._test.panel:Hide()
 
+-- A quiet session (Codex, #26): a level gained fires no roster event, so the
+-- roster is asked for every POLL seconds while an announcement is on, and
+-- its read says the level. Not with GuildSpy loaded (it asks for its own),
+-- nor with both announcements off.
+local requests = 0
+local realRoster = C_GuildInfo.GuildRoster
+C_GuildInfo.GuildRoster = function()
+    requests = requests + 1
+    WoW.fire("GUILD_ROSTER_UPDATE", false)
+end
+local function poll()
+    requests = 0
+    WoW.advance(L.POLL)
+    return requests
+end
+table.insert(WoW.guild.members, member("Hugo Brun", 59, "MAGE", true))
+read()
+m("Hugo Brun").level = 60
+eq(poll(), 1, "a quiet session: the roster asked for within " .. L.POLL .. " s")
+WoW.advance(PP.Roster.COALESCE)
+local said = newChat()
+check(#said == 1 and plain(said[1]):find("Hugo Brun a atteint le niveau 60", 1, true) ~= nil, "  and its read says the level")
+eq(poll(), 1, "  asked again " .. L.POLL .. " s later")
+WoW.loadedAddOns.GuildSpy = true
+eq(poll(), 0, "GuildSpy loaded: not asked (it asks for its own)")
+WoW.loadedAddOns.GuildSpy = nil
+PP.Settings.SetCapChat(false)
+PP.Settings.SetCapSound(false)
+eq(poll(), 0, "both announcements off: not asked")
+PP.Settings.SetCapSound(true)
+eq(poll(), 1, "  the sound alone on: asked")
+PP.Settings.SetCapSound(false)
+PP.Settings.SetCapChat(true)
+eq(poll(), 1, "  the chat line alone on: asked")
+PP.Settings.SetCapSound(true)
+WoW.advance(PP.Roster.COALESCE)
+newChat()
+C_GuildInfo.GuildRoster = realRoster
+
 -- Another guild: nothing; back in Parse Partout, its first read only records.
 table.insert(WoW.guild.members, member("Ivo Rance", 59, "WARRIOR", true))
 read()

@@ -234,8 +234,8 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
   before that keeps Blizzard's view.
 - [ ] The level cap (#19), on the options page: "Jouer un son…" unticked then ticked plays the
   fanfare once, at the game's sound-effects volume. When a guildmate reaches 60 with GuildSpy
-  disabled: one line, the name in its class colour, one fanfare; with GuildSpy loaded, only
-  GuildSpy's.
+  disabled: one line, the name in its class colour, one fanfare, within about a minute even with
+  no window open (the roster poll); with GuildSpy loaded, only GuildSpy's.
 
 **Two clients** (the owner's two accounts, Member rank): `/fp steps partout annuaire` first (the
 GUILD query → delayed WHISPER reply must be **seen delivered**, and the own-note test). Then the

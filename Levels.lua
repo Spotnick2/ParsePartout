@@ -9,6 +9,10 @@
 -- incomplete read is skipped (a member missing from it hasn't left), so a
 -- level gained meanwhile is said at the next complete read. Nothing is saved.
 --
+-- A level gained fires no roster event (GuildSpy measured it, hence its
+-- Scanner.POLL), so the roster is asked for every POLL seconds while an
+-- announcement is on (Codex, #26).
+--
 -- With it, GuildSpy's fanfare (its Scanner.CAP_SOUND), once per read, under
 -- its own setting: a muted chat line doesn't mute it (GuildSpy's rule). The
 -- player turns either off (PP.Settings.SetCapChat, SetCapSound); the levels
@@ -70,5 +74,17 @@ local function onRoster(what)
     end
 end
 PP.Roster.OnChange(onRoster)
+
+-- The poll. GuildSpy loaded asks for its own (and says the level itself);
+-- Roster.Request keeps it to Parse Partout and to its own gap.
+Levels.POLL = 60
+local function poll()
+    local db = PP.db
+    if db and (db.capChat ~= false or db.capSound ~= false) and not API.AddOnLoaded("GuildSpy") then
+        PP.Roster.Request()
+    end
+    C_Timer.After(Levels.POLL, poll)
+end
+C_Timer.After(Levels.POLL, poll)
 
 Levels._test = { reset = function() seen = nil end }
