@@ -11,6 +11,8 @@ local say = API.Print
 -- Account-wide (ParsePartoutDB): settings, the same on every character.
 local DEFAULTS = {
     language = "auto",   -- "auto" (the client's: frFR -> French, else English), "fr" or "en"
+    capChat = true,      -- a guildmate reaching the level cap: the chat line (Levels.lua)
+    capSound = true,     -- ...and the fanfare, its own setting
     showMains = true,    -- the Annuaire groups alts under their main ("Afficher les mains")
     openOnDirectory = false,  -- the guild window opens on the Annuaire, its tab second (GuildTab.lua)
 }
@@ -71,6 +73,24 @@ end
 function Settings.SetMinimapButton(on)
     if on == true then PP.db.minimap.hide = nil else PP.db.minimap.hide = true end
     PP.MinimapButton.Apply()
+    PP.Options.Refresh()
+end
+
+-- A guildmate reaching the level cap (Levels.lua): the chat line and the
+-- fanfare, each on by default. Off, the levels are still followed, so turning
+-- one back on never says an old one. Ticking the sound plays it (GuildSpy's).
+local function setOnByDefault(key, on)
+    on = on == true
+    if on == DEFAULTS[key] then PP.db[key] = nil else PP.db[key] = on end
+    if PP.db.capChat == false and PP.db.capSound == false then PP.Levels.Muted() end
+end
+function Settings.SetCapChat(on)
+    setOnByDefault("capChat", on)
+    PP.Options.Refresh()
+end
+function Settings.SetCapSound(on)
+    setOnByDefault("capSound", on)
+    if on == true then PP.Levels.Sound() end
     PP.Options.Refresh()
 end
 

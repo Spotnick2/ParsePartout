@@ -43,7 +43,7 @@ format specifiers (`test_locale` checks both). Never put a player-facing literal
 TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\ChatThrottleLib.lua`
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Roster.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
+`Versions.lua` → `Roster.lua` → `Levels.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
 `GuildTab.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
@@ -71,6 +71,13 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
     (#24, off by default) makes the directory the default view: each opening of the window owes
     it, shown a frame after our tab is first there (also when the guild's club arrives after the
     window opened), unless a side tab is clicked first).
+- **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
+  fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
+  (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the
+  sound are two settings (`capChat`, `capSound`). Silent whenever GuildSpy is loaded
+  (`API.AddOnLoaded`, checked when it would speak). A level gained fires no roster event, nor may
+  the request, so it asks for the roster every 60 s and reads it 5 s later (GuildSpy's poll),
+  also with both announcements off, to keep the levels current; not with GuildSpy loaded.
 - **`Window.lua`**: the standalone window (`ParsePartoutWindow`), a native `PortraitFrameTemplate`
   (a plain fallback when the template is missing), movable, its place saved, closed by Esc
   (`UISpecialFrames`). It hosts the Annuaire's panel; the guild tab borrows the same panel.

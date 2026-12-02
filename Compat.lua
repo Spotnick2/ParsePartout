@@ -81,6 +81,15 @@ end
 -- An addon's TOC Version, or nil.
 function API.AddOnVersion(addon) return API.AddOnMeta(addon, "Version") end
 
+-- Whether another addon is loaded right now; false when the client can't say.
+function API.AddOnLoaded(addon)
+    local ns = rawget(_G, "C_AddOns")
+    local fn = type(ns) == "table" and ns.IsAddOnLoaded or rawget(_G, "IsAddOnLoaded")
+    if type(fn) ~= "function" then return false end
+    local ok, loaded = pcall(fn, addon)
+    return ok and not API.IsSecret(loaded) and loaded == true
+end
+
 -- The player's full name, "First Surname". GuildSpy's API.PlayerFullName
 -- (from AltStable, measured on 70009+): the surname is UnitName's SECOND
 -- return, the slot documented as the realm; a first return that already has

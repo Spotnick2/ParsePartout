@@ -36,6 +36,9 @@ Release notes are in French first, then English.
 - L'onglet de l'annuaire vient juste sous celui de la discussion. **Ouvrir la fenêtre de guilde
   sur l'annuaire** (option, décochée par défaut) en fait la vue par défaut de la fenêtre Guilde et
   communautés.
+- Un membre qui atteint le niveau 60 est annoncé dans votre discussion, avec une fanfare ; la
+  ligne et le son se coupent chacun dans les options. Rien quand GuildSpy est chargé : il
+  l'annonce déjà.
 
 ---
 
@@ -66,6 +69,8 @@ Release notes are in French first, then English.
   options. Its tooltip counts the players online. Hide it from the options.
 - The directory's tab comes right under the Chat tab. **Open the guild window on the directory**
   (an option, off by default) makes it the Guild & Communities window's default view.
+- A guildmate reaching level 60 is announced in your chat, with a fanfare; the line and the sound
+  each turn off in the options. Nothing when GuildSpy is loaded: it announces it already.
 
 ## v0.1.0
 
