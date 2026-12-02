@@ -115,7 +115,7 @@ reset()
 member("Leia Lead", "Officier", 2)
 member("Mona Member", "Member", 5)
 member("Raoul Raider", "Raider", 4)
-member("Sly Silent", "Raider", 4)                 -- online, no addon
+member("Sol Silence", "Raider", 4)                 -- online, no addon
 member("Off Line", "Raider", 4, false)
 local leia = client("Leia Lead", "0.2.0")
 local mona = client("Mona Member", "0.1.0")
@@ -129,7 +129,7 @@ eq(state, "verified", "read inside the click: verified")
 check(leia.core.Ask(), "a leader may ask")
 eq(count("VQ", "GUILD"), 1, "one VQ on GUILD")
 check(leia.core.check ~= nil, "the check starts once the VQ has left")
-check(leia.core.check.snapshot["G-SlySilent"] and not leia.core.check.snapshot["G-OffLine"],
+check(leia.core.check.snapshot["G-SolSilence"] and not leia.core.check.snapshot["G-OffLine"],
     "online members at that moment are asked, offline ones aren't")
 eq(count("VR"), 0, "nobody answers before the random wait")
 advance(1)
@@ -138,16 +138,16 @@ for _, s in ipairs(sent) do
     if Wire.Decode(s.text) == "VR" then eq(s.target, "Leia Lead", "the answer goes to the asker, by name") end
 end
 eq(replies(leia), 3, "the two answers and the asker's own version")
-eq(statuses(leia), "Mona Member=outdated, Sly Silent=pending, Leia Lead=current, Raoul Raider=current",
+eq(statuses(leia), "Mona Member=outdated, Sol Silence=pending, Leia Lead=current, Raoul Raider=current",
     "before the deadline: outdated, pending, up to date")
 advance(Versions.DEADLINE)
-eq(statuses(leia), "Mona Member=outdated, Sly Silent=noanswer, Leia Lead=current, Raoul Raider=current",
+eq(statuses(leia), "Mona Member=outdated, Sol Silence=noanswer, Leia Lead=current, Raoul Raider=current",
     "after the deadline: the silent one is 'Sans réponse'")
 check(clients["Mona Member"].core.check == nil, "answering starts no check of one's own")
 
 -- A late answer, after the deadline, is ignored.
-leia.core.OnMessage("VR", { leia.core.check.nonce, "0.0.1" }, "WHISPER", "Sly Silent")
-check(not leia.core.check.replies["G-SlySilent"], "an answer after the deadline is ignored")
+leia.core.OnMessage("VR", { leia.core.check.nonce, "0.0.1" }, "WHISPER", "Sol Silence")
+check(not leia.core.check.replies["G-SolSilence"], "an answer after the deadline is ignored")
 
 -- The asker can't ask again within the cooldown.
 local ok, why = leia.core.Ask()

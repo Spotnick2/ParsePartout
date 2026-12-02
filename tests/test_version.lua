@@ -39,9 +39,9 @@ eq(V.Safe(string.rep("1", 33)), nil, "over 32 bytes is refused")
 local reports = {
     G1 = { n = "Nox Sauge", v = "1.4.1", t = 100 },
     G4 = { n = "Max Tilleul", v = "1.4.1", t = 50 },
-    G5 = { n = "Sly Trivium", v = "1.4.0", t = 40 },
+    G5 = { n = "Sol Tricot", v = "1.4.0", t = 40 },
 }
-local names = { G1 = "Nox Sauge", G2 = "Sami Sorbet", G3 = "Sly Trivium", G4 = "Max Tilleul", G6 = "Ana Ok", G5 = "Sly Trivium" }
+local names = { G1 = "Nox Sauge", G2 = "Sami Sorbet", G3 = "Sol Tricot", G4 = "Max Tilleul", G6 = "Ana Ok", G5 = "Sol Tricot" }
 local chk = {
     snapshot = { G1 = true, G2 = true, G3 = true, G6 = true, G7 = true, G8 = true },
     replies = { G1 = "1.4.1", G2 = "v1.4.1", G6 = "1.4.2", G8 = "1.4.1" },
@@ -55,18 +55,18 @@ local function line(r) return r.name .. ":" .. r.status .. ":" .. tostring(r.ver
 local got = {}
 for _, r in ipairs(rows) do got[#got + 1] = line(r) end
 eq(table.concat(got, " | "),
-    "Nox Sauge:outdated:1.4.1 | Sami Sorbet:outdated:v1.4.1 | Zed Off:outdated:1.4.1 | Sly Trivium:noanswer:nil | Ana Ok:current:1.4.2 | "
-    .. "Max Tilleul:cached:1.4.1 | Sly Trivium:cached:1.4.0",
+    "Nox Sauge:outdated:1.4.1 | Sami Sorbet:outdated:v1.4.1 | Zed Off:outdated:1.4.1 | Sol Tricot:noanswer:nil | Ana Ok:current:1.4.2 | "
+    .. "Max Tilleul:cached:1.4.1 | Sol Tricot:cached:1.4.0",
     "outdated first, then no answer, then up to date, then cached reports; an offline non-answer is dropped")
 local chase = {}
 for _, r in ipairs(V.ToChase(rows)) do chase[#chase + 1] = r.name .. ":" .. r.status end
-eq(table.concat(chase, ", "), "Nox Sauge:outdated, Sami Sorbet:outdated, Sly Trivium:noanswer",
+eq(table.concat(chase, ", "), "Nox Sauge:outdated, Sami Sorbet:outdated, Sol Tricot:noanswer",
     "À relancer: confirmed outdated and online, then online without an answer")
 
 -- Before the deadline: pending, not "no answer".
 chk.over = false
 local early = V.Rows({ target = { v = "1.4.2", verified = true }, check = chk, reports = reports, online = online, names = names })
-for _, r in ipairs(early) do if r.name == "Sly Trivium" and r.online then eq(r.status, "pending", "before the deadline: pending") end end
+for _, r in ipairs(early) do if r.name == "Sol Tricot" and r.online then eq(r.status, "pending", "before the deadline: pending") end end
 eq(#V.ToChase(early), 2, "nothing pending is chased, nor an outdated character now offline")
 
 -- No verified target: versions only, never "à mettre à jour".
