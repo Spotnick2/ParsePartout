@@ -661,9 +661,13 @@ local function build()
     panel.empty:SetPoint("LEFT", body, "LEFT", 20, 0)
     panel.empty:SetPoint("RIGHT", body, "RIGHT", -20, 0)
 
+    -- The footer: the guild in numbers on the left, when the roster was read
+    -- on the right; a stale list's warning takes the whole line.
+    panel.stamp = font(panel, "GameFontDisableSmall", "RIGHT")
+    panel.stamp:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 6)
     panel.footer = font(panel, "GameFontDisableSmall", "LEFT")
     panel.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 12, 6)
-    panel.footer:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
+    panel.footer:SetPoint("RIGHT", panel.stamp, "LEFT", -12, 0)
     panel.footer:SetWordWrap(false)
 
     panel:SetScript("OnSizeChanged", function() Annuaire.Refresh() end)
@@ -691,6 +695,15 @@ end
 
 function Annuaire.Panel() return panel end
 function Annuaire.HostKind() return panel and panel:IsShown() and hostKind or nil end
+
+-- The footer's numbers (Directory.Stats), the numbers in white. The minimap
+-- tooltip shows the same line.
+local function num(n) return "|cffffffff" .. n .. "|r" end
+function Annuaire.StatsText(s)
+    local text = L("FOOTER_STATS", num(s.chars), num(s.mains), num(s.alts))
+    if s.unlinked > 0 then text = text .. L("FOOTER_UNLINKED", num(s.unlinked)) end
+    return text
+end
 
 -- The notice when there's no list to show, or the footer's warning when the
 -- list shown is the last complete one.
@@ -832,10 +845,13 @@ function Annuaire.Refresh()
     panel.empty:SetShown(empty ~= nil)
     if model and reason then
         panel.footer:SetText("|cffff8060" .. L("NOTICE_STALE", why(reason), Annuaire.Ago(at)) .. "|r")
+        panel.stamp:SetText("")
     elseif model then
-        panel.footer:SetText(L("FOOTER_UPDATED", Annuaire.Ago(at)))
+        panel.footer:SetText(Annuaire.StatsText(Directory.Stats(model)))
+        panel.stamp:SetText(L("FOOTER_UPDATED", Annuaire.Ago(at)))
     else
         panel.footer:SetText("")
+        panel.stamp:SetText("")
     end
     PP.Drawers.Refresh()
 end

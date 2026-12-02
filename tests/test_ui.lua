@@ -356,11 +356,19 @@ check(A.Columns(300).nameW > A.Columns(300).zoneW, "  the name gets the room")
 panel.body._width = nil
 A.Refresh()
 
+-- The footer: the guild in numbers on the left, when it was read on the right.
+local stats = PP.Directory.Stats(PP.Roster.Model())
+eq(panel.footer:GetText(), A.StatsText(stats), "the footer counts the guild")
+check(stats.mains > 0 and panel.footer:GetText():find("Mains : |cffffffff" .. stats.mains .. "|r", 1, true),
+      "  in French, the numbers in white")
+check(panel.stamp:GetText():find("Liste lue", 1, true), "  and says when the roster was read")
+
 -- An incomplete roster: the last complete list, labelled.
 WoW.guild.hideOffline = true
 PP.Roster.Update()
 check(personRow("Kira Orage"), "the last complete list stays")
 check(panel.footer:GetText():find("ne fournit que les membres en ligne", 1, true), "  the footer says why")
+eq(panel.stamp:GetText(), "", "  over the whole line")
 
 -- Only in Parse Partout. Another guild: no tab, no panel, nothing read, and
 -- /pp says why instead of opening.

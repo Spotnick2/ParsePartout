@@ -10,7 +10,7 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: first feature in review** (2026-12-02): the **Annuaire** (#18), the guild directory
+**Status: first feature merged** (2026-12-02, #21): the **Annuaire** (#18), the guild directory
 (teams, alts, an officer version check), in Blizzard's guild window and in our own (`/pp`).
 `docs/ANNUAIRE.md` holds its rules and in-game checklist. Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
@@ -41,9 +41,10 @@ format specifiers (`test_locale` checks both). Never put a player-facing literal
 ## Layout
 
 TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\ChatThrottleLib.lua`
-→ `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
+→ `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
+`Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
 `Versions.lua` → `Roster.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
-`GuildTab.lua` → `Options.lua` → `ParsePartout.lua`.
+`GuildTab.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures), `Fail(key, err)` (the
@@ -70,11 +71,18 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   (`UISpecialFrames`). It hosts the Annuaire's panel; the guild tab borrows the same panel.
 - **`Options.lua`**: the Esc > Options > AddOns page, built with the porting guide's recipe.
   Choices are radio groups (`radios`), not dropdowns.
+- **`Minimap.lua`** (#22): the minimap button and the addon compartment's entry, GuildSpy's
+  recipe: a LibDataBroker launcher shown by LibDBIcon, its table `ParsePartoutDB.minimap` (made
+  once, never replaced), `PP.Settings.SetMinimapButton`, the TOC's `AddonCompartmentFunc*`
+  globals. Its label is the TOC title without colour, so a button collector shows it once.
 - **`ParsePartout.lua`**: bootstrap, saved settings (only what the player set is saved),
   `PP.Settings` (every setting goes through it), `PP.IsDev()` (the deployed TOC's `X-Dev: 1`, or
   `dev`), `/pp` (`/partout`, `/parsepartout`).
-- **`Libs\ChatThrottleLib`**: v32, vendored (public domain) and committed; `.gitignore` ignores
-  only `Libs/LibGlass-1.0/`.
+- **`Libs\ChatThrottleLib`** (v32), **`Libs\LibStub`**, **`Libs\CallbackHandler-1.0`**,
+  **`Libs\LibDataBroker-1.1`**, **`Libs\LibDBIcon-1.0`**: vendored unmodified from `..\GuildSpy`
+  and committed, each with its notice (LICENSE lists them); `.gitignore` ignores only
+  `Libs/LibGlass-1.0/`. Tests load none of them: `tests\harness.lua`'s `DOUBLES`, the fakes in
+  `wow_stubs.lua`.
 - **`Media\Logo.tga`**: the TOC icon, the guild tab's icon and the panel's emblem: 256×256, 32-bit
   uncompressed TGA, a crop of `docs/images/logo.png` without the lettering
   (`magick docs/images/logo.png -crop 900x900+177+40 +repage -resize 256x256 -alpha set -type TrueColorAlpha -compress none Media/Logo.tga`).

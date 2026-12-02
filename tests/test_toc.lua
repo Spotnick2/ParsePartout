@@ -16,14 +16,28 @@ check(io.open("Media/Logo.tga", "rb") ~= nil, "Media/Logo.tga exists")
 -- The embedded material loads before any of our files: Glass.lua calls
 -- LibStub("LibGlass-1.0") at file scope.
 eq(tocLines()[1], LIBGLASS_XML, "LibGlass-1.0 loads first")
--- ChatThrottleLib (v32, vendored, Public Domain) before the transport that
--- uses it; it is the only .lua under Libs\ (the CI allowlist ships the TOC's .lua lines).
-local CTL = "Libs\\ChatThrottleLib\\ChatThrottleLib.lua"
-eq(tocLines()[2], CTL, "ChatThrottleLib loads second")
-check(io.open("Libs/ChatThrottleLib/ChatThrottleLib.lua", "rb") ~= nil, "ChatThrottleLib is vendored")
+-- The vendored libraries, committed (the CI allowlist ships every file git
+-- has under Libs\): ChatThrottleLib (v32, Public Domain) before the transport
+-- that uses it, then the minimap button's, each after the one it needs:
+-- LibStub, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0.
+local VENDORED = {
+    "Libs\\ChatThrottleLib\\ChatThrottleLib.lua",
+    "Libs\\LibStub\\LibStub.lua",
+    "Libs\\CallbackHandler-1.0\\CallbackHandler-1.0.lua",
+    "Libs\\LibDataBroker-1.1\\LibDataBroker-1.1.lua",
+    "Libs\\LibDBIcon-1.0\\LibDBIcon-1.0.lua",
+}
+for i, line in ipairs(VENDORED) do
+    eq(tocLines()[i + 1], line, "TOC line " .. (i + 1))
+    check(io.open((line:gsub("\\", "/")), "rb") ~= nil, "  vendored: " .. line)
+end
 check(io.open("Libs/ChatThrottleLib/ChatThrottleLib.lua"):read("*a"):find("local CTL_VERSION = 32", 1, true),
       "ChatThrottleLib v32")
-eq(tocFiles()[2], "Compat.lua", "Compat is the first of our own files")
+-- Each library's notice ships beside it (LibDataBroker-1.1 publishes none: LICENSE).
+for _, lib in ipairs({ "LibStub", "CallbackHandler-1.0", "LibDBIcon-1.0" }) do
+    check(io.open("Libs/" .. lib .. "/LICENSE.txt", "rb") ~= nil, lib .. "'s licence is vendored with it")
+end
+eq(tocFiles()[#VENDORED + 1], "Compat.lua", "Compat is the first of our own files")
 eq(tocFiles()[#tocFiles()], "ParsePartout.lua", "the bootstrap loads last")
 -- The pure modules load before the code that builds on them.
 local at = {}

@@ -213,6 +213,13 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
 - [ ] `/pp langue en` / `fr`: every open text follows.
 - [ ] On a character outside Parse Partout (another guild or none): no tab, and `/pp` prints
   "L'annuaire est réservé aux membres de la guilde Parse Partout." instead of opening.
+- [ ] The footer: "Personnages : N · Mains : N · Alts : N" (and "À relier : N" when there are
+  any), "Liste lue …" on the right; Mains matches the persons in the sections.
+- [ ] The minimap button (#22): the emblem on the ring; left-click opens and closes the window,
+  right-click the options page; dragging moves it, kept after `/reload`. Its tooltip: players
+  online and the footer's line. "Bouton de la minicarte" unticked hides it, kept after
+  `/reload`. In the minimap's addon list: the same click and tooltip. In Glass MiniMap Bar, one
+  entry, not two.
 
 **Two clients** (the owner's two accounts, Member rank): `/fp steps partout annuaire` first (the
 GUILD query → delayed WHISPER reply must be **seen delivered**, and the own-note test). Then the

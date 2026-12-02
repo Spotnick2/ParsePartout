@@ -101,6 +101,16 @@ eq(blank.sections.unlinked[2].unlinked, "missing", "  nor does one with only spa
 -- Ranks: rank 0 leads under any name; an unmapped rank is shown, not guessed.
 eq(D.RoleOf("Le Chef", 0), "leader", "a renamed rank 0 still leads")
 eq(D.RoleOf("  core   LEAD ", 3), "leader", "rank names: trimmed, spaces collapsed, any case")
+-- The guild in numbers (the footer, the minimap tooltip), whatever the
+-- filters: a raider played on its alt, a friend, a leader, a character whose
+-- note names no one, with an alt of its own.
+do
+    local s = D.Stats(D.Build({ row("Stat Raid", 4, "Parse Vert", false), row("Stat Alt", 5, "Main: Stat Raid", true),
+        row("Stat Seul", 5, "", false), row("Stat Chef", 1, "", true),
+        row("Stat Perdu", 5, "Main: Nulle Part", false), row("Stat Suite", 5, "Main: Stat Perdu", false) }))
+    eq(string.format("%d chars, %d mains, %d alts, %d to link, %d online", s.chars, s.mains, s.alts, s.unlinked, s.online),
+        "6 chars, 3 mains, 2 alts, 1 to link, 2 online", "Stats: characters, mains, alts, to link, players online")
+end
 eq(D.RoleOf("C\195\180re Lead", 3), nil, "  but accents count: 'C\195\180re Lead' is no leader rank (Codex, #21)")
 eq(D.RoleOf("\195\137LITE", 3), nil, "  an accented capital is lowered, never folded")
 eq(names(model.sections.unknown), "Init Iate", "an unmapped rank -> Rangs non reconnus")
