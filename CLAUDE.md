@@ -66,7 +66,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
     the transport #3 and #4 will reuse), **`Annuaire.lua`** (the one panel), **`Drawers.lua`**
     (Équipes, Versions), **`GuildTab.lua`** (the side tab in `CommunitiesFrame`, GuildSpy's
     pattern: never write a field of Blizzard's frame. The one exception, only while the option
-    `openOnDirectory` is on (#24, the default): ours comes second, under the Chat tab (always first),
+    `openOnDirectory` is on (#24, off by default): ours comes second, under the Chat tab (always first),
     and the Roster tab moves a slot down under ours, its anchor read just before and put back
     when the option is off or our tab hides. Each opening of the
     window then owes the directory, shown a frame after our tab is first there (also when the

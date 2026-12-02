@@ -220,7 +220,7 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
   online and the footer's line. "Bouton de la minicarte" unticked hides it, kept after
   `/reload`. In the minimap's addon list: the same click and tooltip. In Glass MiniMap Bar, one
   entry, not two.
-- [ ] "Ouvrir la fenêtre de guilde sur l'annuaire" (#24), ticked by default. The owner tested the
+- [ ] "Ouvrir la fenêtre de guilde sur l'annuaire" (#24), off by default, then ticked. The owner tested the
   opening and our tab first in game on 2026-12-02, then asked for it second. Now: the Chat tab
   first, untouched; ours right under it; the Roster tab and every tab under it (GuildSpy's too)
   one slot down, nothing overlapping. Close and open the

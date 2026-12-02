@@ -11,7 +11,7 @@
 -- of CommunitiesFrame, never touch the roster's columns or rows.
 --
 -- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.openOnDirectory,
--- #24, on by default): each opening of the window owes the directory, shown
+-- #24, off by default: the player's decision): each opening of the window owes the directory, shown
 -- a frame after the guild's tabs are first there (as a click on our tab
 -- does): at once, or when the guild's club arrives later (the session's first
 -- open: no club yet, Blizzard shows Chat, then CLUB_ADDED selects the guild).

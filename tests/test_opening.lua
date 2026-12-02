@@ -1,4 +1,4 @@
--- "Ouvrir la fenêtre de guilde sur l'annuaire" (#24): on by default; the
+-- "Ouvrir la fenêtre de guilde sur l'annuaire" (#24): off by default; on, the
 -- guild window opens on the directory (also when the guild's club arrives
 -- after the window opened) and our tab comes second, right under the Chat
 -- tab, which never moves: the Roster tab (and every tab under it) goes one
@@ -41,14 +41,10 @@ local function open()
     cf:UpdateCommunitiesTabs()
 end
 
--- On by default: our tab second from the start, nothing saved.
-eq(PP.db.openOnDirectory, true, "on by default")
+-- Off by default (the owner, 2026-12-02: the player's decision): Blizzard's
+-- view, our tab last, Blizzard's tabs where they were.
+eq(PP.db.openOnDirectory, false, "off by default")
 eq(rawget(ParsePartoutDB, "openOnDirectory"), nil, "  nothing saved")
-eq(layout(), SECOND, "  ours under the Chat tab, the Roster tab under ours")
-
--- Off: Blizzard's view, our tab last, Blizzard's tabs where they were.
-PP.Settings.SetOpenOnDirectory(false)
-eq(rawget(ParsePartoutDB, "openOnDirectory"), false, "off: saved")
 open()
 WoW.advance(0)
 check(not T.IsShown(), "the window opens on Blizzard's view")
@@ -56,7 +52,7 @@ eq(layout(), BLIZZARD, "  our tab under the Info tab, Blizzard's where they were
 
 -- On: our tab second, the Roster tab a slot down, the others still under it.
 PP.Settings.SetOpenOnDirectory(true)
-eq(rawget(ParsePartoutDB, "openOnDirectory"), nil, "on again: nothing saved (the default)")
+eq(rawget(ParsePartoutDB, "openOnDirectory"), true, "on: saved")
 eq(layout(), SECOND, "  ours where the Roster tab was, the Roster tab under ours, the Chat tab first")
 check(cf.GuildBenefitsTab._points[1][2] == roster, "  the Benefits tab still under the Roster tab")
 check(not T.IsShown(), "  the view doesn't change before the window opens")
@@ -187,7 +183,7 @@ eq(layout(), SECOND, "back in Parse Partout: ours second again")
 
 -- Off again: everything back, and the window opens on Blizzard's view.
 PP.Settings.SetOpenOnDirectory(false)
-eq(rawget(ParsePartoutDB, "openOnDirectory"), false, "off again: saved")
+eq(rawget(ParsePartoutDB, "openOnDirectory"), nil, "off again: nothing saved (the default)")
 eq(layout(), BLIZZARD, "  ours last, Blizzard's tabs back")
 open()
 WoW.advance(0)
@@ -214,11 +210,11 @@ roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -20)
 PP.Settings.SetOpenOnDirectory(true)
 PP.Options._test.panel:Show()
 local box = PP.Options._test.openOnDirectory
-check(box:GetChecked() == true, "the options page's box: ticked (the default)")
+check(box:GetChecked() == true, "the options page's box: ticked once on")
 if type(box.text) == "table" then eq(box.text:GetText(), "Ouvrir la fenêtre de guilde sur l'annuaire", "  labelled in French") end
 box:SetChecked(false)
 box:GetScript("OnClick")(box)
-eq(rawget(ParsePartoutDB, "openOnDirectory"), false, "  unticking it turns it off")
+eq(rawget(ParsePartoutDB, "openOnDirectory"), nil, "  unticking it turns it off")
 check(not box:GetChecked(), "  and the box stays unticked")
 eq(layout(), BLIZZARD, "  Blizzard's tabs back at once")
 -- Ticked with the guild window open on Blizzard's view (Codex, #25): the tab
@@ -232,7 +228,7 @@ WoW.advance(0)
 check(cf:IsShown() and not T.IsShown(), "  (the window open on Blizzard's view, the option off)")
 box:SetChecked(true)
 box:GetScript("OnClick")(box)
-eq(rawget(ParsePartoutDB, "openOnDirectory"), nil, "  ticking it turns it back on")
+eq(rawget(ParsePartoutDB, "openOnDirectory"), true, "  ticking it turns it back on")
 eq(layout(), SECOND, "  ours second at once")
 WoW.advance(0)
 check(not T.IsShown(), "  the open window keeps Blizzard's view")

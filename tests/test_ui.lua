@@ -50,9 +50,6 @@ local function click(w) w._scripts.OnClick(w, "LeftButton") end
 --------------------------------------------------------------------------------
 -- The guild window's tab
 --------------------------------------------------------------------------------
--- Our tab last, under Blizzard's and GuildSpy's: the option that puts it
--- first (on by default) is test_guildfirst.lua's.
-PP.Settings.SetOpenOnDirectory(false)
 local cf = newCommunitiesFrame()
 WoW.fire("ADDON_LOADED", "Blizzard_Communities")
 cf:UpdateCommunitiesTabs()
