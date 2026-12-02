@@ -58,26 +58,18 @@ local tab, host = T._test.tab(), T._test.host()
 check(tab and host, "the tab and its host were made")
 check(tab:IsShown(), "the tab shows with the guild's tabs")
 local p = tab._points[1]
-check(p and p[2] == cf.GuildInfoTab, "  under the Info tab")
--- Blizzard's Preferred Play tab, when the client shows it: ours goes under it.
-cf.GuildPreferredPlaySettingsTab:Show()
-cf:UpdateCommunitiesTabs()
-WoW.advance(0)
-p = tab._points[1]
-check(p and p[2] == cf.GuildPreferredPlaySettingsTab, "  under Preferred Play when it shows")
-cf.GuildPreferredPlaySettingsTab:Hide()
-cf:UpdateCommunitiesTabs()
-WoW.advance(0)
+check(p and p[2] == cf.ChatTab, "  second, under the Chat tab (test_opening.lua: the rest of the order)")
 eq(tab.tooltip, "Annuaire", "  named in French")
 eq(tab.Icon._file, T.ICON, "  the emblem its icon")
 check(not host:IsShown(), "the panel isn't shown yet")
 
--- GuildSpy's tab shown: ours goes under it, re-placed when GuildSpy places its own.
+-- GuildSpy's tab shown: ours stays second (GuildSpy's hangs under Blizzard's).
 GSUI.tab = CreateFrame("CheckButton", nil, cf)
 GSUI.PlaceTab()
+cf:UpdateCommunitiesTabs()
 WoW.advance(0)
 p = tab._points[1]
-check(p and p[2] == GSUI.tab, "under GuildSpy's tab once GuildSpy places it")
+check(p and p[2] == cf.ChatTab, "GuildSpy's tab shown: ours stays second")
 
 -- A community selected: no guild tabs, no Annuaire.
 cf:selectClub(false)

@@ -166,8 +166,9 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
 (`Media\Portrait.tga`) too. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
 
 **One client**
-- [ ] The **Annuaire** tab shows under Blizzard's guild tabs (and under GuildSpy's, when loaded),
-  only while the guild is selected; it hides on a community.
+- [ ] The **Annuaire** tab shows second, right under the Chat tab (#29): the Roster tab and every
+  tab under it (GuildSpy's too) one slot down, nothing overlapping; only while the guild is
+  selected; on a community it hides and the Roster tab goes back under Chat.
 - [ ] Clicking it shows the directory over the content; Blizzard's tab unchecks. Any Blizzard tab,
   and GuildSpy's tabs, hide it. Closing the window hides it.
 - [ ] With the tab open: sort the roster, edit a note, change a rank (if allowed): nothing blocked,
@@ -226,14 +227,11 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
   online and the footer's line. "Bouton de la minicarte" unticked hides it, kept after
   `/reload`. In the minimap's addon list: the same click and tooltip. In Glass MiniMap Bar, one
   entry, not two.
-- [ ] "Ouvrir la fenêtre de guilde sur l'annuaire" (#24), off by default, then ticked. The owner tested the
-  opening and our tab first in game on 2026-12-02, then asked for it second. Now: the Chat tab
-  first, untouched; ours right under it; the Roster tab and every tab under it (GuildSpy's too)
-  one slot down, nothing overlapping. Close and open the
-  window (the guild key, the micro button): it opens on the directory, our tab checked; the
-  session's first open too (after `/reload`). A Blizzard tab goes back to its view. A community:
-  Blizzard's view, the tabs as Blizzard had them. Unticked: the Roster tab back under Chat, and
-  the window opens on Blizzard's view. With the option on: sort the roster, edit a note, nothing
+- [ ] "Ouvrir la fenêtre de guilde sur l'annuaire" (#24), off by default: the window opens on
+  Blizzard's view (Chat), our tab second all the same. Ticked: close and open the window (the
+  guild key, the micro button): it opens on the directory, our tab checked; the session's first
+  open too (after `/reload`). A Blizzard tab goes back to its view. A community: Blizzard's view.
+  Unticked again: Blizzard's view, the tabs unchanged. Sort the roster, edit a note, nothing
   blocked.
 - [ ] The session's first open, right after logging in (no club loaded yet): the window may show
   Chat for a moment, then the directory once the guild's club arrives. A Blizzard tab clicked

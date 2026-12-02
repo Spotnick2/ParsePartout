@@ -17,8 +17,8 @@ L'annuaire répond vite à trois questions : **qui est le main de ce personnage*
 
 Il ne fonctionne que pour les membres de la guilde **Parse Partout** : ailleurs, pas d'onglet, rien
 n'est lu ni envoyé, et `/pp` le dit. Il s'ouvre à deux endroits :
-- l'onglet **Annuaire** sur le côté de la fenêtre Guilde et communautés, quand la guilde est
-  sélectionnée ;
+- l'onglet **Annuaire** sur le côté de la fenêtre Guilde et communautés, juste sous celui de la
+  discussion, quand la guilde est sélectionnée ;
 - sa propre fenêtre, avec `/pp`.
 
 La liste groupe les joueurs par section : **Direction**, les cinq équipes (**Parse Gris**,
@@ -48,9 +48,9 @@ En bas de la liste, l'annuaire compte la guilde : ses **personnages**, ses **mai
 quand quelqu'un rejoint ou quitte la guilde. Entre parenthèses, les alts que les notes relient à
 leur main.
 
-Pour en faire la vue principale de la guilde, cochez **Ouvrir la fenêtre de guilde sur
-l'annuaire** dans les options : la fenêtre Guilde et communautés s'ouvre alors sur l'annuaire, et
-son onglet vient juste sous celui de la discussion. Les onglets du jeu restent à un clic.
+Pour en faire la vue par défaut de la guilde, cochez **Ouvrir la fenêtre de guilde sur
+l'annuaire** dans les options : la fenêtre Guilde et communautés s'ouvre alors sur l'annuaire. Les
+onglets du jeu restent à un clic.
 
 Le bouton **Équipes** ouvre un tiroir par équipe : son **Encadrement** et ses **Raideurs**.
 
@@ -174,9 +174,9 @@ its **characters**, **mains** and their **alts** (and the alts to link, if any),
 roster was read. The mains are the guild's **accounts**, which only the server knows: the directory
 asks it `/guildinfo`'s question each time it shows, without writing anything in your chat, and
 again when someone joins or leaves the guild. In brackets, the alts the notes link to their main.
-To make it the guild's main view, tick **Open the guild window on the directory**
-in the options: the Guild & Communities window then opens on the directory, and its tab comes
-right under the Chat tab. The game's tabs stay one click away.
+To make it the guild's default view, tick **Open the guild window on the
+directory** in the options: the Guild & Communities window then opens on the directory. The game's
+tabs stay one click away.
 
 **Public notes** are the only source: `Parse Vert` (exactly one team word) sets the team, and
 `Main: First Surname` makes the character an alt. The directory also reads the notes members
