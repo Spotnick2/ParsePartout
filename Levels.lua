@@ -30,7 +30,7 @@ local Levels = {}
 PP.Levels = Levels
 
 local seen   -- [guid] = level, from the last complete read; nil: none yet
-local muted  -- both announcements were off at the last complete read
+local muted  -- both announcements were off since the last complete read
 
 -- GuildSpy's: the game's level-up fanfare, picked by ear in game there.
 -- PlaySound(kit, "SFX") follows the game's sound settings.
@@ -69,8 +69,9 @@ local function onRoster(what)
     if not rows then return end
     local reached
     reached, seen = Levels.Reached(seen, rows, API.LevelCap())
-    -- The first read after both were off only records: a level gained while
-    -- muted, turned back on before any read, isn't news (Codex, #26).
+    -- The first read after both were off (at a read, or turned off since:
+    -- Levels.Muted) only records: a level gained while muted isn't news,
+    -- turned back on before any read too (Codex, #26).
     local wasMuted = muted
     muted = PP.db.capChat == false and PP.db.capSound == false
     if #reached == 0 or wasMuted or API.AddOnLoaded("GuildSpy") then return end
@@ -95,5 +96,8 @@ local function poll()
     C_Timer.After(Levels.POLL, poll)
 end
 C_Timer.After(Levels.POLL, poll)
+
+-- Both announcements just turned off (PP.Settings): the next read only records.
+function Levels.Muted() muted = true end
 
 Levels._test = { reset = function() seen, muted = nil, nil end }

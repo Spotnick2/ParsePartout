@@ -82,6 +82,7 @@ end
 local function setOnByDefault(key, on)
     on = on == true
     if on == DEFAULTS[key] then PP.db[key] = nil else PP.db[key] = on end
+    if PP.db.capChat == false and PP.db.capSound == false then PP.Levels.Muted() end
 end
 function Settings.SetCapChat(on)
     setOnByDefault("capChat", on)

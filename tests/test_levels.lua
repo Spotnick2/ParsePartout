@@ -203,9 +203,10 @@ PP.Settings.SetCapSound(true)
 asked, said = poll()
 eq(#said, 0, "  turned back on: the level gained meanwhile isn't said")
 -- Turned back on before any read (Codex, #26): the first read after only
--- records; the next level-up is said.
+-- records; the next level-up is said. With a read while muted, and with none.
 table.insert(WoW.guild.members, member("Jules Pradel", 59, "MAGE", true))
 table.insert(WoW.guild.members, member("Kim Aubert", 59, "WARRIOR", true))
+table.insert(WoW.guild.members, member("Noa Fabre", 59, "MAGE", true))
 read()
 PP.Settings.SetCapChat(false)
 PP.Settings.SetCapSound(false)
@@ -216,6 +217,12 @@ PP.Settings.SetCapSound(true)
 eq(#read(), 0, "turned back on before any read: the level gained while muted isn't said")
 m("Kim Aubert").level = 60
 eq(#read(), 1, "  the next level-up is")
+PP.Settings.SetCapChat(false)
+PP.Settings.SetCapSound(false)
+m("Noa Fabre").level = 60
+PP.Settings.SetCapChat(true)
+eq(#read(), 0, "  no read at all while muted, the chat line on again: not said either")
+PP.Settings.SetCapSound(true)
 -- One of the two off alone isn't muted: a level gained then is said at the
 -- next read, the other turned back on or not.
 table.insert(WoW.guild.members, member("Lou Garnier", 59, "MAGE", true))
