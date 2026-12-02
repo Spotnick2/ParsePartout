@@ -111,11 +111,11 @@ cf:Hide()
 WoW.addonMeta["X-Dev"] = nil
 
 -- The guild window opening on the directory, its tab first (#24).
-PP.Settings.SetGuildFirst(true)
+PP.Settings.SetOpenOnDirectory(true)
 cf:Hide()
 cf:Show()
 WoW.advance(0)
-PP.Settings.SetGuildFirst(false)
+PP.Settings.SetOpenOnDirectory(false)
 cf:Hide()
 
 -- The minimap button, its setting, the compartment's tooltip.

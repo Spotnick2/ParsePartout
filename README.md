@@ -45,8 +45,8 @@ En bas de la liste, l'annuaire compte la guilde : ses **personnages**, ses **mai
 **alts** (et les alts à relier, s'il y en a), et dit quand la liste a été lue.
 
 L'annuaire est la vue principale de la guilde : la fenêtre Guilde et communautés s'ouvre sur
-lui, et son onglet passe en premier, avant celui de la discussion. Les onglets du jeu restent à
-un clic. Pour garder la vue du jeu, décochez **Ouvrir la fenêtre de guilde sur l'annuaire** dans
+lui, et son onglet vient juste sous celui de la discussion. Les onglets du jeu restent à un
+clic. Pour garder la vue du jeu, décochez **Ouvrir la fenêtre de guilde sur l'annuaire** dans
 les options.
 
 Le bouton **Équipes** ouvre un tiroir par équipe : son **Encadrement** et ses **Raideurs**.
@@ -169,7 +169,7 @@ name...). **Show mains** is on the options page too (Esc > Options > AddOns > Pa
 `/pp` window maximizes with its maximize button. At the bottom, the directory counts the guild:
 its **characters**, **mains** and their **alts** (and the alts to link, if any), and says when the
 roster was read. The directory is the guild's main view: the Guild & Communities window opens on
-it, and its tab comes first, before the Chat tab. The game's tabs stay one click away. To keep the
+it, and its tab comes right under the Chat tab. The game's tabs stay one click away. To keep the
 game's view, untick **Open the guild window on the directory** in the options.
 
 **Public notes** are the only source: `Parse Vert` (exactly one team word) sets the team, and

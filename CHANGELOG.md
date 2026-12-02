@@ -33,8 +33,9 @@ Release notes are in French first, then English.
 - Un bouton sur la minicarte, aussi dans la liste des addons de la minicarte : clic gauche,
   l'annuaire ; clic droit, les options. Son info-bulle compte les joueurs en ligne. Il se cache
   depuis les options.
-- La fenêtre Guilde et communautés s'ouvre sur l'annuaire, et son onglet passe en premier. Pour
-  garder la vue du jeu : **Ouvrir la fenêtre de guilde sur l'annuaire**, dans les options.
+- La fenêtre Guilde et communautés s'ouvre sur l'annuaire, et son onglet vient juste sous celui
+  de la discussion. Pour garder la vue du jeu : **Ouvrir la fenêtre de guilde sur l'annuaire**,
+  dans les options.
 
 ---
 
@@ -63,8 +64,8 @@ Release notes are in French first, then English.
 - At the bottom of the directory: the guild's number of characters, mains and alts.
 - A minimap button, also in the minimap's addon list: left-click the directory, right-click the
   options. Its tooltip counts the players online. Hide it from the options.
-- The Guild & Communities window opens on the directory, and its tab comes first. To keep the
-  game's view: **Open the guild window on the directory**, in the options.
+- The Guild & Communities window opens on the directory, and its tab comes right under the Chat
+  tab. To keep the game's view: **Open the guild window on the directory**, in the options.
 
 ## v0.1.0
 

@@ -10,17 +10,17 @@
 -- Never SetDisplayMode, never open or toggle the window, never write a field
 -- of CommunitiesFrame, never touch the roster's columns or rows.
 --
--- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.guildFirst,
+-- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.openOnDirectory,
 -- #24, on by default): each opening of the window owes the directory, shown
 -- a frame after the guild's tabs are first there (as a click on our tab
 -- does): at once, or when the guild's club arrives later (the session's first
 -- open: no club yet, Blizzard shows Chat, then CLUB_ADDED selects the guild).
 -- A click on any side tab, ours or Blizzard's, settles it; a closed window
--- never opens. And our tab takes Blizzard's first slot: the one place we move
--- a piece of Blizzard's, the Chat tab, one slot down under ours (every other
--- tab, Blizzard's and GuildSpy's, hangs under it). Its anchor is read just
--- before we move it and put back as soon as the option is off or our tab
--- hides.
+-- never opens. And our tab comes second, right under the Chat tab, which
+-- always stays first (the owner, 2026-12-02): the one place we move a piece
+-- of Blizzard's, the Roster tab, one slot down under ours (every other tab,
+-- Blizzard's and GuildSpy's, hangs under it). Its anchor is read just before
+-- we move it and put back as soon as the option is off or our tab hides.
 --
 -- With GuildSpy: ours goes under GuildSpy's tabs, re-placed when GuildSpy
 -- places its own; showing ours hides GuildSpy's panel, and showing GuildSpy's
@@ -43,7 +43,7 @@ GuildTab.STRATA_ABOVE = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", H
 GuildTab.BLIZZARD_TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
 
 local tab, host
-local chatAnchor, chatMoved   -- the Chat tab's anchor before ours moved it; whether it's moved
+local rosterAnchor, rosterMoved   -- the Roster tab's anchor before ours moved it; whether it's moved
 local pendingOpen             -- this opening still owes the directory (when the option is on)
 
 local function guildSpyUI()
@@ -79,32 +79,32 @@ function GuildTab.Show()
     PP.Annuaire.Mount(host, GuildTab.PANEL_LEVEL, "guild", host)
 end
 
-local function guildFirst() return PP.db ~= nil and PP.db.guildFirst == true end
+local function openOnDirectory() return PP.db ~= nil and PP.db.openOnDirectory == true end
 
 -- The opening's directory, once our tab is there (run a frame after Blizzard
 -- has set its own view: its SetDisplayMode would hide ours).
 local function openPending()
     local cf = rawget(_G, "CommunitiesFrame")
-    if pendingOpen and guildFirst() and cf:IsShown() and tab:IsShown() then GuildTab.Show() end
+    if pendingOpen and openOnDirectory() and cf:IsShown() and tab:IsShown() then GuildTab.Show() end
 end
 
 -- Every point of a region, each with its count (a relative frame may be nil).
 local function pack(...) return { n = select("#", ...), ... } end
-local function keepChatAnchor(chat)
-    chatAnchor = {}
-    for i = 1, tonumber(chat:GetNumPoints()) or 1 do
-        local p = pack(chat:GetPoint(i))
-        if p[1] then chatAnchor[#chatAnchor + 1] = p end
+local function keepRosterAnchor(roster)
+    rosterAnchor = {}
+    for i = 1, tonumber(roster:GetNumPoints()) or 1 do
+        local p = pack(roster:GetPoint(i))
+        if p[1] then rosterAnchor[#rosterAnchor + 1] = p end
     end
 end
 local function anchorTo(region, points)
     region:ClearAllPoints()
     for _, p in ipairs(points) do region:SetPoint(unpack(p, 1, p.n)) end
 end
-local function restoreChat(cf)
-    if not chatMoved then return end
-    chatMoved = false
-    anchorTo(cf.ChatTab, chatAnchor)
+local function restoreRoster(cf)
+    if not rosterMoved then return end
+    rosterMoved = false
+    anchorTo(cf.RosterTab, rosterAnchor)
 end
 
 -- The lowest tab shown among Blizzard's last guild tabs and GuildSpy's.
@@ -129,19 +129,19 @@ function GuildTab.Place()
     if not (info and info:IsShown()) or not PP.Roster.Home() then
         tab:Hide()
         GuildTab.Hide()
-        restoreChat(cf)
+        restoreRoster(cf)
         return
     end
-    local chat = cf.ChatTab
+    local roster = cf.RosterTab
     -- Its anchor as it is now (Blizzard's, or a skin's), read before each move.
-    if guildFirst() and chat and not chatMoved then keepChatAnchor(chat) end
-    if guildFirst() and chat and #chatAnchor > 0 then
-        -- First: ours where the Chat tab was, the Chat tab a slot down.
-        anchorTo(tab, chatAnchor)
-        anchorTo(chat, { pack("TOPLEFT", tab, "BOTTOMLEFT", 0, -20) })
-        chatMoved = true
+    if openOnDirectory() and roster and not rosterMoved then keepRosterAnchor(roster) end
+    if openOnDirectory() and roster and #rosterAnchor > 0 then
+        -- Second: ours where the Roster tab was (under Chat), Roster a slot down.
+        anchorTo(tab, rosterAnchor)
+        anchorTo(roster, { pack("TOPLEFT", tab, "BOTTOMLEFT", 0, -20) })
+        rosterMoved = true
     else
-        restoreChat(cf)
+        restoreRoster(cf)
         tab:ClearAllPoints()
         tab:SetPoint("TOPLEFT", lowestTab(cf), "BOTTOMLEFT", 0, -20)
     end
@@ -247,6 +247,6 @@ GuildTab._test = {
     tab = function() return tab end,
     host = function() return host end,
     reset = function()
-        tab, host, hookedGuildSpy, chatAnchor, chatMoved, pendingOpen = nil, nil, false, nil, false, false
+        tab, host, hookedGuildSpy, rosterAnchor, rosterMoved, pendingOpen = nil, nil, false, nil, false, false
     end,
 }
