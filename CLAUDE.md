@@ -10,9 +10,10 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: scaffold** (2026-11-06): the addon loads, `/partout` opens an empty glass window, an
-options page with the language choice, French and English strings. No guild feature yet: they
-come as issues, one at a time.
+**Status: first feature in review** (2026-12-02): the **Annuaire** (#18), the guild directory
+(teams, alts, an officer version check), in Blizzard's guild window and in our own (`/pp`).
+`docs/ANNUAIRE.md` holds its rules and in-game checklist. Guild invite requests (#9) are shelved.
+Other guild features come as issues, one at a time.
 
 The name is a pun on *passe-partout* (a master key): the emblem (`docs/images/logo.png`) is a glass
 sack tied with a gold ring, a gold key hanging from it. The brand colour is the key's gold,
@@ -39,32 +40,52 @@ format specifiers (`test_locale` checks both). Never put a player-facing literal
 
 ## Layout
 
-TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` →
-`Window.lua` → `Options.lua` → `ParsePartout.lua`.
+TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\ChatThrottleLib.lua`
+→ `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
+`Versions.lua` → `Roster.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
+`GuildTab.lua` → `Options.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures), `Fail(key, err)` (the
-  **one** failure recorder, read by `/partout erreurs`), `SafeFrame`, `AddOnVersion`;
-  `MEASURED_ON_BUILD`. A subset of GlassMail's (itself GlassChat's); lift more from there.
+  **one** failure recorder, read by `/pp erreurs`), `SafeFrame`, `AddOnMeta`, `AddOnVersion`,
+  `PlayerFullName`, `LevelCap`, `GuildKey`, `RequestRoster`, `GuildInfoTextFromClick` (only from
+  a click: `HasRestrictions`); `MEASURED_ON_BUILD`. A subset of GlassMail's and GuildSpy's.
 - **`Locale.lua`**: the strings (`STRINGS.fr`, `STRINGS.en`), `Locale.Current()`, `PP.L`.
 - **`Glass.lua`**: `ParsePartout.Glass = LibStub("LibGlass-1.0"):New({ preset = "pearl" })`
-  (LibGlass r11's Pearl, the Glass suite's theme), this addon's instance of the material.
-  Material changes are LibGlass PRs.
-- **`Window.lua`**: the main window (`ParsePartoutWindow`), glass, the emblem and the title, built
-  on first open, movable, closed by Esc (`UISpecialFrames`). Features add their sections here.
+  (LibGlass r11's Pearl). Nothing uses it today: the UI is native; the owner wants a glass skin
+  later. Material changes are LibGlass PRs.
+- The Annuaire (#18), `docs/ANNUAIRE.md`:
+  - pure, loadable alone in tests: **`Wire.lua`** (the `PP1` message format), **`Version.lua`**
+    (versions, the Guild Information marker, statuses), **`Directory.lua`** (ranks, teams, alt
+    links, the model, `Flatten`), **`Versions.lua`** (the version check's protocol core, every
+    client dependency injected);
+  - live: **`Roster.lua`** (the roster read, the complete-roster gate, lookups), **`Comm.lua`**
+    (the `ParsePartout` prefix through ChatThrottleLib, receiving, the live check, saved reports:
+    the transport #3 and #4 will reuse), **`Annuaire.lua`** (the one panel), **`Drawers.lua`**
+    (Équipes, Versions), **`GuildTab.lua`** (the side tab in `CommunitiesFrame`, GuildSpy's
+    pattern: never write a field of Blizzard's frame).
+- **`Window.lua`**: the standalone window (`ParsePartoutWindow`), a native `PortraitFrameTemplate`
+  (a plain fallback when the template is missing), movable, its place saved, closed by Esc
+  (`UISpecialFrames`). It hosts the Annuaire's panel; the guild tab borrows the same panel.
 - **`Options.lua`**: the Esc > Options > AddOns page, built with the porting guide's recipe.
   Choices are radio groups (`radios`), not dropdowns.
 - **`ParsePartout.lua`**: bootstrap, saved settings (only what the player set is saved),
-  `PP.Settings` (every setting goes through it), `/partout` (`/parsepartout`).
-- **`Media\Logo.tga`**: the TOC icon and the window's emblem: 256×256, 32-bit uncompressed TGA,
-  a crop of `docs/images/logo.png` without the lettering
+  `PP.Settings` (every setting goes through it), `PP.IsDev()` (the deployed TOC's `X-Dev: 1`, or
+  `dev`), `/pp` (`/partout`, `/parsepartout`).
+- **`Libs\ChatThrottleLib`**: v32, vendored (public domain) and committed; `.gitignore` ignores
+  only `Libs/LibGlass-1.0/`.
+- **`Media\Logo.tga`**: the TOC icon, the guild tab's icon and the panel's emblem: 256×256, 32-bit
+  uncompressed TGA, a crop of `docs/images/logo.png` without the lettering
   (`magick docs/images/logo.png -crop 900x900+177+40 +repage -resize 256x256 -alpha set -type TrueColorAlpha -compress none Media/Logo.tga`).
-  A new texture needs a full client restart, not a `/reload`.
+- **`Media\Portrait.tga`**: the window's round portrait: 128×128, a tighter crop on the ring and key
+  (`magick docs/images/logo.png -crop 760x760+247+170 +repage -resize 128x128 -alpha set -type TrueColorAlpha -compress none Media/Portrait.tga`).
+- A new texture needs a full client restart, not a `/reload`.
 
 ## Forever basics (shared with the siblings)
 
 - One plain `ParsePartout.toc`, `## Interface: 16001` (**`11601` is a transposed-digit bug**). Never
-  commit a literal version over `@project-version@`; the deploy script writes `dev` into its copy.
+  commit a literal version over `@project-version@`; the deploy script writes `dev` (or its
+  `-Version`) and `## X-Dev: 1` into its copy.
 - One global namespace, `ParsePartout`; files start `ParsePartout = ParsePartout or {}` and alias
   it `local PP = ParsePartout`. A `_test` seam table exposes file-local internals to tests.
 - **Secret values:** test with `issecretvalue(v)` **before** any other use; never save one.
@@ -75,7 +96,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Compat.lua` → `Local
   and **verify persistence only with a full client exit**.
 - **IDs, never names**: never compare against or save an English display string (localized
   clients: this addon's players are French first). Names are "First Surname", no realm (Forever);
-  key characters by **GUID**.
+  key characters by **GUID**. The guild's rank names are the exception: the guild master writes
+  them, so every client reads the same text (`Directory.RANKS`).
 
 ## References: read these before touching an unfamiliar API
 
@@ -109,8 +131,9 @@ addon's own.
 
 ## Guild invite requests (#9)
 
-The first feature, in progress: `docs/PLAN.md` is the approved plan (reviewed by Codex to
-consensus), delivered in four PRs (`Part of #9`). Its transport sits on #3's guild-sync base.
+**Shelved** (2026-12-02, label "on hold" on #9, #15, #16; the hand-off is on #9). `docs/PLAN.md`
+is its approved plan (reviewed by Codex to consensus), to be delivered in four PRs
+(`Part of #9`) when it resumes. Its transport would sit on the Annuaire's (`Comm.lua`).
 Behaviour references: `C:\Projects\WoW\References\Addons\Guild\` (AutoGuildInvite, EasyGuildInvite:
 All Rights Reserved; WOWForeverGuildInviter: no licence): never copy their code.
 
@@ -124,6 +147,7 @@ pwsh tests\run.ps1 -KitDev                                          # the same a
 & 'C:\Program Files (x86)\Lua\5.1\lua.exe' tests\test_boot.lua     # one test, from the repo root (once run.ps1 has fetched the kit)
 pwsh Tools\deploy.ps1                                               # copy the addon (+ LibGlass) into the _forever_ AddOns folder
 pwsh Tools\deploy.ps1 -Probe                                        # ...and PartoutProbe (+ ForeverProbe)
+pwsh Tools\deploy.ps1 -Version 0.2.0                                # a test version instead of dev (the version check)
 ```
 
 - In game: `/console scriptErrors 1` first, then `/reload`.
