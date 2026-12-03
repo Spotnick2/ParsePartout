@@ -30,7 +30,7 @@ function Comm.Register()
     if registered then return true end
     local reg = C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix
     if type(reg) ~= "function" then
-        API.Fail("prefix", { key = "PREFIX_API_MISSING" })
+        API.Fail("prefix", API.Text("PREFIX_API_MISSING"))
         return false
     end
     local ok, res = pcall(reg, Wire.PREFIX)
@@ -39,7 +39,7 @@ function Comm.Register()
         registered = true
         return true
     end
-    API.Fail("prefix", tostring(res))
+    API.Fail("prefix", res)  -- a result code or an error: Fail makes it text (Codex, #41)
     return false
 end
 

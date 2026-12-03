@@ -64,8 +64,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures), `Fail(key, err)` (the
-  **one** failure recorder, read by `/pp erreurs`; a reason the addon writes is `{ key = <Locale
-  key> }`, translated when shown by `Reason`), `SafeFrame`, `AddOnMeta`, `AddOnVersion`,
+  **one** failure recorder, read by `/pp erreurs`; a reason the addon writes is `Text(<Locale
+  key>)`, translated when shown by `Reason`; any other error is kept as text when recorded), `SafeFrame`, `AddOnMeta`, `AddOnVersion`,
   `PlayerFullName`, `LevelCap`, `GuildKey`, `RequestRoster`, `GuildInfoTextFromClick` (only from
   a click: `HasRestrictions`). A subset of GlassMail's and GuildSpy's.
 - **`Locale.lua`**: the strings (`STRINGS.fr`, `STRINGS.en`), `Locale.Current()`, `PP.L`.

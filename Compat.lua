@@ -31,19 +31,33 @@ end
 -- handler is the bug this exists to prevent.
 PP.eventFailures = {}
 
--- A failure's reason is the client's own text (an error), or { key = <a
--- Locale key> } for one the addon writes, translated each time it is shown:
--- failures are mostly recorded while the addon loads, before the saved
--- language is read, so /pp erreurs reads them in the player's language then
--- (Codex, #41). Before Locale.lua loads, the text is French: everything has
--- its French (#40).
+-- A failure's reason (Codex, #41):
+--   - API.Text(key): one the addon writes, a Locale key translated each time
+--     it is shown. Failures are mostly recorded while the addon loads, before
+--     the saved language is read, so /pp erreurs reads them in the player's
+--     language then. Its marker is private, and read raw: no error object
+--     carries it, and an error's __index never answers for it (Codex, #41).
+--   - anything else: an error, kept as text when recorded (errorText: its
+--     tostring, a table raised with error({...}) included).
+-- API.Reason gives the text of either and never raises. Before Locale.lua
+-- loads, the text is French: everything has its French (#40).
 local FALLBACK = { COULD_NOT_REGISTER = "impossible d'enregistrer", REGISTER_REFUSED = "refusé" }
 local function text(key)
     return PP.L and PP.L(key) or FALLBACK[key] or key
 end
+local TEXT = {}
+function API.Text(key) return { [TEXT] = key } end
+local function isText(v) return type(v) == "table" and rawget(v, TEXT) ~= nil end
+-- An error as a string, always: Lua 5.1's tostring passes a __tostring's
+-- result through, whatever it is, and lets it raise (Codex, #41).
+local function errorText(v)
+    local ok, s = pcall(tostring, v)
+    if ok and type(s) == "string" then return s end
+    return "(" .. type(v) .. ")"
+end
 function API.Reason(why)
-    if type(why) == "table" then return text(why.key) end
-    return why
+    if isText(why) then return text(rawget(why, TEXT)) end
+    return errorText(why)
 end
 
 local function report(name, why)
@@ -54,16 +68,16 @@ end
 function API.RegisterEvents(frame, events)
     for _, name in ipairs(events) do
         local ok, registered = pcall(frame.RegisterEvent, frame, name)
-        if not ok then report(name, tostring(registered))
-        elseif registered == false then report(name, { key = "REGISTER_REFUSED" }) end
+        if not ok then report(name, errorText(registered))
+        elseif registered == false then report(name, API.Text("REGISTER_REFUSED")) end
     end
 end
 
 -- The one place failures are recorded (first error per key), read by
--- /partout failures and the tests. `err`: an error, or { key = ... } (above).
+-- /partout failures and the tests. `err`: an error, or API.Text(key) (above).
 PP.failures = PP.failures or {}
 function API.Fail(key, err)
-    if PP.failures[key] == nil then PP.failures[key] = type(err) == "table" and err or tostring(err) end
+    if PP.failures[key] == nil then PP.failures[key] = isText(err) and err or errorText(err) end
 end
 
 -- A frame from a template, and whether the template really applied: a missing
