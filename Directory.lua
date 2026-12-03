@@ -164,7 +164,9 @@ local GLUE = { of = true, de = true, d = true, du = true }
 --                             name ("Karuzo", "Zorbak - alch"): maybe,
 --                             the direction decided by rank
 -- `words` are the note's words after the keyword, without the SKIP words;
--- the name is the first of them, maybe with the next (a surname).
+-- the name is the first of them, maybe with the next (a surname). `full`,
+-- when the note has a team word, keeps it: a surname can be one ("Main:
+-- Mila Orange"), so a whole name is tried on it first (Codex, #38).
 function Directory.LinkOf(note)
     if type(note) ~= "string" then return nil end
     local words = Directory.Words(note)
@@ -175,12 +177,14 @@ function Directory.LinkOf(note)
     elseif Directory.TeamOf(note) then return nil
     elseif ALT_WORD[words[1]] then how, from = "loose", 2
     else how, from = "loose", 1 end
-    local rest = {}
+    local rest, full = {}, {}
     for i = from, #words do
-        if not SKIP[words[i]] then rest[#rest + 1] = words[i] end
+        local w = words[i]
+        if not SKIP[w] then rest[#rest + 1] = w end
+        if not SKIP[w] or TEAM_WORD[w] then full[#full + 1] = w end
     end
     if how == "loose" and #rest == 0 then return nil end
-    return { how = how, words = rest }
+    return { how = how, words = rest, full = #full > #rest and full or nil }
 end
 
 -- The character a link's words name, or nil and why ("missing", "ambiguous",
@@ -196,6 +200,23 @@ end
 --      ("Heal") never matches a name's start ("Healix").
 -- The holder never names itself. Two or more found: ambiguous. `exact` when
 -- the words are a whole name and nothing else.
+
+-- Step 0 alone: the first two words as a whole name. Nothing when no one
+-- has that name.
+local function wholeName(words, holder, index)
+    local w1, w2 = words[1], words[2]
+    if not (w1 and w2) then return nil end
+    local whole, self = {}, false
+    for _, c in ipairs(index.first[w1] or {}) do
+        if c.sur == w2 then
+            if c == holder then self = true else whole[#whole + 1] = c end
+        end
+    end
+    if self then return nil, "self" end
+    if #whole == 1 then return whole[1], nil, #words == 2 end
+    if #whole > 1 then return nil, "ambiguous" end
+end
+
 local function matchName(words, holder, index, prefixOk)
     local w1, w2 = words[1], words[2]
     if not w1 then return nil, "missing" end
@@ -210,15 +231,8 @@ local function matchName(words, holder, index, prefixOk)
     end
     local hits = {}
     if w2 then
-        local whole, self = {}, false
-        for _, c in ipairs(index.first[w1] or {}) do
-            if c.sur == w2 then
-                if c == holder then self = true else whole[#whole + 1] = c end
-            end
-        end
-        if self then return nil, "self" end
-        if #whole == 1 then return whole[1], nil, #words == 2 end
-        if #whole > 1 then return nil, "ambiguous" end
+        local m, why, exact = wholeName(words, holder, index)
+        if m or why then return m, why, exact end
         for _, c in ipairs(index.first[w1] or {}) do
             if c.sur:sub(1, #w2) == w2 then hits[c] = true end
         end
@@ -333,7 +347,13 @@ function Directory.Build(rows)
     for _, c in ipairs(chars) do
         local link = Directory.LinkOf(c.note)
         if link then
-            local m, reason, exact = matchName(link.words, c, index, link.how ~= "loose")
+            -- A whole name with its team word first ("Main: Mila Orange"),
+            -- then the words without the team words ("Alt de Rex Parse Vert").
+            local m, reason, exact
+            if link.full then m, reason, exact = wholeName(link.full, c, index) end
+            if not (m or reason) then
+                m, reason, exact = matchName(link.words, c, index, link.how ~= "loose")
+            end
             if link.how ~= "loose" then
                 if m then mainOf[c], guess[c] = m, not exact else why[c] = reason end
             elseif m then

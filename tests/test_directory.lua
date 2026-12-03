@@ -228,6 +228,23 @@ local nox = named.personOf[named.sections.orange[1].main.guid]
 eq(nox.main.name .. ">" .. (nox.alts[1] and nox.alts[1].name or ""), "Mila Sauge>Nox Exact",
     "'Main: Mila Sauge' by another, beside Mila Saugeline: Mila Sauge, not ambiguous")
 check(not nox.alts[1].linkGuess, "  a whole name: no guess")
+-- A surname that is a team word (Codex, #38): "Main: Mila Orange" names Mila
+-- Orange by her whole name, not every Mila; a trailing team label is still
+-- dropped ("Alt de Rex Parse Vert" names Rex).
+local teamSur = D.Build({ row("Mila Orange", 5), row("Mila Sauge", 5), row("Alt Orange", 5, "Main: Mila Orange"),
+                          row("Rex Tilleul", 5), row("Alt Rex", 5, "Alt de Rex Parse Vert") })
+local function mainOf(model, name)
+    for _, list in pairs(model.sections) do
+        for _, p in ipairs(list) do
+            for _, a in ipairs(p.alts or {}) do if a.name == name then return p.main.name end end
+            if p.main.name == name then return p.unlinked and ("unlinked: " .. p.unlinked) or "a main" end
+        end
+    end
+end
+eq(mainOf(teamSur, "Alt Orange"), "Mila Orange", "'Main: Mila Orange': her whole name, beside Mila Sauge")
+eq(mainOf(teamSur, "Alt Rex"), "Rex Tilleul", "  a trailing team label still dropped")
+local selfSur = D.Build({ row("Mila Orange", 5, "Main: Mila Orange"), row("Mila Sauge", 5) })
+eq(mainOf(selfSur, "Mila Orange"), "unlinked: self", "  written by Mila Orange herself: a self-link, not Mila Sauge")
 
 --------------------------------------------------------------------------------
 -- The list
