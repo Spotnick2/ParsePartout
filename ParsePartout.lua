@@ -16,6 +16,7 @@ local DEFAULTS = {
     capSound = true,     -- ...and the fanfare, its own setting
     showMains = true,    -- the Annuaire groups alts under their main ("Afficher les mains")
     openOnDirectory = false,  -- the guild window opens on the Annuaire, its tab second (GuildTab.lua)
+    updateNotice = true, -- a line when a guildmate runs a newer release (Hello.lua)
     whatsNew = true,     -- the What's new window after an update (WhatsNew.lua)
 }
 PP.DEFAULTS = DEFAULTS
@@ -88,6 +89,14 @@ function Settings.SetWhatsNew(on)
     on = on == true
     if on == DEFAULTS.whatsNew then PP.db.whatsNew = nil else PP.db.whatsNew = on end
     PP.WhatsNew.SettingChanged()
+    PP.Options.Refresh()
+end
+
+-- "Prévenir quand une version plus récente est sortie" (Hello.lua): read
+-- when the line would print.
+function Settings.SetUpdateNotice(on)
+    on = on == true
+    if on == DEFAULTS.updateNotice then PP.db.updateNotice = nil else PP.db.updateNotice = on end
     PP.Options.Refresh()
 end
 

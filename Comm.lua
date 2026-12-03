@@ -128,6 +128,18 @@ end
 local listeners = {}
 function Comm.OnVersionsChanged(fn) listeners[#listeners + 1] = fn end
 
+-- The list's listeners rebuild the open drawer: never in combat, where a
+-- hello can arrive any time; once when it ends instead (Codex, #3).
+local dirty = false
+local function versionsChanged()
+    if InCombatLockdown() then dirty = true; return end
+    dirty = false
+    for _, fn in ipairs(listeners) do
+        local ok, err = pcall(fn)
+        if not ok then API.Fail("versions listener", err) end
+    end
+end
+
 local check
 function Comm.Check()
     if check then return check end
@@ -146,12 +158,7 @@ function Comm.Check()
         version = function() return PP.WireVersion() end,
         mayAsk = function() return PP.MayCheckVersions() end,
         store = store,
-        changed = function()
-            for _, fn in ipairs(listeners) do
-                local ok, err = pcall(fn)
-                if not ok then API.Fail("versions listener", err) end
-            end
-        end,
+        changed = versionsChanged,
     })
     -- The saved reports of the guild known now: the roster may have announced
     -- it at login before this check existed (Codex, #21).
@@ -162,6 +169,45 @@ end
 
 Comm.On({ "VQ", "VR" }, function(kind, fields, channel, sender)
     Comm.Check().OnMessage(kind, fields, channel, sender)
+end)
+
+--------------------------------------------------------------------------------
+-- The hello and the out-of-date notice (Hello.lua's core on the real client)
+--------------------------------------------------------------------------------
+
+local hello
+function Comm.Hello()
+    if hello then return hello end
+    local Roster = PP.Roster
+    hello = PP.Hello.NewCore({
+        send = Comm.Send,
+        now = GetTime,
+        after = C_Timer.After,
+        random = function(lo, hi) return lo + math.random() * (hi - lo) end,
+        home = function()
+            local g = API.GuildKey()
+            return g ~= nil and g == PP.Directory.GUILD_NAME and g == Roster.Guild()
+        end,
+        lookup = Roster.Lookup,
+        version = function() return PP.WireVersion() end,
+        dev = function() return PP.IsDev() end,
+        busy = function() return InCombatLockdown() or API.ChatLockdown() end,
+        record = function(row, v) Comm.Check().Record(row, v) end,
+        notify = function(heard, mine)
+            if not PP.db or PP.db.updateNotice == false then return false end
+            API.Print(PP.LComm("NOTICE_UPDATE", heard, mine))
+            return true
+        end,
+    })
+    return hello
+end
+
+Comm.On({ "HI" }, function(kind, fields, channel, sender)
+    Comm.Hello().OnMessage(kind, fields, channel, sender)
+end)
+
+PP.Roster.OnChange(function(what)
+    if what == "guild" then Comm.Hello().GuildChanged() end
 end)
 
 PP.Roster.OnChange(function(what)
@@ -182,11 +228,20 @@ frame:SetScript("OnEvent", function(_, event, ...)
         Comm.OnAddonMessage(...)
     elseif event == "PLAYER_LOGIN" then
         Comm.Check()
+        Comm.Hello()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        Comm.Hello().Entered()
+    elseif event == "PLAYER_LEAVING_WORLD" then
+        Comm.Hello().Left()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if dirty then versionsChanged() end
+        Comm.Hello().Wake()
     end
 end)
-API.RegisterEvents(frame, { "CHAT_MSG_ADDON", "PLAYER_LOGIN" })
+API.RegisterEvents(frame, { "CHAT_MSG_ADDON", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD",
+                            "PLAYER_REGEN_ENABLED" })
 
 Comm._test = {
-    reset = function() registered, check = false, nil end,
+    reset = function() registered, check, hello = false, nil, nil end,
     store = store,
 }

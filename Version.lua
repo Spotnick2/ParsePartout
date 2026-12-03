@@ -77,7 +77,8 @@ Version.ORDER = { outdated = 1, noanswer = 2, pending = 3, reported = 4, current
 
 -- One row per character worth showing, sorted.
 --   a.target  = { v = "0.2.0", verified = true } or nil
---   a.check   = { snapshot = {[guid] = true}, replies = {[guid] = version}, over = bool } or nil
+--   a.check   = { snapshot = {[guid] = true}, replies = {[guid] = version},
+--                 replyAt = {[guid] = epoch}, over = bool } or nil
 --   a.reports = { [guid] = { n = name, v = version, t = epoch } }
 --   a.online  = { [guid] = true }   (now)
 --   a.names   = { [guid] = name }   (the current roster)
@@ -100,7 +101,8 @@ function Version.Rows(a)
         local row = { guid = guid, name = name, online = online[guid] == true, at = rep and rep.t }
         local answered = check and check.replies[guid]
         if answered then
-            row.version = answered
+            -- The check's answer with its own time: a later hello updates the cache, not this row.
+            row.version, row.at = answered, (check.replyAt and check.replyAt[guid]) or row.at
             local cmp
             if a.target and a.target.verified then cmp = Version.Compare(answered, a.target.v) end
             if cmp == nil then row.status = "reported"
