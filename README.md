@@ -138,7 +138,7 @@ La page d'options : Échap > Options > AddOns > Parse Partout, ou `/pp options`.
 | `/pp` (ou `/partout`) | ouvrir ou fermer l'annuaire |
 | `/pp langue auto/fr/en` | la langue de l'addon (`auto` : celle du jeu) |
 | `/pp options` | ouvrir la page d'options |
-| `/pp version` | la version du jeu, et celle sur laquelle l'addon a été vérifié |
+| `/pp version` | la version de l'addon et celle du jeu |
 | `/pp erreurs` | ce qui n'a pas pu se construire ou s'enregistrer (utile dans un rapport de bogue) |
 | `/pp aide` | toutes les commandes |
 
@@ -321,7 +321,7 @@ The options page: Esc > Options > AddOns > Parse Partout, or `/pp options`.
 | `/pp` (or `/partout`) | open or close the directory |
 | `/pp language auto/fr/en` | the addon's language (`auto`: the game's) |
 | `/pp options` | open the options page |
-| `/pp version` | the game's build, and the one the addon was checked on |
+| `/pp version` | the addon's version and the game's build |
 | `/pp failures` | what failed to build or register (useful in a bug report) |
 | `/pp help` | every command |
 

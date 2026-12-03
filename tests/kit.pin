@@ -1,5 +1,6 @@
 # WowTestKit for these tests: the commit, and the client build to test against.
-# build: Compat.lua's MEASURED_ON_BUILD.
-sha=d5efa17d5e5df28324ba50e9d1008cbfc179b73f
+# build: the client build whose API data the tests check against. It moves at an
+# Interface bump, or when a name a new build's diff changed needs its data.
+sha=3feed44db3befa87aae80613bf3f36d215d1d9a9
 build=70790
-api=1
+api=2

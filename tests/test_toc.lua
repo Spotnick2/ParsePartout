@@ -47,9 +47,7 @@ for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.l
     check(at[pair[1]] and at[pair[2]] and at[pair[1]] < at[pair[2]], pair[1] .. " loads before " .. pair[2])
 end
 
--- Two places that must agree, never derived from each other (porting guide section 0).
 loadAddon()
-eq(ParsePartout.MEASURED_ON_BUILD, "1.60.1.70790", "MEASURED_ON_BUILD")
 
 -- Every texture the material names ships with the library.
 local root = libGlassRoot()

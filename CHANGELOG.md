@@ -3,6 +3,16 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.0.2
+
+- `/pp version` donne la version de l'addon et celle du jeu, sans plus nommer le client sur
+  lequel l'addon a été vérifié.
+
+---
+
+- `/pp version` gives the addon's version and the game's build, no longer the build the addon
+  was checked on.
+
 ## v1.0.1
 
 - L'équipe Parse Vert devient **Parse Orange**, avec sa couleur. Une note qui dit encore

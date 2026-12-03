@@ -72,8 +72,9 @@ lines = newChat()
 check(lines[1] and lines[1]:find("aucune erreur", 1, true), "  and so does /partout failures")
 SlashCmdList.PARSEPARTOUT("version")
 lines = newChat()
-check(lines[1] and lines[1]:find("1.60.1.70790", 1, true), "/partout version names the checked build")
-check(lines[1] and lines[1]:find("version dev,", 1, true), "a deployed copy reports dev")
+local versionLine = "version dev, client 1.60.1.70790"
+eq(lines[1] and lines[1]:sub(-#versionLine), versionLine,
+   "/partout version: a deployed copy's dev and the client's build, nothing more (#20)")
 SlashCmdList.PARSEPARTOUT("options")
 eq(WoW.openedCategory, WoW.categories[1]:GetID(), "/partout options opens the page")
 
@@ -85,22 +86,14 @@ lines = newChat()
 check(lines[1] and lines[1]:find("demo: boom", 1, true), "/partout erreurs lists recorded failures")
 PP.failures.demo = nil
 
--- The build warning: at a real login on another build, in a dev build only.
--- Never on /reload.
+-- No build line at login, whatever the build: a new build is a diff, checked
+-- centrally, and the addon never announces the build it was checked on (#20).
 local realBuild = GetBuildInfo
 GetBuildInfo = function() return "1.60.1", "99999", "Nov 9 2026", 16001 end
-local function warned()
-    for _, l in ipairs(newChat()) do if l:find("n'est pas celui", 1, true) then return true end end
-    return false
-end
 newChat()
 WoW.fire("PLAYER_ENTERING_WORLD", true, false)
-check(warned(), "a dev build warns at login on another build")
-WoW.fire("PLAYER_ENTERING_WORLD", false, true)
-check(not warned(), "never on /reload")
+eq(#newChat(), 0, "a dev build says nothing at login on another build")
 WoW.addonVersion = "1.2.0"
-WoW.fire("PLAYER_ENTERING_WORLD", true, false)
-check(not warned(), "a release never warns")
 eq(PP.VersionText(), "1.2.0", "a release shows its version")
 check(not PP.IsDev(), "  and isn't a dev build")
 -- The deploy script's flag: a test version that keeps the dev tools.
