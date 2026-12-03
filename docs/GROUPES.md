@@ -238,7 +238,8 @@ leader reads the group live: a GUID already in it goes through rule 8, and the a
    role, the level, not full, fewer than 30 waiting rows) → `refused`, `GR f`; else `pending`. A
    new row alerts only a GUID not in `alerted`.
 6. **Inviter** acts on a `pending` row only (`core.Invite` refuses any other). In the group now →
-   rule 8. Not the leader of the group → refused. Else `C_PartyInfo.InviteUnit` in a `pcall`
+   rule 8. In a group and not its leader → refused; solo, the invite makes the group (no
+   assistants). Else `C_PartyInfo.InviteUnit` in a `pcall`
    with the roster's spelling, then `invited` and `GR i` (an invite attempted, not a success).
    `invitedRole` takes the row's role, or becomes `ambiguous` after two different roles. After
    120 s the row is `pending` again ("Réinviter").
@@ -418,7 +419,8 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
   two leaders, a removal before its announcement, a repost after a `/reload`); the queue's
   `still()`; the application contract (every delivery order of two applications and two
   withdrawals, the invite and join traces, the stale click, roles credited only for a board
-  invite); lifecycle, logoff hiding, capacity, filling, lost lead; the query; the invite count
+  invite; a solo owner inviting the first applicant, a grouped owner who lost the lead before the
+  click refused, `d.invite` not called); lifecycle, logoff hiding, capacity, filling, lost lead; the query; the invite count
   and Republier; the kill switch (off sends and answers nothing; off with live state sends exactly
   its removals, then nothing; a quick off-on sends one `GQ`); matching notifications on a fake clock.
 - `test_comm.lua`, `test_ctl.lua`: `Comm.Send`'s `still()`, immediate and queued, on the vendored

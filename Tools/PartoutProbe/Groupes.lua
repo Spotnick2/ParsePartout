@@ -144,6 +144,7 @@ local G = {
     advert = nil,        -- P8: { at, guid, reads, offlineAt, ppOfflineAt }
     pings = 0,           -- PINGs heard on the test prefix (P6)
     secretAddon = 0,     -- addon messages with a secret value (P6)
+    heard = nil,         -- P6, B's pings since the step began: { GUILD, WHISPER, secret }
     pew = nil,           -- the last PLAYER_ENTERING_WORLD (GetTime)
     lockEnded = nil,     -- seconds after it that the chat lockdown ended
 }
@@ -990,11 +991,16 @@ local function pongOn(channel)
 end
 
 -- B's two pings, counted from the step's start (its `when` takes the baseline).
-local function heardBase() G.heardBase = G.pings + G.secretAddon; return true end
+-- B's pings since the step began (its `when` starts the record): a readable
+-- probe PING from the peer on each channel. Traffic that can't be told apart
+-- (a secret value) is counted on its own, as inconclusive, never as B's.
+local function heardBase() G.heard = { GUILD = false, WHISPER = false, secret = 0 }; return true end
 local function heard()
-    local got = G.pings + G.secretAddon - (G.heardBase or 0)
-    if got >= 2 then return true, G.pings .. " pings heard, " .. G.secretAddon .. " secret" end
-    return false, got .. " of B's two pings so far"
+    local h = G.heard
+    if not h then return false, "not started" end
+    local detail = "from B: GUILD " .. (h.GUILD and "yes" or "no") .. ", WHISPER " .. (h.WHISPER and "yes" or "no")
+        .. "; unidentifiable (secret) " .. h.secret
+    return h.GUILD and h.WHISPER, detail
 end
 
 local function lockEnd()
@@ -1038,6 +1044,7 @@ end
 local function onAddonMessage(prefix, text, channel, sender)
     if secret(prefix) or secret(text) or secret(channel) or secret(sender) then
         G.secretAddon = G.secretAddon + 1
+        if G.heard then G.heard.secret = G.heard.secret + 1 end
         if G.secretAddon <= LOG_SECRET then
             say("ADDON with a secret value: prefix " .. Probe.Shape(prefix) .. ", text " .. Probe.Shape(text)
                 .. ", channel " .. Probe.Shape(channel) .. ", sender " .. Probe.Shape(sender))
@@ -1045,7 +1052,11 @@ local function onAddonMessage(prefix, text, channel, sender)
         return
     end
     if prefix ~= L.PREFIX or not plainString(text) then return end
-    if text:match("^PING %d+$") then G.pings = G.pings + 1 end
+    if text:match("^PING %d+$") then
+        G.pings = G.pings + 1
+        local fromPeer = G.peer ~= nil and plainString(sender) and baseName(sender) == baseName(G.peer)
+        if G.heard and fromPeer and (channel == "GUILD" or channel == "WHISPER") then G.heard[channel] = true end
+    end
     if text:match("^AD %d+$") and plainString(sender) and baseName(sender) ~= baseName(L.playerName()) then
         advertHeard(sender)
     end
@@ -1292,7 +1303,7 @@ Probe:Steps("groupes", {
 
 Probe:Steps("instance", {
     title = "Group board (#6): addon messages inside a dungeon",
-    rev = 1,
+    rev = 2,
     { text = "Both accounts with the probe, outside. Press Ping: client B is found by its pong.", button = "Ping",
       run = function() return L.ping(nil) end },
     { text = "Waiting for client B's pong.", wait = peerFromPong, timeout = 60 },
@@ -1314,4 +1325,4 @@ NS._test.groupes = { G = G, ART = ART, ACTIVITY_IDS = ACTIVITY_IDS, CROPS = CROP
     readRoles = readRoles, readActivities = readActivities, attach = attach, buildUI = buildUI,
     showPage = showPage, openFinder = openFinder, pendingOpen = pendingOpen, peerFromPong = peerFromPong,
     unitCheck = unitCheck, onAddonMessage = onAddonMessage, onRosterRead = onRosterRead,
-    setTaintLog = setTaintLog, lockEnd = lockEnd, artAt = artAt }
+    setTaintLog = setTaintLog, lockEnd = lockEnd, artAt = artAt, heardBase = heardBase, heard = heard }

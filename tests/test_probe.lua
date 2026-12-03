@@ -423,6 +423,22 @@ eq(Gp.G.secretAddon, 1, "a secret addon message is counted")
 log = newLog()
 check(log:find("text <secret>", 1, true), "  and logged by shape")
 
+-- P6: B's pings, by channel and only from B; what can't be told apart counted on its own.
+Gp.heardBase()
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", WoW.Secret("PING 4"), "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", WoW.Secret("PING 5"), "WHISPER", "Carl Martin", "Aline Dubois", 0, 0, "", 0)
+check(not Gp.heard(), "P6: two secret messages aren't B's pings")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "PING 6", "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "PING 7", "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+check(not Gp.heard(), "  nor two GUILD pings")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "PING 8", "WHISPER", "Zed Outsider", "Aline Dubois", 0, 0, "", 0)
+check(not Gp.heard(), "  nor a whisper from someone else")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "PING 9", "WHISPER", "Carl Martin", "Aline Dubois", 0, 0, "", 0)
+local ok6, detail6 = Gp.heard()
+check(ok6, "  B's ping on each channel is")
+eq(detail6, "from B: GUILD yes, WHISPER yes; unidentifiable (secret) 2", "  the secret ones counted apart")
+newLog()
+
 -- The procedures are defined.
 SlashCmdList.FOREVERPROBE("steps")
 local listed = { owner = false, officer = false, annuaire = false, finder = false, onglet = false, groupes = false,
