@@ -48,8 +48,9 @@ zones, de rangs et de métiers restent ceux du jeu, dans sa langue.
 trier chaque section par cette colonne : le niveau et le rang du plus haut au plus bas, le nom et
 la zone de A à Z. Un second clic inverse l'ordre ; une flèche le montre. Un joueur se classe par
 son main (par sa zone, l'alt qu'il joue en ce moment), et ses alts restent dessous, triés eux
-aussi. La Direction reste dans l'ordre des rangs. Par défaut, la liste est par nom ; votre choix
-est gardé d'une session à l'autre.
+aussi. Le tri ne touche pas la Direction : elle reste dans l'ordre des rangs, ou des noms quand
+**Afficher les mains** est décoché. Par défaut, la liste est par nom ; votre choix est gardé d'une
+session à l'autre.
 
 **Les mains et leurs alts.** Avec **Afficher les mains** (coché par défaut), chaque joueur montre
 son main. L'alt qu'il joue en ce moment est juste dessous, avec sa zone, et la flèche déplie les
@@ -242,8 +243,9 @@ profession names stay the game's, in its language.
 **Sorting.** Click the **Lvl**, **Character**, **Rank · Team** or **Zone** header to sort each
 section by that column: level and rank highest first, name and zone A to Z. A second click
 reverses the order; an arrow shows it. A player sorts by their main (for the zone, by the alt they
-play now), and their alts stay under them, sorted too. Leadership stays in rank order. By default
-the list is by name; your choice is kept from one session to the next.
+play now), and their alts stay under them, sorted too. Sorting leaves Leadership alone: it stays
+in rank order, or in name order with **Show mains** unticked. By default the list is by name; your
+choice is kept from one session to the next.
 
 **Mains and their alts.** With **Show mains** (ticked by default), each player shows their main.
 The alt they play right now sits just under it, with its zone, and the arrow unfolds the others.
