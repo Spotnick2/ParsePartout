@@ -79,4 +79,133 @@ end
 eq(PP.Options._test.open:GetText(), "Open the directory", "the page turned English")
 eq(w._title, "Guild directory", "  and so did the window")
 
+-- Everything has its French (#40), diagnostics included: a refused event,
+-- the fallback before Locale.lua is there, the missing prefix API.
+PP.Settings.SetLanguage("fr")
+local refusing = { RegisterEvent = function() return false end }
+local throwing = { RegisterEvent = function() error("unknown event", 0) end }
+newChat()
+PP.API.RegisterEvents(refusing, { "SOME_EVENT" })
+lines = newChat()
+check(lines[1] and lines[1]:find("impossible d'enregistrer|r SOME_EVENT (refusé)", 1, true),
+      "a refused event is reported in French")
+PP.Settings.SetLanguage("en")
+PP.API.RegisterEvents(refusing, { "SOME_EVENT" })
+lines = newChat()
+check(lines[1] and lines[1]:find("could not register|r SOME_EVENT (refused)", 1, true), "  in English when chosen")
+local realL = PP.L
+PP.L = nil
+PP.API.RegisterEvents(throwing, { "EARLY_EVENT" })
+PP.API.RegisterEvents(refusing, { "EARLY_EVENT" })
+PP.L = realL
+lines = newChat()
+check(lines[1] and lines[1]:find("impossible d'enregistrer|r EARLY_EVENT (unknown event)", 1, true),
+      "before Locale.lua, the fallback is French")
+check(lines[2] and lines[2]:find("(refusé)", 1, true), "  and so is a refusal's")
+
+-- Failures recorded while the addon loads, before its saved language is read
+-- (Codex, #41): an English client, French chosen, CHAT_MSG_ADDON refused and
+-- no prefix API. /pp erreurs reads them in the language chosen when it runs.
+local realInfo = C_ChatInfo
+WoW.locale = "enUS"
+WoW.REFUSED_EVENTS.CHAT_MSG_ADDON = true
+C_ChatInfo = {}
+PP.Window.Hide()
+ParsePartout = nil
+PP = loadAddon({ db = { language = "fr" } })
+WoW.REFUSED_EVENTS.CHAT_MSG_ADDON = nil
+C_ChatInfo = realInfo
+local function listed(cmd)
+    newChat()
+    SlashCmdList.PARSEPARTOUT(cmd)
+    return table.concat(newChat(), "\n")
+end
+-- Errors are kept as tostring(err), whatever they are (Codex, #41): only
+-- API.Text is translated. A table raised with error({...}), one that looks
+-- like a key, one with its own __tostring, nil, a number.
+local raised = { message = "roster failed" }
+local keyLike = { key = "REGISTER_REFUSED" }
+local named = setmetatable({}, { __tostring = function() return "named error" end })
+PP.API.Fail("raised", raised)
+PP.API.Fail("keylike", keyLike)
+PP.API.Fail("named", named)
+PP.API.Fail("nothing", nil)
+PP.API.Fail("code", 3)
+-- Tables with __index: one answering every key with a table, one with the
+-- Locale key and its own text, one refusing any key that isn't a string.
+local anyKey = setmetatable({}, { __index = function() return {} end })
+local fakeKey = setmetatable({}, { __index = function() return "REGISTER_REFUSED" end,
+                                   __tostring = function() return "original error" end })
+local strict = setmetatable({}, { __index = function(_, k)
+    if type(k) ~= "string" then error("bad key", 2) end
+end })
+-- And a __tostring that changes: the text is the one at record time.
+local calls = 0
+local counting = setmetatable({}, { __tostring = function() calls = calls + 1; return "error #" .. calls end })
+check(pcall(PP.API.Fail, "anykey", anyKey), "Fail takes a table with __index")
+PP.API.Fail("fakekey", fakeKey)
+check(pcall(PP.API.Fail, "strict", strict), "  and one whose __index refuses a table key")
+PP.API.Fail("counting", counting)
+eq(calls, 1, "  its text taken once, when recorded")
+-- A __tostring that gives no string, or raises: Lua 5.1 passes either
+-- through. One gives itself, one an API.Text record, one raises.
+local selfish = setmetatable({}, {})
+getmetatable(selfish).__tostring = function() return selfish end
+local posing = setmetatable({}, { __tostring = function() return PP.API.Text("REGISTER_REFUSED") end })
+local broken = setmetatable({}, { __tostring = function() error("no text", 0) end })
+check(pcall(PP.API.Fail, "selfish", selfish), "Fail takes a table whose __tostring gives itself")
+PP.API.Fail("posing", posing)
+check(pcall(PP.API.Fail, "broken", broken), "  and one whose __tostring raises")
+check(pcall(PP.API.RegisterEvents, { RegisterEvent = function() error(selfish, 0) end }, { "SELFISH_EVENT" }),
+      "a registration throwing such a table doesn't raise")
+eq(type(PP.eventFailures[#PP.eventFailures].why), "string", "  its error kept as text when recorded")
+-- A registration that throws, listed after the reload too.
+PP.API.RegisterEvents({ RegisterEvent = function() error("unknown event", 0) end }, { "THROWN_EVENT" })
+local okList, fr = pcall(listed, "erreurs")
+check(okList, "/pp erreurs never raises, whatever was recorded")
+fr = okList and fr or ""
+check(fr:find("événement CHAT_MSG_ADDON : refusé", 1, true), "a refusal at load, listed in French by /pp erreurs")
+check(fr:find("prefix: C_ChatInfo.RegisterAddonMessagePrefix est absent", 1, true), "  and the missing prefix API")
+check(fr:find("raised: " .. tostring(raised), 1, true), "  beside a table raised as an error, as tostring gives it")
+check(fr:find("keylike: " .. tostring(keyLike), 1, true), "  one that looks like a key: not translated")
+check(fr:find("named: named error", 1, true), "  one with __tostring")
+check(fr:find("nothing: nil", 1, true) and fr:find("code: 3", 1, true), "  nil and a number")
+check(fr:find("anykey: " .. tostring(anyKey), 1, true), "  a table with __index: its tostring")
+check(fr:find("fakekey: original error", 1, true), "  one whose __index answers the marker: its own text, not refused")
+check(fr:find("strict: " .. tostring(strict), 1, true), "  one whose __index refuses table keys")
+check(fr:find("counting: error #1", 1, true), "  a changing __tostring: the text at record time")
+check(fr:find("selfish: (table)", 1, true), "  a __tostring giving no string: its type")
+check(fr:find("posing: (table)", 1, true), "  one giving an API.Text record: its type, never translated")
+check(fr:find("broken: (table)", 1, true), "  one that raises: its type")
+check(fr:find("événement SELFISH_EVENT : (table)", 1, true), "  and the registration that threw one")
+check(fr:find("événement THROWN_EVENT : unknown event", 1, true), "  a thrown registration, listed with its error")
+SlashCmdList.PARSEPARTOUT("language en")
+local en = listed("failures")
+check(en:find("event CHAT_MSG_ADDON: refused", 1, true), "  in English once English is chosen")
+check(en:find("prefix: C_ChatInfo.RegisterAddonMessagePrefix is missing", 1, true), "  both of them")
+check(en:find("raised: " .. tostring(raised), 1, true), "  the raised table unchanged")
+eq(type(PP.failures.raised), "string", "an error is kept as a string when recorded")
+eq(calls, 1, "  the changing __tostring still read once, after two listings")
+eq(PP.API.Reason(raised), tostring(raised), "Reason: a raw table is its tostring, never a key")
+eq(PP.API.Reason(keyLike), tostring(keyLike), "  even one with a key field")
+eq(PP.API.Reason(nil), "nil", "  nil too")
+eq(PP.API.Reason(PP.API.Text("REGISTER_REFUSED")), "refused", "  and API.Text is translated")
+-- The prefix API throwing such a table, or answering a failure code: the
+-- same conversion, never a translated record, never a raise.
+local function prefixFails(reg)
+    C_ChatInfo = { RegisterAddonMessagePrefix = reg }
+    PP.failures.prefix = nil
+    PP.Comm._test.reset()
+    local ok, registered = pcall(PP.Comm.Register)
+    C_ChatInfo = realInfo
+    return ok and registered == false and PP.failures.prefix
+end
+eq(prefixFails(function() error(posing, 0) end), "(table)", "the prefix API throwing a record-giving table: its type")
+eq(prefixFails(function() error(broken, 0) end), "(table)", "  one whose __tostring raises: recorded, no raise")
+eq(prefixFails(function() return 2 end), "2", "  a failure code: the code")
+PP.failures.prefix = nil
+PP.Comm._test.reset()
+check(PP.Comm.Register(), "  and the real API registers again")
+WoW.locale = "frFR"
+
 done("test_locale")
