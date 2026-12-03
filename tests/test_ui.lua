@@ -187,6 +187,73 @@ kira = personRow("Kira Orage")
 eq(x(panel.colInfo) + 4, x(kira.info), "  'Rang · Équipe' over its column")
 eq(x(panel.colZone) + 4, x(kira.zone), "  'Zone' over its column")
 
+-- The sort (#43): a header's click sorts by its column, a second click
+-- reverses it, its arrow shows the order; saved unless it's the default (by
+-- name, A to Z), so a /reload keeps it.
+local function before(a, b)
+    local ia, ib
+    for i, r in ipairs(rows()) do
+        if r.el.kind ~= "header" and r.name:GetText():find(a, 1, true) then ia = ia or i end
+        if r.el.kind ~= "header" and r.name:GetText():find(b, 1, true) then ib = ib or i end
+    end
+    return ia ~= nil and ib ~= nil and ia < ib
+end
+local function flipped(hd) return hd.arrow:IsShown() and hd.arrow._texCoord[3] == 1 end
+check(panel.colName.arrow:IsShown() and not panel.colLevel.arrow:IsShown(), "the sort: by name until the player picks one")
+check(flipped(panel.colName), "  A to Z: the arrow flipped")
+eq(panel.colName.arrow._points[1][4], 8 + #"Personnage" * 7 + 3, "  after the header's text")
+check(panel.colProf.arrow == nil, "  Métiers isn't sortable")
+check(before("Kira Orage", "Mila Sauge"), "  Kira before Mila")
+eq(ParsePartoutDB.annuaire.sort, nil, "  nothing saved")
+click(panel.colName)
+eq(ParsePartoutDB.annuaire.sort, "name", "a click on the column sorted: reversed, saved")
+eq(ParsePartoutDB.annuaire.desc, true, "  Z to A")
+check(panel.colName.arrow:IsShown() and not flipped(panel.colName), "  the arrow down")
+check(before("Mila Sauge", "Kira Orage"), "  the list follows: Mila before Kira")
+click(panel.colLevel)
+eq(ParsePartoutDB.annuaire.sort, "level", "a click on Niv.: by level")
+eq(ParsePartoutDB.annuaire.desc, true, "  highest first")
+check(panel.colLevel.arrow:IsShown() and not flipped(panel.colLevel), "  the arrow on Niv., down")
+check(not panel.colName.arrow:IsShown(), "  none on Personnage")
+eq(panel.st.sort.by, "level", "  the list's order")
+click(panel.colLevel)
+eq(ParsePartoutDB.annuaire.desc, nil, "a second click: lowest first")
+check(flipped(panel.colLevel), "  the arrow flipped")
+click(panel.colInfo)
+eq(ParsePartoutDB.annuaire.sort .. "/" .. tostring(ParsePartoutDB.annuaire.desc), "rank/true", "Rang · Équipe: highest first")
+click(panel.colZone)
+eq(ParsePartoutDB.annuaire.sort .. "/" .. tostring(ParsePartoutDB.annuaire.desc), "zone/nil", "Zone: A to Z")
+check(flipped(panel.colZone), "  its arrow")
+-- What a /reload reads back.
+ParsePartoutDB.annuaire.sort, ParsePartoutDB.annuaire.desc = "level", true
+A.Refresh()
+check(panel.colLevel.arrow:IsShown() and not flipped(panel.colLevel), "a saved sort is read back: by level, highest first")
+ParsePartoutDB.annuaire.sort = "bogus"
+A.Refresh()
+check(panel.colName.arrow:IsShown() and flipped(panel.colName), "  an unknown one: by name")
+ParsePartoutDB.annuaire.sort, ParsePartoutDB.annuaire.desc = "zone", nil
+click(panel.colName)
+eq(ParsePartoutDB.annuaire.sort, nil, "back to by name, A to Z: nothing saved")
+eq(ParsePartoutDB.annuaire.desc, nil, "  nor a direction")
+-- Its tooltip: what a click does, and the Direction's exception.
+panel.colLevel._scripts.OnEnter(panel.colLevel)
+local sortTip = {}
+for _, l in ipairs(GameTooltip._lines or {}) do sortTip[#sortTip + 1] = type(l) == "table" and (l.text or l[1]) or l end
+panel.colLevel._scripts.OnLeave(panel.colLevel)
+sortTip = table.concat(sortTip, " | ")
+check(sortTip:find("Niv.", 1, true) and sortTip:find("encore pour inverser", 1, true), "the header's tooltip: how to sort")
+check(sortTip:find("La Direction reste dans l'ordre des rangs.", 1, true), "  the Direction's exception")
+-- One row per character: the Direction stays by name, and says so (Codex, #44).
+ParsePartoutDB.showMains = false
+panel.colLevel._scripts.OnEnter(panel.colLevel)
+local namesTip = {}
+for _, l in ipairs(GameTooltip._lines or {}) do namesTip[#namesTip + 1] = type(l) == "table" and (l.text or l[1]) or l end
+panel.colLevel._scripts.OnLeave(panel.colLevel)
+namesTip = table.concat(namesTip, " | ")
+check(namesTip:find("La Direction reste dans l'ordre des noms.", 1, true)
+      and not namesTip:find("ordre des rangs", 1, true), "  the mains unticked: in name order")
+ParsePartoutDB.showMains = nil
+
 -- The tooltip: on the main, rank (the guild's own name), note, alts, where
 -- they play; on an alt's row, the alt, its main.
 local function tipOf(r)

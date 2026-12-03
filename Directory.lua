@@ -551,22 +551,89 @@ function Directory.ActiveAlt(p)
 end
 
 --------------------------------------------------------------------------------
+-- The sort (#43)
+--------------------------------------------------------------------------------
+
+-- The columns a header click sorts by, each with the order of its first
+-- click: level and rank highest first, name and zone A to Z. Until the player
+-- picks one, the list is by name, A to Z. The Direction keeps its rank order
+-- whatever the choice (the owner, #43): a short list ordered by meaning.
+Directory.SORTS = { level = { desc = true }, name = { desc = false }, rank = { desc = true }, zone = { desc = false } }
+Directory.DEFAULT_SORT = { by = "name", desc = false }
+
+-- Two characters by a column: true or false, nil when they tie. A higher
+-- rank is a lower index; a character without a zone comes last either way.
+local function compareBy(by, desc, a, b, zoneOf)
+    local x, y
+    if by == "level" then
+        x, y = a.level or 0, b.level or 0
+    elseif by == "rank" then
+        x, y = -(a.rankIndex or 99), -(b.rankIndex or 99)
+    elseif by == "zone" then
+        x, y = zoneOf(a), zoneOf(b)
+        if x ~= y and (x == "" or y == "") then return y == "" end
+    else
+        x, y = a.key, b.key
+    end
+    if x == y then return nil end
+    if desc then return x > y end
+    return x < y
+end
+
+-- Ties by name, A to Z, then GUID: the same order from one read to the next.
+local function byNameThenGuid(a, b)
+    if a.key ~= b.key then return a.key < b.key end
+    return (a.guid or "") < (b.guid or "")
+end
+
+-- A person whose rows show no zone: sorted as a character without one.
+local NOWHERE = { zone = "" }
+
+-- The orders Flatten sorts with: characters (one row per character), persons
+-- (a person's row is its main's, but its zone is the one its rows show: the
+-- alt it plays now, in its nest) and alts under their main (an alt shows no
+-- rank: by name under a rank sort).
+local function sorters(sort)
+    local by, desc, zones = sort.by, sort.desc == true, {}
+    local function zoneOf(c)
+        local z = zones[c]
+        if not z then z = key(c.zone or ""); zones[c] = z end
+        return z
+    end
+    local function chars(a, b)
+        local r = compareBy(by, desc, a, b, zoneOf)
+        if r ~= nil then return r end
+        return byNameThenGuid(a, b)
+    end
+    local function persons(a, b)
+        local r = compareBy(by, desc, a.sortChar, b.sortChar, zoneOf)
+        if r ~= nil then return r end
+        return byNameThenGuid(a.p.main, b.p.main)
+    end
+    return chars, persons, by == "rank" and byNameThenGuid or chars
+end
+
+--------------------------------------------------------------------------------
 -- The list
 --------------------------------------------------------------------------------
 
 -- The display items for a view state:
 --   st = { search = "text", online = bool, cap = bool, mains = bool,
---          expanded = { [sectionKey] = true }, open = { [mainGuid] = true } }
+--          expanded = { [sectionKey] = true }, open = { [mainGuid] = true },
+--          sort = { by = a Directory.SORTS key, desc = bool } or nil (the
+--          model's order: the Direction by rank, the others by name) }
 --   levelCap: the client's level cap (the "Niveau 60 uniquement" filter).
 -- Items, in order:
 --   { kind = "header", key, online, total, open }
 --   { kind = "person", person, section, active (an online alt for an offline
 --     main, or nil), alts (how many it folds), open }
 --   { kind = "alt", char, person, section }: the alts the person plays now,
---     folded or not, then (unfolded) the others by name
+--     folded or not, then (unfolded) the others, by name
 -- or, with st.mains == false ("Afficher les mains" unticked), one row per
 -- character, by name within its person's section:
 --   { kind = "char", char, person, section }
+-- With st.sort, each section but the Direction follows it instead of the
+-- name: its persons, each group of a person's alts, its characters.
 -- A character passes when it meets every checked filter. A person shows when
 -- one of its characters passes: its main row always, the alts it plays now
 -- (in the nest) if they pass; unfolded, all its alts. A search (a name or a
@@ -588,6 +655,8 @@ function Directory.Flatten(model, st, levelCap)
         for _, k in ipairs(c.profKeys or {}) do if k:find(search, 1, true) then return true end end
         return false
     end
+    local charOrder, personOrder, altOrder
+    if st.sort and Directory.SORTS[st.sort.by] then charOrder, personOrder, altOrder = sorters(st.sort) end
 
     local items = {}
     for _, sk in ipairs(Directory.SECTIONS) do
@@ -623,6 +692,22 @@ function Directory.Flatten(model, st, levelCap)
                     visible[#visible + 1] = { p = p, passing = passing, matched = matched }
                 end
             end
+            local sorted = charOrder ~= nil and sk ~= "direction"
+            if sorted and st.mains ~= false then
+                for _, v in ipairs(visible) do
+                    v.sortChar = v.p.main
+                    if st.sort.by == "zone" and Directory.ActiveAlt(v.p) then
+                        -- The main's row shows no zone: the zone shown is its
+                        -- nest's, an online alt the filters let through; none
+                        -- shown, none to sort by (Codex, #44).
+                        v.sortChar = NOWHERE
+                        for _, c in ipairs(v.passing) do
+                            if c ~= v.p.main and c.online then v.sortChar = c break end
+                        end
+                    end
+                end
+                table.sort(visible, personOrder)
+            end
             if not search or #visible > 0 then
                 local isOpen = expanded[sk] == true or search ~= nil
                 items[#items + 1] = { kind = "header", key = sk, online = online, total = total, open = isOpen }
@@ -635,7 +720,8 @@ function Directory.Flatten(model, st, levelCap)
                             end
                         end
                     end
-                    table.sort(chars, function(a, b) return a.char.key < b.char.key end)
+                    local order = sorted and charOrder or byNameThenGuid
+                    table.sort(chars, function(a, b) return order(a.char, b.char) end)
                     for _, it in ipairs(chars) do items[#items + 1] = it end
                 elseif isOpen then
                     for _, v in ipairs(visible) do
@@ -658,6 +744,10 @@ function Directory.Flatten(model, st, levelCap)
                                 folded = folded + 1
                                 if userOpen or v.matched[c] then shown[#shown + 1] = c end
                             end
+                        end
+                        if sorted then
+                            table.sort(playing, altOrder)
+                            table.sort(shown, altOrder)
                         end
                         items[#items + 1] = { kind = "person", person = p, section = sk,
                                               active = Directory.ActiveAlt(p), alts = folded,

@@ -50,6 +50,13 @@ Annuaire.ART = {
     colLeft = { 0, 0.078125, 0, 0.75 },
     colMiddle = { 0.078125, 0.90625, 0, 0.75 },
     colRight = { 0.90625, 0.96875, 0, 0.75 },
+    colHighlight = "Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight",
+    -- The sort arrow (#43): the realm list's (Blizzard_GlueXML/Mainline/
+    -- RealmList.xml:109, RealmList.lua:401), drawn as is for a descending
+    -- order, flipped for an ascending one.
+    sortArrow = "Interface\\Buttons\\UI-SortArrow",
+    sortDown = { 0, 0.5625, 0, 1 },
+    sortUp = { 0, 0.5625, 1, 0 },
 }
 local ART = Annuaire.ART
 
@@ -131,11 +138,35 @@ function Annuaire.ShowMains()
     return not (type(PP.db) == "table" and PP.db.showMains == false)
 end
 
+-- The list's order (#43): the column and direction the player picked, else
+-- by name, A to Z.
+function Annuaire.Sort()
+    local s = saved()
+    if Directory.SORTS[s.sort] then return { by = s.sort, desc = s.desc == true } end
+    return { by = Directory.DEFAULT_SORT.by, desc = Directory.DEFAULT_SORT.desc }
+end
+
+-- A column header clicked: the first click sorts by that column, in its first
+-- order (Directory.SORTS); a click on the column already sorted reverses it.
+-- Saved, unless it's the default order.
+function Annuaire.SortBy(by)
+    if not Directory.SORTS[by] then return end
+    local current, desc = Annuaire.Sort(), Directory.SORTS[by].desc
+    if current.by == by then desc = not current.desc end
+    local s, default = saved(), Directory.DEFAULT_SORT
+    if by == default.by and desc == default.desc then
+        s.sort, s.desc = nil, nil
+    else
+        s.sort, s.desc = by, desc or nil
+    end
+    Annuaire.Refresh()
+end
+
 -- The state Directory.Flatten reads.
 function Annuaire.ViewState(model)
     local s = saved()
     return { search = view.search, online = s.online == true, cap = s.cap == true, mains = Annuaire.ShowMains(),
-             expanded = Annuaire.Expanded(model or PP.Roster.Model()), open = s.people }
+             expanded = Annuaire.Expanded(model or PP.Roster.Model()), open = s.people, sort = Annuaire.Sort() }
 end
 
 function Annuaire.SetFilter(key, on)
@@ -565,9 +596,10 @@ local function checkbox(parent)
     return cb
 end
 
--- A column header, in the roster's art (not clickable: no sorting).
-local function colHeader(bar)
-    local h = CreateFrame("Frame", nil, bar)
+-- A column header, in the roster's art. With a sort key it's a button: a
+-- click sorts by its column (#43), its arrow shows the order.
+local function colHeader(bar, sortKey)
+    local h = CreateFrame(sortKey and "Button" or "Frame", nil, bar)
     h:SetHeight(Annuaire.COLBAR_H)
     local l = h:CreateTexture(nil, "BACKGROUND")
     l:SetTexture(ART.columns)
@@ -588,7 +620,47 @@ local function colHeader(bar)
     h.text:SetPoint("LEFT", h, "LEFT", 8, 0)
     h.text:SetPoint("RIGHT", h, "RIGHT", -4, 0)
     h.text:SetWordWrap(false)
+    if not sortKey then return h end
+    h.sortKey = sortKey
+    -- The roster's header highlight (ColumnDisplayButtonNoScriptsTemplate).
+    local hl = h:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture(ART.colHighlight)
+    hl:SetBlendMode("ADD")
+    hl:SetPoint("TOPLEFT", l, "TOPLEFT", 0, 4)
+    hl:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, -6)
+    h.arrow = h:CreateTexture(nil, "ARTWORK")
+    h.arrow:SetTexture(ART.sortArrow)
+    h.arrow:SetSize(9, 8)
+    h.arrow:Hide()
+    h:SetScript("OnClick", function(self) Annuaire.SortBy(self.sortKey) end)
+    h:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.text:GetText() or "", 1, 1, 1)
+        GameTooltip:AddLine(L("SORT_HINT"), nil, nil, nil, true)
+        -- The Direction's own order: by rank, or by name with one row per
+        -- character (Codex, #44).
+        GameTooltip:AddLine(L(Annuaire.ShowMains() and "SORT_DIRECTION" or "SORT_DIRECTION_NAMES"), nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    h:SetScript("OnLeave", hideTip)
     return h
+end
+
+-- A header's arrow, after its text, when the list is sorted by its column;
+-- the text gives way to it.
+local function markSort(h, sort)
+    local on = h.sortKey ~= nil and sort.by == h.sortKey
+    h.text:ClearAllPoints()
+    h.text:SetPoint("LEFT", h, "LEFT", 8, 0)
+    h.text:SetPoint("RIGHT", h, "RIGHT", on and -16 or -4, 0)
+    if not h.arrow then return end
+    h.arrow:SetShown(on)
+    if not on then return end
+    h.arrow:SetTexCoord(unpack(sort.desc and ART.sortDown or ART.sortUp))
+    local room = math.max(0, (h:GetWidth() or 0) - 8 - 16)
+    local w = h.text:GetUnboundedStringWidth() or 0
+    h.arrow:ClearAllPoints()
+    h.arrow:SetPoint("LEFT", h, "LEFT", 8 + math.min(w, room) + 3, -1)
 end
 
 local function build()
@@ -651,8 +723,8 @@ local function build()
     bar:SetPoint("TOPRIGHT", body, "TOPRIGHT", -16, 0)
     bar:SetHeight(Annuaire.COLBAR_H)
     panel.colbar = bar
-    panel.colLevel, panel.colName = colHeader(bar), colHeader(bar)
-    panel.colInfo, panel.colZone, panel.colProf = colHeader(bar), colHeader(bar), colHeader(bar)
+    panel.colLevel, panel.colName = colHeader(bar, "level"), colHeader(bar, "name")
+    panel.colInfo, panel.colZone, panel.colProf = colHeader(bar, "rank"), colHeader(bar, "zone"), colHeader(bar)
     local box = CreateFrame("Frame", nil, body, "WowScrollBoxList")
     box:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -Annuaire.COLBAR_H - 2)
     box:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -16, 0)
@@ -753,6 +825,8 @@ local function layOutHeaders(cols)
     panel.colInfo.text:SetText(L("COL_ROLE"))
     panel.colZone.text:SetText(L("COL_ZONE"))
     panel.colProf.text:SetText(L("COL_PROFS"))
+    local sort = Annuaire.Sort()
+    for _, h in ipairs({ panel.colLevel, panel.colName, panel.colInfo, panel.colZone }) do markSort(h, sort) end
 end
 
 local function layOut()

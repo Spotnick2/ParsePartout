@@ -103,6 +103,24 @@ plan, which Codex reviewed to consensus (2026-12-02).
   own character's: the main's on a person's row (its alts, where it plays), an alt's on the alt's
   (its main, whether the link is a guess), professions on both. Under the online filter, a header
   counts the players online ("N joueurs en ligne", nothing for none).
+- **Sorting** (#43): Niv., Personnage, Rang · Équipe and Zone are buttons (the roster's header
+  highlight); Métiers isn't (two professions have no one order). A click sorts every section but
+  the Direction by that column, in its first order (`Directory.SORTS`: level and rank highest
+  first, name and zone A to Z); a click on the column already sorted reverses it. The realm
+  list's `UI-SortArrow` after the header's text shows it: as drawn for a descending order,
+  flipped for an ascending one. Without a choice the list is by name, A to Z, and the arrow is
+  on Personnage. The **Direction keeps its rank order** whatever the sort (the owner, #43); with
+  the mains unticked its characters stay by name. A person sorts by what its row shows: its
+  main's level, name and rank, and for the zone the one its rows show: the main's, or, when it
+  plays an alt (`Directory.ActiveAlt`; its own row then has no zone), the first alt online in
+  its nest, which the filters let through; none there (the level filter drops it), no zone (Codex,
+  #44). Its alts stay under it, each group (the ones played now, then the others)
+  sorted by the same column, except under a rank sort (an alt shows no rank: by name). With the
+  mains unticked, each character by its own value. Zones compare folded (accents, case), and a
+  character without one comes last either way. Ties go by name, A to Z, then GUID, so the order
+  holds from one read to the next. Saved in `ParsePartoutDB.annuaire` (`sort`, `desc`) only when
+  it isn't the default; an unknown saved column reads as the default. The header's tooltip says
+  what a click does and the Direction's own order: by rank, or by name with the mains unticked.
 - **Professions** come from the guild club's member info (`API.ClubProfessions`:
   `profession1ID/Name`, `profession2ID/Name`), read with the roster, for every member, offline
   ones too; GuildSpy measured it (its `docs/FOREVER-PROBE.md` 9 and 13-17). No skill level
@@ -162,7 +180,8 @@ plan, which Codex reviewed to consensus (2026-12-02).
 - `test_directory.lua`: ranks, team words, alt links (the notes members write: `Alt de`, first
   names, surnames, starts, accents, loose notes, direction, chains, pairs), sections, `Flatten`
   (the nest of alts being played, search by name and profession, filters, counts, one row per
-  character).
+  character, the sort by each column and direction: ties, alts under their main, the zone of the
+  alt played now, the Direction's rank order).
 - `test_version.lua`, `test_versions.lua`: parsing, the marker, statuses, the wire format; the protocol on a fake
   GUILD/WHISPER network (ranks, nonces, throttles, floods, late and duplicate answers, a guild change).
 - `test_alts.lua`: a main and its alt end to end, from `/pp` to the drawn rows (the owner's
@@ -176,7 +195,9 @@ plan, which Codex reviewed to consensus (2026-12-02).
   secrets, the prefix, our own echo, the target read, a check end to end on the stub client.
 - `test_ui.lua`: the tab on a fake `CommunitiesFrame` that fails on any field write; with GuildSpy's
   tabs; hidden on mode change, window hide and club switch; the list, search, filters, the
-  incomplete-roster notice; both drawers inside and outside (left fallback); the window.
+  incomplete-roster notice; the sort (a header's click, a second reverses, the arrow, saved
+  only when not the default, read back, its tooltip); both drawers inside and outside (left
+  fallback); the window.
 - `test_methods.lua`: every widget method the panel, drawers, tab and window call exists on the
   pinned build (mixin methods allowed with their source).
 
@@ -200,6 +221,12 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
   its place.
 - [ ] Sections, counts ("N joueurs en ligne" under the online filter), colours; the column
   headers over their columns.
+- [ ] The sort (#43): the arrow on Personnage first. Click **Niv.**: each team by level, highest
+  first, the arrow on Niv. **pointing down** (the arrow's art as drawn; if it points up, swap
+  `ART.sortDown` and `ART.sortUp`); again: lowest first, pointing up. The Direction stays by
+  rank. The headers light on hover (the highlight fits the 19 px bar), Métiers doesn't; the
+  tooltip in French. Rang · Équipe and Zone, both ways; `/reload`: the sort kept; in the guild
+  tab and the window alike. With the inside drawer open (narrow list): the arrow fits in Niv.
 - [ ] Search an alt: its main opens with it. With "Joueurs en ligne", search an offline main
   playing an alt: found. Search a profession ("alchimie", "ingenierie"):
   the characters that have it. The search box's hint reads "Nom ou métier". Filters: online,
