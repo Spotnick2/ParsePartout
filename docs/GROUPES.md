@@ -311,7 +311,8 @@ Blizzard's frame is ever written.
   Soigneur · 1 min", "Invitation reçue : acceptez-la") with Retirer; the explanation is in its
   tooltip.
 - **Publishing** (Publier une annonce): Activité (type, instance with its thumbnail, a typed
-  minimum level); Votre groupe (each member a chip read from the party's units; its role icon is
+  minimum level, prefilled with the instance's `minLevelSuggestion`: `minLevel` is 0 for every
+  activity, P9); Votre groupe (each member a chip read from the party's units; its role icon is
   the control: dotted = guessed from the class, solid = confirmed, none = the class's only role;
   tooltip "Rôle suggéré / Ce rôle est estimé selon la classe du personnage. / Cliquez pour le
   modifier."); Rôles recherchés (three steppers capped at the free spots; the suggestion is the
@@ -335,10 +336,12 @@ Blizzard's frame is ever written.
   sought, age, one's application state, why a group isn't compatible, the click hints.
 - **Instance art**: each instance's own loading screen, which the client already shows at
   zone-in: activity `MapID` → `Map.LoadingScreenID` → `LoadingScreens.NarrowScreenFileDataID`.
-  47 of the 56 dungeon and raid activities have one (Deadmines 131833, Zul'Farrak 131885, Molten
-  Core 131851, …); the 9 without are Forever's own instances and show the category icon. Drawn
-  with `SetTexture(fileID)` and `SetTexCoord` to a 48×28 band (one shared crop, a per-id
-  override only where P9 shows a poor one), full brightness, a one-pixel bronze border
+  The tables resolve 47 of the 56 dungeon and raid activities (Deadmines 131833, Zul'Farrak
+  131885, Molten Core 131851, …), but P9 showed 7 of them as the missing-texture green: their
+  files (ids over 6,000,000, all Forever's own instances) aren't in the client. So 40 have art;
+  the other 16 show the category icon. Drawn with `SetTexture(fileID)` and `SetTexCoord` to a
+  48×28 band (one shared crop, x 0.10-0.90, y 0.20-0.80, which avoids the game's logo at the top
+  of every loading screen; no per-instance override, P9), full brightness, a one-pixel bronze border
   (`PixelUtil`); a pooled row going back to an icon resets its coordinates. Nothing is shipped:
   the client draws its own art. The Encounter Journal doesn't load on Forever (game type
   `camelot`).
@@ -353,7 +356,7 @@ Blizzard's frame is ever written.
 ## Alerts and counts
 
 - **A new applicant** (the leader): one chat line, "Théo Mousse postule comme Soigneur pour
-  Zul'Farrak. [Voir]", and a soft sound (P10 picks it), at most one sound per 15 s; once per GUID
+  Zul'Farrak. [Voir]", and a soft sound (8960, the ready check: P10), at most one sound per 15 s; once per GUID
   per listing (`alerted`), across withdraw and reapply. Settings `groupChat` and `groupSound`.
 - **The count** (`core.Unseen()`): new applicants to one's listing, new listings one can join,
   answers to one's applications; availabilities never count. Shown on our tab and on the minimap
@@ -409,6 +412,9 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 | P9 activities: picker, capacity, names, art | `Capacity`, the instance list, `GroupesData.lua`, the crops |
 | P10 the alert sound | `groupSound` |
 | P11 `UnitGetAvailableRoles`, secret or not | eligibility, role preselection |
+
+Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1, P9 except the French names, P10, and
+P11 outside an instance.
 
 ## What the tests will cover
 

@@ -1150,7 +1150,7 @@ end
 Probe:Steps("finder", {
     title = "Group board (#6): the finder, roles, activities, thumbnails, sounds",
     rev = 1,
-    { text = "Log in a character of Parse Partout (a level 60 first; a low one is worth a second run).\nThe group finder at login and now.",
+    { text = "Log in a character of Parse Partout (any level: a low one sees Blizzard's level filter).\nThe group finder at login and now.",
       auto = true, run = finderState, check = function() return finder() ~= nil, "LFGParentFrame" end },
     { text = "Your class's roles (UnitGetAvailableRoles).", auto = true, run = function() return readRoles() end },
     { text = "The activities: the filtered picker's, each one's size and levels, and every name in this client's language (saved for the data generator).",

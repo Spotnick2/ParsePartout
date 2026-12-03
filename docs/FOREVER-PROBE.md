@@ -47,7 +47,6 @@ timeout records a FAIL).
 | `C_GuildInfo.GetInfoText` from a click: does it work, is it secret, and is the Annuaire's marker (`Annuaire=x.y.z`, or `ParsePartout=x.y.z`) read back? | The version check's target version (#18). | annuaire procedure (length and marker only) |
 | Can a Member rewrite their own public note with the rank's "Edit Public Note" flag off, and does the other client see it? | Whether a note is a trustworthy source for teams and alt links, or #4's officer-pushed data must be the authority. | annuaire procedure (verdict only when the flag is readable and off; flag 10's label is logged to confirm the index) |
 | A GUILD addon query answered 2-5 s later by an addon WHISPER to the sender string exactly as the GUILD message carried it: delivered? Any system line ("No player named ...")? Same server field on both? | The version check's answers (#18) and #4's replies. | annuaire procedure |
-| **P1** The group finder at login: loaded at `ADDON_LOADED` or already at `PLAYER_LOGIN`; `LFGParentFrame`; `LargeSideTabButtonTemplate` and `WowStyle1DropdownTemplate`; `GetPremadeGroupFinderStyle()`; `CanPlayerUsePremadeGroup()`; on a 60 and on a low character | Where the board's tab attaches, and who can reach it (#6, `docs/GROUPES.md`) | finder procedure, `finder` |
 | **P2** A side tab of ours, a page over each Blizzard page and a band at HIGH strata around the eye: what is under the cursor where Blizzard's controls sit; clicks, typing, Enter, the wheel, Esc, the eye and the close button; a covered edit box's focus; a native dropdown left open across a slash switch; every native selection (`PanelTemplates_SetTab`, the selected tab and `/who` included) hiding ours; another addon's side tab; on B, the party leader's listing changes (`LFG_LIST_ACTIVE_ENTRY_UPDATE`, Blizzard's tab marks a frame later) | The gate before the board's panel is coded: the cover's arrangement, its band's exact pieces | onglet procedure; groupes procedure on B |
 | **P3** Opening the finder from our code (`ShowUIPanel` from a click, cold and warm; from a slash command after a `/reload`; in combat; the key with a pending open; a chat link), then Blizzard's own search, menu, listing and delist, with the taint log on | The Groupes button, `/pp groupes`, the minimap clicks and the [Voir] link: open directly, or ask for the key | onglet procedure (then `Logs\taint.log`) |
 | **P4** `C_PartyInfo.InviteUnit("First Surname")` from an addon button's click | The board's Inviter, the issue's "invite from the leader's click" | groupes procedure |
@@ -55,9 +54,8 @@ timeout records a FAIL).
 | **P6** Addon messages inside a dungeon, each way and each channel, in and out of combat: the sender's result, what arrives (plain, secret, nothing), when the lockdown ends after leaving | The board's sends in an instance (plan 1.8) | instance procedure, `lockdown` |
 | **P7** The group: `GROUP_ROSTER_UPDATE` count and timing after an invite; `UnitGUID("party1")` against the roster's GUID; `GetUnitName(unit, false)`; `PARTY_LEADER_CHANGED` on a promotion; raid units | Joining by membership (plan rule 8), the publishing form's members, a lost lead | groupes procedure |
 | **P8** How long after a logoff the roster reads the character plainly offline (the probe's own reads and Parse Partout's `Roster.OnChange`), with GuildSpy loaded or not | The board's logoff hiding rule | groupes procedure (`advert` on B) |
-| **P9** The activities: the filtered picker's counts, `maxNumPlayers` (zero?), levels, a raid's info on a low character, every name in French; the loading-screen thumbnails (12 a page, 1-pixel bronze border) at UI scales 1.0, 0.8 and 0.64, three crops, the time to set them and the longest frame after | `Capacity`, the instance list, `GroupesData.lua`'s French names and crops, V3's thumbnails | finder procedure, `art` |
-| **P10** `PlaySound` 47615, 8960 and 888: which suits a new applicant | `groupSound` | finder procedure |
-| **P11** `UnitGetAvailableRoles("player")`: plain or secret, and inside a dungeon | Eligibility, role preselection | finder and instance procedures |
+| **P9** The activities' names in French (measured in English: Measured, below) | `GroupesData.lua`'s other-language names | the finder procedure on a French client, or the client tables |
+| **P11** `UnitGetAvailableRoles("player")` inside a dungeon (plain outside: Measured, below) | Eligibility, role preselection | instance procedure |
 
 ## The procedures
 
@@ -123,4 +121,48 @@ secret value is counted and logged by shape.
 
 ## Measured
 
-Nothing yet.
+### The group board (#6): the finder procedure
+
+Build 71139, 2026-12-03, a level 47 mage on an English (`enUS`) client at UI scale 0.64. The
+owner has no level 60; the low character is the board's usual user.
+
+- **P1, the finder at login.** `Blizzard_GroupFinder_VanillaStyle` was already loading when the
+  probe loaded: the probe attached at its `ADDON_LOADED`. `LFGParentFrame` exists, as do
+  `LargeSideTabButtonTemplate` and `WowStyle1DropdownTemplate`. `GetPremadeGroupFinderStyle()`
+  returns 2 (Vanilla), `CanPlayerUsePremadeGroup()` returns `true, ""` at 47, and
+  `TOGGLEGROUPFINDER` is bound to I.
+- **P11, roles, outside an instance.** `UnitGetAvailableRoles("player")` returns plain booleans
+  (a mage: damage only).
+- **P9, the activities.**
+  - The categories at 47 are 2, 116, 118 and 120. There is no Raid category (114) below 60, and
+    `GetAvailableActivities(114)` is empty. `LFGUtil_GetFilteredActivities(2)` keeps 4 of the 34
+    dungeon activities (Blizzard's level filter).
+  - `GetActivityInfoTable` fills all 114 activity ids at 47, raids included (839, Molten Core).
+    So the client names every instance whatever the character's level.
+  - `minLevel` is 0 for every activity. The level range is `minLevelSuggestion` to
+    `maxLevelSuggestion` (Zul'Farrak 44-54).
+  - `maxNumPlayers`: dungeons 5 (36 activities), plus 10 for Upper Blackrock Spire; raids 10, 15,
+    20, 25 or 40; Quests (116) and Custom (120) 0.
+  - `C_LFGList.GetCategoryInfo` doesn't exist: Blizzard's is `GetLfgCategoryInfo`, which the probe
+    didn't ask for. The board uses its own labels, so this doesn't matter.
+  - The names were saved in English only, because the client runs in English. The French names
+    are still open.
+- **P9, the thumbnails.**
+  - 40 loading screens render: every one whose file id comes from the original game (131818 to
+    131886).
+  - 7 draw the green missing-texture square instead. All their file ids are over 6,000,000, and
+    all are Forever's own instances: Demon Fall Canyon 6213069, Storm Cliffs 6213070, The Tainted
+    Scar 6213071, Scarlet Enclave 6422642, Karazhan Crypts 6514589, The Crystal Vale 6650900 and
+    Nightmare Grove 6730949.
+  - Setting 12 thumbnails takes 0.2 to 0.4 ms. The longest frame in the next second was 57 ms the
+    very first time (the textures loading), then 9 to 23 ms.
+  - At UI scale 0.64 the instances are still recognisable by their picture (the owner), with the
+    one-pixel border.
+  - The full-width crop shows the game's logo, printed at the top of every loading screen. The
+    default crop (x 0.10 to 0.90, y 0.20 to 0.80) and the tight one avoid it.
+- **P10, the sound.** 8960 (the ready check) suits a new applicant: yes, twice. 47615 wasn't heard
+  the first time, then got one yes and two "unsure". 888 got no: it's the level-up fanfare.
+
+The plan's changes: the minimum level is prefilled with `minLevelSuggestion`; `GroupesData.lua`
+keeps the 40 thumbnails that render, with the default crop and no per-instance override;
+`groupSound` plays 8960.
