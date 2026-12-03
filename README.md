@@ -13,7 +13,7 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 
 - **L'annuaire de la guilde** : qui est le main de ce personnage, dans quelle équipe de raid il
   joue, qui est en ligne et sur quel alt.
-- **Versions**, pour la direction : qui doit mettre l'addon à jour.
+- **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
 
 Tout cela ne fonctionne que pour les membres de la guilde **Parse Partout** : ailleurs, pas
@@ -27,7 +27,8 @@ d'onglet, rien n'est lu ni envoyé, et `/pp` le dit.
 
 L'annuaire s'ouvre à deux endroits :
 - l'onglet **Annuaire** sur le côté de la fenêtre Guilde et communautés, juste sous celui de la
-  discussion, quand la guilde est sélectionnée ;
+  discussion (ou sous le dernier onglet, avec une interface qui dispose les onglets à sa façon),
+  quand la guilde est sélectionnée ;
 - sa propre fenêtre, avec `/pp`, le bouton de la minicarte ou la page d'options. Elle se déplace,
   se ferme avec Échap et s'agrandit avec son bouton d'agrandissement.
 
@@ -65,8 +66,8 @@ rejoint ou quitte la guilde. Entre parenthèses, les alts que les notes relient 
 
 **La vue par défaut.** Cochez **Ouvrir la fenêtre de guilde sur l'annuaire** dans les options : la
 fenêtre Guilde et communautés s'ouvre alors sur l'annuaire. Décochée (par défaut), elle s'ouvre
-comme d'habitude, et l'onglet de l'annuaire reste juste sous celui de la discussion. Les onglets
-du jeu restent toujours à un clic.
+comme d'habitude, et l'onglet de l'annuaire reste à sa place, sous celui de la discussion ou sous
+le dernier onglet. Les onglets du jeu restent toujours à un clic.
 
 ## Les notes publiques : comment l'annuaire lit la guilde
 
@@ -101,7 +102,8 @@ Le bouton **Versions** n'apparaît que pour les rangs de la direction. **Vérifi
 version à chaque membre en ligne qui a l'addon ; chacun répond en privé, par un message d'addon
 qui n'apparaît pas dans la discussion. La liste montre **À jour**, **À mettre à jour**, **Sans
 réponse** ou la **Dernière version connue**. **À relancer** ne garde que les joueurs en ligne à
-relancer.
+relancer : d'abord ceux dont la version est à mettre à jour, puis ceux qui n'ont pas répondu,
+à qui demander s'ils ont l'addon.
 
 La version attendue vient du texte **Informations de guilde** : ajoutez-y une ligne
 `Annuaire=1.0.0` (ou `ParsePartout=1.0.0`). Sans cette ligne, l'annuaire montre les versions sans
@@ -201,7 +203,7 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 
 - **The guild directory**: who is this character's main, which raid team they're on, who's online
   and on which alt.
-- **Versions**, for the leadership: who needs to update the addon.
+- **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
 
 All of it works only for members of the **Parse Partout** guild: anywhere else there's no tab,
@@ -210,8 +212,8 @@ nothing is read or sent, and `/pp` says so.
 ### The directory
 
 The directory opens in two places:
-- the **Annuaire** side tab of the Guild & Communities window, right under the Chat tab, while the
-  guild is selected;
+- the **Annuaire** side tab of the Guild & Communities window, right under the Chat tab (or under
+  the last tab, with a UI skin that lays out the tabs its own way), while the guild is selected;
 - its own window, with `/pp`, the minimap button or the options page. It moves, closes with Esc,
   and maximizes with its maximize button.
 
@@ -248,7 +250,8 @@ the guild. In brackets, the alts the notes link to their main.
 
 **The default view.** Tick **Open the guild window on the directory** in the options: the Guild &
 Communities window then opens on the directory. Unticked (the default), it opens as usual, and the
-directory's tab stays right under the Chat tab. The game's tabs are always one click away.
+directory's tab stays in its place, under the Chat tab or under the last tab. The game's tabs are
+always one click away.
 
 ### Public notes: how the directory reads the guild
 
@@ -282,7 +285,8 @@ The directory reads the guild roster and its **public notes**. Nothing is sent a
 The **Versions** button shows only for the leadership's ranks. **Check** asks every online member
 who has the addon for their version; each answers privately, by an addon message that doesn't
 show in chat. The list shows **Up to date**, **Needs updating**, **No answer** or the **Last known
-version**. **To follow up** keeps only the online players to chase.
+version**. **To follow up** keeps only the online players to chase: first those whose version
+needs updating, then those who didn't answer, to ask whether they have the addon.
 
 The expected version comes from the **Guild Information** text: add a line `Annuaire=1.0.0` (or
 `ParsePartout=1.0.0`). Without that line, the directory shows the versions without judging them.

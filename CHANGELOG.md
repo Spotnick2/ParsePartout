@@ -27,7 +27,8 @@ La première version de Parse Partout.
 - La recherche (alts et métiers compris), les filtres **Joueurs en ligne**, **Afficher les mains** et
   **Niveau 60 uniquement**, et le tiroir **Équipes** (Encadrement, Raideurs).
 - **Versions**, pour la direction : **Vérifier** demande sa version à chaque membre en ligne, et
-  **À relancer** liste ceux qui doivent mettre l'addon à jour. La version attendue se lit dans
+  **À relancer** liste les membres en ligne à relancer : ceux qui doivent mettre l'addon à jour,
+  puis ceux qui n'ont pas répondu. La version attendue se lit dans
   les Informations de guilde (`Annuaire=1.0.0`).
 - La commande `/pp` (aussi `/partout` et `/parsepartout`), et une fenêtre à l'allure du jeu, avec
   l'emblème de la guilde en portrait.
@@ -40,7 +41,8 @@ La première version de Parse Partout.
   l'annuaire ; clic droit, les options. Son info-bulle compte les joueurs en ligne. Il se cache
   depuis les options.
 - L'onglet de l'annuaire vient juste sous celui de la discussion, aussi avec EllesmereUI ou
-  ElvUI, qui gardent leur disposition des onglets. **Ouvrir la fenêtre de guilde
+  ElvUI, qui gardent leur disposition des onglets ; avec une interface qui place les onglets
+  autrement, sous le dernier onglet. **Ouvrir la fenêtre de guilde
   sur l'annuaire** (option, décochée par défaut) en fait la vue par défaut de la fenêtre Guilde et
   communautés.
 - Un membre qui atteint le niveau 60 est annoncé dans votre discussion, avec une fanfare ; la
@@ -69,7 +71,8 @@ The first release of Parse Partout.
 - Search (alts and professions included), the **Online players**, **Show mains** and **Level 60 only** filters,
   and the **Teams** drawer (leaders, raiders).
 - **Versions**, for the leadership: **Check** asks every online member for their version, and **To
-  follow up** lists who needs to update. The expected version is read from the Guild Information
+  follow up** lists the online members to chase: those who need to update, then those who didn't
+  answer. The expected version is read from the Guild Information
   (`Annuaire=1.0.0`).
 - The `/pp` command (also `/partout` and `/parsepartout`), and a window that looks like the
   game's, with the guild's emblem as its portrait.
@@ -80,7 +83,8 @@ The first release of Parse Partout.
 - A minimap button, also in the minimap's addon list: left-click the directory, right-click the
   options. Its tooltip counts the players online. Hide it from the options.
 - The directory's tab comes right under the Chat tab, also with EllesmereUI or ElvUI, which keep
-  their tab layout. **Open the guild window on the directory**
+  their tab layout; with a skin that places the tabs some other way, under the last tab. **Open
+  the guild window on the directory**
   (an option, off by default) makes it the Guild & Communities window's default view.
 - A guildmate reaching level 60 is announced in your chat, with a fanfare; the line and the sound
   each turn off in the options. Nothing when GuildSpy is loaded: it announces it already.

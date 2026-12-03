@@ -24,7 +24,8 @@ players**, and right-click to whisper or invite.
 
 ## Right where you look for it
 
-The directory is a tab of the Guild & Communities window, right under the Chat tab. Make it the
+The directory is a tab of the Guild & Communities window, right under the Chat tab (or under the
+last tab, with a UI skin that lays out the tabs its own way). Make it the
 window's default view if you like. Or open it on its own with `/pp` or the minimap button.
 
 ## Ding! Level 60
@@ -34,8 +35,9 @@ GuildSpy? It announces it instead, so you never hear it twice.
 
 ## For the leadership: who needs to update?
 
-**Check** asks every online member's addon for its version, quietly. **To follow up** lists who
-still needs an update, against the version you set in the Guild Information.
+**Check** asks every online member's addon for its version, quietly. **To follow up** lists the
+online members to chase: first those who still need an update, against the version you set in
+the Guild Information, then those who didn't answer.
 
 ## Nothing to set up
 
@@ -50,7 +52,8 @@ The first release: the directory, the version check and the level-60 announcemen
 ## Get started
 
 Install Parse Partout, log in on your Parse Partout character, and open the guild window: the
-**Annuaire** tab is right under Chat. Or just type **`/pp`**.
+**Annuaire** tab is right under Chat (or under the last tab, with some UI skins). Or just type
+**`/pp`**.
 
 **For members of the Parse Partout guild on WoW Forever.** Anywhere else, it stays quiet.
 
@@ -81,7 +84,8 @@ ligne**, et un clic droit pour chuchoter ou inviter.
 
 ## Là où vous le cherchez
 
-L'annuaire est un onglet de la fenêtre Guilde et communautés, juste sous celui de la discussion.
+L'annuaire est un onglet de la fenêtre Guilde et communautés, juste sous celui de la discussion
+(ou sous le dernier onglet, avec une interface qui dispose les onglets à sa façon).
 Faites-en la vue par défaut de la fenêtre si vous le voulez. Ou ouvrez-le seul, avec `/pp` ou le
 bouton de la minicarte.
 
@@ -93,8 +97,8 @@ déjà chargé ? C'est lui qui l'annonce : jamais deux fois.
 ## Pour la direction : qui doit se mettre à jour ?
 
 **Vérifier** demande sa version à l'addon de chaque membre en ligne, discrètement. **À relancer**
-liste ceux qui doivent encore le mettre à jour, d'après la version inscrite dans les Informations
-de guilde.
+liste les membres en ligne à relancer : d'abord ceux qui doivent encore le mettre à jour, d'après
+la version inscrite dans les Informations de guilde, puis ceux qui n'ont pas répondu.
 
 ## Rien à configurer
 
@@ -109,7 +113,8 @@ La première version : l'annuaire, la vérification des versions et l'annonce du
 ## Pour commencer
 
 Installez Parse Partout, connectez-vous sur votre personnage de Parse Partout, et ouvrez la
-fenêtre de guilde : l'onglet **Annuaire** est juste sous la discussion. Ou tapez simplement
+fenêtre de guilde : l'onglet **Annuaire** est juste sous la discussion (ou sous le dernier onglet,
+avec certaines interfaces). Ou tapez simplement
 **`/pp`**.
 
 **Pour les membres de la guilde Parse Partout sur WoW Forever.** Ailleurs, il reste discret.
