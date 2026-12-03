@@ -10,11 +10,6 @@ local PP = ParsePartout
 local API = {}
 PP.API = API
 
--- The build this addon was last checked on in game. Bump only after checking
--- again; tests/test_toc.lua pins the same literal. Nothing measured yet: the
--- scaffold targets the newest API dump's build.
-PP.MEASURED_ON_BUILD = "1.60.1.70790"
-
 function API.Print(msg)
     print("|cffe8b03aParse Partout|r " .. msg)
 end

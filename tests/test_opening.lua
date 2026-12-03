@@ -20,9 +20,6 @@ cf:UpdateCommunitiesTabs()
 WoW.advance(0)
 local tab = T._test.tab()
 local chat, roster = cf.ChatTab, cf.RosterTab
--- WowTestKit #89 (fixed after our pin): the pinned kit's GetNumPoints
--- answers nil; the Roster tab's points are read through it.
-roster.GetNumPoints = function(self) return #self._points end
 
 local NAMES = { [cf] = "frame", [tab] = "ours", [chat] = "chat", [roster] = "roster", [cf.GuildInfoTab] = "info" }
 local function at(w)

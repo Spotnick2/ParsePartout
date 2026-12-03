@@ -11,14 +11,6 @@
 dofile("tests/kit.lua")
 local Methods = WoW.Methods
 
--- WowTestKit #96 (the intrinsics, after this pin): CreateFrame("EventFrame")
--- and CreateFrame("DropdownButton") make their base type, as the kit does
--- since 38c8a6c (wow-ui-source forever: Blizzard_SharedXML/Shared/Frame/
--- EventFrame.xml:3, Blizzard_Menu/DropdownButton.xml:3).
-local kitCreateFrame = CreateFrame
-local INTRINSIC = { EventFrame = "Frame", DropdownButton = "Button" }
-function CreateFrame(ftype, ...) return kitCreateFrame(INTRINSIC[ftype] or ftype, ...) end
-
 --------------------------------------------------------------------------------
 -- Widgets: the methods the core doesn't have
 --------------------------------------------------------------------------------
@@ -107,10 +99,6 @@ WoW.templates.MaximizeMinimizeButtonFrameTemplate = unlessMissing(function(w)
     end
 end)
 
--- WowTestKit #68 (the edges, after this pin): GetRight reads _right, as the
--- kit's d7f4e65 does. Nil until a test sets it, as before layout.
-Methods.GetRight = Methods.GetRight or function(w) return w._right end
-
 -- GameTooltip (FrameXML; the kit leaves it to each repo, as GuildSpy's stub
 -- does): it keeps its lines (_lines, SetText being line 1) and its owner.
 GameTooltip = CreateFrame("Frame", "GameTooltip", UIParent)
@@ -157,11 +145,6 @@ UISpecialFrames = {}
 Enum = { UITextureSliceMode = { Stretched = 0, Tiled = 1 } }
 function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 function GetBuildInfo() return "1.60.1", "70790", "Nov 4 2026", 16001 end
--- WowTestKit #103: the calendar clock. The pinned commit has no time() (the
--- kit has one since b55711d); until the pin moves, time() reads WoW.epoch,
--- which a test moves itself.
-WoW.epoch = WoW.epoch or 1790000000
-function time(t) if t then return os.time(t) end return WoW.epoch end
 -- The client's locale: French by default, the addon's main language.
 WoW.locale = "frFR"
 function GetLocale() return WoW.locale end

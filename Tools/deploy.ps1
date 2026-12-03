@@ -19,8 +19,12 @@
         pwsh Tools/deploy.ps1 -Version 0.2.0   # a test version, for the version check
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_forever_\Interface\AddOns"
 
-    PartoutProbe is a ForeverProbe module, so -Probe and -ProbeOnly deploy the
-    ForeverProbe checkout first ($env:FOREVERPROBE, else ..\ForeverProbe).
+    PartoutProbe is a ForeverProbe module: -Probe and -ProbeOnly hand it to the
+    ForeverProbe checkout's deploy.ps1 -Module ($env:FOREVERPROBE, else
+    ..\ForeverProbe), which deploys the host, then checks the module (its TOC's
+    dependency, its files, luac -p), lints its globals, stamps its TOC
+    (X-FP-Commit, X-FP-Deployed) and copies only the files it lists. A refusal
+    copies nothing, the host included.
 #>
 
 param(
@@ -43,21 +47,24 @@ $LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -P
 $ForeverProbe = if ($env:FOREVERPROBE) { $env:FOREVERPROBE } else { Join-Path (Split-Path -Parent $RepoRoot) "ForeverProbe" }
 
 function Deploy-Probe {
-    # The host first: PartoutProbe has ## Dependencies: ForeverProbe, so without
-    # it the client loads no PartoutProbe at all.
-    if (-not (Test-Path -LiteralPath (Join-Path $ForeverProbe "Tools\deploy.ps1"))) {
+    # The host and the module in one call (ForeverProbe #47): PartoutProbe has
+    # ## Dependencies: ForeverProbe, so without the host the client loads no
+    # PartoutProbe at all.
+    $fpDeploy = Join-Path $ForeverProbe "Tools\deploy.ps1"
+    if (-not (Test-Path -LiteralPath $fpDeploy)) {
         Write-Error "ForeverProbe checkout not found at $ForeverProbe (clone github.com/Spotnick2/ForeverProbe there, or set `$env:FOREVERPROBE)"
         exit 1
     }
-    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath
-    if ($LASTEXITCODE -ne 0) { Write-Error "ForeverProbe deploy refused; PartoutProbe was not touched"; exit 1 }
-    $dest = Join-Path $AddOnsPath "PartoutProbe"
-    Write-Host "Deploying PartoutProbe -> $dest" -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    Get-ChildItem -LiteralPath (Join-Path $RepoRoot "Tools\PartoutProbe") -File | ForEach-Object {
-        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dest $_.Name) -Force
-        Write-Host "  $($_.Name)"
+    # A checkout from before ForeverProbe #47 takes -Module as a stray argument,
+    # deploys only the host and exits 0: refuse it (Codex, #39; the shared
+    # References\Tools\Deploy-Probe.ps1 has the same guard).
+    $fpParams = (Get-Command -Name $fpDeploy -ErrorAction SilentlyContinue).Parameters
+    if (-not $fpParams -or -not $fpParams.ContainsKey('Module')) {
+        Write-Error "$fpDeploy has no -Module (ForeverProbe #47): pull $ForeverProbe"
+        exit 1
     }
+    & pwsh -NoProfile -File $fpDeploy -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\PartoutProbe")
+    if ($LASTEXITCODE -ne 0) { Write-Error "probe deploy refused"; exit 1 }
 }
 
 if ($ProbeOnly) {
