@@ -17,18 +17,18 @@ end
 
 local ROWS = {
     row("Gm Boss", 0),
-    row("Emma Sapin", 1, "Parse Vert", true),
+    row("Emma Sapin", 1, "Parse Orange", true),
     row("Olga Off", 2),
     row("Cora Lead", 3, "Parse Bleu"),
-    row("Kira Orage", 4, "Parse Vert", true, 60, "Ashenvale"),
+    row("Kira Orage", 4, "Parse Orange", true, 60, "Ashenvale"),
     row("Kira Bouclier", 4, "Main: Kira Orage"),
-    row("Max Tilleul", 4, "parse vert"),
-    row("Mila Sauge", 4, "Parse Vert", false, 60),
+    row("Max Tilleul", 4, "parse orange"),
+    row("Mila Sauge", 4, "Parse Orange", false, 60),
     row("Nox Sauge", 5, "Main: Mila Sauge", true, 59, "Orgrimmar"),
     row("Lou Sauge", 5, "main : mila  sauge", false, 30, nil, { { id = 202, name = "Ingénierie" } }),
     row("Sami Sorbet", 4, "Parse Mauve - Tank"),
     row("Bleu Only", 4, "Bleu"),
-    row("Two Teams", 4, "Parse Vert/Bleu"),
+    row("Two Teams", 4, "Parse Orange/Bleu"),
     row("Vert Igo", 4, "Vertigo"),
     row("Dash Mauve", 4, "Parse Mauve\226\128\148Tank"),          -- an em dash
     row("Noir Atre", 4, "Noir\195\162tre"),                         -- "Noirâtre"
@@ -56,10 +56,10 @@ end
 
 -- Leaders: Direction, by rank. A team note makes a leader that team's leadership, not a raider.
 eq(names(model.sections.direction), "Gm Boss, Emma Sapin, Olga Off, Cora Lead", "Direction, ordered by rank")
-eq(names(D.Team(model, "vert").leaders), "Emma Sapin", "Conclave + 'Parse Vert' leads Parse Vert")
+eq(names(D.Team(model, "orange").leaders), "Emma Sapin", "Conclave + 'Parse Orange' leads Parse Orange")
 eq(names(D.Team(model, "bleu").leaders), "Cora Lead", "Core Lead + 'Parse Bleu' leads Parse Bleu")
-check(not names(model.sections.vert):find("Emma"), "a leader is not listed in the team's section")
-eq(names(D.Team(model, "vert").raiders), "Kira Orage, Max Tilleul, Mila Sauge", "Parse Vert's raiders (3, without Emma)")
+check(not names(model.sections.orange):find("Emma"), "a leader is not listed in the team's section")
+eq(names(D.Team(model, "orange").raiders), "Kira Orage, Max Tilleul, Mila Sauge", "Parse Orange's raiders (3, without Emma)")
 
 -- Members go to Amis whatever their note says.
 check(names(model.sections.friends):find("Quin Ami", 1, true), "Member + 'Parse Noir' is under Amis")
@@ -69,10 +69,18 @@ eq(#model.sections.noir, 0, "nobody under Parse Noir")
 eq(person("Sami Sorbet").team, "mauve", "'Parse Mauve - Tank'")
 eq(person("Dash Mauve").team, "mauve", "an em dash separates words")
 eq(person("Bleu Only").team, "bleu", "a standalone colour")
-eq(person("Max Tilleul").team, "vert", "lower case")
+eq(person("Max Tilleul").team, "orange", "lower case")
 eq(names(model.sections.noteam), "Noir Atre, Two Teams, Vert Igo", "two teams, 'Vertigo', 'Noirâtre' -> no team")
 eq(D.TeamOf("\194\171 Parse Gris \194\187"), "gris", "guillemets separate words")
-eq(D.TeamOf("Parse Vert, Parse Vert"), "vert", "the same team twice is one team")
+eq(D.TeamOf("Parse Orange, Parse Orange"), "orange", "the same team twice is one team")
+-- #37: Parse Vert became Parse Orange; a note with the former name still counts.
+eq(D.TeamOf("Parse Vert"), "orange", "the former name, Parse Vert, names Parse Orange")
+eq(D.TeamOf("Parse Vert - Orange"), "orange", "  both its names: one team")
+eq(D.TeamOf("Parse Orange (ex-Vert)"), "orange", "  in either order")
+eq(D.TeamOf("Parse Vert/Bleu"), nil, "  the former name and another team: none")
+eq(D.TeamOf("Orangeade"), nil, "'Orangeade' names no team")
+eq(table.concat(D.LinkOf("Alt de Rex Parse Vert").words, " "), "rex",
+   "  the former name is skipped in a link, as a team word")
 eq(D.TeamOf(""), nil, "an empty note names no team")
 
 -- Alt links: resolved before ranks.
@@ -105,7 +113,7 @@ eq(D.RoleOf("  core   LEAD ", 3), "leader", "rank names: trimmed, spaces collaps
 -- filters: a raider played on its alt, a friend, a leader, a character whose
 -- note names no one, with an alt of its own.
 do
-    local s = D.Stats(D.Build({ row("Stat Raid", 4, "Parse Vert", false), row("Stat Alt", 5, "Main: Stat Raid", true),
+    local s = D.Stats(D.Build({ row("Stat Raid", 4, "Parse Orange", false), row("Stat Alt", 5, "Main: Stat Raid", true),
         row("Stat Seul", 5, "", false), row("Stat Chef", 1, "", true),
         row("Stat Perdu", 5, "Main: Nulle Part", false), row("Stat Suite", 5, "Main: Stat Perdu", false) }))
     eq(string.format("%d chars, %d mains, %d alts, %d to link, %d online", s.chars, s.mains, s.alts, s.unlinked, s.online),
@@ -133,9 +141,11 @@ eq(D.LinkOf("Reroll de Rex").how, "of", "'Reroll de X'")
 eq(D.LinkOf("Alt Rex").how, "loose", "'Alt X': loose")
 eq(D.LinkOf("Rex - alch").words[1], "rex", "a note that is a name: loose, the name first")
 eq(D.LinkOf("The Ventebrune").words[1], "ventebrune", "  an article skipped")
-eq(D.LinkOf("Parse Vert"), nil, "a team note is no link")
-eq(D.LinkOf("Parse Vert/Bleu"), nil, "  nor a note of two teams' words")
+eq(D.LinkOf("Parse Orange"), nil, "a team note is no link")
+eq(D.LinkOf("Parse Orange/Bleu"), nil, "  nor a note of two teams' words")
 eq(D.LinkOf("Parse Mauve - Zorbak"), nil, "  a team note naming someone stays a team note (a main's)")
+local teamMain = D.Build({ row("Zorbak Sable", 5), row("Team Main", 4, "Parse Mauve - Zorbak") })
+eq(names(teamMain.sections.mauve), "Team Main", "  and it stays a team note (a main's): no link to Zorbak")
 eq(D.LinkOf(""), nil, "nor an empty note")
 
 local fuzzy = D.Build({
@@ -147,7 +157,7 @@ local fuzzy = D.Build({
     row("Hugo Ventebrune", 4, "Parse Noir", false, 60),
     row("Serge Torchonov", 5, "", false, 60),
     row("\195\137lodie Fr\195\170ne", 5, "", false, 60),     -- "Élodie Frêne"
-    row("Gus Grand", 4, "Parse Vert", false, 60),
+    row("Gus Grand", 4, "Parse Orange", false, 60),
     row("Ana Lune", 5, "", false, 60),
     row("Bea Soleil", 5, "Ana", false, 30),                       -- and Ana's note names Bea: below
     row("Lina Brumeval", 5, "Alt de Orval", true, 25),             -- alts
@@ -162,7 +172,7 @@ local fuzzy = D.Build({
     row("Gus Bis", 4, "Petit", false, 60),                        -- a Raider naming an Initiate
     row("Chain Alt", 5, "Main: Lina Brumeval", false, 10),           -- an alt of an alt
     row("Amie Tout", 5, "Ami de Karuzi", false, 30),              -- not a link
-    row("Two Teams Too", 5, "Parse Vert/Bleu", false, 30),
+    row("Two Teams Too", 5, "Parse Orange/Bleu", false, 30),
     row("Healix Bob", 5, "", false, 60),
     row("Role Note", 5, "Heal", false, 60),                      -- a role, not a name
 })
@@ -215,11 +225,114 @@ local whole = D.Build({ row("Mila Sauge", 5, "Main: Mila Sauge"), row("Mila Saug
 local wholeWhy = {}
 for _, p in ipairs(whole.sections.unlinked or {}) do wholeWhy[p.main.name] = p.unlinked end
 eq(wholeWhy["Mila Sauge"], "self", "'Main: Mila Sauge' by Mila Sauge, beside Mila Saugeline: a self-link")
-local named = D.Build({ row("Mila Sauge", 4, "Parse Vert"), row("Mila Saugeline", 5), row("Nox Exact", 5, "Main: Mila Sauge") })
-local nox = named.personOf[named.sections.vert[1].main.guid]
+local named = D.Build({ row("Mila Sauge", 4, "Parse Orange"), row("Mila Saugeline", 5), row("Nox Exact", 5, "Main: Mila Sauge") })
+local nox = named.personOf[named.sections.orange[1].main.guid]
 eq(nox.main.name .. ">" .. (nox.alts[1] and nox.alts[1].name or ""), "Mila Sauge>Nox Exact",
     "'Main: Mila Sauge' by another, beside Mila Saugeline: Mila Sauge, not ambiguous")
 check(not nox.alts[1].linkGuess, "  a whole name: no guess")
+-- A surname that is a team word (Codex, #38): "Main: Mila Orange" names Mila
+-- Orange by her whole name, not every Mila; a trailing team label is still
+-- dropped ("Alt de Rex Parse Vert" names Rex).
+local teamSur = D.Build({ row("Mila Orange", 5), row("Mila Sauge", 5), row("Alt Orange", 5, "Main: Mila Orange"),
+                          row("Rex Tilleul", 5), row("Alt Rex", 5, "Alt de Rex Parse Vert") })
+local function mainOf(model, name)
+    for _, list in pairs(model.sections) do
+        for _, p in ipairs(list) do
+            for _, a in ipairs(p.alts or {}) do if a.name == name then return p.main.name end end
+            if p.main.name == name then return p.unlinked and ("unlinked: " .. p.unlinked) or "a main" end
+        end
+    end
+end
+eq(mainOf(teamSur, "Alt Orange"), "Mila Orange", "'Main: Mila Orange': her whole name, beside Mila Sauge")
+eq(mainOf(teamSur, "Alt Rex"), "Rex Tilleul", "  a trailing team label still dropped")
+local selfSur = D.Build({ row("Mila Orange", 5, "Main: Mila Orange"), row("Mila Sauge", 5) })
+eq(mainOf(selfSur, "Mila Orange"), "unlinked: self", "  written by Mila Orange herself: a self-link, not Mila Sauge")
+-- A name that is only a team word, and a note that is only a whole name with
+-- one (Codex, #38): links, as before the rename; "Orange", "Parse Orange"
+-- and "Orange - Tank" stay team notes.
+local shortSur = D.Build({ row("Rex Orange", 5), row("Alt Short", 5, "Alt de Orange"), row("Bare Name", 5, "Rex Orange"),
+                           row("Team Plain", 4, "Orange"), row("Team Full", 4, "Parse Orange"),
+                           row("Team Tank", 4, "Orange - Tank") })
+eq(mainOf(shortSur, "Alt Short"), "Rex Orange", "'Alt de Orange': Rex Orange, the one surnamed Orange")
+eq(mainOf(shortSur, "Bare Name"), "Rex Orange", "a note that is only 'Rex Orange': a link to him, not a team")
+eq(names(shortSur.sections.orange), "Team Full, Team Plain, Team Tank",
+   "  'Orange', 'Parse Orange', 'Orange - Tank': team notes, no link")
+-- A raider whose note is "Rex Orange" names a lower rank: Rex is his alt,
+-- and the note gives him no team.
+local raidSur = D.Build({ row("Rex Orange", 5), row("Raid Lead", 4, "Rex Orange") })
+eq(mainOf(raidSur, "Rex Orange"), "Raid Lead", "a raider's 'Rex Orange' note: Rex Orange is his alt")
+eq(names(raidSur.sections.noteam), "Raid Lead", "  and the note puts him in no team")
+local leadSur = D.Build({ row("Rex Orange", 5), row("Lead Name", 1, "Rex Orange") })
+eq(#leadSur.teams.orange.leaders, 0, "  a leader's 'Rex Orange' note: he leads no team")
+
+-- The contract (Codex, #38, two plan rounds): every word but `orange` reads
+-- as v1.0.0 read it (`vert` now meaning Parse Orange); `orange` is a team
+-- word only in a "Parse Orange" label, or in a loose note with none of
+-- v1.0.0's team words whose first two words aren't a member's whole name.
+-- Everyone is a raider of the same level unless said.
+local function where(model, name)
+    for key, list in pairs(model.sections) do
+        for _, p in ipairs(list) do
+            if p.main.name == name then return p.unlinked and ("unlinked: " .. p.unlinked) or key end
+            for _, a in ipairs(p.alts or {}) do if a.name == name then return "alt of " .. p.main.name end end
+        end
+    end
+end
+local function case(rows, holder, expected, label)
+    eq(where(D.Build(rows), holder), expected, label)
+end
+local function ava(note) return row("Ava Ash", 4, note) end
+local function r(name, note) return row(name, 4, note) end
+-- Explicit links: v1.0.0's lookup, `orange` a name word.
+case({ r("Orange Tilleul"), ava("Alt de Orange T") }, "Ava Ash", "alt of Orange Tilleul",
+     "'Alt de Orange T': a first name and a surname's start (Codex, #38)")
+case({ r("Tilleul Sable"), ava("Alt de Orange Tilleul") }, "Ava Ash", "unlinked: missing",
+     "'Alt de Orange Tilleul' with only Tilleul Sable: missing, as in v1.0.0")
+case({ r("Rex Oak"), ava("Alt de Rex Orange") }, "Ava Ash", "alt of Rex Oak", "'Alt de Rex Orange': Rex by first name")
+case({ r("Vertigo Sable"), r("Rex Oak"), ava("Main: Parse Vert Rex") }, "Ava Ash", "alt of Rex Oak",
+     "'Main: Parse Vert Rex': `vert` skipped, as in v1.0.0, not a prefix of Vertigo")
+local guessed = D.Build({ r("Rex Oak"), ava("Main: Rex Oak Parse Vert") })
+eq(where(guessed, "Ava Ash"), "alt of Rex Oak", "'Main: Rex Oak Parse Vert': Rex Oak")
+check(not guessed.personOf[guessed.sections.noteam[1].main.guid].alts[1].linkGuess, "  a whole name: no guess")
+local labelLink = D.LinkOf("Main: Rex - Parse Orange")
+eq(table.concat(labelLink.words, " "), "rex orange", "'Main: Rex - Parse Orange': its words as v1.0.0's")
+eq(D.NoteTeam("Main: Rex - Parse Orange", true), "orange", "  and its label gives Parse Orange")
+-- Loose notes with `orange`: a whole name links, else a team note.
+case({ r("Rex Orange"), ava("Rex Orange heal") }, "Ava Ash", "alt of Rex Orange", "'Rex Orange heal': a whole name, then a word")
+case({ r("Rex Oak"), ava("Rex Orange") }, "Ava Ash", "orange", "'Rex Orange' with only Rex Oak: Parse Orange (accepted)")
+case({ r("Rex Oak"), ava("Alt Rex Orange") }, "Ava Ash", "orange", "'Alt Rex Orange' with only Rex Oak: Parse Orange too")
+case({ r("Rex Orange"), r("R\195\169x Orange"), ava("Rex Orange") }, "Ava Ash", "noteam",
+     "'Rex Orange' beside Rex and R\195\169x Orange: ambiguous, a name: no link, no team")
+case({ r("Rex Orange", "Rex Orange"), r("Rex Oak") }, "Rex Orange", "noteam", "'Rex Orange' by Rex Orange: himself, no team")
+case({ r("Orange"), ava("Orange") }, "Ava Ash", "alt of Orange", "'Orange' and a member named just Orange: a link")
+case({ r("Rex Oak"), ava("Rex Orange Bleu Noir") }, "Ava Ash", "alt of Rex Oak",
+     "two of v1.0.0's teams cancel out: v1.0.0's lookup, Rex by first name")
+-- The "Parse Orange" label: a team, never a link.
+case({ r("Orange Tank"), ava("Parse Orange - Tank") }, "Ava Ash", "orange", "'Parse Orange - Tank' beside Orange Tank: the team")
+case({ r("Orange Tank"), ava("Parse\226\128\148Orange - Tank") }, "Ava Ash", "orange", "  'Parse\226\128\148Orange': the label too")
+case({ r("Orange Tank"), ava("Orange - Tank") }, "Ava Ash", "alt of Orange Tank", "'Orange - Tank' beside Orange Tank: a link")
+case({ r("Orange Tank"), ava("Orange Tank - Parse") }, "Ava Ash", "alt of Orange Tank", "  'Orange Tank - Parse': no label")
+case({ r("Orange Tank"), ava("Parse de Orange Tank") }, "Ava Ash", "alt of Orange Tank", "  'Parse de Orange Tank': no label")
+case({ r("Rex Oak"), ava("Orange - Tank") }, "Ava Ash", "orange", "'Orange - Tank' without Orange Tank: the team")
+case({ r("Rex Oak"), ava("Rex \226\128\148 Parse Orange") }, "Ava Ash", "orange", "'Rex \226\128\148 Parse Orange': the label (accepted)")
+case({ r("Rex Oak"), ava("Parse Orange/Bleu") }, "Ava Ash", "noteam", "'Parse Orange/Bleu': two teams, no link")
+-- v1.0.0's teams decide where they are.
+case({ r("Mila Sauge"), ava("Mila Orange Bleu") }, "Ava Ash", "bleu", "'Mila Orange Bleu': Parse Bleu, as in v1.0.0")
+case({ r("Rex Oak"), ava("Orange/Bleu Rex") }, "Ava Ash", "bleu", "'Orange/Bleu Rex': Parse Bleu, no link")
+eq(D.TeamOf("Orange/Bleu Rex"), nil, "  where TeamOf alone sees two teams")
+case({ ava("Vert/Orange") }, "Ava Ash", "orange", "'Vert/Orange': one team")
+-- Cycles break on the settled team, in either order.
+for _, order in ipairs({ { 1, 2 }, { 2, 1 } }) do
+    local rows = { r("Zane Oak", "Main: Rex Orange"), r("Rex Orange", "Main: Zane Oak") }
+    case({ rows[order[1]], rows[order[2]] }, "Zane Oak", "alt of Rex Orange",
+         "an explicit 'Main: Rex Orange' gives no team: Rex leads, by name (order " .. order[1] .. ")")
+end
+local bleuCycle = D.Build({ r("Zane Oak", "Main: Rex Orange - Parse Bleu"), r("Rex Orange", "Main: Zane Oak") })
+eq(where(bleuCycle, "Rex Orange"), "alt of Zane Oak", "  with 'Parse Bleu' too: Zane has a team and leads")
+eq(where(bleuCycle, "Zane Oak"), "bleu", "  in Parse Bleu")
+case({ r("Zane Oak", "Rex Orange"), r("Rex Orange", "Zane Oak") }, "Zane Oak", "alt of Rex Orange",
+     "bare notes naming each other: Rex leads, by name (Codex, #38)")
+eq(mainOf(shortSur, "Team Tank"), "a main", "  'Orange - Tank' doesn't link to Rex Orange")
 
 --------------------------------------------------------------------------------
 -- The list
@@ -240,15 +353,15 @@ local function header(items, k)
 end
 
 local closed = D.Flatten(model, {})
-eq(kinds(closed), "#direction|#gris|#vert|#bleu|#mauve|#noir|#noteam|#friends|#unknown|#unlinked",
+eq(kinds(closed), "#direction|#gris|#orange|#bleu|#mauve|#noir|#noteam|#friends|#unknown|#unlinked",
     "every header, closed; the optional ones because they have someone")
-local vert = header(closed, "vert")
-eq(vert.online .. "/" .. vert.total, "2/3", "Parse Vert: Kira online, Mila online through Nox, Max offline")
+local orange = header(closed, "orange")
+eq(orange.online .. "/" .. orange.total, "2/3", "Parse Orange: Kira online, Mila online through Nox, Max offline")
 local emptyNoir = header(closed, "noir")
 eq(emptyNoir.total, 0, "an empty team still has its header")
 
-local open = D.Flatten(model, { expanded = { vert = true } })
-eq(kinds(open):match("#vert|([^#]*)#"), "Kira Orage|Max Tilleul|Mila Sauge|  Nox Sauge|",
+local open = D.Flatten(model, { expanded = { orange = true } })
+eq(kinds(open):match("#orange|([^#]*)#"), "Kira Orage|Max Tilleul|Mila Sauge|  Nox Sauge|",
     "one row per main, alts folded but the one played now, nested")
 for _, it in ipairs(open) do
     if it.kind == "person" and it.person.main.name == "Mila Sauge" then
@@ -258,7 +371,7 @@ for _, it in ipairs(open) do
     end
 end
 
-local unfolded = D.Flatten(model, { expanded = { vert = true }, open = { [mila.guid] = true } })
+local unfolded = D.Flatten(model, { expanded = { orange = true }, open = { [mila.guid] = true } })
 check(kinds(unfolded):find("Mila Sauge|  Nox Sauge|  Lou Sauge", 1, true),
     "an opened person: the alt played now first, then the others")
 local nNox = 0
@@ -267,17 +380,17 @@ eq(nNox, 1, "  Nox once")
 
 -- Search: main or alt; an alt reveals itself under its main and opens the section.
 local found = D.Flatten(model, { search = "nox" })
-eq(kinds(found), "#vert|Mila Sauge|  Nox Sauge", "searching an alt shows it under its main, alone")
-eq(kinds(D.Flatten(model, { search = "MILA" })), "#vert|Mila Sauge|  Nox Sauge",
+eq(kinds(found), "#orange|Mila Sauge|  Nox Sauge", "searching an alt shows it under its main, alone")
+eq(kinds(D.Flatten(model, { search = "MILA" })), "#orange|Mila Sauge|  Nox Sauge",
     "searching a main, any case: the main, and where she plays")
-eq(kinds(D.Flatten(model, { search = "lou" })), "#vert|Mila Sauge|  Nox Sauge|  Lou Sauge",
+eq(kinds(D.Flatten(model, { search = "lou" })), "#orange|Mila Sauge|  Nox Sauge|  Lou Sauge",
     "searching an offline alt: under its main, after the alt played now")
 eq(kinds(D.Flatten(model, { search = "nobody at all" })), "", "no match, no header")
 -- A profession: folded like names (accents, case); an alt that has it under
 -- its main; one row per character with the mains unticked.
-eq(kinds(D.Flatten(model, { search = "INGENIER" })), "#vert|Mila Sauge|  Nox Sauge|  Lou Sauge",
+eq(kinds(D.Flatten(model, { search = "INGENIER" })), "#orange|Mila Sauge|  Nox Sauge|  Lou Sauge",
     "searching a profession: the alt that has it, under its main")
-eq(kinds(D.Flatten(model, { search = "ingé", mains = false })), "#vert|=Lou Sauge", "  the mains unticked: that character")
+eq(kinds(D.Flatten(model, { search = "ingé", mains = false })), "#orange|=Lou Sauge", "  the mains unticked: that character")
 eq(kinds(D.Flatten(model, { search = "ingé", online = true })), "", "  filtered out: no match")
 
 -- Professions in a steady order, whatever the club's: crafting, then
@@ -300,30 +413,30 @@ eq(profsOf({ { id = 186, name = "Minage" }, { id = 164, name = "Forge" } }), "Fo
     "  Mining after Blacksmithing")
 
 -- Online filter: persons with a character online; the counts don't move.
-local onl = D.Flatten(model, { online = true, expanded = { vert = true } })
-eq(kinds(onl):match("#vert|([^#]*)#"), "Kira Orage|Mila Sauge|  Nox Sauge|", "online only: Mila stays through Nox")
+local onl = D.Flatten(model, { online = true, expanded = { orange = true } })
+eq(kinds(onl):match("#orange|([^#]*)#"), "Kira Orage|Mila Sauge|  Nox Sauge|", "online only: Mila stays through Nox")
 for _, it in ipairs(onl) do
     if it.kind == "person" and it.person.main.name == "Mila Sauge" then
         eq(it.alts, 1, "  a chevron all the same: Lou, offline")
     end
 end
-local onlOpen = D.Flatten(model, { online = true, expanded = { vert = true }, open = { [mila.guid] = true } })
-eq(kinds(onlOpen):match("#vert|([^#]*)#"), "Kira Orage|Mila Sauge|  Nox Sauge|  Lou Sauge|",
+local onlOpen = D.Flatten(model, { online = true, expanded = { orange = true }, open = { [mila.guid] = true } })
+eq(kinds(onlOpen):match("#orange|([^#]*)#"), "Kira Orage|Mila Sauge|  Nox Sauge|  Lou Sauge|",
     "  unfolded: Lou too, the filter picks persons, not a family's alts")
 -- The main of a person listed through its alt: its name finds the person,
 -- though the main itself is offline. Not with one row per character.
-eq(kinds(D.Flatten(model, { online = true, search = "mila" })), "#vert|Mila Sauge|  Nox Sauge",
+eq(kinds(D.Flatten(model, { online = true, search = "mila" })), "#orange|Mila Sauge|  Nox Sauge",
     "online only, searching an offline main shown through its alt: found")
 eq(kinds(D.Flatten(model, { online = true, search = "mila", mains = false })), "",
     "  one row per character: Mila has no row, no match")
 eq(kinds(D.Flatten(model, { online = true, cap = true, search = "mila" })), "",
     "  nobody of hers passing: no match")
 -- An online alt the level filter drops isn't in the nest.
-local capped = D.Flatten(model, { cap = true, expanded = { vert = true } })
+local capped = D.Flatten(model, { cap = true, expanded = { orange = true } })
 check(kinds(capped):find("Mila Sauge", 1, true) and not kinds(capped):find("Nox Sauge", 1, true),
     "level 60 only: Mila (60) listed, Nox (59) online but out of her nest")
-local onlVert = header(onl, "vert")
-eq(onlVert.online .. "/" .. onlVert.total, "2/3", "the online filter doesn't change the counts")
+local onlOrange = header(onl, "orange")
+eq(onlOrange.online .. "/" .. onlOrange.total, "2/3", "the online filter doesn't change the counts")
 
 -- The level filter (Codex, review round 2).
 local function lvlModel(mainLevel, mainOnline, altLevel, altOnline)
@@ -346,16 +459,16 @@ eq(kinds(D.Flatten(model, { cap = true, search = "lys" }, 60)), "", "a filtered-
 
 -- "Afficher les mains" unticked: one row per character, by name, in its
 -- person's section; the filters and the search pick characters, not persons.
-local flat = D.Flatten(model, { mains = false, expanded = { vert = true } })
-eq(kinds(flat):match("#vert|([^#]*)#"), "=Kira Bouclier|=Kira Orage|=Lou Sauge|=Max Tilleul|=Mila Sauge|=Nox Sauge|",
+local flat = D.Flatten(model, { mains = false, expanded = { orange = true } })
+eq(kinds(flat):match("#orange|([^#]*)#"), "=Kira Bouclier|=Kira Orage|=Lou Sauge|=Max Tilleul|=Mila Sauge|=Nox Sauge|",
     "one row per character, by name")
-eq(kinds(D.Flatten(model, { mains = false, online = true, expanded = { vert = true } })):match("#vert|([^#]*)#"),
+eq(kinds(D.Flatten(model, { mains = false, online = true, expanded = { orange = true } })):match("#orange|([^#]*)#"),
     "=Kira Orage|=Nox Sauge|", "  online only: the characters online, Nox without Mila")
-eq(kinds(D.Flatten(model, { mains = false, search = "nox" })), "#vert|=Nox Sauge", "  a search: the character alone")
+eq(kinds(D.Flatten(model, { mains = false, search = "nox" })), "#orange|=Nox Sauge", "  a search: the character alone")
 eq(kinds(D.Flatten(b, { mains = false, cap = true, expanded = { gris = true } }, 60)):match("#gris|([^#]*)#"), "=Lev Alt|",
     "  the level filter: the 60 alt without its 59 main")
 local firstChar
 for _, it in ipairs(flat) do if it.kind == "char" then firstChar = it break end end
-eq(firstChar and firstChar.section, "vert", "  each row knows its section")
+eq(firstChar and firstChar.section, "orange", "  each row knows its section")
 
 done("test_directory")

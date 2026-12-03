@@ -3,6 +3,18 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.0.1
+
+- L'équipe Parse Vert devient **Parse Orange**, avec sa couleur. Une note qui dit encore
+  `Parse Vert` compte pour Parse Orange, le temps que les notes changent, et la section reste
+  ouverte ou fermée comme vous l'aviez laissée.
+
+---
+
+- The Parse Vert team is now **Parse Orange**, in its colour. A note that still says `Parse Vert`
+  counts for Parse Orange while the notes change, and the section stays open or closed as you
+  left it.
+
 ## v1.0.0
 
 La première version de Parse Partout.

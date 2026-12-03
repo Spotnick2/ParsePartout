@@ -10,9 +10,10 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.0.0, the first release** (2026-12-02, #35): the **Annuaire** (#18), the guild
-directory (teams, alts, an officer version check), in Blizzard's guild window and in our own
-(`/pp`); the level-60 announcement (#19); mains from the guild's account count (#27).
+**Status: v1.0.1** (2026-12-02; #37 renamed Parse Vert to Parse Orange). v1.0.0 (#35), the first
+release: the **Annuaire** (#18), the guild directory (teams, alts, an officer version check), in
+Blizzard's guild window and in our own (`/pp`); the level-60 announcement (#19); mains from the
+guild's account count (#27).
 `docs/ANNUAIRE.md` holds its rules and in-game checklist. Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 

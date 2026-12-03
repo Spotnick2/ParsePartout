@@ -93,6 +93,13 @@ local function saved()
     local s = db.annuaire
     if type(s.expanded) ~= "table" then s.expanded = {} end
     if type(s.people) ~= "table" then s.people = {} end
+    -- A renamed team keeps the player's open or closed choice (#37).
+    for old, key in pairs(Directory.OLD_TEAMS) do
+        if s.expanded[old] ~= nil then
+            if s.expanded[key] == nil then s.expanded[key] = s.expanded[old] end
+            s.expanded[old] = nil
+        end
+    end
     return s
 end
 
@@ -463,7 +470,7 @@ local function place(row, el, cols)
 end
 
 -- The rank column, for a person's main only (an alt has no authority of its
--- own): a leader's rank and team ("Conclave · Vert"), an unmapped rank's
+-- own): a leader's rank and team ("Conclave · Orange"), an unmapped rank's
 -- name, why an alt isn't linked. Raiders and friends: their section says it.
 local GOLD = "|cffffd100"
 local function role(el)

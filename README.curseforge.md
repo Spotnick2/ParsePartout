@@ -10,9 +10,9 @@ Forever**.
 
 ## The whole guild, in order
 
-![The guild directory in the Guild & Communities window: the leadership, then the Parse Vert team, with each player's level, rank and team, zone and professions](https://media.forgecdn.net/attachments/2322/166/annuaire-jpg.jpg)
+![The guild directory in the Guild & Communities window: the leadership, then a raid team, with each player's level, rank and team, zone and professions](https://media.forgecdn.net/attachments/2322/166/annuaire-jpg.jpg)
 
-The **directory** sorts every player into the leadership, the five raid teams (Gris, Vert, Bleu,
+The **directory** sorts every player into the leadership, the five raid teams (Gris, Orange, Bleu,
 Mauve and Noir), the raiders without a team and the friends of the guild. Each row has the level,
 rank and team, zone and both professions. Your own team is open first.
 
@@ -42,12 +42,12 @@ the Guild Information, then those who didn't answer.
 ## Nothing to set up
 
 The directory reads what the guild already has: its ranks, the public notes members already write
-(`Parse Vert`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
+(`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.0.0
+## New in 1.0.1
 
-The first release: the directory, the version check and the level-60 announcement.
+Parse Vert is now **Parse Orange**, in orange. Notes that still say Parse Vert keep counting for it.
 
 ## Get started
 
@@ -72,7 +72,7 @@ Partout** sur **World of Warcraft: Forever**.
 
 ## Toute la guilde, en ordre
 
-L'**annuaire** range chaque joueur : la direction, les cinq équipes de raid (Gris, Vert, Bleu,
+L'**annuaire** range chaque joueur : la direction, les cinq équipes de raid (Gris, Orange, Bleu,
 Mauve et Noir), les raideurs sans équipe et les amis de la guilde. Chaque ligne donne le niveau,
 le rang et l'équipe, la zone et les deux métiers. Votre équipe est ouverte d'abord.
 
@@ -103,12 +103,13 @@ la version inscrite dans les Informations de guilde, puis ceux qui n'ont pas ré
 ## Rien à configurer
 
 L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que les membres écrivent
-déjà (`Parse Vert`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
+déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.0.0
+## Nouveau dans la 1.0.1
 
-La première version : l'annuaire, la vérification des versions et l'annonce du niveau 60.
+Parse Vert devient **Parse Orange**, en orange. Les notes qui disent encore Parse Vert comptent
+toujours pour elle.
 
 ## Pour commencer
 

@@ -25,8 +25,8 @@ WoW.guild = {
     ranks = { "Guild Master", "Conclave", "Officier", "Core Lead", "Raider", "Member", "Initiate" },
     members = {
         member("Aline Dubois", 5, "", true),
-        member("Emma Sapin", 1, "Parse Vert", true),
-        member("Mila Sauge", 4, "Parse Vert", false),
+        member("Emma Sapin", 1, "Parse Orange", true),
+        member("Mila Sauge", 4, "Parse Orange", false),
         member("Nox Sauge", 5, "Main: Mila Sauge", true),
         member("Init Iate", 6, "", false),
         member("Lost Alt", 5, "Main: Nobody", false),
