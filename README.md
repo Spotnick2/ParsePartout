@@ -20,7 +20,7 @@ Tout cela ne fonctionne que pour les membres de la guilde **Parse Partout** : ai
 d'onglet, rien n'est lu ni envoyé, et `/pp` le dit.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/annuaire.jpg" alt="L'annuaire dans la fenêtre Guilde et communautés : la direction, puis l'équipe Parse Vert, avec le niveau, le rang et l'équipe, la zone et les métiers de chacun" width="780">
+  <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/annuaire.jpg" alt="L'annuaire dans la fenêtre Guilde et communautés : la direction, puis une équipe de raid, avec le niveau, le rang et l'équipe, la zone et les métiers de chacun" width="780">
 </p>
 
 ## L'annuaire
@@ -33,13 +33,13 @@ L'annuaire s'ouvre à deux endroits :
   se ferme avec Échap et s'agrandit avec son bouton d'agrandissement.
 
 **Les sections.** La liste groupe les joueurs : **Direction**, les cinq équipes (**Parse Gris**,
-**Parse Vert**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**), **Raideurs sans équipe**, **Amis
+**Parse Orange**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**), **Raideurs sans équipe**, **Amis
 de la guilde**, puis, s'il y en a, **Rangs non reconnus** et **Alts à relier**. Au premier
 affichage, seule votre équipe est ouverte (celle de votre main si vous jouez un alt). Ce que vous
 ouvrez ou fermez est gardé d'une session à l'autre.
 
 **Les colonnes** : **Niv.**, **Personnage**, **Rang · Équipe** (pour la direction : « Conclave ·
-Vert »), **Zone** et **Métiers** (les deux métiers de chacun, en icônes, avec leur nom quand la
+Orange »), **Zone** et **Métiers** (les deux métiers de chacun, en icônes, avec leur nom quand la
 fenêtre est agrandie). La classe se lit à l'icône et à la couleur du nom. Au survol, chaque ligne
 décrit son personnage : sa classe, le main d'un alt, ses alts, ses métiers, sa note. Les noms de
 zones, de rangs et de métiers restent ceux du jeu, dans sa langue.
@@ -75,12 +75,14 @@ L'annuaire lit la liste de la guilde et ses **notes publiques**. Rien n'est envo
 
 | Note publique | Sens |
 |---|---|
-| `Parse Vert` (ou `vert`, `Parse Mauve - Tank`, …) | l'équipe du personnage |
+| `Parse Orange` (ou `orange`, `Parse Mauve - Tank`, …) | l'équipe du personnage |
 | `Main: Prénom Nom` | ce personnage est un alt de *Prénom Nom* (la forme la plus sûre) |
 | `Alt de Prénom`, `Alt of Nom`, `Reroll de …` | la même chose, avec le prénom, le nom, ou leur début |
 | `Prénom` ou `Nom` seul (`Karuzo`, `Karuzo - alch`) | probablement un alt de ce membre |
 
-- Une note d'équipe doit nommer **une seule** équipe : `Parse Vert/Bleu` ne compte pas.
+- Une note d'équipe doit nommer **une seule** équipe : `Parse Orange/Bleu` ne compte pas.
+- `Parse Vert`, l'ancien nom de Parse Orange, compte encore pour Parse Orange, le temps que les
+  notes changent.
 - Les accents et les majuscules ne comptent pas : `alt de elodie` trouve *Élodie*.
 - Une note `Main:` ou `Alt de` qui ne trouve personne, ou plusieurs membres, met l'alt dans
   **Alts à relier**. Une note qui n'est qu'un nom et ne trouve personne (le nom d'un autre jeu)
@@ -218,12 +220,12 @@ The directory opens in two places:
   and maximizes with its maximize button.
 
 **Sections.** Players are grouped into **Leadership**, the five teams (**Parse Gris**, **Parse
-Vert**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**), **Raiders without a team**, **Friends of
+Orange**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**), **Raiders without a team**, **Friends of
 the guild**, then, when there are any, **Unrecognized ranks** and **Alts to link**. On first open
 only your team is open (your main's, when you play an alt). What you open or close is kept
 between sessions.
 
-**Columns**: **Lvl**, **Character**, **Rank · Team** (for the leadership: "Conclave · Vert"),
+**Columns**: **Lvl**, **Character**, **Rank · Team** (for the leadership: "Conclave · Orange"),
 **Zone** and **Professions** (everyone's two, as icons, with their names when the window is
 maximized). The class shows by its icon and the name's colour. Hovering a row describes its
 character: its class, an alt's main, its alts, its professions, its note. Zone, rank and
@@ -259,12 +261,13 @@ The directory reads the guild roster and its **public notes**. Nothing is sent a
 
 | Public note | Meaning |
 |---|---|
-| `Parse Vert` (or `vert`, `Parse Mauve - Tank`, …) | the character's team |
+| `Parse Orange` (or `orange`, `Parse Mauve - Tank`, …) | the character's team |
 | `Main: First Surname` | this character is an alt of *First Surname* (the surest form) |
 | `Alt de First`, `Alt of Surname`, `Reroll de …` | the same, with the first name, the surname, or their start |
 | `First` or `Surname` alone (`Karuzo`, `Karuzo - alch`) | probably an alt of that member |
 
-- A team note must name **exactly one** team: `Parse Vert/Bleu` doesn't count.
+- A team note must name **exactly one** team: `Parse Orange/Bleu` doesn't count.
+- `Parse Vert`, Parse Orange's former name, still counts for Parse Orange while the notes change.
 - Accents and case don't count: `alt de elodie` finds *Élodie*.
 - A `Main:` or `Alt de` note that finds no one, or several members, puts the alt in **Alts to
   link**. A note that is only a name and finds no one (a name from another game) stays a plain

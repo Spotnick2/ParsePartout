@@ -32,9 +32,11 @@ plan, which Codex reviewed to consensus (2026-12-02).
   raids; `Member` is a friend of the guild. Rank index 0 always leads, whatever its name. Any
   other rank goes to **Rangs non reconnus**, never mapped silently: a leader rank authorizes the
   version check, so `Côre Lead` is not `Core Lead` (only search and alt notes fold accents).
-- **Teams**: a note names a team when exactly one distinct team word (`gris`, `vert`, `bleu`,
+- **Teams**: a note names a team when exactly one distinct team word (`gris`, `orange`, `bleu`,
   `mauve`, `noir`) is among its words. Punctuation, UTF-8 dashes and quotes split words; case and
-  accents are dropped (`Directory.Fold`). `Vertigo`, `Noirâtre` and `Parse Vert/Bleu` name none.
+  accents are dropped (`Directory.Fold`). `Orangeade`, `Noirâtre` and `Parse Orange/Bleu` name
+  none. A team's former name still names it (`Directory.OLD_TEAMS`): `vert` reads as Parse
+  Orange since the rename (#37, 2026-12-02), and a choice saved for `vert` moves to `orange`.
 - **Alt links** come first, read from notes as members write them (the owner, 2026-12-02: "wing
   it" until officers have tools; this replaces the plan's "never a guess"). `Directory.LinkOf`:
   - `Main: X` (a colon) and `Alt de X`, `Alt of X`, `Alt d'X`, `Reroll de X`: explicit; the

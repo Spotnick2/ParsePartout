@@ -15,8 +15,8 @@ local function guild()
         ranks = { "Guild Master", "Conclave", "Officier", "Core Lead", "Raider", "Member" },
         members = {
             member("Aline Dubois", 5, "Player-1-0000A11E", { level = 40, class = "MAGE", className = "Mage" }),
-            member("Leia Lead", 2, "Player-1-00000002", { note = "Parse Vert" }),
-            member("Kira Orage", 4, "Player-1-00000003", { note = "Parse Vert", online = false }),
+            member("Leia Lead", 2, "Player-1-00000002", { note = "Parse Orange" }),
+            member("Kira Orage", 4, "Player-1-00000003", { note = "Parse Orange", online = false }),
             member("Kira Bouclier", 5, "Player-1-00000004", { note = "Main: Kira Orage" }),
         },
     }
@@ -36,8 +36,8 @@ Roster.OnChange(function(what) seen[#seen + 1] = what end)
 local model, reason = Roster.Model()
 check(model ~= nil, "a complete roster gives a model")
 eq(reason, nil, "  current")
-eq(#model.sections.vert, 1, "Kira Orage is under Parse Vert")
-eq(#model.sections.vert[1].alts, 1, "  with his alt")
+eq(#model.sections.orange, 1, "Kira Orage is under Parse Orange")
+eq(#model.sections.orange[1].alts, 1, "  with his alt")
 eq(Roster.Guild(), "Parse Partout", "the guild is known")
 eq(requests, 1, "a fresh roster was asked for at login")
 eq(Roster.ByGuid("Player-1-00000003").class, "Guerrier", "the class name is the client's")

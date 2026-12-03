@@ -29,22 +29,30 @@ Directory.RANKS = {
 }
 
 -- The five raid teams, in the guild's order. `key` is the word a note names;
--- the displayed names ("Parse Vert") are Locale.lua's SECTION_<key>.
+-- the displayed names ("Parse Orange") are Locale.lua's SECTION_<key>.
 -- `color` tints a team's header bar; `text`, when given, is its name's colour
 -- in a row, lighter than the offline grey (a dark grey reads as disabled).
 Directory.TEAMS = {
     { key = "gris",  color = { 0.62, 0.63, 0.66 }, text = { 0.82, 0.83, 0.86 } },
-    { key = "vert",  color = { 0.28, 0.72, 0.30 } },
+    { key = "orange", color = { 0.95, 0.50, 0.12 } },
     { key = "bleu",  color = { 0.26, 0.50, 0.92 }, text = { 0.40, 0.62, 1.00 } },
     { key = "mauve", color = { 0.62, 0.40, 0.88 } },
     { key = "noir",  color = { 0.36, 0.36, 0.40 }, text = { 0.72, 0.72, 0.80 } },
 }
+-- A team's former names: a note that still says one names that team, while
+-- officers edit the notes one by one (#37: Parse Vert became Parse Orange,
+-- 2026-12-02). Saved view state follows too (Annuaire.lua).
+Directory.OLD_TEAMS = { vert = "orange" }
 local TEAM = {}
 for _, t in ipairs(Directory.TEAMS) do TEAM[t.key] = t end
 Directory.TEAM = TEAM
+-- A note's word -> its team's key: the keys, and the former names.
+local TEAM_WORD = {}
+for key in pairs(TEAM) do TEAM_WORD[key] = key end
+for old, key in pairs(Directory.OLD_TEAMS) do TEAM_WORD[old] = key end
 
 -- The sections, in order. Optional ones show only when someone is in them.
-Directory.SECTIONS = { "direction", "gris", "vert", "bleu", "mauve", "noir", "noteam", "friends", "unknown", "unlinked" }
+Directory.SECTIONS = { "direction", "gris", "orange", "bleu", "mauve", "noir", "noteam", "friends", "unknown", "unlinked" }
 Directory.OPTIONAL = { noteam = true, unknown = true, unlinked = true }
 Directory.SECTION_COLORS = {
     direction = { 0.90, 0.69, 0.23 }, friends = { 0.74, 0.56, 0.30 },
@@ -122,15 +130,17 @@ function Directory.Words(note)
     return words
 end
 
--- The team a note names: exactly one distinct team word, else nil.
--- "Parse Vert", "parse vert", "Parse Mauve - Tank", "Bleu" name one;
--- "Vertigo" and "Parse Vert/Bleu" don't.
+-- The team a note names: exactly one distinct team, else nil.
+-- "Parse Orange", "parse orange", "Parse Mauve - Tank", "Bleu" name one, and
+-- so does "Parse Vert", its former name (one team, even beside "Orange");
+-- "Orangeade" and "Parse Orange/Bleu" don't.
 function Directory.TeamOf(note)
     local found
     for _, w in ipairs(Directory.Words(note)) do
-        if TEAM[w] then
-            if found and found ~= w then return nil end
-            found = w
+        local key = TEAM_WORD[w]
+        if key then
+            if found and found ~= key then return nil end
+            found = key
         end
     end
     return found
@@ -140,7 +150,7 @@ end
 -- the teams.
 local SKIP = { main = true, alt = true, alts = true, reroll = true, the = true, le = true, la = true,
                les = true, of = true, de = true, d = true, du = true, parse = true }
-for _, t in ipairs(Directory.TEAMS) do SKIP[t.key] = true end
+for w in pairs(TEAM_WORD) do SKIP[w] = true end
 local ALT_WORD = { alt = true, reroll = true }
 local GLUE = { of = true, de = true, d = true, du = true }
 

@@ -22,10 +22,10 @@ WoW.guild = {
     members = {
         member("Aline Dubois", 5, "", true, { class = "MAGE", className = "Mage", level = 40, guid = "Player-1-0000A11E" }),
         member("Gm Boss", 0),
-        member("Emma Sapin", 1, "Parse Vert", true),
-        member("Kira Orage", 4, "Parse Vert", true, { prof1 = { 171, "Alchimie" }, prof2 = { 182, "Herboristerie" } }),
+        member("Emma Sapin", 1, "Parse Orange", true),
+        member("Kira Orage", 4, "Parse Orange", true, { prof1 = { 171, "Alchimie" }, prof2 = { 182, "Herboristerie" } }),
         member("Kira Bouclier", 5, "Main: Kira Orage", false, { prof1 = { 202, "Ingénierie" } }),
-        member("Mila Sauge", 4, "Parse Vert"),
+        member("Mila Sauge", 4, "Parse Orange"),
         member("Nox Sauge", 5, "Main: Mila Sauge", true, { zone = "Ashenvale", level = 59 }),
         member("Max Tilleul", 4, "Parse Bleu", false, { level = 58 }),
         member("Init Iate", 6),
@@ -136,10 +136,10 @@ local function personRow(name)
 end
 
 -- Closed sections: one header each, with its online count.
-local h = headerRow("vert")
-eq(h.hName:GetText(), "Parse Vert", "the team's name")
+local h = headerRow("orange")
+eq(h.hName:GetText(), "Parse Orange", "the team's name")
 eq(h.hCount:GetText(), "2/2 en ligne", "  two persons, both online (Mila through Nox)")
-eq(h.hLeft._vertex[2], PP.Directory.SECTION_COLORS.vert[2], "  its header in the team's colour")
+eq(h.hLeft._vertex[2], PP.Directory.SECTION_COLORS.orange[2], "  its header in the team's colour")
 eq(headerRow("unknown").hName:GetText(), "Rangs non reconnus", "an unmapped rank is shown")
 eq(headerRow("unlinked").hName:GetText(), "Alts à relier", "  and an unlinked alt")
 check(headerRow("noteam") == nil, "no 'without a team' section when empty")
@@ -153,7 +153,7 @@ eq(next(ParsePartoutDB.annuaire.expanded or {}), nil, "  nothing saved until the
 -- Opening a team: its persons, class colours, the alts played now in the
 -- nest, the others behind the chevron.
 click(h)
-eq(ParsePartoutDB.annuaire.expanded.vert, true, "an open section is saved")
+eq(ParsePartoutDB.annuaire.expanded.orange, true, "an open section is saved")
 local kira = personRow("Kira Orage")
 check(kira, "Kira Orage is listed")
 check(kira.name:GetText():find("|cffc69b6d", 1, true), "  in his class colour")
@@ -199,7 +199,7 @@ end
 local tip = tipOf(personRow("Mila Sauge"))
 local text = table.concat(tip, " | ")
 check(tip[1]:find("Mila Sauge", 1, true), "the main's tooltip: the main")
-check(text:find("Raider", 1, true) and text:find("Note : Parse Vert", 1, true) and text:find("Alts : ", 1, true),
+check(text:find("Raider", 1, true) and text:find("Note : Parse Orange", 1, true) and text:find("Alts : ", 1, true),
       "  rank, note, alts")
 check(text:find("En ligne sur", 1, true), "  and where she plays")
 local noxTip = tipOf(personRow("Nox Sauge"))
@@ -250,8 +250,8 @@ panel.search._scripts.OnTextChanged(panel.search)
 -- in the rank column, the team in a colour that doesn't read as offline.
 click(headerRow("direction"))
 local emma = personRow("Emma Sapin")
-eq(emma.info:GetText(), "|cffffd100Conclave|r · " .. A.TeamText("vert"), "a leader: rank and team")
-check(A.TeamText("vert"):find("Vert|r", 1, true) and not A.TeamText("vert"):find("Parse", 1, true),
+eq(emma.info:GetText(), "|cffffd100Conclave|r · " .. A.TeamText("orange"), "a leader: rank and team")
+check(A.TeamText("orange"):find("Orange|r", 1, true) and not A.TeamText("orange"):find("Parse", 1, true),
     "  the team's short name")
 eq(A.TeamText("noir"), "|cffb8b8ccNoir|r", "Parse Noir's name lighter than its bar's grey")
 click(headerRow("direction"))
@@ -291,7 +291,7 @@ eq(rawget(ParsePartoutDB, "showMains"), false, "  unticked: saved")
 local flat = {}
 for _, r in ipairs(rows()) do if r.el.kind ~= "header" then flat[#flat + 1] = r.el.kind .. ":" .. r.el.char.name end end
 eq(table.concat(flat, ","), "char:Kira Bouclier,char:Kira Orage,char:Mila Sauge,char:Nox Sauge",
-    "  Parse Vert: each character its own row, by name")
+    "  Parse Orange: each character its own row, by name")
 check(not personRow("Nox Sauge").treeV:IsShown(), "  no nest")
 mila = personRow("Mila Sauge")
 check(mila.name:GetText():find("|cff808080", 1, true) and not mila.dot:IsShown(), "  Mila as she is: offline")
@@ -329,7 +329,7 @@ panel.online:SetChecked(true)
 click(panel.online)
 eq(ParsePartoutDB.annuaire.online, true, "the online filter is saved")
 check(personRow("Mila Sauge"), "online: Mila stays through Nox")
-eq(headerRow("vert").hCount:GetText(), "2 joueurs en ligne", "  a header counts the players online")
+eq(headerRow("orange").hCount:GetText(), "2 joueurs en ligne", "  a header counts the players online")
 eq(headerRow("bleu").hCount:GetText(), "", "  nothing when nobody is")
 panel.cap:SetChecked(true)
 click(panel.cap)
@@ -399,13 +399,13 @@ D._test.finish()
 eq(clip:GetWidth(), D.WIDTH, "  to its width")
 local bp = panel.body._points[2]
 check(bp and bp[2] == clip, "the list narrows beside it")
-eq(D.Team(), "vert", "the last team opened is shown")
+eq(D.Team(), "orange", "the last team opened is shown")
 local teams = D._test.pages().teams
 local drawn = {}
 local _, trows = WoW.drawList(teams.box, teams)
 for _, r in ipairs(trows) do drawn[#drawn + 1] = r.el.title or r.text:GetText() end
 local listed = table.concat(drawn, " | ")
-check(listed:find("Encadrement", 1, true) and listed:find("Emma Sapin", 1, true), "Encadrement: the Conclave on Parse Vert")
+check(listed:find("Encadrement", 1, true) and listed:find("Emma Sapin", 1, true), "Encadrement: the Conclave on Parse Orange")
 check(listed:find("Raideurs · 2", 1, true), "  Raideurs · 2")
 check(listed:find("Kira Orage", 1, true) and listed:find("Mila Sauge", 1, true), "  the two raiders")
 -- Opening another team in the list switches the drawer.
@@ -419,7 +419,7 @@ D._test.finish()
 eq(D.Current(), nil, "the drawer closes")
 check(not clip:IsShown(), "  and hides")
 eq(panel.search:GetText(), "kira", "  the search kept")
-eq(ParsePartoutDB.annuaire.expanded.vert, true, "  the open sections kept")
+eq(ParsePartoutDB.annuaire.expanded.orange, true, "  the open sections kept")
 panel.search:SetText("")
 panel.search._scripts.OnTextChanged(panel.search)
 -- A team opened while the drawer is closed: the drawer reopens on it.
