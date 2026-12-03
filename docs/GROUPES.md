@@ -60,7 +60,7 @@ Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its 
     listing `id` and `op`).
   - **Drain, then reset**: the old core keeps ticking **only its pending removals** (those just
     made and any already pending): `GX` / `LX` until sent or 7 min, a `GW` once more at the next
-    clear tick; in a dungeon they wait for the lockdown to end. Every queued copy is checked by
+    clear tick; under a chat lockdown they wait for it to end. Every queued copy is checked by
     `still()` when it actually leaves: ordinary traffic only from the enabled core (no `GR`, `GL`,
     `LF` or `GQ` answer after off), a removal only while its guild generation is current and its
     record within its retry limit and deadline. When nothing is pending the old core resets.
@@ -111,7 +111,7 @@ Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its 
 - **Logoff**: an entry whose owner's row reads `offline` in a roster read **newer than the
   entry's last message** is hidden and can't be applied to; a newer message shows it again;
   expiry drops it. A missing row or a secret flag proves nothing. One's own application to a
-  hidden listing is kept, its actions disabled, and comes back with it. (P8 measures the delay.)
+  hidden listing is kept, its actions disabled, and comes back with it. (P8: a logoff read offline 17 s after the last message, GuildSpy loaded.)
 - **Filled**: the size reaches the capacity, or the need reaches `0/0/0` → `GX f`. A join from
   outside the board changes the size only.
 - **Lost lead** (`PARTY_LEADER_CHANGED`, `GROUP_ROSTER_UPDATE`) → `GX l`, and the panel says why.
@@ -129,11 +129,16 @@ Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its 
   (unless Prolonger); a player with a listing can't raise one. Its kind `a` means any activity,
   its instance 0 any instance of that kind. Clicking a player: Chuchoter; a leader with a live
   listing also gets Inviter (a plain invite: no role tracked, the need unchanged).
-- **Chat lockdown** (`C_ChatInfo.InChatMessagingLockdown()`, or a send result 11 or 3): the
-  owner's entry stays dirty and its removals pending; the next clear tick sends them. An
-  application in lockdown fails at once with the reason ("Le jeu bloque les messages ici"). A
-  leader inside a dungeon can't update; the listing expires on the others after 7 min and comes
-  back after they leave. (P6.)
+- **Chat lockdown** (`C_ChatInfo.InChatMessagingLockdown()`, or a send result 11): the owner's
+  entry stays dirty and its removals pending; the next clear tick sends them. An application in
+  lockdown fails at once with the reason ("Le jeu bloque les messages ici"). **A send result 3**
+  is the client's throttle, not a lockdown (ChatThrottleLib normally queues before it): the same
+  retry for entries and removals, and an application refused with it gives its own reason ("Trop
+  de messages envoyés : réessayez dans un moment"). P6
+  measured no lockdown inside a 5-player dungeon, at zone-in or in combat with trash: messages
+  leave and arrive there as outside. The handling stays for a lockdown elsewhere (a boss
+  encounter wasn't measured); a leader under one can't update, the listing expires on the others
+  after 7 min and comes back after it ends.
 - **Nothing stale leaves the queue**: a `GL` / `LF` leaves only while its `id` and `rev` are the
   entry's current ones and it isn't removed; a `GA` only while its `op` is the current
   application; a `GW` while its listing is current; a `GQ` only while its token is current. A
@@ -311,7 +316,8 @@ Blizzard's frame is ever written.
   Soigneur · 1 min", "Invitation reçue : acceptez-la") with Retirer; the explanation is in its
   tooltip.
 - **Publishing** (Publier une annonce): Activité (type, instance with its thumbnail, a typed
-  minimum level); Votre groupe (each member a chip read from the party's units; its role icon is
+  minimum level, prefilled with the instance's `minLevelSuggestion`: `minLevel` is 0 for every
+  activity, P9); Votre groupe (each member a chip read from the party's units; its role icon is
   the control: dotted = guessed from the class, solid = confirmed, none = the class's only role;
   tooltip "Rôle suggéré / Ce rôle est estimé selon la classe du personnage. / Cliquez pour le
   modifier."); Rôles recherchés (three steppers capped at the free spots; the suggestion is the
@@ -335,10 +341,12 @@ Blizzard's frame is ever written.
   sought, age, one's application state, why a group isn't compatible, the click hints.
 - **Instance art**: each instance's own loading screen, which the client already shows at
   zone-in: activity `MapID` → `Map.LoadingScreenID` → `LoadingScreens.NarrowScreenFileDataID`.
-  47 of the 56 dungeon and raid activities have one (Deadmines 131833, Zul'Farrak 131885, Molten
-  Core 131851, …); the 9 without are Forever's own instances and show the category icon. Drawn
-  with `SetTexture(fileID)` and `SetTexCoord` to a 48×28 band (one shared crop, a per-id
-  override only where P9 shows a poor one), full brightness, a one-pixel bronze border
+  The tables resolve 47 of the 56 dungeon and raid activities (Deadmines 131833, Zul'Farrak
+  131885, Molten Core 131851, …), but P9 showed 7 of them as the missing-texture green: their
+  files (ids over 6,000,000, all Forever's own instances) aren't in the client. So 40 have art;
+  the other 16 show the category icon. Drawn with `SetTexture(fileID)` and `SetTexCoord` to a
+  48×28 band (one shared crop, x 0.10-0.90, y 0.20-0.80, which avoids the game's logo at the top
+  of every loading screen; no per-instance override, P9), full brightness, a one-pixel bronze border
   (`PixelUtil`); a pooled row going back to an icon resets its coordinates. Nothing is shipped:
   the client draws its own art. The Encounter Journal doesn't load on Forever (game type
   `camelot`).
@@ -353,7 +361,7 @@ Blizzard's frame is ever written.
 ## Alerts and counts
 
 - **A new applicant** (the leader): one chat line, "Théo Mousse postule comme Soigneur pour
-  Zul'Farrak. [Voir]", and a soft sound (P10 picks it), at most one sound per 15 s; once per GUID
+  Zul'Farrak. [Voir]", and a soft sound (8960, the ready check: P10), at most one sound per 15 s; once per GUID
   per listing (`alerted`), across withdraw and reapply. Settings `groupChat` and `groupSound`.
 - **The count** (`core.Unseen()`): new applicants to one's listing, new listings one can join,
   answers to one's applications; availabilities never count. Shown on our tab and on the minimap
@@ -368,9 +376,10 @@ Blizzard's frame is ever written.
   `core.Reset` and the counter keeps increasing, so an old link never selects a new entry. An
   unknown key opens the board.
 - **Opening the finder** (the Groupes button, `/pp groupes`, the minimap, [Voir]): refused in
-  combat with a line; the finder unusable → the reason. Already open: our page. Hidden: P3 decides
-  between opening it from our code (finished a frame later only if no native selection came in
-  between) and asking the player to press the finder's key, the page shown at its next open.
+  combat with a line; the finder unusable → the reason. Already open: our page. Hidden: opened from
+  our code (P3: cold, warm, from a slash command and from [Voir], Blizzard's own actions intact
+  after), finished a frame later only if no native selection came in between. The pending open
+  (the player presses the finder's key, the page shown at its next open) stays for a refusal.
 - **Matching notifications** (PR E, `groupMatchChat`): for a player with an active availability
   (told about groups) and a leader with a live listing (told about players).
   - **Match**: kind (an availability's `a` matches any), instance (0 matches any), level ≥ the
@@ -401,14 +410,23 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 | P1 the finder at login, at level 60 and low | when the tab attaches; "the finder is unusable" |
 | P2 the tab, the page and the HIGH band over each Blizzard page | the cover's arrangement (a gate before PR C's panel) |
 | P3 opening the finder from addon code, cold and warm, and from a link | the Groupes button, `/pp groupes`, the minimap clicks, [Voir] |
-| P4 `C_PartyInfo.InviteUnit` from a click | Inviter (if refused: a copy box, and the issue's invite criterion stays open) |
-| P5 `ChatFrameUtil.SendTell` from a click | Chuchoter (if tainted: a copy box) |
+| P4 `C_PartyInfo.InviteUnit` from a click | Inviter (measured: works; no copy box) |
+| P5 `ChatFrameUtil.SendTell` from a click | Chuchoter (measured: works; no copy box) |
 | P6 addon messages in an instance, by direction and channel | chat lockdown |
 | P7 reading the group (units, GUIDs, events) | rule 8, the form's members, lost lead |
 | P8 how fast a logoff shows in the roster | the logoff hiding rule |
 | P9 activities: picker, capacity, names, art | `Capacity`, the instance list, `GroupesData.lua`, the crops |
 | P10 the alert sound | `groupSound` |
 | P11 `UnitGetAvailableRoles`, secret or not | eligibility, role preselection |
+
+Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P2 over Parcourir and the Who page (no
+click under our page reached a Blizzard control, and every native selection, `/who` included,
+hides it); P3; P4; P5; P6 in a 5-player dungeon (no lockdown); P7 but a promotion; P8 with
+GuildSpy loaded; P9 (the French names from the client table, `wago.py --locale frFR`); P10; P11.
+**Still open: P2 over Lister.** Our page sits above Lister's highest frame level too, but no click
+was made over Lister's controls; PR C's in-game run does it before relying on the cover there (the
+checklist below). On a group member's client, the leader listing the group natively selects
+Parcourir there, so our page hides (a native selection, as designed).
 
 ## What the tests will cover
 
@@ -441,8 +459,16 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
 **One client, `/pp demo`** (dev builds; invented data, nothing sent)
 - [ ] The Guilde tab under Blizzard's three; clicking it shows the board over each Blizzard page
   (Lister, Parcourir, Qui); any Blizzard tab, `/who`, a search and a delist bring Blizzard's page
-  back. Esc and the close button work; the eye still animates. Nothing blocked in Bugsy.
+  back. Esc and the close button work; the eye still takes its clicks (it animates only with an
+  active listing). Nothing blocked in Bugsy.
+- [ ] Over Lister: click all over the board where Lister's controls sit (its buttons, the bottom
+  row, the edges): none of them reacts. P2 measured the cover over Parcourir and Qui only.
 - [ ] Blizzard's own finder still lists, searches and delists after our page was shown.
+- [ ] The opener (P3 on the shipped code): after a `/reload`, the **first** finder open of the
+  session comes from the Groupes button (and, after another `/reload`, from `/pp groupes`). Then
+  Parcourir, a search, a result's menu, Lister, a listing and its delist all take effect, with no
+  `ADDON_ACTION_BLOCKED`, no `ADDON_ACTION_FORBIDDEN` and no Lua error in Bugsy. In combat the
+  button gives its line; after combat, the finder's key opens the finder on our page.
 - [ ] The band: "DÉMO : données inventées"; the filters; Groupes compatibles and its tooltip.
 - [ ] Rows: thumbnails (recognisable, bordered), names, columns; the sort on each column and
   back; hovering the list while a demo arrival comes in: nothing moves until the pointer leaves.
@@ -457,10 +483,11 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
 - [ ] Inviter: B gets the game's invite, joins; the need drops; A's row "A rejoint le groupe",
   then gone. Refuser on another application. An invited row has no Inviter; a second invite for
   the last spot is warned.
-- [ ] A logs off: hidden on B at its next roster read, gone after 7 min. A `/reload` on B: the
+- [ ] A logs off: hidden on B at the first newer roster read that reports A plainly offline
+  (17 s with GuildSpy loaded, P8; not a guarantee), gone after 7 min. A `/reload` on B: the
   board refilled by the query.
 - [ ] B makes itself available: seen on A, whispered, lowered on joining a group.
-- [ ] Inside a dungeon: A's listing waits and comes back after leaving.
+- [ ] Inside a dungeon: A's listing is still refreshed and reaches B (P6: no lockdown there).
 - [ ] Filled and expired: the cards, Republier pre-filled, sending nothing until Publier.
 - [ ] The kill switch off on A with a live listing: B sees it end; nothing more from A.
 - [ ] PR E: B available for Zul'Farrak, A posts it: one line on B with [Voir]; a refresh: none;

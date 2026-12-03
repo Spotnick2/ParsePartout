@@ -147,6 +147,12 @@ local G = {
     heard = nil,         -- P6, B's pings since the step began: { GUILD, WHISPER, secret }
     pew = nil,           -- the last PLAYER_ENTERING_WORLD (GetTime)
     lockEnded = nil,     -- seconds after it that the chat lockdown ended
+    showN = 0,           -- our page shown, hidden, /who results: counters (couverture)
+    hideN = 0,
+    whoN = 0,
+    base = {},           -- those counters when a step began
+    tally = nil,         -- the clicks of the current step (couverture)
+    informN = 0,         -- whispers this client sent (CHAT_MSG_WHISPER_INFORM), counted only
 }
 
 local function finder() return get("LFGParentFrame") end
@@ -481,10 +487,12 @@ local ui                                 -- { tab, page, band = { pieces }, cont
 -- The band's pieces around the eye, in the finder's coordinates: right of the
 -- eye, and the strip below it (Who's search box starts under the eye's edge).
 -- eye: the eye's measured rectangle, or nil (the plan's reading of the XML).
-local function bandPiecesFor(width, eye)
+local function bandPiecesFor(width, eye, who)
     local ex, ey = 57, -54
     if eye then ex, ey = math.ceil(eye.x2), math.floor(eye.y2) end
-    local pieces = { { x1 = ex + 1, y1 = -21, x2 = width - 2, y2 = -80 } }
+    local left = ex + 1
+    if who then left = math.min(left, math.floor(who.x1)) end   -- 2 px of Who's box showed (onglet run)
+    local pieces = { { x1 = left, y1 = -21, x2 = width - 2, y2 = -80 } }
     if ey > -80 then pieces[2] = { x1 = 2, y1 = ey - 1, x2 = ex + 1, y2 = -80 } end
     return pieces
 end
@@ -552,7 +560,7 @@ end
 local function hidePage(why)
     if not (ui and ui.page:IsShown()) then return end
     ui.page:Hide()
-    G.hideWhy = why
+    G.hideWhy, G.hideN = why, G.hideN + 1
     if ui.tab and ui.tab.SetChecked then ui.tab:SetChecked(false) end
     say("our page hidden: " .. why)
 end
@@ -569,7 +577,7 @@ local function showPage(how)
     ui.page:SetFrameLevel(math.min(top + 1, 9000))
     for _, piece in ipairs(ui.band) do piece:SetFrameLevel(ui.page:GetFrameLevel() + 2) end
     ui.page:Show()
-    G.opened, G.hideWhy = how, nil
+    G.opened, G.hideWhy, G.showN = how, nil, G.showN + 1
     checkNative(false)
     if ui.tab and ui.tab.SetChecked then ui.tab:SetChecked(true) end
     local focus = get("GetCurrentKeyBoardFocus")
@@ -673,7 +681,7 @@ buildUI = function()
     -- The band: its own frames at HIGH strata, shaped around the eye.
     local eye = rect(get("LFGParentFramePortrait"))
     ui.band = {}
-    for i, q in ipairs(bandPiecesFor(f:GetWidth(), eye)) do
+    for i, q in ipairs(bandPiecesFor(f:GetWidth(), eye, rect(get("WhoFrameEditBox")))) do
         local piece = CreateFrame("Frame", nil, page)
         mine[piece] = "band " .. i
         piece:SetFrameStrata("HIGH")
@@ -725,6 +733,128 @@ local function hiddenBy(why)
         if ui and not ui.page:IsShown() and G.hideWhy == why then return true, "hidden: " .. why end
         return false, "our page still shows"
     end
+end
+
+-- couverture: every wait counts from the step's start, never from an earlier step's state.
+local function mark()
+    G.base = { show = G.showN, hide = G.hideN, who = G.whoN, wheel = G.wheel }
+    return true
+end
+local function shownOver(n)
+    return function()
+        if ui and ui.page:IsShown() and G.showN > (G.base.show or 0) and (n == nil or G.tabN == n) then
+            return true, "our page over tab " .. show(G.tabN)
+        end
+        return false, n and ("click Blizzard's tab " .. n .. ", then the probe's tab") or "waiting for our page"
+    end
+end
+local function hiddenSince(why)
+    return function()
+        if ui and not ui.page:IsShown() and G.hideN > (G.base.hide or 0) and (why == nil or G.hideWhy == why) then
+            return true, "hidden: " .. show(G.hideWhy)
+        end
+        return false, "our page still shows"
+    end
+end
+
+-- One click while our page shows, by where it fell (finder coordinates) and
+-- which frame took it. Inside the page's area, anything but ours or the eye is
+-- a Blizzard control reached through the cover.
+local function newTally() return { ours = 0, eye = 0, blizz = 0, outside = 0, keys = 0, names = {} } end
+local function tallyClick(t, x, y, w, h, focus)
+    if not (x and y and x >= 2 and x <= w - 2 and y <= -21 and y >= 2 - h) then
+        t.outside = t.outside + 1
+        return "outside"
+    end
+    if focus and mine[focus] then t.ours = t.ours + 1; return "ours" end
+    if focus and focus == get("LFGParentFramePortrait") then t.eye = t.eye + 1; return "the eye" end
+    t.blizz = t.blizz + 1
+    t.names[#t.names + 1] = focus and describe(focus) or "nothing"
+    return "Blizzard's"
+end
+local function coverResult(t)
+    if not t then return false, "no clicks recorded" end
+    local text = string.format("%d clicks on ours, %d on the eye, %d on Blizzard's%s, %d outside; keyboard focus to Blizzard's %d; wheel %d",
+        t.ours, t.eye, t.blizz, #t.names > 0 and (" (" .. table.concat(t.names, ", ") .. ")") or "", t.outside, t.keys,
+        G.wheel - (G.base.wheel or G.wheel))
+    return t.blizz == 0 and t.keys == 0 and t.ours >= 5, text
+end
+local function startTally() mark(); G.tally = newTally(); return true end
+
+local function cursorInFinder()
+    local f, cur = finder(), get("GetCursorPosition")
+    if not (f and cur) then return nil end
+    local okP, x, y = pcall(cur)
+    local okS, sc = pcall(function() return f:GetEffectiveScale() end)
+    if not (okP and okS and x and f:GetLeft()) then return nil end
+    return x / sc - f:GetLeft(), y / sc - f:GetTop(), f
+end
+
+local watcher
+local function recordClick(button)
+    local t = G.tally
+    if not t then return end
+    local x, y, f = cursorInFinder()
+    local okF, list = pcall(get("GetMouseFoci") or error)
+    local focus = okF and type(list) == "table" and list[1] or nil
+    local where = tallyClick(t, x, y, f and f:GetWidth() or 0, f and f:GetHeight() or 0, focus)
+    say(string.format("click (%s) at finder x %s, y %s: %s, %s", button, x and string.format("%.0f", x) or "?",
+        y and string.format("%.0f", y) or "?", where, focus and describe(focus) or "nothing"))
+    C_Timer.After(0.1, function()
+        local okK, fo = pcall(get("GetCurrentKeyBoardFocus") or error)
+        if okK and fo and not mine[fo] and f and isInside(fo, f) then
+            t.keys = t.keys + 1
+            say("keyboard focus after the click: " .. describe(fo))
+        end
+    end)
+end
+local function watchClicks()
+    if watcher then return end
+    local down = {}
+    watcher = CreateFrame("Frame")
+    watcher:SetScript("OnUpdate", function()
+        local isDown = get("IsMouseButtonDown")
+        if not (isDown and ui and ui.page:IsShown()) then down = {}; return end
+        for _, b in ipairs({ "LeftButton", "RightButton" }) do
+            local ok, d = pcall(isDown, b)
+            d = ok and d == true
+            if d and not down[b] then
+                local okR, err = pcall(recordClick, b)
+                if not okR then say("click watch failed: " .. show(err)) end
+            end
+            down[b] = d
+        end
+    end)
+end
+
+local function pagesShown()
+    local parts = {}
+    for _, name in ipairs({ "LFGListingFrame", "LFGBrowseFrame", "LFGWhoListFrame" }) do
+        local fr = get(name)
+        parts[#parts + 1] = name .. " " .. (fr and show(fr:IsShown()) or "absent")
+    end
+    local f = finder()
+    local text = table.concat(parts, ", ") .. ", selectedTab " .. show(f and f.selectedTab) .. ", ours "
+        .. show(ui and ui.page:IsShown())
+    say("pages: " .. text)
+    C_Timer.After(1, function() say("a second later:"); pcall(function()
+        local again = {}
+        for _, name in ipairs({ "LFGListingFrame", "LFGBrowseFrame", "LFGWhoListFrame" }) do
+            local fr = get(name)
+            again[#again + 1] = name .. " " .. (fr and show(fr:IsShown()) or "absent")
+        end
+        say("pages: " .. table.concat(again, ", "))
+    end) end)
+    return true, text
+end
+local function browseState()
+    local parts = {}
+    for _, path in ipairs({ "LFGBrowseFrame.CategoryDropdown", "LFGBrowseFrame.ActivityDropdown" }) do
+        local d = get(path)
+        parts[#parts + 1] = path .. (d and (" shown " .. show(d:IsVisible()) .. " " .. rectText(rect(d))) or " absent")
+    end
+    say("Browse: " .. table.concat(parts, "; "))
+    return true, #parts .. " dropdowns read"
 end
 
 --------------------------------------------------------------------------------
@@ -1098,11 +1228,17 @@ events:SetScript("OnEvent", function(_, event, ...)
         say("PLAYER_ENTERING_WORLD, chat lockdown " .. show(lockdown()))
     elseif event == "CHAT_MSG_ADDON" then
         onAddonMessage(...)
+    elseif event == "CHAT_MSG_WHISPER_INFORM" then
+        G.informN = G.informN + 1   -- counted only: never the text or the name
+        say("a whisper left this client (CHAT_MSG_WHISPER_INFORM #" .. G.informN .. ")")
+    elseif event == "WHO_LIST_UPDATE" then
+        G.whoN = G.whoN + 1
+        say("WHO_LIST_UPDATE #" .. G.whoN .. ", our page " .. show(ui ~= nil and ui.page:IsShown()))
     end
 end)
 Probe:RegisterEvents(events, { "ADDON_LOADED", "PLAYER_LOGIN", "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED",
     "PARTY_INVITE_REQUEST", "LFG_LIST_ACTIVE_ENTRY_UPDATE", "GUILD_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD",
-    "CHAT_MSG_ADDON" })
+    "CHAT_MSG_ADDON", "WHO_LIST_UPDATE", "CHAT_MSG_WHISPER_INFORM" })
 
 Probe:OnBlocked(function(event, addon, func)
     G.blocked = G.blocked + 1
@@ -1150,7 +1286,7 @@ end
 Probe:Steps("finder", {
     title = "Group board (#6): the finder, roles, activities, thumbnails, sounds",
     rev = 1,
-    { text = "Log in a character of Parse Partout (a level 60 first; a low one is worth a second run).\nThe group finder at login and now.",
+    { text = "Log in a character of Parse Partout (any level: a low one sees Blizzard's level filter).\nThe group finder at login and now.",
       auto = true, run = finderState, check = function() return finder() ~= nil, "LFGParentFrame" end },
     { text = "Your class's roles (UnitGetAvailableRoles).", auto = true, run = function() return readRoles() end },
     { text = "The activities: the filtered picker's, each one's size and levels, and every name in this client's language (saved for the data generator).",
@@ -1259,6 +1395,39 @@ Probe:Steps("onglet", {
     { text = "Type /reload to save the results.", reload = true },
 })
 
+-- P2 again, measured click by click: the onglet run asked whether Blizzard's
+-- controls reacted, and two of its waits passed on an earlier step's state.
+Probe:Steps("couverture", {
+    title = "Group board (#6): what our page covers, click by click",
+    rev = 1,
+    { text = "Open the group finder, click Blizzard's Lister tab, then the probe's tab.",
+      when = function() buildUI(); watchClicks(); return mark() end, wait = shownOver(1), timeout = 180 },
+    { text = "Click all over our page where Lister's controls sit (its buttons, the bottom row, the edges, the strip under the eye), and scroll. At least five clicks, then press Done.",
+      when = startTally, check = function() return coverResult(G.tally) end },
+    { text = "Click Blizzard's Parcourir tab, then the probe's tab.", when = mark, wait = shownOver(2), timeout = 180,
+      check = browseState },
+    { text = "Click all over our page where Parcourir's controls sit (the dropdowns at its top, the list, the buttons at the bottom), and scroll. Then press Done.",
+      when = startTally, check = function() return coverResult(G.tally) end },
+    { text = "Click Blizzard's Qui tab, then the probe's tab.", when = mark, wait = shownOver(3), timeout = 180 },
+    { text = "Click all over our page where the Who page's controls sit: the band where its search box is, just left of the band's edit box, the strip under the eye, the list. Scroll too, then press Done.",
+      when = startTally, check = function() return coverResult(G.tally) end },
+    { text = "Hover the close button (the X at the top right). Does it light up?", ask = true },
+    { text = "Click Blizzard's Parcourir tab, then the probe's tab.", when = mark, wait = shownOver(2), timeout = 180 },
+    { text = "Now click Blizzard's Parcourir tab again: the tab already selected under our page.",
+      when = mark, wait = hiddenSince("native selection 2"), timeout = 120 },
+    { text = "Click the probe's tab again.", when = mark, wait = shownOver(nil), timeout = 120 },
+    { text = "Type /who 50 in chat.", when = mark,
+      wait = function()
+          if G.whoN > (G.base.who or 0) or G.hideN > (G.base.hide or 0) then return true, "who " .. (G.whoN - (G.base.who or 0)) .. ", hidden " .. show(G.hideWhy) end
+          return false, "waiting for the /who"
+      end, timeout = 120, check = pagesShown, screenshot = "groupes after /who" },
+    { text = "Click Parcourir. If a dropdown shows at its top, open it, leave it open and type /fp partout page. Skip if there is none.",
+      when = function() mark(); browseState(); return true end, wait = shownOver(nil), timeout = 180,
+      check = function() return true, menuOpen() end },
+    { text = "Can you still pick an entry in Blizzard's open dropdown? (Skip if you skipped the last step.)", ask = true },
+    { text = "Type /reload to save the results.", reload = true },
+})
+
 Probe:Steps("groupes", {
     title = "Group board (#6): invite, the group, the whisper box, the listing on B, a logoff",
     rev = 1,
@@ -1277,7 +1446,8 @@ Probe:Steps("groupes", {
     { text = "On B: open the group finder and type /fp partout page (the probe's page shows there).\nOn A: list the group in Lister, then change its comment and update it. Then press Next." },
     { text = "On B: did the probe's page stay up while A changed the listing?", ask = true },
     { text = "On A: delist the group. Then promote B to leader (right-click B's portrait).",
-      wait = function() return G.leader > 0, "waiting for PARTY_LEADER_CHANGED" end, timeout = 120,
+      when = function() G.leaderBase = G.leader; return true end,
+      wait = function() return G.leader > (G.leaderBase or 0), "waiting for PARTY_LEADER_CHANGED" end, timeout = 120,
       check = function()
           local ok, v = pcall(get("UnitIsGroupLeader") or error, "player")
           return ok and v == false, "A leader " .. show(ok and v)
@@ -1301,13 +1471,25 @@ Probe:Steps("groupes", {
     { text = "Type /reload to save the results (and on B, once logged back in).", reload = true },
 })
 
+local function informBase() G.informBase = G.informN; return true end
+local function informed()
+    if G.informN > (G.informBase or 0) then return true, "a whisper left (CHAT_MSG_WHISPER_INFORM)" end
+    return false, "waiting for the whisper to leave"
+end
+
 Probe:Steps("instance", {
-    title = "Group board (#6): addon messages inside a dungeon",
-    rev = 2,
+    title = "Group board (#6): addon messages and the whisper box inside a dungeon",
+    rev = 3,
     { text = "Both accounts with the probe, outside. Press Ping: client B is found by its pong.", button = "Ping",
       run = function() return L.ping(nil) end },
     { text = "Waiting for client B's pong.", wait = peerFromPong, timeout = 60 },
+    { text = "Press Whisper: the game's chat box opens with a whisper to B (ChatFrameUtil.SendTell). Type test in it and press Enter.",
+      button = "Whisper", when = informBase, run = whisperBox },
+    { text = "Waiting for the whisper to leave.", wait = informed, timeout = 90 },
     { text = "On A: enter a 5-player dungeon (alone is fine); B stays outside. Then press Read.", button = "Read", run = lockState },
+    { text = "Inside: press Whisper, type test in the box and press Enter.", button = "Whisper", when = informBase,
+      run = whisperBox },
+    { text = "Waiting for the whisper to leave.", wait = informed, timeout = 90 },
     { text = "Press Ping: GUILD, from inside.", button = "Ping guild", run = function() return L.ping(nil) end },
     { text = "Waiting for B's pong (outside to inside).", wait = pongOn("GUILD"), timeout = 20 },
     { text = "Press Ping: WHISPER to B, from inside.", button = "Ping B", run = function() return L.ping(peerName()) end },
@@ -1325,4 +1507,6 @@ NS._test.groupes = { G = G, ART = ART, ACTIVITY_IDS = ACTIVITY_IDS, CROPS = CROP
     readRoles = readRoles, readActivities = readActivities, attach = attach, buildUI = buildUI,
     showPage = showPage, openFinder = openFinder, pendingOpen = pendingOpen, peerFromPong = peerFromPong,
     unitCheck = unitCheck, onAddonMessage = onAddonMessage, onRosterRead = onRosterRead,
-    setTaintLog = setTaintLog, lockEnd = lockEnd, artAt = artAt, heardBase = heardBase, heard = heard }
+    setTaintLog = setTaintLog, lockEnd = lockEnd, artAt = artAt, heardBase = heardBase, heard = heard,
+    newTally = newTally, tallyClick = tallyClick, coverResult = coverResult, mark = mark, shownOver = shownOver,
+    hiddenSince = hiddenSince, mine = mine }
