@@ -15,7 +15,9 @@ secret in combat, #46). v1.0.1 (2026-12-02; #37 renamed Parse Vert to Parse Oran
 release: the **Annuaire** (#18), the guild directory (teams, alts, an officer version check), in
 Blizzard's guild window and in our own (`/pp`); the level-60 announcement (#19); mains from the
 guild's account count (#27).
-`docs/ANNUAIRE.md` holds its rules and in-game checklist. Guild invite requests (#9) are shelved.
+`docs/ANNUAIRE.md` holds its rules and in-game checklist. The guild group board (#6, a "Guilde"
+tab in the game's group finder) is planned: `docs/GROUPES.md` (its probe: `docs/FOREVER-PROBE.md`).
+Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 
 The name is a pun on *passe-partout* (a master key): the emblem (`docs/images/logo.png`) is a glass
@@ -257,3 +259,8 @@ build (`Kit.checkMethods`); `test_locale.lua` checks both languages have every k
   abstraction.
 - **Measured beats reasoned.** If a claim about the client can be checked in game, check it.
 - Match the surrounding code's idiom. Keep pure refactors in their own commit.
+- **Every feature module has a kill switch** (the owner, 2026-12-03): one setting in Options, through
+  `PP.Settings`, that turns the module off so a player can opt out. Off is inert: no entry point,
+  nothing sent, received, recorded or alerted; live state is ended first (the board's: GROUPES.md,
+  Settings). The module's finer settings sit under it. Planned with the module, not after; the
+  Annuaire predates the rule.

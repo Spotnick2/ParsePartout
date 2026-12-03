@@ -1,0 +1,473 @@
+# The guild group board (#6): rules, protocol, in-game checklist
+
+The board fills a group inside the guild before anyone asks in public chat. A leader lists a
+group (kind, instance, roles still needed, minimum level, note); guildmates apply with one role
+and a short note; the leader invites with the game's own invite, from their own click. Players
+without a group can make themselves available. It lives as a **Guilde** side tab in Blizzard's
+vanilla-style group finder (`LFGParentFrame`), with a "Groupes" button in the Annuaire's header.
+GUILD only, listings in memory, instances by id with the client's own names: it complements the
+game's finder, it doesn't replace it.
+
+**Status: planned.** The plan was agreed with Codex (14 rounds for sections 1-8, 3 for the V3
+changes, 3 for the kill switch, 2026-12-03) and is posted on #6. The HTML mockups (V3, frames
+1-17) are the approved visual and functional baseline. Delivery (`Part of #6` until the last):
+- **PR A**: this document and the probe's procedures for the board (`docs/FOREVER-PROBE.md`).
+- **PR B**: the protocol core (the kill switch's drain included), inert in game.
+- **PR C**: the finder tab, the board, the instance data, the kill switch.
+- **PR D**: alerts, counts, the minimap clicks, the [Voir] link.
+- **PR E**: matching notifications.
+- **PR F**: release prep, v1.2.0, `Closes #6`.
+
+A probe result that contradicts a rule here wins: the rule changes in the same PR, and the plan
+goes back to Codex. The player-facing description will be the README.
+
+## Where the code will be
+
+| File | PR | What |
+|---|---|---|
+| `Wire.lua` | B | `Wire.EncodeFit`: like `Encode`, the last field cut to fit 255 bytes, never inside a UTF-8 character |
+| `Comm.lua` | B | `Comm.Send`'s optional fifth argument `still()`, checked before an immediate send and when a queued message leaves |
+| `Groupes.lua` | B | pure: codecs per kind, `CleanNote`, `Serial`, `Capacity`, `Eligible`, `NewCore(d)`, `Demo` |
+| `Roster.lua` | B | rows gain `offline`: true only when the flag reads a plain `false` |
+| `GroupesLive.lua` | C | builds the core: `Comm.On` for the eight kinds, group events, the 15 s tick, the invite `pcall`, the whisper, alerts |
+| `GroupesData.lua` | C | generated, pure, committed: activity id → `{ en, fr, art }`, the art a loading screen's file id |
+| `Tools/groupes_data.py` | C | the generator, from the shared client tables of named builds |
+| `GroupesPanel.lua` | C | the board's content: band, list, forms, footer |
+| `FinderTab.lua` | C | the side tab, the page and its band on `LFGParentFrame`, the hooks, `Open()` |
+| `Annuaire.lua` | C | the "Groupes" header button (no count) |
+| `Options.lua` | C, D, E | the Groupes section: the kill switch, then the alert settings under it |
+| `Minimap.lua` | D | the count, its tooltip line, the clicks |
+| `ParsePartout.lua` | C, D | defaults, `PP.Settings`, `/pp groupes` (`groups`), `/pp demo` on dev builds |
+| `Locale.lua` | every PR | every string, French then English |
+
+Load order: `… Versions.lua → Groupes.lua → Roster.lua → … → Comm.lua → GroupesLive.lua →
+Annuaire.lua → … → GuildTab.lua → GroupesData.lua → GroupesPanel.lua → FinderTab.lua →
+Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its first consumer).
+
+## Settings
+
+- **The kill switch, `groupBoard`** (on by default; first in Options' Groupes section). The rule
+  for every feature module (the owner, 2026-12-03): a player can opt out.
+  It is read at load, before any board handler or timer starts.
+  - **Off, at once**: the board's page and band close, the finder tab hides (Blizzard's tabs
+    checked as before), the Annuaire's Groupes button hides, the count and its tooltip line
+    clear, a pending open is cancelled. The shared opener (the button, `/pp groupes`, the minimap
+    clicks, a [Voir] link) and its deferred completion check the setting; `/pp groupes` says the
+    board is off and where to turn it on. The board's `Comm.On` handler returns before the core
+    (the version check keeps the transport). No alerts.
+  - **Live state ends through the normal paths**: the listing taken down (`GX x`), the
+    availability lowered (`LX`), each open application withdrawn (`GW`, keeping its leader,
+    listing `id` and `op`).
+  - **Drain, then reset**: the old core keeps ticking **only its pending removals** (those just
+    made and any already pending): `GX` / `LX` until sent or 7 min, a `GW` once more at the next
+    clear tick; in a dungeon they wait for the lockdown to end. Every queued copy is checked by
+    `still()` when it actually leaves: ordinary traffic only from the enabled core (no `GR`, `GL`,
+    `LF` or `GQ` answer after off), a removal only while its guild generation is current and its
+    record within its retry limit and deadline. When nothing is pending the old core resets.
+  - **What the others see**: the entries end as usual. A removal that never leaves (lockdown past
+    the deadline, a `/reload` while draining): a listing or availability expires within 7 min; a
+    leader may keep an applicant row until 30 min after its `GA`, or the listing's end.
+  - **Switching on** starts a fresh core at once, apart from an old one still draining. The query
+    timing carries over: a `GQ` still in flight at switch-off counts as possibly sent (its timeout
+    plus 60 s), so a quick off-on never sends a second `GQ` inside the gap.
+  - **A guild change** drops that guild's pending removals at once, on or off.
+- **Under it**, greyed out while it is off: `groupChat` (the applicant line) and `groupSound`
+  (its sound), both on by default (PR D); `groupMatchChat`, the matching lines (on by default,
+  PR E).
+- **The view**, in `ParsePartoutDB.groups`, saved only when the player sets it: the activity
+  filter, the role toggles, Groupes compatibles, the sort (`sort`).
+- **The role preference**, `ParsePartoutDB.groups.roles[guid]`: one of the class's roles, set
+  by an explicit single choice (the role applied as, one's own chip in the form, ticking one role
+  toggle); unticking or clearing leaves it. It preselects the application's role, the
+  availability's roles and one's chip, where it is valid.
+- **`ParsePartoutDB.groupSerial`**: the last serial this character allocated (a number, never a
+  listing). Listings, availabilities and applications are never saved.
+
+## The rules
+
+- **Parse Partout only** (`Roster.Home()`), like the Annuaire. Outside it, no tab and nothing
+  sent or answered. A guild change resets everything (`core.Reset`).
+- **Posting**: solo or as group leader (`UnitIsGroupLeader`); posting lowers one's availability.
+  Every rank may post and apply; no assistants. In a group and not its leader, the form is
+  disabled: "Seul le chef de groupe, Hugo Sapin, peut publier ou modifier l'annonce."
+- **Capacity**: the activity's `maxNumPlayers` when positive; otherwise 5 for a dungeon, 40 for a
+  raid, none for "Autre" (filled only by need). One function (`Groupes.Capacity`) for posting,
+  eligibility, applying and filling.
+- **Counts at publishing**: size plus roles sought never passes the capacity on Publier and
+  Mettre à jour. A live listing can pass it after a join from outside the board (the need is
+  kept): the leader's card shows the conflict and asks to adjust.
+- **Eligibility**, one function (`Groupes.Eligible(listing, me)`) for Groupes compatibles, the
+  Apply action and the check at the source: not one's own listing; no live listing of one's own
+  (a leader recruits, never applies); not in a group; level ≥ the
+  minimum; a needed role the class can take (`UnitGetAvailableRoles`; unknown or secret → every
+  role); not full; the owner not hidden as offline. At the source too: at most 5 open
+  applications, 10 s since the last one to that leader.
+- **Lifetime** (owner side): 60 min, **Prolonger** in the last 10 min. At the end, `GX e`.
+- **Changes** (need, note, size, instance) take a new `rev`, sent at most once every 10 s.
+  **Refresh** every 3 min.
+- **Expiry on the receivers**: 7 min after the last message heard, checked on a 15 s tick and
+  before a redraw. **Expiry is not a removal**: a later message of the same `id` brings the entry
+  back. Only an explicit `GX` / `LX` retires an `id`.
+- **Logoff**: an entry whose owner's row reads `offline` in a roster read **newer than the
+  entry's last message** is hidden and can't be applied to; a newer message shows it again;
+  expiry drops it. A missing row or a secret flag proves nothing. One's own application to a
+  hidden listing is kept, its actions disabled, and comes back with it. (P8 measures the delay.)
+- **Filled**: the size reaches the capacity, or the need reaches `0/0/0` → `GX f`. A join from
+  outside the board changes the size only.
+- **Lost lead** (`PARTY_LEADER_CHANGED`, `GROUP_ROSTER_UPDATE`) → `GX l`, and the panel says why.
+- **A `/reload` leaves a ghost** for up to 7 min: an application to an `id` the leader doesn't know
+  gets `GR c` (once per applicant per 60 s), and the applicant drops the ghost.
+- **Republier**: on the owner's own end transition to filled or expired (not when its `GX`
+  leaves), the owner keeps a draft in memory: kind, activity, minimum level, note. The card offers
+  "Republier l'annonce" after an expiry, and after a fill when the listing has no capacity or the
+  group is below it, only when posting is allowed. It opens the form pre-filled, roles recomputed
+  from the group; opening or cancelling sends nothing. Posting makes a new `id` and a fresh
+  register, and clears the draft (so does `core.Reset`). A take-down (`GX x`) or a lost lead
+  (`GX l`) offers nothing. Nothing is republished automatically.
+- **Availability** ("Me rendre disponible"; `LF` / `LX`): one per player, refreshed, expired and
+  hidden like a listing. Lowered by itself on joining any group, on posting, and after 60 min
+  (unless Prolonger); a player with a listing can't raise one. Its kind `a` means any activity,
+  its instance 0 any instance of that kind. Clicking a player: Chuchoter; a leader with a live
+  listing also gets Inviter (a plain invite: no role tracked, the need unchanged).
+- **Chat lockdown** (`C_ChatInfo.InChatMessagingLockdown()`, or a send result 11 or 3): the
+  owner's entry stays dirty and its removals pending; the next clear tick sends them. An
+  application in lockdown fails at once with the reason ("Le jeu bloque les messages ici"). A
+  leader inside a dungeon can't update; the listing expires on the others after 7 min and comes
+  back after they leave. (P6.)
+- **Nothing stale leaves the queue**: a `GL` / `LF` leaves only while its `id` and `rev` are the
+  entry's current ones and it isn't removed; a `GA` only while its `op` is the current
+  application; a `GW` while its listing is current; a `GQ` only while its token is current. A
+  timeout means "maybe sent": idempotent messages are sent again when due. Callbacks carry their
+  operation and the guild generation, and an older one does nothing.
+
+## Protocol
+
+On the `ParsePartout` prefix, through `Comm.lua` (ChatThrottleLib, the live-guild check, secret
+checks, our own echo dropped), in `PP1` lines (`Wire.lua`). Free kinds were chosen around the
+version check's (`VQ`, `VR`) and #9's reserved ones.
+
+| Kind | Meaning | Channel | Fields |
+|---|---|---|---|
+| `GL` | a listing, new or updated | GUILD; WHISPER answering `GQ` | `id`, `rev`, `kind`, `activity`, `need`, `size`, `minLevel`, `age`, `note` |
+| `GX` | listing taken down | GUILD | `id`, `reason` |
+| `GQ` | "send me your entries" | GUILD | none |
+| `GA` | an application | WHISPER to the leader | `id`, `op`, `role`, `note` |
+| `GW` | application withdrawn | WHISPER to the leader | `id`, `op` |
+| `GR` | the leader's answer | WHISPER to the applicant | `id`, `op`, `code` |
+| `LF` | an availability | GUILD; WHISPER answering `GQ` | `id`, `rev`, `kind`, `activity`, `roles`, `age`, `note` |
+| `LX` | availability lowered | GUILD | `id` |
+
+**Only identity and counts travel.** Level, class, main and online state come from the roster on
+the receiving side; nothing names a group's members. Cadence is a constant (refresh 3 min, expiry
+7 min), not a field. A later field goes in a new kind; the note stays last.
+
+### Fields
+
+Checked after `Wire.Decode`; a message with a bad field is dropped; extra trailing fields are
+ignored.
+- **Serials** (`id`, `rev`, `op`): 1-12 digits, from `Groupes.Serial`: `max(time() * 100, last +
+  1)`, `last` saved in `ParsePartoutDB.groupSerial` on each allocation. They strictly increase
+  across a `/reload` and a crash, and are only compared between messages of the **same sender**.
+  `id` is the serial when the entry was posted (`rev = id` then); `rev` the serial of its last
+  content change; `op` one application. A clock set back by hand is the documented limit.
+- `kind`: `d` dungeon, `r` raid, `a` other (in an `LF`: any activity).
+- `activity`: 0-999999, a `GroupFinderActivityInfo` id, checked per kind of message. **In a
+  `GL`**: 0 = no instance, only with `a`, and then a note is required. **In an `LF`**: 0 = any
+  instance, with any kind, no note required; a known id of another kind reads 0; an id the
+  client can't resolve is kept (matched exactly, named "Autre"). Named with the client's own
+  `LFGUtil_GetActivityInfoName`.
+- `need`: `t/h/d`, each 0-40. `size` 1-40. `minLevel` 0-99 (0 = none). `age`: minutes since
+  posting, 0-1440.
+- `role`: `t`, `h` or `d`; `roles`: `^t?h?d?$`, not empty.
+- `reason`: `x` taken down, `f` filled, `e` lifetime over, `l` no longer leader, `r` replaced;
+  anything else reads `x`. `code`: `i` invite attempted, `d` declined, `f` refused (full, role no
+  longer needed, level), `c` no such listing.
+- `note`, always last: `Groupes.CleanNote` on both sides (control characters and every `|`
+  removed, spaces collapsed, trimmed). Typed limits: listing 80 letters, application 40,
+  availability 60. Sent with `Wire.EncodeFit`, which cuts it to fit, never inside a character
+  (`%` counts 3).
+
+### Receiving and ownership
+
+- The sender resolves to **exactly one** roster row; the channel must be the table's (`GA` on
+  GUILD, `GX` by WHISPER… are ignored).
+- **A budget per sender**: 20 board messages per 60 s, by GUID; past it, ignored.
+- **Entries are keyed by sender GUID and type** (one listing and one availability per
+  character). An `id` is unique only per sender: the UI keys everything by (sender GUID, type,
+  `id`). For each key the receiver keeps the highest `id` heard, its `rev`, and whether it was
+  removed:
+  - a higher `id`: a new entry, replacing the old (its applications close);
+  - the same `id`: an update when `rev` is higher, a refresh when equal, ignored when lower;
+  - a lower `id`, or a removed `id`: ignored;
+  - `GX` / `LX` with an `id` at least the highest: removed, that `id` kept as the highest.
+
+  Records are dropped 10 min after the entry ends or expires. Caps: 50 listings, 100
+  availabilities (the oldest heard goes first).
+
+### Catching up: one query
+
+A `GQ` on GUILD when our page is shown and the last one went out over 5 min ago (60 s after
+leaving an instance); at most one per 60 s per session. One query token: a known failure keeps it
+pending and retries; a timeout invalidates the token (a queued copy can't leave) and a new attempt
+waits 60 s. **Only owners answer, with their own entries**, by WHISPER: the quota is reserved
+first (one per asker per 60 s, 20 answers a minute), then a wait of 0.5-3 s, then the guild, the
+asker and the entry are checked again and the answer is built from the entry as it is then.
+
+### Applying: the contract
+
+**An application is one `op`, never edited.** To change its role or note, the player withdraws
+and applies again (a new `op`).
+
+**The leader keeps one register per GUID seen on the current listing**: `{op, outcome, role,
+note, since, invitedRole, everJoined}`, plus `alerted` and `declined` for the listing's life.
+Outcomes: `pending` and `invited` (a row), `joined` (a row), `refused`, `declined`, `withdrawn`,
+`expired` (no row). A group member seen in the group or a player invited from their availability
+gets a register with no `op` and never a row. **A row needs the role and note of the `GA` for the
+register's current `op`.** Before acting on a GUID (rules 4-7, an availability's Inviter), the
+leader reads the group live: a GUID already in it goes through rule 8, and the action stops.
+1. A `GA` / `GW` with an `op` lower than the register's: ignored.
+2. An `everJoined` GUID is never credited twice and never gets a new row.
+3. `GW` with `op ≥` the register's: `withdrawn`, its role and note cleared, the row goes; a
+   withdrawal wins a tie (a `GA` of the same `op` after it is ignored). Credit already applied,
+   `invitedRole` and `everJoined` stay.
+4. `GA` with the same `op`: a duplicate; `GR f` or `GR d` is sent again for `refused` or
+   `declined`, nothing otherwise.
+5. `GA` with a higher `op`: for an `id` that isn't the current listing, `GR c`. Otherwise the
+   register takes the `op` first, then in order: in the group now → rule 8, no answer;
+   `everJoined` → `refused`, `GR f`; in `declined` → `GR d`; the listing's checks fail (a needed
+   role, the level, not full, fewer than 30 waiting rows) → `refused`, `GR f`; else `pending`. A
+   new row alerts only a GUID not in `alerted`.
+6. **Inviter** acts on a `pending` row only (`core.Invite` refuses any other). In the group now →
+   rule 8. In a group and not its leader → refused; solo, the invite makes the group (no
+   assistants). Else `C_PartyInfo.InviteUnit` in a `pcall`
+   with the roster's spelling, then `invited` and `GR i` (an invite attempted, not a success).
+   `invitedRole` takes the row's role, or becomes `ambiguous` after two different roles. After
+   120 s the row is `pending` again ("Réinviter").
+7. **Refuser**: in the group now → rule 8; else `declined`, the GUID into `declined`, `GR d`.
+8. **Joining, by membership** (`GROUP_ROSTER_UPDATE`, debounced 1 s; each unit to a GUID by
+   `UnitGUID`, or its name through `Roster.Lookup`): any register in the group becomes `joined`,
+   whatever its outcome. On the GUID's first membership, a single `invitedRole` drops that role's
+   need by one (clamped at 0) and the listing is re-sent; none or `ambiguous` changes the size
+   only. `everJoined` is then set. Membership always wins over the timer and any earlier answer.
+9. A `pending` / `invited` row older than 30 min becomes `expired`, silently.
+
+**The applicant keeps one current application per listing**: `{leader, id, op, role, note,
+state, since}`.
+- Apply: a new `op`, `GA` by WHISPER, state `sent`. A known client failure makes it `failed`; a
+  timeout doesn't (it may still leave).
+- Retirer: cleared at once; the `GW` gets its own record, sent until it leaves or the listing ends.
+- **A `GR` counts only for the current application's leader, `id` and `op`.** `GR i` → `invited`,
+  its first receipt only (a 120 s timer, then back to `sent`); `GR d` → declined; `GR f` →
+  refused; `GR c` → closed. A refusal frees the application's slot at once and leaves a
+  dismissible result line. Terminal states stay terminal.
+- A `GX` or a replacing listing closes it; its own 30 min expire it. The listing's local expiry
+  is not an end: it is kept, disabled, and comes back with the listing. An ended application stays
+  identifiable for 60 s, so a group update showing the leader still turns it `joined`. Joining any
+  group withdraws one's other open applications. A `/reload` forgets them.
+
+### Traffic
+
+With 5 listings and 15 availabilities open: about 7 GUILD messages a minute for the whole guild,
+plus at most one `GQ` per player per minute (normally per 5 min) and its answers. Matching
+notifications add nothing.
+
+## The UI (V3)
+
+The approved mockups (V3, frames 1-17) are the reference; PR C commits an export under
+`docs/mockups/`. The page covers Blizzard's active page, never hides it; its top band is its own
+frame at HIGH strata, shaped around the eye (P2 decides the arrangement; it is the gate before the
+panel is coded). Our tab is our own `LargeSideTabButtonTemplate`, under the lowest side tab; every
+native selection goes through `PanelTemplates_SetTab`, which our post-hook watches. No field of
+Blizzard's frame is ever written.
+
+- **Sections**: primary ones are the Annuaire's `CollapsibleHeader` bar, with +/- only where a
+  section folds; secondary headers are gold text over a hairline. Browsing: **Groupes en
+  recrutement**, **Joueurs disponibles**. Leading: **Mon groupe** (gold, no toggle: expiry,
+  Prolonger, Modifier, Retirer, pending invites counted), **Candidatures**, **Joueurs
+  disponibles**, **Autres groupes** (folded by default); no footer. One's applications show on
+  their rows, not in a section of their own.
+- **Rows**: the instance thumbnail, the instance name first (white), the leader in class colour
+  with level and main, the note grey; columns Taille, Niv., Recherche (role icons with counts),
+  Depuis. Native font objects (`GameFontNormalLarge`, `GameFontNormalMed1/Med2`,
+  `GameFontNormal`, `GameFontHighlightSmall`); role icons `groupfinder-icon-role-large-*`, class
+  icons as the Annuaire's.
+- **Sorting** on Taille, Niv. and Depuis: an arrow on the active column, a second click
+  reverses; newest first by default; ties by age, then the entry key. Saved in
+  `ParsePartoutDB.groups.sort`.
+- **Rows never move under the pointer**: while it is over the list, arrivals, removals and
+  re-sorts wait; existing rows update in place, and an ended row's actions are disabled at once.
+  "N nouvelles annonces · Afficher" sits in a fixed strip outside the scrolling rows. On leaving,
+  on Afficher, and on an explicit sort or filter change, the list is rebuilt once from the current
+  model, keeping the first visible entry and its offset when it survives.
+- **Entry identity**: expansion, selection, held rows, pinned applications and link targets are
+  keyed by (sender GUID, type, `id`); an applicant by that key plus its GUID and `op`.
+- **Filters**: Activité (Toutes, Donjons, Raids, Autres) and the class's role toggles.
+  **Groupes compatibles** (ticked by default) is `Groupes.Eligible` with the ticked roles; none
+  ticked = every role of the class. Its tooltip says exactly that, and that **a group one applied
+  to is never hidden by any filter**: it stays, disabled while the listing is expired locally; a
+  `GX` or a replacement frees the slot and leaves the result line, even once the row is gone.
+- **Applying** opens inline under the row, one at a time: the role preselected, only needed
+  roles the class can take, a 40-letter note. Then a short status line on the row ("En attente ·
+  Soigneur · 1 min", "Invitation reçue : acceptez-la") with Retirer; the explanation is in its
+  tooltip.
+- **Publishing** (Publier une annonce): Activité (type, instance with its thumbnail, a typed
+  minimum level); Votre groupe (each member a chip read from the party's units; its role icon is
+  the control: dotted = guessed from the class, solid = confirmed, none = the class's only role;
+  tooltip "Rôle suggéré / Ce rôle est estimé selon la classe du personnage. / Cliquez pour le
+  modifier."); Rôles recherchés (three steppers capped at the free spots; the suggestion is the
+  template (dungeon 1/1/3, raid 4/8/28) minus the members' roles, trimmed damage first, then
+  healer, then tank; a value the leader set is kept when the group changes and marked; a conflict
+  is spelled out and blocks Publier; "Rétablir la suggestion"); Note; a live preview drawn by the
+  browsing row's code. A raid shows role counts and unknowns instead of chips. "Visible par la
+  guilde uniquement" is a label, not a choice.
+- **Availability**: a compact panel above the footer (activity, optional instance, the class's
+  roles, note). Once active, a footer status line (its tooltip: it lasts 1 h and ends on joining
+  a group or posting) with Modifier and Retirer; one's own row in gold with "(vous)".
+- **The leader's view**: a subtle gold ring on the role icon of applicants and available players
+  who fill a role still missing; a filled role dims, "rôle pourvu". An invited row shows its
+  countdown and no Inviter. When a role already has as many current invites as open spots,
+  Inviter on another pending applicant for it turns secondary with a warning: allowed, not
+  blocked. A join shows "A rejoint le groupe" for 2 s, then the row goes.
+- **Full and expired**: the confirmation stays; Joueurs disponibles and Autres groupes fold;
+  the card offers Republier when the rules above allow it.
+- **Tooltips** hold everything a row truncates: the full instance name and its name in the other
+  language, kind and minimum level, the leader (class, level, main), the full note, size and roles
+  sought, age, one's application state, why a group isn't compatible, the click hints.
+- **Instance art**: each instance's own loading screen, which the client already shows at
+  zone-in: activity `MapID` → `Map.LoadingScreenID` → `LoadingScreens.NarrowScreenFileDataID`.
+  47 of the 56 dungeon and raid activities have one (Deadmines 131833, Zul'Farrak 131885, Molten
+  Core 131851, …); the 9 without are Forever's own instances and show the category icon. Drawn
+  with `SetTexture(fileID)` and `SetTexCoord` to a 48×28 band (one shared crop, a per-id
+  override only where P9 shows a poor one), full brightness, a one-pixel bronze border
+  (`PixelUtil`); a pooled row going back to an icon resets its coordinates. Nothing is shipped:
+  the client draws its own art. The Encounter Journal doesn't load on Forever (game type
+  `camelot`).
+- **Names in both languages**: the shown name is the client's own; `GroupesData.lua` adds the
+  other language for the tooltip (chosen from the client's locale, `GetLocale()`, not the addon's
+  language setting). It records its source builds (Map 70888, GroupFinderActivity and
+  LoadingScreens 71139). No entry: no second name.
+- **French first**: every string in `Locale.lua`, French then English, the same specifiers.
+  Role words are the client's (`TANK`, `HEALER`, `DAMAGER`: Tank, Soigneur, Dégâts). Sentences
+  avoid gendered forms ("peut soigner", never "soigneuse"): the roster has no gender.
+
+## Alerts and counts
+
+- **A new applicant** (the leader): one chat line, "Théo Mousse postule comme Soigneur pour
+  Zul'Farrak. [Voir]", and a soft sound (P10 picks it), at most one sound per 15 s; once per GUID
+  per listing (`alerted`), across withdraw and reapply. Settings `groupChat` and `groupSound`.
+- **The count** (`core.Unseen()`): new applicants to one's listing, new listings one can join,
+  answers to one's applications; availabilities never count. Shown on our tab and on the minimap
+  button, with one tooltip line. What is drawn while the page is visible is seen.
+- **Minimap clicks**: left-click opens what the count announces while it shows (applicants first,
+  then answers, then listings), otherwise the Annuaire; Shift-left-click opens Groupes de la
+  guilde; right-click the options. The target is resolved after the finder opened and before
+  rows are marked seen; a folded or filtered target is revealed; a stale one opens the board.
+- **The [Voir] link**: `|Haddon:ParsePartout:g:<n>|h[Voir]|h`, handled through
+  `EventRegistry:RegisterCallback("SetItemRef", ...)` (measured: porting guide). `<n>` is a
+  session-local key mapped to an entry key, never a name or a GUID; the map is cleared on
+  `core.Reset` and the counter keeps increasing, so an old link never selects a new entry. An
+  unknown key opens the board.
+- **Opening the finder** (the Groupes button, `/pp groupes`, the minimap, [Voir]): refused in
+  combat with a line; the finder unusable → the reason. Already open: our page. Hidden: P3 decides
+  between opening it from our code (finished a frame later only if no native selection came in
+  between) and asking the player to press the finder's key, the page shown at its next open.
+- **Matching notifications** (PR E, `groupMatchChat`): for a player with an active availability
+  (told about groups) and a leader with a live listing (told about players).
+  - **Match**: kind (an availability's `a` matches any), instance (0 matches any), level ≥ the
+    minimum, a role sought among the player's roles; never one's own entries, a player already in
+    the leader's group, or a hidden owner.
+  - **Trigger**: the first GUILD message this client observes for an entry key, or an accepted
+    higher `rev` that turns it into a match. An equal `rev` is silent. One's own role, level or
+    group changes never alert.
+  - **Silent baseline**: entries learned by WHISPER (catch-up), and entries already known when
+    the availability or the listing starts.
+  - **Once per session**: per (sender GUID, type), the highest `id` observed and the highest
+    alerted, kept across record expiry, cleared by `core.Reset`.
+  - **Delivery**: queued as entry keys; the panel redraws first, and a row it marks seen leaves
+    the queue. At emission each is checked again (current, matching, not drawn in the viewport,
+    not delivered, the setting on, the local entry active). At most one line a minute; a merged
+    line counts only what survives ("et 2 autres"). Dropped when the local entry ends, the
+    setting goes off, or a reset. No sound. Nothing is applied, invited or whispered.
+  - Lines: "Hugo Sapin recherche un soigneur pour Zul'Farrak. [Voir]", "Kira Orage est
+    disponible pour Zul'Farrak et peut soigner. [Voir]".
+
+## What the rules wait on
+
+The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and `instance`;
+`docs/FOREVER-PROBE.md`) measure, on one client or the owner's two:
+
+| Question | Rules it settles |
+|---|---|
+| P1 the finder at login, at level 60 and low | when the tab attaches; "the finder is unusable" |
+| P2 the tab, the page and the HIGH band over each Blizzard page | the cover's arrangement (a gate before PR C's panel) |
+| P3 opening the finder from addon code, cold and warm, and from a link | the Groupes button, `/pp groupes`, the minimap clicks, [Voir] |
+| P4 `C_PartyInfo.InviteUnit` from a click | Inviter (if refused: a copy box, and the issue's invite criterion stays open) |
+| P5 `ChatFrameUtil.SendTell` from a click | Chuchoter (if tainted: a copy box) |
+| P6 addon messages in an instance, by direction and channel | chat lockdown |
+| P7 reading the group (units, GUIDs, events) | rule 8, the form's members, lost lead |
+| P8 how fast a logoff shows in the roster | the logoff hiding rule |
+| P9 activities: picker, capacity, names, art | `Capacity`, the instance list, `GroupesData.lua`, the crops |
+| P10 the alert sound | `groupSound` |
+| P11 `UnitGetAvailableRoles`, secret or not | eligibility, role preselection |
+
+## What the tests will cover
+
+`pwsh tests\run.ps1`, every new test mutation-checked:
+- `test_groupes.lua` (pure, on `test_versions.lua`'s fake network with delayed and lost
+  deliveries): every kind's round trip, bad fields, `EncodeFit` on multi-byte characters;
+  serials across a `/reload` and a crash; expiry vs removal; ownership and order (equal `id`s from
+  two leaders, a removal before its announcement, a repost after a `/reload`); the queue's
+  `still()`; the application contract (every delivery order of two applications and two
+  withdrawals, the invite and join traces, the stale click, roles credited only for a board
+  invite; a solo owner inviting the first applicant, a grouped owner who lost the lead before the
+  click refused, `d.invite` not called); lifecycle, logoff hiding, capacity, filling, lost lead; the query; the invite count
+  and Republier; the kill switch (off sends and answers nothing; off with live state sends exactly
+  its removals, then nothing; a quick off-on sends one `GQ`); matching notifications on a fake clock.
+- `test_comm.lua`, `test_ctl.lua`: `Comm.Send`'s `still()`, immediate and queued, on the vendored
+  ChatThrottleLib v32.
+- `test_roster.lua`: `offline` only for a plain `false`.
+- `test_finder.lua`: the tab on a fake `LFGParentFrame` that fails on any field write; every
+  native selection hides ours; the opener's deferred finish and its cancellations.
+- `test_groupes_ui.lua`: rows from a seeded core, Postuler, Inviter, Refuser, Chuchoter, the
+  filters, held rows, the sort, counts, alerts, options, the demo sending nothing, `/pp langue en`.
+- `test_methods.lua`, `test_toc.lua`, `test_locale.lua`: the widget methods, the load order, both
+  languages.
+
+## In-game checklist
+
+Deploy with `pwsh Tools\deploy.ps1` (add `-Probe` for the probe), then `/console scriptErrors 1`
+and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
+
+**One client, `/pp demo`** (dev builds; invented data, nothing sent)
+- [ ] The Guilde tab under Blizzard's three; clicking it shows the board over each Blizzard page
+  (Lister, Parcourir, Qui); any Blizzard tab, `/who`, a search and a delist bring Blizzard's page
+  back. Esc and the close button work; the eye still animates. Nothing blocked in Bugsy.
+- [ ] Blizzard's own finder still lists, searches and delists after our page was shown.
+- [ ] The band: "DÉMO : données inventées"; the filters; Groupes compatibles and its tooltip.
+- [ ] Rows: thumbnails (recognisable, bordered), names, columns; the sort on each column and
+  back; hovering the list while a demo arrival comes in: nothing moves until the pointer leaves.
+- [ ] Applying inline, the status line, Retirer; publishing (role chips, steppers, the conflict
+  line, the preview); availability (the panel, the footer line, "(vous)").
+- [ ] `/pp langue en` and back: every text follows.
+- [ ] The kill switch off: no tab, no Groupes button, no count; `/pp groupes` says why. On: back.
+
+**Two clients** (the owner's two accounts; the acceptance run, PR D)
+- [ ] A posts: B sees it (level, class and main from B's roster). B applies: A's line, sound and
+  count. B applies twice: one row, one alert.
+- [ ] Inviter: B gets the game's invite, joins; the need drops; A's row "A rejoint le groupe",
+  then gone. Refuser on another application. An invited row has no Inviter; a second invite for
+  the last spot is warned.
+- [ ] A logs off: hidden on B at its next roster read, gone after 7 min. A `/reload` on B: the
+  board refilled by the query.
+- [ ] B makes itself available: seen on A, whispered, lowered on joining a group.
+- [ ] Inside a dungeon: A's listing waits and comes back after leaving.
+- [ ] Filled and expired: the cards, Republier pre-filled, sending nothing until Publier.
+- [ ] The kill switch off on A with a live listing: B sees it end; nothing more from A.
+- [ ] PR E: B available for Zul'Farrak, A posts it: one line on B with [Voir]; a refresh: none;
+  B's `/reload`: none for the caught-up listing.
+
+**The V3 comparison** (PR C): frames 1, 2, 9, 10, 11, 15 and 17, on a French and an English
+client, at UI scales 0.64, 0.8 and 1.0, screenshots beside the frames in the PR. Thumbnails
+recognisable at 0.64; truncated names and notes complete in the tooltips.
+
+Results go to `docs/FOREVER-PROBE.md`.

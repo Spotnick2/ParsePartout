@@ -7,11 +7,13 @@ updated in the same PR.
 The probe is `Tools/PartoutProbe`, a ForeverProbe module (`..\ForeverProbe\docs\GUIDE.md`).
 Deploy it with `pwsh Tools\deploy.ps1 -Probe`, then `/reload` in game:
 - `/fp partout` lists its commands: `state`, `globals`, `info`, `target <First Surname>`,
-  `ping [First Surname]`, `census`, `clear`.
-- `/fp steps partout owner`, `/fp steps partout officer` and `/fp steps partout annuaire` start
-  the procedures below.
-- Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log) and
-  `ForeverProbe.lua` (`steps.records["PartoutProbe/<name>"]`), read after a `/reload`.
+  `ping [First Surname]`, `census`, `clear`; for the group board (#6): `finder`, `page`, `open`,
+  `art [page]`, `advert`, `lockdown`, `taint on|off`.
+- `/fp steps partout owner`, `officer` and `annuaire` start the procedures below; the group
+  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `groupes` and `instance`.
+- Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log, and
+  `PartoutProbeDB.groupes.activities[<locale>]`: every activity's name in that client's language)
+  and `ForeverProbe.lua` (`steps.records["PartoutProbe/<name>"]`), read after a `/reload`.
 
 Addon messages in the probe use the test prefix `ParsePartoutT`, never the addon's own. A
 whisper is logged by shape only (type and length), never its words or its sender. Other players'
@@ -45,6 +47,17 @@ timeout records a FAIL).
 | `C_GuildInfo.GetInfoText` from a click: does it work, is it secret, and is the Annuaire's marker (`Annuaire=x.y.z`, or `ParsePartout=x.y.z`) read back? | The version check's target version (#18). | annuaire procedure (length and marker only) |
 | Can a Member rewrite their own public note with the rank's "Edit Public Note" flag off, and does the other client see it? | Whether a note is a trustworthy source for teams and alt links, or #4's officer-pushed data must be the authority. | annuaire procedure (verdict only when the flag is readable and off; flag 10's label is logged to confirm the index) |
 | A GUILD addon query answered 2-5 s later by an addon WHISPER to the sender string exactly as the GUILD message carried it: delivered? Any system line ("No player named ...")? Same server field on both? | The version check's answers (#18) and #4's replies. | annuaire procedure |
+| **P1** The group finder at login: loaded at `ADDON_LOADED` or already at `PLAYER_LOGIN`; `LFGParentFrame`; `LargeSideTabButtonTemplate` and `WowStyle1DropdownTemplate`; `GetPremadeGroupFinderStyle()`; `CanPlayerUsePremadeGroup()`; on a 60 and on a low character | Where the board's tab attaches, and who can reach it (#6, `docs/GROUPES.md`) | finder procedure, `finder` |
+| **P2** A side tab of ours, a page over each Blizzard page and a band at HIGH strata around the eye: what is under the cursor where Blizzard's controls sit; clicks, typing, Enter, the wheel, Esc, the eye and the close button; a covered edit box's focus; a native dropdown left open across a slash switch; every native selection (`PanelTemplates_SetTab`, the selected tab and `/who` included) hiding ours; another addon's side tab; on B, the party leader's listing changes (`LFG_LIST_ACTIVE_ENTRY_UPDATE`, Blizzard's tab marks a frame later) | The gate before the board's panel is coded: the cover's arrangement, its band's exact pieces | onglet procedure; groupes procedure on B |
+| **P3** Opening the finder from our code (`ShowUIPanel` from a click, cold and warm; from a slash command after a `/reload`; in combat; the key with a pending open; a chat link), then Blizzard's own search, menu, listing and delist, with the taint log on | The Groupes button, `/pp groupes`, the minimap clicks and the [Voir] link: open directly, or ask for the key | onglet procedure (then `Logs\taint.log`) |
+| **P4** `C_PartyInfo.InviteUnit("First Surname")` from an addon button's click | The board's Inviter, the issue's "invite from the leader's click" | groupes procedure |
+| **P5** `ChatFrameUtil.SendTell` from a click: the box, the whisper sent, then a hand-typed whisper and a party line still sent | Chuchoter, or a copy box | groupes procedure |
+| **P6** Addon messages inside a dungeon, each way and each channel, in and out of combat: the sender's result, what arrives (plain, secret, nothing), when the lockdown ends after leaving | The board's sends in an instance (plan 1.8) | instance procedure, `lockdown` |
+| **P7** The group: `GROUP_ROSTER_UPDATE` count and timing after an invite; `UnitGUID("party1")` against the roster's GUID; `GetUnitName(unit, false)`; `PARTY_LEADER_CHANGED` on a promotion; raid units | Joining by membership (plan rule 8), the publishing form's members, a lost lead | groupes procedure |
+| **P8** How long after a logoff the roster reads the character plainly offline (the probe's own reads and Parse Partout's `Roster.OnChange`), with GuildSpy loaded or not | The board's logoff hiding rule | groupes procedure (`advert` on B) |
+| **P9** The activities: the filtered picker's counts, `maxNumPlayers` (zero?), levels, a raid's info on a low character, every name in French; the loading-screen thumbnails (12 a page, 1-pixel bronze border) at UI scales 1.0, 0.8 and 0.64, three crops, the time to set them and the longest frame after | `Capacity`, the instance list, `GroupesData.lua`'s French names and crops, V3's thumbnails | finder procedure, `art` |
+| **P10** `PlaySound` 47615, 8960 and 888: which suits a new applicant | `groupSound` | finder procedure |
+| **P11** `UnitGetAvailableRoles("player")`: plain or secret, and inside a dungeon | Eligibility, role preselection | finder and instance procedures |
 
 ## The procedures
 
@@ -78,6 +91,35 @@ Blizzard's roster, client B re-reads the roster and reports that row's note by s
 (`AN`/`AM`, by GUID), put it back and check again; the verdict is "self-edit possible with the
 permission off" only when the flag is readable and off, otherwise "inconclusive". Optional: the
 query again from inside a dungeon. `/reload` both clients.
+
+**finder** (#6, one client; a level 60 first, a low character worth a second run). The finder at
+login and now (P1); the class's roles (P11); the activities, each one's size and levels, and every
+activity's name saved under the client's locale (P9); the loading-screen thumbnails page by page
+at UI scale 1.0, page 1 at 0.8 and 0.64 and in two other crops, a screenshot each (P9); the three
+sounds, each with a question (P10).
+
+**onglet** (#6, one client). Build: the probe's tab under Blizzard's three, its page and its
+band, the layout logged (the finder, the eye, Who's search box and button, the close button, the
+side tabs). Over Lister, Parcourir and Qui: a screenshot and a question each; on Qui, what is
+under the pointer at the band's edit box, under the eye and on the eye's edge; the band's edit
+box, Enter, check box, button and dropdown; a click under the eye (did Who's box take the focus?);
+the wheel; the eye and the close button; Esc. A covered edit box's focus cleared; a native
+dropdown left open across `/fp partout page`; the selected tab clicked again; `/who`; optional:
+a delist. Then the taint log on, and the opens: cold from a button after a `/reload`, Blizzard's
+own actions, warm, cold from a slash command, in combat, the key with a pending open, the [Voir]
+link; the taint log back as it was.
+
+**groupes** (#6, the owner's two clients; A runs the panel, B only needs the probe). A GUILD ping
+finds B (its pong's sender, kept in memory). The invite from a click (P4); the group read (P7);
+`SendTell` from a click, then a whisper and a party line by hand (P5); on B, the probe's page
+while A lists the group and edits the listing (P2); a promotion back and forth and a raid
+(P7); leaving. Then B sends `/fp partout advert` and logs out at once: A logs each roster read
+until B reads plainly offline, up to 10 min (P8).
+
+**instance** (#6, the owner's two clients; A inside a 5-player dungeon, B outside). The lockdown,
+combat and roles inside; GUILD and WHISPER pings each way, with the pongs; a ping in combat; the
+lockdown's end after leaving, timed from entering the world (P6, P11). An addon message with a
+secret value is counted and logged by shape.
 
 ## Measured
 
