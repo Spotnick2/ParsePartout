@@ -20,12 +20,23 @@ cf:UpdateCommunitiesTabs()
 WoW.advance(0)
 local tab = T._test.tab()
 local chat, roster = cf.ChatTab, cf.RosterTab
+-- WowTestKit #89 (fixed after our pin): the pinned kit's GetNumPoints
+-- answers nil; the Roster tab's points are read through it.
+roster.GetNumPoints = function(self) return #self._points end
 
 local NAMES = { [cf] = "frame", [tab] = "ours", [chat] = "chat", [roster] = "roster", [cf.GuildInfoTab] = "info" }
 local function at(w)
     local p = w._points
     if #p ~= 1 then return #p .. " points" end
     return table.concat({ p[1][1], NAMES[p[1][2]] or "?", p[1][3], p[1][4], p[1][5] }, " ")
+end
+-- Every point, in order.
+local function all(w)
+    local out = {}
+    for _, p in ipairs(w._points) do
+        out[#out + 1] = table.concat({ p[1], NAMES[p[2]] or "?", p[3], p[4], p[5] }, " ")
+    end
+    return table.concat(out, " + ")
 end
 -- Where CommunitiesFrame.xml puts them.
 local CHAT, ROSTER = "TOPLEFT frame TOPRIGHT 0 -36", "TOPLEFT chat BOTTOMLEFT 0 -20"
@@ -289,10 +300,40 @@ cf:UpdateCommunitiesTabs()
 WoW.advance(0)
 eq(at(tab), "TOPLEFT guildspy BOTTOMLEFT 0 -20", "  GuildSpy's tab lower still: ours under it")
 rawset(_G, "GuildSpy", nil)
-for t in pairs(bottoms) do t.GetBottom = nil end
 cf:selectClub(false)
 WoW.advance(0)
 eq(at(roster), "TOPLEFT frame TOPRIGHT 0 -80", "  ours hidden: still left alone")
+-- Tied to Chat and to the window at once (Codex, #33): moving the Chat point
+-- alone would stretch it. Left as it is, both points; ours under the lowest.
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -10)
+roster:SetPoint("BOTTOMRIGHT", cf, "TOPRIGHT", 32, -110)
+local MIXED = "TOPLEFT chat BOTTOMLEFT 0 -10 + BOTTOMRIGHT frame TOPRIGHT 32 -110"
+cf:selectClub(true)
+WoW.advance(0)
+eq(all(roster), MIXED, "a Roster tab tied to Chat and to the window: both points kept")
+eq(at(tab), "TOPLEFT info BOTTOMLEFT 0 -20", "  ours under the lowest shown tab")
+cf:selectClub(false)
+WoW.advance(0)
+eq(all(roster), MIXED, "  ours hidden: both points still kept")
+-- A skin ties the Roster tab to the window too after our move: its point on
+-- ours goes back to Chat, so ours hangs from nothing that hangs from it.
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -20)
+cf:selectClub(true)
+WoW.advance(0)
+eq(at(roster), "TOPLEFT ours BOTTOMLEFT 0 -20", "(second again)")
+roster:SetPoint("BOTTOMRIGHT", cf, "TOPRIGHT", 32, -120)
+bottoms[roster] = 100
+roster.GetBottom = function() return 100 end
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(all(roster), "TOPLEFT chat BOTTOMLEFT 0 -20 + BOTTOMRIGHT frame TOPRIGHT 32 -120",
+   "tied to the window after our move: its point on ours back on Chat, the skin's kept")
+eq(at(tab), "TOPLEFT roster BOTTOMLEFT 0 -20", "  ours under the lowest tab, the Roster tab now, which no longer hangs from ours")
+for t in pairs(bottoms) do t.GetBottom = nil end
+cf:selectClub(false)
+WoW.advance(0)
 roster:ClearAllPoints()
 roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -20)
 cf:selectClub(true)

@@ -17,9 +17,9 @@
 -- community, another guild). Each of its points keeps its shape and offsets;
 -- only the frame it hangs from changes, Chat to ours and back, so a skin's
 -- chain keeps its gaps (EllesmereUI's 10 px, ElvUI's 1 px) and a later edit
--- of them. A Roster tab hung from anything but Chat is a skin's own layout,
--- never moved; ours then goes under the lowest side tab, clear of them all
--- (#32, AltStable #607).
+-- of them. A Roster tab with any point hung from anything but Chat is a
+-- skin's own layout, never moved; ours then goes under the lowest side tab,
+-- clear of them all (#32, AltStable #607).
 --
 -- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.openOnDirectory,
 -- #24, off by default: the player's decision) makes the directory the default
@@ -110,6 +110,14 @@ local function hangsFrom(points, frame)
     end
     return false
 end
+-- Every point hung from `frame`: one also tied elsewhere (the window) would
+-- be stretched by a move (Codex, #33).
+local function hangsOnlyFrom(points, frame)
+    for _, p in ipairs(points) do
+        if p[2] ~= frame then return false end
+    end
+    return #points > 0
+end
 -- `points` on `region`, those hung from `from` hung from `to` instead.
 local function anchorTo(region, points, from, to)
     region:ClearAllPoints()
@@ -166,16 +174,20 @@ function GuildTab.Place()
     -- under ours: ours hangs from Chat as the Roster tab hangs from ours, so
     -- a gap a skin set after our move is the first gap too (Codex, #33). A
     -- Roster tab a skin hung elsewhere is left as it is (#32): ours under the
-    -- lowest side tab, clear of them all (Codex, #33). No Roster tab, or no
+    -- lowest side tab, clear of them all (Codex, #33); first, any of its
+    -- points a skin left on ours goes back to Chat, so nothing hangs from ours
+    -- (no anchor loop). Only a Roster tab all on Chat's chain moves: one also
+    -- tied elsewhere is a skin's own layout (Codex, #33). No Roster tab, or no
     -- layout yet: right under Chat.
     local roster, chat = cf.RosterTab, cf.ChatTab
     local points = roster and chat and pointsOf(roster) or {}
-    if hangsFrom(points, tab) then
+    if hangsOnlyFrom(points, tab) then
         anchorTo(tab, points, tab, chat)
-    elseif hangsFrom(points, chat) then
+    elseif hangsOnlyFrom(points, chat) then
         anchorTo(tab, points)
         anchorTo(roster, points, chat, tab)
     else
+        restoreRoster(cf)
         local low = #points > 0 and lowestTab(cf) or nil
         tab:ClearAllPoints()
         tab:SetPoint("TOPLEFT", low or chat or info, "BOTTOMLEFT", 0, -20)
