@@ -137,8 +137,38 @@ local function build()
     local capHint = label(panel, "OPTIONS_CAP_HINT", "GameFontDisableSmall")
     capHint:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 28, 0)
 
+    -- The hello (#3): its switch, then under it the out-of-date notice.
+    local hello = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+    hello:SetSize(24, 24)
+    hello:SetPoint("TOPLEFT", capHint, "BOTTOMLEFT", -28, -8)
+    hello:SetScript("OnClick", function(self) PP.Settings.SetHello(self:GetChecked() == true) end)
+    local helloLabel = hello.text or label(panel, "", "GameFontHighlight", true)
+    if not hello.text then helloLabel:SetPoint("LEFT", hello, "RIGHT", 4, 0) end
+    refreshers[#refreshers + 1] = function()
+        hello:SetChecked(PP.db.hello ~= false)
+        helloLabel:SetText(L("OPTIONS_HELLO"))
+    end
+    Options._test.hello = hello
+    local helloHint = label(panel, "OPTIONS_HELLO_HINT", "GameFontDisableSmall")
+    helloHint:SetPoint("TOPLEFT", hello, "BOTTOMLEFT", 28, 0)
+
+    local notice = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+    notice:SetSize(24, 24)
+    notice:SetPoint("TOPLEFT", helloHint, "BOTTOMLEFT", -4, -4)
+    notice:SetScript("OnClick", function(self) PP.Settings.SetUpdateNotice(self:GetChecked() == true) end)
+    local noticeLabel = notice.text or label(panel, "", "GameFontHighlight", true)
+    if not notice.text then noticeLabel:SetPoint("LEFT", notice, "RIGHT", 4, 0) end
+    refreshers[#refreshers + 1] = function()
+        notice:SetChecked(PP.db.updateNotice ~= false)
+        if PP.db.hello == false then notice:Disable() else notice:Enable() end
+        noticeLabel:SetText(L("OPTIONS_UPDATE_NOTICE"))
+    end
+    Options._test.updateNotice = notice
+    local noticeHint = label(panel, "OPTIONS_UPDATE_NOTICE_HINT", "GameFontDisableSmall")
+    noticeHint:SetPoint("TOPLEFT", notice, "BOTTOMLEFT", 28, 0)
+
     local language = label(panel, "OPTIONS_LANGUAGE", "GameFontNormal")
-    language:SetPoint("TOPLEFT", capHint, "BOTTOMLEFT", -24, -12)
+    language:SetPoint("TOPLEFT", noticeHint, "BOTTOMLEFT", -24, -12)
     local choices = {}
     for _, v in ipairs(PP.Locale.LANGUAGES) do choices[#choices + 1] = { v, "LANGUAGE_" .. v } end
     local last, group = radios(panel, language, choices, function() return PP.db.language end,

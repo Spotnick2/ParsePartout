@@ -12,6 +12,13 @@ Release notes are in French first, then English.
   sautées, elle les montre toutes, la plus récente en haut. **Ne plus afficher** l'arrête,
   l'option **Afficher les nouveautés après une mise à jour** la remet, et `/pp nouveautes` (ou
   le bouton **Nouveautés** des options) la rouvre quand vous voulez.
+- **Une version plus récente est sortie** : chaque addon dit sa version à la guilde à la
+  connexion. Quand un membre a une version plus récente que la vôtre, une ligne dans la
+  discussion vous le dit, une fois par session ; si vous vous connectez avec une ancienne
+  version, un seul membre à jour vous répond pour que vous le sachiez tout de suite. L'option
+  **Prévenir quand une version plus récente de l'addon est sortie** arrête l'avertissement, et
+  **Partager la version de l'addon avec la guilde** arrête tout : rien n'est envoyé ni reçu. Pour la direction,
+  le tiroir **Versions** connaît désormais la version de chacun sans même vérifier.
 
 ---
 
@@ -22,6 +29,12 @@ Release notes are in French first, then English.
   **Don't show this again** stops it, the option **Show what's new after an update** brings it
   back, and `/pp whatsnew` (or the options page's **What's new** button) opens it whenever you
   like.
+- **A newer version is out**: each addon tells the guild its version at login. When a guildmate
+  has a newer version than yours, a line in chat tells you, once a session; log in with an old
+  version and a single up-to-date guildmate answers so you know right away. The option **Tell
+  me when a newer version of the addon is out** turns the notice off, and **Share the addon's
+  version with the guild** turns it all off: nothing is sent or received. For the leadership, the
+  **Versions** drawer now knows everyone's version without even checking.
 
 ## v1.1.0
 
