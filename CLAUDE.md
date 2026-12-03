@@ -52,7 +52,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures), `Fail(key, err)` (the
   **one** failure recorder, read by `/pp erreurs`), `SafeFrame`, `AddOnMeta`, `AddOnVersion`,
   `PlayerFullName`, `LevelCap`, `GuildKey`, `RequestRoster`, `GuildInfoTextFromClick` (only from
-  a click: `HasRestrictions`); `MEASURED_ON_BUILD`. A subset of GlassMail's and GuildSpy's.
+  a click: `HasRestrictions`). A subset of GlassMail's and GuildSpy's.
 - **`Locale.lua`**: the strings (`STRINGS.fr`, `STRINGS.en`), `Locale.Current()`, `PP.L`.
 - **`Glass.lua`**: `ParsePartout.Glass = LibStub("LibGlass-1.0"):New({ preset = "pearl" })`
   (LibGlass r13's Pearl). Nothing uses it today: the UI is native; the owner wants a glass skin

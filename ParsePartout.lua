@@ -171,7 +171,7 @@ local function slash(msg)
     elseif cmd == "failures" then
         failures()
     elseif cmd == "version" then
-        say(L("VERSION_LINE", PP.VersionText(), API.ClientBuild(), PP.MEASURED_ON_BUILD))
+        say(L("VERSION_LINE", PP.VersionText(), API.ClientBuild()))
     else
         for _, line in ipairs(helpLines()) do say(line) end
     end
@@ -196,15 +196,9 @@ boot:SetScript("OnEvent", function(_, event, arg1)
         if not PP.db then PP.db = ensureDefaults() end
         start("options", PP.Options.Register)
         start("minimap", PP.MinimapButton.Register)
-    elseif event == "PLAYER_ENTERING_WORLD" then
-        -- arg1 = isInitialLogin. The build warning asks the developer to
-        -- check again; a player can't act on it, and /reload never repeats it.
-        if arg1 and PP.IsDev() and API.ClientBuild() ~= PP.MEASURED_ON_BUILD then
-            say(L("BUILD_WARNING", API.ClientBuild(), PP.MEASURED_ON_BUILD))
-        end
     end
 end)
-API.RegisterEvents(boot, { "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD" })
+API.RegisterEvents(boot, { "ADDON_LOADED", "PLAYER_LOGIN" })
 
 PP._test = PP._test or {}
 PP._test.ensureDefaults = ensureDefaults

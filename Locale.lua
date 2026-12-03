@@ -37,7 +37,7 @@ local STRINGS = {
         HELP_LANGUAGE = "/pp langue auto/fr/en - la langue de l'addon (%s)",
         HELP_OPTIONS = "/pp options - ouvrir la page d'options",
         HELP_FAILURES = "/pp erreurs - ce qui n'a pas pu se construire ou s'enregistrer",
-        HELP_VERSION = "/pp version - la version du client et celle sur laquelle l'addon a été vérifié",
+        HELP_VERSION = "/pp version - la version de l'addon et celle du jeu",
         LANGUAGE_SET = "langue : %s",
         LANGUAGE_USAGE = "/pp langue auto/fr/en",
 
@@ -136,10 +136,8 @@ local STRINGS = {
         CHASE_EMPTY = "Personne à relancer.",
         OPTIONS_PATH = "Échap > Options > AddOns > Parse Partout",
         NO_FAILURES = "aucune erreur enregistrée",
-        VERSION_LINE = "version %s, client %s, vérifié sur %s",
+        VERSION_LINE = "version %s, client %s",
         LEVEL_CAP = "%s a atteint le niveau %d, le niveau maximum !",
-        BUILD_WARNING = "le client %s n'est pas celui sur lequel l'addon a été vérifié (%s). "
-            .. "Certaines choses peuvent mal fonctionner d'ici la prochaine vérification.",
         COULD_NOT_REGISTER = "impossible d'enregistrer",
     },
     en = {
@@ -162,7 +160,7 @@ local STRINGS = {
         HELP_LANGUAGE = "/pp language auto/fr/en - the addon's language (%s)",
         HELP_OPTIONS = "/pp options - open the options page",
         HELP_FAILURES = "/pp failures - what failed to build or register",
-        HELP_VERSION = "/pp version - client build vs the one it was checked on",
+        HELP_VERSION = "/pp version - the addon's version and the game's build",
         LANGUAGE_SET = "language: %s",
         LANGUAGE_USAGE = "/pp language auto/fr/en",
 
@@ -259,10 +257,8 @@ local STRINGS = {
         CHASE_EMPTY = "Nobody to follow up.",
         OPTIONS_PATH = "Esc > Options > AddOns > Parse Partout",
         NO_FAILURES = "no failures recorded",
-        VERSION_LINE = "version %s, client %s, checked on %s",
+        VERSION_LINE = "version %s, client %s",
         LEVEL_CAP = "%s reached level %d, the level cap!",
-        BUILD_WARNING = "client build %s differs from the one this addon was checked on (%s). "
-            .. "Things may misbehave until it is checked again.",
         COULD_NOT_REGISTER = "could not register",
     },
 }
