@@ -27,12 +27,11 @@ local function unesc(s)
 end
 Wire.Esc, Wire.Unesc = esc, unesc
 
--- The line for a message, or nil and why. `kind` is one to four capitals.
-function Wire.Encode(kind, ...)
+local function encodeList(kind, list, n)
     if type(kind) ~= "string" or not kind:find("^%u%u?%u?%u?$") then return nil, "kind" end
     local parts = { Wire.MAGIC, kind }
-    for i = 1, select("#", ...) do
-        local v = select(i, ...)
+    for i = 1, n do
+        local v = list[i]
         local t = type(v)
         if t ~= "string" and t ~= "number" then return nil, "field " .. i end
         parts[#parts + 1] = esc(tostring(v))
@@ -40,6 +39,11 @@ function Wire.Encode(kind, ...)
     local line = table.concat(parts, "\t")
     if #line > Wire.MAX_BYTES then return nil, "too long" end
     return line
+end
+
+-- The line for a message, or nil and why. `kind` is one to four capitals.
+function Wire.Encode(kind, ...)
+    return encodeList(kind, { ... }, select("#", ...))
 end
 
 -- Its kind and fields (unescaped strings); nil when it isn't one of ours.
