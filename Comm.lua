@@ -51,7 +51,10 @@ end
 -- Prio[prio].ByName[queue], whose .f it calls with the message's fields; a
 -- false result is a failed send. Found nothing (sent at once, or another
 -- version): nothing to guard.
-local function guardQueued(ctl, text, target, guild)
+-- The sender's own still(), if given, is asked then too (#3: a hello must
+-- not leave in combat or after a loading screen); a no from it is reported
+-- as "stale".
+local function guardQueued(ctl, text, target, guild, still, held)
     local prio = type(ctl.Prio) == "table" and ctl.Prio[Comm.PRIORITY]
     local pipe = type(prio) == "table" and type(prio.ByName) == "table" and prio.ByName[Comm.QUEUE]
     local msg = type(pipe) == "table" and pipe[#pipe]
@@ -59,6 +62,7 @@ local function guardQueued(ctl, text, target, guild)
     local send = msg.f
     msg.f = function(...)
         if guild == nil or API.GuildKey() ~= guild then return false end
+        if still and not still() then held.stale = true; return false end
         return send(...)
     end
 end
@@ -66,7 +70,9 @@ end
 -- Sends one line. done(ok, code), if given, is called exactly once: when the
 -- message left (ok), or failed or never reported (code: the client's result,
 -- "error" or "timeout"). A message that doesn't fit was never built (Wire).
-function Comm.Send(text, channel, target, done)
+-- still(), optional, must say yes when the message leaves, now or later from
+-- ChatThrottleLib's queue; otherwise it never does (code "stale").
+function Comm.Send(text, channel, target, done, still)
     local called = false
     local function finish(ok, code)
         if called then return end
@@ -79,12 +85,14 @@ function Comm.Send(text, channel, target, done)
     -- Both send paths; a queued message is checked again when it leaves.
     local guild = API.GuildKey()
     if guild == nil or guild ~= PP.Directory.GUILD_NAME then return finish(false, "guild") end
+    if still and not still() then return finish(false, "stale") end
     local ctl = rawget(_G, "ChatThrottleLib")
     if type(ctl) == "table" and type(ctl.SendAddonMessage) == "function" then
+        local held = {}
         local ok = pcall(ctl.SendAddonMessage, ctl, Comm.PRIORITY, Wire.PREFIX, text, channel, target, Comm.QUEUE,
-            function(_, didSend, result) finish(didSend == true, result) end)
+            function(_, didSend, result) finish(didSend == true, held.stale and "stale" or result) end)
         if not ok then return finish(false, "error") end
-        if not called then guardQueued(ctl, text, target, guild) end
+        if not called then guardQueued(ctl, text, target, guild, still, held) end
         if done then C_Timer.After(Comm.SEND_TIMEOUT, function() finish(false, "timeout") end) end
         return
     end
@@ -191,6 +199,7 @@ function Comm.Hello()
         lookup = Roster.Lookup,
         version = function() return PP.WireVersion() end,
         dev = function() return PP.IsDev() end,
+        enabled = function() return not PP.db or PP.db.hello ~= false end,
         busy = function() return InCombatLockdown() or API.ChatLockdown() end,
         record = function(row, v) Comm.Check().Record(row, v) end,
         notify = function(heard, mine)

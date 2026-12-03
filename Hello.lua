@@ -23,7 +23,12 @@
 -- the older hellos heard meanwhile; any stable hello heard newer than an
 -- asker's version (a login hello, an answer, our own once sent) settles that
 -- asker; what is left at the end gets ONE answer, at most one per
--- ANSWER_GAP. Best effort: two answers can cross on the wire.
+-- ANSWER_GAP (askers heard within it wait for its end). Best effort: two
+-- answers can cross on the wire.
+--
+-- The setting (d.enabled, "Partager la version de l'addon avec la guilde")
+-- is the module's switch: off, nothing is sent, received, recorded or shown,
+-- and what was pending ends (Toggled).
 --
 -- Trust (Versions.lua's): the sender must be exactly one roster member, in
 -- the live guild; a version is as stated.
@@ -41,7 +46,10 @@ Hello.ANSWER_GAP = 60      -- s: at most one answer in that time
 Hello.DUPLICATE = 60       -- s: the same hello from the same sender is heard once
 
 -- deps (all functions):
---   send(text, channel, target, done)   done(ok, code) once it left or failed
+--   send(text, channel, target, done, still)   done(ok, code) once it left or
+--               failed; still() is asked again when a queued message leaves:
+--               false and it doesn't (done(false, "stale"))
+--   enabled()   the setting: off, nothing is sent, received, recorded or shown
 --   now()   after(s, fn)   random(lo, hi)
 --   home()      the LIVE guild is Parse Partout and is the roster's guild
 --   lookup(name)  the ONE roster row with that name ({guid, name, ...}), or nil
@@ -52,8 +60,8 @@ Hello.DUPLICATE = 60       -- s: the same hello from the same sender is heard on
 function Hello.NewCore(d)
     local Version, Wire = PP.Version, PP.Wire
     local core = {}
-    local owed, armed, sending, failures = true, false, false, 0
-    local gen, polling = 0, false
+    local owed, armed, sending, failures, retryAt = true, false, false, 0, nil
+    local worldGen, sendGen, polling = 0, 0, false   -- the wait after a loading screen; the send in flight
     local waiting, answerGen, answerTimer, lastAnswer = {}, 0, false, nil
     local seen, noticed = {}, false
 
@@ -90,7 +98,8 @@ function Hello.NewCore(d)
     end
 
     function attempt()
-        if not owed or not armed or sending then return end
+        if not owed or not armed or sending or not d.enabled() then return end
+        if retryAt and d.now() < retryAt then return end   -- the retry waits its full minute (its timer comes)
         if not d.home() or d.busy() then
             if d.home() then poll() end
             return
@@ -98,68 +107,108 @@ function Hello.NewCore(d)
         local text = encode(false)
         if not text then owed = false; return end
         sending = true
-        local mineGen = gen
-        d.send(text, "GUILD", nil, function(ok)
-            if mineGen ~= gen then return end        -- a loading screen or a guild change since
+        local mineGen = sendGen
+        -- Checked again when a queued message really leaves (ChatThrottleLib):
+        -- still this attempt, still allowed, still free and home.
+        local function still() return mineGen == sendGen and d.enabled() and d.home() and not d.busy() end
+        d.send(text, "GUILD", nil, function(ok, code)
+            if mineGen ~= sendGen then return end    -- a loading screen, a guild change, the setting since
             sending = false
             if ok then
-                owed = false
+                owed, retryAt = false, nil
                 local s = myStable()
                 if s then settle(s) end
+            elseif code == "stale" then
+                poll()                               -- held back when it would have left: not a failure
             else
                 failures = failures + 1
-                if failures < 2 then d.after(Hello.RETRY, attempt) else owed = false end
+                if failures < 2 then
+                    retryAt = d.now() + Hello.RETRY
+                    d.after(Hello.RETRY, attempt)
+                else
+                    owed = false
+                end
             end
-        end)
+        end, still)
     end
 
     -- A loading screen ended: the hello waits its delay from now.
     function core.Entered()
-        gen, armed, sending = gen + 1, false, false
-        local mineGen = gen
+        worldGen, armed = worldGen + 1, false
+        local mineGen = worldGen
         d.after(d.random(Hello.DELAY_MIN, Hello.DELAY_MAX), function()
-            if mineGen ~= gen then return end
+            if mineGen ~= worldGen then return end
             armed = true
             attempt()
         end)
     end
 
+    -- A loading screen starts: the wait and any send in flight are dropped.
     function core.Left()
-        gen, armed, sending = gen + 1, false, false
+        worldGen, sendGen, armed, sending = worldGen + 1, sendGen + 1, false, false
     end
 
     -- Combat ended, the fallback poll: try again.
     function core.Wake() attempt() end
 
-    -- The guild changed: a hello is owed to the new one, nothing pending holds.
-    function core.GuildChanged()
-        gen, sending, failures = gen + 1, false, 0
-        owed = true
+    -- Nothing pending holds: no send in flight, no answer waiting.
+    local function drop()
+        sendGen, sending, failures, retryAt = sendGen + 1, false, 0, nil
         waiting, answerGen, answerTimer = {}, answerGen + 1, false
         seen = {}
+    end
+
+    -- The guild changed: a hello is owed to the new one. The wait after the
+    -- loading screen goes on (the guild is often learnt during it).
+    function core.GuildChanged()
+        drop()
+        owed = true
         attempt()
     end
 
-    local function answer()
+    -- The setting (d.enabled) changed. Off: everything pending ends; on: a
+    -- hello is owed, as on joining.
+    function core.Toggled()
+        drop()
+        owed = d.enabled()
+        attempt()
+    end
+
+    local answer
+    local function scheduleAnswer(delay)
+        answerTimer = true
+        local mineGen = answerGen
+        d.after(delay, function() if mineGen == answerGen then answer() end end)
+    end
+
+    function answer()
         answerTimer = false
-        if next(waiting) == nil then return end
-        waiting = {}
-        if lastAnswer and d.now() - lastAnswer < Hello.ANSWER_GAP then return end
-        if not d.home() or d.busy() then return end
+        if next(waiting) == nil or not d.enabled() then return end
+        -- Within a minute of our last answer: the askers wait for the next one.
+        if lastAnswer and d.now() - lastAnswer < Hello.ANSWER_GAP then
+            return scheduleAnswer(lastAnswer + Hello.ANSWER_GAP - d.now() + d.random(Hello.ANSWER_MIN, Hello.ANSWER_MAX))
+        end
+        if not d.home() or d.busy() then waiting = {}; return end
         local text = encode(true)
+        waiting = {}
         if not text then return end
-        lastAnswer = d.now()
-        d.send(text, "GUILD", nil, function(ok)
+        local before, at = lastAnswer, d.now()
+        lastAnswer = at
+        local mineGen = answerGen
+        local function still() return mineGen == answerGen and d.enabled() and d.home() and not d.busy() end
+        d.send(text, "GUILD", nil, function(ok, code)
+            -- Held back as it would have left: it never did, so it doesn't count.
+            if code == "stale" and lastAnswer == at then lastAnswer = before end
             local s = ok and myStable()
             if s then settle(s) end
-        end)
+        end, still)
     end
 
     -- A decoded HI from another client (Comm has checked secrets, the prefix
     -- and our own echo).
     function core.OnMessage(kind, fields, channel, sender)
         if kind ~= "HI" or channel ~= "GUILD" then return end
-        if not d.home() then return end
+        if not d.enabled() or not d.home() then return end
         local row = d.lookup(sender)
         if not row then return end
         local v = Version.Safe(fields[1])
@@ -184,13 +233,7 @@ function Hello.NewCore(d)
         local myS = myStable()
         if not isAnswer and not dev and myS and Version.Compare(v, myS) == -1 then
             waiting[row.guid] = v
-            if not answerTimer then
-                answerTimer = true
-                local mineGen = answerGen
-                d.after(d.random(Hello.ANSWER_MIN, Hello.ANSWER_MAX), function()
-                    if mineGen == answerGen then answer() end
-                end)
-            end
+            if not answerTimer then scheduleAnswer(d.random(Hello.ANSWER_MIN, Hello.ANSWER_MAX)) end
         end
     end
 

@@ -86,7 +86,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
     `Roster.Home()`), **`Versions.lua`** (the version check's protocol core, every
     client dependency injected), **`Hello.lua`** (#3: `HI <version> <flags>` on GUILD once a
     session, the out-of-date notice (setting `updateNotice`, in `PP.LComm`'s language) and the
-    one-answerer rule, the same injected-core pattern; `docs/ANNUAIRE.md`, "Versions");
+    one-answerer rule, the same injected-core pattern; its kill switch is `hello`, and a hello
+    queued in ChatThrottleLib is checked again as it leaves (`Comm.Send`'s `still`);
+    `docs/ANNUAIRE.md`, "Versions");
   - live: **`Roster.lua`** (the roster read, the complete-roster gate, lookups),
     **`Accounts.lua`** (#27: the guild's account count from `GuildInfo()`'s reply, asked on each
     show and on a join or leave, our reply's two lines hidden by a `CHAT_MSG_SYSTEM` filter, once

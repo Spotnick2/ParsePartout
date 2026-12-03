@@ -40,18 +40,35 @@ local function client(name, version, opts)
     opts = opts or {}
     local c = { name = name, version = version, dev = opts.dev == true, delay = opts.delay or 10,
                 wait = opts.wait or 2, busy = false, home = true, result = true, allow = true,
-                notices = {}, records = {} }
-    c.core = Hello.NewCore({
-        send = function(text, channel, target, done)
-            sent[#sent + 1] = { from = name, text = text, channel = channel, ok = c.result }
-            if done then done(c.result) end
-            if c.result then
-                local kind, fields = Wire.Decode(text)
-                for other, o in pairs(clients) do
-                    if other ~= name then o.core.OnMessage(kind, fields, channel, name) end
-                end
+                enabled = true, queue = false, held = {}, calls = 0, notices = {}, records = {} }
+    -- What the transport does with one message: still() asked as it leaves
+    -- (now, or when a queued one is flushed), then the result, then delivery.
+    local function leave(m)
+        if m.still and not m.still() then
+            if m.done then m.done(false, "stale") end
+            return
+        end
+        sent[#sent + 1] = { from = name, text = m.text, channel = m.channel, ok = c.result }
+        if m.done then m.done(c.result) end
+        if c.result then
+            local kind, fields = Wire.Decode(m.text)
+            for other, o in pairs(clients) do
+                if other ~= name then o.core.OnMessage(kind, fields, m.channel, name) end
             end
+        end
+    end
+    c.flush = function()
+        local held = c.held
+        c.held = {}
+        for _, m in ipairs(held) do leave(m) end
+    end
+    c.core = Hello.NewCore({
+        send = function(text, channel, target, done, still)
+            c.calls = c.calls + 1
+            local m = { text = text, channel = channel, done = done, still = still }
+            if c.queue then c.held[#c.held + 1] = m else leave(m) end
         end,
+        enabled = function() return c.enabled end,
         now = function() return clock end,
         after = after,
         random = function(lo, hi) return lo == Hello.DELAY_MIN and c.delay or c.wait end,
@@ -78,6 +95,7 @@ local function hellos(from, flags)
     end
     return n
 end
+local function answers() return hellos(nil, "a") end
 -- Someone else's hello reaching `c`.
 local function hear(c, from, version, flags, channel)
     c.core.OnMessage("HI", { version, flags or "" }, channel or "GUILD", from)
@@ -107,6 +125,7 @@ advance(10)
 eq(hellos(), 0, "in combat or lockdown: it waits")
 advance(Hello.POLL)
 eq(hellos(), 0, "  still busy at the poll")
+eq(a.calls, 0, "  not even handed to the transport")
 a.busy = false
 advance(Hello.POLL)
 eq(hellos(), 1, "  the poll sends it once free")
@@ -160,6 +179,118 @@ a = client("Aline Dubois", "1.2.0", { dev = true })
 a.core.Entered()
 advance(10)
 eq(hellos("Aline Dubois", "d"), 1, "a dev build marks its hello")
+
+-- The guild learnt during the wait after the loading screen (Codex, #54).
+reset()
+a = client("Aline Dubois", "1.2.0")
+a.home = false
+a.core.Entered()
+advance(3)
+a.home = true
+a.core.GuildChanged()
+eq(hellos(), 0, "the guild learnt during the wait: not yet")
+advance(7)
+eq(hellos(), 1, "  the wait goes on and ends in the hello")
+
+-- A failed send's retry waits its full minute, whatever wakes it (Codex, #54).
+reset()
+a = client("Aline Dubois", "1.2.0")
+a.result = false
+a.core.Entered()
+advance(10)
+advance(5)
+a.core.Wake()
+advance(Hello.POLL)
+eq(#sent, 1, "after a failure, a wakeup or a poll doesn't use the retry early")
+a.result = true
+advance(Hello.RETRY)
+eq(hellos(), 1, "  the retry, a minute on")
+
+-- A queued hello is asked again when it would really leave (Codex, #54).
+reset()
+a = client("Aline Dubois", "1.2.0")
+a.queue = true
+a.core.Entered()
+advance(10)
+eq(#a.held, 1, "the hello waits in the transport's queue")
+a.busy = true
+a.flush()
+eq(#sent, 0, "  combat by the time it would leave: it doesn't")
+a.busy = false
+advance(Hello.POLL)
+a.flush()
+eq(hellos(), 1, "  sent at a later poll, out of combat")
+eq(#a.held, 0, "  once")
+reset()
+a = client("Aline Dubois", "1.2.0")
+a.queue = true
+a.core.Entered()
+advance(10)
+a.core.Left()
+a.flush()
+eq(#sent, 0, "a loading screen in between: the queued hello doesn't leave")
+a.core.Entered()
+advance(10)
+a.flush()
+eq(hellos(), 1, "  the new world's wait sends it, once")
+reset()
+client("Olga Vieux", "1.0.0")
+n1 = client("Nina Un", "1.2.0", { wait = 2 })
+n1.queue = true
+hear(n1, "Olga Vieux", "1.0.0")
+advance(3)
+n1.busy = true
+n1.flush()
+eq(answers(), 0, "a queued answer in combat by then: it doesn't leave")
+n1.busy, n1.queue = false, false
+advance(5)
+hear(n1, "Olga Vieux", "1.0.1")
+advance(3)
+eq(answers(), 1, "  and doesn't count against the minute: the next asker gets one")
+reset()
+client("Olga Vieux", "1.0.0"); client("Oscar Vieux", "1.0.0")
+n1 = client("Nina Un", "1.2.0", { wait = 2 })
+hear(n1, "Olga Vieux", "1.0.0")
+advance(1)
+n1.busy = true
+advance(2)
+n1.busy = false
+eq(answers(), 0, "busy when the answer is due: none")
+eq(n1.calls, 0, "  not even handed to the transport")
+advance(5)
+hear(n1, "Oscar Vieux", "1.0.0")
+advance(3)
+eq(answers(), 1, "  nor does that count against the minute")
+
+-- The module's switch (CLAUDE.md: every feature module has one).
+reset()
+a = client("Aline Dubois", "1.1.0")
+client("Carl Martin", "1.2.0"); client("Olga Vieux", "1.0.0")
+a.enabled = false
+a.core.Entered()
+advance(60)
+hear(a, "Carl Martin", "1.2.0")
+hear(a, "Olga Vieux", "1.0.0")
+advance(20)
+check(#sent == 0 and #a.records == 0 and #a.notices == 0, "off: nothing sent, recorded or shown")
+eq(a.calls, 0, "  nor even tried")
+a.enabled = true
+a.core.Toggled()
+eq(hellos("Aline Dubois", ""), 1, "on again: the hello")
+a.enabled = false
+a.core.Toggled()
+a.enabled = true
+a.core.Toggled()
+eq(hellos("Aline Dubois", ""), 2, "  off and on after it left: a new one is owed")
+reset()
+client("Olga Vieux", "1.0.0")
+n1 = client("Nina Un", "1.2.0", { wait = 5 })
+hear(n1, "Olga Vieux", "1.0.0")
+n1.enabled = false
+n1.core.Toggled()
+n1.enabled = true
+advance(10)
+eq(answers(), 0, "turned off with an answer waiting: it ends")
 
 --------------------------------------------------------------------------------
 -- The notice
@@ -228,7 +359,6 @@ eq(#a.records + #a.notices, 4, "  outside the live home guild: ignored")
 -- One answerer
 --------------------------------------------------------------------------------
 
-local function answers() return hellos(nil, "a") end
 
 reset()
 local old = client("Olga Vieux", "1.0.0")
@@ -290,15 +420,17 @@ advance(1)
 hear(n1, "Olaf Vieux", "1.1.0")
 advance(5)
 eq(answers(), 1, "a burst of old hellos: one answer covers them")
+-- The answer went at t = 3. Oscar, at t = 36, waits out the minute: his
+-- answer comes at 3 + 60 + wait, not never (Codex, #54).
 advance(30)
 hear(n1, "Oscar Vieux", "1.0.0")
 advance(5)
 eq(answers(), 1, "  at most one answer a minute")
-advance(30)
-hear(n1, "Olga Vieux", "1.0.0", "")
-hear(n1, "Oscar Vieux", "1.0.1")
-advance(5)
-eq(answers(), 2, "  then again")
+check(n1.core._test.waiting()["G-Oscar Vieux"] ~= nil, "  an asker within it stays waiting")
+advance(65 - clock)
+eq(answers(), 1, "  until the minute is over")
+advance(2)
+eq(answers(), 2, "  then gets one answer")
 
 reset()
 client("Olga Vieux", "1.0.0"); client("Oscar Vieux", "1.0.0")
@@ -400,6 +532,25 @@ WoW.guild.name = "Une autre guilde"
 receive("1.9.0")
 check(store.reports[carl.guid].v ~= "1.9.0", "a hello once the client is in another guild: ignored")
 WoW.guild.name = "Parse Partout"
+
+-- The switch on the options page: off, a hello is neither recorded nor told.
+PP.Comm.Hello().Entered()
+WoW.advance(31)                                 -- this session's hello has left
+WoW.addonSent = {}
+local helloBox = PP.Options._test.hello
+eq(helloBox.text:GetText(), "Partager la version de l'addon avec la guilde", "the module's switch")
+check(helloBox:GetChecked(), "  on by default")
+helloBox:SetChecked(false)
+helloBox._scripts.OnClick(helloBox, "LeftButton")
+eq(rawget(ParsePartoutDB, "hello"), false, "  unticked: saved off")
+check(not box:IsEnabled(), "  the notice's box greys out under it")
+newChat()
+receive("1.8.0")
+check(#newChat() == 0 and store.reports[carl.guid].v ~= "1.8.0", "  off: no line, nothing recorded")
+helloBox:SetChecked(true)
+helloBox._scripts.OnClick(helloBox, "LeftButton")
+eq(rawget(ParsePartoutDB, "hello"), nil, "  on again: the default isn't saved")
+eq(guildHellos(), 1, "  and a new hello goes out")
 
 -- In combat the officers' list isn't rebuilt; once it ends, it is.
 local calls = 0

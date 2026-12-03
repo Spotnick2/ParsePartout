@@ -16,7 +16,8 @@ local DEFAULTS = {
     capSound = true,     -- ...and the fanfare, its own setting
     showMains = true,    -- the Annuaire groups alts under their main ("Afficher les mains")
     openOnDirectory = false,  -- the guild window opens on the Annuaire, its tab second (GuildTab.lua)
-    updateNotice = true, -- a line when a guildmate runs a newer release (Hello.lua)
+    hello = true,        -- the hello module (Hello.lua): its switch; off, nothing sent, received or shown
+    updateNotice = true, -- ...and under it, a line when a guildmate runs a newer release
     whatsNew = true,     -- the What's new window after an update (WhatsNew.lua)
 }
 PP.DEFAULTS = DEFAULTS
@@ -89,6 +90,15 @@ function Settings.SetWhatsNew(on)
     on = on == true
     if on == DEFAULTS.whatsNew then PP.db.whatsNew = nil else PP.db.whatsNew = on end
     PP.WhatsNew.SettingChanged()
+    PP.Options.Refresh()
+end
+
+-- "Partager la version de l'addon avec la guilde": the hello module's switch
+-- (CLAUDE.md, every feature module has one). Off ends what it had pending.
+function Settings.SetHello(on)
+    on = on == true
+    if on == DEFAULTS.hello then PP.db.hello = nil else PP.db.hello = on end
+    PP.Comm.Hello().Toggled()
     PP.Options.Refresh()
 end
 

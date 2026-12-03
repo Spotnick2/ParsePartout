@@ -181,8 +181,10 @@ plan, which Codex reviewed to consensus (2026-12-02).
   unanswered. "Not installed" is never claimed.
 - **The hello** (#3, `Hello.lua`): every client says `HI <version> <flags>` on GUILD once a
   session (a `/reload` is a new one), a random 10-30 s after a loading screen, in Parse Partout,
-  out of combat and chat lockdown; a loading screen restarts the wait, a failed send is retried
-  once a minute later, a guild change owes another. Flags: `d` a dev build (`-Version` stamps a
+  out of combat and chat lockdown; a loading screen restarts the wait (a guild learnt during it
+  doesn't), a failed send is retried once a full minute later, a guild change owes another. A
+  hello or answer ChatThrottleLib queued is asked again as it leaves (`Comm.Send`'s `still`):
+  in combat, after a loading screen or with the switch off by then, it never does. Flags: `d` a dev build (`-Version` stamps a
   real number on one), `a` an answer. A hello counts only on GUILD, in the live home guild, from
   exactly one roster member; the same hello from the same sender within 60 s is heard once. It
   updates that member's report (the drawer's **Dernière version connue**; a dev build's shows as
@@ -193,7 +195,11 @@ plan, which Codex reviewed to consensus (2026-12-02).
 - **One answerer**: a client on a stable release hearing an older login hello (not `a`, not `d`)
   waits 1-10 s for every older hello heard meanwhile. Any stable hello newer than an asker's
   version, ours included once sent, settles that asker; what is left gets one `HI ... a`, at most
-  one a minute, nothing in combat or lockdown. Best effort: two answers can cross.
+  one a minute (an asker heard within it waits for its end), nothing in combat or lockdown. Best
+  effort: two answers can cross.
+- **The switch** (`hello`, "Partager la version de l'addon avec la guilde", on by default):
+  off, nothing is sent, received, recorded or shown, and a pending hello or answer ends; on again,
+  a hello is owed. The notice's own setting sits under it.
 - **Dev builds**: `Tools\deploy.ps1` writes `## X-Dev: 1` into its copy of the TOC, and
   `-Version 0.2.0` stamps a test version. A dev build shows Versions to any rank. Other clients
   still answer only a leader rank, so a Member's dev check gets no answers.
