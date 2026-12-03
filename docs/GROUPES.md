@@ -416,10 +416,11 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 | P10 the alert sound | `groupSound` |
 | P11 `UnitGetAvailableRoles`, secret or not | eligibility, role preselection |
 
-Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P3; P4; P7 but a promotion; P8 with
-GuildSpy loaded; P9 except the French names; P10; P6 in a 5-player dungeon (no lockdown); P11; P2 but the clicks
-under our page, the selected tab clicked again and `/who` (the couverture procedure). On a group
-member's client, the leader listing the group natively selects Parcourir there, so our page hides
+Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P2 (the cover holds: no click under
+our page reached a Blizzard control, and every native selection, `/who` included, hides it); P3;
+P4; P6 in a 5-player dungeon (no lockdown); P7 but a promotion; P8 with GuildSpy loaded; P9 but
+the French names; P10; P11. Still open: P5 (a whisper typed in the box `SendTell` opens). On a
+group member's client, the leader listing the group natively selects Parcourir there, so our page hides
 (a native selection, as designed).
 
 ## What the tests will cover

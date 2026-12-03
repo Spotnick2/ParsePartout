@@ -47,7 +47,6 @@ timeout records a FAIL).
 | `C_GuildInfo.GetInfoText` from a click: does it work, is it secret, and is the Annuaire's marker (`Annuaire=x.y.z`, or `ParsePartout=x.y.z`) read back? | The version check's target version (#18). | annuaire procedure (length and marker only) |
 | Can a Member rewrite their own public note with the rank's "Edit Public Note" flag off, and does the other client see it? | Whether a note is a trustworthy source for teams and alt links, or #4's officer-pushed data must be the authority. | annuaire procedure (verdict only when the flag is readable and off; flag 10's label is logged to confirm the index) |
 | A GUILD addon query answered 2-5 s later by an addon WHISPER to the sender string exactly as the GUILD message carried it: delivered? Any system line ("No player named ...")? Same server field on both? | The version check's answers (#18) and #4's replies. | annuaire procedure |
-| **P2** A click on our page reaching Blizzard's controls beneath (Lister, Parcourir, Who); the selected tab clicked again; `/who`; a Browse dropdown left open across a slash switch (the rest: Measured, below) | The gate before the board's panel is coded | couverture procedure |
 | **P5** A whisper typed in the box `ChatFrameUtil.SendTell` opens: sent, outside and inside a dungeon (the box opened: Measured, below) | Chuchoter, or a copy box | instance procedure |
 | **P6** Addon messages during a boss encounter (none locked in a 5-player dungeon: Measured, below) | Chat lockdown (plan 1.8) | a later two-client run |
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
@@ -260,3 +259,28 @@ Build 71139, 2026-12-03, the owner's two clients. A in a 5-player dungeon (`IsIn
   there was no lockdown.
 - **P11 inside.** `UnitGetAvailableRoles("player")` is plain inside, in and out of combat.
 - The client ran the procedure's rev 2: the whisper box's retest (rev 3, P5) is still to run.
+
+### The group board (#6): the couverture procedure
+
+Build 71139, 2026-12-03, one client. P2's cover, measured click by click.
+
+- **Nothing reaches Blizzard's controls through our page.**
+  - Over Parcourir: 42 clicks inside the page's area, in two steps (the first meant for Lister).
+    Over the Who page: 16 more. Every click went to our page or our band, except 6 on the eye.
+  - Not one reached a Blizzard frame, and no Blizzard edit box took the keyboard.
+  - The clicks covered the band where Browse's two dropdowns (x 70 to 370, y -43 to -68) and
+    Who's search box sit, the strip under the eye, the list and the bottom row.
+  - Lister wasn't clicked over: its step showed our page over Parcourir. The page is one frame
+    above every page's highest level (515 over Lister too, onglet run), so this rests on that.
+- **The band** now starts at x 55, covering Who's search box from its left edge (x 56).
+- **The eye** stays clickable through the band's gap; a click on it does nothing without a
+  listing (onglet run).
+- **The close button** lights up on hover.
+- **The tab selected under our page, clicked again** (Parcourir's, with our page over Parcourir)
+  hid our page: a native selection 2. Every side-tab click hid it.
+- **`/who` while our page shows.** `WHO_LIST_UPDATE` fired, then a native selection 3 hid our
+  page. Blizzard then shows Browse with `selectedTab` 3 and the Who page hidden, still a second
+  later: Blizzard's own Browse/Who mismatch (porting guide), not ours.
+- **A Blizzard dropdown across the switch.** After `/fp partout page`, no Blizzard menu was open
+  over our page. The owner saw the switch close the view, so nothing native stays clickable
+  above the board.
