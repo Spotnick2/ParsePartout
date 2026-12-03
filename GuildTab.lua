@@ -13,8 +13,13 @@
 -- Our tab is always second, right under the Chat tab, which stays first (the
 -- owner, 2026-12-02, #29): the one place we move a piece of Blizzard's, the
 -- Roster tab, one slot down under ours (every other tab, Blizzard's and
--- GuildSpy's, hangs under it). Its anchor is read just before we move it and
--- put back as soon as our tab hides (a community, another guild).
+-- GuildSpy's, hangs under it), and back as soon as our tab hides (a
+-- community, another guild). Each of its points keeps its shape and offsets;
+-- only the frame it hangs from changes, Chat to ours and back, so a skin's
+-- chain keeps its gaps (EllesmereUI's 10 px, ElvUI's 1 px) and a later edit
+-- of them. A Roster tab with any point hung from anything but Chat is a
+-- skin's own layout, never moved; ours then goes under the lowest side tab,
+-- clear of them all (#32, AltStable #607).
 --
 -- The option "Ouvrir la fenêtre de guilde sur l'annuaire" (PP.db.openOnDirectory,
 -- #24, off by default: the player's decision) makes the directory the default
@@ -44,7 +49,6 @@ GuildTab.STRATA_ABOVE = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", H
 GuildTab.BLIZZARD_TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
 
 local tab, host
-local rosterAnchor, rosterMoved   -- the Roster tab's anchor before ours moved it; whether it's moved
 local pendingOpen                 -- this opening still owes the directory (opened with the option on)
 
 local function guildSpyUI()
@@ -90,22 +94,63 @@ local function openPending()
 end
 
 -- Every point of a region, each with its count (a relative frame may be nil).
+-- At least the first: the pinned WowTestKit's GetNumPoints answers nil (#89).
 local function pack(...) return { n = select("#", ...), ... } end
-local function keepRosterAnchor(roster)
-    rosterAnchor = {}
-    for i = 1, tonumber(roster:GetNumPoints()) or 1 do
-        local p = pack(roster:GetPoint(i))
-        if p[1] then rosterAnchor[#rosterAnchor + 1] = p end
+local function pointsOf(region)
+    local points = {}
+    for i = 1, tonumber(region:GetNumPoints()) or 1 do
+        local p = pack(region:GetPoint(i))
+        if p[1] then points[#points + 1] = p end
+    end
+    return points
+end
+local function hangsFrom(points, frame)
+    for _, p in ipairs(points) do
+        if p[2] == frame then return true end
+    end
+    return false
+end
+-- Every point hung from `frame`: one also tied elsewhere (the window) would
+-- be stretched by a move (Codex, #33).
+local function hangsOnlyFrom(points, frame)
+    for _, p in ipairs(points) do
+        if p[2] ~= frame then return false end
+    end
+    return #points > 0
+end
+-- `points` on `region`, those hung from `from` hung from `to` instead.
+local function anchorTo(region, points, from, to)
+    region:ClearAllPoints()
+    for _, p in ipairs(points) do
+        local q = { unpack(p, 1, p.n) }
+        if from ~= nil and q[2] == from then q[2] = to end
+        region:SetPoint(unpack(q, 1, p.n))
     end
 end
-local function anchorTo(region, points)
-    region:ClearAllPoints()
-    for _, p in ipairs(points) do region:SetPoint(unpack(p, 1, p.n)) end
+-- The lowest shown side tab, Blizzard's or GuildSpy's, by its bottom edge;
+-- nil before the window is laid out (no edge yet: placed again a frame later).
+local function lowestTab(cf)
+    local low, bottom
+    local function consider(t)
+        if type(t) ~= "table" or t == tab or not t:IsShown() then return end
+        local b = t:GetBottom()
+        if type(b) == "number" and (bottom == nil or b < bottom) then low, bottom = t, b end
+    end
+    for _, key in ipairs(GuildTab.BLIZZARD_TABS) do consider(cf[key]) end
+    local gsui = guildSpyUI()
+    if gsui then
+        consider(rawget(gsui, "tab"))
+        consider(rawget(gsui, "ptab"))
+    end
+    return low
 end
+
+-- Ours hidden: the Roster tab under Chat again, where it hangs from ours.
 local function restoreRoster(cf)
-    if not rosterMoved then return end
-    rosterMoved = false
-    anchorTo(cf.RosterTab, rosterAnchor)
+    local roster, chat = cf.RosterTab, cf.ChatTab
+    if not (roster and chat and tab) then return end
+    local points = pointsOf(roster)
+    if hangsFrom(points, tab) then anchorTo(roster, points, tab, chat) end
 end
 
 -- After Blizzard (or GuildSpy) lays its tabs out.
@@ -123,18 +168,29 @@ function GuildTab.Place()
         restoreRoster(cf)
         return
     end
-    -- Second: ours where the Roster tab was (under Chat), the Roster tab a
-    -- slot down. Its anchor as it is now (Blizzard's, or a skin's), read
-    -- before each move. No Roster tab to take the place of: right under Chat.
-    local roster = cf.RosterTab
-    if roster and not rosterMoved then keepRosterAnchor(roster) end
-    if roster and #rosterAnchor > 0 then
-        anchorTo(tab, rosterAnchor)
-        anchorTo(roster, { pack("TOPLEFT", tab, "BOTTOMLEFT", 0, -20) })
-        rosterMoved = true
+    -- Second: ours where the Roster tab hangs from Chat, as it is now
+    -- (Blizzard's place, or a skin's, read on every placement: ElvUI lays it
+    -- out again on each), and the Roster tab the same way from ours. Already
+    -- under ours: ours hangs from Chat as the Roster tab hangs from ours, so
+    -- a gap a skin set after our move is the first gap too (Codex, #33). A
+    -- Roster tab a skin hung elsewhere is left as it is (#32): ours under the
+    -- lowest side tab, clear of them all (Codex, #33); first, any of its
+    -- points a skin left on ours goes back to Chat, so nothing hangs from ours
+    -- (no anchor loop). Only a Roster tab all on Chat's chain moves: one also
+    -- tied elsewhere is a skin's own layout (Codex, #33). No Roster tab, or no
+    -- layout yet: right under Chat.
+    local roster, chat = cf.RosterTab, cf.ChatTab
+    local points = roster and chat and pointsOf(roster) or {}
+    if hangsOnlyFrom(points, tab) then
+        anchorTo(tab, points, tab, chat)
+    elseif hangsOnlyFrom(points, chat) then
+        anchorTo(tab, points)
+        anchorTo(roster, points, chat, tab)
     else
+        restoreRoster(cf)
+        local low = #points > 0 and lowestTab(cf) or nil
         tab:ClearAllPoints()
-        tab:SetPoint("TOPLEFT", cf.ChatTab or info, "BOTTOMLEFT", 0, -20)
+        tab:SetPoint("TOPLEFT", low or chat or info, "BOTTOMLEFT", 0, -20)
     end
     tab:Show()
     if pendingOpen then C_Timer.After(0, openPending) end
@@ -237,6 +293,6 @@ GuildTab._test = {
     tab = function() return tab end,
     host = function() return host end,
     reset = function()
-        tab, host, hookedGuildSpy, rosterAnchor, rosterMoved, pendingOpen = nil, nil, false, nil, false, false
+        tab, host, hookedGuildSpy, pendingOpen = nil, nil, false, false
     end,
 }

@@ -35,7 +35,8 @@ Release notes are in French first, then English.
 - Un bouton sur la minicarte, aussi dans la liste des addons de la minicarte : clic gauche,
   l'annuaire ; clic droit, les options. Son info-bulle compte les joueurs en ligne. Il se cache
   depuis les options.
-- L'onglet de l'annuaire vient juste sous celui de la discussion. **Ouvrir la fenêtre de guilde
+- L'onglet de l'annuaire vient juste sous celui de la discussion, aussi avec EllesmereUI ou
+  ElvUI, qui gardent leur disposition des onglets. **Ouvrir la fenêtre de guilde
   sur l'annuaire** (option, décochée par défaut) en fait la vue par défaut de la fenêtre Guilde et
   communautés.
 - Un membre qui atteint le niveau 60 est annoncé dans votre discussion, avec une fanfare ; la
@@ -70,7 +71,8 @@ Release notes are in French first, then English.
   its accounts, asked of the server as `/guildinfo` does, without writing anything in chat.
 - A minimap button, also in the minimap's addon list: left-click the directory, right-click the
   options. Its tooltip counts the players online. Hide it from the options.
-- The directory's tab comes right under the Chat tab. **Open the guild window on the directory**
+- The directory's tab comes right under the Chat tab, also with EllesmereUI or ElvUI, which keep
+  their tab layout. **Open the guild window on the directory**
   (an option, off by default) makes it the Guild & Communities window's default view.
 - A guildmate reaching level 60 is announced in your chat, with a fanfare; the line and the sound
   each turn off in the options. Nothing when GuildSpy is loaded: it announces it already.
