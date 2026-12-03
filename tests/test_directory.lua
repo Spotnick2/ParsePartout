@@ -471,4 +471,75 @@ local firstChar
 for _, it in ipairs(flat) do if it.kind == "char" then firstChar = it break end end
 eq(firstChar and firstChar.section, "orange", "  each row knows its section")
 
+--------------------------------------------------------------------------------
+-- The sort (#43): a column and a direction, inside each section; the
+-- Direction keeps its rank order; ties by name; alts under their main.
+--------------------------------------------------------------------------------
+
+local function unmapped(r, rank, index) r.rank, r.rankIndex = rank, index return r end
+local srt = D.Build({
+    row("Zoe Lys", 1, "", false, 30),
+    row("Bob Mare", 2, "", false, 60),
+    row("Ivo Brume", 4, "Parse Gris", false, 45, "\195\137clat"),      -- "Éclat"
+    row("Ada Cendre", 4, "Parse Gris", false, 60, "Feralas"),
+    row("Ugo Ravel", 4, "Parse Gris", false, 60, ""),                    -- no zone
+    row("Eli Faune", 4, "Parse Gris", false, 52, "Winterspring"),
+    row("Eli Givre", 5, "Main: Eli Faune", true, 30, "Durotar"),
+    row("Eli Jonc", 4, "Main: Eli Faune", true, 40, "Azshara"),          -- an alt at a higher rank
+    row("Eli Houx", 5, "Main: Eli Faune", false, 58, "Feralas"),
+    row("Eli Arum", 5, "Main: Eli Faune", false, 20, "Feralas"),
+    unmapped(row("Rex Pin", 6, "", false, 10), "Initiate", 6),
+    unmapped(row("Lea Pin", 6, "", false, 20), "Recrue", 7),
+})
+local eli = srt.sections.gris[2]
+eq(eli.main.name, "Eli Faune", "the sort's model: Eli is a person in Parse Gris")
+local function section(items, k)
+    local out, inside = {}, false
+    for _, it in ipairs(items) do
+        if it.kind == "header" then inside = it.key == k
+        elseif inside then out[#out + 1] = it end
+    end
+    return kinds(out)
+end
+local function sorted(by, desc, extra)
+    local st = { expanded = { direction = true, gris = true, unknown = true }, sort = by and { by = by, desc = desc } }
+    for k, v in pairs(extra or {}) do st[k] = v end
+    return D.Flatten(srt, st)
+end
+
+eq(section(sorted(nil), "gris"), "Ada Cendre|Eli Faune|  Eli Givre|  Eli Jonc|Ivo Brume|Ugo Ravel",
+    "no sort: by name, the alts played now by name")
+eq(section(sorted("level", true), "gris"), "Ada Cendre|Ugo Ravel|Eli Faune|  Eli Jonc|  Eli Givre|Ivo Brume",
+    "level, highest first: by the main's level, ties by name, the alts played now by level")
+eq(section(sorted("level", false), "gris"), "Ivo Brume|Eli Faune|  Eli Givre|  Eli Jonc|Ada Cendre|Ugo Ravel",
+    "level, lowest first: ties still A to Z")
+eq(section(sorted("level", true, { open = { [eli.guid] = true } }), "gris"),
+    "Ada Cendre|Ugo Ravel|Eli Faune|  Eli Jonc|  Eli Givre|  Eli Houx|  Eli Arum|Ivo Brume",
+    "  unfolded: the alts played now first, then the others, each by level")
+eq(section(sorted("name", true), "gris"), "Ugo Ravel|Ivo Brume|Eli Faune|  Eli Jonc|  Eli Givre|Ada Cendre",
+    "name, Z to A: the alts too")
+eq(section(sorted("zone", false), "gris"), "Eli Faune|  Eli Jonc|  Eli Givre|Ivo Brume|Ada Cendre|Ugo Ravel",
+    "zone, A to Z: a person by the alt it plays now (Durotar, not Winterspring), accents folded "
+    .. "(Éclat before Feralas), no zone last")
+eq(section(sorted("zone", true), "gris"), "Ada Cendre|Ivo Brume|Eli Faune|  Eli Givre|  Eli Jonc|Ugo Ravel",
+    "zone, Z to A: no zone still last")
+eq(section(sorted("rank", true), "gris"), "Ada Cendre|Eli Faune|  Eli Givre|  Eli Jonc|Ivo Brume|Ugo Ravel",
+    "rank: one rank in a team, so by name; alts by name (an alt shows no rank)")
+eq(section(sorted("rank", true), "unknown"), "Rex Pin|Lea Pin", "rank, highest first: the lower rank index first")
+eq(section(sorted("rank", false), "unknown"), "Lea Pin|Rex Pin", "  reversed")
+eq(section(sorted(nil), "unknown"), "Lea Pin|Rex Pin", "  without a sort: by name")
+eq(section(sorted("level", true), "direction"), "Zoe Lys|Bob Mare", "the Direction keeps its rank order: by level")
+eq(section(sorted("name", false), "direction"), "Zoe Lys|Bob Mare", "  by name")
+eq(section(sorted("bogus", true), "gris"), section(sorted(nil), "gris"), "an unknown column: the default order")
+
+-- One row per character: each sorted on its own, the Direction by name as before.
+eq(section(sorted("level", true, { mains = false }), "gris"),
+    "=Ada Cendre|=Ugo Ravel|=Eli Houx|=Eli Faune|=Ivo Brume|=Eli Jonc|=Eli Givre|=Eli Arum",
+    "one row per character, by level: each character's own")
+eq(section(sorted("rank", true, { mains = false }), "gris"),
+    "=Ada Cendre|=Eli Faune|=Eli Jonc|=Ivo Brume|=Ugo Ravel|=Eli Arum|=Eli Givre|=Eli Houx",
+    "  by rank: each character's own rank, then the name")
+eq(section(sorted("level", true, { mains = false }), "direction"), "=Bob Mare|=Zoe Lys",
+    "  the Direction ignores the sort there too")
+
 done("test_directory")
