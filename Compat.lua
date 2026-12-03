@@ -31,27 +31,39 @@ end
 -- handler is the bug this exists to prevent.
 PP.eventFailures = {}
 
+-- A failure's reason is the client's own text (an error), or { key = <a
+-- Locale key> } for one the addon writes, translated each time it is shown:
+-- failures are mostly recorded while the addon loads, before the saved
+-- language is read, so /pp erreurs reads them in the player's language then
+-- (Codex, #41). Before Locale.lua loads, the text is French: everything has
+-- its French (#40).
+local FALLBACK = { COULD_NOT_REGISTER = "impossible d'enregistrer", REGISTER_REFUSED = "refusé" }
+local function text(key)
+    return PP.L and PP.L(key) or FALLBACK[key] or key
+end
+function API.Reason(why)
+    if type(why) == "table" then return text(why.key) end
+    return why
+end
+
 local function report(name, why)
-    table.insert(PP.eventFailures, name .. ": " .. why)
-    -- Locale.lua loads after this file; registrations happen once it has.
-    -- The fallback is French too: everything has its French (#40).
-    local text = PP.L and PP.L("COULD_NOT_REGISTER") or "impossible d'enregistrer"
-    API.Print("|cffff6060" .. text .. "|r " .. name .. " (" .. why .. ")")
+    table.insert(PP.eventFailures, { event = name, why = why })
+    API.Print("|cffff6060" .. text("COULD_NOT_REGISTER") .. "|r " .. name .. " (" .. API.Reason(why) .. ")")
 end
 
 function API.RegisterEvents(frame, events)
     for _, name in ipairs(events) do
         local ok, registered = pcall(frame.RegisterEvent, frame, name)
         if not ok then report(name, tostring(registered))
-        elseif registered == false then report(name, PP.L and PP.L("REGISTER_REFUSED") or "refusé") end
+        elseif registered == false then report(name, { key = "REGISTER_REFUSED" }) end
     end
 end
 
 -- The one place failures are recorded (first error per key), read by
--- /partout failures and the tests.
+-- /partout failures and the tests. `err`: an error, or { key = ... } (above).
 PP.failures = PP.failures or {}
 function API.Fail(key, err)
-    if PP.failures[key] == nil then PP.failures[key] = tostring(err) end
+    if PP.failures[key] == nil then PP.failures[key] = type(err) == "table" and err or tostring(err) end
 end
 
 -- A frame from a template, and whether the template really applied: a missing

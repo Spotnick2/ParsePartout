@@ -89,7 +89,6 @@ PP.API.RegisterEvents(refusing, { "SOME_EVENT" })
 lines = newChat()
 check(lines[1] and lines[1]:find("impossible d'enregistrer|r SOME_EVENT (refusé)", 1, true),
       "a refused event is reported in French")
-eq(PP.eventFailures[#PP.eventFailures], "SOME_EVENT: refusé", "  and listed in French by /pp erreurs")
 PP.Settings.SetLanguage("en")
 PP.API.RegisterEvents(refusing, { "SOME_EVENT" })
 lines = newChat()
@@ -103,13 +102,31 @@ lines = newChat()
 check(lines[1] and lines[1]:find("impossible d'enregistrer|r EARLY_EVENT (unknown event)", 1, true),
       "before Locale.lua, the fallback is French")
 check(lines[2] and lines[2]:find("(refusé)", 1, true), "  and so is a refusal's")
-PP.Settings.SetLanguage("fr")
+
+-- Failures recorded while the addon loads, before its saved language is read
+-- (Codex, #41): an English client, French chosen, CHAT_MSG_ADDON refused and
+-- no prefix API. /pp erreurs reads them in the language chosen when it runs.
 local realInfo = C_ChatInfo
+WoW.locale = "enUS"
+WoW.REFUSED_EVENTS.CHAT_MSG_ADDON = true
 C_ChatInfo = {}
-PP.Comm._test.reset()
-check(not PP.Comm.Register(), "no prefix API: Register fails")
-eq(PP.failures.prefix, "C_ChatInfo.RegisterAddonMessagePrefix est absent", "  and says so in French")
+PP.Window.Hide()
+ParsePartout = nil
+PP = loadAddon({ db = { language = "fr" } })
+WoW.REFUSED_EVENTS.CHAT_MSG_ADDON = nil
 C_ChatInfo = realInfo
-PP.failures.prefix = nil
+local function listed(cmd)
+    newChat()
+    SlashCmdList.PARSEPARTOUT(cmd)
+    return table.concat(newChat(), "\n")
+end
+local fr = listed("erreurs")
+check(fr:find("événement CHAT_MSG_ADDON : refusé", 1, true), "a refusal at load, listed in French by /pp erreurs")
+check(fr:find("prefix: C_ChatInfo.RegisterAddonMessagePrefix est absent", 1, true), "  and the missing prefix API")
+SlashCmdList.PARSEPARTOUT("language en")
+local en = listed("failures")
+check(en:find("event CHAT_MSG_ADDON: refused", 1, true), "  in English once English is chosen")
+check(en:find("prefix: C_ChatInfo.RegisterAddonMessagePrefix is missing", 1, true), "  both of them")
+WoW.locale = "frFR"
 
 done("test_locale")

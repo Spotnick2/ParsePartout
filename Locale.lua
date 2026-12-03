@@ -140,6 +140,7 @@ local STRINGS = {
         LEVEL_CAP = "%s a atteint le niveau %d, le niveau maximum !",
         COULD_NOT_REGISTER = "impossible d'enregistrer",
         REGISTER_REFUSED = "refusé",
+        FAILURE_EVENT = "événement %s : %s",
         PREFIX_API_MISSING = "C_ChatInfo.RegisterAddonMessagePrefix est absent",
     },
     en = {
@@ -263,6 +264,7 @@ local STRINGS = {
         LEVEL_CAP = "%s reached level %d, the level cap!",
         COULD_NOT_REGISTER = "could not register",
         REGISTER_REFUSED = "refused",
+        FAILURE_EVENT = "event %s: %s",
         PREFIX_API_MISSING = "C_ChatInfo.RegisterAddonMessagePrefix is missing",
     },
 }

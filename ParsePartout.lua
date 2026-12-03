@@ -128,11 +128,11 @@ local function failures()
     local any = false
     for key, err in pairs(PP.failures) do
         any = true
-        say(key .. ": " .. err)
+        say(key .. ": " .. API.Reason(err))
     end
-    for _, line in ipairs(PP.eventFailures) do
+    for _, f in ipairs(PP.eventFailures) do
         any = true
-        say("event " .. line)
+        say(L("FAILURE_EVENT", f.event, API.Reason(f.why)))
     end
     if not any then say(L("NO_FAILURES")) end
 end
