@@ -23,11 +23,19 @@ goes back to Codex. The player-facing description will be the README.
 
 ## Where the code will be
 
+The core's client dependencies are injected (`NewCore(d, carry)`, as `Versions.lua`): `send`
+(Comm.Send's five arguments), `now`, `after`, `random`, `guild`, `lookup`, `byGuid`, `self`,
+`group()` → `{inGroup, isLeader, size, guids}`, `myLevel`, `myRoles`, `lockdown`,
+`activity(id)` → `{kind, max}` (the kind from the activity's category, `max` its
+`maxNumPlayers`), `invite(name)` → `ok, err`, `serial()` (GroupesLive saves the last one in
+`ParsePartoutDB.groupSerial`), `alert`, `changed`. `carry` is what `core.Disable()` returns: the
+query timing a new core takes over.
+
 | File | PR | What |
 |---|---|---|
 | `Wire.lua` | B | `Wire.EncodeFit`: like `Encode`, the last field cut to fit 255 bytes, never inside a UTF-8 character |
 | `Comm.lua` | B | `Comm.Send`'s optional fifth argument `still()`, checked before an immediate send and when a queued message leaves |
-| `Groupes.lua` | B | pure: codecs per kind, `CleanNote`, `Serial`, `Capacity`, `Eligible`, `NewCore(d)`, `Demo` |
+| `Groupes.lua` | B, C, D | pure: codecs per kind, `CleanNote`, `NextSerial`, `Capacity`, `Eligible`, `NewCore(d, carry)` (B); `Demo` (C); the core's `Unseen` / `Seen` (D) |
 | `Roster.lua` | B | rows gain `offline`: true only when the flag reads a plain `false` |
 | `GroupesLive.lua` | C | builds the core: `Comm.On` for the eight kinds, group events, the 15 s tick, the invite `pcall`, the whisper, alerts |
 | `GroupesData.lua` | C | generated, pure, committed: activity id → `{ en, fr, art }`, the art a loading screen's file id |

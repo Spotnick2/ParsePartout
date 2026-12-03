@@ -25,6 +25,7 @@ Wire.lua
 Version.lua
 Directory.lua
 Versions.lua
+Groupes.lua
 Roster.lua
 Levels.lua
 Accounts.lua
