@@ -129,9 +129,12 @@ Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its 
   (unless Prolonger); a player with a listing can't raise one. Its kind `a` means any activity,
   its instance 0 any instance of that kind. Clicking a player: Chuchoter; a leader with a live
   listing also gets Inviter (a plain invite: no role tracked, the need unchanged).
-- **Chat lockdown** (`C_ChatInfo.InChatMessagingLockdown()`, or a send result 11 or 3): the
-  owner's entry stays dirty and its removals pending; the next clear tick sends them. An
-  application in lockdown fails at once with the reason ("Le jeu bloque les messages ici"). P6
+- **Chat lockdown** (`C_ChatInfo.InChatMessagingLockdown()`, or a send result 11): the owner's
+  entry stays dirty and its removals pending; the next clear tick sends them. An application in
+  lockdown fails at once with the reason ("Le jeu bloque les messages ici"). **A send result 3**
+  is the client's throttle, not a lockdown (ChatThrottleLib normally queues before it): the same
+  retry for entries and removals, and an application refused with it gives its own reason ("Trop
+  de messages envoyés : réessayez dans un moment"). P6
   measured no lockdown inside a 5-player dungeon, at zone-in or in combat with trash: messages
   leave and arrive there as outside. The handling stays for a lockdown elsewhere (a boss
   encounter wasn't measured); a leader under one can't update, the listing expires on the others
@@ -416,11 +419,14 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 | P10 the alert sound | `groupSound` |
 | P11 `UnitGetAvailableRoles`, secret or not | eligibility, role preselection |
 
-Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P2 (the cover holds: no click under
-our page reached a Blizzard control, and every native selection, `/who` included, hides it); P3;
-P4; P6 in a 5-player dungeon (no lockdown); P7 but a promotion; P8 with GuildSpy loaded; P9 but
-the French names; P5; P10; P11. On a group member's client, the leader listing the group natively selects Parcourir there, so our page hides
-(a native selection, as designed).
+Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P2 over Parcourir and the Who page (no
+click under our page reached a Blizzard control, and every native selection, `/who` included,
+hides it); P3; P4; P5; P6 in a 5-player dungeon (no lockdown); P7 but a promotion; P8 with
+GuildSpy loaded; P9 (the French names from the client table, `wago.py --locale frFR`); P10; P11.
+**Still open: P2 over Lister.** Our page sits above Lister's highest frame level too, but no click
+was made over Lister's controls; PR C's in-game run does it before relying on the cover there (the
+checklist below). On a group member's client, the leader listing the group natively selects
+Parcourir there, so our page hides (a native selection, as designed).
 
 ## What the tests will cover
 
@@ -453,8 +459,16 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
 **One client, `/pp demo`** (dev builds; invented data, nothing sent)
 - [ ] The Guilde tab under Blizzard's three; clicking it shows the board over each Blizzard page
   (Lister, Parcourir, Qui); any Blizzard tab, `/who`, a search and a delist bring Blizzard's page
-  back. Esc and the close button work; the eye still animates. Nothing blocked in Bugsy.
+  back. Esc and the close button work; the eye still takes its clicks (it animates only with an
+  active listing). Nothing blocked in Bugsy.
+- [ ] Over Lister: click all over the board where Lister's controls sit (its buttons, the bottom
+  row, the edges): none of them reacts. P2 measured the cover over Parcourir and Qui only.
 - [ ] Blizzard's own finder still lists, searches and delists after our page was shown.
+- [ ] The opener (P3 on the shipped code): after a `/reload`, the **first** finder open of the
+  session comes from the Groupes button (and, after another `/reload`, from `/pp groupes`). Then
+  Parcourir, a search, a result's menu, Lister, a listing and its delist all take effect, with no
+  `ADDON_ACTION_BLOCKED`, no `ADDON_ACTION_FORBIDDEN` and no Lua error in Bugsy. In combat the
+  button gives its line; after combat, the finder's key opens the finder on our page.
 - [ ] The band: "DÉMO : données inventées"; the filters; Groupes compatibles and its tooltip.
 - [ ] Rows: thumbnails (recognisable, bordered), names, columns; the sort on each column and
   back; hovering the list while a demo arrival comes in: nothing moves until the pointer leaves.
@@ -469,7 +483,8 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
 - [ ] Inviter: B gets the game's invite, joins; the need drops; A's row "A rejoint le groupe",
   then gone. Refuser on another application. An invited row has no Inviter; a second invite for
   the last spot is warned.
-- [ ] A logs off: hidden on B at its next roster read, gone after 7 min. A `/reload` on B: the
+- [ ] A logs off: hidden on B at the first newer roster read that reports A plainly offline
+  (17 s with GuildSpy loaded, P8; not a guarantee), gone after 7 min. A `/reload` on B: the
   board refilled by the query.
 - [ ] B makes itself available: seen on A, whispered, lowered on joining a group.
 - [ ] Inside a dungeon: A's listing is still refreshed and reaches B (P6: no lockdown there).

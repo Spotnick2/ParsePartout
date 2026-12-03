@@ -47,10 +47,10 @@ timeout records a FAIL).
 | `C_GuildInfo.GetInfoText` from a click: does it work, is it secret, and is the Annuaire's marker (`Annuaire=x.y.z`, or `ParsePartout=x.y.z`) read back? | The version check's target version (#18). | annuaire procedure (length and marker only) |
 | Can a Member rewrite their own public note with the rank's "Edit Public Note" flag off, and does the other client see it? | Whether a note is a trustworthy source for teams and alt links, or #4's officer-pushed data must be the authority. | annuaire procedure (verdict only when the flag is readable and off; flag 10's label is logged to confirm the index) |
 | A GUILD addon query answered 2-5 s later by an addon WHISPER to the sender string exactly as the GUILD message carried it: delivered? Any system line ("No player named ...")? Same server field on both? | The version check's answers (#18) and #4's replies. | annuaire procedure |
+| **P2** Clicks over Lister's controls under our page (measured over Parcourir and Qui only) | The cover over every Blizzard page, before PR C relies on it | the couverture procedure's first step, or PR C's in-game run |
 | **P6** Addon messages during a boss encounter (none locked in a 5-player dungeon: Measured, below) | Chat lockdown (plan 1.8) | a later two-client run |
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
 | **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
-| **P9** The activities' names in French (measured in English: Measured, below) | `GroupesData.lua`'s other-language names | the finder procedure on a French client, or the client tables |
 
 ## The procedures
 
@@ -150,7 +150,8 @@ owner has no level 60; the low character is the board's usual user.
   - `C_LFGList.GetCategoryInfo` doesn't exist: Blizzard's is `GetLfgCategoryInfo`, which the probe
     didn't ask for. The board uses its own labels, so this doesn't matter.
   - The names were saved in English only, because the client runs in English. The French names
-    are still open.
+    come from the client table instead: the shared `wago.py get GroupFinderActivity --locale frFR`
+    (wow-dev-tools #110) gives all 114 at 71139, in `References/Forever/db/frFR/`.
 - **P9, the thumbnails.**
   - 40 loading screens render: every one whose file id comes from the original game (131818 to
     131886).
@@ -239,8 +240,10 @@ Build 71139, 2026-12-03, the owner's two accounts, both in the guild, GuildSpy l
   - 13.6 s later: online (Parse Partout's read at 14.6 s);
   - 17.0 s later: offline (Parse Partout's read at 18.0 s: the row present, `online false`).
 
-  No read in between had a secret flag or a missing row. Not measured: GuildSpy off, when
-  Parse Partout's own 60 s roster poll bounds it.
+  No read in between had a secret flag or a missing row. Not measured: GuildSpy off. Parse
+  Partout then asks for the roster every 60 s and reads it 5 s later, but the server may still
+  report the character online: the board hides on the first newer read that reports it plainly
+  offline, so neither 17 s nor 60 s is a guarantee.
 
 ### The group board (#6): the instance procedure
 
@@ -272,8 +275,9 @@ Build 71139, 2026-12-03, one client. P2's cover, measured click by click.
   - Not one reached a Blizzard frame, and no Blizzard edit box took the keyboard.
   - The clicks covered the band where Browse's two dropdowns (x 70 to 370, y -43 to -68) and
     Who's search box sit, the strip under the eye, the list and the bottom row.
-  - Lister wasn't clicked over: its step showed our page over Parcourir. The page is one frame
-    above every page's highest level (515 over Lister too, onglet run), so this rests on that.
+  - Lister wasn't clicked over: its step showed our page over Parcourir. Our page is one level
+    above every page's highest (515 over Lister too, onglet run), but that is structure, not a
+    measurement: Lister stays open (Still open, above).
 - **The band** now starts at x 55, covering Who's search box from its left edge (x 56).
 - **The eye** stays clickable through the band's gap; a click on it does nothing without a
   listing (onglet run).
