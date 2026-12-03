@@ -243,6 +243,16 @@ panel.colLevel._scripts.OnLeave(panel.colLevel)
 sortTip = table.concat(sortTip, " | ")
 check(sortTip:find("Niv.", 1, true) and sortTip:find("encore pour inverser", 1, true), "the header's tooltip: how to sort")
 check(sortTip:find("La Direction reste dans l'ordre des rangs.", 1, true), "  the Direction's exception")
+-- One row per character: the Direction stays by name, and says so (Codex, #44).
+ParsePartoutDB.showMains = false
+panel.colLevel._scripts.OnEnter(panel.colLevel)
+local namesTip = {}
+for _, l in ipairs(GameTooltip._lines or {}) do namesTip[#namesTip + 1] = type(l) == "table" and (l.text or l[1]) or l end
+panel.colLevel._scripts.OnLeave(panel.colLevel)
+namesTip = table.concat(namesTip, " | ")
+check(namesTip:find("La Direction reste dans l'ordre des noms.", 1, true)
+      and not namesTip:find("ordre des rangs", 1, true), "  the mains unticked: in name order")
+ParsePartoutDB.showMains = nil
 
 -- The tooltip: on the main, rank (the guild's own name), note, alts, where
 -- they play; on an alt's row, the alt, its main.

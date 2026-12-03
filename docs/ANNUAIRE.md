@@ -111,14 +111,16 @@ plan, which Codex reviewed to consensus (2026-12-02).
   flipped for an ascending one. Without a choice the list is by name, A to Z, and the arrow is
   on Personnage. The **Direction keeps its rank order** whatever the sort (the owner, #43); with
   the mains unticked its characters stay by name. A person sorts by what its row shows: its
-  main's level, name and rank, and for the zone the alt it plays now (`Directory.ActiveAlt`),
-  else the main's. Its alts stay under it, each group (the ones played now, then the others)
+  main's level, name and rank, and for the zone the one its rows show: the main's, or, when it
+  plays an alt (`Directory.ActiveAlt`; its own row then has no zone), the first alt online in
+  its nest, which the filters let through; none there (the level filter drops it), no zone (Codex,
+  #44). Its alts stay under it, each group (the ones played now, then the others)
   sorted by the same column, except under a rank sort (an alt shows no rank: by name). With the
   mains unticked, each character by its own value. Zones compare folded (accents, case), and a
   character without one comes last either way. Ties go by name, A to Z, then GUID, so the order
   holds from one read to the next. Saved in `ParsePartoutDB.annuaire` (`sort`, `desc`) only when
   it isn't the default; an unknown saved column reads as the default. The header's tooltip says
-  what a click does and that the Direction keeps its order.
+  what a click does and the Direction's own order: by rank, or by name with the mains unticked.
 - **Professions** come from the guild club's member info (`API.ClubProfessions`:
   `profession1ID/Name`, `profession2ID/Name`), read with the roster, for every member, offline
   ones too; GuildSpy measured it (its `docs/FOREVER-PROBE.md` 9 and 13-17). No skill level

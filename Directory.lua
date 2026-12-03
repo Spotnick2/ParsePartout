@@ -586,10 +586,13 @@ local function byNameThenGuid(a, b)
     return (a.guid or "") < (b.guid or "")
 end
 
+-- A person whose rows show no zone: sorted as a character without one.
+local NOWHERE = { zone = "" }
+
 -- The orders Flatten sorts with: characters (one row per character), persons
--- (a person's row is its main's, but its zone is the alt it plays now, as its
--- rows show it) and alts under their main (an alt shows no rank: by name
--- under a rank sort).
+-- (a person's row is its main's, but its zone is the one its rows show: the
+-- alt it plays now, in its nest) and alts under their main (an alt shows no
+-- rank: by name under a rank sort).
 local function sorters(sort)
     local by, desc, zones = sort.by, sort.desc == true, {}
     local function zoneOf(c)
@@ -692,7 +695,16 @@ function Directory.Flatten(model, st, levelCap)
             local sorted = charOrder ~= nil and sk ~= "direction"
             if sorted and st.mains ~= false then
                 for _, v in ipairs(visible) do
-                    v.sortChar = st.sort.by == "zone" and Directory.ActiveAlt(v.p) or v.p.main
+                    v.sortChar = v.p.main
+                    if st.sort.by == "zone" and Directory.ActiveAlt(v.p) then
+                        -- The main's row shows no zone: the zone shown is its
+                        -- nest's, an online alt the filters let through; none
+                        -- shown, none to sort by (Codex, #44).
+                        v.sortChar = NOWHERE
+                        for _, c in ipairs(v.passing) do
+                            if c ~= v.p.main and c.online then v.sortChar = c break end
+                        end
+                    end
                 end
                 table.sort(visible, personOrder)
             end

@@ -531,6 +531,19 @@ eq(section(sorted(nil), "unknown"), "Lea Pin|Rex Pin", "  without a sort: by nam
 eq(section(sorted("level", true), "direction"), "Zoe Lys|Bob Mare", "the Direction keeps its rank order: by level")
 eq(section(sorted("name", false), "direction"), "Zoe Lys|Bob Mare", "  by name")
 eq(section(sorted("bogus", true), "gris"), section(sorted(nil), "gris"), "an unknown column: the default order")
+-- The zone a person's rows show: an offline main played through an alt the
+-- level filter drops shows none (Codex, #44).
+local hidden = D.Build({
+    row("Ora Vent", 4, "Parse Gris", false, 60, "Winterspring"),
+    row("Ora Plume", 5, "Main: Ora Vent", true, 30, "Azshara"),
+    row("Pia Roc", 4, "Parse Gris", false, 60, "Feralas"),
+})
+local function zoneSorted(st)
+    st.expanded, st.sort = { gris = true }, { by = "zone", desc = false }
+    return section(D.Flatten(hidden, st, 60), "gris")
+end
+eq(zoneSorted({}), "Ora Vent|  Ora Plume|Pia Roc", "zone: the alt played now, in the nest, gives the zone")
+eq(zoneSorted({ cap = true }), "Pia Roc|Ora Vent", "  that alt filtered out: no zone shown, so last")
 
 -- One row per character: each sorted on its own, the Direction by name as before.
 eq(section(sorted("level", true, { mains = false }), "gris"),

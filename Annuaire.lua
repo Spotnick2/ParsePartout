@@ -637,7 +637,9 @@ local function colHeader(bar, sortKey)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(self.text:GetText() or "", 1, 1, 1)
         GameTooltip:AddLine(L("SORT_HINT"), nil, nil, nil, true)
-        GameTooltip:AddLine(L("SORT_DIRECTION"), nil, nil, nil, true)
+        -- The Direction's own order: by rank, or by name with one row per
+        -- character (Codex, #44).
+        GameTooltip:AddLine(L(Annuaire.ShowMains() and "SORT_DIRECTION" or "SORT_DIRECTION_NAMES"), nil, nil, nil, true)
         GameTooltip:Show()
     end)
     h:SetScript("OnLeave", hideTip)
