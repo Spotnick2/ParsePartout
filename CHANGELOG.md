@@ -3,6 +3,26 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.2.0
+
+- **Nouveautés** : après une mise à jour, une fenêtre montre ce qui change, en français, ou en
+  anglais avec l'option **Langue des communications**, quelle que soit la langue de l'addon.
+  Elle s'ouvre une fois, à la première connexion avec la nouvelle version, hors combat et dans la
+  guilde Parse Partout ; jamais après une première installation. Avec plusieurs versions
+  sautées, elle les montre toutes, la plus récente en haut. **Ne plus afficher** l'arrête,
+  l'option **Afficher les nouveautés après une mise à jour** la remet, et `/pp nouveautes` (ou
+  le bouton **Nouveautés** des options) la rouvre quand vous voulez.
+
+---
+
+- **What's new**: after an update, a window shows what changes, in French, or in English with the
+  **Communications language** option, whatever the addon's language. It opens once, at the first
+  login with the new version, out of combat and in the Parse Partout guild; never
+  after a first install. If you skipped several versions, it shows them all, newest first.
+  **Don't show this again** stops it, the option **Show what's new after an update** brings it
+  back, and `/pp whatsnew` (or the options page's **What's new** button) opens it whenever you
+  like.
+
 ## v1.1.0
 
 - **Trier l'annuaire** : un clic sur l'en-tête **Niv.**, **Personnage**, **Rang · Équipe** ou

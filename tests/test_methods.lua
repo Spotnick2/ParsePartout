@@ -39,7 +39,7 @@ local PP = loadAddon()
 WoW.fireAllRegistered()
 WoW.tick()
 PP.Options._test.panel:Show()
-for _, cmd in ipairs({ "", "", "help", "failures", "version", "options" }) do
+for _, cmd in ipairs({ "", "", "help", "failures", "version", "options", "nouveautes" }) do
     SlashCmdList.PARSEPARTOUT(cmd)
 end
 

@@ -5,7 +5,7 @@
 -- every OnShow (the language can change), registered once at PLAYER_LOGIN
 -- from ParsePartout.lua.
 --
--- The version, the language, a button to the window; each feature adds its own
+-- The version, the language, buttons to the window and to What's new; each feature adds its own
 -- controls here as it lands. Choices are radio groups, not dropdowns (the
 -- porting guide's measured recipe; the helpers are GlassMail's).
 
@@ -97,6 +97,13 @@ local function build()
     refreshers[#refreshers + 1] = function() open:SetText(L("OPTIONS_OPEN")) end
     Options._test.open = open
 
+    local news = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    news:SetSize(140, 22)
+    news:SetPoint("LEFT", open, "RIGHT", 8, 0)
+    news:SetScript("OnClick", function() PP.WhatsNew.Open() end)
+    refreshers[#refreshers + 1] = function() news:SetText(L("OPTIONS_WHATSNEW_OPEN")) end
+    Options._test.whatsNewOpen = news
+
     local minimap = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
     minimap:SetSize(24, 24)
     minimap:SetPoint("TOPLEFT", open, "BOTTOMLEFT", -4, -10)
@@ -141,6 +148,18 @@ local function build()
         end)
     Options._test.languageRadios = group
 
+    -- The guild's communications (What's new), French by default (#45).
+    local comm = label(panel, "OPTIONS_COMM_LANGUAGE", "GameFontNormal")
+    comm:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
+    local commHint = label(panel, "OPTIONS_COMM_LANGUAGE_HINT", "GameFontDisableSmall")
+    commHint:SetPoint("TOPLEFT", comm, "BOTTOMLEFT", 0, -2)
+    local commChoices = {}
+    for _, v in ipairs(PP.Locale.COMM_LANGUAGES) do commChoices[#commChoices + 1] = { v, "LANGUAGE_" .. v } end
+    local commGroup
+    last, commGroup = radios(panel, commHint, commChoices, function() return PP.Locale.Communications() end,
+        function(v) PP.Settings.SetCommLanguage(v) end)
+    Options._test.commRadios = commGroup
+
     local annuaire = label(panel, "OPTIONS_ANNUAIRE", "GameFontNormal")
     annuaire:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -16)
     local alt = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
@@ -171,8 +190,23 @@ local function build()
     local openHint = label(panel, "OPTIONS_OPEN_DIRECTORY_HINT", "GameFontDisableSmall")
     openHint:SetPoint("TOPLEFT", openBox, "BOTTOMLEFT", 28, 0)
 
+    -- The What's new window after an update (#45).
+    local newsBox = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+    newsBox:SetSize(24, 24)
+    newsBox:SetPoint("TOPLEFT", openHint, "BOTTOMLEFT", -28, -12)
+    newsBox:SetScript("OnClick", function(self) PP.Settings.SetWhatsNew(self:GetChecked() == true) end)
+    local newsLabel = newsBox.text or label(panel, "", "GameFontHighlight", true)
+    if not newsBox.text then newsLabel:SetPoint("LEFT", newsBox, "RIGHT", 4, 0) end
+    refreshers[#refreshers + 1] = function()
+        newsBox:SetChecked(PP.db.whatsNew ~= false)
+        newsLabel:SetText(L("OPTIONS_WHATSNEW"))
+    end
+    Options._test.whatsNew = newsBox
+    local newsHint = label(panel, "OPTIONS_WHATSNEW_HINT", "GameFontDisableSmall")
+    newsHint:SetPoint("TOPLEFT", newsBox, "BOTTOMLEFT", 28, 0)
+
     local hint = label(panel, "OPTIONS_HINT", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", openHint, "BOTTOMLEFT", -24, -16)
+    hint:SetPoint("TOPLEFT", newsHint, "BOTTOMLEFT", -24, -16)
 end
 
 function Options.Refresh()

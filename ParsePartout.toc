@@ -32,6 +32,8 @@ Comm.lua
 Annuaire.lua
 Drawers.lua
 Window.lua
+Releases.lua
+WhatsNew.lua
 GuildTab.lua
 Options.lua
 Minimap.lua
