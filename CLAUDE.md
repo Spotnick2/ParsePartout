@@ -145,9 +145,10 @@ Anything about the client that can be checked in game is measured, not reasoned,
 and **a probe is a ForeverProbe module** (`..\ForeverProbe`, private; read
 `C:\Projects\WoW\References\Docs\PROBES.md` and `..\ForeverProbe\docs\GUIDE.md` first). Ours is
 `Tools\PartoutProbe\` (`/fp partout`, procedures `/fp steps partout owner|officer`), deployed with
-`Tools\deploy.ps1 -Probe` (or `-ProbeOnly`); what it measures and what is still open is
-`docs/FOREVER-PROBE.md`. Its addon messages use the test prefix `ParsePartoutT`, never the
-addon's own.
+`Tools\deploy.ps1 -Probe` (or `-ProbeOnly`), through ForeverProbe's `deploy.ps1 -Module`, which
+checks the module, lints its globals and stamps its TOC with the commit; what it measures and
+what is still open is `docs/FOREVER-PROBE.md`. Its addon messages use the test prefix
+`ParsePartoutT`, never the addon's own.
 - Diagnostic output goes to the `/fp` console and the module's saved log, never to chat.
 - When the owner has to do something in game, write a guided procedure (`Probe:Steps`), not a
   checklist in chat. After their `/reload`, read the SavedVariables yourself (the `probe-reader`
@@ -176,7 +177,7 @@ pwsh tests\run.ps1                                                  # luac -p on
 pwsh tests\run.ps1 -KitDev                                          # the same against the ..\WowTestKit working copy
 & 'C:\Program Files (x86)\Lua\5.1\lua.exe' tests\test_boot.lua     # one test, from the repo root (once run.ps1 has fetched the kit)
 pwsh Tools\deploy.ps1                                               # copy the addon (+ LibGlass) into the _forever_ AddOns folder
-pwsh Tools\deploy.ps1 -Probe                                        # ...and PartoutProbe (+ ForeverProbe)
+pwsh Tools\deploy.ps1 -Probe                                        # ...and PartoutProbe (+ ForeverProbe), through ForeverProbe's deploy -Module
 pwsh Tools\deploy.ps1 -Version 0.2.0                                # a test version instead of dev (the version check)
 ```
 
