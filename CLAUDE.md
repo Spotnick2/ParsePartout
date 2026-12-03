@@ -68,7 +68,7 @@ class and zone names) stays as the client gives it.
 TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\ChatThrottleLib.lua`
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Roster.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
+`Versions.lua` → `Hello.lua` → `Roster.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
 `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
@@ -86,7 +86,11 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
     (versions, the Guild Information marker, statuses), **`Directory.lua`** (ranks, teams, alt
     links, the model, `Flatten` and its sort by a column, #43; `GUILD_NAME`: the directory works only in Parse Partout,
     `Roster.Home()`), **`Versions.lua`** (the version check's protocol core, every
-    client dependency injected);
+    client dependency injected), **`Hello.lua`** (#3: `HI <version> <flags>` on GUILD once a
+    session, the out-of-date notice (setting `updateNotice`, in `PP.LComm`'s language) and the
+    one-answerer rule, the same injected-core pattern; its kill switch is `hello`, and a hello
+    queued in ChatThrottleLib is checked again as it leaves (`Comm.Send`'s `still`);
+    `docs/ANNUAIRE.md`, "Versions");
   - live: **`Roster.lua`** (the roster read, the complete-roster gate, lookups),
     **`Accounts.lua`** (#27: the guild's account count from `GuildInfo()`'s reply, asked on each
     show and on a join or leave, our reply's two lines hidden by a `CHAT_MSG_SYSTEM` filter, once

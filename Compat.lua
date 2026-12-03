@@ -144,6 +144,17 @@ end
 
 -- The guild's key: its name. Guild names are unique region-wide and the realm
 -- is hidden since the 2026-11-20 hotfix (porting guide; GuildSpy #104).
+-- Chat messaging lockdown (an encounter, a restricted instance): nothing
+-- leaves. True when the client says so or can't say (secret, error).
+function API.ChatLockdown()
+    local ci = rawget(_G, "C_ChatInfo")
+    local fn = type(ci) == "table" and ci.InChatMessagingLockdown
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn)
+    if not ok or API.IsSecret(v) then return true end
+    return v == true
+end
+
 function API.GuildKey()
     if not IsInGuild() then return nil end
     local name = GetGuildInfo("player")

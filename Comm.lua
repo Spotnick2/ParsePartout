@@ -50,17 +50,21 @@ end
 -- copy, tests/test_ctl.lua runs it) a queued message is a table in our pipe,
 -- Prio[prio].ByName[queue], whose .f it calls with the message's fields; a
 -- false result is a failed send. Found nothing (sent at once, or another
--- version): nothing to guard. The sender's still() (Comm.Send) is checked
--- there too: a message that went stale while it waited never leaves (#6).
-local function guardQueued(ctl, text, target, guild, still)
+-- version): nothing to guard.
+-- The sender's own still(), if given, is asked then too (#3: a hello must
+-- not leave in combat or after a loading screen); a no from it is reported
+-- as "stale". A message already reported (its timeout) never leaves: its
+-- sender has moved on, and may have sent it again.
+local function guardQueued(ctl, text, target, guild, still, held)
     local prio = type(ctl.Prio) == "table" and ctl.Prio[Comm.PRIORITY]
     local pipe = type(prio) == "table" and type(prio.ByName) == "table" and prio.ByName[Comm.QUEUE]
     local msg = type(pipe) == "table" and pipe[#pipe]
     if type(msg) ~= "table" or msg[2] ~= text or msg[4] ~= target or type(msg.f) ~= "function" then return end
     local send = msg.f
     msg.f = function(...)
+        if held.over then return false end
         if guild == nil or API.GuildKey() ~= guild then return false end
-        if still and not still() then return false end
+        if still and not still() then held.stale = true; return false end
         return send(...)
     end
 end
@@ -68,15 +72,13 @@ end
 -- Sends one line. done(ok, code), if given, is called exactly once: when the
 -- message left (ok), or failed or never reported (code: the client's result,
 -- "error" or "timeout"). A message that doesn't fit was never built (Wire).
--- still(), if given, is asked right before the line leaves, now or when
--- ChatThrottleLib releases it: false and it never leaves (code "stale"). A
--- callback after the timeout is ignored, but the line may still leave then:
--- still() is what stops an outdated one (the group board, #6).
+-- still(), optional, must say yes when the message leaves, now or later from
+-- ChatThrottleLib's queue; otherwise it never does (code "stale").
 function Comm.Send(text, channel, target, done, still)
-    local called = false
+    local called, held = false, {}
     local function finish(ok, code)
         if called then return end
-        called = true
+        called, held.over = true, true
         if done then done(ok, code) end
     end
     if not registered and not Comm.Register() then return finish(false, "prefix") end
@@ -89,9 +91,9 @@ function Comm.Send(text, channel, target, done, still)
     local ctl = rawget(_G, "ChatThrottleLib")
     if type(ctl) == "table" and type(ctl.SendAddonMessage) == "function" then
         local ok = pcall(ctl.SendAddonMessage, ctl, Comm.PRIORITY, Wire.PREFIX, text, channel, target, Comm.QUEUE,
-            function(_, didSend, result) finish(didSend == true, result) end)
+            function(_, didSend, result) finish(didSend == true, held.stale and "stale" or result) end)
         if not ok then return finish(false, "error") end
-        if not called then guardQueued(ctl, text, target, guild, still) end
+        if not called then guardQueued(ctl, text, target, guild, still, held) end
         if done then C_Timer.After(Comm.SEND_TIMEOUT, function() finish(false, "timeout") end) end
         return
     end
@@ -135,6 +137,18 @@ end
 local listeners = {}
 function Comm.OnVersionsChanged(fn) listeners[#listeners + 1] = fn end
 
+-- The list's listeners rebuild the open drawer: never in combat, where a
+-- hello can arrive any time; once when it ends instead (Codex, #3).
+local dirty = false
+local function versionsChanged()
+    if InCombatLockdown() then dirty = true; return end
+    dirty = false
+    for _, fn in ipairs(listeners) do
+        local ok, err = pcall(fn)
+        if not ok then API.Fail("versions listener", err) end
+    end
+end
+
 local check
 function Comm.Check()
     if check then return check end
@@ -153,12 +167,7 @@ function Comm.Check()
         version = function() return PP.WireVersion() end,
         mayAsk = function() return PP.MayCheckVersions() end,
         store = store,
-        changed = function()
-            for _, fn in ipairs(listeners) do
-                local ok, err = pcall(fn)
-                if not ok then API.Fail("versions listener", err) end
-            end
-        end,
+        changed = versionsChanged,
     })
     -- The saved reports of the guild known now: the roster may have announced
     -- it at login before this check existed (Codex, #21).
@@ -169,6 +178,46 @@ end
 
 Comm.On({ "VQ", "VR" }, function(kind, fields, channel, sender)
     Comm.Check().OnMessage(kind, fields, channel, sender)
+end)
+
+--------------------------------------------------------------------------------
+-- The hello and the out-of-date notice (Hello.lua's core on the real client)
+--------------------------------------------------------------------------------
+
+local hello
+function Comm.Hello()
+    if hello then return hello end
+    local Roster = PP.Roster
+    hello = PP.Hello.NewCore({
+        send = Comm.Send,
+        now = GetTime,
+        after = C_Timer.After,
+        random = function(lo, hi) return lo + math.random() * (hi - lo) end,
+        home = function()
+            local g = API.GuildKey()
+            return g ~= nil and g == PP.Directory.GUILD_NAME and g == Roster.Guild()
+        end,
+        lookup = Roster.Lookup,
+        version = function() return PP.WireVersion() end,
+        dev = function() return PP.IsDev() end,
+        enabled = function() return not PP.db or PP.db.hello ~= false end,
+        busy = function() return InCombatLockdown() or API.ChatLockdown() end,
+        record = function(row, v) Comm.Check().Record(row, v) end,
+        notify = function(heard, mine)
+            if not PP.db or PP.db.updateNotice == false then return false end
+            API.Print(PP.LComm("NOTICE_UPDATE", heard, mine))
+            return true
+        end,
+    })
+    return hello
+end
+
+Comm.On({ "HI" }, function(kind, fields, channel, sender)
+    Comm.Hello().OnMessage(kind, fields, channel, sender)
+end)
+
+PP.Roster.OnChange(function(what)
+    if what == "guild" then Comm.Hello().GuildChanged() end
 end)
 
 PP.Roster.OnChange(function(what)
@@ -189,11 +238,20 @@ frame:SetScript("OnEvent", function(_, event, ...)
         Comm.OnAddonMessage(...)
     elseif event == "PLAYER_LOGIN" then
         Comm.Check()
+        Comm.Hello()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        Comm.Hello().Entered()
+    elseif event == "PLAYER_LEAVING_WORLD" then
+        Comm.Hello().Left()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if dirty then versionsChanged() end
+        Comm.Hello().Wake()
     end
 end)
-API.RegisterEvents(frame, { "CHAT_MSG_ADDON", "PLAYER_LOGIN" })
+API.RegisterEvents(frame, { "CHAT_MSG_ADDON", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD",
+                            "PLAYER_REGEN_ENABLED" })
 
 Comm._test = {
-    reset = function() registered, check = false, nil end,
+    reset = function() registered, check, hello = false, nil, nil end,
     store = store,
 }

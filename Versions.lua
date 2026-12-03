@@ -56,6 +56,15 @@ function Versions.NewCore(d)
         if n > Versions.MAX_REPORTS then core.Prune(g) end
     end
 
+    -- A version heard outside a check (a hello, Hello.lua): the cache only.
+    -- A check keeps its own answers and their times (check.replyAt).
+    function core.Record(row, version)
+        local g = d.guild()
+        if not g or type(row) ~= "table" or type(version) ~= "string" then return end
+        record(g, row, version)
+        changed()
+    end
+
     -- A check in progress ends without a result.
     function core.Drop()
         if core.check or core.sending then
@@ -108,11 +117,11 @@ function Versions.NewCore(d)
             end
             if d.guild() ~= g or not d.mayAsk() then changed(); return end
             -- The check starts now that it left: who is online now is who was asked.
-            local c = { nonce = nonce, guild = g, snapshot = d.online(), replies = {}, over = false,
+            local c = { nonce = nonce, guild = g, snapshot = d.online(), replies = {}, replyAt = {}, over = false,
                         deadline = d.now() + Versions.DEADLINE }
             c.snapshot[me.guid] = true
             if myVersion then
-                c.replies[me.guid] = myVersion
+                c.replies[me.guid], c.replyAt[me.guid] = myVersion, d.time()
                 record(g, me, myVersion)
             end
             core.check = c
@@ -171,7 +180,7 @@ function Versions.NewCore(d)
             if not from or c.replies[from.guid] then return end
             local v = Version.Safe(fields[2])
             if not v then return end
-            c.replies[from.guid] = v
+            c.replies[from.guid], c.replyAt[from.guid] = v, d.time()
             record(c.guild, from, v)
             changed()
         end

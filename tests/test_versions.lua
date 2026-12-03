@@ -149,6 +149,22 @@ check(clients["Mona Member"].core.check == nil, "answering starts no check of on
 leia.core.OnMessage("VR", { leia.core.check.nonce, "0.0.1" }, "WHISPER", "Sol Silence")
 check(not leia.core.check.replies["G-SolSilence"], "an answer after the deadline is ignored")
 
+-- A hello later (Hello.lua): the saved report takes it, the check's row keeps
+-- its answer and that answer's time (Codex, #3).
+local function rowOf(c, name)
+    local names, online = {}, {}
+    for _, r in ipairs(roster) do names[r.guid] = r.name; if r.online then online[r.guid] = true end end
+    for _, row in ipairs(c.core.Rows(names, online)) do if row.name == name then return row end end
+end
+local answeredAt = rowOf(leia, "Mona Member").at
+local before = clock
+clock = clock + 100            -- later, without running the timers the next tests count on
+leia.core.Record(lookup("Mona Member"), "0.3.0")
+clock = before
+eq(leia.stores["Parse Partout"].reports["G-MonaMember"].v, "0.3.0", "a hello updates the saved report")
+local mrow = rowOf(leia, "Mona Member")
+check(mrow.version == "0.1.0" and mrow.at == answeredAt, "  the check's row keeps its answer and its time")
+
 -- The asker can't ask again within the cooldown.
 local ok, why = leia.core.Ask()
 check(not ok and why == "cooldown", "a second check within 30 s is refused")

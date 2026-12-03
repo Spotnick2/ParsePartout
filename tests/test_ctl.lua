@@ -61,16 +61,28 @@ eq(#sent, 0, "out of the guild by then: the queued GUILD query never leaves")
 eq(got and got[1], false, "  reported unsent")
 WoW.guild.name = WoW.guild.wasName
 
--- still() (#6): asked when the queued message leaves, not only when it was
--- queued. Stale by then: it never leaves, and is reported unsent.
-local current = true
-sent, got = queued(Wire.Encode("GL", "1", "1"), "GUILD", nil, function() current = false end,
-    function() return current end)
-eq(#sent, 0, "stale by the time it leaves: the queued message never leaves")
-eq(got and got[1], false, "  reported unsent")
-current = true
-sent, got = queued(Wire.Encode("GL", "1", "2"), "GUILD", nil, nil, function() return current end)
-eq(#sent, 1, "still current when it leaves: it leaves")
-eq(got and got[1], true, "  reported sent")
+-- The sender's own still() is asked again as the message leaves (#3: a hello
+-- must not leave in combat or after a loading screen).
+local allowed = true
+sent, got = queued(Wire.Encode("HI", "1.2.0", ""), "GUILD", nil, function() allowed = false end,
+                   function() return allowed end)
+eq(#sent, 0, "still() says no by the time it leaves: the queued hello never does")
+check(got and got[1] == false and got[2] == "stale", "  reported stale")
+allowed = true
+sent, got = queued(Wire.Encode("HI", "1.2.0", ""), "GUILD", nil, nil, function() return allowed end)
+eq(#sent, 1, "still() says yes: it leaves")
+-- A message reported timed out never leaves afterwards (#3: its sender may
+-- already have sent it again).
+-- (The addon's own login hello is due during the wait: only ours is counted.)
+local late = Wire.Encode("HI", "1.2.0", "")
+sent, got = queued(late, "GUILD", nil, function() WoW.advance(Comm.SEND_TIMEOUT + 1) end)
+check(got and got[1] == false and got[2] == "timeout", "a queued message past its timeout: reported unsent")
+local leftLate = false
+for _, m in ipairs(sent) do if m.message == late then leftLate = true end end
+check(not leftLate, "  and the queue, draining later, doesn't send it")
+local direct
+Comm.Send(Wire.Encode("HI", "1.2.0", ""), "GUILD", nil, function(ok, code) direct = { ok, code } end,
+          function() return false end)
+check(direct and direct[1] == false and direct[2] == "stale", "still() says no at once: nothing is sent")
 
 done("test_ctl")
