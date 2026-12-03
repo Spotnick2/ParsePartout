@@ -39,7 +39,8 @@ PP.eventFailures = {}
 local function report(name, why)
     table.insert(PP.eventFailures, name .. ": " .. why)
     -- Locale.lua loads after this file; registrations happen once it has.
-    local text = PP.L and PP.L("COULD_NOT_REGISTER") or "could not register"
+    -- The fallback is French too: everything has its French (#40).
+    local text = PP.L and PP.L("COULD_NOT_REGISTER") or "impossible d'enregistrer"
     API.Print("|cffff6060" .. text .. "|r " .. name .. " (" .. why .. ")")
 end
 
@@ -47,7 +48,7 @@ function API.RegisterEvents(frame, events)
     for _, name in ipairs(events) do
         local ok, registered = pcall(frame.RegisterEvent, frame, name)
         if not ok then report(name, tostring(registered))
-        elseif registered == false then report(name, "refused") end
+        elseif registered == false then report(name, PP.L and PP.L("REGISTER_REFUSED") or "refusé") end
     end
 end
 

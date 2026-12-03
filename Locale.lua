@@ -141,6 +141,8 @@ local STRINGS = {
         BUILD_WARNING = "le client %s n'est pas celui sur lequel l'addon a été vérifié (%s). "
             .. "Certaines choses peuvent mal fonctionner d'ici la prochaine vérification.",
         COULD_NOT_REGISTER = "impossible d'enregistrer",
+        REGISTER_REFUSED = "refusé",
+        PREFIX_API_MISSING = "C_ChatInfo.RegisterAddonMessagePrefix est absent",
     },
     en = {
         OPTIONS_VERSION = "Version %s for World of Warcraft: Forever, by Spotnick",
@@ -264,6 +266,8 @@ local STRINGS = {
         BUILD_WARNING = "client build %s differs from the one this addon was checked on (%s). "
             .. "Things may misbehave until it is checked again.",
         COULD_NOT_REGISTER = "could not register",
+        REGISTER_REFUSED = "refused",
+        PREFIX_API_MISSING = "C_ChatInfo.RegisterAddonMessagePrefix is missing",
     },
 }
 Locale.STRINGS = STRINGS

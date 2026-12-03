@@ -26,6 +26,19 @@ sack tied with a gold ring, a gold key hanging from it. The brand colour is the 
 **French is the addon's main language; English is supported.** Every player-facing string lives
 in `Locale.lua`, written in French first, then in English, under the same key, with the same
 format specifiers (`test_locale` checks both). Never put a player-facing literal in another file.
+
+**The rule (the owner, 2026-12-03): everything has its French.** Nothing a player or a guildmate
+sees ships without it, and a feature without its French isn't done. That covers:
+- in-game text, diagnostics and fallbacks included (#40: a fallback used before `Locale.lua`
+  loads is French);
+- the TOC's `Notes-frFR`;
+- `README.md` and `README.curseforge.md`;
+- `CHANGELOG.md`, and so the GitHub Release notes;
+- the issue templates;
+- any new addon or page (the Armory data pack, #36).
+
+Failure keys (`prefix`, `member menu`) are identifiers, and the client's own text (Lua errors,
+class and zone names) stays as the client gives it.
 - `PP.L(key, ...)` returns the current language's text (`string.format` with arguments). A key
   missing in English falls back to the French text, then to the key.
 - The language is `ParsePartoutDB.language`: `auto` (the default: a `frFR` client gets French,

@@ -79,4 +79,37 @@ end
 eq(PP.Options._test.open:GetText(), "Open the directory", "the page turned English")
 eq(w._title, "Guild directory", "  and so did the window")
 
+-- Everything has its French (#40), diagnostics included: a refused event,
+-- the fallback before Locale.lua is there, the missing prefix API.
+PP.Settings.SetLanguage("fr")
+local refusing = { RegisterEvent = function() return false end }
+local throwing = { RegisterEvent = function() error("unknown event", 0) end }
+newChat()
+PP.API.RegisterEvents(refusing, { "SOME_EVENT" })
+lines = newChat()
+check(lines[1] and lines[1]:find("impossible d'enregistrer|r SOME_EVENT (refusé)", 1, true),
+      "a refused event is reported in French")
+eq(PP.eventFailures[#PP.eventFailures], "SOME_EVENT: refusé", "  and listed in French by /pp erreurs")
+PP.Settings.SetLanguage("en")
+PP.API.RegisterEvents(refusing, { "SOME_EVENT" })
+lines = newChat()
+check(lines[1] and lines[1]:find("could not register|r SOME_EVENT (refused)", 1, true), "  in English when chosen")
+local realL = PP.L
+PP.L = nil
+PP.API.RegisterEvents(throwing, { "EARLY_EVENT" })
+PP.API.RegisterEvents(refusing, { "EARLY_EVENT" })
+PP.L = realL
+lines = newChat()
+check(lines[1] and lines[1]:find("impossible d'enregistrer|r EARLY_EVENT (unknown event)", 1, true),
+      "before Locale.lua, the fallback is French")
+check(lines[2] and lines[2]:find("(refusé)", 1, true), "  and so is a refusal's")
+PP.Settings.SetLanguage("fr")
+local realInfo = C_ChatInfo
+C_ChatInfo = {}
+PP.Comm._test.reset()
+check(not PP.Comm.Register(), "no prefix API: Register fails")
+eq(PP.failures.prefix, "C_ChatInfo.RegisterAddonMessagePrefix est absent", "  and says so in French")
+C_ChatInfo = realInfo
+PP.failures.prefix = nil
+
 done("test_locale")
