@@ -169,6 +169,8 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
 - [ ] The **Annuaire** tab shows second, right under the Chat tab (#29): the Roster tab and every
   tab under it (GuildSpy's too) one slot down, nothing overlapping; only while the guild is
   selected; on a community it hides and the Roster tab goes back under Chat.
+- [ ] With **EllesmereUI** and with **ElvUI** (their guild-window skins): ours second, at the same
+  gap as their tabs, nothing overlapping; on a community, their layout as it was (#32).
 - [ ] Clicking it shows the directory over the content; Blizzard's tab unchecks. Any Blizzard tab,
   and GuildSpy's tabs, hide it. Closing the window hides it.
 - [ ] With the tab open: sort the roster, edit a note, change a rank (if allowed): nothing blocked,

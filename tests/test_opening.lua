@@ -1,6 +1,7 @@
 -- Our tab always second, right under the Chat tab, which never moves: the
--- Roster tab (and every tab under it) goes one slot down; its anchor, read
--- just before the move, goes back when our tab hides (#29). "Ouvrir la
+-- Roster tab (and every tab under it) goes one slot down, and back when our
+-- tab hides (#29). Each point keeps its shape and offsets, only the frame it
+-- hangs from changes, so a skin's layout is kept (#32). "Ouvrir la
 -- fenêtre de guilde sur l'annuaire" (#24), off by default, makes the
 -- directory the default view: the guild window opens on it (also when the
 -- guild's club arrives after the window opened). Nothing of CommunitiesFrame
@@ -19,12 +20,23 @@ cf:UpdateCommunitiesTabs()
 WoW.advance(0)
 local tab = T._test.tab()
 local chat, roster = cf.ChatTab, cf.RosterTab
+-- WowTestKit #89 (fixed after our pin): the pinned kit's GetNumPoints
+-- answers nil; the Roster tab's points are read through it.
+roster.GetNumPoints = function(self) return #self._points end
 
 local NAMES = { [cf] = "frame", [tab] = "ours", [chat] = "chat", [roster] = "roster", [cf.GuildInfoTab] = "info" }
 local function at(w)
     local p = w._points
     if #p ~= 1 then return #p .. " points" end
     return table.concat({ p[1][1], NAMES[p[1][2]] or "?", p[1][3], p[1][4], p[1][5] }, " ")
+end
+-- Every point, in order.
+local function all(w)
+    local out = {}
+    for _, p in ipairs(w._points) do
+        out[#out + 1] = table.concat({ p[1], NAMES[p[2]] or "?", p[3], p[4], p[5] }, " ")
+    end
+    return table.concat(out, " + ")
 end
 -- Where CommunitiesFrame.xml puts them.
 local CHAT, ROSTER = "TOPLEFT frame TOPRIGHT 0 -36", "TOPLEFT chat BOTTOMLEFT 0 -20"
@@ -214,6 +226,119 @@ roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -20)
 cf:selectClub(true)
 WoW.advance(0)
 eq(layout(), SECOND, "  laid out again: ours second, the Roster tab under it")
+
+-- A skin's layout (#32, AltStable #607): each point keeps its shape and its
+-- offsets; only the frame it hangs from changes, Chat to ours and back.
+-- EllesmereUI's chain, 10 px apart: the same gap under ours.
+cf:selectClub(false)
+WoW.advance(0)
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -10)
+cf:selectClub(true)
+eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -10 / TOPLEFT ours BOTTOMLEFT 0 -10",
+   "(at once, before the next frame's placement)")
+WoW.advance(0)
+eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -10 / TOPLEFT ours BOTTOMLEFT 0 -10",
+   "EllesmereUI's 10 px gap: ours takes the Roster tab's place, the Roster tab the same gap under ours")
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -10 / TOPLEFT ours BOTTOMLEFT 0 -10", "  a re-layout: unchanged")
+-- Its one-time pass, run after our move, tightens the Roster tab under ours:
+-- the gap stays, also back under Chat.
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", tab, "BOTTOMLEFT", 0, -6)
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -6 / TOPLEFT ours BOTTOMLEFT 0 -6",
+   "  a gap a skin set under ours: kept, and the first gap follows it (Codex, #33)")
+cf:selectClub(false)
+WoW.advance(0)
+eq(at(roster), "TOPLEFT chat BOTTOMLEFT 0 -6", "  ours hidden: the Roster tab back under Chat, that gap kept")
+-- ElvUI lays the tabs out again on each UpdateCommunitiesTabs, 1 px apart:
+-- the Roster tab under Chat again while ours shows.
+cf:selectClub(true)
+WoW.advance(0)
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -1)
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(at(tab) .. " / " .. at(roster), "TOPLEFT chat BOTTOMLEFT 0 -1 / TOPLEFT ours BOTTOMLEFT 0 -1",
+   "ElvUI's re-layout while ours shows: ours second again, at its gap")
+-- A row: ours second in it.
+cf:selectClub(false)
+WoW.advance(0)
+roster:ClearAllPoints()
+roster:SetPoint("LEFT", chat, "RIGHT", 4, 0)
+cf:selectClub(true)
+WoW.advance(0)
+eq(at(tab) .. " / " .. at(roster), "LEFT chat RIGHT 4 0 / LEFT ours RIGHT 4 0", "a skin's row: ours second in it")
+cf:selectClub(false)
+WoW.advance(0)
+eq(at(roster), "LEFT chat RIGHT 4 0", "  ours hidden: the row as it was")
+-- A Roster tab a skin hung from anything but Chat: never moved. Ours goes
+-- under the lowest shown side tab, by its bottom edge (Codex, #33: under
+-- Chat, it overlapped a Roster tab the skin put just below). The kit has no
+-- layout: the edges are given.
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", cf, "TOPRIGHT", 0, -80)
+cf:selectClub(true)
+WoW.advance(0)
+eq(at(roster), "TOPLEFT frame TOPRIGHT 0 -80", "a Roster tab hung from the window: left alone")
+eq(at(tab), "TOPLEFT chat BOTTOMLEFT 0 -20", "  before any layout (no edges): ours under Chat")
+local play = cf.GuildPreferredPlaySettingsTab
+local bottoms = { [chat] = 632, [roster] = 568, [cf.GuildBenefitsTab] = 504, [cf.GuildInfoTab] = 440, [play] = 300 }
+for t, b in pairs(bottoms) do t.GetBottom = function() return b end end
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(at(roster), "TOPLEFT frame TOPRIGHT 0 -80", "  laid out: the Roster tab still left alone")
+eq(at(tab), "TOPLEFT info BOTTOMLEFT 0 -20", "  ours under the lowest shown tab (not the hidden Preferred Play)")
+local gsTab = CreateFrame("CheckButton", nil, UIParent)
+gsTab.GetBottom = function() return 376 end
+NAMES[gsTab] = "guildspy"
+rawset(_G, "GuildSpy", { UI = { tab = gsTab } })
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(at(tab), "TOPLEFT guildspy BOTTOMLEFT 0 -20", "  GuildSpy's tab lower still: ours under it")
+rawset(_G, "GuildSpy", nil)
+cf:selectClub(false)
+WoW.advance(0)
+eq(at(roster), "TOPLEFT frame TOPRIGHT 0 -80", "  ours hidden: still left alone")
+-- Tied to Chat and to the window at once (Codex, #33): moving the Chat point
+-- alone would stretch it. Left as it is, both points; ours under the lowest.
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -10)
+roster:SetPoint("BOTTOMRIGHT", cf, "TOPRIGHT", 32, -110)
+local MIXED = "TOPLEFT chat BOTTOMLEFT 0 -10 + BOTTOMRIGHT frame TOPRIGHT 32 -110"
+cf:selectClub(true)
+WoW.advance(0)
+eq(all(roster), MIXED, "a Roster tab tied to Chat and to the window: both points kept")
+eq(at(tab), "TOPLEFT info BOTTOMLEFT 0 -20", "  ours under the lowest shown tab")
+cf:selectClub(false)
+WoW.advance(0)
+eq(all(roster), MIXED, "  ours hidden: both points still kept")
+-- A skin ties the Roster tab to the window too after our move: its point on
+-- ours goes back to Chat, so ours hangs from nothing that hangs from it.
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -20)
+cf:selectClub(true)
+WoW.advance(0)
+eq(at(roster), "TOPLEFT ours BOTTOMLEFT 0 -20", "(second again)")
+roster:SetPoint("BOTTOMRIGHT", cf, "TOPRIGHT", 32, -120)
+bottoms[roster] = 100
+roster.GetBottom = function() return 100 end
+cf:UpdateCommunitiesTabs()
+WoW.advance(0)
+eq(all(roster), "TOPLEFT chat BOTTOMLEFT 0 -20 + BOTTOMRIGHT frame TOPRIGHT 32 -120",
+   "tied to the window after our move: its point on ours back on Chat, the skin's kept")
+eq(at(tab), "TOPLEFT roster BOTTOMLEFT 0 -20", "  ours under the lowest tab, the Roster tab now, which no longer hangs from ours")
+for t in pairs(bottoms) do t.GetBottom = nil end
+cf:selectClub(false)
+WoW.advance(0)
+roster:ClearAllPoints()
+roster:SetPoint("TOPLEFT", chat, "BOTTOMLEFT", 0, -20)
+cf:selectClub(true)
+WoW.advance(0)
+eq(layout(), SECOND, "Blizzard's layout again: ours second")
 
 -- Its box on the options page, under "Afficher les mains".
 PP.Settings.SetOpenOnDirectory(true)
