@@ -12,6 +12,10 @@ Release notes are in French first, then English.
   dans l'ordre des rangs. Le choix est gardé d'une session à l'autre.
 - `/pp version` donne la version de l'addon et celle du jeu, sans plus nommer le client sur
   lequel l'addon a été vérifié.
+- **Correction** : en combat dans une instance, l'addon levait une erreur à chaque lecture de la
+  liste de guilde (la liste des membres du club de guilde y est secrète). Plus d'erreur : les
+  métiers restent ceux de la dernière lecture jusqu'à la fin du combat, et le clic droit ouvre le
+  menu du nom de discussion.
 
 ---
 
@@ -22,6 +26,9 @@ Release notes are in French first, then English.
   session to the next.
 - `/pp version` gives the addon's version and the game's build, no longer the build the addon
   was checked on.
+- **Fix**: in combat in an instance, the addon raised an error on every guild roster read (the
+  guild club's member list is secret there). No more error: the professions stay as last read
+  until the fight ends, and a right-click opens the chat name's menu.
 
 ## v1.0.1
 

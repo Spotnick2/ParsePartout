@@ -337,23 +337,29 @@ function GuildControlGetNumRanks() return guild() and #guild().ranks or 0 end
 -- The guild as a club (C_Club), as far as Blizzard's member menu and the
 -- professions read it: member ids are the roster's indexes; a member's
 -- prof1 / prof2 = { skillLineId, name }, with rank 1 (all Forever serves,
--- GuildSpy's probe). WoW.noClub: no guild club.
+-- GuildSpy's probe). WoW.noClub: no guild club. WoW.clubSecret, as in combat
+-- in an instance (#46, Bugsy on 71139): "list", the member list is a secret
+-- table; "member", each member's info is. A secret keeps its type, so
+-- MarkSecret: `type(x) == "table"` passes, as it did in game.
 C_Club = {
     GetGuildClubId = function() if guild() and not WoW.noClub then return 77 end end,
     GetClubInfo = function(id) if id == 77 then return { clubId = 77, clubType = 2, name = guild().name } end end,
     GetClubMembers = function(id)
         local out = {}
         if id == 77 then for i in ipairs(guild().members) do out[#out + 1] = i end end
+        if WoW.clubSecret == "list" then WoW.MarkSecret(out, "club members") end
         return out
     end,
     GetMemberInfo = function(id, memberId)
         local m = id == 77 and guild().members[memberId]
         if not m then return nil end
         local p1, p2 = m.prof1 or {}, m.prof2 or {}
-        return { memberId = memberId, name = m.name, guid = m.guid, presence = m.online and 1 or 2,
-                 isSelf = m.name == WoW.playerName .. " " .. WoW.playerSurname,
-                 profession1ID = p1[1], profession1Name = p1[2], profession1Rank = p1[1] and 1,
-                 profession2ID = p2[1], profession2Name = p2[2], profession2Rank = p2[1] and 1 }
+        local info = { memberId = memberId, name = m.name, guid = m.guid, presence = m.online and 1 or 2,
+                       isSelf = m.name == WoW.playerName .. " " .. WoW.playerSurname,
+                       profession1ID = p1[1], profession1Name = p1[2], profession1Rank = p1[1] and 1,
+                       profession2ID = p2[1], profession2Name = p2[2], profession2Rank = p2[1] and 1 }
+        if WoW.clubSecret == "member" then WoW.MarkSecret(info, "member info") end
+        return info
     end,
     GetClubPrivileges = function() return { canDestroy = false } end,
     GetAssignableRoles = function() return {} end,

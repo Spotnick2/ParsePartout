@@ -23,6 +23,7 @@ local rows, byKey, byGuid = {}, {}, {}
 local why = "notread"     -- why the newest read isn't complete, nil when it is
 local complete            -- { rows, at, model }: the last complete read of this guild
 local lastRequest, pending
+local profs               -- the last professions read, kept while the club is secret (#46)
 local listeners = {}
 
 -- fn(what): "guild" (the guild changed: drop everything about the old one),
@@ -76,7 +77,9 @@ function Roster.ReadClient()
         end
     end
     if reason and offlineHidden() then reason = "offline" end
-    local profs = API.ClubProfessions()
+    -- Unreadable in combat in an instance (#46): the last read's professions,
+    -- so the icons don't vanish for the fight.
+    profs = API.ClubProfessions() or profs or {}
     for _, r in ipairs(out) do r.profs = profs[r.guid] end
     return out, reason
 end
@@ -93,6 +96,7 @@ function Roster.Update()
     local g = API.GuildKey()
     if g ~= guild then
         guild, complete, lastRequest = g, nil, nil   -- a new guild's roster isn't held back by the gap
+        profs = nil                                   -- nor its professions the old guild's
         notify("guild")
         if Roster.Home() then Roster.Request() end
     end
@@ -191,5 +195,6 @@ API.RegisterEvents(frame, { "PLAYER_LOGIN", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD
 Roster._test = {
     reset = function()
         guild, rows, byKey, byGuid, why, complete, lastRequest, pending = nil, {}, {}, {}, "notread", nil, nil, nil
+        profs = nil
     end,
 }

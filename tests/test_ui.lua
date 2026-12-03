@@ -337,6 +337,16 @@ WoW.noClub = true
 kiraRow._scripts.OnClick(kiraRow, "RightButton")
 eq(WoW.menus[2] and WoW.menus[2].which, "FRIEND", "no guild club: the chat name's menu")
 WoW.noClub = nil
+-- In combat in an instance the club's data is secret (#46): the chat name's
+-- menu, no error.
+for _, how in ipairs({ "list", "member" }) do
+    WoW.menus = {}
+    WoW.clubSecret = how
+    kiraRow._scripts.OnClick(kiraRow, "RightButton")
+    eq(WoW.menus[1] and WoW.menus[1].which, "FRIEND", "a secret club (" .. how .. "): the chat name's menu")
+end
+WoW.clubSecret = nil
+WoW.menus = { {}, {} }   -- the next checks count from the third menu
 -- An offline main shown through its alt: the alt's menu, the one to
 -- whisper or invite; the alt's row, the same.
 mila = personRow("Mila Sauge")

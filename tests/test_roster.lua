@@ -124,6 +124,33 @@ WoW.noClub = true
 Roster.Update()
 eq(Roster.Lookup("Kira Orage").profs, nil, "no guild club: no professions")
 WoW.noClub = nil
+-- In combat in an instance the club's member list is a secret table (#46,
+-- Bugsy on 71139): no error, the last read's professions kept until the club
+-- reads again. Kira's would now read as Couture.
+Roster.Update()
+WoW.guild.members[3].prof1, WoW.guild.members[3].prof2 = { 197, "Couture" }, nil
+WoW.clubSecret = "list"
+Roster.Update()
+kp = Roster.Lookup("Kira Orage").profs
+eq(kp and kp[1].name, "Alchimie", "a secret member list: the last read's professions kept")
+eq(select(2, Roster.Model()), nil, "  the roster still complete")
+WoW.clubSecret = "member"
+Roster.Update()
+kp = Roster.Lookup("Kira Orage").profs
+eq(kp and kp[1].name, "Alchimie", "a secret member's info: kept too")
+WoW.clubSecret = nil
+Roster.Update()
+kp = Roster.Lookup("Kira Orage").profs
+eq(kp and kp[1].name, "Couture", "  readable again: the new ones")
+-- Another guild's: never kept across a guild change.
+local home = WoW.guild.name
+WoW.guild.name = "Autre Guilde"
+Roster.Update()
+WoW.guild.name = home
+WoW.clubSecret = "list"
+Roster.Update()
+eq(Roster.Lookup("Kira Orage").profs, nil, "  after a guild change, nothing kept from before it")
+WoW.clubSecret = nil
 for i = 2, 4 do WoW.guild.members[i].prof1, WoW.guild.members[i].prof2 = nil, nil end
 Roster.Update()
 
