@@ -111,7 +111,7 @@ Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its 
 - **Logoff**: an entry whose owner's row reads `offline` in a roster read **newer than the
   entry's last message** is hidden and can't be applied to; a newer message shows it again;
   expiry drops it. A missing row or a secret flag proves nothing. One's own application to a
-  hidden listing is kept, its actions disabled, and comes back with it. (P8 measures the delay.)
+  hidden listing is kept, its actions disabled, and comes back with it. (P8: a logoff read offline 17 s after the last message, GuildSpy loaded.)
 - **Filled**: the size reaches the capacity, or the need reaches `0/0/0` → `GX f`. A join from
   outside the board changes the size only.
 - **Lost lead** (`PARTY_LEADER_CHANGED`, `GROUP_ROSTER_UPDATE`) → `GX l`, and the panel says why.
@@ -371,9 +371,10 @@ Blizzard's frame is ever written.
   `core.Reset` and the counter keeps increasing, so an old link never selects a new entry. An
   unknown key opens the board.
 - **Opening the finder** (the Groupes button, `/pp groupes`, the minimap, [Voir]): refused in
-  combat with a line; the finder unusable → the reason. Already open: our page. Hidden: P3 decides
-  between opening it from our code (finished a frame later only if no native selection came in
-  between) and asking the player to press the finder's key, the page shown at its next open.
+  combat with a line; the finder unusable → the reason. Already open: our page. Hidden: opened from
+  our code (P3: cold, warm, from a slash command and from [Voir], Blizzard's own actions intact
+  after), finished a frame later only if no native selection came in between. The pending open
+  (the player presses the finder's key, the page shown at its next open) stays for a refusal.
 - **Matching notifications** (PR E, `groupMatchChat`): for a player with an active availability
   (told about groups) and a leader with a live listing (told about players).
   - **Match**: kind (an availability's `a` matches any), instance (0 matches any), level ≥ the
@@ -404,7 +405,7 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 | P1 the finder at login, at level 60 and low | when the tab attaches; "the finder is unusable" |
 | P2 the tab, the page and the HIGH band over each Blizzard page | the cover's arrangement (a gate before PR C's panel) |
 | P3 opening the finder from addon code, cold and warm, and from a link | the Groupes button, `/pp groupes`, the minimap clicks, [Voir] |
-| P4 `C_PartyInfo.InviteUnit` from a click | Inviter (if refused: a copy box, and the issue's invite criterion stays open) |
+| P4 `C_PartyInfo.InviteUnit` from a click | Inviter (measured: works; no copy box) |
 | P5 `ChatFrameUtil.SendTell` from a click | Chuchoter (if tainted: a copy box) |
 | P6 addon messages in an instance, by direction and channel | chat lockdown |
 | P7 reading the group (units, GUIDs, events) | rule 8, the form's members, lost lead |
@@ -413,8 +414,11 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 | P10 the alert sound | `groupSound` |
 | P11 `UnitGetAvailableRoles`, secret or not | eligibility, role preselection |
 
-Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1, P9 except the French names, P10, and
-P11 outside an instance.
+Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P3; P4; P7 but a promotion; P8 with
+GuildSpy loaded; P9 except the French names; P10; P11 outside an instance; P2 but the clicks
+under our page, the selected tab clicked again and `/who` (the couverture procedure). On a group
+member's client, the leader listing the group natively selects Parcourir there, so our page hides
+(a native selection, as designed).
 
 ## What the tests will cover
 

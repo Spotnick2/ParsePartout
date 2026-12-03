@@ -10,7 +10,7 @@ Deploy it with `pwsh Tools\deploy.ps1 -Probe`, then `/reload` in game:
   `ping [First Surname]`, `census`, `clear`; for the group board (#6): `finder`, `page`, `open`,
   `art [page]`, `advert`, `lockdown`, `taint on|off`.
 - `/fp steps partout owner`, `officer` and `annuaire` start the procedures below; the group
-  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `groupes` and `instance`.
+  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`.
 - Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log, and
   `PartoutProbeDB.groupes.activities[<locale>]`: every activity's name in that client's language)
   and `ForeverProbe.lua` (`steps.records["PartoutProbe/<name>"]`), read after a `/reload`.
@@ -47,13 +47,11 @@ timeout records a FAIL).
 | `C_GuildInfo.GetInfoText` from a click: does it work, is it secret, and is the Annuaire's marker (`Annuaire=x.y.z`, or `ParsePartout=x.y.z`) read back? | The version check's target version (#18). | annuaire procedure (length and marker only) |
 | Can a Member rewrite their own public note with the rank's "Edit Public Note" flag off, and does the other client see it? | Whether a note is a trustworthy source for teams and alt links, or #4's officer-pushed data must be the authority. | annuaire procedure (verdict only when the flag is readable and off; flag 10's label is logged to confirm the index) |
 | A GUILD addon query answered 2-5 s later by an addon WHISPER to the sender string exactly as the GUILD message carried it: delivered? Any system line ("No player named ...")? Same server field on both? | The version check's answers (#18) and #4's replies. | annuaire procedure |
-| **P2** A side tab of ours, a page over each Blizzard page and a band at HIGH strata around the eye: what is under the cursor where Blizzard's controls sit; clicks, typing, Enter, the wheel, Esc, the eye and the close button; a covered edit box's focus; a native dropdown left open across a slash switch; every native selection (`PanelTemplates_SetTab`, the selected tab and `/who` included) hiding ours; another addon's side tab; on B, the party leader's listing changes (`LFG_LIST_ACTIVE_ENTRY_UPDATE`, Blizzard's tab marks a frame later) | The gate before the board's panel is coded: the cover's arrangement, its band's exact pieces | onglet procedure; groupes procedure on B |
-| **P3** Opening the finder from our code (`ShowUIPanel` from a click, cold and warm; from a slash command after a `/reload`; in combat; the key with a pending open; a chat link), then Blizzard's own search, menu, listing and delist, with the taint log on | The Groupes button, `/pp groupes`, the minimap clicks and the [Voir] link: open directly, or ask for the key | onglet procedure (then `Logs\taint.log`) |
-| **P4** `C_PartyInfo.InviteUnit("First Surname")` from an addon button's click | The board's Inviter, the issue's "invite from the leader's click" | groupes procedure |
-| **P5** `ChatFrameUtil.SendTell` from a click: the box, the whisper sent, then a hand-typed whisper and a party line still sent | Chuchoter, or a copy box | groupes procedure |
+| **P2** A click on our page reaching Blizzard's controls beneath (Lister, Parcourir, Who); the selected tab clicked again; `/who`; a Browse dropdown left open across a slash switch (the rest: Measured, below) | The gate before the board's panel is coded | couverture procedure |
+| **P5** A whisper typed in the box `ChatFrameUtil.SendTell` opens: sent, outside and inside a dungeon (the box opened: Measured, below) | Chuchoter, or a copy box | instance procedure |
 | **P6** Addon messages inside a dungeon, each way and each channel, in and out of combat: the sender's result, what arrives (plain, secret, nothing), when the lockdown ends after leaving | The board's sends in an instance (plan 1.8) | instance procedure, `lockdown` |
-| **P7** The group: `GROUP_ROSTER_UPDATE` count and timing after an invite; `UnitGUID("party1")` against the roster's GUID; `GetUnitName(unit, false)`; `PARTY_LEADER_CHANGED` on a promotion; raid units | Joining by membership (plan rule 8), the publishing form's members, a lost lead | groupes procedure |
-| **P8** How long after a logoff the roster reads the character plainly offline (the probe's own reads and Parse Partout's `Roster.OnChange`), with GuildSpy loaded or not | The board's logoff hiding rule | groupes procedure (`advert` on B) |
+| **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
+| **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
 | **P9** The activities' names in French (measured in English: Measured, below) | `GroupesData.lua`'s other-language names | the finder procedure on a French client, or the client tables |
 | **P11** `UnitGetAvailableRoles("player")` inside a dungeon (plain outside: Measured, below) | Eligibility, role preselection | instance procedure |
 
@@ -107,6 +105,14 @@ a delist. Then the taint log on, and the opens: cold from a button after a `/rel
 own actions, warm, cold from a slash command, in combat, the key with a pending open, the [Voir]
 link; the taint log back as it was.
 
+**couverture** (#6, one client; P2 measured click by click, after the onglet run). Over Lister,
+Parcourir and Qui in turn: the owner clicks all over our page where Blizzard's controls sit, and a
+click watcher logs the frame that takes each click inside the page's area and where the keyboard
+focus goes. A step passes with at least five clicks, all ours (the eye counted apart). Then the
+hover on the close button, the selected tab clicked again, `/who` (`WHO_LIST_UPDATE` counted, the
+three pages' shown state logged then and a second later, a screenshot), and Browse's two dropdowns
+(shown or not), one left open across `/fp partout page`. Every wait counts from its own step.
+
 **groupes** (#6, the owner's two clients; A runs the panel, B only needs the probe). A GUILD ping
 finds B (its pong's sender, kept in memory). The invite from a click (P4); the group read (P7);
 `SendTell` from a click, then a whisper and a party line by hand (P5); on B, the probe's page
@@ -114,8 +120,9 @@ while A lists the group and edits the listing (P2); a promotion back and forth a
 (P7); leaving. Then B sends `/fp partout advert` and logs out at once: A logs each roster read
 until B reads plainly offline, up to 10 min (P8).
 
-**instance** (#6, the owner's two clients; A inside a 5-player dungeon, B outside). The lockdown,
-combat and roles inside; GUILD and WHISPER pings each way, with the pongs; a ping in combat; the
+**instance** (#6, the owner's two clients; A inside a 5-player dungeon, B outside). A whisper
+typed in the box `SendTell` opens, outside then inside, known sent by A's own
+`CHAT_MSG_WHISPER_INFORM` (counted only; P5). The lockdown, combat and roles inside; GUILD and WHISPER pings each way, with the pongs; a ping in combat; the
 lockdown's end after leaving, timed from entering the world (P6, P11). An addon message with a
 secret value is counted and logged by shape.
 
@@ -166,3 +173,74 @@ owner has no level 60; the low character is the board's usual user.
 The plan's changes: the minimum level is prefilled with `minLevelSuggestion`; `GroupesData.lua`
 keeps the 40 thumbnails that render, with the default crop and no per-instance override;
 `groupSound` plays 8960.
+
+### The group board (#6): the onglet procedure
+
+Build 71139, 2026-12-03, the same character and client.
+
+- **P2, the tab and the layers.**
+  - Our `LargeSideTabButtonTemplate` tab sits under `WhoListingTab` (x 458 to 513, y -231 to
+    -286), 2 px below it like Blizzard's own. No other addon's tab was there.
+  - The finder is MEDIUM, level 1. The highest frame level under Blizzard's pages is 515, so
+    our page goes at 516.
+  - The eye is HIGH, level 2 (x -7 to 57, y 10 to -54). Who's search box (x 56 to 311, y -40
+    to -60) and its button (x 305 to 341, y -33 to -69) are HIGH, level 3. The close button is
+    MEDIUM, level 510 (x 430 to 458, y 3 to -25).
+- **P2, the band.**
+  - Over the Who page, the frame under the cursor where Who's search box sits is the band's edit
+    box (HIGH, 519).
+  - The band's edit box, Enter, check box, button and dropdown all work, and Who's box never
+    took the focus.
+  - 2 px of Who's box showed between the eye and the band, which started at x 58. It now starts
+    at x 56, where Who's box does.
+- **P2, the page.**
+  - Showing our page cleared the focus of a covered Blizzard edit box.
+  - The mouse wheel goes to our page, and Esc closes the finder with our page.
+  - Every click on a Blizzard side tab hid our page (selections 1, 2 and 3).
+  - The finder's eye is static without an active listing
+    (`SetStaticMode(not C_LFGList.HasActiveEntryInfo())`), so a click doesn't animate it.
+- **P3, opening the finder from our code.** These all opened the finder with our page:
+  - a cold first open from a button click;
+  - a cold open from a slash command after a `/reload`;
+  - a warm open;
+  - a pending open finished by the key;
+  - the [Voir] link, with the finder open or closed.
+
+  After each, Blizzard's search, a result's menu, listing and delisting still worked, with no
+  `ADDON_ACTION_BLOCKED` and no error in Bugsy. In combat, `ShowUIPanel` returns but the finder
+  doesn't show. The taint log file wasn't written: `Logs/taint.log` still dated from
+  2026-11-18. So this rests on Blizzard's actions working, not on the log.
+- **Not measured by this run** (the couverture procedure measures them):
+  - whether a click on our page reaches Blizzard's controls beneath, over Lister and Parcourir.
+    The answers were "yes", but the first came while our page wasn't shown.
+  - the selected tab clicked again, and `/who`. Their waits passed on an earlier step's state.
+  - a Browse dropdown left open across the switch: the owner saw no dropdown on Parcourir.
+
+### The group board (#6): the groupes procedure
+
+Build 71139, 2026-12-03, the owner's two accounts, both in the guild, GuildSpy loaded on A.
+
+- **P4, the invite.** `C_PartyInfo.InviteUnit("First Surname")` from a button's click raised no
+  error. B got `PARTY_INVITE_REQUEST` 0.2 s later and joined: an addon on B accepted guild
+  invites automatically.
+- **P7, the group.**
+  - A got three `GROUP_ROSTER_UPDATE`s, 0.2 to 0.5 s after the invite. Each client got one
+    `PARTY_LEADER_CHANGED` when the group formed.
+  - `UnitGUID("party1")` is readable and equals the roster's GUID, and `GetUnitName("party1",
+    false)` gives two words. In a raid, `raid1` (the player) and `raid2` read the same way.
+  - Not measured: whether promoting B fires `PARTY_LEADER_CHANGED`. The step's wait passed on
+    the group forming's event. The board reads `UnitIsGroupLeader` on that event and on
+    `GROUP_ROSTER_UPDATE` alike.
+- **P5, the whisper box.** `ChatFrameUtil.SendTell(B)` from a click raised no error and opened
+  the chat box on a whisper to B. No whisper from that box reached B; it isn't known whether
+  Enter was pressed. A whisper typed by hand and a party line, right after, were both sent, so
+  the chat box still worked. The instance procedure (rev 3) tests the box again.
+- **P2 on B.** When A listed the group, B's finder got `LFG_LIST_ACTIVE_ENTRY_UPDATE`, and
+  Blizzard selected Parcourir (a native selection). Our page hid, as the plan's hook does.
+  Later updates selected nothing.
+- **P8, a logoff.** B sent its advert and logged out at once. A's reads of the roster:
+  - 13.6 s later: online (Parse Partout's read at 14.6 s);
+  - 17.0 s later: offline (Parse Partout's read at 18.0 s: the row present, `online false`).
+
+  No read in between had a secret flag or a missing row. Not measured: GuildSpy off, when
+  Parse Partout's own 60 s roster poll bounds it.
