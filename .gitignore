@@ -17,6 +17,3 @@ __pycache__/
 # copied from ..\LibGlass by Tools/deploy.ps1. Never commit a copy.
 # Libs/ChatThrottleLib is vendored (v32) and committed.
 Libs/LibGlass-1.0/
-
-# The CurseForge description: kept beside README.md, pasted into CurseForge by hand.
-README.curseforge.md

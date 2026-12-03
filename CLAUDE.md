@@ -10,8 +10,9 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: first feature merged** (2026-12-02, #21): the **Annuaire** (#18), the guild directory
-(teams, alts, an officer version check), in Blizzard's guild window and in our own (`/pp`).
+**Status: v1.0.0, the first release** (2026-12-02, #35): the **Annuaire** (#18), the guild
+directory (teams, alts, an officer version check), in Blizzard's guild window and in our own
+(`/pp`); the level-60 announcement (#19); mains from the guild's account count (#27).
 `docs/ANNUAIRE.md` holds its rules and in-game checklist. Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 
@@ -53,7 +54,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   a click: `HasRestrictions`); `MEASURED_ON_BUILD`. A subset of GlassMail's and GuildSpy's.
 - **`Locale.lua`**: the strings (`STRINGS.fr`, `STRINGS.en`), `Locale.Current()`, `PP.L`.
 - **`Glass.lua`**: `ParsePartout.Glass = LibStub("LibGlass-1.0"):New({ preset = "pearl" })`
-  (LibGlass r11's Pearl). Nothing uses it today: the UI is native; the owner wants a glass skin
+  (LibGlass r13's Pearl). Nothing uses it today: the UI is native; the owner wants a glass skin
   later. Material changes are LibGlass PRs.
 - The Annuaire (#18), `docs/ANNUAIRE.md`:
   - pure, loadable alone in tests: **`Wire.lua`** (the `PP1` message format), **`Version.lua`**
@@ -209,9 +210,9 @@ build (`Kit.checkMethods`); `test_locale.lua` checks both languages have every k
   file and the porting guide. Verify its claims; push back on complexity.
 - **Releasing**: `C:\Projects\WoW\References\Docs\RELEASING.md`. CurseForge project **1787925**
   (the TOC's `X-Curse-Project-ID`), built by CurseForge's packager from the tag webhook through
-  `.pkgmeta`. CI's `release` job makes the GitHub Release. **No Wago project yet**: until the
-  owner creates one, the TOC has no `X-Wago-ID` and a tag's `wago` job fails; create it, add the
-  ID and the `WAGO_API_TOKEN` secret (RELEASING.md §0) before the first tag.
+  `.pkgmeta`. CI's `release` job makes the GitHub Release. **CurseForge and GitHub only** (the
+  owner, 2026-12-02, #35): no Wago project, so the TOC has no `X-Wago-ID` and the workflow no
+  `wago` job (the template's, left out).
 - `CHANGELOG.md`: one `## vX.Y.Z` section per release, French then English. The next release's
   section is written as work lands.
 

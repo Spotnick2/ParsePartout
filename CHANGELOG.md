@@ -3,7 +3,9 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## v0.2.0
+## v1.0.0
+
+La première version de Parse Partout.
 
 - **L'annuaire de la guilde** : qui est le main de ce personnage, dans quelle équipe de raid il
   joue. Dans l'onglet **Annuaire** de la fenêtre Guilde et communautés, ou dans sa propre fenêtre
@@ -25,10 +27,13 @@ Release notes are in French first, then English.
 - La recherche (alts et métiers compris), les filtres **Joueurs en ligne**, **Afficher les mains** et
   **Niveau 60 uniquement**, et le tiroir **Équipes** (Encadrement, Raideurs).
 - **Versions**, pour la direction : **Vérifier** demande sa version à chaque membre en ligne, et
-  **À relancer** liste ceux qui doivent mettre l'addon à jour. La version attendue se lit dans
-  les Informations de guilde (`Annuaire=0.2.0`).
-- `/pp` est la commande principale ; `/partout` et `/parsepartout` marchent toujours.
-- La fenêtre a maintenant l'allure du jeu, avec l'emblème de la guilde en portrait.
+  **À relancer** liste les membres en ligne à relancer : ceux qui doivent mettre l'addon à jour,
+  puis ceux qui n'ont pas répondu. La version attendue se lit dans
+  les Informations de guilde (`Annuaire=1.0.0`).
+- La commande `/pp` (aussi `/partout` et `/parsepartout`), et une fenêtre à l'allure du jeu, avec
+  l'emblème de la guilde en portrait.
+- Français d'abord, anglais aussi : l'addon suit la langue du jeu, ou celle choisie avec
+  `/pp langue` ou sur la page d'options (Échap > Options > AddOns > Parse Partout).
 - En bas de l'annuaire : le nombre de personnages, de mains et d'alts de la guilde. Les mains
   sont ses comptes, demandés au serveur comme le fait `/guildinfo`, sans rien écrire dans la
   discussion.
@@ -36,7 +41,8 @@ Release notes are in French first, then English.
   l'annuaire ; clic droit, les options. Son info-bulle compte les joueurs en ligne. Il se cache
   depuis les options.
 - L'onglet de l'annuaire vient juste sous celui de la discussion, aussi avec EllesmereUI ou
-  ElvUI, qui gardent leur disposition des onglets. **Ouvrir la fenêtre de guilde
+  ElvUI, qui gardent leur disposition des onglets ; avec une interface qui place les onglets
+  autrement, sous le dernier onglet. **Ouvrir la fenêtre de guilde
   sur l'annuaire** (option, décochée par défaut) en fait la vue par défaut de la fenêtre Guilde et
   communautés.
 - Un membre qui atteint le niveau 60 est annoncé dans votre discussion, avec une fanfare ; la
@@ -44,6 +50,8 @@ Release notes are in French first, then English.
   l'annonce déjà.
 
 ---
+
+The first release of Parse Partout.
 
 - **The guild directory**: who is this character's main, which raid team they're on. In the
   **Annuaire** tab of the Guild & Communities window, or in its own window with `/pp`. For
@@ -63,31 +71,20 @@ Release notes are in French first, then English.
 - Search (alts and professions included), the **Online players**, **Show mains** and **Level 60 only** filters,
   and the **Teams** drawer (leaders, raiders).
 - **Versions**, for the leadership: **Check** asks every online member for their version, and **To
-  follow up** lists who needs to update. The expected version is read from the Guild Information
-  (`Annuaire=0.2.0`).
-- `/pp` is the main command; `/partout` and `/parsepartout` still work.
-- The window now looks like the game's, with the guild's emblem as its portrait.
+  follow up** lists the online members to chase: those who need to update, then those who didn't
+  answer. The expected version is read from the Guild Information
+  (`Annuaire=1.0.0`).
+- The `/pp` command (also `/partout` and `/parsepartout`), and a window that looks like the
+  game's, with the guild's emblem as its portrait.
+- French first, English too: the addon follows the game's language, or the one chosen with
+  `/pp language` or on the options page (Esc > Options > AddOns > Parse Partout).
 - At the bottom of the directory: the guild's number of characters, mains and alts. The mains are
   its accounts, asked of the server as `/guildinfo` does, without writing anything in chat.
 - A minimap button, also in the minimap's addon list: left-click the directory, right-click the
   options. Its tooltip counts the players online. Hide it from the options.
 - The directory's tab comes right under the Chat tab, also with EllesmereUI or ElvUI, which keep
-  their tab layout. **Open the guild window on the directory**
+  their tab layout; with a skin that places the tabs some other way, under the last tab. **Open
+  the guild window on the directory**
   (an option, off by default) makes it the Guild & Communities window's default view.
 - A guildmate reaching level 60 is announced in your chat, with a fanfare; the line and the sound
   each turn off in the options. Nothing when GuildSpy is loaded: it announces it already.
-
-## v0.1.0
-
-- Premier squelette : l'addon se charge, `/partout` ouvre sa fenêtre de verre (vide pour
-  l'instant), `/partout aide` liste les commandes, et une page d'options (Échap > Options >
-  AddOns > Parse Partout).
-- Français d'abord, anglais aussi : l'addon suit la langue du jeu, ou celle choisie avec
-  `/partout langue fr/en` ou sur la page d'options.
-
----
-
-- First skeleton: the addon loads, `/partout` opens its glass window (empty for now),
-  `/partout help` lists the commands, and an options page (Esc > Options > AddOns > Parse Partout).
-- French first, English too: the addon follows the game's language, or the one chosen with
-  `/partout language fr/en` or on the options page.
