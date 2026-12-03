@@ -50,7 +50,10 @@ plan, which Codex reviewed to consensus (2026-12-02).
     and maybe the next: in order, a whole name, the character's own included (beside a Mila
     Saugeline, `Main: Mila Sauge` is Mila Sauge, and a self-link when she wrote it: Codex, #21),
     tried first with the team words kept, since a surname can be one (`Main: Mila Orange` is Mila
-    Orange, while `Alt de Rex Parse Vert` is Rex: Codex, #38);
+    Orange, while `Alt de Rex Parse Vert` is Rex; a name that is only a team word, `Alt de
+    Orange`, keeps it; a team note that is exactly a member's whole name, `Rex Orange`, is a link
+    and gives no team, while `Orange`, `Parse Orange` and `Parse Mauve - Zorbak` stay team notes:
+    Codex, #38);
     a first name plus the start of its surname (`Lucinda S`); a whole first name or surname
     (`Karuzo`, `Ventebrune`); after an explicit
     keyword only, the start of either, 4 letters or more (`Alt de Orval`). The name must lead:

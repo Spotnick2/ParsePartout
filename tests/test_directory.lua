@@ -143,7 +143,11 @@ eq(D.LinkOf("Rex - alch").words[1], "rex", "a note that is a name: loose, the na
 eq(D.LinkOf("The Ventebrune").words[1], "ventebrune", "  an article skipped")
 eq(D.LinkOf("Parse Orange"), nil, "a team note is no link")
 eq(D.LinkOf("Parse Orange/Bleu"), nil, "  nor a note of two teams' words")
-eq(D.LinkOf("Parse Mauve - Zorbak"), nil, "  a team note naming someone stays a team note (a main's)")
+local teamName = D.LinkOf("Parse Mauve - Zorbak")
+eq(teamName and teamName.team and #teamName.words .. ":" .. table.concat(teamName.full, " "), "0:mauve zorbak",
+   "  a team note naming someone: only a whole name to try (Codex, #38), no name lookup")
+local teamMain = D.Build({ row("Zorbak Sable", 5), row("Team Main", 4, "Parse Mauve - Zorbak") })
+eq(names(teamMain.sections.mauve), "Team Main", "  and it stays a team note (a main's): no link to Zorbak")
 eq(D.LinkOf(""), nil, "nor an empty note")
 
 local fuzzy = D.Build({
@@ -245,6 +249,24 @@ eq(mainOf(teamSur, "Alt Orange"), "Mila Orange", "'Main: Mila Orange': her whole
 eq(mainOf(teamSur, "Alt Rex"), "Rex Tilleul", "  a trailing team label still dropped")
 local selfSur = D.Build({ row("Mila Orange", 5, "Main: Mila Orange"), row("Mila Sauge", 5) })
 eq(mainOf(selfSur, "Mila Orange"), "unlinked: self", "  written by Mila Orange herself: a self-link, not Mila Sauge")
+-- A name that is only a team word, and a note that is only a whole name with
+-- one (Codex, #38): links, as before the rename; "Orange", "Parse Orange"
+-- and "Orange - Tank" stay team notes.
+local shortSur = D.Build({ row("Rex Orange", 5), row("Alt Short", 5, "Alt de Orange"), row("Bare Name", 5, "Rex Orange"),
+                           row("Team Plain", 4, "Orange"), row("Team Full", 4, "Parse Orange"),
+                           row("Team Tank", 4, "Orange - Tank") })
+eq(mainOf(shortSur, "Alt Short"), "Rex Orange", "'Alt de Orange': Rex Orange, the one surnamed Orange")
+eq(mainOf(shortSur, "Bare Name"), "Rex Orange", "a note that is only 'Rex Orange': a link to him, not a team")
+eq(names(shortSur.sections.orange), "Team Full, Team Plain, Team Tank",
+   "  'Orange', 'Parse Orange', 'Orange - Tank': team notes, no link")
+-- A raider whose note is "Rex Orange" names a lower rank: Rex is his alt,
+-- and the note gives him no team.
+local raidSur = D.Build({ row("Rex Orange", 5), row("Raid Lead", 4, "Rex Orange") })
+eq(mainOf(raidSur, "Rex Orange"), "Raid Lead", "a raider's 'Rex Orange' note: Rex Orange is his alt")
+eq(names(raidSur.sections.noteam), "Raid Lead", "  and the note puts him in no team")
+local leadSur = D.Build({ row("Rex Orange", 5), row("Lead Name", 1, "Rex Orange") })
+eq(#leadSur.teams.orange.leaders, 0, "  a leader's 'Rex Orange' note: he leads no team")
+eq(mainOf(shortSur, "Team Tank"), "a main", "  'Orange - Tank' doesn't link to Rex Orange")
 
 --------------------------------------------------------------------------------
 -- The list

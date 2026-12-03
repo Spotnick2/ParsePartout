@@ -167,21 +167,29 @@ local GLUE = { of = true, de = true, d = true, du = true }
 -- the name is the first of them, maybe with the next (a surname). `full`,
 -- when the note has a team word, keeps it: a surname can be one ("Main:
 -- Mila Orange"), so a whole name is tried on it first (Codex, #38).
+--   { how = "loose", words = {}, full, team = true }: a team note that may
+--                             be a whole name ("Rex Orange"); only that is
+--                             tried, else it stays a team note (Codex, #38)
 function Directory.LinkOf(note)
     if type(note) ~= "string" then return nil end
     local words = Directory.Words(note)
     if #words == 0 then return nil end
-    local how, from
+    local how, from, teamNote
     if note:match("^%s*[Mm][Aa][Ii][Nn]%s*:") then how, from = "main", 2
     elseif ALT_WORD[words[1]] and GLUE[words[2]] then how, from = "of", 3
-    elseif Directory.TeamOf(note) then return nil
-    elseif ALT_WORD[words[1]] then how, from = "loose", 2
-    else how, from = "loose", 1 end
+    else
+        how, from = "loose", ALT_WORD[words[1]] and 2 or 1
+        teamNote = Directory.TeamOf(note) ~= nil
+    end
     local rest, full = {}, {}
     for i = from, #words do
         local w = words[i]
         if not SKIP[w] then rest[#rest + 1] = w end
         if not SKIP[w] or TEAM_WORD[w] then full[#full + 1] = w end
+    end
+    if teamNote then
+        if #full < 2 then return nil end            -- "Orange", "Parse Orange"
+        return { how = how, words = {}, full = full, team = true }
     end
     if how == "loose" and #rest == 0 then return nil end
     return { how = how, words = rest, full = #full > #rest and full or nil }
@@ -343,16 +351,23 @@ function Directory.Build(rows)
     end
 
     -- 1. Alt links: what each note says, then chains and pairs resolved.
-    local mainOf, why, guess, loose = {}, {}, {}, {}
+    -- `nameNote`: a team note that turned out to be a whole name ("Rex
+    -- Orange"): its character gets no team from it.
+    local mainOf, why, guess, loose, nameNote = {}, {}, {}, {}, {}
     for _, c in ipairs(chars) do
         local link = Directory.LinkOf(c.note)
         if link then
             -- A whole name with its team word first ("Main: Mila Orange"),
-            -- then the words without the team words ("Alt de Rex Parse Vert").
+            -- then the words without the team words ("Alt de Rex Parse Vert"),
+            -- or the team word itself when it is all the name ("Alt de
+            -- Orange"). A team note tries only the whole name.
             local m, reason, exact
             if link.full then m, reason, exact = wholeName(link.full, c, index) end
-            if not (m or reason) then
-                m, reason, exact = matchName(link.words, c, index, link.how ~= "loose")
+            if link.team then
+                nameNote[c] = m ~= nil
+            elseif not (m or reason) then
+                local words = #link.words > 0 and link.words or link.full or link.words
+                m, reason, exact = matchName(words, c, index, link.how ~= "loose")
             end
             if link.how ~= "loose" then
                 if m then mainOf[c], guess[c] = m, not exact else why[c] = reason end
@@ -423,10 +438,10 @@ function Directory.Build(rows)
                 p.role = role
                 if role == "leader" then
                     table.insert(model.sections.direction, p)
-                    p.leads = Directory.TeamOf(c.note)
+                    p.leads = not nameNote[c] and Directory.TeamOf(c.note) or nil
                     if p.leads then table.insert(model.teams[p.leads].leaders, p) end
                 elseif role == "raider" then
-                    p.team = Directory.TeamOf(c.note)
+                    p.team = not nameNote[c] and Directory.TeamOf(c.note) or nil
                     table.insert(model.sections[p.team or "noteam"], p)
                     if p.team then table.insert(model.teams[p.team].raiders, p) end
                 elseif role == "friend" then
