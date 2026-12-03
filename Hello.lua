@@ -194,8 +194,10 @@ function Hello.NewCore(d)
         if not text then return end
         local before, at = lastAnswer, d.now()
         lastAnswer = at
-        local mineGen = answerGen
-        local function still() return mineGen == answerGen and d.enabled() and d.home() and not d.busy() end
+        local mineGen, mineWorld = answerGen, worldGen
+        local function still()
+            return mineGen == answerGen and mineWorld == worldGen and d.enabled() and d.home() and not d.busy()
+        end
         d.send(text, "GUILD", nil, function(ok, code)
             -- Held back as it would have left: it never did, so it doesn't count.
             if code == "stale" and lastAnswer == at then lastAnswer = before end

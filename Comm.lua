@@ -53,7 +53,8 @@ end
 -- version): nothing to guard.
 -- The sender's own still(), if given, is asked then too (#3: a hello must
 -- not leave in combat or after a loading screen); a no from it is reported
--- as "stale".
+-- as "stale". A message already reported (its timeout) never leaves: its
+-- sender has moved on, and may have sent it again.
 local function guardQueued(ctl, text, target, guild, still, held)
     local prio = type(ctl.Prio) == "table" and ctl.Prio[Comm.PRIORITY]
     local pipe = type(prio) == "table" and type(prio.ByName) == "table" and prio.ByName[Comm.QUEUE]
@@ -61,6 +62,7 @@ local function guardQueued(ctl, text, target, guild, still, held)
     if type(msg) ~= "table" or msg[2] ~= text or msg[4] ~= target or type(msg.f) ~= "function" then return end
     local send = msg.f
     msg.f = function(...)
+        if held.over then return false end
         if guild == nil or API.GuildKey() ~= guild then return false end
         if still and not still() then held.stale = true; return false end
         return send(...)
@@ -73,10 +75,10 @@ end
 -- still(), optional, must say yes when the message leaves, now or later from
 -- ChatThrottleLib's queue; otherwise it never does (code "stale").
 function Comm.Send(text, channel, target, done, still)
-    local called = false
+    local called, held = false, {}
     local function finish(ok, code)
         if called then return end
-        called = true
+        called, held.over = true, true
         if done then done(ok, code) end
     end
     if not registered and not Comm.Register() then return finish(false, "prefix") end
@@ -88,7 +90,6 @@ function Comm.Send(text, channel, target, done, still)
     if still and not still() then return finish(false, "stale") end
     local ctl = rawget(_G, "ChatThrottleLib")
     if type(ctl) == "table" and type(ctl.SendAddonMessage) == "function" then
-        local held = {}
         local ok = pcall(ctl.SendAddonMessage, ctl, Comm.PRIORITY, Wire.PREFIX, text, channel, target, Comm.QUEUE,
             function(_, didSend, result) finish(didSend == true, held.stale and "stale" or result) end)
         if not ok then return finish(false, "error") end

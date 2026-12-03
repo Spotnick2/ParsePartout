@@ -184,7 +184,8 @@ plan, which Codex reviewed to consensus (2026-12-02).
   out of combat and chat lockdown; a loading screen restarts the wait (a guild learnt during it
   doesn't), a failed send is retried once a full minute later, a guild change owes another. A
   hello or answer ChatThrottleLib queued is asked again as it leaves (`Comm.Send`'s `still`):
-  in combat, after a loading screen or with the switch off by then, it never does. Flags: `d` a dev build (`-Version` stamps a
+  in combat, after a loading screen or with the switch off by then, it never does. Nor does any
+  queued message once `Comm.Send` has reported it (its 10 s timeout): its sender may retry. Flags: `d` a dev build (`-Version` stamps a
   real number on one), `a` an answer. A hello counts only on GUILD, in the live home guild, from
   exactly one roster member; the same hello from the same sender within 60 s is heard once. It
   updates that member's report (the drawer's **Dernière version connue**; a dev build's shows as

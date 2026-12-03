@@ -71,6 +71,15 @@ check(got and got[1] == false and got[2] == "stale", "  reported stale")
 allowed = true
 sent, got = queued(Wire.Encode("HI", "1.2.0", ""), "GUILD", nil, nil, function() return allowed end)
 eq(#sent, 1, "still() says yes: it leaves")
+-- A message reported timed out never leaves afterwards (#3: its sender may
+-- already have sent it again).
+-- (The addon's own login hello is due during the wait: only ours is counted.)
+local late = Wire.Encode("HI", "1.2.0", "")
+sent, got = queued(late, "GUILD", nil, function() WoW.advance(Comm.SEND_TIMEOUT + 1) end)
+check(got and got[1] == false and got[2] == "timeout", "a queued message past its timeout: reported unsent")
+local leftLate = false
+for _, m in ipairs(sent) do if m.message == late then leftLate = true end end
+check(not leftLate, "  and the queue, draining later, doesn't send it")
 local direct
 Comm.Send(Wire.Encode("HI", "1.2.0", ""), "GUILD", nil, function(ok, code) direct = { ok, code } end,
           function() return false end)

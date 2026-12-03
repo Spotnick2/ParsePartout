@@ -242,6 +242,27 @@ advance(3)
 n1.busy = true
 n1.flush()
 eq(answers(), 0, "a queued answer in combat by then: it doesn't leave")
+do
+    reset()
+    client("Olga Vieux", "1.0.0")
+    local n2 = client("Nina Un", "1.2.0", { wait = 2 })
+    n2.queue = true
+    hear(n2, "Olga Vieux", "1.0.0")
+    advance(3)
+    eq(#n2.held, 1, "an answer queued")
+    n2.core.Left()
+    n2.core.Entered()
+    n2.flush()
+    eq(answers(), 0, "  a loading screen before it leaves: it doesn't")
+end
+reset()
+client("Olga Vieux", "1.0.0")
+n1 = client("Nina Un", "1.2.0", { wait = 2 })
+n1.queue = true
+hear(n1, "Olga Vieux", "1.0.0")
+advance(3)
+n1.busy = true
+n1.flush()
 n1.busy, n1.queue = false, false
 advance(5)
 hear(n1, "Olga Vieux", "1.0.1")
