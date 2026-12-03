@@ -50,8 +50,9 @@ end
 -- copy, tests/test_ctl.lua runs it) a queued message is a table in our pipe,
 -- Prio[prio].ByName[queue], whose .f it calls with the message's fields; a
 -- false result is a failed send. Found nothing (sent at once, or another
--- version): nothing to guard.
-local function guardQueued(ctl, text, target, guild)
+-- version): nothing to guard. The sender's still() (Comm.Send) is checked
+-- there too: a message that went stale while it waited never leaves (#6).
+local function guardQueued(ctl, text, target, guild, still)
     local prio = type(ctl.Prio) == "table" and ctl.Prio[Comm.PRIORITY]
     local pipe = type(prio) == "table" and type(prio.ByName) == "table" and prio.ByName[Comm.QUEUE]
     local msg = type(pipe) == "table" and pipe[#pipe]
@@ -59,6 +60,7 @@ local function guardQueued(ctl, text, target, guild)
     local send = msg.f
     msg.f = function(...)
         if guild == nil or API.GuildKey() ~= guild then return false end
+        if still and not still() then return false end
         return send(...)
     end
 end
@@ -66,7 +68,11 @@ end
 -- Sends one line. done(ok, code), if given, is called exactly once: when the
 -- message left (ok), or failed or never reported (code: the client's result,
 -- "error" or "timeout"). A message that doesn't fit was never built (Wire).
-function Comm.Send(text, channel, target, done)
+-- still(), if given, is asked right before the line leaves, now or when
+-- ChatThrottleLib releases it: false and it never leaves (code "stale"). A
+-- callback after the timeout is ignored, but the line may still leave then:
+-- still() is what stops an outdated one (the group board, #6).
+function Comm.Send(text, channel, target, done, still)
     local called = false
     local function finish(ok, code)
         if called then return end
@@ -79,12 +85,13 @@ function Comm.Send(text, channel, target, done)
     -- Both send paths; a queued message is checked again when it leaves.
     local guild = API.GuildKey()
     if guild == nil or guild ~= PP.Directory.GUILD_NAME then return finish(false, "guild") end
+    if still and not still() then return finish(false, "stale") end
     local ctl = rawget(_G, "ChatThrottleLib")
     if type(ctl) == "table" and type(ctl.SendAddonMessage) == "function" then
         local ok = pcall(ctl.SendAddonMessage, ctl, Comm.PRIORITY, Wire.PREFIX, text, channel, target, Comm.QUEUE,
             function(_, didSend, result) finish(didSend == true, result) end)
         if not ok then return finish(false, "error") end
-        if not called then guardQueued(ctl, text, target, guild) end
+        if not called then guardQueued(ctl, text, target, guild, still) end
         if done then C_Timer.After(Comm.SEND_TIMEOUT, function() finish(false, "timeout") end) end
         return
     end

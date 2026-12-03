@@ -325,7 +325,8 @@ function GetGuildRosterInfo(i)
     if not m then return nil end
     local onote = gd.canViewOfficer and m.onote or ""
     return m.name, gd.ranks[m.rank + 1], m.rank, m.level, m.className or m.class, m.zone or "",
-        m.note or "", onote or "", m.online and true or false, 0, m.class, -1, 0, false, false, 3, m.guid
+        m.note or "", onote or "", (issecretvalue(m.online) and m.online) or (m.online and true or false),  -- a secret flag passes through (#6)
+        0, m.class, -1, 0, false, false, 3, m.guid
 end
 -- The legacy roster's show-offline flag (SetGuildRosterShowOffline's; never
 -- the addon's): WoW.guild.hideOffline turns it off. Blizzard's guild window

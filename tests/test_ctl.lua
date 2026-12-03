@@ -28,11 +28,11 @@ eq(CTL.version, 32, "the vendored ChatThrottleLib v32 is loaded")
 -- Queue one message (ChatThrottleLib busy), let `between` happen, then let
 -- the library send what it holds. Returns what reached the client and the
 -- done() report.
-local function queued(text, channel, target, between)
+local function queued(text, channel, target, between, still)
     WoW.addonSent = {}
     local got
     CTL.bQueueing = true                       -- busy: the message waits in our pipe
-    Comm.Send(text, channel, target, function(ok, code) got = { ok, code } end)
+    Comm.Send(text, channel, target, function(ok, code) got = { ok, code } end, still)
     local prio = CTL.Prio[Comm.PRIORITY]
     check(prio.ByName[Comm.QUEUE] ~= nil, "  queued in our own pipe (" .. text .. ")")
     eq(#WoW.addonSent, 0, "  nothing sent yet")
@@ -60,5 +60,17 @@ end)
 eq(#sent, 0, "out of the guild by then: the queued GUILD query never leaves")
 eq(got and got[1], false, "  reported unsent")
 WoW.guild.name = WoW.guild.wasName
+
+-- still() (#6): asked when the queued message leaves, not only when it was
+-- queued. Stale by then: it never leaves, and is reported unsent.
+local current = true
+sent, got = queued(Wire.Encode("GL", "1", "1"), "GUILD", nil, function() current = false end,
+    function() return current end)
+eq(#sent, 0, "stale by the time it leaves: the queued message never leaves")
+eq(got and got[1], false, "  reported unsent")
+current = true
+sent, got = queued(Wire.Encode("GL", "1", "2"), "GUILD", nil, nil, function() return current end)
+eq(#sent, 1, "still current when it leaves: it leaves")
+eq(got and got[1], true, "  reported sent")
 
 done("test_ctl")

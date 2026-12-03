@@ -52,6 +52,16 @@ check(Roster.IsLeader(Roster.Lookup("Leia Lead")), "an Officier leads")
 check(not Roster.IsLeader(Roster.Self()), "a Member doesn't")
 eq(Roster.Online()["Player-1-00000003"], nil, "an offline member isn't online")
 eq(Roster.Names()["Player-1-00000003"], "Kira Orage", "every name by GUID")
+-- offline (#6): proof of a logoff only from a plain false; a secret flag
+-- reads neither online nor offline.
+eq(Roster.ByGuid("Player-1-00000003").offline, true, "a plain false reads offline")
+eq(Roster.ByGuid("Player-1-00000002").offline, false, "  an online member doesn't")
+WoW.guild.members[3].online = WoW.Secret(false)
+Roster.Update()
+eq(Roster.ByGuid("Player-1-00000003").offline, false, "  a secret flag isn't offline")
+eq(Roster.ByGuid("Player-1-00000003").online, false, "  nor online")
+WoW.guild.members[3].online = false
+Roster.Update()
 
 -- Roster events come in bursts: one read a second at most.
 local reads = #seen
