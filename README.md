@@ -7,8 +7,7 @@
 L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 *The Parse Partout guild's addon, for World of Warcraft: Forever. [English below](#english).*
 
-> **En construction.** La première fonction est l'**annuaire de la guilde**. Les autres arrivent
-> une à une.
+> La première fonction est l'**annuaire de la guilde**. D'autres arriveront une à une.
 
 ## Ce que fait Parse Partout
 
@@ -105,7 +104,7 @@ réponse** ou la **Dernière version connue**. **À relancer** ne garde que les 
 relancer.
 
 La version attendue vient du texte **Informations de guilde** : ajoutez-y une ligne
-`Annuaire=0.2.0` (ou `ParsePartout=0.2.0`). Sans cette ligne, l'annuaire montre les versions sans
+`Annuaire=1.0.0` (ou `ParsePartout=1.0.0`). Sans cette ligne, l'annuaire montre les versions sans
 les juger.
 
 ## Le niveau 60
@@ -196,8 +195,7 @@ Ace3), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude) et LibGlass-1.0.
 
 The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 
-> **Work in progress.** The first feature is the **guild directory**. The others land one at a
-> time.
+> The first feature is the **guild directory**. Others will land one at a time.
 
 ### What Parse Partout does
 
@@ -286,8 +284,8 @@ who has the addon for their version; each answers privately, by an addon message
 show in chat. The list shows **Up to date**, **Needs updating**, **No answer** or the **Last known
 version**. **To follow up** keeps only the online players to chase.
 
-The expected version comes from the **Guild Information** text: add a line `Annuaire=0.2.0` (or
-`ParsePartout=0.2.0`). Without that line, the directory shows the versions without judging them.
+The expected version comes from the **Guild Information** text: add a line `Annuaire=1.0.0` (or
+`ParsePartout=1.0.0`). Without that line, the directory shows the versions without judging them.
 
 ### Level 60
 

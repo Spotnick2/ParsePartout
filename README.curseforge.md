@@ -43,7 +43,7 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Vert`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 0.2.0
+## New in 1.0.0
 
 The first release: the directory, the version check and the level-60 announcement.
 
@@ -102,7 +102,7 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Vert`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 0.2.0
+## Nouveau dans la 1.0.0
 
 La première version : l'annuaire, la vérification des versions et l'annonce du niveau 60.
 
