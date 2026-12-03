@@ -50,6 +50,16 @@ Directory.TEAM = TEAM
 local TEAM_WORD = {}
 for key in pairs(TEAM) do TEAM_WORD[key] = key end
 for old, key in pairs(Directory.OLD_TEAMS) do TEAM_WORD[old] = key end
+-- A renamed team's new word (orange) was an ordinary word before: part of a
+-- member's name, maybe ("Rex Orange"). Notes are read as v1.0.0 read them,
+-- with LEGACY_WORD, v1.0.0's team words (`vert` now meaning orange); a new
+-- word counts as a team word only where NoteTeam says (Codex, #38).
+local RENAMED = {}
+for _, key in pairs(Directory.OLD_TEAMS) do RENAMED[key] = true end
+local LEGACY_WORD = {}
+for w, key in pairs(TEAM_WORD) do
+    if not RENAMED[w] then LEGACY_WORD[w] = key end
+end
 
 -- The sections, in order. Optional ones show only when someone is in them.
 Directory.SECTIONS = { "direction", "gris", "orange", "bleu", "mauve", "noir", "noteam", "friends", "unknown", "unlinked" }
@@ -134,10 +144,10 @@ end
 -- "Parse Orange", "parse orange", "Parse Mauve - Tank", "Bleu" name one, and
 -- so does "Parse Vert", its former name (one team, even beside "Orange");
 -- "Orangeade" and "Parse Orange/Bleu" don't.
-function Directory.TeamOf(note)
+local function teamIn(words, map)
     local found
-    for _, w in ipairs(Directory.Words(note)) do
-        local key = TEAM_WORD[w]
+    for _, w in ipairs(words) do
+        local key = map[w]
         if key then
             if found and found ~= key then return nil end
             found = key
@@ -145,12 +155,34 @@ function Directory.TeamOf(note)
     end
     return found
 end
+function Directory.TeamOf(note)
+    return teamIn(Directory.Words(note), TEAM_WORD)
+end
+
+-- Any of v1.0.0's team words, even two teams that cancel out.
+local function hasLegacy(words)
+    for _, w in ipairs(words) do if LEGACY_WORD[w] then return true end end
+    return false
+end
+-- Any renamed team's new word.
+local function hasRenamed(words)
+    for _, w in ipairs(words) do if RENAMED[w] then return true end end
+    return false
+end
+-- "Parse Orange": `parse` right before a new word (punctuation between
+-- them splits nothing here: "Parse—Orange" counts, "Parse de Orange" not).
+local function labelled(words)
+    for i = 1, #words - 1 do
+        if words[i] == "parse" and RENAMED[words[i + 1]] then return true end
+    end
+    return false
+end
 
 -- Words that are never a name in a link: the links' own words, articles,
--- the teams.
+-- v1.0.0's team words (a new word stays a possible name).
 local SKIP = { main = true, alt = true, alts = true, reroll = true, the = true, le = true, la = true,
                les = true, of = true, de = true, d = true, du = true, parse = true }
-for w in pairs(TEAM_WORD) do SKIP[w] = true end
+for w in pairs(LEGACY_WORD) do SKIP[w] = true end
 local ALT_WORD = { alt = true, reroll = true }
 local GLUE = { of = true, de = true, d = true, du = true }
 
@@ -164,35 +196,38 @@ local GLUE = { of = true, de = true, d = true, du = true }
 --                             name ("Karuzo", "Zorbak - alch"): maybe,
 --                             the direction decided by rank
 -- `words` are the note's words after the keyword, without the SKIP words;
--- the name is the first of them, maybe with the next (a surname). `full`,
--- when the note has a team word, keeps it: a surname can be one ("Main:
--- Mila Orange"), so a whole name is tried on it first (Codex, #38).
---   { how = "loose", words = {}, full, team = true }: a team note that may
---                             be a whole name ("Rex Orange"); only that is
---                             tried, else it stays a team note (Codex, #38)
+-- the name is the first of them, maybe with the next (a surname).
+-- `wholeOnly`: a loose note with a new team word and none of v1.0.0's
+-- ("Orange - Tank", "Rex Orange"): a team note unless its first two words
+-- are a member's whole name, so nothing else is tried (Codex, #38).
 function Directory.LinkOf(note)
     if type(note) ~= "string" then return nil end
     local words = Directory.Words(note)
     if #words == 0 then return nil end
-    local how, from, teamNote
+    local how, from
     if note:match("^%s*[Mm][Aa][Ii][Nn]%s*:") then how, from = "main", 2
     elseif ALT_WORD[words[1]] and GLUE[words[2]] then how, from = "of", 3
-    else
-        how, from = "loose", ALT_WORD[words[1]] and 2 or 1
-        teamNote = Directory.TeamOf(note) ~= nil
-    end
-    local rest, full = {}, {}
+    elseif teamIn(words, LEGACY_WORD) or labelled(words) then return nil
+    elseif ALT_WORD[words[1]] then how, from = "loose", 2
+    else how, from = "loose", 1 end
+    local rest = {}
     for i = from, #words do
-        local w = words[i]
-        if not SKIP[w] then rest[#rest + 1] = w end
-        if not SKIP[w] or TEAM_WORD[w] then full[#full + 1] = w end
-    end
-    if teamNote then
-        if #full < 2 then return nil end            -- "Orange", "Parse Orange"
-        return { how = how, words = {}, full = full, team = true }
+        if not SKIP[words[i]] then rest[#rest + 1] = words[i] end
     end
     if how == "loose" and #rest == 0 then return nil end
-    return { how = how, words = rest, full = #full > #rest and full or nil }
+    local wholeOnly = how == "loose" and hasRenamed(words) and not hasLegacy(words)
+    return { how = how, words = rest, wholeOnly = wholeOnly or nil }
+end
+
+-- The team a note gives its character (Codex, #38). v1.0.0's reading,
+-- except for a new team word: it counts in a "Parse Orange" label, and in a
+-- note with none of v1.0.0's team words that isn't a name (`asName`: an
+-- explicit link, or a whole name found for a `wholeOnly` note).
+function Directory.NoteTeam(note, asName)
+    local words = Directory.Words(note)
+    if labelled(words) then return teamIn(words, TEAM_WORD) end
+    if asName or hasLegacy(words) then return teamIn(words, LEGACY_WORD) end
+    return teamIn(words, TEAM_WORD)
 end
 
 -- The character a link's words name, or nil and why ("missing", "ambiguous",
@@ -210,10 +245,11 @@ end
 -- the words are a whole name and nothing else.
 
 -- Step 0 alone: the first two words as a whole name. Nothing when no one
--- has that name.
+-- has that name. One word is a one-word name (its first name and surname).
 local function wholeName(words, holder, index)
-    local w1, w2 = words[1], words[2]
-    if not (w1 and w2) then return nil end
+    local w1 = words[1]
+    local w2 = words[2] or w1
+    if not w1 then return nil end
     local whole, self = {}, false
     for _, c in ipairs(index.first[w1] or {}) do
         if c.sur == w2 then
@@ -266,7 +302,7 @@ end
 local function leads(a, b)
     if (a.rankIndex or 99) ~= (b.rankIndex or 99) then return (a.rankIndex or 99) < (b.rankIndex or 99) end
     if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) > (b.level or 0) end
-    local ta, tb = Directory.TeamOf(a.note) ~= nil, Directory.TeamOf(b.note) ~= nil
+    local ta, tb = a.noteTeam ~= nil, b.noteTeam ~= nil
     if ta ~= tb then return ta end
     return a.key < b.key
 end
@@ -351,23 +387,20 @@ function Directory.Build(rows)
     end
 
     -- 1. Alt links: what each note says, then chains and pairs resolved.
-    -- `nameNote`: a team note that turned out to be a whole name ("Rex
-    -- Orange"): its character gets no team from it.
-    local mainOf, why, guess, loose, nameNote = {}, {}, {}, {}, {}
+    -- Each character's team (`noteTeam`) is settled here, once: grouping and
+    -- leads() read it (Codex, #38).
+    local mainOf, why, guess, loose = {}, {}, {}, {}
     for _, c in ipairs(chars) do
         local link = Directory.LinkOf(c.note)
+        local asName = false
         if link then
-            -- A whole name with its team word first ("Main: Mila Orange"),
-            -- then the words without the team words ("Alt de Rex Parse Vert"),
-            -- or the team word itself when it is all the name ("Alt de
-            -- Orange"). A team note tries only the whole name.
             local m, reason, exact
-            if link.full then m, reason, exact = wholeName(link.full, c, index) end
-            if link.team then
-                nameNote[c] = m ~= nil
-            elseif not (m or reason) then
-                local words = #link.words > 0 and link.words or link.full or link.words
-                m, reason, exact = matchName(words, c, index, link.how ~= "loose")
+            if link.wholeOnly then
+                m, reason = wholeName(link.words, c, index)
+                asName = m ~= nil or reason ~= nil
+            else
+                m, reason, exact = matchName(link.words, c, index, link.how ~= "loose")
+                asName = link.how ~= "loose"
             end
             if link.how ~= "loose" then
                 if m then mainOf[c], guess[c] = m, not exact else why[c] = reason end
@@ -383,6 +416,7 @@ function Directory.Build(rows)
                 end
             end
         end
+        c.noteTeam = Directory.NoteTeam(c.note, asName)
     end
     -- A loose link counts when the character's own note links nothing and
     -- every loose link agrees.
@@ -438,10 +472,10 @@ function Directory.Build(rows)
                 p.role = role
                 if role == "leader" then
                     table.insert(model.sections.direction, p)
-                    p.leads = not nameNote[c] and Directory.TeamOf(c.note) or nil
+                    p.leads = c.noteTeam
                     if p.leads then table.insert(model.teams[p.leads].leaders, p) end
                 elseif role == "raider" then
-                    p.team = not nameNote[c] and Directory.TeamOf(c.note) or nil
+                    p.team = c.noteTeam
                     table.insert(model.sections[p.team or "noteam"], p)
                     if p.team then table.insert(model.teams[p.team].raiders, p) end
                 elseif role == "friend" then

@@ -37,6 +37,25 @@ plan, which Codex reviewed to consensus (2026-12-02).
   accents are dropped (`Directory.Fold`). `Orangeade`, `Noirâtre` and `Parse Orange/Bleu` name
   none. A team's former name still names it (`Directory.OLD_TEAMS`): `vert` reads as Parse
   Orange since the rename (#37, 2026-12-02), and a choice saved for `vert` moves to `orange`.
+- **A renamed team's new word** (`orange`) was an ordinary word in v1.0.0, maybe part of a
+  member's name. The contract (Codex, #38, agreed over two plan rounds): every word but `orange`
+  reads exactly as v1.0.0 read it (`vert` meaning Parse Orange). `orange` is a team word only in
+  two places:
+  - a `Parse Orange` label: `parse` right before it, also across punctuation (`Parse—Orange`), but
+    not across a word (`Parse de Orange`);
+  - a loose note with none of v1.0.0's team words whose first two words aren't a member's whole
+    name (`Orange`, `Orange - Tank`, `Rex Orange` beside only a Rex Oak).
+
+  Everywhere else, `orange` is a name word, as in v1.0.0. That covers explicit links (`Main: Mila
+  Orange`, `Alt de Orange T`), a loose note that is a whole name (`Rex Orange heal`, which gives
+  no team), and a note with one of v1.0.0's team words (`Mila Orange Bleu` is Parse Bleu).
+  `Directory.NoteTeam` settles each character's team once (`c.noteTeam`). Grouping and the pair
+  tiebreak both read it.
+
+  Two changes from v1.0.0 are accepted: a loose Orange note links only on a whole name (`Rex
+  Orange` beside only a Rex Oak is Parse Orange), and a loose note with the label links nothing
+  (`Rex — Parse Orange`). A differential check against v1.0.0's parser found no difference on
+  60,000 random rosters whose notes lack `orange` (scratch script, not kept).
 - **Alt links** come first, read from notes as members write them (the owner, 2026-12-02: "wing
   it" until officers have tools; this replaces the plan's "never a guess"). `Directory.LinkOf`:
   - `Main: X` (a colon) and `Alt de X`, `Alt of X`, `Alt d'X`, `Reroll de X`: explicit; the
@@ -46,14 +65,9 @@ plan, which Codex reviewed to consensus (2026-12-02).
     when it names exactly one character, the higher rank being the main (a Raider's note naming
     an Initiate makes the Initiate the alt); otherwise it stays a plain note, never flagged
     (`Dorvin`, a name from another game).
-  - X is the note's first word after the keyword, without articles, link words and team words,
-    and maybe the next: in order, a whole name, the character's own included (beside a Mila
-    Saugeline, `Main: Mila Sauge` is Mila Sauge, and a self-link when she wrote it: Codex, #21),
-    tried first with the team words kept, since a surname can be one (`Main: Mila Orange` is Mila
-    Orange, while `Alt de Rex Parse Vert` is Rex; a name that is only a team word, `Alt de
-    Orange`, keeps it; a team note that is exactly a member's whole name, `Rex Orange`, is a link
-    and gives no team, while `Orange`, `Parse Orange` and `Parse Mauve - Zorbak` stay team notes:
-    Codex, #38);
+  - X is the note's first word after the keyword, without articles, link words and v1.0.0's team
+    words, and maybe the next: in order, a whole name, the character's own included (beside a Mila
+    Saugeline, `Main: Mila Sauge` is Mila Sauge, and a self-link when she wrote it: Codex, #21);
     a first name plus the start of its surname (`Lucinda S`); a whole first name or surname
     (`Karuzo`, `Ventebrune`); after an explicit
     keyword only, the start of either, 4 letters or more (`Alt de Orval`). The name must lead:

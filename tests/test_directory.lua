@@ -143,9 +143,7 @@ eq(D.LinkOf("Rex - alch").words[1], "rex", "a note that is a name: loose, the na
 eq(D.LinkOf("The Ventebrune").words[1], "ventebrune", "  an article skipped")
 eq(D.LinkOf("Parse Orange"), nil, "a team note is no link")
 eq(D.LinkOf("Parse Orange/Bleu"), nil, "  nor a note of two teams' words")
-local teamName = D.LinkOf("Parse Mauve - Zorbak")
-eq(teamName and teamName.team and #teamName.words .. ":" .. table.concat(teamName.full, " "), "0:mauve zorbak",
-   "  a team note naming someone: only a whole name to try (Codex, #38), no name lookup")
+eq(D.LinkOf("Parse Mauve - Zorbak"), nil, "  a team note naming someone stays a team note (a main's)")
 local teamMain = D.Build({ row("Zorbak Sable", 5), row("Team Main", 4, "Parse Mauve - Zorbak") })
 eq(names(teamMain.sections.mauve), "Team Main", "  and it stays a team note (a main's): no link to Zorbak")
 eq(D.LinkOf(""), nil, "nor an empty note")
@@ -266,6 +264,74 @@ eq(mainOf(raidSur, "Rex Orange"), "Raid Lead", "a raider's 'Rex Orange' note: Re
 eq(names(raidSur.sections.noteam), "Raid Lead", "  and the note puts him in no team")
 local leadSur = D.Build({ row("Rex Orange", 5), row("Lead Name", 1, "Rex Orange") })
 eq(#leadSur.teams.orange.leaders, 0, "  a leader's 'Rex Orange' note: he leads no team")
+
+-- The contract (Codex, #38, two plan rounds): every word but `orange` reads
+-- as v1.0.0 read it (`vert` now meaning Parse Orange); `orange` is a team
+-- word only in a "Parse Orange" label, or in a loose note with none of
+-- v1.0.0's team words whose first two words aren't a member's whole name.
+-- Everyone is a raider of the same level unless said.
+local function where(model, name)
+    for key, list in pairs(model.sections) do
+        for _, p in ipairs(list) do
+            if p.main.name == name then return p.unlinked and ("unlinked: " .. p.unlinked) or key end
+            for _, a in ipairs(p.alts or {}) do if a.name == name then return "alt of " .. p.main.name end end
+        end
+    end
+end
+local function case(rows, holder, expected, label)
+    eq(where(D.Build(rows), holder), expected, label)
+end
+local function ava(note) return row("Ava Ash", 4, note) end
+local function r(name, note) return row(name, 4, note) end
+-- Explicit links: v1.0.0's lookup, `orange` a name word.
+case({ r("Orange Tilleul"), ava("Alt de Orange T") }, "Ava Ash", "alt of Orange Tilleul",
+     "'Alt de Orange T': a first name and a surname's start (Codex, #38)")
+case({ r("Tilleul Sable"), ava("Alt de Orange Tilleul") }, "Ava Ash", "unlinked: missing",
+     "'Alt de Orange Tilleul' with only Tilleul Sable: missing, as in v1.0.0")
+case({ r("Rex Oak"), ava("Alt de Rex Orange") }, "Ava Ash", "alt of Rex Oak", "'Alt de Rex Orange': Rex by first name")
+case({ r("Vertigo Sable"), r("Rex Oak"), ava("Main: Parse Vert Rex") }, "Ava Ash", "alt of Rex Oak",
+     "'Main: Parse Vert Rex': `vert` skipped, as in v1.0.0, not a prefix of Vertigo")
+local guessed = D.Build({ r("Rex Oak"), ava("Main: Rex Oak Parse Vert") })
+eq(where(guessed, "Ava Ash"), "alt of Rex Oak", "'Main: Rex Oak Parse Vert': Rex Oak")
+check(not guessed.personOf[guessed.sections.noteam[1].main.guid].alts[1].linkGuess, "  a whole name: no guess")
+local labelLink = D.LinkOf("Main: Rex - Parse Orange")
+eq(table.concat(labelLink.words, " "), "rex orange", "'Main: Rex - Parse Orange': its words as v1.0.0's")
+eq(D.NoteTeam("Main: Rex - Parse Orange", true), "orange", "  and its label gives Parse Orange")
+-- Loose notes with `orange`: a whole name links, else a team note.
+case({ r("Rex Orange"), ava("Rex Orange heal") }, "Ava Ash", "alt of Rex Orange", "'Rex Orange heal': a whole name, then a word")
+case({ r("Rex Oak"), ava("Rex Orange") }, "Ava Ash", "orange", "'Rex Orange' with only Rex Oak: Parse Orange (accepted)")
+case({ r("Rex Oak"), ava("Alt Rex Orange") }, "Ava Ash", "orange", "'Alt Rex Orange' with only Rex Oak: Parse Orange too")
+case({ r("Rex Orange"), r("R\195\169x Orange"), ava("Rex Orange") }, "Ava Ash", "noteam",
+     "'Rex Orange' beside Rex and R\195\169x Orange: ambiguous, a name: no link, no team")
+case({ r("Rex Orange", "Rex Orange"), r("Rex Oak") }, "Rex Orange", "noteam", "'Rex Orange' by Rex Orange: himself, no team")
+case({ r("Orange"), ava("Orange") }, "Ava Ash", "alt of Orange", "'Orange' and a member named just Orange: a link")
+case({ r("Rex Oak"), ava("Rex Orange Bleu Noir") }, "Ava Ash", "alt of Rex Oak",
+     "two of v1.0.0's teams cancel out: v1.0.0's lookup, Rex by first name")
+-- The "Parse Orange" label: a team, never a link.
+case({ r("Orange Tank"), ava("Parse Orange - Tank") }, "Ava Ash", "orange", "'Parse Orange - Tank' beside Orange Tank: the team")
+case({ r("Orange Tank"), ava("Parse\226\128\148Orange - Tank") }, "Ava Ash", "orange", "  'Parse\226\128\148Orange': the label too")
+case({ r("Orange Tank"), ava("Orange - Tank") }, "Ava Ash", "alt of Orange Tank", "'Orange - Tank' beside Orange Tank: a link")
+case({ r("Orange Tank"), ava("Orange Tank - Parse") }, "Ava Ash", "alt of Orange Tank", "  'Orange Tank - Parse': no label")
+case({ r("Orange Tank"), ava("Parse de Orange Tank") }, "Ava Ash", "alt of Orange Tank", "  'Parse de Orange Tank': no label")
+case({ r("Rex Oak"), ava("Orange - Tank") }, "Ava Ash", "orange", "'Orange - Tank' without Orange Tank: the team")
+case({ r("Rex Oak"), ava("Rex \226\128\148 Parse Orange") }, "Ava Ash", "orange", "'Rex \226\128\148 Parse Orange': the label (accepted)")
+case({ r("Rex Oak"), ava("Parse Orange/Bleu") }, "Ava Ash", "noteam", "'Parse Orange/Bleu': two teams, no link")
+-- v1.0.0's teams decide where they are.
+case({ r("Mila Sauge"), ava("Mila Orange Bleu") }, "Ava Ash", "bleu", "'Mila Orange Bleu': Parse Bleu, as in v1.0.0")
+case({ r("Rex Oak"), ava("Orange/Bleu Rex") }, "Ava Ash", "bleu", "'Orange/Bleu Rex': Parse Bleu, no link")
+eq(D.TeamOf("Orange/Bleu Rex"), nil, "  where TeamOf alone sees two teams")
+case({ ava("Vert/Orange") }, "Ava Ash", "orange", "'Vert/Orange': one team")
+-- Cycles break on the settled team, in either order.
+for _, order in ipairs({ { 1, 2 }, { 2, 1 } }) do
+    local rows = { r("Zane Oak", "Main: Rex Orange"), r("Rex Orange", "Main: Zane Oak") }
+    case({ rows[order[1]], rows[order[2]] }, "Zane Oak", "alt of Rex Orange",
+         "an explicit 'Main: Rex Orange' gives no team: Rex leads, by name (order " .. order[1] .. ")")
+end
+local bleuCycle = D.Build({ r("Zane Oak", "Main: Rex Orange - Parse Bleu"), r("Rex Orange", "Main: Zane Oak") })
+eq(where(bleuCycle, "Rex Orange"), "alt of Zane Oak", "  with 'Parse Bleu' too: Zane has a team and leads")
+eq(where(bleuCycle, "Zane Oak"), "bleu", "  in Parse Bleu")
+case({ r("Zane Oak", "Rex Orange"), r("Rex Orange", "Zane Oak") }, "Zane Oak", "alt of Rex Orange",
+     "bare notes naming each other: Rex leads, by name (Codex, #38)")
 eq(mainOf(shortSur, "Team Tank"), "a main", "  'Orange - Tank' doesn't link to Rex Orange")
 
 --------------------------------------------------------------------------------
