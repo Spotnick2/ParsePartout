@@ -129,6 +129,15 @@ plan, which Codex reviewed to consensus (2026-12-02).
   `Directory.Build` puts crafting first and gathering (Herbalism, Mining, Skinning) second, then
   by name, so each column mostly reads one way. Two cells at the end of the grid: icons only,
   and their names too from `Annuaire.PROF_WIDE` (760, the maximized window).
+  **In combat in an instance the club is secret** (Bugsy on 71139, #46): `GetClubMembers`
+  returns a secret table, which keeps its type, so a `type()` check lets it through and `ipairs`
+  throws. `API.ClubProfessions` tests `API.IsSecret` on the list and each member's info and
+  returns nil (unreadable now, not "no club"); `Roster.ReadClient` then keeps the last read's
+  professions, forgotten on a guild change. Nothing else would read them again (a roster request
+  may fire no event; with GuildSpy loaded, no poll), so after such a read the end of combat
+  (`PLAYER_REGEN_ENABLED`) or any restriction going `Inactive` (`ADDON_RESTRICTION_STATE_CHANGED`;
+  which type hides the club isn't measured) queues one read (Codex, #47). The right-click menu's club data
+  (`clubMemberData`) is nil there too: the chat name's menu opens instead.
 - **Open sections** are saved as the player leaves them, open or closed
   (`ParsePartoutDB.annuaire.expanded`), and win over the first-open default: only the player's own
   team open (their main's when they play an alt, a leader's team note too). Persons opened are
@@ -261,6 +270,9 @@ version), then `/console scriptErrors 1` and `/reload`, which loads the new text
 - [ ] Versions (dev build): the target from the Guild Information text, "Vérifier", the countdown,
   the end; the own version listed.
 - [ ] In combat: the panel opens and scrolls; no error.
+- [ ] A dungeon fight longer than a minute (the level poll reads the roster), the directory open
+  or not (#46): nothing from ParsePartout in Bugsy after the `/reload`; the profession icons stay
+  through the fight; a right-click in combat opens the chat name's menu.
 - [ ] `/pp langue en` / `fr`: every open text follows.
 - [ ] On a character outside Parse Partout (another guild or none): no tab, and `/pp` prints
   "L'annuaire est réservé aux membres de la guilde Parse Partout." instead of opening.

@@ -172,17 +172,22 @@ end
 
 -- The guild club's member with this GUID, as Blizzard's roster builds its
 -- right-click menu's data (Blizzard_Communities/CommunitiesMemberList.lua:
--- 723-756): nil when the club or the member can't be read.
+-- 723-756): nil when the club or the member can't be read, a secret among
+-- them too (in combat in an instance, #46).
 local function clubMemberData(guid, owner)
     local club = rawget(_G, "C_Club")
     if type(club) ~= "table" or not club.GetGuildClubId then return nil end
     local clubId = club.GetGuildClubId()
-    if clubId == nil or API.IsSecret(clubId) then return nil end
+    if API.IsSecret(clubId) or clubId == nil then return nil end
     local info = club.GetClubInfo(clubId)
-    if type(info) ~= "table" then return nil end
-    for _, memberId in ipairs(club.GetClubMembers(clubId) or {}) do
+    if API.IsSecret(info) or type(info) ~= "table" then return nil end
+    local ids = club.GetClubMembers(clubId)
+    if API.IsSecret(ids) or type(ids) ~= "table" then return nil end
+    for _, memberId in ipairs(ids) do
         local m = club.GetMemberInfo(clubId, memberId)
-        if type(m) == "table" and not API.IsSecret(m.guid) and m.guid == guid and type(m.name) == "string" then
+        if API.IsSecret(m) then return nil end
+        if type(m) == "table" and not API.IsSecret(m.guid) and m.guid == guid
+            and not API.IsSecret(m.name) and type(m.name) == "string" then
             local enum = rawget(_G, "Enum")
             local presence = enum and enum.ClubMemberPresence
             return {
@@ -190,7 +195,7 @@ local function clubMemberData(guid, owner)
                 clubPrivileges = club.GetClubPrivileges(clubId),
                 clubAssignableRoles = club.GetAssignableRoles(clubId, memberId),
                 isSelf = m.isSelf, guid = m.guid,
-                isMobile = presence ~= nil and m.presence == presence.OnlineMobile,
+                isMobile = presence ~= nil and not API.IsSecret(m.presence) and m.presence == presence.OnlineMobile,
                 isGuildMember = true, ownerFrame = owner,
             }
         end
@@ -204,6 +209,9 @@ end
 -- every member, offline ones too, its docs/FOREVER-PROBE.md 9 and 13-17).
 -- The names are the client's own (its language). No skill: C_Club says 1 for
 -- everyone, and the server has nothing better. {} when the club can't be read.
+-- nil while its data is secret: in combat in an instance, the member list is
+-- a secret table (Bugsy, 71139, #46), a secret keeping its type. The caller
+-- keeps what it had. A secret profession only drops that profession.
 function API.ClubProfessions()
     local out = {}
     local club = rawget(_G, "C_Club")
@@ -211,11 +219,15 @@ function API.ClubProfessions()
     local ok, clubId = pcall(club.GetGuildClubId)
     if not ok or API.IsSecret(clubId) or clubId == nil then return out end
     local okIds, ids = pcall(club.GetClubMembers, clubId)
+    if okIds and API.IsSecret(ids) then return nil end
     if not okIds or type(ids) ~= "table" then return out end
     for _, memberId in ipairs(ids) do
         local okInfo, m = pcall(club.GetMemberInfo, clubId, memberId)
-        local guid = okInfo and type(m) == "table" and m.guid
-        if guid and not API.IsSecret(guid) and type(guid) == "string" then
+        if okInfo and API.IsSecret(m) then return nil end
+        local guid   -- never truth-tested before IsSecret: a secret throws on a test
+        if okInfo and type(m) == "table" then guid = m.guid end
+        if API.IsSecret(guid) then return nil end
+        if type(guid) == "string" then
             local list, seen = {}, {}
             for slot = 1, 2 do
                 local id, name = m["profession" .. slot .. "ID"], m["profession" .. slot .. "Name"]

@@ -23,6 +23,8 @@ local rows, byKey, byGuid = {}, {}, {}
 local why = "notread"     -- why the newest read isn't complete, nil when it is
 local complete            -- { rows, at, model }: the last complete read of this guild
 local lastRequest, pending
+local profs               -- the last professions read, kept while the club is secret (#46)
+local profsDeferred       -- the newest read found the club secret: read again once it lifts
 local listeners = {}
 
 -- fn(what): "guild" (the guild changed: drop everything about the old one),
@@ -76,7 +78,11 @@ function Roster.ReadClient()
         end
     end
     if reason and offlineHidden() then reason = "offline" end
-    local profs = API.ClubProfessions()
+    -- Unreadable in combat in an instance (#46): the last read's professions,
+    -- so the icons don't vanish for the fight, and a read again once it lifts.
+    local read = API.ClubProfessions()
+    profsDeferred = read == nil
+    profs = read or profs or {}
     for _, r in ipairs(out) do r.profs = profs[r.guid] end
     return out, reason
 end
@@ -93,6 +99,7 @@ function Roster.Update()
     local g = API.GuildKey()
     if g ~= guild then
         guild, complete, lastRequest = g, nil, nil   -- a new guild's roster isn't held back by the gap
+        profs = nil                                   -- nor its professions the old guild's
         notify("guild")
         if Roster.Home() then Roster.Request() end
     end
@@ -178,18 +185,34 @@ function Roster.IsLeader(row)
     return row ~= nil and PP.Directory.RoleOf(row.rank, row.rankIndex) == "leader"
 end
 
+-- After a read that found the guild club secret (#46): the end of combat or
+-- any addon restriction lifting reads again. Nothing else would: a roster
+-- request may fire no event, and with GuildSpy loaded there is no poll
+-- (Levels.lua). Which restriction hides the club isn't measured, so any
+-- type's Inactive counts; a read still secret keeps waiting for the next.
+local function liftsSecret(event, kind, state)
+    if not profsDeferred then return false end
+    if event == "PLAYER_REGEN_ENABLED" then return true end
+    local S = rawget(_G, "Enum") and Enum.AddOnRestrictionState
+    return not API.IsSecret(state) and S ~= nil and state == S.Inactive
+end
+
 local frame = CreateFrame("Frame")
-frame:SetScript("OnEvent", function(_, event)
+frame:SetScript("OnEvent", function(_, event, a1, a2)
     if event == "PLAYER_LOGIN" then
         Roster.Update()        -- asks for a fresh roster once the guild is known to be ours
+    elseif event == "PLAYER_REGEN_ENABLED" or event == "ADDON_RESTRICTION_STATE_CHANGED" then
+        if liftsSecret(event, a1, a2) then Roster.Changed() end
     else
         Roster.Changed()
     end
 end)
-API.RegisterEvents(frame, { "PLAYER_LOGIN", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "GUILD_RANKS_UPDATE" })
+API.RegisterEvents(frame, { "PLAYER_LOGIN", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "GUILD_RANKS_UPDATE",
+                            "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" })
 
 Roster._test = {
     reset = function()
         guild, rows, byKey, byGuid, why, complete, lastRequest, pending = nil, {}, {}, {}, "notread", nil, nil, nil
+        profs, profsDeferred = nil, nil
     end,
 }
