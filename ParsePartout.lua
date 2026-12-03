@@ -11,10 +11,12 @@ local say = API.Print
 -- Account-wide (ParsePartoutDB): settings, the same on every character.
 local DEFAULTS = {
     language = "auto",   -- "auto" (the client's: frFR -> French, else English), "fr" or "en"
+    commLanguage = "fr", -- the guild's communications (What's new): "fr" or "en", whatever the addon's
     capChat = true,      -- a guildmate reaching the level cap: the chat line (Levels.lua)
     capSound = true,     -- ...and the fanfare, its own setting
     showMains = true,    -- the Annuaire groups alts under their main ("Afficher les mains")
     openOnDirectory = false,  -- the guild window opens on the Annuaire, its tab second (GuildTab.lua)
+    whatsNew = true,     -- the What's new window after an update (WhatsNew.lua)
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -29,6 +31,7 @@ local function ensureDefaults()
         if db[k] == v then db[k] = nil end
     end
     if db.language ~= nil and not PP.Locale.IsValid(db.language) then db.language = nil end
+    if db.commLanguage ~= nil and not PP.Locale.IsCommValid(db.commLanguage) then db.commLanguage = nil end
     -- LibDBIcon's own table (Minimap.lua): the button's place and `hide`. Made
     -- once and never replaced, as LibDBIcon keeps a reference to it.
     if type(rawget(db, "minimap")) ~= "table" then rawset(db, "minimap", {}) end
@@ -51,6 +54,16 @@ function Settings.SetLanguage(choice)
     return true
 end
 
+-- The communications' language (Locale.Communications): false for anything
+-- but "fr" or "en", the setting left as it was.
+function Settings.SetCommLanguage(choice)
+    if not PP.Locale.IsCommValid(choice) then return false end
+    if choice == DEFAULTS.commLanguage then PP.db.commLanguage = nil else PP.db.commLanguage = choice end
+    PP.WhatsNew.Refresh()
+    PP.Options.Refresh()
+    return true
+end
+
 -- "Afficher les mains": the Annuaire's checkbox and the options page's.
 function Settings.SetShowMains(on)
     on = on == true
@@ -65,6 +78,16 @@ function Settings.SetOpenOnDirectory(on)
     on = on == true
     if on == DEFAULTS.openOnDirectory then PP.db.openOnDirectory = nil else PP.db.openOnDirectory = on end
     PP.GuildTab.Place()
+    PP.Options.Refresh()
+end
+
+-- "Afficher les nouveautés après une mise à jour", and the window's own "Ne
+-- plus afficher" the other way round. Turned off, the notes waiting are taken
+-- as seen (WhatsNew.lua).
+function Settings.SetWhatsNew(on)
+    on = on == true
+    if on == DEFAULTS.whatsNew then PP.db.whatsNew = nil else PP.db.whatsNew = on end
+    PP.WhatsNew.SettingChanged()
     PP.Options.Refresh()
 end
 
@@ -145,6 +168,7 @@ local function helpLines()
         L("HELP_OPTIONS"),
         L("HELP_FAILURES"),
         L("HELP_VERSION"),
+        L("HELP_WHATSNEW"),
     }
 end
 PP.HelpLines = helpLines
@@ -156,6 +180,7 @@ local COMMANDS = {
     options = "options",
     erreurs = "failures", failures = "failures",
     version = "version",
+    nouveautes = "whatsnew", ["nouveautés"] = "whatsnew", whatsnew = "whatsnew",
 }
 
 local function slash(msg)
@@ -172,6 +197,8 @@ local function slash(msg)
         failures()
     elseif cmd == "version" then
         say(L("VERSION_LINE", PP.VersionText(), API.ClientBuild()))
+    elseif cmd == "whatsnew" then
+        PP.WhatsNew.Open()
     else
         for _, line in ipairs(helpLines()) do say(line) end
     end
@@ -187,15 +214,25 @@ local function start(key, fn)
     if not ok then API.Fail(key, err) end
 end
 
+-- Whether this account ran Parse Partout before: its saved table existed
+-- before ensureDefaults makes one (every version made it). The What's new
+-- window tells a fresh install from an update by it.
+local hadDB
+local function loadDB()
+    hadDB = type(ParsePartoutDB) == "table"
+    PP.db = ensureDefaults()
+end
+
 local boot = CreateFrame("Frame")
 boot:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
-        if arg1 == ADDON then PP.db = ensureDefaults() end
+        if arg1 == ADDON then loadDB() end
     elseif event == "PLAYER_LOGIN" then
         -- SavedVariables are read here at the latest (porting guide: not at file scope).
-        if not PP.db then PP.db = ensureDefaults() end
+        if not PP.db then loadDB() end
         start("options", PP.Options.Register)
         start("minimap", PP.MinimapButton.Register)
+        start("whatsnew", function() PP.WhatsNew.Start(hadDB) end)
     end
 end)
 API.RegisterEvents(boot, { "ADDON_LOADED", "PLAYER_LOGIN" })

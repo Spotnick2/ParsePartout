@@ -45,8 +45,14 @@ class and zone names) stays as the client gives it.
   missing in English falls back to the French text, then to the key.
 - The language is `ParsePartoutDB.language`: `auto` (the default: a `frFR` client gets French,
   every other locale English), `fr` or `en`. There is **no `frCA` client locale** (Blizzard's
-  UI source lists none); players in Québec run `frFR`. The French is ours to write, so it can be
-  the guild's own French.
+  UI source lists none); players in Québec run `frFR`. The French is ours to write, so it is the
+  guild's own: **Canadian (Québec) French wherever it differs from France's, international French
+  otherwise** (the owner, 2026-12-03). The client's own text (class, zone, rank names) stays as
+  the client gives it.
+- **The guild's communications have their own language** (the owner, 2026-12-03, #45):
+  `ParsePartoutDB.commLanguage`, `fr` (the default) or `en`, whatever the addon's language.
+  `PP.LComm(key, ...)` reads it, as `PP.L` reads the addon's. Today that is the What's new window
+  (its notes and its whole frame); a new communication to the guild uses `PP.LComm` too.
 - Every slash command has a French and an English name (`aide`/`help`, `langue`/`language`,
   `erreurs`/`failures`), whatever the language. Help lines name the French one in French.
 - Windows and the options page re-read their texts on every show and on a language change
@@ -61,7 +67,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
 `Versions.lua` → `Roster.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
-`GuildTab.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
+`Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures), `Fail(key, err)` (the
@@ -105,6 +111,14 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Window.lua`**: the standalone window (`ParsePartoutWindow`), a native `PortraitFrameTemplate`
   (a plain fallback when the template is missing), movable, its place saved, closed by Esc
   (`UISpecialFrames`). It hosts the Annuaire's panel; the guild tab borrows the same panel.
+- **`WhatsNew.lua`** (#45): the Nouveautés / What's new window, once after an update (never a
+  fresh install, a downgrade or `dev`), in the communications' language (`PP.LComm`), at a quiet moment: 5 s after the last loading screen, out
+  of combat, in Parse Partout. `ParsePartoutDB.notesSeen` is the newest version whose notes the
+  account has had, written only when the window opens; the setting `whatsNew` (its "Ne plus
+  afficher"). Its notes are **`Releases.lua`**, generated from `CHANGELOG.md` by
+  `Tools\releases.lua`: **run `lua Tools\releases.lua` after every changelog edit**
+  (`test_whatsnew` fails while they disagree). AtlasLoot Continued's changelog window (GPL v2:
+  its behaviour only, never its code) was the model for the delay and the length.
 - **`Options.lua`**: the Esc > Options > AddOns page, built with the porting guide's recipe.
   Choices are radio groups (`radios`), not dropdowns.
 - **`Minimap.lua`** (#22): the minimap button and the addon compartment's entry, GuildSpy's
@@ -232,7 +246,9 @@ build (`Kit.checkMethods`); `test_locale.lua` checks both languages have every k
   owner, 2026-12-02, #35): no Wago project, so the TOC has no `X-Wago-ID` and the workflow no
   `wago` job (the template's, left out).
 - `CHANGELOG.md`: one `## vX.Y.Z` section per release, French then English. The next release's
-  section is written as work lands.
+  section is written as work lands. It is also the What's new window's text, so write it for
+  players, and regenerate `Releases.lua` after each edit (`lua Tools\releases.lua`), the release
+  prep's version change included.
 
 ## Conventions
 

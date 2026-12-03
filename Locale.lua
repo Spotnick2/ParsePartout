@@ -25,11 +25,22 @@ local STRINGS = {
         OPTIONS_CAP_SOUND = "Jouer un son quand un membre atteint le niveau %d",
         OPTIONS_CAP_HINT = "Avec GuildSpy chargé, c'est lui qui l'annonce, avec son propre son.",
         OPTIONS_LANGUAGE = "Langue",
+        OPTIONS_COMM_LANGUAGE = "Langue des communications",
+        OPTIONS_COMM_LANGUAGE_HINT = "Les nouveautés, quelle que soit la langue de l'addon.",
         OPTIONS_HINT = "Tapez /pp aide pour toutes les commandes.",
         OPTIONS_ANNUAIRE = "Annuaire",
         OPTIONS_MAINS_HINT = "Les alts sous leur main, qui s'affiche en ligne quand il joue un alt. Décoché : une ligne par personnage.",
         OPTIONS_OPEN_DIRECTORY = "Ouvrir la fenêtre de guilde sur l'annuaire",
         OPTIONS_OPEN_DIRECTORY_HINT = "Sinon, elle s'ouvre sur la vue du jeu. L'onglet de l'annuaire reste juste sous celui de la discussion.",
+        OPTIONS_WHATSNEW = "Afficher les nouveautés après une mise à jour",
+        OPTIONS_WHATSNEW_HINT = "Une fois, à la première connexion avec la nouvelle version, hors combat.",
+        OPTIONS_WHATSNEW_OPEN = "Nouveautés",
+        WHATSNEW_TITLE = "Nouveautés",
+        WHATSNEW_INTRO = "Ce qui change dans Parse Partout.",
+        WHATSNEW_VERSION = "Version %s",
+        WHATSNEW_DONT_SHOW = "Ne plus afficher",
+        WHATSNEW_CLOSE = "Fermer",
+        WHATSNEW_NONE = "Aucune note de version pour cette version.",
         LANGUAGE_auto = "Celle du jeu",
         LANGUAGE_fr = "Français",
         LANGUAGE_en = "English",
@@ -38,6 +49,7 @@ local STRINGS = {
         HELP_OPTIONS = "/pp options - ouvrir la page d'options",
         HELP_FAILURES = "/pp erreurs - ce qui n'a pas pu se construire ou s'enregistrer",
         HELP_VERSION = "/pp version - la version de l'addon et celle du jeu",
+        HELP_WHATSNEW = "/pp nouveautes - les nouveautés des dernières versions",
         LANGUAGE_SET = "langue : %s",
         LANGUAGE_USAGE = "/pp langue auto/fr/en",
 
@@ -154,11 +166,22 @@ local STRINGS = {
         OPTIONS_CAP_SOUND = "Play a sound when a guildmate reaches level %d",
         OPTIONS_CAP_HINT = "With GuildSpy loaded, GuildSpy announces it instead, with its own sound.",
         OPTIONS_LANGUAGE = "Language",
+        OPTIONS_COMM_LANGUAGE = "Communications language",
+        OPTIONS_COMM_LANGUAGE_HINT = "What's new, whatever the addon's language.",
         OPTIONS_HINT = "Type /pp help for every command.",
         OPTIONS_ANNUAIRE = "Directory",
         OPTIONS_MAINS_HINT = "Alts under their main, who shows online while playing an alt. Unticked: one row per character.",
         OPTIONS_OPEN_DIRECTORY = "Open the guild window on the directory",
         OPTIONS_OPEN_DIRECTORY_HINT = "Otherwise it opens on the game's view. The directory's tab stays right under the Chat tab.",
+        OPTIONS_WHATSNEW = "Show what's new after an update",
+        OPTIONS_WHATSNEW_HINT = "Once, at the first login with the new version, out of combat.",
+        OPTIONS_WHATSNEW_OPEN = "What's new",
+        WHATSNEW_TITLE = "What's new",
+        WHATSNEW_INTRO = "What changes in Parse Partout.",
+        WHATSNEW_VERSION = "Version %s",
+        WHATSNEW_DONT_SHOW = "Don't show this again",
+        WHATSNEW_CLOSE = "Close",
+        WHATSNEW_NONE = "No release notes for this version.",
         LANGUAGE_auto = "The game's",
         LANGUAGE_fr = "Français",
         LANGUAGE_en = "English",
@@ -167,6 +190,7 @@ local STRINGS = {
         HELP_OPTIONS = "/pp options - open the options page",
         HELP_FAILURES = "/pp failures - what failed to build or register",
         HELP_VERSION = "/pp version - the addon's version and the game's build",
+        HELP_WHATSNEW = "/pp whatsnew - what's new in the latest releases",
         LANGUAGE_SET = "language: %s",
         LANGUAGE_USAGE = "/pp language auto/fr/en",
 
@@ -297,8 +321,22 @@ function Locale.Current()
     return clientLanguage()
 end
 
-function PP.L(key, ...)
-    local text = STRINGS[Locale.Current()][key] or STRINGS.fr[key] or key
-    if select("#", ...) > 0 then return text:format(...) end
-    return text
+local function text(lang, key, ...)
+    local s = STRINGS[lang][key] or STRINGS.fr[key] or key
+    if select("#", ...) > 0 then return s:format(...) end
+    return s
 end
+
+function PP.L(key, ...) return text(Locale.Current(), key, ...) end
+
+-- The guild's communications (the What's new window) have their own
+-- language, French unless the player chose English, whatever the addon's
+-- (ParsePartoutDB.commLanguage; the owner, 2026-12-03). PP.LComm reads them.
+Locale.COMM_LANGUAGES = { "fr", "en" }
+function Locale.IsCommValid(choice) return choice == "fr" or choice == "en" end
+function Locale.Communications()
+    local choice = PP.db and PP.db.commLanguage
+    if Locale.IsCommValid(choice) then return choice end
+    return "fr"
+end
+function PP.LComm(key, ...) return text(Locale.Communications(), key, ...) end
