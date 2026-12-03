@@ -3,7 +3,7 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## v1.0.2
+## v1.1.0
 
 - **Trier l'annuaire** : un clic sur l'en-tête **Niv.**, **Personnage**, **Rang · Équipe** ou
   **Zone** trie chaque section par cette colonne (le niveau et le rang du plus haut au plus bas,

@@ -45,9 +45,11 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.0.1
+## New in 1.1.0
 
-Parse Vert is now **Parse Orange**, in orange. Notes that still say Parse Vert keep counting for it.
+**Sort the directory by level**, or by name, rank or zone: click a column header, and click it
+again to reverse the order. Alts stay under their main, and your choice is kept. Also fixed: an
+error in combat in a dungeon.
 
 ## Get started
 
@@ -106,10 +108,11 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.0.1
+## Nouveau dans la 1.1.0
 
-Parse Vert devient **Parse Orange**, en orange. Les notes qui disent encore Parse Vert comptent
-toujours pour elle.
+**Triez l'annuaire par niveau**, ou par nom, rang ou zone : cliquez sur un en-tête de colonne, et
+cliquez encore pour inverser l'ordre. Les alts restent sous leur main, et votre choix est gardé.
+Corrigé aussi : une erreur en combat dans un donjon.
 
 ## Pour commencer
 

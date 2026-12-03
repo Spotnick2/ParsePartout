@@ -10,7 +10,8 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.0.1** (2026-12-02; #37 renamed Parse Vert to Parse Orange). v1.0.0 (#35), the first
+**Status: v1.1.0** (2026-12-03: the Annuaire's column sort, #43; no error when the guild club is
+secret in combat, #46). v1.0.1 (2026-12-02; #37 renamed Parse Vert to Parse Orange). v1.0.0 (#35), the first
 release: the **Annuaire** (#18), the guild directory (teams, alts, an officer version check), in
 Blizzard's guild window and in our own (`/pp`); the level-60 announcement (#19); mains from the
 guild's account count (#27).

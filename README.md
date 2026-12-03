@@ -44,6 +44,13 @@ fenêtre est agrandie). La classe se lit à l'icône et à la couleur du nom. Au
 décrit son personnage : sa classe, le main d'un alt, ses alts, ses métiers, sa note. Les noms de
 zones, de rangs et de métiers restent ceux du jeu, dans sa langue.
 
+**Trier.** Cliquez sur l'en-tête **Niv.**, **Personnage**, **Rang · Équipe** ou **Zone** pour
+trier chaque section par cette colonne : le niveau et le rang du plus haut au plus bas, le nom et
+la zone de A à Z. Un second clic inverse l'ordre ; une flèche le montre. Un joueur se classe par
+son main (par sa zone, l'alt qu'il joue en ce moment), et ses alts restent dessous, triés eux
+aussi. La Direction reste dans l'ordre des rangs. Par défaut, la liste est par nom ; votre choix
+est gardé d'une session à l'autre.
+
 **Les mains et leurs alts.** Avec **Afficher les mains** (coché par défaut), chaque joueur montre
 son main. L'alt qu'il joue en ce moment est juste dessous, avec sa zone, et la flèche déplie les
 autres. Le main s'affiche alors en ligne, et son clic droit vise cet alt. Décoché, chaque
@@ -165,7 +172,8 @@ autre client en anglais.
   laissera la direction diffuser les équipes et les alts par l'addon.
 - **Les liens devinés se trompent parfois.** L'infobulle les signale ; `Main: Prénom Nom` dans la
   note de l'alt règle la question.
-- **Les métiers, sans leur niveau** : le jeu ne le donne pas.
+- **Les métiers, sans leur niveau** : le jeu ne le donne pas. En combat dans une instance, le jeu
+  les cache : l'annuaire garde ceux de la dernière lecture et les relit à la fin du combat.
 - **Les mains après une arrivée ou un départ.** Jusqu'à la réponse suivante du serveur, le bas de
   la liste ne montre que les alts reliés. Un `/guildinfo` tapé à la main s'affiche toujours.
 - **« Sans réponse » ne veut pas dire « sans l'addon ».** L'annuaire ne dit jamais qu'un joueur
@@ -230,6 +238,12 @@ between sessions.
 maximized). The class shows by its icon and the name's colour. Hovering a row describes its
 character: its class, an alt's main, its alts, its professions, its note. Zone, rank and
 profession names stay the game's, in its language.
+
+**Sorting.** Click the **Lvl**, **Character**, **Rank · Team** or **Zone** header to sort each
+section by that column: level and rank highest first, name and zone A to Z. A second click
+reverses the order; an arrow shows it. A player sorts by their main (for the zone, by the alt they
+play now), and their alts stay under them, sorted too. Leadership stays in rank order. By default
+the list is by name; your choice is kept from one session to the next.
 
 **Mains and their alts.** With **Show mains** (ticked by default), each player shows their main.
 The alt they play right now sits just under it, with its zone, and the arrow unfolds the others.
@@ -345,7 +359,9 @@ follows the game: a French client shows French, any other client English.
   the leadership share teams and alts through the addon.
 - **Guessed links can be wrong.** The tooltip flags them; `Main: First Surname` in the alt's note
   settles it.
-- **Professions, without their skill level**: the game doesn't give it.
+- **Professions, without their skill level**: the game doesn't give it. In combat in an
+  instance the game hides them: the directory keeps the last ones it read and reads them again
+  when the fight ends.
 - **Mains after someone joins or leaves.** Until the server's next answer, the bottom line shows
   only the linked alts. A `/guildinfo` you type yourself always shows.
 - **"No answer" doesn't mean "no addon".** The directory never says a player lacks the addon:
