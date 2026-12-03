@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: PartoutProbe
-## Notes: Throwaway probe for Parse Partout: guild invites, whispers from clicks, addon messages, guild strings, notes. A ForeverProbe module: /fp partout
+## Notes: Throwaway probe for Parse Partout: guild invites, whispers from clicks, addon messages, guild strings, notes, the group board's finder tab. A ForeverProbe module: /fp partout
 ## Author: Spotnick
 ## Version: dev
 ## Dependencies: ForeverProbe
@@ -8,3 +8,4 @@
 ## SavedVariables: PartoutProbeDB
 
 PartoutProbe.lua
+Groupes.lua

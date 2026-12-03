@@ -18,6 +18,7 @@
 --            by an addon WHISPER to the sender string the GUILD message
 --            carried, and whether a member can rewrite their own public note.
 --            The other client answers by itself: it only needs the probe.
+-- Groupes.lua adds the group board's (#6): finder, onglet, groupes, instance.
 --
 -- Rules (ForeverProbe's guide): lines go to /fp and PartoutProbeDB.log, never
 -- to chat; the only chat lines are deliberate stimuli (the link to click).
@@ -359,7 +360,7 @@ end
 
 -- Our own messages on the test prefix, logged as text; anything else by shape.
 -- AN carries a GUID: logged by its shape. AM, only when it carries a shape.
-local OURS = { "^PING %d+$", "^PONG %d+$", "^AQ %d+$", "^AR %d+$" }
+local OURS = { "^PING %d+$", "^PONG %d+$", "^AQ %d+$", "^AR %d+$", "^AD %d+$" }
 local function addonText(text)
     for _, p in ipairs(OURS) do if text:match(p) then return show(text) end end
     local m, rest = text:match("^AM (%d+) (.+)$")
@@ -983,6 +984,12 @@ Probe:Steps("annuaire", {
     { text = "Waiting for client B's whisper.", wait = annRoute, timeout = 15 },
     { text = "Type /reload on BOTH clients to save the results.", reload = true },
 })
+
+-- What Groupes.lua (the group board's procedures, #6) shares with this file:
+-- the helpers, the test prefix and the pings' state (its peer is a pong's sender).
+NS.lib = { get = get, secret = secret, plainString = plainString, stimulus = stimulus, nameShape = nameShape,
+    playerName = playerName, rosterRow = rosterRow, sendAddon = sendAddon, ping = ping, state = state,
+    PREFIX = PREFIX }
 
 NS._test = { Probe = Probe, state = state, toPattern = toPattern, whichGlobal = whichGlobal, whichAny = whichAny,
     PREFIX = PREFIX, invite = invite, whisper = whisper, readNotes = readNotes, writeNote = writeNote,

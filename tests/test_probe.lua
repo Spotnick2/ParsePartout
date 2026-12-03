@@ -323,9 +323,110 @@ check(P.annOwnNote():find("own public note the marker, CanEditPublicNote false, 
 WoW.guild.members[1].note = nil
 C_GuildInfo.GuildControlGetRankFlags = realFlags
 
+-- The group board's procedures (#6), in Groupes.lua: the same module, its own file.
+local Gp = P.groupes
+check(Gp ~= nil, "Groupes.lua loads with the probe (its TOC line)")
+
+-- The thumbnails' table: the client tables' dungeon and raid activities.
+eq(#Gp.ART, 56, "56 dungeon and raid activities")
+eq(#Gp.ACTIVITY_IDS, 114, "114 activity ids, the client table's")
+local idCount, dup = {}, false
+for _, id in ipairs(Gp.ACTIVITY_IDS) do
+    if idCount[id] then dup = true end
+    idCount[id] = true
+end
+check(not dup, "  none twice")
+local withArt, known = 0, true
+for _, e in ipairs(Gp.ART) do
+    if e[3] then withArt = withArt + 1 end
+    if not idCount[e[1]] or (e[2] ~= 2 and e[2] ~= 114) then known = false end
+end
+eq(withArt, 47, "47 of them with a loading screen")
+check(known, "  each one an activity of the table, a dungeon or a raid")
+eq(Gp.artPages(), 5, "the thumbnails: 5 pages of 12")
+eq(#Gp.artEntries(1), 12, "  12 on the first")
+eq(#Gp.artEntries(5), 8, "  8 on the last")
+eq(Gp.artEntries(2)[1][1], Gp.ART[13][1], "  the second starts at the 13th")
+check(math.abs(Gp.scaleFor(0.64, 0.8) - 0.8) < 1e-9, "the frame scale for an effective 0.64 under a UI of 0.8")
+
+-- The band at HIGH strata, shaped around the eye.
+local pieces = Gp.bandPiecesFor(458, nil)
+eq(#pieces, 2, "the band: two pieces around the eye (the XML's reading)")
+eq(pieces[1].x1, 58, "  one right of the eye")
+eq(pieces[2].x2, 58, "  one in the strip below it, to the same edge")
+eq(pieces[2].y1, -55, "  from just under the eye")
+eq(#Gp.bandPiecesFor(458, { x1 = 0, y1 = 0, x2 = 60, y2 = -90 }), 1, "an eye reaching below the band: one piece")
+eq(Gp.bandPiecesFor(458, { x1 = 0, y1 = 0, x2 = 61.2, y2 = -50.5 })[1].x1, 63, "a measured eye moves the band's edge")
+
+-- The finder now: no finder in the stub client, said so.
+newLog()
+SlashCmdList.FOREVERPROBE("partout finder")
+log = newLog()
+check(log:find("LFGParentFrame absent; at load: not seen", 1, true), "finder: says there's no finder, and how it was found at load")
+check(not Gp.openFinder("test"), "opening needs a finder")
+WoW.clickLink("addon:partoutprobe:whisper")
+eq(Gp.G.links, 0, "the whisper link isn't ours")
+WoW.clickLink("addon:partoutprobe:groupes")
+eq(Gp.G.links, 1, "  the [Voir] link's click is")
+check(Gp.G.openN == 0, "  and opens nothing without a finder")
+
+-- The activities, with a stub finder API: names saved under the client's locale.
+local realLFG = rawget(_G, "C_LFGList")
+C_LFGList = {
+    GetAvailableCategories = function() return { 2, 114, 120 } end,
+    GetAvailableActivities = function(cat) return cat == 2 and { 799, 808 } or { 839 } end,
+    GetActivityInfoTable = function(id)
+        if id == 1997 then return nil end
+        return { fullName = "Activité " .. id, shortName = "", categoryID = id == 839 and 114 or 2,
+            maxNumPlayers = id == 839 and 40 or 5, minLevel = 10, minLevelSuggestion = 15, maxLevelSuggestion = 21 }
+    end,
+}
+check(Gp.readActivities(), "activities: read")
+log = newLog()
+local saved = PartoutProbeDB.groupes and PartoutProbeDB.groupes.activities.frFR
+eq(saved and saved[799] and saved[799].full, "Activité 799", "  every name saved under the client's locale")
+local named = 0
+for _ in pairs(saved or {}) do named = named + 1 end
+eq(named, 113, "  113 named: the one with no name left out")
+check(log:find("category 2: ? in the filtered picker, 2 available", 1, true), "  the counts per category")
+check(log:find("799 Activité 799: maxNumPlayers 5, minLevel 10, suggested 15-21", 1, true), "  each one's size and levels")
+check(log:find("C_LFGList.GetCategoryInfo is absent", 1, true), "  and what the client lacks")
+rawset(_G, "C_LFGList", realLFG)
+
+-- The peer: the GUILD pong's sender, kept in memory, logged by its shape.
+SlashCmdList.FOREVERPROBE("partout ping")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "PONG " .. P.state.pingN, "WHISPER", "Carl Martin", "Aline Dubois", 0, 0, "", 0)
+check(not Gp.peerFromPong(), "the peer: a whispered pong isn't the guild's")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "PONG " .. P.state.pingN, "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+local found, what = Gp.peerFromPong()
+check(found, "  the GUILD pong's sender is")
+eq(what, "the peer [2 words]", "  logged by its shape")
+eq(Gp.G.peer, "Carl Martin", "  kept in memory")
+
+-- P8: the advert, then the roster's reads until the peer reads plainly offline.
+newLog()
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "AD 1764800000", "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+eq(Gp.G.advert and Gp.G.advert.guid, "Player-1-0000CA41", "the advert: its sender's roster GUID")
+WoW.fire("GUILD_ROSTER_UPDATE")
+check(Gp.G.advert.offlineAt == nil, "  a read with the peer online: not offline")
+WoW.guild.members[2].online = false
+WoW.fire("GUILD_ROSTER_UPDATE")
+check(Gp.G.advert.offlineAt ~= nil, "  the first read with a plain false: offline")
+log = newLog()
+check(log:find("roster read 2, ", 1, true) and log:find("the peer offline", 1, true), "  each read logged")
+check(not log:find("Carl", 1, true), "  never by name")
+WoW.guild.members[2].online = true
+
+-- P6: an addon message with a secret value is counted and logged by shape.
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", WoW.Secret("PING 3"), "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+eq(Gp.G.secretAddon, 1, "a secret addon message is counted")
+log = newLog()
+check(log:find("text <secret>", 1, true), "  and logged by shape")
+
 -- The procedures are defined.
 SlashCmdList.FOREVERPROBE("steps")
-local listed = { owner = false, officer = false, annuaire = false }
+local listed = { owner = false, officer = false, annuaire = false, finder = false, onglet = false, groupes = false,
+    instance = false }
 for _, l in ipairs(FP.lines) do
     for name in pairs(listed) do
         if l.text:find("partout " .. name .. "%f[^%w]") then listed[name] = true end   -- the whole name
@@ -334,6 +435,9 @@ end
 check(listed.owner, "the owner procedure is listed")
 check(listed.officer, "the officer procedure is listed")
 check(listed.annuaire, "the annuaire procedure is listed")
+for _, name in ipairs({ "finder", "onglet", "groupes", "instance" }) do
+    check(listed[name], "the " .. name .. " procedure is listed (#6)")
+end
 
 -- Nothing in chat but the deliberate stimulus (none was printed here).
 eq(#newChat(), 0, "nothing in chat")
