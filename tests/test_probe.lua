@@ -357,6 +357,37 @@ eq(pieces[2].x2, 58, "  one in the strip below it, to the same edge")
 eq(pieces[2].y1, -55, "  from just under the eye")
 eq(#Gp.bandPiecesFor(458, { x1 = 0, y1 = 0, x2 = 60, y2 = -90 }), 1, "an eye reaching below the band: one piece")
 eq(Gp.bandPiecesFor(458, { x1 = 0, y1 = 0, x2 = 61.2, y2 = -50.5 })[1].x1, 63, "a measured eye moves the band's edge")
+eq(Gp.bandPiecesFor(458, nil, { x1 = 56.4, y1 = -40, x2 = 311, y2 = -60 })[1].x1, 56, "the band starts where Who's box does")
+eq(Gp.bandPiecesFor(458, nil, { x1 = 70, y1 = -40, x2 = 311, y2 = -60 })[1].x1, 58, "  never right of the eye's edge")
+
+-- couverture: each click inside our page's area, by the frame that took it.
+local oursF, theirs, eyeF = CreateFrame("Frame"), CreateFrame("Frame", "BlizzardTestControl"), CreateFrame("Frame")
+Gp.mine[oursF] = "test page"
+rawset(_G, "LFGParentFramePortrait", eyeF)
+local tally = Gp.newTally()
+eq(Gp.tallyClick(tally, 100, -200, 458, 535, oursF), "ours", "couverture: a click on our page is ours")
+eq(Gp.tallyClick(tally, 100, -200, 458, 535, theirs), "Blizzard's", "  one on a Blizzard frame inside the page is Blizzard's")
+eq(Gp.tallyClick(tally, 100, -200, 458, 535, nil), "Blizzard's", "  one on nothing inside it counts against the cover")
+eq(Gp.tallyClick(tally, 30, -40, 458, 535, eyeF), "the eye", "  the eye is counted apart")
+eq(Gp.tallyClick(tally, 470, -200, 458, 535, theirs), "outside", "  a side tab's click is outside")
+eq(Gp.tallyClick(tally, 100, -10, 458, 535, theirs), "outside", "  so is the title bar's")
+eq(Gp.tallyClick(tally, 100, -534, 458, 535, theirs), "outside", "  and the bottom edge")
+rawset(_G, "LFGParentFramePortrait", nil)
+eq(tally.blizz, 2, "  two counted against the cover")
+check(tally.names[1]:find("BlizzardTestControl", 1, true), "  named")
+check(not Gp.coverResult(tally), "  which fails the step")
+local clean = Gp.newTally()
+for _ = 1, 4 do Gp.tallyClick(clean, 100, -200, 458, 535, oursF) end
+check(not Gp.coverResult(clean), "  four clicks are too few to tell")
+Gp.tallyClick(clean, 200, -300, 458, 535, oursF)
+local okC = Gp.coverResult(clean)
+check(okC, "  five, all ours, pass")
+clean.keys = 1
+check(not Gp.coverResult(clean), "  a Blizzard edit box taking the keyboard fails it")
+local through = Gp.newTally()
+for _ = 1, 5 do Gp.tallyClick(through, 100, -200, 458, 535, oursF) end
+Gp.tallyClick(through, 150, -250, 458, 535, theirs)
+check(not Gp.coverResult(through), "  one click reaching Blizzard's fails it, however many were ours")
 
 -- The finder now: no finder in the stub client, said so.
 newLog()
@@ -442,7 +473,7 @@ newLog()
 -- The procedures are defined.
 SlashCmdList.FOREVERPROBE("steps")
 local listed = { owner = false, officer = false, annuaire = false, finder = false, onglet = false, groupes = false,
-    instance = false }
+    instance = false, couverture = false }
 for _, l in ipairs(FP.lines) do
     for name in pairs(listed) do
         if l.text:find("partout " .. name .. "%f[^%w]") then listed[name] = true end   -- the whole name
@@ -451,7 +482,7 @@ end
 check(listed.owner, "the owner procedure is listed")
 check(listed.officer, "the officer procedure is listed")
 check(listed.annuaire, "the annuaire procedure is listed")
-for _, name in ipairs({ "finder", "onglet", "groupes", "instance" }) do
+for _, name in ipairs({ "finder", "onglet", "couverture", "groupes", "instance" }) do
     check(listed[name], "the " .. name .. " procedure is listed (#6)")
 end
 
