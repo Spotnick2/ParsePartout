@@ -3,13 +3,14 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## v1.0.2
+## v1.1.0
 
 - **Trier l'annuaire** : un clic sur l'en-tête **Niv.**, **Personnage**, **Rang · Équipe** ou
   **Zone** trie chaque section par cette colonne (le niveau et le rang du plus haut au plus bas,
   le nom et la zone de A à Z), un second clic inverse l'ordre ; une flèche le montre. Une
-  personne se classe par son main, ses alts restent dessous, triés eux aussi. La Direction reste
-  dans l'ordre des rangs. Le choix est gardé d'une session à l'autre.
+  personne se classe par son main, ses alts restent dessous, triés eux aussi. Le tri ne touche pas
+  la Direction : elle reste dans l'ordre des rangs, ou des noms quand **Afficher les mains** est
+  décoché. Le choix est gardé d'une session à l'autre.
 - `/pp version` donne la version de l'addon et celle du jeu, sans plus nommer le client sur
   lequel l'addon a été vérifié.
 - **Correction** : en combat dans une instance, l'addon levait une erreur à chaque lecture de la
@@ -22,8 +23,8 @@ Release notes are in French first, then English.
 - **Sort the directory**: clicking the **Lvl**, **Character**, **Rank · Team** or **Zone** header
   sorts each section by that column (level and rank highest first, name and zone A to Z), and a
   second click reverses the order; an arrow shows it. A person sorts by their main, with their
-  alts kept under them, sorted too. Leadership stays in rank order. The choice is kept from one
-  session to the next.
+  alts kept under them, sorted too. Sorting leaves Leadership alone: it stays in rank order, or
+  in name order with **Show mains** unticked. The choice is kept from one session to the next.
 - `/pp version` gives the addon's version and the game's build, no longer the build the addon
   was checked on.
 - **Fix**: in combat in an instance, the addon raised an error on every guild roster read (the
