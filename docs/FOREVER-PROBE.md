@@ -49,11 +49,10 @@ timeout records a FAIL).
 | A GUILD addon query answered 2-5 s later by an addon WHISPER to the sender string exactly as the GUILD message carried it: delivered? Any system line ("No player named ...")? Same server field on both? | The version check's answers (#18) and #4's replies. | annuaire procedure |
 | **P2** A click on our page reaching Blizzard's controls beneath (Lister, Parcourir, Who); the selected tab clicked again; `/who`; a Browse dropdown left open across a slash switch (the rest: Measured, below) | The gate before the board's panel is coded | couverture procedure |
 | **P5** A whisper typed in the box `ChatFrameUtil.SendTell` opens: sent, outside and inside a dungeon (the box opened: Measured, below) | Chuchoter, or a copy box | instance procedure |
-| **P6** Addon messages inside a dungeon, each way and each channel, in and out of combat: the sender's result, what arrives (plain, secret, nothing), when the lockdown ends after leaving | The board's sends in an instance (plan 1.8) | instance procedure, `lockdown` |
+| **P6** Addon messages during a boss encounter (none locked in a 5-player dungeon: Measured, below) | Chat lockdown (plan 1.8) | a later two-client run |
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
 | **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
 | **P9** The activities' names in French (measured in English: Measured, below) | `GroupesData.lua`'s other-language names | the finder procedure on a French client, or the client tables |
-| **P11** `UnitGetAvailableRoles("player")` inside a dungeon (plain outside: Measured, below) | Eligibility, role preselection | instance procedure |
 
 ## The procedures
 
@@ -244,3 +243,20 @@ Build 71139, 2026-12-03, the owner's two accounts, both in the guild, GuildSpy l
 
   No read in between had a secret flag or a missing row. Not measured: GuildSpy off, when
   Parse Partout's own 60 s roster poll bounds it.
+
+### The group board (#6): the instance procedure
+
+Build 71139, 2026-12-03, the owner's two clients. A in a 5-player dungeon (`IsInInstance()`:
+`true, "party"`), B outside; the two characters were grouped, which the procedure doesn't need.
+
+- **P6, chat lockdown.** `C_ChatInfo.InChatMessagingLockdown()` was false inside: at zone-in, and
+  in combat with trash. Every send returned 0, and every message arrived plain (not secret) in
+  about 0.3 s:
+  - GUILD from inside, answered from outside;
+  - WHISPER from inside, answered from outside;
+  - GUILD and WHISPER from outside to the inside;
+  - GUILD from inside in combat.
+- **Not measured:** a boss encounter. The step timing the lockdown's end passed at once, since
+  there was no lockdown.
+- **P11 inside.** `UnitGetAvailableRoles("player")` is plain inside, in and out of combat.
+- The client ran the procedure's rev 2: the whisper box's retest (rev 3, P5) is still to run.

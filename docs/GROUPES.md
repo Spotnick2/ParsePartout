@@ -60,7 +60,7 @@ Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its 
     listing `id` and `op`).
   - **Drain, then reset**: the old core keeps ticking **only its pending removals** (those just
     made and any already pending): `GX` / `LX` until sent or 7 min, a `GW` once more at the next
-    clear tick; in a dungeon they wait for the lockdown to end. Every queued copy is checked by
+    clear tick; under a chat lockdown they wait for it to end. Every queued copy is checked by
     `still()` when it actually leaves: ordinary traffic only from the enabled core (no `GR`, `GL`,
     `LF` or `GQ` answer after off), a removal only while its guild generation is current and its
     record within its retry limit and deadline. When nothing is pending the old core resets.
@@ -131,9 +131,11 @@ Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its 
   listing also gets Inviter (a plain invite: no role tracked, the need unchanged).
 - **Chat lockdown** (`C_ChatInfo.InChatMessagingLockdown()`, or a send result 11 or 3): the
   owner's entry stays dirty and its removals pending; the next clear tick sends them. An
-  application in lockdown fails at once with the reason ("Le jeu bloque les messages ici"). A
-  leader inside a dungeon can't update; the listing expires on the others after 7 min and comes
-  back after they leave. (P6.)
+  application in lockdown fails at once with the reason ("Le jeu bloque les messages ici"). P6
+  measured no lockdown inside a 5-player dungeon, at zone-in or in combat with trash: messages
+  leave and arrive there as outside. The handling stays for a lockdown elsewhere (a boss
+  encounter wasn't measured); a leader under one can't update, the listing expires on the others
+  after 7 min and comes back after it ends.
 - **Nothing stale leaves the queue**: a `GL` / `LF` leaves only while its `id` and `rev` are the
   entry's current ones and it isn't removed; a `GA` only while its `op` is the current
   application; a `GW` while its listing is current; a `GQ` only while its token is current. A
@@ -415,7 +417,7 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 | P11 `UnitGetAvailableRoles`, secret or not | eligibility, role preselection |
 
 Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P3; P4; P7 but a promotion; P8 with
-GuildSpy loaded; P9 except the French names; P10; P11 outside an instance; P2 but the clicks
+GuildSpy loaded; P9 except the French names; P10; P6 in a 5-player dungeon (no lockdown); P11; P2 but the clicks
 under our page, the selected tab clicked again and `/who` (the couverture procedure). On a group
 member's client, the leader listing the group natively selects Parcourir there, so our page hides
 (a native selection, as designed).
@@ -470,7 +472,7 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
 - [ ] A logs off: hidden on B at its next roster read, gone after 7 min. A `/reload` on B: the
   board refilled by the query.
 - [ ] B makes itself available: seen on A, whispered, lowered on joining a group.
-- [ ] Inside a dungeon: A's listing waits and comes back after leaving.
+- [ ] Inside a dungeon: A's listing is still refreshed and reaches B (P6: no lockdown there).
 - [ ] Filled and expired: the cards, Republier pre-filled, sending nothing until Publier.
 - [ ] The kill switch off on A with a live listing: B sees it end; nothing more from A.
 - [ ] PR E: B available for Zul'Farrak, A posts it: one line on B with [Voir]; a refresh: none;
