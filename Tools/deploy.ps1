@@ -50,11 +50,20 @@ function Deploy-Probe {
     # The host and the module in one call (ForeverProbe #47): PartoutProbe has
     # ## Dependencies: ForeverProbe, so without the host the client loads no
     # PartoutProbe at all.
-    if (-not (Test-Path -LiteralPath (Join-Path $ForeverProbe "Tools\deploy.ps1"))) {
+    $fpDeploy = Join-Path $ForeverProbe "Tools\deploy.ps1"
+    if (-not (Test-Path -LiteralPath $fpDeploy)) {
         Write-Error "ForeverProbe checkout not found at $ForeverProbe (clone github.com/Spotnick2/ForeverProbe there, or set `$env:FOREVERPROBE)"
         exit 1
     }
-    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\PartoutProbe")
+    # A checkout from before ForeverProbe #47 takes -Module as a stray argument,
+    # deploys only the host and exits 0: refuse it (Codex, #39; the shared
+    # References\Tools\Deploy-Probe.ps1 has the same guard).
+    $fpParams = (Get-Command -Name $fpDeploy -ErrorAction SilentlyContinue).Parameters
+    if (-not $fpParams -or -not $fpParams.ContainsKey('Module')) {
+        Write-Error "$fpDeploy has no -Module (ForeverProbe #47): pull $ForeverProbe"
+        exit 1
+    }
+    & pwsh -NoProfile -File $fpDeploy -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\PartoutProbe")
     if ($LASTEXITCODE -ne 0) { Write-Error "probe deploy refused"; exit 1 }
 }
 
