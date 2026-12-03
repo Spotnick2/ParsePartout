@@ -142,7 +142,10 @@ end
 
 SlashCmdList = {}
 UISpecialFrames = {}
-Enum = { UITextureSliceMode = { Stretched = 0, Tiled = 1 } }
+Enum = { UITextureSliceMode = { Stretched = 0, Tiled = 1 },
+         -- Blizzard_APIDocumentationGenerated/RestrictedActionsConstantsDocumentation.lua
+         AddOnRestrictionType = { Combat = 0, Encounter = 1, ChallengeMode = 2, PvPMatch = 3, Map = 4, Chat = 5 },
+         AddOnRestrictionState = { Inactive = 0, Activating = 1, Active = 2 } }
 function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 function GetBuildInfo() return "1.60.1", "70790", "Nov 4 2026", 16001 end
 -- The client's locale: French by default, the addon's main language.

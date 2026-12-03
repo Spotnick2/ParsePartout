@@ -138,10 +138,39 @@ WoW.clubSecret = "member"
 Roster.Update()
 kp = Roster.Lookup("Kira Orage").profs
 eq(kp and kp[1].name, "Alchimie", "a secret member's info: kept too")
+-- Readable again, nothing reads by itself: a roster request may fire no
+-- event, and with GuildSpy loaded there is no poll. A restriction lifting,
+-- or the end of combat, reads again (Codex, #47).
+local R, S = Enum.AddOnRestrictionType, Enum.AddOnRestrictionState
+local function kiraProf()
+    local p = Roster.Lookup("Kira Orage").profs
+    return p and p[1].name
+end
+WoW.loadedAddOns.GuildSpy = true
 WoW.clubSecret = nil
+WoW.advance(61)
+eq(kiraProf(), "Alchimie", "  readable again, no event: still the last read's")
+WoW.fire("ADDON_RESTRICTION_STATE_CHANGED", R.Chat, S.Active)
+WoW.advance(1)
+eq(kiraProf(), "Alchimie", "  a restriction becoming active: no read")
+WoW.fire("ADDON_RESTRICTION_STATE_CHANGED", R.Encounter, S.Inactive)
+WoW.advance(1)
+eq(kiraProf(), "Couture", "  a restriction lifting: read again, the new ones")
+WoW.guild.members[3].prof1 = { 164, "Forge" }
+WoW.clubSecret = "list"
 Roster.Update()
-kp = Roster.Lookup("Kira Orage").profs
-eq(kp and kp[1].name, "Couture", "  readable again: the new ones")
+WoW.clubSecret = nil
+WoW.fire("PLAYER_REGEN_ENABLED")
+WoW.advance(1)
+eq(kiraProf(), "Forge", "  the end of combat: read again")
+WoW.guild.members[3].prof1 = { 165, "Travail du cuir" }
+WoW.fire("PLAYER_REGEN_ENABLED")
+WoW.fire("ADDON_RESTRICTION_STATE_CHANGED", R.Chat, S.Inactive)
+WoW.advance(1)
+eq(kiraProf(), "Forge", "  without a secret read before: neither reads")
+WoW.loadedAddOns.GuildSpy = nil
+WoW.guild.members[3].prof1 = { 197, "Couture" }
+Roster.Update()
 -- Another guild's: never kept across a guild change.
 local home = WoW.guild.name
 WoW.guild.name = "Autre Guilde"

@@ -133,7 +133,10 @@ plan, which Codex reviewed to consensus (2026-12-02).
   returns a secret table, which keeps its type, so a `type()` check lets it through and `ipairs`
   throws. `API.ClubProfessions` tests `API.IsSecret` on the list and each member's info and
   returns nil (unreadable now, not "no club"); `Roster.ReadClient` then keeps the last read's
-  professions, forgotten on a guild change. The right-click menu's club data
+  professions, forgotten on a guild change. Nothing else would read them again (a roster request
+  may fire no event; with GuildSpy loaded, no poll), so after such a read the end of combat
+  (`PLAYER_REGEN_ENABLED`) or any restriction going `Inactive` (`ADDON_RESTRICTION_STATE_CHANGED`;
+  which type hides the club isn't measured) queues one read (Codex, #47). The right-click menu's club data
   (`clubMemberData`) is nil there too: the chat name's menu opens instead.
 - **Open sections** are saved as the player leaves them, open or closed
   (`ParsePartoutDB.annuaire.expanded`), and win over the first-open default: only the player's own
