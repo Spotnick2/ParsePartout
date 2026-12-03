@@ -408,7 +408,7 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 | P2 the tab, the page and the HIGH band over each Blizzard page | the cover's arrangement (a gate before PR C's panel) |
 | P3 opening the finder from addon code, cold and warm, and from a link | the Groupes button, `/pp groupes`, the minimap clicks, [Voir] |
 | P4 `C_PartyInfo.InviteUnit` from a click | Inviter (measured: works; no copy box) |
-| P5 `ChatFrameUtil.SendTell` from a click | Chuchoter (if tainted: a copy box) |
+| P5 `ChatFrameUtil.SendTell` from a click | Chuchoter (measured: works; no copy box) |
 | P6 addon messages in an instance, by direction and channel | chat lockdown |
 | P7 reading the group (units, GUIDs, events) | rule 8, the form's members, lost lead |
 | P8 how fast a logoff shows in the roster | the logoff hiding rule |
@@ -419,8 +419,7 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P2 (the cover holds: no click under
 our page reached a Blizzard control, and every native selection, `/who` included, hides it); P3;
 P4; P6 in a 5-player dungeon (no lockdown); P7 but a promotion; P8 with GuildSpy loaded; P9 but
-the French names; P10; P11. Still open: P5 (a whisper typed in the box `SendTell` opens). On a
-group member's client, the leader listing the group natively selects Parcourir there, so our page hides
+the French names; P5; P10; P11. On a group member's client, the leader listing the group natively selects Parcourir there, so our page hides
 (a native selection, as designed).
 
 ## What the tests will cover
