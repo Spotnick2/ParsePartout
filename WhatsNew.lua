@@ -6,7 +6,8 @@
 --
 -- It opens by itself once after an update, at a quiet moment: the first
 -- login with a newer version, never on a fresh install, a downgrade or an
--- unversioned build ("dev"). ParsePartoutDB.notesSeen is the newest version
+-- unversioned build ("dev"); a dev build with a version (deploy.ps1
+-- -Version) opens it but writes nothing. ParsePartoutDB.notesSeen is the newest version
 -- whose notes this account has had; an account from before this window
 -- (no notesSeen) gets the running release's notes only. Every release past
 -- notesSeen, up to the running one, is shown, newest first.
@@ -199,7 +200,7 @@ local settled = false   -- this world entry's delay has passed
 local function consume()
     local p = pending
     pending = nil
-    PP.db.notesSeen = p.mark
+    if p.mark then PP.db.notesSeen = p.mark end
     return p
 end
 
@@ -216,7 +217,14 @@ end
 function WhatsNew.Start(hadDB)
     local list, mark = WhatsNew.Pending(PP.db.notesSeen, PP.VersionText(), releases(), hadDB)
     if not mark then return end
-    if #list == 0 then PP.db.notesSeen = mark; return end
+    -- A dev build with a version (deploy.ps1 -Version 1.2.0 stamps X-Dev: 1)
+    -- opens the notes as the release would, to test them, but never writes
+    -- notesSeen: the release itself must still find its notes unseen.
+    if PP.IsDev() then mark = false end
+    if #list == 0 then
+        if mark then PP.db.notesSeen = mark end
+        return
+    end
     pending = { list = list, mark = mark }
     attempt()
 end

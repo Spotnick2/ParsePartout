@@ -112,7 +112,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   (a plain fallback when the template is missing), movable, its place saved, closed by Esc
   (`UISpecialFrames`). It hosts the Annuaire's panel; the guild tab borrows the same panel.
 - **`WhatsNew.lua`** (#45): the Nouveautés / What's new window, once after an update (never a
-  fresh install, a downgrade or `dev`), in the communications' language (`PP.LComm`), at a quiet moment: 5 s after the last loading screen, out
+  fresh install, a downgrade or `dev`; a `deploy.ps1 -Version` build opens it but never writes
+  `notesSeen`, so testing can't hide a release's notes), in the communications' language (`PP.LComm`), at a quiet moment: 5 s after the last loading screen, out
   of combat, in Parse Partout. `ParsePartoutDB.notesSeen` is the newest version whose notes the
   account has had, written only when the window opens; the setting `whatsNew` (its "Ne plus
   afficher"). Its notes are **`Releases.lua`**, generated from `CHANGELOG.md` by

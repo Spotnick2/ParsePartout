@@ -64,6 +64,11 @@ local PP = loadAddon()   -- no ParsePartoutDB: a fresh install
 local ok, why = same(PP.RELEASES, fromChangelog)
 check(ok, "Releases.lua matches CHANGELOG.md (run lua Tools\\releases.lua): " .. tostring(why))
 check(#PP.RELEASES >= 3, "every release so far")
+-- Every release has its notes in both languages: the window shows either one.
+for _, r in ipairs(PP.RELEASES) do
+    check(type(r.fr) == "table" and #r.fr > 0 and r.fr[1] ~= "", r.version .. " has French notes")
+    check(type(r.en) == "table" and #r.en > 0 and r.en[1] ~= "", r.version .. " has English notes")
+end
 local first
 for _, r in ipairs(PP.RELEASES) do if r.version == "1.0.0" then first = r end end
 eq(first and first.fr[1], "La première version de Parse Partout.", "v1.0.0's French introduction survives")
@@ -263,6 +268,23 @@ check(not W.IsShown(), "  nothing opens")
 again("1.0.1")
 check(T.pending() == nil and ParsePartoutDB.notesSeen == "1.1.0", "off at login: taken as seen, nothing waits")
 PP.Settings.SetWhatsNew(true)
+
+-- A dev build with a version (deploy.ps1 -Version): the window opens, but
+-- nothing is written, so the release still finds its notes unseen.
+WoW.addonMeta["X-Dev"] = "1"
+again("1.0.1")
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+WoW.advance(W.DELAY)
+check(W.IsShown(), "a numbered dev build: the notes open")
+eq(ParsePartoutDB.notesSeen, "1.0.1", "  notesSeen untouched")
+again("1.2.0", "1.2.5")
+check(T.pending() == nil, "  (no notes between 1.2.0 and 1.2.5)")
+eq(ParsePartoutDB.notesSeen, "1.2.0", "  nor moved when there are no notes")
+PP.Settings.SetWhatsNew(false)
+again("1.0.1")
+eq(ParsePartoutDB.notesSeen, "1.0.1", "  nor with the setting off")
+PP.Settings.SetWhatsNew(true)
+WoW.addonMeta["X-Dev"] = nil
 
 -- An unversioned build changes nothing.
 again("1.0.1", "dev")
