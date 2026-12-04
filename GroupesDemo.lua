@@ -1,6 +1,7 @@
 -- GroupesDemo.lua: the group board with invented data, on dev builds only
--- (#6, docs/GROUPES.md, "The demo"): /pp demo [groupe, raid, membre, vide
--- ou un].
+-- (#6, docs/GROUPES.md, "The demo"): /pp demo [groupe, quatre, plein, raid
+-- [6 à 40], membre, vide ou un]; while it runs, /pp demo + or - (a member
+-- joins or leaves) and chef (the lead passed or taken back).
 --
 -- A real core (Groupes.NewCore) hears invented guildmates through its own
 -- OnMessage, from lines built and decoded as the wire would carry them. Its
@@ -23,7 +24,7 @@ PP.GroupesDemo = GroupesDemo
 GroupesDemo.LEVEL = 58            -- the player's level only when the client can't say
 GroupesDemo.REFRESH = 180         -- invented entries are heard again, as a real owner refreshes
 GroupesDemo.SCENARIOS = { [""] = "solo", solo = "solo", groupe = "group", group = "group", plein = "full", full = "full",
-                          raid = "raid", membre = "member", member = "member",
+                          quatre = "four", four = "four", raid = "raid", membre = "member", member = "member",
                           vide = "empty", empty = "empty", un = "one", one = "one" }
 
 -- The player's own level: the demo filters as the live board does (a level
@@ -127,6 +128,7 @@ local function groupChanged(d)
     g.size = 1
     for _ in pairs(g.guids) do g.size = g.size + 1 end
     g.inGroup = g.size > 1
+    g.raid = g.size > 5
     d.core.GroupChanged()
 end
 
@@ -217,9 +219,10 @@ local function hearAll(d)
     d.heard = GetTime()
 end
 
--- The scenarios' groups: the player solo, leading a party of 3, a full party
--- of 5 (one long name) or a raid of 24 (two members' classes unreadable), or
--- a member of a party of 3 whose leader has a listing.
+-- The scenarios' groups: the player solo, leading a party of 3, of 4 (long
+-- names, two "Hugo"), a full party of 5 (one long name) or a raid of 6 to 40
+-- (24 by default; two members' classes unreadable), or a member of a party
+-- of 3 whose leader has a listing. More than 5 is a raid.
 local function setupGroup(d)
     local g = d.group
     local add = function(i)
@@ -228,11 +231,13 @@ local function setupGroup(d)
     end
     if d.scenario == "group" then
         g.isLeader = true; add(22); add(23)
+    elseif d.scenario == "four" then
+        g.isLeader = true; add(7); add(22); add(2)
     elseif d.scenario == "full" then
         g.isLeader = true; add(22); add(23); add(24); add(25)
     elseif d.scenario == "raid" then
-        g.isLeader, g.raid = true, true
-        for i = 24, 46 do add(i) end
+        g.isLeader = true
+        for i = 47 - ((d.raidSize or 24) - 1), 46 do add(i) end
         for _, i in ipairs({ 45, 46 }) do
             local row = people(d, i)
             if row then d.unknown[row.guid] = true end
@@ -246,10 +251,11 @@ local function setupGroup(d)
     g.size = 1
     for _ in pairs(g.guids) do g.size = g.size + 1 end
     g.inGroup = g.size > 1
+    g.raid = g.size > 5
 end
 
-local function newDemo(scenario)
-    local d = { scenario = scenario, rows = {}, byName = {}, seeds = {}, order = {}, unknown = {}, applied = {},
+local function newDemo(scenario, raidSize)
+    local d = { scenario = scenario, raidSize = raidSize, rows = {}, byName = {}, seeds = {}, order = {}, unknown = {}, applied = {},
                 listed = {}, n = 0, applications = 0, started = GetTime(),
                 group = { inGroup = false, isLeader = false, size = 1, guids = {} } }
     local function plain(v) if PP.API.IsSecret(v) then return nil end return v end
@@ -305,7 +311,8 @@ local function newDemo(scenario)
         me = function()
             local g = d.group
             return { guid = d.self.guid, level = d.self.level, roles = PP.GroupesLive.MyRoles(),
-                     classToken = d.self.classToken, inGroup = g.inGroup, isLeader = g.isLeader, size = g.size }
+                     classToken = d.self.classToken, inGroup = g.inGroup, isLeader = g.isLeader, size = g.size,
+                     raid = g.raid }
         end,
         members = function()
             local out = { { guid = d.self.guid, name = d.self.name, classToken = d.self.classToken, level = d.self.level, me = true } }
@@ -330,11 +337,16 @@ function GroupesDemo.Active() return demo ~= nil end
 -- board on, through the real opener (the demo is the source before our page
 -- shows, so nothing is asked of the guild).
 function GroupesDemo.Start(arg)
-    local scenario = GroupesDemo.SCENARIOS[arg or ""]
-    if not scenario then PP.API.Print(L("GROUPS_DEMO_USAGE")); return false end
+    local word, size = (arg or ""):match("^(%S*)%s*(%S*)")
+    if GroupesDemo.CHANGES[word] then return GroupesDemo.Change(GroupesDemo.CHANGES[word]) end
+    local scenario = GroupesDemo.SCENARIOS[word]
+    local n = tonumber(size)
+    if not scenario or (size ~= "" and (scenario ~= "raid" or not n or n < 6 or n > 40 or n % 1 ~= 0)) then
+        PP.API.Print(L("GROUPS_DEMO_USAGE")); return false
+    end
     if not PP.GroupesLive.On() then PP.API.Print(L("GROUPS_OFF")); return false end
     GroupesDemo.Stop()
-    local d = newDemo(scenario)
+    local d = newDemo(scenario, n)
     demo = d
     hearAll(d)
     if scenario == "solo" then
@@ -358,6 +370,52 @@ function GroupesDemo.Start(arg)
     end)
     if not PP.FinderTab.Open() then GroupesDemo.Stop(); return false end
     PP.GroupesLive.Changed()
+    return true
+end
+
+-- While the demo runs: a guildmate joins (+) or the last one leaves (-),
+-- or the player passes the lead to a member or takes it back (chef). The
+-- open board and form follow, as they follow a live group.
+GroupesDemo.CHANGES = { ["+"] = "join", ["-"] = "leave", chef = "lead", lead = "lead" }
+function GroupesDemo.Change(what)
+    local d = demo
+    if not d then PP.API.Print(L("GROUPS_DEMO_USAGE")); return false end
+    local g = d.group
+    if what == "join" then
+        if g.size >= 40 then return false end
+        for i = 2, PEOPLE do
+            local row = people(d, i)
+            if row and not g.guids[row.guid] then
+                g.guids[row.guid] = true
+                d.order[#d.order + 1] = row.guid
+                if not g.inGroup then g.isLeader = true end
+                groupChanged(d)
+                return true
+            end
+        end
+        return false
+    elseif what == "leave" then
+        for k = #d.order, 1, -1 do
+            local guid = d.order[k]
+            if g.guids[guid] then
+                g.guids[guid] = nil
+                table.remove(d.order, k)
+                if d.leader and d.leader.guid == guid then d.leader, g.isLeader = nil, true end
+                groupChanged(d)
+                return true
+            end
+        end
+        return false
+    end
+    if not g.inGroup then return false end
+    if g.isLeader then
+        local first
+        for _, guid in ipairs(d.order) do if g.guids[guid] and not first then first = d.rows[guid] end end
+        g.isLeader, d.leader = false, first
+    else
+        g.isLeader, d.leader = true, nil
+    end
+    groupChanged(d)
     return true
 end
 

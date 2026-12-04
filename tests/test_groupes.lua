@@ -1241,6 +1241,20 @@ local okC, whyC = A.core.List({ kind = "d", activity = 799, need = { t = 1, h = 
 check(not okC and whyC == "count", "size plus roles sought past the capacity: refused")
 local okN, whyN = A.core.List({ kind = "a", activity = 0, need = { t = 0, h = 0, d = 2 }, minLevel = 0, note = "" })
 check(not okN and whyN == "note", "no instance without a note: refused")
+-- A full or oversized group: its own reason, before the roles' (the form
+-- says it first; the core refuses it whatever the form sends).
+guild({ noPost = true })
+for _, n in ipairs({ "Théo Mousse", "Léa Frêne", "Éloïse Lapierre" }) do party("Hugo Sapin", n) end
+member("Kira Orage")
+party("Hugo Sapin", "Kira Orage")
+local okF, whyF = A.core.List({ kind = "d", activity = 799, need = { t = 0, h = 0, d = 0 }, minLevel = 0, note = "" })
+check(not okF and whyF == "full", "a full group: refused as full, not for its roles")
+member("Noé Saule")
+party("Hugo Sapin", "Noé Saule")
+local okO, whyO = A.core.List({ kind = "d", activity = 799, need = { t = 1, h = 0, d = 0 }, minLevel = 0, note = "" })
+check(not okO and whyO == "over", "more members than the activity holds: refused as such")
+check(A.core.List({ kind = "a", activity = 0, need = { t = 0, h = 0, d = 2 }, minLevel = 0, note = "six de plus" }),
+      "  an activity without a capacity: never full")
 
 -- Posting only solo or as the group's leader; losing the lead takes it down.
 guild({ noPost = true })

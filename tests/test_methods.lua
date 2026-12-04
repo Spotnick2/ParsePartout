@@ -164,6 +164,7 @@ local recorded = Kit.checkMethods({ allow = {
     ["Frame:SetTitle"] = "TitledPanelMixin:SetTitle, inherited by PortraitFrameMixin (Blizzard_SharedXML/PortraitFrame.lua:12)",
     ["Button:SetupMenu"] = "DropdownButtonMixin:SetupMenu, a WowStyle1DropdownTemplate's (Blizzard_Menu/DropdownButton.lua:237)",
     ["Button:GenerateMenu"] = "DropdownButtonMixin:GenerateMenu (Blizzard_Menu/DropdownButton.lua:255)",
+    ["Button:SetDefaultText"] = "DropdownSelectionTextMixin:SetDefaultText, in WowStyle1DropdownMixin (Blizzard_Menu/MenuTemplates.lua:791, :982)",
 } })
 -- What loading plus the exercise records today, rounded down: the exercise
 -- can't quietly shrink.

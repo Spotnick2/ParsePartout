@@ -121,11 +121,13 @@ check(not g.inGroup and g.size == 1 and guids(g) == "", "solo: no group, size 1"
 WoW.group = { leader = true, units = { { guid = CARL, name = "Carl Martin" } } }
 g = Live.Group()
 check(g.inGroup and g.isLeader and g.size == 2, "a party of two, led")
+check(not g.raid, "  a party, not a raid")
 eq(guids(g), CARL, "  the other by GUID")
 WoW.group = { raid = true, units = { { guid = CARL, name = "Carl Martin" } } }
 g = Live.Group()
 eq(guids(g), CARL, "a raid: raid1 is the player, left out")
 check(not g.isLeader, "  not its leader")
+check(g.raid, "  read as a raid (the form opens on Raid)")
 WoW.group = { units = { { guid = nil, name = "Carl Martin" } } }
 eq(guids(Live.Group()), CARL, "an unreadable GUID: the roster's, by name")
 WoW.group = { units = { { guid = WoW.MarkSecret("Player-1-5EC2E7", "guid"), name = "Carl Martin" } } }

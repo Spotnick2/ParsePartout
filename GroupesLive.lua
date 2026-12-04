@@ -65,8 +65,8 @@ function GroupesLive.Group()
     local n = plain(GetNumGroupMembers())
     n = type(n) == "number" and n or 0
     local guids = {}
+    local raid = inGroup and plain(IsInRaid()) == true
     if inGroup then
-        local raid = plain(IsInRaid()) == true
         local prefix, count = raid and "raid" or "party", raid and n or n - 1
         for i = 1, count do
             local unit = prefix .. i
@@ -82,7 +82,7 @@ function GroupesLive.Group()
         if type(me) == "string" then guids[me] = nil end
     end
     return { inGroup = inGroup, isLeader = inGroup and plain(UnitIsGroupLeader("player")) == true,
-             size = inGroup and math.max(n, 1) or 1, guids = guids }
+             size = inGroup and math.max(n, 1) or 1, guids = guids, raid = raid }
 end
 
 -- The class's roles (UnitGetAvailableRoles: tank, healer, dps), nil when
@@ -156,7 +156,7 @@ function GroupesLive.Me()
     local g = GroupesLive.Group()
     local _, token = UnitClass("player")
     return { guid = self and self.guid, level = plain(UnitLevel("player")) or 0, roles = GroupesLive.MyRoles(),
-             classToken = plain(token), inGroup = g.inGroup, isLeader = g.isLeader, size = g.size }
+             classToken = plain(token), inGroup = g.inGroup, isLeader = g.isLeader, size = g.size, raid = g.raid }
 end
 
 -- The game's whisper box on a guildmate (P5: ChatFrameUtil.SendTell from a

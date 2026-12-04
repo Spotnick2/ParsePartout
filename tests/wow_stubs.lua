@@ -48,6 +48,9 @@ function Methods.SetDataProvider(w, dp) w._dataProvider = dp end
 -- generator, run by a test with a fake root; GenerateMenu re-reads the selection.
 function Methods.SetupMenu(w, fn) w._menu = fn end
 function Methods.GenerateMenu(w) w._generated = (w._generated or 0) + 1 end
+-- Its text when nothing is selected (DropdownSelectionTextMixin:SetDefaultText,
+-- Blizzard_Menu/MenuTemplates.lua:791, in WowStyle1DropdownMixin).
+function Methods.SetDefaultText(w, text) w._defaultText = text end
 -- PortraitFrameMixin:SetPortraitToAsset and TitledPanelMixin:SetTitle
 -- (Blizzard_SharedXML/PortraitFrame.lua:47 and :11).
 function Methods.SetPortraitToAsset(w, tex) w._portrait = tex end

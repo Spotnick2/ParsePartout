@@ -760,6 +760,12 @@ function Groupes.NewCore(d, carry)
         if not note then return nil, why end
         local activity = spec.activity or 0
         if activity == 0 and (spec.kind ~= "a" or note == "") then return nil, "note" end
+        local info = activity ~= 0 and d.activity(activity) or nil
+        local cap = G.Capacity(spec.kind, info and info.max)
+        -- The group against the activity first: a full or oversized group has
+        -- nothing to recruit, whatever the roles say.
+        if cap and size > cap then return nil, "over" end
+        if cap and size >= cap then return nil, "full" end
         local need = spec.need or {}
         for _, r in ipairs(ROLES) do
             if not int(need[r], 0, 40) then return nil, "need" end
@@ -768,8 +774,6 @@ function Groupes.NewCore(d, carry)
         if needTotal(need) == 0 then return nil, "need" end
         local minLevel = spec.minLevel or 0
         if not int(minLevel, 0, 99) then return nil, "level" end
-        local info = activity ~= 0 and d.activity(activity) or nil
-        local cap = G.Capacity(spec.kind, info and info.max)
         if cap and size + needTotal(need) > cap then return nil, "count" end
         return { kind = spec.kind, activity = activity, need = need, minLevel = minLevel, note = note, capacity = cap }
     end
