@@ -445,6 +445,85 @@ Probe:Steps("armurerie", withLoadSteps({
     { text = "Type /reload to save the results.", reload = true },
 }))
 
+-- The reader with the real pack (#59's in-game check, before v1.2.0): the
+-- portrait tooltips' heights (each at least 56, PORTRAIT + 2 * INSET), the
+-- padding gone on the next tooltip, the footer, the Options switch.
+local reader = { tips = {}, n = 0 }
+
+local function hookReader()
+    if reader.hooked then return true end
+    local A = ParsePartout and ParsePartout.Armory
+    if not (A and A.Portrait) then return false end
+    hooksecurefunc(A, "Portrait", function(c)
+        local right, bottom = GameTooltip:GetPadding()
+        if not (right and right >= 48) then return end      -- no portrait drawn
+        reader.n = reader.n + 1
+        reader.owner = GameTooltip:GetOwner()
+        local t = { lines = GameTooltip:NumLines(), h = math.floor(GameTooltip:GetHeight() + 0.5),
+                    right = right, bottom = bottom }
+        reader.tips[#reader.tips + 1] = t
+        if not reader.min or t.h < reader.min.h then reader.min = t end
+    end)
+    reader.hooked = true
+    return true
+end
+
+local function tipText(t)
+    return t and string.format("%d lines, %d px high, padding right %d bottom %d",
+        t.lines, t.h, t.right, t.bottom) or "none"
+end
+
+Probe:Steps("lecteur", {
+    title = "Armory reader (#59) with the real pack, before v1.2.0",
+    rev = 2,
+    { text = "Deployed: Parse Partout (main) and the real pack (deploy.ps1 -Pack). The pack's state.",
+      auto = true, run = function() reader = { tips = {}, n = 0 }; return hookReader() end,
+      check = function()
+          local st = packState("lecteur")
+          return reader.hooked and st.found and st.lod, "hooked; found " .. show(st.found) .. ", LoD " .. show(st.lod)
+              .. ", loaded " .. show(st.loaded)
+      end },
+    { text = "Out of combat, type /pp to open the Annuaire. The pack loads with it.",
+      wait = function()
+          return packState("lecteur").loaded, "the pack not loaded yet"
+      end, timeout = 120,
+      check = function() return ParsePartout.Armory.Data() ~= nil, "the reader holds the pack's data" end },
+    { text = "Hover guildmates in the Annuaire, level 10 and over (they have a portrait), until 6 have shown one.\nKeep the pointer on the last one: a screenshot is taken.",
+      wait = function()
+          return reader.n >= 6, string.format("%d of 6", reader.n)
+      end, timeout = 300, screenshot = "reader tooltip",
+      check = function()
+          local ok = reader.min ~= nil and reader.min.h >= 56
+          return ok, "the shortest: " .. tipText(reader.min) .. "; the last: " .. tipText(reader.tips[#reader.tips])
+      end },
+    { text = "Is the portrait round, sharp, in the tooltip's top right corner, clear of the text?", ask = true },
+    { text = "Now hover something else: an item in your bags, or your own unit frame.",
+      wait = function()
+          if not (GameTooltip:IsShown() and reader.owner and GameTooltip:GetOwner() ~= reader.owner) then
+              return false, "waiting for another tooltip"
+          end
+          local right, bottom = GameTooltip:GetPadding()
+          return true, right, bottom
+      end, timeout = 120, screenshot = "reader next tooltip",
+      check = function()
+          local right, bottom = GameTooltip:GetPadding()
+          return right == 0 and bottom == 0, string.format("padding right %s bottom %s", tostring(right), tostring(bottom))
+      end },
+    { text = "Bring the Annuaire back to the front if it's hidden. Press Next: a screenshot of its footer.",
+      screenshot = "reader footer",
+      check = function()
+          local A = ParsePartout.Armory
+          local f = A.FooterText(time())
+          return f ~= nil, "footer: " .. tostring(f) .. "; state: " .. tostring(A.StateText())
+      end },
+    { text = "Open Esc > Options > AddOns > Parse Partout. Press Next: a screenshot of the page.",
+      screenshot = "reader options" },
+    { text = "Is the switch \"Armory data\" (\"Données de l'Armurerie\" in French) there, on, with its hint?", ask = true },
+    { text = "Profession names for every SkillLine id, in this client's language.", auto = true, run = readNames,
+      check = function() return obs.names == 0, "all named" end },
+    { text = "Type /reload to save the results.", reload = true },
+})
+
 NS._test.armory = { armoryId = armoryId, CANDIDATES = CANDIDATES, packState = packState, before = before,
     loadMissing = loadMissing, loadDisabled = loadDisabled, loadPack = loadPack, showBoard = showBoard,
     readBoard = readBoard, showTip = showTip, hideTip = hideTip, clearedTest = clearedTest,
