@@ -492,8 +492,69 @@ T().current().ended[dk .. ":a"] = nil      -- the moment before the redraw marks
 form.note._scripts.OnEnterPressed(form.note)
 eq(#sent("GA"), 0, "  not even with Enter before the redraw: nothing goes to the new listing")
 eq(form.error:GetText(), "Cette annonce a changé ou pris fin : rouvrez-la pour postuler.", "  it says why")
+do
+    local p = { form.error:GetPoint(1) }
+    eq(tostring(p[1]) .. " " .. tostring(p[4]) .. " " .. tostring(p[5]), "TOPLEFT " .. PP.GroupesPanel.TEXT_X .. " -8",
+       "  in the roles' place: a held row can't grow yet")
+    check(not form.only:IsShown() and form.as:GetText() == "", "  the roles gone (the listing changed: nothing to choose)")
+end
 T().panel().scroll._mouseOver = false
 WoW.step(1.1)
+
+-- A refusal has its own line under the roles, the row's width (hung from the
+-- corner, a long one ran across the roles in game): applying to Denise twice
+-- inside 10 s.
+do
+    local P, H = PP.GroupesPanel, PP.GroupesPanel.H
+    local nk = keyOf("listing", function(el) return el.l.guid == DENISE end)
+    WoW.click(row(nk), "LeftButton")
+    WoW.addonSent = {}
+    WoW.click(row(nk .. ":a").go)
+    eq(#sent("GA"), 1, "an application to Denise")
+    WoW.click(row(nk).withdraw)
+    WoW.click(row(nk), "LeftButton")
+    check(row(nk .. ":a").el.h == H.apply, "  withdrawn and the form opened again: its usual height")
+    WoW.click(row(nk .. ":a").go)
+    local f = row(nk .. ":a")
+    eq(f.error:GetText(), "Attendez quelques secondes avant de postuler de nouveau auprès de ce chef.", "  again inside 10 s: refused, said on the form")
+    check(f.el.h > H.apply, "  the row grows for it")
+    local p1, p2 = { f.error:GetPoint(1) }, { f.error:GetPoint(2) }
+    eq(tostring(p1[1]) .. " " .. tostring(p1[4]) .. " " .. tostring(p1[5]), "TOPLEFT " .. P.TEXT_X .. " -28",
+       "  under the roles, at the text's column")
+    eq(tostring(p2[1]) .. " " .. tostring(p2[3]) .. " " .. tostring(p2[4]), "RIGHT RIGHT -4", "  to the row's right edge, never past it")
+    eq(f.error:GetNumPoints(), 2, "  nothing else holding it")
+    check(f.error:CanWordWrap(), "  wrapped")
+    check(f.only:IsShown() and f.as:GetText() ~= "", "  the role still shown")
+    local room = (T().panel().scroll:GetWidth() or 0) - P.TEXT_X - 4
+    local lines = f.error:GetUnboundedStringWidth() > room and 2 or 1
+    eq(f.el.h, H.apply + 4 + lines * H.applyErr, "  by " .. lines .. " line(s), from its width")
+    WoW.click(f.cancel)
+    check(row(nk .. ":a") == nil, "  Annuler closes it")
+    WoW.click(row(nk), "LeftButton")
+    eq(row(nk .. ":a").el.h, H.apply, "  and the next form has no refusal")
+    WoW.click(row(nk .. ":a").cancel)
+    -- Held under the pointer with roles to choose (a druid on Émile's
+    -- tank-and-damage listing): the refusal takes their line, none left over.
+    local saved = { WoW.class, WoW.roles }
+    WoW.class, WoW.roles = "DRUID", { true, true, true }
+    local ek = keyOf("listing", function(el) return el.l.guid == PP.Roster.Lookup("Émile Côté").guid end)
+    WoW.click(row(ek), "LeftButton")
+    local ef = row(ek .. ":a")
+    local radios = 0
+    for _, cb in ipairs(ef.radios) do if cb:IsShown() then radios = radios + 1 end end
+    eq(radios, 2, "a druid on a tank-and-damage listing: two roles to choose")
+    T().panel().scroll._mouseOver = true
+    T().view.applyError = PP.L("GROUPS_APPLY_ERR_changed")
+    PP.GroupesPanel.Redraw()
+    check(row(ek .. ":a") == ef and ef.el.h == H.apply, "  a refusal while held: the row not grown yet")
+    radios = 0
+    for _, cb in ipairs(ef.radios) do if cb:IsShown() then radios = radios + 1 end end
+    eq(radios, 0, "  its radios hidden under the refusal")
+    T().view.applyError = nil
+    T().panel().scroll._mouseOver = false
+    WoW.click(ef.cancel)
+    WoW.class, WoW.roles = saved[1], saved[2]
+end
 
 --------------------------------------------------------------------------------
 -- Letters, as the client counts them
@@ -730,9 +791,12 @@ eq(form.preview.note:GetText(), "Élites à Zul’Farrak, ça part", "  the note
 eq(form.preview.size:GetText(), "1/5", "  the size")
 
 WoW.addonSent = {}
+local played = {}
+PlaySound = function(kit) played[#played + 1] = tostring(kit) end
 WoW.click(form.foot.go)
 local gl = sent("GL")
 eq(#gl, 1, "Publier posts the listing")
+eq(table.concat(played, ","), "8458", "  with the game finder's posting sound (SOUNDKIT.PVP_ENTER_QUEUE)")
 eq(gl[1] and gl[1].chatType, "GUILD", "  on GUILD")
 eq(gl[1] and gl[1].fields[4], "799", "  the instance")
 eq(gl[1] and gl[1].fields[5], "1/1/2", "  the roles wanted")
@@ -891,9 +955,13 @@ eq(table.concat(can), "", "  a class with one role: nothing to tick")
 check(av.only:IsShown() and av.onlyWord:GetText() == "Dégâts", "  its role shown")
 typeInto(av.note, "Gnomeregan ou Mortemines")
 WoW.addonSent = {}
+played = {}
+SOUNDKIT = { PVP_ENTER_QUEUE = 9001 }
 WoW.click(av.foot.go)
+SOUNDKIT = nil
 local lf = sent("LF")
 eq(#lf, 1, "the availability is posted")
+eq(table.concat(played, ","), "9001", "  with the same sound, read from the client's SOUNDKIT")
 eq(lf[1] and lf[1].fields[5], "d", "  with the role")
 eq(lf[1] and lf[1].fields[7], "Gnomeregan ou Mortemines", "  and the note")
 eq(PP.GroupesPanel.Mode(), "browse", "  the panel closes")
@@ -1096,9 +1164,11 @@ check(not anyStepper(), "  the roles locked")
 check(not pform.foot.go:IsEnabled(), "  Publier disabled")
 check(pform.kinds[2]:IsEnabled() and pform.kinds[3]:IsEnabled() and pform.inst:IsEnabled(), "  the activity can still change")
 check(pform.preview:IsShown(), "  the preview kept")
+played = {}
 PP.GroupesForm.Submit()
 check(PP.GroupesPanel.Mode() == "publish" and PP.GroupesLive.Source().core().Model().mine == nil,
       "  Submit itself refuses: nothing posted, the form open")
+eq(#played, 0, "  and no sound")
 eq(pform.error:GetText(), "", "  refused by the form, not by the core (no core error)")
 -- A member leaves: a spot again, the controls back.
 demoDo("-")
@@ -1283,6 +1353,15 @@ do
     local second = core().Model().mine
     check(second ~= nil and not second.ended and second.id ~= first.id, "  posted as a new listing")
     eq(second.note, "note modifiée", "  with the edited note")
+    -- Mettre à jour on a live listing: the posting sound too (the game's
+    -- finder plays it for its own updates).
+    PP.GroupesForm.OpenPublish(true)
+    WoW.advance(1)
+    typeInto(ef.note, "note encore modifiée")
+    played = {}
+    PP.GroupesForm.Submit()
+    eq(core().Model().mine.note, "note encore modifiée", "Mettre à jour: the listing updated")
+    eq(table.concat(played, ","), "8458", "  with the posting sound")
     -- Mettre à jour clicked after the listing ended, before the form is
     -- redrawn (redraws wait a moment): nothing posted from that click.
     PP.GroupesForm.OpenPublish(true)

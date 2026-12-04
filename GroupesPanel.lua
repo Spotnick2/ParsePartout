@@ -94,7 +94,7 @@ local S = GroupesPanel.STYLE
 
 -- Heights of each kind of row. A listing with an application has its state
 -- on a third line (appLine more).
-GroupesPanel.H = { header = 24, sub = 24, listing = 46, appLine = 22, apply = 64, player = 28, playerNote = 42,
+GroupesPanel.H = { header = 24, sub = 24, listing = 46, appLine = 22, apply = 64, applyErr = 13, player = 28, playerNote = 42,
                    applicant = 44, mine = 88, notice = 30, result = 34, empty = 40, hidden = 24, filtered = 52, welcome = 220 }
 -- An available player's row: line 1 (the class icon, the name and level, the
 -- three role slots, what they look for, the age; Inviter in the age's place
@@ -570,7 +570,9 @@ function GroupesPanel.Elements(src, m, t)
             local withApp = l.app ~= nil and (openApp(l.app) or l.app.state == "failed" or l.app.result == true)
             add({ kind = "listing", key = k, l = l, leading = leading, alt = i % 2 == 0, withApp = withApp,
                   h = H.listing + (withApp and H.appLine or 0) })
-            if view.open == k and not openApp(l.app) then add({ kind = "apply", key = k .. ":a", l = l }) end
+            if view.open == k and not openApp(l.app) then
+                add({ kind = "apply", key = k .. ":a", l = l, h = H.apply + GroupesPanel.ApplyErrorHeight() })
+            end
         end
         if #listings == 0 and hidden > 0 and actHidden == 0 and #why == 1 and why[1] == "group" then
             -- Only Groupes compatibles, only for being in a group: said
@@ -1109,8 +1111,25 @@ function BUILD.apply(row)
     GroupesPanel.Placeholder(row.note, "GROUPS_NOTE_PH_APPLY")
     row.count = styled(row, "hint", "RIGHT")
     row.count:SetPoint("RIGHT", row.cancel, "LEFT", -6, 0)
-    row.error = font(row, "GameFontRedSmall", "RIGHT")
-    row.error:SetPoint("TOPRIGHT", row, "TOPRIGHT", -S.rightPad, -9)
+    -- A refusal has its own line under the roles (the row grows for it), the
+    -- row's width, two lines at most: hung from the corner, a long one ran
+    -- across the roles (seen in game, 2026-12-04).
+    row.error = font(row, "GameFontRedSmall", "LEFT")
+    row.error:SetWordWrap(true)
+    row.error:SetMaxLines(2)
+end
+
+-- The room the apply row's refusal takes: none, or one or two lines, from its
+-- text's width against the row's.
+function GroupesPanel.ApplyErrorHeight()
+    if not view.applyError or view.applyError == "" then return 0 end
+    local lines = 1
+    if panel and panel.errMeasure then
+        panel.errMeasure:SetText(view.applyError)
+        local room = (panel.scroll:GetWidth() or 0) - GroupesPanel.TEXT_X - S.rightPad
+        if width(panel.errMeasure) > room then lines = 2 end
+    end
+    return 4 + lines * GroupesPanel.H.applyErr
 end
 
 function BUILD.player(row)
@@ -1478,7 +1497,20 @@ function INIT.apply(row, el)
     row.go:SetText(L("GROUPS_APPLY"))
     row.cancel:SetText(L("GROUPS_CANCEL"))
     row.go:SetEnabled(chosen ~= nil and not current.ended[el.key])
-    row.error:SetText(view.applyError or "")
+    -- The refusal on its own line under the roles; a row held under the
+    -- pointer can't grow yet (its listing changed: no role to choose any
+    -- more), so there it takes the roles' line.
+    local err = view.applyError or ""
+    local grown = el.h > GroupesPanel.H.apply
+    row.error:ClearAllPoints()
+    row.error:SetPoint("TOPLEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, (err ~= "" and not grown) and -8 or -28)
+    row.error:SetPoint("RIGHT", row, "RIGHT", -S.rightPad, 0)
+    if err ~= "" and not grown then
+        row.as:SetText("")
+        row.only:Hide(); row.onlyWord:Hide()
+        for _, cb in ipairs(row.radios) do cb:Hide() end
+    end
+    row.error:SetText(err)
 end
 
 local function playerWhat(f)
@@ -1733,7 +1765,7 @@ function GroupesPanel.Apply(el)
     if not c then return end
     if current.ended[el.key] or not stillListing(c, el.l) then
         view.applyError = L("GROUPS_APPLY_ERR_changed")
-        return GroupesPanel.Redraw()
+        return GroupesPanel.Redraw()           -- held under the pointer: the form stays to say why
     end
     local ok, why = c.Apply(el.l.key, view.applyRole, view.applyNote)
     if ok then
@@ -2013,6 +2045,8 @@ local function build()
     if title then panel.demo:SetPoint("LEFT", title, "RIGHT", 8, 0) else panel.demo:SetPoint("TOPLEFT", top, "TOPLEFT", 11, -30) end
     -- Measures the columns' texts (MeasureColumns).
     panel.measure = font(page, "GameFontNormal", "LEFT")
+    panel.errMeasure = font(page, "GameFontRedSmall", "LEFT")
+    panel.errMeasure:Hide()
     panel.measure:Hide()
 
     -- The list.

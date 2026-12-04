@@ -403,7 +403,11 @@ Blizzard's frame is ever written.
   `GX` or a replacement frees the slot and leaves the result line, even once the row is gone.
 - **Applying** opens inline under the row, one at a time: the role preselected, only needed
   roles the class can take (a class with one role sees it, with nothing to tick), a 40-letter
-  note with a placeholder. Then the row itself grows a third line: an hourglass, the state in
+  note with a placeholder. A refusal at the source (10 s since the last application to that
+  leader, five open, the listing changed) is red on its own line under the roles, the row's
+  width, two lines at most, the row grown for it; a form held under the pointer can't grow yet
+  (its listing changed: nothing left to choose), so there it takes the roles' line. Then the row
+  itself grows a third line: an hourglass, the state in
   gold ("En attente · Soigneur"; "Pending · Healer") and Retirer at the right (a secondary
   button: the dark silver `UIMenuButtonStretchTemplate` the finder's own Delist uses, gold text,
   its native highlight; the footer's actions stay red), over a warm gold
@@ -570,6 +574,10 @@ Blizzard's frame is ever written.
 
 ## Alerts and counts
 
+- **Posting** (Publier, Mettre à jour) and **listing oneself** (Me rendre disponible, its
+  update) play the sound the game's finder plays for its own listing (`SOUNDKIT.PVP_ENTER_QUEUE`,
+  8458 in 71139, `Blizzard_LFGVanilla_Listing.lua`), only once the core took it (the owner,
+  2026-12-04). The player's own click's feedback, so no setting: the game's sound settings.
 - **A new applicant** (the leader): one chat line, "Théo Mousse postule comme Soigneur pour
   Zul'Farrak. [Voir]", and a soft sound (8960, the ready check: P10), at most one sound per 15 s; once per GUID
   per listing (`alerted`), across withdraw and reapply. Settings `groupChat` and `groupSound`.
