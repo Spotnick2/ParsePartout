@@ -897,7 +897,7 @@ def _prune(state, now):
 
 
 def run(armory, config, work, recipe_map, iface, template, first=False, rebaseline=False,
-        now=None, fetch_errors=(), lua=None, token=read_token, transport=http):
+        now=None, fetch_errors=(), lua=None, token=None, transport=None):
     """build, the checks, then the upload when it is due. Called under the run lock.
     Returns the exit code; state.json records the run."""
     now = int(now if now is not None else time.time())
@@ -937,7 +937,7 @@ def run(armory, config, work, recipe_map, iface, template, first=False, rebaseli
         if not config.get(k):
             return done("stopped: the configuration has no %s" % k, EXIT_STOPPED)
     try:
-        tok = token()
+        tok = (token or read_token)()   # looked up now: a patched read_token is the one read
     except BuildError as e:
         return done("stopped: %s" % e, EXIT_STOPPED)
     meta = metadata(config, version, changelog(now, len(b["with_data"]), len(b["portraits"])))
@@ -946,7 +946,7 @@ def run(armory, config, work, recipe_map, iface, template, first=False, rebaseli
     state.setdefault("attempts", []).append(attempt)
     write_state(work, state)            # the version is used before the POST goes
     try:
-        fid = upload(b["zip"], config["curseforge_project"], meta, tok, transport)
+        fid = upload(b["zip"], config["curseforge_project"], meta, tok, transport or http)
     except UploadError as e:
         attempt["outcome"] = "timed out" if e.timed_out else "failed"
         attempt["error"] = str(e)
@@ -962,13 +962,13 @@ def run(armory, config, work, recipe_map, iface, template, first=False, rebaseli
     return done("uploaded %s as file %d" % (version, fid), EXIT_OK)
 
 
-def test_upload(config, work, iface, template, now, token=read_token, transport=http):
+def test_upload(config, work, iface, template, now, token=None, transport=None):
     """A pack with no character, as an alpha, to check the project before any guild data goes
     (docs/ARMORY.md, Delivery 5.1). status lists it until `deleted` records it."""
     for k in ("curseforge_project", "curseforge_game_version"):
         if not config.get(k):
             raise BuildError("the configuration has no %s" % k)
-    tok = token()
+    tok = (token or read_token)()
     folder = Path(work) / "test-upload" / PACK
     if folder.parent.exists():
         shutil.rmtree(folder.parent)
@@ -985,7 +985,7 @@ def test_upload(config, work, iface, template, now, token=read_token, transport=
                     release="alpha", name="Test (no data, to delete)")
     state = read_state(work)
     try:
-        fid = upload(zip_path, config["curseforge_project"], meta, tok, transport)
+        fid = upload(zip_path, config["curseforge_project"], meta, tok, transport or http)
     except UploadError as e:
         state.setdefault("test_files", []).append({"file": None, "at": now, "error": str(e)})
         write_state(work, state)

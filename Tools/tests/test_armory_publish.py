@@ -93,6 +93,10 @@ class FakeTasks:
 class Publish(tb.Base):
     def setUp(self):
         super().setUp()
+        # No test ever reads the owner's real token: a token comes only from the fakes.
+        guard = mock.patch.object(ap, "TOKEN_FILE", self.tmp / "no-token-here.txt")
+        guard.start()
+        self.addCleanup(guard.stop)
         self.net = PurgingArmory(self.tmp)
         self.net.members = []
         for i in range(20):
