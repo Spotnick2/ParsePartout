@@ -268,6 +268,24 @@ recipes, a 343 KB `Data.lua`), out of combat. Three screenshots, read and delete
   Armory's `/professions` exactly. The club's `professionRank` reads 1 for both (skills 256 and
   198): not the skill.
 
+### The Armory reader (#59): the lecteur procedure
+
+Run #637 (2026-12-04, build 71139, an `enUS` client at UI scale 0.64), `main` at 8abf13c and the
+real pack (the day's build: 401 characters, 397 portraits), before v1.2.0. Four screenshots,
+read and deleted.
+- **The tooltip.** Seven guildmates hovered in the Annuaire, each with its portrait: all 8 lines,
+  158 px high, padding right 48, bottom 0 (none short enough for the bottom padding, which
+  `test_armory` covers). The portrait round, sharp, in the top right corner, clear of the text
+  (the owner: yes). The lines: the professions with their skill, then "77 recipes".
+- **The padding reset.** The next tooltip, someone else's: padding 0, 0.
+- **The footer.** "Armory: Dec 4"; `/pp erreurs`' state line "pack of Dec 4 loaded".
+- **Options.** The switch "Armory data", on, with its hint (the owner: yes). The page itself
+  ran past the bottom of the Options frame (its Groups section; the group board's fix).
+- **A4 in this client's language:** every SkillLine id named. French names need a `frFR`
+  client; the reader takes them from the client.
+- Step 2's check failed on the probe's own mistake: it read `Armory.Shown()`, which starts the
+  load and returns nothing. It now reads `Armory.Data()`.
+
 ### The group board (#6): PR D's acceptance run, first pass (2026-12-04, 71139)
 
 One client in English at UI scale 0.64 (tableau), then the owner's two accounts (chef on A,

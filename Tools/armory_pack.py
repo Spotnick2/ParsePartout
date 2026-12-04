@@ -808,7 +808,7 @@ def metadata(config, version, text, release="release", name=None):
          "releaseType": release, "gameVersions": [config["curseforge_game_version"]]}
     r = config.get("curseforge_requires")
     if r:
-        m["relations"] = {"projects": [{"slug": r["slug"], "projectID": str(r["project"]),
+        m["relations"] = {"projects": [{"slug": r["slug"], "projectID": r["project"],
                                         "type": "requiredDependency"}]}
     return m
 

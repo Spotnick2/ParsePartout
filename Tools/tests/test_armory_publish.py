@@ -147,7 +147,8 @@ class TestRun(Publish):
         self.assertEqual((m["releaseType"], m["changelogType"]), ("release", "markdown"))
         self.assertEqual(m["displayName"], "Parse Partout Armurerie " + version)
         self.assertEqual(m["relations"], {"projects": [
-            {"slug": "parse-partout", "projectID": "1787925", "type": "requiredDependency"}]})
+            {"slug": "parse-partout", "projectID": 1787925, "type": "requiredDependency"}]},
+            "an integer: CurseForge answers 400 to a string (measured 2026-12-04)")
         self.assertIn(": 20 personnages, 20 portraits. / Data from ", m["changelog"])
         self.assertTrue(m["changelog"].startswith("Données du "))
         name, data = self.cf.parts()["file"]
