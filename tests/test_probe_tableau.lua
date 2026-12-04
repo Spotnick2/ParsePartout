@@ -84,7 +84,7 @@ for i = 2, #steps do
     end
 end
 eq(#errors, 0, "no setup throws" .. (errors[1] and (": " .. errors[1]) or ""))
-eq(#order, 48, "48 states shot: 8 states, 2 languages, 3 scales")
+eq(#order, 54, "54 states shot: 9 states, 2 languages, 3 scales")
 
 local function has(label, text, msg)
     local s = shots[label] or ""
@@ -114,6 +114,8 @@ for _, scale in ipairs({ "0.64", "0.80", "1.00" }) do
         has(at("11 raid"), "mine=1", "frame 11: a raid's Mon groupe")
         has(at("11 raid"), "applicant=5", "  its five applicants")
         has(at("1 browsing"), "scroll 0", "  at the top")
+        has(at("available"), "mode avail", "the availability panel")
+        has(at("available"), "| fit ok", "  its instance's menu measured inside it")
     end
 end
 
@@ -131,5 +133,24 @@ for _, m in ipairs(WoW.addonSent) do
     for _, k in ipairs(PP.Groupes.KINDS) do if k == kind then board = board + 1 end end
 end
 eq(board, 0, "nothing of the board sent")
+
+-- The availability's measure, as the client lays the panel out (the stub
+-- lays nothing out: its edges set by hand).
+local av = PP.GroupesForm._test.ui().avail
+av:Show(); av.inst:Show()
+av._right, av.inst._left, av.inst._right = 450, 280, 442
+check(Tb.fitAvail(), "the instance's menu inside the panel: fits")
+av.inst._right = 480
+local fitOk, fitWhy = Tb.fitAvail()
+check(not fitOk, "  past its right edge: doesn't [" .. tostring(fitWhy) .. "]")
+av._right, av.inst._left, av.inst._right = nil, nil, nil
+-- A shot whose measure came out past the edge fails its step.
+local availSettle
+for _, st in ipairs(steps) do
+    if st.screenshot == "tableau available fr 0.64" then availSettle = st end
+end
+Tb.G.obs["available fr 0.64"] = "scale 0.64 | mode avail | fit OUT: the instance's menu 200 wide, its right end -30 inside the panel"
+check(availSettle and not availSettle.check(), "a measure past the edge fails the availability's step")
+Tb.G.obs["available fr 0.64"] = nil
 
 done("test_probe_tableau")

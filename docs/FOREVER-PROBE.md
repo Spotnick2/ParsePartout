@@ -14,7 +14,8 @@ Deploy it with `pwsh Tools\deploy.ps1 -Probe`, then `/reload` in game:
   board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`,
   and its publishing form's (`Tools/PartoutProbe/Publier.lua`) is `publier`; the board beside the
   V3 frames (`Tools/PartoutProbe/Tableau.lua`) is `tableau`, and PR D's two-client acceptance run
-  (`Tools/PartoutProbe/Alertes.lua`) is `chef` on the leader's client with `candidat` on the other;
+  (`Tools/PartoutProbe/Alertes.lua`) is `chef` on the leader's client with `candidat` on the other,
+  and its rerun of what the first pass didn't see is `chef2` with `candidat2`;
   the Armory pack's (#36, `Tools/PartoutProbe/Armory.lua`) is `armurerie`.
 - Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log, and
   `PartoutProbeDB.groupes.activities[<locale>]`: every activity's name in that client's language)
@@ -177,10 +178,11 @@ the next one waits for the redraws, logs the board as drawn (the rows' kinds, th
 scroll, the tooltip's first line) and takes a screenshot. The states, by V3 frame: 1 browsing
 (`/pp demo`), 2 applying (the first joinable listing's inline form), 15 a long board (scrolled to
 the end), 17 long texts (the longest note's tooltip), 9 publishing (`groupe`), the `quatre` demo's
-form, 10 the leader (`groupe` published, three applicants) and 11 a raid (`raid` published on
-Molten Core with no minimum, five applicants); in French and English (the addon's language: an
-English client keeps its own instance and class names), at effective scales 0.64, 0.8 and 1.0:
-48 shots, about 5 s each. Nothing is sent or invited (the demo). The language and the finder's
+form, 10 the leader (`groupe` published, three applicants), 11 a raid (`raid` published on
+Molten Core with no minimum, five applicants) and the availability panel (its instance's menu
+measured inside the panel, `GetLeft` / `GetRight`); in French and English (the addon's language:
+an English client keeps its own instance and class names), at effective scales 0.64, 0.8 and 1.0:
+54 shots, about 5 s each. Nothing is sent or invited (the demo). The language and the finder's
 scale are put back at the end or on Stop (the language found is kept in
 `PartoutProbeDB.tableau`). `tests/test_probe_tableau.lua` walks it on the stub finder.
 
@@ -201,6 +203,18 @@ back by the query; the availability, lowered on joining; A's listing ended by A'
 once A reads offline, gone at its expiry. The log holds our strings, GUIDs and the board's ids.
 `tests/test_probe_alertes.lua` drives each procedure's waits with the other client's messages;
 the group, the `/reload` and the logoff are left to the game.
+
+**chef2** and **candidat2** (#6, the rerun of what the first pass of chef and candidat didn't see,
+below; the same two clients). Each step that needs the other client idle says what that client's
+panel must show first. A: a one-spot listing, B's application, Refuser once B's finder is closed;
+B's availability seen; a new one-spot listing, B applies, Inviter, the join filling it (an
+auto-accepted invite is fine); posting again while leading the group (while the form is open, its
+state is logged: Publier enabled or not, its explanation, its error); the switch off, then on;
+leaving the group, a last listing, the logoff. B: the refusal counted with the finder closed (an
+answer that came while the finder was open is reported, not waited for); the answer seen; the
+availability panel measured in game, then raised (its error line logged if it refuses); the join
+lowering it; A's listing while leading, ended by A's switch; out of the group, A's last listing,
+hidden once A reads offline; its expiry, optional (7 min).
 
 ## Measured
 
@@ -253,6 +267,36 @@ recipes, a 343 KB `Data.lua`), out of combat. Three screenshots, read and delete
   the five skills `C_SkillInfo.GetSkillLineInfoByID` reads (rank and maximum) equal the
   Armory's `/professions` exactly. The club's `professionRank` reads 1 for both (skills 256 and
   198): not the skill.
+
+### The group board (#6): PR D's acceptance run, first pass (2026-12-04, 71139)
+
+One client in English at UI scale 0.64 (tableau), then the owner's two accounts (chef on A,
+candidat on B), both in Gadgetzan, GuildSpy on.
+- **tableau**: 49 of 49 checks; the 48 shots reviewed: nothing overlaps or is cut in any state,
+  language or scale, truncated names and notes end in an ellipsis and are whole in their
+  tooltips. A tooltip keeps the UI's scale when the procedure scales only the finder (the
+  procedure's method, not the board). The availability panel wasn't among its states, and its
+  instance's menu ran about 38 units past the finder (the owner's screenshot): it now has its own
+  field column, from its widest label, and the menu runs to the panel's right edge
+  (`test_groupes_ui`); tableau's `available` state measures it.
+- **Measured on A**: B's application gives one line with [Voir] and the button's count; the
+  ready-check sound (asked); the button's tooltip line; [Voir] with the right button and the
+  button's left-click each open the board at B's row with the count cleared; an application
+  withdrawn and made again gives no second line; Shift-left-click opens the board, a left-click
+  with nothing new the directory; in combat a [Voir] click leaves the finder closed with its line;
+  Refuser; Inviter, the invited row without Inviter; B's join fills a one-spot listing and lowers
+  B's availability; Republier, then Annuler, posts nothing; the switch off clears the count on the
+  button and the tab.
+- **Measured on B**: A's listing counted on the button until the board shows it; the application
+  withdrawn and made again; after a `/reload` the board refilled by the query; A's whisper from
+  B's availability row received.
+- **Not seen, rerun as chef2 / candidat2**: B's refusal count (B's finder was most likely open
+  when it came, and what is shown is seen); A's count for B's second application (it came while
+  A's board was still open: the line came); B's availability (live on neither client; no error in
+  Bugsy; the panel's error line wasn't recorded); A posting again while leading after the filled
+  listing (no listing reached B; the stub posts it through the form); B's view of the switch, the
+  logoff and the expiry (B's panel finished before A's last steps). B's invite count: B accepts
+  invites automatically and joined within a second; the count is the refusal's code path.
 
 ### The group board (#6): the finder procedure
 

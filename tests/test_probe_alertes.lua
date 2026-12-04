@@ -246,8 +246,180 @@ waits(cand[10], "candidat 10: A's listing there (the query, here already known)"
 check(core().RaiseFlag({ kind = "d", activity = 0, roles = "d", note = "" }), "B makes itself available")
 waits(cand[11], "candidat 11: available, the finder closed")
 
+--------------------------------------------------------------------------------
+-- chef2, on A: the rerun (Denise Roy is B)
+--------------------------------------------------------------------------------
+
+local A2 = fresh()
+local c2 = A2.chef2
+ok, why = c2[1].run()
+check(ok, "chef2: the first step passes in Parse Partout, solo, no listing [" .. tostring(why) .. "]")
+
+check(core().List({ kind = "d", activity = 808, need = { t = 0, h = 1, d = 1 }, minLevel = 0, note = "" }), "A posts two spots")
+WoW.advance(1)
+local _, d2 = c2[2].wait()
+check(d2:find("one spot", 1, true) ~= nil, "chef2 2: two spots: asks for one [" .. tostring(d2) .. "]")
+core().TakeDown()
+WoW.advance(1)
+check(core().List({ kind = "d", activity = 808, need = { t = 0, h = 0, d = 1 }, minLevel = 0, note = "" }), "  one spot")
+waits(c2[2], "  then it passes")
+local r1 = core().Model().mine.id
+
+from("Denise Roy", "GA", { id = r1, op = 30, role = "d", note = "" }, "WHISPER")
+waits(c2[3], "chef2 3: B's application")
+eq(A2.G.b, DENISE, "  B remembered")
+core().Decline(DENISE)
+waits(c2[4], "chef2 4: Refuser")
+
+do
+    local ok5, d5 = c2[5].wait()
+    check(not ok5 and d5 == "Retirer l'annonce first", "chef2 5: the listing still up: take it down first [" .. tostring(d5) .. "]")
+end
+core().TakeDown()
+WoW.advance(1)
+check(not c2[5].wait(), "  taken down, B not available yet: waiting")
+from("Denise Roy", "LF", { id = 800, rev = 800, kind = "d", activity = 0, roles = "d", age = 0, note = "" })
+waits(c2[5], "  B available")
+
+check(core().List({ kind = "d", activity = 808, need = { t = 0, h = 0, d = 1 }, minLevel = 0, note = "" }), "A posts a new one-spot listing")
+waits(c2[6], "chef2 6: the new listing")
+local r2 = core().Model().mine.id
+check(r2 ~= r1, "  a new id")
+
+from("Denise Roy", "GA", { id = r2, op = 32, role = "d", note = "" }, "WHISPER")
+local _, d7 = c2[7].wait()
+check(d7:find("Inviter", 1, true) ~= nil, "chef2 7: B applied: asks for Inviter [" .. tostring(d7) .. "]")
+core().Invite(DENISE)
+WoW.advance(1)
+WoW.group = { leader = true, units = { { guid = DENISE, name = "Denise Roy", class = "PRIEST" } } }
+WoW.fire("GROUP_ROSTER_UPDATE")
+from("Denise Roy", "LX", { id = 800 })
+waits(c2[7], "  B joins: the listing filled")
+checks(c2[7], "  B's availability lowered on joining")
+
+-- Posting again, leading the group, through the form as the player does.
+PP.FinderTab.Open()
+shown()
+PP.GroupesForm.OpenPublish(false)
+WoW.advance(1)
+local _, d8 = c2[8].wait()
+check(d8:find("form open: Publier enabled", 1, true) ~= nil, "chef2 8: the form's state while it is open [" .. tostring(d8) .. "]")
+PP.GroupesForm.Submit()
+WoW.advance(1)
+local _, d8b = c2[8].wait()
+eq(d8b, "close the finder", "  posted: close the finder")
+finder:Hide()
+waits(c2[8], "  then it passes")
+check(core().Model().mine.id ~= r2, "  a new listing, leading a group of two")
+
+eq(c2[9].button, "Turn off", "chef2 9: the switch's button")
+c2[9].run()
+checks(c2[9], "  off: no count anywhere")
+c2[10].run()
+checks(c2[10], "chef2 10: on again")
+
+local _, d11 = c2[11].wait()
+eq(d11, "leave the group", "chef2 11: in a group: leave it first")
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.advance(2)
+check(core().List({ kind = "d", activity = 808, need = { t = 0, h = 1, d = 2 }, minLevel = 0, note = "" }), "A posts once more")
+waits(c2[11], "  then it passes")
+
+--------------------------------------------------------------------------------
+-- candidat2, on B: the rerun (Félix Gagnon is A)
+--------------------------------------------------------------------------------
+
+local B2 = fresh()
+local k2 = B2.candidat2
+ok, why = k2[1].run()
+check(ok, "candidat2: the first step passes [" .. tostring(why) .. "]")
+
+from("Félix Gagnon", "GL", gl(100, 799, { t = 0, h = 0, d = 1 }))
+waits(k2[2], "candidat2 2: A's listing counted")
+checks(k2[2], "  on the button")
+eq(PartoutProbeDB.alertes2.leader, FELIX, "  A remembered")
+
+PP.FinderTab.Open()
+shown()
+check(core().Apply(key, "d", ""), "B applies")
+local ok3, k3 = k2[3].wait()
+check(not ok3 and k3 == "close the finder", "candidat2 3: applied, the finder open: close it [" .. tostring(k3) .. "]")
+finder:Hide()
+waits(k2[3], "  closed: it passes")
+
+-- The answer while the finder was open is reported, not waited for forever.
+k2[4].when()
+PP.FinderTab.Open()
+shown()
+k2[4].wait()
+finder:Hide()
+k2[4].when()
+local app2 = core()._test.apps()[key]
+from("Félix Gagnon", "GR", { id = 100, op = app2.op, code = "d" }, "WHISPER")
+waits(k2[4], "candidat2 4: A's refusal")
+checks(k2[4], "  counted on the button, the finder closed")
+do
+    -- The same with the finder open while waiting: the check says so.
+    local saved = B2.G.sawOpen
+    B2.G.sawOpen = true
+    local okOpen, dOpen = k2[4].check()
+    check(not okOpen and dOpen:find("finder was open", 1, true) ~= nil, "  the finder open while waiting: reported [" .. tostring(dOpen) .. "]")
+    B2.G.sawOpen = saved
+end
+
+PP.FinderTab.Open()
+shown()
+waits(k2[5], "candidat2 5: the answer shown: the count gone")
+
+PP.GroupesForm.OpenAvail(false)
+WoW.advance(1)
+waits(k2[6], "candidat2 6: the availability panel")
+checks(k2[6], "  measured (not laid out on the stub)")
+PP.GroupesForm.SubmitAvail()
+WoW.advance(1)
+local ok7, k7 = k2[7].wait()
+check(not ok7 and k7 == "close the finder", "candidat2 7: available, the finder open: close it [" .. tostring(k7) .. "]")
+finder:Hide()
+waits(k2[7], "  closed: it passes")
+
+from("Félix Gagnon", "GX", { id = 100, reason = "x" })
+from("Félix Gagnon", "GL", gl(200, 799, { t = 0, h = 0, d = 1 }))
+local _, k8 = k2[8].wait()
+eq(k8, "apply to A's new listing", "candidat2 8: A's new listing: apply")
+WoW.advance(11)                                   -- the source's 10 s between two applications to one leader
+do local okA, whyA = core().Apply(key, "d", ""); check(okA, "  B applies [" .. tostring(whyA) .. "]") end
+local app3 = core()._test.apps()[key]
+from("Félix Gagnon", "GR", { id = 200, op = app3.op, code = "i" }, "WHISPER")
+WoW.group = { units = { { guid = FELIX, name = "Félix Gagnon", class = "WARRIOR" } } }
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.advance(2)
+waits(k2[8], "  joined")
+checks(k2[8], "  the availability lowered on joining")
+
+from("Félix Gagnon", "GX", { id = 200, reason = "f" })
+from("Félix Gagnon", "GL", gl(300, 799))
+waits(k2[9], "candidat2 9: A's listing while leading")
+eq(PartoutProbeDB.alertes2.id3, 300, "  remembered")
+check(not k2[10].wait(), "candidat2 10: still live: waiting")
+from("Félix Gagnon", "GX", { id = 300, reason = "x" })
+waits(k2[10], "  ended by the switch")
+
+local _, k11 = k2[11].wait()
+check(k11:find("in a group", 1, true) ~= nil, "candidat2 11: still in the group: waiting [" .. tostring(k11) .. "]")
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.advance(2)
+from("Félix Gagnon", "GL", gl(400, 799))
+waits(k2[11], "  out of the group, A's last listing")
+eq(PartoutProbeDB.alertes2.id4, 400, "  remembered")
+from("Félix Gagnon", "GX", { id = 400, reason = "x" })
+waits(k2[12], "candidat2 12: gone also passes (hidden is the game's)")
+waits(k2[13], "candidat2 13: gone")
+check(k2[14].reload == true, "candidat2 14: the /reload")
+
 -- Each wait has a timeout, each screenshot a label of its procedure.
-for name, steps in pairs({ chef = chef, candidat = cand }) do
+for name, steps in pairs({ chef = chef, candidat = cand, chef2 = c2, candidat2 = k2 }) do
     for i, st in ipairs(steps) do
         if st.wait then check((st.timeout or 0) > 0, name .. " " .. i .. ": a wait with a timeout") end
         if st.screenshot then check(st.screenshot:find("^" .. name .. " ") ~= nil, name .. " " .. i .. ": its screenshot's label") end

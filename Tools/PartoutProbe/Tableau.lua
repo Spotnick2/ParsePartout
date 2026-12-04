@@ -1,7 +1,8 @@
 -- PartoutProbe, Tableau.lua: the group board beside the V3 mockups (#6, the
 -- comparison carried from PR C to PR D's in-game run): frame 1 browsing, 2
 -- applying, 9 publishing, 10 the leader, 11 a raid, 15 a long board, 17 long
--- texts, and the quatre demo (four long names), each set up through
+-- texts, the quatre demo (four long names) and the availability panel (its
+-- instance's menu measured inside the panel), each set up through
 -- /pp demo and the board's own paths, then logged and screenshotted, in
 -- French and English, at effective scales 0.64, 0.8 and 1.0. Hands-free:
 -- each setup runs on arriving at its step, the next one waits for the
@@ -176,7 +177,16 @@ local function publish(activity, submit, minLevel)
     if submit then after(0.5, function() P.GroupesForm.Submit() end) end
 end
 
--- The states, each a V3 frame (or the quatre demo).
+-- The availability panel's instance menu, as the client laid it out: its
+-- right end inside the panel (it once ran past the finder).
+local function fitAvail()
+    local f = pp().GroupesForm._test.ui().avail
+    local l, r, pr = f.inst:GetLeft(), f.inst:GetRight(), f:GetRight()
+    if not (f.inst:IsShown() and l and r and pr) then return true, "the instance's menu not laid out" end
+    return r <= pr + 0.5, string.format("the instance's menu %.0f wide, its right end %.0f inside the panel", r - l, pr - r)
+end
+
+-- The states, each a V3 frame (or the quatre demo, or the availability).
 local STATES = {
     { label = "1 browsing", args = "" },
     { label = "2 applying", args = "", more = function()
@@ -193,6 +203,7 @@ local STATES = {
     { label = "quatre", args = "quatre", more = function() publish() end },
     { label = "10 leader", args = "groupe", more = function() publish(nil, true) end, wait = ARRIVALS },
     { label = "11 raid", args = "raid", more = function() publish(MC, true, 0) end, wait = ARRIVALS_RAID },
+    { label = "available", args = "", more = function() pp().GroupesForm.OpenAvail(false) end, fit = function() return fitAvail() end },
 }
 
 local function setup(st, lang, scale)
@@ -214,13 +225,17 @@ local function settle(st, lang, scale)
             if not pp().FinderTab.IsShown() then return false, "the board isn't shown" end
             G.readyAt = nil
             local s = snapshot()
+            if st.fit then
+                local ok, d = st.fit()
+                s = s .. " | fit " .. (ok and "ok" or "OUT") .. ": " .. d
+            end
             G.obs[label] = s
             say(label .. ": " .. s)
             return true, s
         end,
         check = function()
             local s = G.obs[label]
-            return s ~= nil, s or "nothing observed: the board wasn't shown"
+            return s ~= nil and not s:find("| fit OUT", 1, true), s or "nothing observed: the board wasn't shown"
         end,
         timeout = 25,
         screenshot = "tableau " .. label,
@@ -264,4 +279,4 @@ steps[#steps + 1] = { text = "Type /reload to save the results.", reload = true 
 Probe:Steps("tableau", steps)
 
 NS._test.tableau = { steps = steps, preflight = preflight, restore = restore, snapshot = snapshot, G = G,
-    STATES = STATES, onDemo = onDemo, joinableRow = joinableRow, longestNoteRow = longestNoteRow }
+    STATES = STATES, fitAvail = fitAvail, onDemo = onDemo, joinableRow = joinableRow, longestNoteRow = longestNoteRow }

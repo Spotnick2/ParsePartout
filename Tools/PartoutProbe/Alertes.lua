@@ -466,8 +466,287 @@ local candidat = {
     { text = "Type /reload to save the results.", reload = true },
 }
 
+--------------------------------------------------------------------------------
+-- The rerun (2026-12-04): only what the first run didn't see, on the same two
+-- clients. A: /fp steps partout chef2     B: /fp steps partout candidat2
+-- B's refusal counted with its finder closed; B's availability (its panel
+-- measured, then raised and seen on A); A posting again while leading after a
+-- filled listing; A's switch ending the listing on B; A's logoff hiding it.
+-- An auto-accepted invite is fine: B joining at once is all the rerun needs.
+-- Where the first run stalled with no trace, the step logs what stopped it.
+--------------------------------------------------------------------------------
+
+G.said = {}
+-- A diagnostic, once per change: the log keeps it when a step is finished by hand.
+local function sayChange(key, text)
+    if G.said[key] ~= text then G.said[key] = text; say(text) end
+end
+local function needOf(mine)
+    local n = mine and mine.need or {}
+    return (n.t or 0) + (n.h or 0) + (n.d or 0)
+end
+local function firstPending(listingId)
+    local mine = model().mine
+    if not (live(mine) and mine.id == listingId) then return nil end
+    for _, a in ipairs(mine.applicants) do
+        if a.outcome == "pending" then return a end
+    end
+end
+-- The publish form as drawn: what would stop Publier.
+local function publishState()
+    local P = pp()
+    if P.GroupesPanel.Mode() ~= "publish" then return nil end
+    local f = P.GroupesForm._test.ui().publish
+    return string.format("form open: Publier %s, explain %q, error %q, tip %q",
+        f.foot.go:IsEnabled() and "enabled" or "DISABLED", tostring(f.explain:GetText() or ""),
+        tostring(f.error:GetText() or ""), tostring(f.foot.go.tip or ""))
+end
+-- The availability panel as drawn: its error line, and its instance menu
+-- inside it (it once ran past the finder).
+local function availPanel() return pp().GroupesForm._test.ui().avail end
+local function availError()
+    local f = availPanel()
+    return f and f:IsShown() and tostring(f.error:GetText() or "") or ""
+end
+local function availFit()
+    local f = availPanel()
+    local l, r, pr = f.inst:GetLeft(), f.inst:GetRight(), f:GetRight()
+    if not (f.inst:IsShown() and l and r and pr) then return true, "the instance's menu not laid out" end
+    return r <= pr + 0.5, string.format("the instance's menu %.0f wide, its right end %.0f inside the panel", r - l, pr - r)
+end
+
+local function chef2Preflight()
+    local ok, why = common()
+    local live1 = live(model().mine)
+    G.id1, G.id2, G.id3, G.b, G.said = nil, nil, nil, nil, {}
+    return ok and not live1, why .. ", listing " .. tostring(live1)
+end
+-- A listing of one spot, posted and the finder closed: its id, else why not.
+local function oneSpot(notId)
+    local mine = model().mine
+    if not live(mine) or (notId and mine.id == notId) then return nil, "waiting for the listing" end
+    if needOf(mine) ~= 1 then return nil, "one spot only, please (Modifier)" end
+    if boardShown() then return nil, "close the finder" end
+    return mine.id
+end
+
+local chef2 = {
+    title = "Group board (#6), client A: the rerun (what the first run didn't see)",
+    rev = 1,
+    { text = "This is A, the leader. Both accounts in Parse Partout, solo, no listing. Start /fp steps partout candidat2 on B now: each panel says when to act on the other.",
+      auto = true, run = chef2Preflight, check = chef2Preflight },
+    { text = "Post a listing seeking ONE spot, in the role B applies as, in a dungeon B can join (/pp groupes, Publier une annonce). Then close the finder.",
+      wait = function()
+          local id, why = oneSpot()
+          if not id then return false, why end
+          G.id1 = id
+          return true, "listing " .. tostring(id)
+      end, timeout = 600 },
+    { text = "Wait: B applies (B's panel).",
+      wait = function()
+          local a = firstPending(G.id1)
+          if not a then return false, "waiting for B's application" end
+          G.b = a.guid
+          return true, "applicant " .. tostring(a.guid)
+      end, timeout = 600 },
+    { text = "Look at B first: its finder CLOSED, its panel at \"Keep the finder closed. Wait: A refuses\". Then here: /pp groupes and Refuser on B's row.",
+      wait = function()
+          if not live(model().mine) then return false, "no listing" end
+          local a = applicantOf(G.b)
+          return a == nil, a and ("B's row: " .. tostring(a.outcome)) or "refused"
+      end, timeout = 600 },
+    { text = "Click Retirer l'annonce. Then wait: B makes itself available (B's panel).",
+      wait = function()
+          if live(model().mine) then return false, "Retirer l'annonce first" end
+          for _, f in ipairs(model().flags) do
+              if f.guid == G.b and not f.hidden then return true, "B available" end
+          end
+          return false, "waiting for B's availability"
+      end, timeout = 900, screenshot = "chef2 b available" },
+    { text = "Post a new listing seeking ONE spot, in the role B applies as. Then close the finder.",
+      wait = function()
+          local id, why = oneSpot(G.id1)
+          if not id then return false, why end
+          G.id2 = id
+          return true, "listing " .. tostring(id)
+      end, timeout = 600 },
+    { text = "Wait: B applies (B's panel). Then /pp groupes and Inviter on B's row. B accepts (auto-accept is fine).",
+      wait = function()
+          local mine = model().mine
+          if grouped() and mine and mine.id == G.id2 and mine.ended == "f" then return true, "filled" end
+          local a = applicantOf(G.b, G.id2)
+          if a and a.outcome == "pending" then return false, "B applied: click Inviter" end
+          if a and a.outcome == "invited" then return false, "invited: waiting for B to join" end
+          return false, "waiting for B's application"
+      end, timeout = 900,
+      check = function()
+          for _, f in ipairs(model().flags) do
+              if f.guid == G.b then return false, "B still available" end
+          end
+          return true, "B's availability lowered on joining"
+      end,
+      screenshot = "chef2 filled" },
+    { text = "Post a listing again, leading this group: Republier l'annonce (or Publier une annonce), then Publier. Close the finder.\nIf Publier won't post, leave the form open a few seconds (its state is logged), then press Done.",
+      wait = function()
+          local st = publishState()
+          if st then sayChange("publish", "chef2 posting again: " .. st) end
+          local mine = model().mine
+          if not live(mine) or mine.id == G.id2 then return false, st or "waiting for the listing" end
+          if boardShown() then return false, "close the finder" end
+          G.id3 = mine.id
+          return true, "listing " .. tostring(G.id3) .. ", in a group of " .. tostring(GetNumGroupMembers())
+      end, timeout = 600, screenshot = "chef2 posted again" },
+    { text = "When B's panel has your new listing (\"A can press Turn off now\"), press Turn off.",
+      button = "Turn off", run = function() pp().Settings.SetGroupBoard(false); return "off" end,
+      check = function()
+          local c = count()
+          return not pp().GroupesLive.On() and c.n == 0 and mapCount() == "" and tabCount() == "",
+              string.format("on %s, count %d, button %q, tab %q", tostring(pp().GroupesLive.On()), c.n, mapCount(), tabCount())
+      end },
+    { text = "When B's panel says the listing ended, press Turn on.",
+      button = "Turn on", run = function() pp().Settings.SetGroupBoard(true); return "on" end,
+      check = function() return pp().GroupesLive.On(), "on" end },
+    { text = "Leave the group, then post a listing once more and close the finder.",
+      wait = function()
+          if grouped() then return false, "leave the group" end
+          local mine = model().mine
+          if not live(mine) or mine.id == G.id3 or mine.id == G.id2 then return false, "waiting for the listing" end
+          return not boardShown(), "close the finder"
+      end, timeout = 600 },
+    { text = "When B's panel shows that listing (\"Log A out now\"), press Finish, then log this character out and stay out until B's panel is done." },
+}
+
+-- B's rerun memory (kept over an accidental /reload).
+local function memo2() PartoutProbeDB.alertes2 = PartoutProbeDB.alertes2 or {}; return PartoutProbeDB.alertes2 end
+local function listingOf(guid)
+    if not guid then return nil end
+    for _, l in ipairs(model().listings) do
+        if l.guid == guid then return l end
+    end
+end
+local function candidat2Preflight()
+    local ok, why = candidatPreflight()
+    PartoutProbeDB.alertes2 = {}
+    G.said, G.sawOpen = {}, nil
+    return ok, why
+end
+
+local candidat2 = {
+    title = "Group board (#6), client B: the rerun (what the first run didn't see)",
+    rev = 1,
+    { text = "This is B, the applicant: A runs /fp steps partout chef2. B in Parse Partout, solo, no listing, not available.",
+      auto = true, run = candidat2Preflight, check = candidat2Preflight },
+    { text = "Keep the finder closed. Wait: A posts a listing (A's panel).",
+      wait = function()
+          for _, t in ipairs(count().targets) do
+              if t.what == "listing" then
+                  for _, l in ipairs(model().listings) do
+                      if l.key == t.key then
+                          local s = memo2()
+                          s.leader, s.id1 = l.guid, l.id
+                          return true, "A's listing " .. tostring(l.id)
+                      end
+                  end
+              end
+          end
+          return false, "no listing counted yet"
+      end, timeout = 900,
+      check = function() return mapCount() ~= "", "button " .. mapCount() end },
+    { text = "/pp groupes, click A's listing, Postuler. Then CLOSE the finder.",
+      wait = function()
+          local l = listingOf(memo2().leader)
+          if not (l and l.app and l.app.state == "sent") then return false, "waiting for the application" end
+          return not boardShown(), "close the finder"
+      end, timeout = 600 },
+    { text = "Keep the finder closed. Wait: A refuses (A's panel).",
+      when = function() G.sawOpen = nil; return true end,
+      wait = function()
+          if boardShown() then G.sawOpen = true end
+          local l = listingOf(memo2().leader)
+          local app = l and l.app
+          if not (app and app.result) then return false, boardShown() and "close the finder" or "waiting for A's answer" end
+          return true, "answered: " .. tostring(app.state)
+      end, timeout = 900,
+      check = function()
+          if G.sawOpen then return false, "the finder was open while waiting: the answer may have been seen there" end
+          return count().answers >= 1 and mapCount() ~= "", string.format("answers %d, button %q", count().answers, mapCount())
+      end,
+      screenshot = "candidat2 refused counted" },
+    { text = "/pp groupes: the answer shows on its row. The count goes.",
+      wait = function()
+          if not boardShown() then return false, "the board isn't shown" end
+          return count().n == 0, "count " .. count().n
+      end, timeout = 300 },
+    { text = "Click Me rendre disponible (List myself): Donjon, any instance, your role. Don't confirm yet: the panel is measured.",
+      wait = function()
+          if pp().GroupesPanel.Mode() ~= "avail" then return false, "waiting for the availability panel" end
+          local ok, d = availFit()
+          G.fit = { ok, d }
+          return true, d
+      end, timeout = 300,
+      check = function()
+          local f = G.fit or {}
+          return f[1] == true, f[2] or "not measured"
+      end,
+      screenshot = "candidat2 availability panel" },
+    { text = "Now confirm (List myself), then close the finder.",
+      wait = function()
+          local err = availError()
+          if err ~= "" then sayChange("avail", "candidat2 availability refused: " .. err) end
+          if not live(model().myFlag) then return false, err ~= "" and ("refused: " .. err) or "not available yet" end
+          return not boardShown(), "close the finder"
+      end, timeout = 300 },
+    { text = "Wait: A posts a new listing (A's panel). /pp groupes, click it, Postuler, close the finder. A invites you: accept (auto-accept is fine).",
+      wait = function()
+          local s = memo2()
+          local l = listingOf(s.leader)
+          if l and l.id ~= s.id1 then s.id2 = l.id end
+          if grouped() then return true, "in A's group" end
+          if not s.id2 then return false, "waiting for A's new listing" end
+          if l and l.app and l.app.state == "sent" then return false, "applied: waiting for A's invite" end
+          return false, "apply to A's new listing"
+      end, timeout = 900,
+      check = function()
+          return not live(model().myFlag), "availability lowered on joining: " .. tostring(not live(model().myFlag))
+      end },
+    { text = "Wait: A posts again, leading the group (A's panel).",
+      wait = function()
+          local s = memo2()
+          local l = listingOf(s.leader)
+          if not (l and l.id ~= s.id1 and l.id ~= s.id2) then return false, "waiting for A's listing" end
+          s.id3 = l.id
+          return true, "A's listing " .. tostring(l.id)
+      end, timeout = 900 },
+    { text = "A can press Turn off now (A's panel). Wait: the listing ends here.",
+      wait = function()
+          local l = listingOf(memo2().leader)
+          return not (l and l.id == memo2().id3), "A's listing live: waiting for the switch"
+      end, timeout = 600, screenshot = "candidat2 switch ended" },
+    { text = "Tell A: Turn on, leave the group, post once more (A's panel). Leave the group here too if A's leaving doesn't. Wait.",
+      wait = function()
+          local s = memo2()
+          local l = listingOf(s.leader)
+          if grouped() then return false, "in a group: waiting for it to end" end
+          if not (l and l.id ~= s.id3 and l.id ~= s.id2 and l.id ~= s.id1) then return false, "waiting for A's listing" end
+          s.id4 = l.id
+          return true, "A's listing " .. tostring(l.id)
+      end, timeout = 900 },
+    { text = "Log A out now (A's panel: Finish, then log out). Wait: A's listing hidden once A reads offline.",
+      wait = function()
+          local s = memo2()
+          local l = listingOf(s.leader)
+          if l == nil then return true, "gone" end
+          return l.id == s.id4 and l.hidden == true, "waiting for A to read offline"
+      end, timeout = 300, screenshot = "candidat2 hidden" },
+    { text = "Optional, about 7 min (Skip to stop here): A's listing gone at its expiry.",
+      wait = function() return listingOf(memo2().leader) == nil, "hidden, waiting for its expiry" end, timeout = 600 },
+    { text = "Type /reload to save the results.", reload = true },
+}
+
 Probe:Steps("chef", chef)
+Probe:Steps("chef2", chef2)
+Probe:Steps("candidat2", candidat2)
 Probe:Steps("candidat", candidat)
 
-NS._test.alertes = { chef = chef, candidat = candidat, G = G, lines = lines, mapCount = mapCount, tabCount = tabCount,
+NS._test.alertes = { chef = chef, candidat = candidat, chef2 = chef2, candidat2 = candidat2, G = G, lines = lines, mapCount = mapCount, tabCount = tabCount,
     chefPreflight = chefPreflight, candidatPreflight = candidatPreflight, buttonTip = buttonTip }
