@@ -1338,6 +1338,18 @@ local function drawPublish(src, m, me)
     f.foot.remove:SetText(L("GROUPS_REMOVE_LISTING"))
 end
 
+-- The game's finder plays the queue sound when the player posts or updates
+-- their own listing (Blizzard_LFGVanilla_Listing.lua, LFG_LIST_ACTIVE_ENTRY_UPDATE);
+-- the board plays the same on posting, updating and listing oneself (the owner,
+-- 2026-12-04). Its own click's feedback, so no setting: the game's sound settings.
+GroupesForm.SOUND_POSTED = 8458   -- SOUNDKIT.PVP_ENTER_QUEUE, build 71139
+local function postedSound()
+    local play = rawget(_G, "PlaySound")
+    local kits = rawget(_G, "SOUNDKIT")
+    local kit = type(kits) == "table" and kits.PVP_ENTER_QUEUE or GroupesForm.SOUND_POSTED
+    if type(play) == "function" then pcall(play, kit) end
+end
+
 function GroupesForm.Submit()
     if not cur then return end
     local c = cur.src.core()
@@ -1365,6 +1377,7 @@ function GroupesForm.Submit()
     local ok, why
     if form.editing then ok, why = c.Edit(spec) else ok, why = c.List(spec) end
     if ok then
+        postedSound()
         GroupesForm.Close()
     else
         form.error = P().Reason("GROUPS_LIST_ERR_", why)
@@ -1449,6 +1462,7 @@ function GroupesForm.SubmitAvail()
     local ok, why = c.RaiseFlag({ kind = avail.kind, activity = avail.activity or 0, roles = roles, note = avail.note or "" })
     if ok then
         if #roles == 1 then P().SetPreference(cur.me.guid, roles) end
+        postedSound()
         GroupesForm.Close()
     else
         avail.error = P().Reason("GROUPS_AVAIL_ERR_", why)
