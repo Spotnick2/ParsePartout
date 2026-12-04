@@ -101,13 +101,17 @@ end)
 
 -- GameTooltip (FrameXML; the kit leaves it to each repo, as GuildSpy's stub
 -- does): it keeps its lines (_lines, SetText being line 1) and its owner.
-GameTooltip = CreateFrame("Frame", "GameTooltip", UIParent)
-GameTooltip._lines = {}
-function GameTooltip:SetOwner(owner) self._owner, self._lines = owner, {} end
-function GameTooltip:SetText(text) self._lines = { text } end
-function GameTooltip:AddLine(text) table.insert(self._lines, text) end
-function GameTooltip:Show() self._shown = true end
-function GameTooltip:Hide() self._shown, self._owner = false, nil end
+-- WoW.newGameTooltip() makes it again after a WoW.reset({ releaseNames = true }).
+function WoW.newGameTooltip()
+    GameTooltip = CreateFrame("Frame", "GameTooltip", UIParent)
+    GameTooltip._lines = {}
+    function GameTooltip:SetOwner(owner) self._owner, self._lines = owner, {} end
+    function GameTooltip:SetText(text) self._lines = { text } end
+    function GameTooltip:AddLine(text) table.insert(self._lines, text) end
+    function GameTooltip:Show() self._shown = true end
+    function GameTooltip:Hide() self._shown, self._owner = false, nil end
+end
+WoW.newGameTooltip()
 
 -- The retail list widgets Forever ships (Blizzard_SharedXML/Shared/Scroll):
 -- the view keeps its row initializer, so a test can draw a row with it.
@@ -445,6 +449,159 @@ EventRegistry = {
 }
 function WoW.clickLink(link, button)
     for _, c in ipairs(WoW.itemRefCallbacks) do c.fn(c.owner, link, "[link]", button or "LeftButton", nil) end
+end
+
+--------------------------------------------------------------------------------
+-- The group and the group finder (#6)
+--
+-- WoW.group = { raid, leader, units = { { guid, name }, ... } } (the others,
+-- not the player) or nil (solo). P7 (71139): UnitGUID("party1") is readable
+-- and the roster's, GetUnitName(unit, false) gives "First Surname", raid1 is
+-- the player. WoW.roles: UnitGetAvailableRoles' three; WoW.level the player's.
+-- C_PartyInfo.InviteUnit records each name in WoW.partyInvites, or raises
+-- WoW.inviteThrows (it returns nothing: the dump). The finder's frame is
+-- newLFGParentFrame() (harness.lua); ShowUIPanel shows a frame, except in
+-- combat (P3: it returns, the finder doesn't show).
+--------------------------------------------------------------------------------
+
+local function resetGroup()
+    WoW.group, WoW.roles, WoW.level = nil, { true, true, true }, 40
+    WoW.partyInvites, WoW.inviteThrows = {}, nil
+    WoW.finderStyle, WoW.canUseFinder = 2, true      -- Vanilla, usable
+    WoW.activities = {}
+end
+table.insert(WoW.onReset, resetGroup)
+resetGroup()
+
+local function playerGuid()
+    for _, m in ipairs(guild() and guild().members or {}) do
+        if m.name == playerFullName() then return m.guid end
+    end
+    return "Player-1-00000001"
+end
+local function unitOf(unit)
+    local g = WoW.group
+    if not g or type(unit) ~= "string" then return nil end
+    local i = tonumber(unit:match("^party(%d+)$") or "")
+    if i and not g.raid then return g.units[i] end
+    i = tonumber(unit:match("^raid(%d+)$") or "")
+    if i and g.raid then
+        if i == 1 then return { guid = playerGuid(), name = playerFullName() } end
+        return g.units[i - 1]
+    end
+    return nil
+end
+function IsInGroup() return WoW.group ~= nil end
+function IsInRaid() return WoW.group ~= nil and WoW.group.raid == true end
+function GetNumGroupMembers() return WoW.group and #WoW.group.units + 1 or 0 end
+function UnitIsGroupLeader(unit) return unit == "player" and WoW.group ~= nil and WoW.group.leader == true end
+function UnitGUID(unit)
+    if unit == "player" then return playerGuid() end
+    local u = unitOf(unit)
+    return u and u.guid
+end
+function GetUnitName(unit)
+    if unit == "player" then return playerFullName() end
+    local u = unitOf(unit)
+    return u and u.name
+end
+function UnitLevel(unit) if unit == "player" then return WoW.level end end
+function UnitGetAvailableRoles(unit)
+    if unit == "player" then return WoW.roles[1], WoW.roles[2], WoW.roles[3] end
+end
+C_PartyInfo = {
+    InviteUnit = function(name)
+        if WoW.inviteThrows then error(WoW.inviteThrows) end
+        table.insert(WoW.partyInvites, name)
+    end,
+}
+
+-- LFGConstantsDocumentation.lua:126-135 (forever).
+Enum.PremadeGroupFinderStyle = { Disabled = 0, Mainline = 1, Vanilla = 2 }
+-- WoW.activities[id] = GetActivityInfoTable's table (French names, P9).
+C_LFGList = {
+    GetPremadeGroupFinderStyle = function() return WoW.finderStyle end,
+    GetActivityInfoTable = function(id) return WoW.activities[id] end,
+}
+C_LFGInfo = { CanPlayerUsePremadeGroup = function() return WoW.canUseFinder end }
+
+-- The board's panel and forms (#6):
+--   UnitClass: the localized name and the token, WoW.class for the player
+--     (MAGE unless a test sets it), a unit's `class` for party and raid units.
+--   PixelUtil.SetSize (Blizzard_SharedXML/PixelUtil.lua:49): a size snapped
+--     to whole pixels; here as given.
+--   ChatFrameUtil.SendTell (P5: the whisper box on a name): each name in WoW.tells.
+--   C_LFGList.GetAvailableActivities(cat): WoW.activities' ids of that
+--     category, by id; GetAvailableCategories: Forever's five (P9).
+--   LFGUtil_GetFilteredActivities (Blizzard_LFGVanilla_ParentFrame.lua:246):
+--     an activity whose minLevelSuggestion is over the player's level goes.
+local CLASS_NAMES = { WARRIOR = "Guerrier", PALADIN = "Paladin", HUNTER = "Chasseur", ROGUE = "Voleur",
+    PRIEST = "Prêtre", SHAMAN = "Chaman", MAGE = "Mage", WARLOCK = "Démoniste", DRUID = "Druide" }
+function UnitClass(unit)
+    local token
+    if unit == "player" then token = WoW.class else
+        local u = unitOf(unit)
+        token = u and u.class
+    end
+    if not token then return nil end
+    return CLASS_NAMES[token] or token, token
+end
+PixelUtil = { SetSize = function(region, w, h) region:SetSize(w, h) end }
+ChatFrameUtil = { SendTell = function(name) table.insert(WoW.tells, name) end }
+C_LFGList.GetAvailableActivities = function(cat)
+    local out = {}
+    for id, info in pairs(WoW.activities) do
+        if info.categoryID == cat then out[#out + 1] = id end
+    end
+    table.sort(out)
+    return out
+end
+C_LFGList.GetAvailableCategories = function() return { 2, 114, 116, 118, 120 } end
+function LFGUtil_GetFilteredActivities(cat)
+    local out = {}
+    for _, id in ipairs(C_LFGList.GetAvailableActivities(cat)) do
+        local s = WoW.activities[id].minLevelSuggestion or 0
+        if not (s > 0 and s > (WoW.level or 0)) then out[#out + 1] = id end
+    end
+    return out
+end
+local function resetPanel() WoW.class, WoW.tells = "MAGE", {} end
+table.insert(WoW.onReset, resetPanel)
+resetPanel()
+function ShowUIPanel(frame) if not WoW.combat then frame:Show() end end
+function HideUIPanel(frame) frame:Hide() end
+-- PanelTemplates_SetTab (SharedUIPanelTemplates.lua:441) writes the frame's
+-- selectedTab: into a guarded frame's backing table (WoW.backing, harness.lua).
+WoW.backing = setmetatable({}, { __mode = "k" })
+function PanelTemplates_SetTab(frame, id)
+    local b = WoW.backing[frame]
+    if b then b.selectedTab = id else rawset(frame, "selectedTab", id) end
+end
+-- WowTestKit: the kit models the focus (WoW.focus) but not the global.
+function GetCurrentKeyBoardFocus() return WoW.focus end
+-- Atlases by name (C_Texture.GetAtlasInfo's fields the addon reads); an
+-- unknown one is nil, as on the client.
+WoW.atlases = {
+    ["groupfinder-Stat-StoneBG"] = { file = 1000001, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 0.5 },
+    ["groupfinder-background"] = { file = 1000002, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 },
+    ["common-insideframe"] = { file = 1000003, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 },
+}
+C_Texture = { GetAtlasInfo = function(name) return WoW.atlases[name] end }
+
+-- SidePanelTabButtonMixin through LargeSideTabButtonTemplate
+-- (Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:309-390,
+-- SharedUIPanelTemplates.xml:1008): its icon and selected texture, SetChecked,
+-- the custom mouse-up handler. WoW.tabUp(tab, button, upInside) is a click's
+-- release, as its OnMouseUp runs the handler.
+WoW.templates.LargeSideTabButtonTemplate = unlessMissing(function(w)
+    w.Icon = WoW.newWidget("Texture", w)
+    w.SelectedTexture = WoW.newWidget("Texture", w)
+    w.SelectedTexture:Hide()
+    function w:SetChecked(on) self.SelectedTexture:SetShown(on == true) end
+    function w:SetCustomOnMouseUpHandler(fn) self.customMouseUpHandler = fn end
+end)
+function WoW.tabUp(tab, button, upInside)
+    if tab.customMouseUpHandler then tab.customMouseUpHandler(tab, button or "LeftButton", upInside ~= false) end
 end
 
 -- Strict globals: any read of an undefined global is an error, except the

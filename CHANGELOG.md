@@ -5,6 +5,15 @@ Release notes are in French first, then English.
 
 ## v1.2.0
 
+- **Groupes de la guilde** : un onglet de plus dans la recherche de groupe du jeu, sous les trois
+  de Blizzard (aussi le bouton **Groupes** de l'annuaire, ou `/pp groupes`). Un chef y publie son
+  groupe : l'instance, les rôles recherchés (suggérés d'après l'instance et le groupe), le niveau
+  minimum et une note. Les membres de la guilde postulent avec un rôle et une note, et le chef
+  invite d'un clic, avec l'invitation du jeu. Sans groupe, vous pouvez vous rendre disponible
+  pendant une heure. Par défaut, seuls les groupes que vous pouvez rejoindre sont affichés, et un
+  groupe où vous avez postulé reste toujours en vue. Tout reste dans la guilde : rien n'apparaît
+  dans la recherche de groupe publique. L'option **Tableau des groupes de la guilde** arrête tout :
+  rien n'est envoyé ni reçu.
 - **Nouveautés** : après une mise à jour, une fenêtre montre ce qui change, en français, ou en
   anglais avec l'option **Langue des communications**, quelle que soit la langue de l'addon.
   Elle s'ouvre une fois, à la première connexion avec la nouvelle version, hors combat et dans la
@@ -22,6 +31,14 @@ Release notes are in French first, then English.
 
 ---
 
+- **Guild groups**: one more tab in the game's group finder, under Blizzard's three (also the
+  directory's **Groups** button, or `/pp groups`). A leader posts their group there: the
+  instance, the roles wanted (suggested from the instance and the group), the minimum level and a
+  note. Guildmates apply with a role and a note, and the leader invites with one click, with the
+  game's own invite. Without a group, you can make yourself available for an hour. By default
+  only the groups you can join are shown, and a group you applied to always stays in view.
+  Everything stays in the guild: nothing shows in the public group finder. The option **Guild
+  group board** turns it all off: nothing is sent or received.
 - **What's new**: after an update, a window shows what changes, in French, or in English with the
   **Communications language** option, whatever the addon's language. It opens once, at the first
   login with the new version, out of combat and in the Parse Partout guild; never

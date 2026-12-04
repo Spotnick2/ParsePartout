@@ -8,7 +8,8 @@ vanilla-style group finder (`LFGParentFrame`), with a "Groupes" button in the An
 GUILD only, listings in memory, instances by id with the client's own names: it complements the
 game's finder, it doesn't replace it.
 
-**Status: planned.** The plan was agreed with Codex (14 rounds for sections 1-8, 3 for the V3
+**Status: PR A and PR B merged, PR C in review** (the finder tab, the board, the instance data,
+the kill switch, the demo). The plan was agreed with Codex (14 rounds for sections 1-8, 3 for the V3
 changes, 3 for the kill switch, 2026-12-03) and is posted on #6. The HTML mockups (V3, frames
 1-17) are the approved visual and functional baseline. Delivery (`Part of #6` until the last):
 - **PR A**: this document and the probe's procedures for the board (`docs/FOREVER-PROBE.md`).
@@ -21,7 +22,7 @@ changes, 3 for the kill switch, 2026-12-03) and is posted on #6. The HTML mockup
 A probe result that contradicts a rule here wins: the rule changes in the same PR, and the plan
 goes back to Codex. The player-facing description will be the README.
 
-## Where the code will be
+## Where the code is
 
 The core's client dependencies are injected (`NewCore(d, carry)`, as `Versions.lua`): `send`
 (Comm.Send's five arguments), `now`, `after`, `random`, `guild`, `lookup`, `byGuid`, `self`,
@@ -35,22 +36,25 @@ query timing a new core takes over.
 |---|---|---|
 | `Wire.lua` | B | `Wire.EncodeFit`: like `Encode`, the last field cut to fit 255 bytes, never inside a UTF-8 character |
 | `Comm.lua` | #3 | `Comm.Send`'s optional fifth argument `still()`, checked before an immediate send and when a queued message leaves (`"stale"`); a line reported timed out never leaves afterwards. The hello (#3) added it; PR B uses it |
-| `Groupes.lua` | B, C, D | pure: codecs per kind, `CleanNote`, `NextSerial`, `Capacity`, `Eligible`, `NewCore(d, carry)` (B); `Demo` (C); the core's `Unseen` / `Seen` (D) |
+| `Groupes.lua` | B, D | pure: codecs per kind, `CleanNote`, `NextSerial`, `Capacity`, `Eligible`, `NewCore(d, carry)` (B); the core's `Unseen` / `Seen` (D) |
 | `Roster.lua` | B | rows gain `offline`: true only when the flag reads a plain `false` |
-| `GroupesLive.lua` | C | builds the core: `Comm.On` for the eight kinds, group events, the 15 s tick, the invite `pcall`, the whisper, alerts |
+| `GroupesLive.lua` | C | builds the core: `Comm.On` for the eight kinds, group events, the 15 s tick, the invite `pcall`, the whisper, the switch's drain; `Source()`, what the panel draws (the live board, or the demo's) |
 | `GroupesData.lua` | C | generated, pure, committed: activity id → `{ en, fr, art }`, the art a loading screen's file id |
 | `Tools/groupes_data.py` | C | the generator, from the shared client tables of named builds |
-| `GroupesPanel.lua` | C | the board's content: band, list, forms, footer |
 | `FinderTab.lua` | C | the side tab, the page and its band on `LFGParentFrame`, the hooks, `Open()` |
+| `GroupesPanel.lua` | C | the board's content: the band's filters, the list and its rows, the footer |
+| `GroupesForm.lua` | C | Publier une annonce (and Modifier, Republier) and Me rendre disponible; `Letters` |
+| `GroupesDemo.lua` | C | `/pp demo`, dev builds: a real core fed invented guildmates, nothing sent (below) |
 | `Annuaire.lua` | C | the "Groupes" header button (no count) |
 | `Options.lua` | C, D, E | the Groupes section: the kill switch, then the alert settings under it |
 | `Minimap.lua` | D | the count, its tooltip line, the clicks |
 | `ParsePartout.lua` | C, D | defaults, `PP.Settings`, `/pp groupes` (`groups`), `/pp demo` on dev builds |
 | `Locale.lua` | every PR | every string, French then English |
 
-Load order: `… Versions.lua → Groupes.lua → Roster.lua → … → Comm.lua → GroupesLive.lua →
-Annuaire.lua → … → GuildTab.lua → GroupesData.lua → GroupesPanel.lua → FinderTab.lua →
-Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its first consumer).
+Load order: `… Versions.lua → Groupes.lua → GroupesData.lua → Hello.lua → Roster.lua → … →
+Comm.lua → GroupesLive.lua → Annuaire.lua → … → GuildTab.lua → FinderTab.lua → GroupesPanel.lua →
+GroupesForm.lua → GroupesDemo.lua → Options.lua → Minimap.lua → ParsePartout.lua`
+(`GroupesData.lua` before its first consumer).
 
 ## Settings
 
@@ -293,8 +297,8 @@ notifications add nothing.
 
 ## The UI (V3)
 
-The approved mockups (V3, frames 1-17) are the reference; PR C commits an export under
-`docs/mockups/`. The page covers Blizzard's active page, never hides it; its top band is its own
+The approved mockups (V3, frames 1-17) are the reference; their sources are in `docs/mockups/`
+(its README says how to read them). The page covers Blizzard's active page, never hides it; its top band is its own
 frame at HIGH strata, shaped around the eye (P2 decides the arrangement; it is the gate before the
 panel is coded). Our tab is our own `LargeSideTabButtonTemplate`, under the lowest side tab; every
 native selection goes through `PanelTemplates_SetTab`, which our post-hook watches. No field of
@@ -415,6 +419,29 @@ Blizzard's frame is ever written.
   - Lines: "Hugo Sapin recherche un soigneur pour Zul'Farrak. [Voir]", "Kira Orage est
     disponible pour Zul'Farrak et peut soigner. [Voir]".
 
+## The demo
+
+`/pp demo [groupe|raid|membre]` (English names too: `group`, `member`), on dev builds only (the
+deployed TOC's `X-Dev: 1`, or `dev`), with the board on. `GroupesDemo.lua` builds a real core
+(`Groupes.NewCore`) whose dependencies are invented: 48 guildmates (names, GUIDs and notes wholly
+invented), a guild of its own, the player at level 58. Their listings and availabilities reach it
+through its own `OnMessage`, as lines built and decoded as the wire would carry them, and are
+heard again every 3 minutes. Its sends go nowhere and its invites invite nobody; a few answers
+are played back so every state can be seen:
+- **solo** (the default): 14 listings (two raids at 60 read "niveau trop bas", an unknown id, long
+  notes) and 6 availabilities; the player has applied to three groups: the first is invited
+  after 4 s, the third refused after 7 s.
+- **groupe**: the player leads a party of 3 (a druid's role guessed from the class); publishing
+  brings 3 applicants; an invited applicant joins 3 s later.
+- **raid**: the player leads a raid of 24, two members' classes unreadable; publishing brings 5
+  applicants.
+- **membre**: the player is in a party whose leader has a listing.
+
+It goes through the real opener (`FinderTab.Open`), and the panel draws `GroupesLive.Source()`:
+the demo's while it runs, so showing the page asks the guild nothing. It ends when our page hides,
+and nothing of it is saved (its serials included). Its rows have no member menu and no whisper.
+The band reads "DÉMO : données inventées".
+
 ## What the rules wait on
 
 The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and `instance`;
@@ -461,8 +488,17 @@ Parcourir there, so our page hides (a native selection, as designed).
 - `test_roster.lua`: `offline` only for a plain `false`.
 - `test_finder.lua`: the tab on a fake `LFGParentFrame` that fails on any field write; every
   native selection hides ours; the opener's deferred finish and its cancellations.
-- `test_groupes_ui.lua`: rows from a seeded core, Postuler, Inviter, Refuser, Chuchoter, the
-  filters, held rows, the sort, counts, alerts, options, the demo sending nothing, `/pp langue en`.
+- `test_groupes_live.lua`: the core on the client (group by GUID, the class's roles, the
+  activity's kind, the invite, the saved serial), the catch-up on showing the page, the switch
+  and its drain.
+- `test_groupes_data.lua`: `GroupesData.lua` loads alone, valid UTF-8, ids and art in range.
+- `test_groupes_ui.lua`: rows from a live core fed as Comm feeds it (the client's names, "Autre",
+  the other language), Postuler and the status line, Retirer, Groupes compatibles and the hidden
+  line, the filters saved, a group one applied to never hidden, the sort, held rows, two leaders
+  with one id, the suggestion and the leader's values, the conflict, letters with accents, the
+  preview, Publier, Inviter (and a raising invite), the join shown 2 s, Refuser, the availability,
+  the whisper and the member menu, `/pp langue en`, the demo (release builds refuse it; nothing
+  sent, nothing invited, no member menu; it ends with the page). Counts and alerts: PR D.
 - `test_methods.lua`, `test_toc.lua`, `test_locale.lua`: the widget methods, the load order, both
   languages.
 

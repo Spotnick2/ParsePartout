@@ -19,6 +19,7 @@ local DEFAULTS = {
     hello = true,        -- the hello module (Hello.lua): its switch; off, nothing sent, received or shown
     updateNotice = true, -- ...and under it, a line when a guildmate runs a newer release
     whatsNew = true,     -- the What's new window after an update (WhatsNew.lua)
+    groupBoard = true,   -- the group board (GroupesLive.lua): its switch; off, nothing sent, received or shown
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -53,6 +54,8 @@ function Settings.SetLanguage(choice)
     PP.GuildTab.Refresh()
     PP.Annuaire.Refresh()
     PP.Options.Refresh()
+    PP.FinderTab.Refresh()
+    PP.GroupesPanel.Refresh()
     return true
 end
 
@@ -99,6 +102,17 @@ function Settings.SetHello(on)
     on = on == true
     if on == DEFAULTS.hello then PP.db.hello = nil else PP.db.hello = on end
     PP.Comm.Hello().Toggled()
+    PP.Options.Refresh()
+end
+
+-- "Tableau des groupes de la guilde": the group board's switch (#6, docs/
+-- GROUPES.md "The kill switch"). Off ends its live state and closes the tab;
+-- on starts a fresh board at once.
+function Settings.SetGroupBoard(on)
+    on = on == true
+    if on == DEFAULTS.groupBoard then PP.db.groupBoard = nil else PP.db.groupBoard = on end
+    PP.GroupesLive.Toggled()
+    PP.Annuaire.Refresh()
     PP.Options.Refresh()
 end
 
@@ -188,6 +202,7 @@ local function helpLines()
         L("HELP_FAILURES"),
         L("HELP_VERSION"),
         L("HELP_WHATSNEW"),
+        L("HELP_GROUPS"),
     }
 end
 PP.HelpLines = helpLines
@@ -200,6 +215,8 @@ local COMMANDS = {
     erreurs = "failures", failures = "failures",
     version = "version",
     nouveautes = "whatsnew", ["nouveautés"] = "whatsnew", whatsnew = "whatsnew",
+    groupes = "groups", groups = "groups",
+    ["démo"] = "demo", demo = "demo",
 }
 
 local function slash(msg)
@@ -218,6 +235,10 @@ local function slash(msg)
         say(L("VERSION_LINE", PP.VersionText(), API.ClientBuild()))
     elseif cmd == "whatsnew" then
         PP.WhatsNew.Open()
+    elseif cmd == "groups" then
+        PP.FinderTab.Open()
+    elseif cmd == "demo" and PP.IsDev() then
+        PP.GroupesDemo.Start(arg)
     else
         for _, line in ipairs(helpLines()) do say(line) end
     end

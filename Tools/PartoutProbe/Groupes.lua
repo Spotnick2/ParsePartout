@@ -1428,6 +1428,20 @@ Probe:Steps("couverture", {
     { text = "Type /reload to save the results.", reload = true },
 })
 
+-- P2 over Lister, the gate before the board's panel (#6, PR C): couverture's
+-- first step ran over Parcourir (pressed Done by hand), so Lister was never
+-- under our page. The wait accepts only our page shown over tab 1.
+Probe:Steps("lister", {
+    title = "Group board (#6): our page over Lister, click by click",
+    rev = 1,
+    { text = "Open the group finder and click Blizzard's Lister tab (the top side tab, \"Lister un groupe\"). Pick a category there (Donjons), so its list, its comment box and its buttons show. Then click the probe's tab.\nThis step ends by itself once our page shows over Lister: don't press Done.",
+      when = function() buildUI(); watchClicks(); return mark() end, wait = shownOver(1), timeout = 300,
+      screenshot = "groupes page over Lister (couverture)" },
+    { text = "Click all over our page where Lister's controls sit: its list, the comment box, the role menu, the buttons at the bottom (Retour, Lister), the strip under the eye, the edges. Scroll too. At least eight clicks, then press Done.",
+      when = startTally, check = function() return coverResult(G.tally) end },
+    { text = "Did any of Lister's controls react under our page (a menu, a check box, a highlight, the comment box taking the keyboard)?", ask = true },
+})
+
 Probe:Steps("groupes", {
     title = "Group board (#6): invite, the group, the whisper box, the listing on B, a logoff",
     rev = 1,

@@ -88,6 +88,111 @@ function newCommunitiesFrame()
     return cf
 end
 
+-- A Blizzard frame whose every field the addon may only read: the fields
+-- move to a backing table (WoW.backing[w], where Blizzard's own writes go),
+-- so any write by the addon fails, an existing key's too. The stub's own
+-- state (_-prefixed) is written as before.
+local function guard(w, name)
+    local fields = {}
+    for k, v in pairs(w) do
+        if not (type(k) == "string" and k:sub(1, 1) == "_") then fields[k] = v end
+    end
+    for k in pairs(fields) do rawset(w, k, nil) end
+    local index = getmetatable(w).__index
+    WoW.backing[w] = fields
+    setmetatable(w, {
+        __index = function(t, k)
+            local v = fields[k]
+            if v ~= nil then return v end
+            if type(index) == "function" then return index(t, k) end
+            return index[k]
+        end,
+        __newindex = function(t, k, v)
+            if type(k) == "string" and k:sub(1, 1) == "_" then rawset(t, k, v); return end
+            error("the addon wrote " .. name .. "." .. tostring(k), 2)
+        end,
+    })
+    return fields
+end
+
+-- Blizzard's group finder as far as the board's tab uses it
+-- (Blizzard_GroupFinder_VanillaStyle, forever 71139: ParentFrame.lua and .xml,
+-- WhoList.lua:274; the onglet run's measures): LFGParentFrame (MEDIUM, level
+-- 1, 458 x 535), its three side tabs on its right edge, each 2 px under the
+-- one before, its three pages (the highest frame under them at level 515),
+-- the eye (HIGH 2), Who's search box (HIGH 3), and every path that selects a
+-- page, each through the global PanelTemplates_SetTab (so the addon's hook
+-- runs). The frame, its tabs and its pages are guarded (above). The addon is
+-- loaded unless opts.notLoaded. Returns the frame and its driver:
+--   click(n)       a side tab's click (LFGParentFrame_SetActiveTab)
+--   nativeOpen(n)  LFGVanilla_ShowFrame: ShowUIPanel (the OnShow selects), then its own selection
+--   who()          a /who result: selection 3, Browse left shown (measured)
+--   entryUpdate()  LFG_LIST_ACTIVE_ENTRY_UPDATE: Blizzard's UpdateTabs, then the event
+--   B              Blizzard's fields (selectedTab, the tabs)
+function newLFGParentFrame(opts)
+    opts = opts or {}
+    local f = CreateFrame("Frame", "LFGParentFrame", UIParent)
+    f:SetFrameStrata("MEDIUM")
+    f:SetFrameLevel(1)
+    f:SetSize(458, 535)
+    f._left, f._right, f._top, f._bottom = 20, 478, 700, 165
+    local tabs, pages = {}, {}
+    local top = 664
+    for i, key in ipairs({ "ListingTab", "BrowsingTab", "WhoListingTab" }) do
+        local t = CreateFrame("Frame", nil, f, "LargeSideTabButtonTemplate")
+        if i == 1 then t:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -36) else t:SetPoint("TOPLEFT", tabs[i - 1], "BOTTOMLEFT", 0, -2) end
+        t._left, t._right, t._top, t._bottom = 478, 533, top, top - 55
+        top = top - 57
+        f[key], tabs[i] = t, t
+    end
+    for i, name in ipairs({ "LFGListingFrame", "LFGBrowseFrame", "LFGWhoListFrame" }) do
+        pages[i] = CreateFrame("Frame", name, f)
+        pages[i]:SetFrameLevel(5)
+    end
+    local divider = CreateFrame("Frame", nil, pages[1])
+    divider:SetFrameLevel(501)
+    local deepest = CreateFrame("Frame", nil, CreateFrame("Frame", nil, pages[2]))
+    deepest:SetFrameLevel(515)
+    local eye = CreateFrame("Frame", "LFGParentFramePortrait", f)
+    eye:SetFrameStrata("HIGH")
+    eye:SetFrameLevel(2)
+    local whoBox = CreateFrame("EditBox", "WhoFrameEditBox", pages[3])
+    whoBox:SetFrameStrata("HIGH")
+    whoBox:SetFrameLevel(3)
+    f.selectedTab = 1
+    f:Hide()
+
+    local B = guard(f, "LFGParentFrame")
+    for i, t in ipairs(tabs) do guard(t, "LFGParentFrame tab " .. i) end
+    for i, p in ipairs(pages) do guard(p, p:GetName() or ("page " .. i)) end
+
+    -- LFGParentFrameMixin:UpdateTabs and LFGParentFrame_SetActiveTab
+    -- (ParentFrame.lua:17-25, 62-70).
+    local function updateTabs()
+        for i, t in ipairs(tabs) do t:SetChecked(B.selectedTab == i) end
+    end
+    local function setActiveTab(n)
+        PanelTemplates_SetTab(f, n)
+        for i, p in ipairs(pages) do p:SetShown(i == n) end
+        updateTabs()
+    end
+    f:SetScript("OnShow", function() setActiveTab(B.selectedTab or 1) end)
+    if not opts.notLoaded then WoW.loadedAddOns["Blizzard_GroupFinder_VanillaStyle"] = true end
+
+    local fx = { B = B, tabs = tabs, pages = pages, eye = eye, whoBox = whoBox }
+    function fx.click(n) setActiveTab(n) end
+    function fx.nativeOpen(n)
+        ShowUIPanel(f)
+        if f:IsShown() then setActiveTab(n or B.selectedTab) end
+    end
+    function fx.who() PanelTemplates_SetTab(f, 3) end
+    function fx.entryUpdate()
+        updateTabs()
+        WoW.fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+    end
+    return f, fx
+end
+
 function libRoot(line)
     local L = LIBS[line]
     local root = (os.getenv(L.env) or L.dir):gsub("\\", "/"):gsub("/$", "")

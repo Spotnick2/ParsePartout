@@ -1160,7 +1160,7 @@ function Groupes.NewCore(d, carry)
                 local expired = t - rec.heardAt >= G.EXPIRY
                 if rec.t == "L" and (not expired or open(app)) then
                     local v = listingView(rec)
-                    v.app = app and { state = app.state, role = app.role, op = app.op, reason = app.reason } or nil
+                    v.app = app and { state = app.state, role = app.role, op = app.op, reason = app.reason, since = app.since } or nil
                     m.listings[#m.listings + 1] = v
                 elseif rec.t == "F" and not expired then
                     m.flags[#m.flags + 1] = { key = k, guid = rec.guid, name = rec.name, id = rec.id, rev = rec.rev,
@@ -1171,7 +1171,7 @@ function Groupes.NewCore(d, carry)
         end
         for k, app in pairs(apps) do
             m.apps[#m.apps + 1] = { key = k, leaderGuid = app.leaderGuid, leaderName = app.leaderName, id = app.id,
-                                    op = app.op, role = app.role, state = app.state, reason = app.reason,
+                                    op = app.op, role = app.role, state = app.state, reason = app.reason, since = app.since,
                                     result = app.result }
         end
         local L = own.L

@@ -473,7 +473,7 @@ newLog()
 -- The procedures are defined.
 SlashCmdList.FOREVERPROBE("steps")
 local listed = { owner = false, officer = false, annuaire = false, finder = false, onglet = false, groupes = false,
-    instance = false, couverture = false }
+    instance = false, couverture = false, lister = false }
 for _, l in ipairs(FP.lines) do
     for name in pairs(listed) do
         if l.text:find("partout " .. name .. "%f[^%w]") then listed[name] = true end   -- the whole name
@@ -482,7 +482,7 @@ end
 check(listed.owner, "the owner procedure is listed")
 check(listed.officer, "the officer procedure is listed")
 check(listed.annuaire, "the annuaire procedure is listed")
-for _, name in ipairs({ "finder", "onglet", "couverture", "groupes", "instance" }) do
+for _, name in ipairs({ "finder", "onglet", "couverture", "lister", "groupes", "instance" }) do
     check(listed[name], "the " .. name .. " procedure is listed (#6)")
 end
 

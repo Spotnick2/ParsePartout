@@ -1,0 +1,1555 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Groupes de la guilde, v3</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&amp;family=Roboto+Condensed:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+.pp-btn{height:30px;padding:0 15px;border-radius:3px;font-family:Marcellus,Georgia,serif;font-size:16px;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.pp-p{background:linear-gradient(#93201a,#4e0b07);border:1px solid #b8913a;color:#ffd100;box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 1px 2px rgba(0,0,0,0.6)}
+.pp-p:hover{background:linear-gradient(#ad2a1e,#5e0f09);color:#fff3a0}
+.pp-s{background:linear-gradient(#2f2b25,#191714);border:1px solid #5e5446;color:#e2d3a8}
+.pp-s:hover{background:linear-gradient(#3d3830,#211e1a);color:#ffffff}
+.pp-d{background:linear-gradient(#2f2b25,#191714);border:1px solid #5e5446;color:#ff8f78}
+.pp-d:hover{background:linear-gradient(#3d302b,#211816);color:#ffb3a3}
+.pp-off{background:linear-gradient(#2a2a2a,#1a1a1a);border:1px solid #404040;color:#707070;cursor:not-allowed}
+.pp-sm{height:26px;padding:0 11px;font-size:15px}
+.pp-link{background:none;border:none;padding:0 4px;color:#d8c48e;text-decoration:underline;font-family:'Roboto Condensed',sans-serif;font-size:15px;cursor:pointer;white-space:nowrap}
+.pp-link:hover{color:#ffffff}
+.pp-mock{color:#7fb0e0}
+.pp-hov:hover{background-color:rgba(255,226,140,0.08) !important}
+.pp-hdr:hover{filter:brightness(1.3)}
+.pp-sort{cursor:pointer}
+.pp-sort:hover{color:#ffffff !important;text-decoration:underline}
+.pp-tip{display:none;position:absolute;z-index:40;pointer-events:none;box-sizing:border-box;padding:8px 11px;background:rgba(4,6,14,0.95);border:1px solid #8a8a8a;border-radius:5px;box-shadow:0 4px 14px rgba(0,0,0,0.75);text-align:left;white-space:normal}
+.pp-hov:hover>.pp-tip,.pp-tip-on{display:block !important}
+.pp-rolebtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border-radius:50%;background:none;box-sizing:border-box}
+.pp-rolebtn:hover{background-color:rgba(255,209,0,0.18) !important}
+.pp-scroll{scrollbar-color:#6a5534 #0c0b09}
+.pp-scroll::-webkit-scrollbar{width:12px}
+.pp-scroll::-webkit-scrollbar-track{background:#0c0b09;border-left:1px solid #2a251e}
+.pp-scroll::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#6a5534,#3a2f1d);border:1px solid #8a7048;border-radius:6px}
+.pp-in{height:30px;box-sizing:border-box;padding:0 8px;background:#0a0a0a;border:1px solid #5c5c5c;border-radius:3px;color:#ffffff;font-family:'Roboto Condensed',sans-serif;font-size:16px}
+.pp-in:focus{outline:none;border-color:#c9a24a}
+.pp-dd{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 8px;background:#0a0a0a;border:1px solid #5c5c5c;border-radius:3px;color:#ffffff;font-family:Marcellus,Georgia,serif;font-size:15px;cursor:pointer;box-sizing:border-box}
+.pp-dd:hover{border-color:#c9a24a}
+</style>
+</helmet>
+<div style="position: relative; width: 800px; height: 880px; overflow: hidden; background: radial-gradient(ellipse at 40% 30%, #2a2f3a 0%, #0b0d12 70%); font-family: Marcellus, Georgia, serif; color: #ffd100">
+
+  <div style="position: absolute; left: 124px; top: 13px; font-family: 'Roboto Condensed', sans-serif; font-size: 14px; color: #9aa3ad">{{ caption }}</div>
+  <div style="position: absolute; right: 22px; top: 9px; display: flex; align-items: center; gap: 4px">
+    <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 13px; color: #8a929c; margin-right: 2px">{{ scaleLabel }}</span>
+    <sc-for list="{{ scales }}" as="sc" hint-placeholder-count="3">
+      <button onClick="{{ sc.pick }}" aria-pressed="{{ sc.pressed }}" style="height: 24px; padding: 0 7px; border-radius: 3px; border: 1px solid {{ sc.border }}; background: {{ sc.bg }}; color: {{ sc.color }}; font-family: 'Roboto Condensed', sans-serif; font-size: 13px; cursor: pointer">{{ sc.label }}</button>
+    </sc-for>
+    <span style="width: 8px"></span>
+    <sc-for list="{{ langs }}" as="lg" hint-placeholder-count="2">
+      <button onClick="{{ lg.pick }}" aria-pressed="{{ lg.pressed }}" style="height: 24px; padding: 0 9px; border-radius: 3px; border: 1px solid {{ lg.border }}; background: {{ lg.bg }}; color: {{ lg.color }}; font-family: 'Roboto Condensed', sans-serif; font-size: 13px; cursor: pointer">{{ lg.label }}</button>
+    </sc-for>
+  </div>
+  <div style="position: absolute; left: 40px; top: 853px; display: flex; gap: 14px">
+    <sc-for list="{{ mocks }}" as="mk" hint-placeholder-count="0">
+      <button class="pp-link pp-mock" onClick="{{ mk.on }}" style="font-size: 14px">{{ mk.text }}</button>
+    </sc-for>
+  </div>
+
+  <div style="position: absolute; left: 0; top: 0; width: 800px; height: 880px; transform: scale({{ scale }}); transform-origin: 36px 44px; pointer-events: none">
+  <div style="position: absolute; left: 36px; top: 44px; width: 687px; height: 802px; box-sizing: border-box; background: radial-gradient(ellipse at 50% 0%, #1c1a17 0%, #0e0e0e 60%); border: 3px solid #6a5f4f; border-radius: 6px; box-shadow: 0 0 0 1px #000000, inset 0 0 0 1px #2d271f, 0 12px 30px rgba(0,0,0,0.6); pointer-events: auto">
+
+    <div style="position: absolute; left: 0; right: 0; top: 0; height: 34px; background: linear-gradient(#262321, #171513); border-bottom: 1px solid #3c352b; text-align: center; line-height: 34px; font-size: 18px; color: #ffd100">{{ finderTitle }}</div>
+    <button aria-label="{{ closeText }}" style="position: absolute; right: 6px; top: 5px; width: 24px; height: 24px; padding: 0; background: linear-gradient(#a3201a, #5a0c08); border: 1px solid #c9a24a; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center">
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2 L10 10 M10 2 L2 10" stroke="#ffffff" stroke-width="2" stroke-linecap="round"></path></svg>
+    </button>
+
+    <sc-if value="{{ isNative }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; left: 0; right: 0; top: 34px; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 60px; text-align: center">
+        <div style="font-size: 21px; color: #ffd100">{{ nativeTitle }}</div>
+        <div style="font-size: 16px; color: #c8c8c8; line-height: 1.5">{{ nativeBody }}</div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isOurs }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; left: 0; right: 0; top: 34px; bottom: 0">
+
+        <div style="position: absolute; left: 0; right: 0; top: 0; height: 88px; box-sizing: border-box; border-bottom: 1px solid #3c352b">
+          <div style="position: absolute; left: 96px; top: 8px; font-size: 24px; color: #ffd100">{{ bandTitle }}</div>
+          <sc-if value="{{ isPublish }}" hint-placeholder-val="{{ false }}">
+            <div style="position: absolute; left: 96px; top: 50px; display: flex; align-items: center; gap: 7px; font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #c8b98a">
+              <svg width="16" height="16" viewBox="0 0 30 30" aria-hidden="true"><circle cx="10" cy="11" r="6" stroke="#e8b03a" stroke-width="2.8" fill="none"></circle><path d="M14.5 15 L24 24.5 M20 20.5 L23 17.5 M22.5 23 L25 20.5" stroke="#e8b03a" stroke-width="2.8" stroke-linecap="round"></path></svg>
+              {{ t.guildOnly }}
+            </div>
+          </sc-if>
+          <sc-if value="{{ showFilters }}" hint-placeholder-val="{{ true }}">
+            <div style="position: absolute; left: 16px; right: 16px; top: 48px; display: flex; align-items: center; gap: 9px">
+              <span style="font-size: 16px; color: #ffd100">{{ t.activity }}</span>
+              <button class="pp-dd" onClick="{{ cycleAct }}" style="width: 132px">
+                <span>{{ actFilterText }}</span>
+                <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1 L6 6 L11 1" stroke="#ffd100" stroke-width="2" fill="none"></path></svg>
+              </button>
+              <sc-if value="{{ showRoleFilter }}" hint-placeholder-val="{{ true }}">
+                <span style="width: 10px"></span>
+                <span style="font-size: 16px; color: #ffd100">{{ t.rolesLabel }}</span>
+                <sc-for list="{{ roleToggles }}" as="r" hint-placeholder-count="3">
+                  <button onClick="{{ r.toggle }}" aria-pressed="{{ r.pressed }}" title="{{ r.word }}" style="display: flex; align-items: center; justify-content: center; width: 32px; height: 28px; padding: 0; border-radius: 3px; border: 1px solid {{ r.border }}; background: {{ r.bg }}; opacity: {{ r.opacity }}; cursor: pointer">
+                    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ r.base }}" fill="{{ r.fill }}" stroke="{{ r.stroke }}" stroke-width="1.2"></path><path d="{{ r.inner }}" fill="{{ r.innerFill }}"></path><path d="{{ r.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+                  </button>
+                </sc-for>
+                <span style="flex: 1"></span>
+                <label title="{{ t.compatTip }}" style="display: flex; align-items: center; gap: 8px; font-size: 16px; color: #ffffff; cursor: pointer; white-space: nowrap">
+                  <input type="checkbox" checked="{{ compat }}" onChange="{{ toggleCompat }}" style="width: 18px; height: 18px; accent-color: #ffd100; margin: 0">
+                  {{ t.compat }}
+                </label>
+              </sc-if>
+            </div>
+          </sc-if>
+        </div>
+
+        <div class="pp-scroll" onMouseEnter="{{ listEnter }}" onMouseLeave="{{ listLeave }}" style="position: absolute; left: 6px; right: 6px; top: 88px; bottom: {{ listBottom }}px; overflow-y: auto; padding: 4px 6px 12px 6px; box-sizing: border-box">
+
+          <sc-if value="{{ isPublish }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column">
+              <div style="display: flex; align-items: flex-end; gap: 8px; height: 28px; margin: 0 0 4px 0; padding: 0 4px 3px 4px; border-bottom: 1px solid rgba(201,162,74,0.35)">
+                <span style="flex: 1; font-size: 18px; color: #ffd100">{{ t.secActivity }}</span>
+                <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 14px; color: #e8b03a; font-style: italic">{{ form.restoredText }}</span>
+              </div>
+              <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; row-gap: 9px; column-gap: 10px; padding: 6px 4px 8px 4px">
+                <span style="font-size: 16px; color: #ffd100">{{ t.kindLabel }}</span>
+                <span style="display: flex; gap: 24px">
+                  <sc-for list="{{ form.kinds }}" as="k" hint-placeholder-count="3">
+                    <button onClick="{{ k.pick }}" role="radio" aria-checked="{{ k.checked }}" style="display: flex; align-items: center; gap: 7px; padding: 0; background: none; border: none; cursor: pointer; font-family: Marcellus, Georgia, serif; font-size: 16px; color: #ffffff">
+                      <span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 1px solid #c9a24a; background: #0a0a0a"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{ k.dot }}"></span></span>
+                      {{ k.text }}
+                    </button>
+                  </sc-for>
+                </span>
+                <span style="font-size: 16px; color: #ffd100">{{ t.instance }}</span>
+                <span style="display: flex; align-items: center; gap: 10px">
+                  <span style="position: relative; display: inline-block; flex: none; width: 72px; height: 42px; box-sizing: border-box; border: 1px solid #9a7a42; border-radius: 2px; background: {{ form.art.sky }}; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.7); overflow: hidden"><svg width="70" height="40" viewBox="0 0 72 42" preserveAspectRatio="none" aria-hidden="true" style="display: block"><path d="{{ form.art.mass }}" fill="{{ form.art.massC }}"></path><path d="{{ form.art.hole }}" fill="rgba(0,0,0,0.72)"></path><path d="{{ form.art.light }}" fill="{{ form.art.lightC }}"></path><path d="{{ form.art.line }}" fill="none" stroke="{{ form.art.lineC }}" stroke-width="{{ form.art.lineW }}" stroke-linecap="round"></path></svg><span style="position: absolute; inset: 0; background: linear-gradient(rgba(255,255,255,0.08), rgba(0,0,0,0) 40%, rgba(0,0,0,0.35))"></span></span>
+                  <button class="pp-dd" onClick="{{ form.cycleInst }}" style="width: 300px; height: 30px; font-size: 16px">
+                    <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ form.instName }}</span>
+                    <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1 L6 6 L11 1" stroke="#ffd100" stroke-width="2" fill="none"></path></svg>
+                  </button>
+                </span>
+                <span style="font-size: 16px; color: #ffd100">{{ t.minLevel }}</span>
+                <span style="display: flex; align-items: center; gap: 10px">
+                  <input class="pp-in" type="text" aria-label="{{ t.minLevel }}" value="{{ form.min }}" onChange="{{ form.onMin }}" maxlength="2" style="width: 52px; text-align: center">
+                  <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #8f8f8f">{{ form.instMinText }}</span>
+                </span>
+              </div>
+
+              <div style="display: flex; align-items: flex-end; gap: 8px; height: 28px; margin: 6px 0 4px 0; padding: 0 4px 3px 4px; border-bottom: 1px solid rgba(201,162,74,0.35)">
+                <span style="flex: 1; font-size: 18px; color: #ffd100">{{ t.secGroup }}</span>
+                <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #e2d3a8">{{ form.freeText }}</span>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 6px; padding: 6px 4px 2px 4px">
+                <sc-if value="{{ form.small }}" hint-placeholder-val="{{ true }}">
+                  <div style="display: flex; flex-wrap: wrap; gap: 8px">
+                    <sc-for list="{{ form.members }}" as="m" hint-placeholder-count="3">
+                      <span style="display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 8px; box-sizing: border-box; background: rgba(255,255,255,0.035); border: 1px solid #3e362a; border-radius: 3px; font-family: 'Roboto Condensed', sans-serif">
+                        <span style="display: inline-flex; flex: none; width: 20px; height: 20px; box-sizing: border-box; border: 1px solid {{ m.cls.border }}; border-radius: 3px; background: {{ m.cls.bg }}; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ m.cls.gF }}" fill="{{ m.cls.color }}"></path><path d="{{ m.cls.gS }}" fill="none" stroke="{{ m.cls.color }}" stroke-width="2.2" stroke-linecap="round"></path></svg></span>
+                        <span style="font-size: 17px; color: {{ m.cls.color }}; white-space: nowrap">{{ m.name }}</span>
+                        <button class="pp-hov pp-rolebtn" onClick="{{ m.cycle }}" aria-label="{{ m.aria }}" style="border: 1.5px {{ m.bStyle }} {{ m.bColor }}; cursor: {{ m.cursor }}">
+                          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="opacity: {{ m.op }}"><path d="{{ m.role.base }}" fill="{{ m.role.fill }}" stroke="{{ m.role.stroke }}" stroke-width="1.2"></path><path d="{{ m.role.inner }}" fill="{{ m.role.innerFill }}"></path><path d="{{ m.role.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+                          <span class="pp-tip" style="top: calc(100% + 6px); left: -60px; width: 310px">
+                            <sc-for list="{{ m.tip }}" as="tl" hint-placeholder-count="3">
+                              <span style="display: block; font-family: {{ tl.font }}; font-size: {{ tl.size }}px; color: {{ tl.color }}; line-height: 1.4">{{ tl.text }}</span>
+                            </sc-for>
+                          </span>
+                        </button>
+                      </span>
+                    </sc-for>
+                    <sc-for list="{{ form.empties }}" as="e" hint-placeholder-count="2">
+                      <span aria-hidden="true" style="width: 38px; height: 38px; box-sizing: border-box; border: 1px dashed #5a5248; border-radius: 3px"></span>
+                    </sc-for>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ form.big }}" hint-placeholder-val="{{ false }}">
+                  <div style="display: flex; align-items: center; gap: 10px; font-family: 'Roboto Condensed', sans-serif; font-size: 16px; color: #e6e6e6">
+                    <span>{{ form.bigText }}</span>
+                    <sc-for list="{{ form.bigChips }}" as="c" hint-placeholder-count="3">
+                      <span style="display: inline-flex; align-items: center; gap: 3px">
+                        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ c.base }}" fill="{{ c.fill }}" stroke="{{ c.stroke }}" stroke-width="1.2"></path><path d="{{ c.inner }}" fill="{{ c.innerFill }}"></path><path d="{{ c.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+                        {{ c.count }}
+                      </span>
+                    </sc-for>
+                    <span style="color: #c8b98a">{{ form.unknownText }}</span>
+                  </div>
+                </sc-if>
+                <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 14px; color: #8f8f8f">{{ form.guessText }}</span>
+              </div>
+
+              <div style="display: flex; align-items: flex-end; gap: 8px; height: 28px; margin: 6px 0 4px 0; padding: 0 4px 3px 4px; border-bottom: 1px solid rgba(201,162,74,0.35)">
+                <span style="flex: 1; font-size: 18px; color: #ffd100">{{ t.secNeed }}</span>
+                <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: {{ form.needOfColor }}">{{ form.needOfText }}</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 16px; padding: 8px 4px 2px 4px">
+                <sc-for list="{{ form.steppers }}" as="st" hint-placeholder-count="3">
+                  <span style="display: flex; align-items: center; gap: 6px">
+                    <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ st.base }}" fill="{{ st.fill }}" stroke="{{ st.stroke }}" stroke-width="1.2"></path><path d="{{ st.inner }}" fill="{{ st.innerFill }}"></path><path d="{{ st.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+                    <span style="font-size: 16px; color: #ffffff">{{ st.word }}</span>
+                    <button class="{{ st.decCls }}" onClick="{{ st.dec }}" aria-label="{{ st.decLabel }}" style="width: 28px; padding: 0">−</button>
+                    <span style="width: 22px; text-align: center; font-family: 'Roboto Condensed', sans-serif; font-size: 18px; color: #ffffff">{{ st.value }}</span>
+                    <button class="{{ st.incCls }}" onClick="{{ st.inc }}" aria-label="{{ st.incLabel }}" style="width: 28px; padding: 0">+</button>
+                    <span title="{{ st.markTitle }}" style="width: 8px; height: 8px; border-radius: 50%; background: {{ st.markColor }}"></span>
+                  </span>
+                </sc-for>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 4px 4px 0 4px">
+                <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 14px; color: #8f8f8f">{{ form.statusText }}</span>
+                <sc-if value="{{ form.anyMan }}" hint-placeholder-val="{{ false }}">
+                  <button class="pp-link" onClick="{{ form.reset }}" style="font-size: 14px">{{ t.resetSuggest }}</button>
+                </sc-if>
+              </div>
+              <sc-if value="{{ form.hasProblem }}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; align-items: center; gap: 7px; padding: 4px 4px 0 4px; font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #ffa25a">
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 L14.5 13.5 H1.5 Z M8 6.5 V9.5 M8 11.5 V11.6" fill="none" stroke="#ffa25a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  {{ form.problem }}
+                </div>
+              </sc-if>
+
+              <div style="display: flex; align-items: flex-end; gap: 8px; height: 28px; margin: 8px 0 4px 0; padding: 0 4px 3px 4px; border-bottom: 1px solid rgba(201,162,74,0.35)">
+                <span style="flex: 1; font-size: 18px; color: #ffd100">{{ t.secNote }}</span>
+                <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 14px; color: #8f8f8f">{{ form.noteCount }}</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px; padding: 6px 4px 2px 4px">
+                <input class="pp-in" type="text" aria-label="{{ t.notePhList }}" placeholder="{{ t.notePhList }}" value="{{ form.note }}" onChange="{{ form.onNote }}" maxlength="80" style="flex: 1; min-width: 0">
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-for list="{{ sections }}" as="sec" hint-placeholder-count="2">
+            <div style="display: flex; flex-direction: column">
+              <sc-if value="{{ sec.primary }}" hint-placeholder-val="{{ true }}">
+                <div style="display: flex; align-items: center; gap: 8px; height: 30px; margin: {{ sec.margin }}; padding: 0 8px; border-radius: 3px; border: 1px solid {{ sec.border }}; background: {{ sec.bg }}; flex: none">
+                  <span onClick="{{ sec.toggle }}" class="{{ sec.hdrClass }}" style="flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 8px; cursor: {{ sec.cursor }}">
+                    <sc-if value="{{ sec.collapsible }}" hint-placeholder-val="{{ true }}">
+                      <span aria-hidden="true" style="display: inline-flex; flex: none; align-items: center; justify-content: center; width: 15px; height: 15px; box-sizing: border-box; border: 1px solid #a8843a; border-radius: 3px; background: #15110c"><svg width="9" height="9" viewBox="0 0 9 9"><path d="{{ sec.toggleD }}" stroke="#ffd100" stroke-width="1.8"></path></svg></span>
+                    </sc-if>
+                    <span style="font-size: 19px; color: #ffd100; white-space: nowrap">{{ sec.title }}</span>
+                    <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 16px; color: #c8b98a; white-space: nowrap">{{ sec.countText }}</span>
+                  </span>
+                  <sc-if value="{{ sec.cols }}" hint-placeholder-val="{{ false }}">
+                    <sc-for list="{{ sec.colList }}" as="c" hint-placeholder-count="5">
+                      <span onClick="{{ c.on }}" class="{{ c.cls }}" title="{{ c.title }}" style="width: {{ c.w }}px; flex: none; text-align: {{ c.align }}; font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: {{ c.color }}; white-space: nowrap">{{ c.text }}</span>
+                    </sc-for>
+                  </sc-if>
+                </div>
+              </sc-if>
+              <sc-if value="{{ sec.secondary }}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; align-items: flex-end; gap: 8px; height: 28px; margin: {{ sec.margin }}; padding: 0 4px 3px 4px; border-bottom: 1px solid rgba(201,162,74,0.35); flex: none">
+                  <span style="font-size: 18px; color: #ffd100; white-space: nowrap">{{ sec.title }}</span>
+                  <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #c8b98a; white-space: nowrap">{{ sec.countText }}</span>
+                  <span style="flex: 1"></span>
+                  <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 14px; color: #8f8f8f">{{ sec.right }}</span>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{ sec.open }}" hint-placeholder-val="{{ true }}">
+                <div style="display: flex; flex-direction: column; padding-bottom: 2px">
+
+                  <sc-if value="{{ sec.hasHeld }}" hint-placeholder-val="{{ false }}">
+                    <div class="pp-hov" style="position: relative; display: flex; align-items: center; gap: 8px; height: 30px; margin: 0 0 3px 0; padding: 0 10px; border-radius: 3px; border: 1px solid #6a5530; background: rgba(232,176,58,0.1)">
+                      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2 V11 M3 7 L7 11 L11 7" fill="none" stroke="#ffd100" stroke-width="1.8" stroke-linecap="round"></path></svg>
+                      <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #ffd100">{{ sec.heldText }}</span>
+                      <button class="pp-link" onClick="{{ sec.heldShow }}" style="font-size: 15px">{{ sec.heldShowText }}</button>
+                      <span class="pp-tip" style="top: calc(100% + 4px); left: 0; width: 360px; font-family: 'Roboto Condensed', sans-serif; font-size: 14px; color: #ffffff">{{ sec.heldTip }}</span>
+                    </div>
+                  </sc-if>
+
+                  <sc-if value="{{ sec.isMine }}" hint-placeholder-val="{{ false }}">
+                    <div style="display: flex; flex-direction: column; gap: 8px; margin: 0 0 4px 0; padding: 10px 12px; border-radius: 3px; border: 1px solid {{ sec.mine.border }}; background: {{ sec.mine.bg }}">
+                      <div style="display: flex; align-items: center; gap: 10px; opacity: {{ sec.mine.opacity }}">
+                        <span style="position: relative; display: inline-block; flex: none; width: 72px; height: 42px; box-sizing: border-box; border: 1px solid #9a7a42; border-radius: 2px; background: {{ sec.mine.art.sky }}; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.7); overflow: hidden"><svg width="70" height="40" viewBox="0 0 72 42" preserveAspectRatio="none" aria-hidden="true" style="display: block"><path d="{{ sec.mine.art.mass }}" fill="{{ sec.mine.art.massC }}"></path><path d="{{ sec.mine.art.hole }}" fill="rgba(0,0,0,0.72)"></path><path d="{{ sec.mine.art.light }}" fill="{{ sec.mine.art.lightC }}"></path><path d="{{ sec.mine.art.line }}" fill="none" stroke="{{ sec.mine.art.lineC }}" stroke-width="{{ sec.mine.art.lineW }}" stroke-linecap="round"></path></svg><span style="position: absolute; inset: 0; background: linear-gradient(rgba(255,255,255,0.08), rgba(0,0,0,0) 40%, rgba(0,0,0,0.35))"></span></span>
+                        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+                          <span style="font-size: 19px; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ sec.mine.name }}</span>
+                          <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 16px; color: #a8a8a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ sec.mine.line2 }}</span>
+                        </div>
+                        <span style="flex: none; font-size: 17px; color: #e6e6e6">{{ sec.mine.sizeText }}</span>
+                        <span style="flex: none; width: 6px"></span>
+                        <span style="flex: none; font-size: 16px; color: #e6e6e6">{{ sec.mine.minText }}</span>
+                        <span style="flex: none; width: 6px"></span>
+                        <sc-for list="{{ sec.mine.chips }}" as="c" hint-placeholder-count="2">
+                          <span style="display: inline-flex; align-items: center; gap: 2px; flex: none">
+                            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ c.base }}" fill="{{ c.fill }}" stroke="{{ c.stroke }}" stroke-width="1.2"></path><path d="{{ c.inner }}" fill="{{ c.innerFill }}"></path><path d="{{ c.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+                            <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 16px; color: #ffffff">{{ c.count }}</span>
+                          </span>
+                        </sc-for>
+                      </div>
+                      <sc-if value="{{ sec.mine.hasNotice }}" hint-placeholder-val="{{ false }}">
+                        <div style="display: flex; align-items: center; gap: 7px; font-family: 'Roboto Condensed', sans-serif; font-size: 16px; color: {{ sec.mine.noticeColor }}">
+                          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="{{ sec.mine.noticeIcon }}" fill="none" stroke="{{ sec.mine.noticeColor }}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                          {{ sec.mine.notice }}
+                        </div>
+                      </sc-if>
+                      <div style="display: flex; align-items: center; gap: 8px">
+                        <span style="flex: 1; font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: {{ sec.mine.expColor }}">{{ sec.mine.expText }}</span>
+                        <sc-for list="{{ sec.mine.links }}" as="k" hint-placeholder-count="0">
+                          <button class="pp-link pp-mock" onClick="{{ k.on }}" style="font-size: 14px">{{ k.text }}</button>
+                        </sc-for>
+                        <sc-for list="{{ sec.mine.buttons }}" as="b" hint-placeholder-count="2">
+                          <button class="{{ b.cls }}" onClick="{{ b.on }}" disabled="{{ b.disabled }}" title="{{ b.title }}">{{ b.text }}</button>
+                        </sc-for>
+                      </div>
+                    </div>
+                  </sc-if>
+
+                  <sc-for list="{{ sec.results }}" as="r" hint-placeholder-count="0">
+                    <div style="display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 8px; margin: 0 0 2px 0; border-radius: 3px; border: 1px solid #4a3a2a; background: rgba(120,40,30,0.12)">
+                      <span style="position: relative; display: inline-block; flex: none; width: 72px; height: 42px; box-sizing: border-box; border: 1px solid #6a5a3a; border-radius: 2px; background: {{ r.art.sky }}; overflow: hidden; opacity: 0.5"><svg width="70" height="40" viewBox="0 0 72 42" preserveAspectRatio="none" aria-hidden="true" style="display: block"><path d="{{ r.art.mass }}" fill="{{ r.art.massC }}"></path><path d="{{ r.art.hole }}" fill="rgba(0,0,0,0.72)"></path><path d="{{ r.art.light }}" fill="{{ r.art.lightC }}"></path><path d="{{ r.art.line }}" fill="none" stroke="{{ r.art.lineC }}" stroke-width="{{ r.art.lineW }}" stroke-linecap="round"></path></svg></span>
+                      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+                        <span style="font-size: 17px; color: #a8a8a8">{{ r.name }}</span>
+                        <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #ff9a85">{{ r.text }}</span>
+                      </div>
+                      <button class="pp-btn pp-sm pp-s" onClick="{{ r.ok }}">{{ r.okText }}</button>
+                    </div>
+                  </sc-for>
+
+                  <sc-for list="{{ sec.listings }}" as="l" hint-placeholder-count="2">
+                    <div class="{{ l.rowClass }}" style="position: relative; margin: 0 0 2px 0; border-radius: 3px; border: 1px solid {{ l.border }}; background: {{ l.bg }}">
+                      <div onClick="{{ l.pick }}" style="display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 8px; cursor: {{ l.cursor }}; opacity: {{ l.opacity }}">
+                        <span style="position: relative; display: inline-block; flex: none; width: 72px; height: 42px; box-sizing: border-box; border: 1px solid #9a7a42; border-radius: 2px; background: {{ l.art.sky }}; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.7); overflow: hidden"><svg width="70" height="40" viewBox="0 0 72 42" preserveAspectRatio="none" aria-hidden="true" style="display: block"><path d="{{ l.art.mass }}" fill="{{ l.art.massC }}"></path><path d="{{ l.art.hole }}" fill="rgba(0,0,0,0.72)"></path><path d="{{ l.art.light }}" fill="{{ l.art.lightC }}"></path><path d="{{ l.art.line }}" fill="none" stroke="{{ l.art.lineC }}" stroke-width="{{ l.art.lineW }}" stroke-linecap="round"></path></svg><span style="position: absolute; inset: 0; background: linear-gradient(rgba(255,255,255,0.08), rgba(0,0,0,0) 40%, rgba(0,0,0,0.35))"></span></span>
+                        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+                          <span style="font-size: 19px; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ l.name }}</span>
+                          <span style="display: flex; align-items: center; gap: 6px; min-width: 0; font-family: 'Roboto Condensed', sans-serif; white-space: nowrap">
+                            <span style="display: inline-flex; flex: none; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid {{ l.cls.border }}; border-radius: 3px; background: {{ l.cls.bg }}; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ l.cls.gF }}" fill="{{ l.cls.color }}"></path><path d="{{ l.cls.gS }}" fill="none" stroke="{{ l.cls.color }}" stroke-width="2.2" stroke-linecap="round"></path></svg></span>
+                            <span style="flex: none; font-size: 17px; color: {{ l.cls.color }}">{{ l.leader }}</span>
+                            <span style="flex: none; font-size: 15px; color: #a8a8a8">{{ l.leaderLvl }}</span>
+                            <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 16px; color: {{ l.line2Color }}">{{ l.line2 }}</span>
+                          </span>
+                        </div>
+                        <span style="width: 46px; flex: none; text-align: center; font-family: 'Roboto Condensed', sans-serif; font-size: 17px; color: #e6e6e6">{{ l.sizeText }}</span>
+                        <span style="width: 50px; flex: none; text-align: center; font-family: 'Roboto Condensed', sans-serif; font-size: 17px; color: {{ l.minColor }}">{{ l.minText }}</span>
+                        <span style="width: 112px; flex: none; display: flex; align-items: center; gap: 8px">
+                          <sc-for list="{{ l.chips }}" as="c" hint-placeholder-count="2">
+                            <span style="display: inline-flex; align-items: center; gap: 2px">
+                              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ c.base }}" fill="{{ c.fill }}" stroke="{{ c.stroke }}" stroke-width="1.2"></path><path d="{{ c.inner }}" fill="{{ c.innerFill }}"></path><path d="{{ c.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+                              <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 16px; color: #ffffff">{{ c.count }}</span>
+                            </span>
+                          </sc-for>
+                        </span>
+                        <span style="width: 58px; flex: none; text-align: right; font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #8a8a8a">{{ l.age }}</span>
+                        <span style="width: 12px; flex: none; display: flex; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style="opacity: {{ l.chevOpacity }}"><path d="{{ l.chevD }}" fill="#ffd100"></path></svg></span>
+                      </div>
+
+                      <sc-if value="{{ l.hasStatus }}" hint-placeholder-val="{{ false }}">
+                        <div style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px 0 88px; border-top: 1px solid rgba(212,165,60,0.22)">
+                          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="{{ l.statusIcon }}" fill="none" stroke="{{ l.statusColor }}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                          <span style="flex: 1; font-family: 'Roboto Condensed', sans-serif; font-size: 16px; color: {{ l.statusColor }}">{{ l.statusText }}</span>
+                          <button class="pp-btn pp-sm pp-s" onClick="{{ l.withdraw }}">{{ l.withdrawText }}</button>
+                        </div>
+                      </sc-if>
+
+                      <sc-if value="{{ l.isOpen }}" hint-placeholder-val="{{ false }}">
+                        <div style="display: flex; flex-direction: column; gap: 9px; padding: 8px 12px 12px 88px; border-top: 1px solid rgba(212,165,60,0.28)">
+                          <div style="display: flex; align-items: center; gap: 18px">
+                            <span style="font-size: 16px; color: #ffd100">{{ l.applyAs }}</span>
+                            <sc-for list="{{ l.applyRoles }}" as="ar" hint-placeholder-count="2">
+                              <button onClick="{{ ar.pick }}" role="radio" aria-checked="{{ ar.checked }}" style="display: flex; align-items: center; gap: 7px; padding: 0; background: none; border: none; cursor: pointer; font-family: Marcellus, Georgia, serif; font-size: 16px; color: #ffffff">
+                                <span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 1px solid #c9a24a; background: #0a0a0a"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{ ar.dot }}"></span></span>
+                                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ ar.base }}" fill="{{ ar.fill }}" stroke="{{ ar.stroke }}" stroke-width="1.2"></path><path d="{{ ar.inner }}" fill="{{ ar.innerFill }}"></path><path d="{{ ar.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+                                {{ ar.word }}
+                              </button>
+                            </sc-for>
+                          </div>
+                          <div style="display: flex; align-items: center; gap: 10px">
+                            <input class="pp-in" type="text" aria-label="{{ l.notePh }}" placeholder="{{ l.notePh }}" value="{{ l.applyNote }}" onChange="{{ l.onNote }}" maxlength="40" style="flex: 1; min-width: 0">
+                            <span style="width: 40px; font-family: 'Roboto Condensed', sans-serif; font-size: 14px; color: #8f8f8f">{{ l.noteCount }}</span>
+                            <button class="pp-link" onClick="{{ l.cancel }}">{{ l.cancelText }}</button>
+                            <button class="pp-btn pp-p" onClick="{{ l.apply }}">{{ l.applyText }}</button>
+                          </div>
+                        </div>
+                      </sc-if>
+
+                      <div class="{{ l.tipClass }}" style="top: calc(100% + 2px); right: 28px; width: 320px">
+                        <sc-for list="{{ l.tip }}" as="tl" hint-placeholder-count="3">
+                          <div style="font-family: {{ tl.font }}; font-size: {{ tl.size }}px; color: {{ tl.color }}; line-height: 1.4">{{ tl.text }}</div>
+                        </sc-for>
+                      </div>
+                    </div>
+                  </sc-for>
+
+                  <sc-for list="{{ sec.apps }}" as="a" hint-placeholder-count="0">
+                    <div class="pp-hov" style="position: relative; display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 8px; margin: 0 0 2px 0; border-radius: 3px; border: 1px solid {{ a.border }}; background: {{ a.bg }}">
+                      <span style="display: inline-flex; flex: none; width: 22px; height: 22px; box-sizing: border-box; border: 1px solid {{ a.cls.border }}; border-radius: 3px; background: {{ a.cls.bg }}; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ a.cls.gF }}" fill="{{ a.cls.color }}"></path><path d="{{ a.cls.gS }}" fill="none" stroke="{{ a.cls.color }}" stroke-width="2.2" stroke-linecap="round"></path></svg></span>
+                      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+                        <span style="display: flex; align-items: center; gap: 7px; white-space: nowrap">
+                          <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 18px; color: {{ a.cls.color }}">{{ a.name }}</span>
+                          <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #a8a8a8">{{ a.lvl }}</span>
+                          <span style="display: inline-flex; border-radius: 50%; box-shadow: {{ a.role.ring }}; opacity: {{ a.role.op }}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ a.role.base }}" fill="{{ a.role.fill }}" stroke="{{ a.role.stroke }}" stroke-width="1.2"></path><path d="{{ a.role.inner }}" fill="{{ a.role.innerFill }}"></path><path d="{{ a.role.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg></span>
+                          <span style="font-size: 16px; color: {{ a.roleColor }}">{{ a.role.word }}</span>
+                          <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; font-style: italic; color: #8f8f8f">{{ a.filled }}</span>
+                        </span>
+                        <span style="display: flex; gap: 8px; min-width: 0; font-family: 'Roboto Condensed', sans-serif; font-size: 15px; white-space: nowrap">
+                          <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #9a9a9a">{{ a.note }}</span>
+                          <span style="flex: none; color: #ffa25a">{{ a.warn }}</span>
+                        </span>
+                      </div>
+                      <sc-if value="{{ a.hasState }}" hint-placeholder-val="{{ false }}">
+                        <span style="display: flex; align-items: center; gap: 6px; font-family: 'Roboto Condensed', sans-serif; font-size: 16px; color: {{ a.stateColor }}">
+                          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="{{ a.stateIcon }}" fill="none" stroke="{{ a.stateColor }}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                          {{ a.stateText }}
+                        </span>
+                      </sc-if>
+                      <sc-for list="{{ a.links }}" as="k" hint-placeholder-count="0">
+                        <button class="pp-link pp-mock" onClick="{{ k.on }}" style="font-size: 14px">{{ k.text }}</button>
+                      </sc-for>
+                      <sc-for list="{{ a.buttons }}" as="b" hint-placeholder-count="2">
+                        <button class="{{ b.cls }}" onClick="{{ b.on }}" disabled="{{ b.disabled }}" title="{{ b.title }}">{{ b.text }}</button>
+                      </sc-for>
+                    </div>
+                  </sc-for>
+
+                  <sc-for list="{{ sec.players }}" as="p" hint-placeholder-count="0">
+                    <div class="pp-hov" style="position: relative; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 8px; margin: 0 0 2px 0; border-radius: 3px; border: 1px solid {{ p.border }}; background: {{ p.bg }}">
+                      <span style="display: inline-flex; flex: none; width: 20px; height: 20px; box-sizing: border-box; border: 1px solid {{ p.cls.border }}; border-radius: 3px; background: {{ p.cls.bg }}; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ p.cls.gF }}" fill="{{ p.cls.color }}"></path><path d="{{ p.cls.gS }}" fill="none" stroke="{{ p.cls.color }}" stroke-width="2.2" stroke-linecap="round"></path></svg></span>
+                      <span style="width: 150px; flex: none; font-family: 'Roboto Condensed', sans-serif; font-size: 18px; color: {{ p.cls.color }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ p.name }}</span>
+                      <span style="width: 22px; flex: none; font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #a8a8a8">{{ p.lvl }}</span>
+                      <span style="width: 72px; flex: none; display: flex; gap: 3px">
+                        <sc-for list="{{ p.roles }}" as="c" hint-placeholder-count="1">
+                          <span style="display: inline-flex; border-radius: 50%; box-shadow: {{ c.ring }}; opacity: {{ c.op }}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ c.base }}" fill="{{ c.fill }}" stroke="{{ c.stroke }}" stroke-width="1.2"></path><path d="{{ c.inner }}" fill="{{ c.innerFill }}"></path><path d="{{ c.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg></span>
+                        </sc-for>
+                      </span>
+                      <span style="width: 150px; flex: none; font-size: 16px; color: #f0f0f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ p.what }}</span>
+                      <span style="flex: 1; min-width: 0; font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #8f8f8f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ p.note }}</span>
+                      <span style="width: 50px; flex: none; text-align: right; font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #8a8a8a">{{ p.age }}</span>
+                      <sc-for list="{{ p.buttons }}" as="b" hint-placeholder-count="0">
+                        <button class="{{ b.cls }}" onClick="{{ b.on }}" disabled="{{ b.disabled }}" title="{{ b.title }}">{{ b.text }}</button>
+                      </sc-for>
+                      <sc-for list="{{ p.labels }}" as="k" hint-placeholder-count="0">
+                        <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; font-style: italic; color: #d8c48e">{{ k.text }}</span>
+                      </sc-for>
+                      <div class="{{ p.tipClass }}" style="top: calc(100% + 2px); right: 28px; width: 300px">
+                        <sc-for list="{{ p.tip }}" as="tl" hint-placeholder-count="3">
+                          <div style="font-family: {{ tl.font }}; font-size: {{ tl.size }}px; color: {{ tl.color }}; line-height: 1.4">{{ tl.text }}</div>
+                        </sc-for>
+                      </div>
+                    </div>
+                  </sc-for>
+
+                  <sc-if value="{{ sec.hasEmpty }}" hint-placeholder-val="{{ false }}">
+                    <div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 8px 12px">
+                      <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 16px; color: #c8c8c8">{{ sec.empty }}</span>
+                      <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #8f8f8f">{{ sec.emptyHint }}</span>
+                    </div>
+                  </sc-if>
+
+                  <sc-if value="{{ sec.hasHidden }}" hint-placeholder-val="{{ false }}">
+                    <div style="display: flex; align-items: center; gap: 8px; padding: 6px 10px 4px 10px">
+                      <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #a0a0a0">{{ sec.hiddenText }}</span>
+                      <button class="pp-link" onClick="{{ sec.showAll }}">{{ sec.showAllText }}</button>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+
+        <sc-if value="{{ availEditOpen }}" hint-placeholder-val="{{ false }}">
+          <div style="position: absolute; left: 10px; right: 10px; bottom: {{ availBottom }}px; height: 186px; box-sizing: border-box; padding: 10px 14px; border: 1px solid #7a6230; border-radius: 3px; background: linear-gradient(rgba(232,176,58,0.11), rgba(10,9,7,0.97) 40%); display: flex; flex-direction: column; gap: 11px; box-shadow: 0 -6px 14px rgba(0,0,0,0.6)">
+            <div style="display: flex; align-items: center">
+              <span style="flex: 1; font-size: 19px; color: #ffd100">{{ t.availTitle }}</span>
+              <span style="font-family: 'Roboto Condensed', sans-serif; font-size: 14px; color: #c8b98a">{{ t.availFor }}</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span style="font-size: 16px; color: #ffd100">{{ t.activity }}</span>
+              <button class="pp-dd" onClick="{{ av.cycleKind }}" style="width: 160px">
+                <span>{{ av.kindText }}</span>
+                <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1 L6 6 L11 1" stroke="#ffd100" stroke-width="2" fill="none"></path></svg>
+              </button>
+              <sc-if value="{{ av.showInst }}" hint-placeholder-val="{{ true }}">
+                <span style="width: 8px"></span>
+                <span style="font-size: 16px; color: #ffd100">{{ t.instance }}</span>
+                <button class="pp-dd" onClick="{{ av.cycleInst }}" style="width: 210px">
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ av.instText }}</span>
+                  <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1 L6 6 L11 1" stroke="#ffd100" stroke-width="2" fill="none"></path></svg>
+                </button>
+              </sc-if>
+            </div>
+            <div style="display: flex; align-items: center; gap: 20px">
+              <span style="font-size: 16px; color: #ffd100">{{ t.rolesLabel }}</span>
+              <sc-for list="{{ av.roles }}" as="r" hint-placeholder-count="3">
+                <button onClick="{{ r.toggle }}" role="checkbox" aria-checked="{{ r.checked }}" style="display: flex; align-items: center; gap: 7px; padding: 0; background: none; border: none; cursor: pointer; font-family: Marcellus, Georgia, serif; font-size: 16px; color: #ffffff">
+                  <span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; box-sizing: border-box; border: 1px solid #c9a24a; border-radius: 3px; background: #0a0a0a"><svg width="13" height="13" viewBox="0 0 13 13" style="opacity: {{ r.tick }}"><path d="M2 6.8 L5.2 10 L11 3" stroke="#ffd100" stroke-width="2.2" fill="none" stroke-linecap="round"></path></svg></span>
+                  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ r.base }}" fill="{{ r.fill }}" stroke="{{ r.stroke }}" stroke-width="1.2"></path><path d="{{ r.inner }}" fill="{{ r.innerFill }}"></path><path d="{{ r.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+                  {{ r.word }}
+                </button>
+              </sc-for>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <input class="pp-in" type="text" aria-label="{{ t.availNotePh }}" placeholder="{{ t.availNotePh }}" value="{{ av.note }}" onChange="{{ av.onNote }}" maxlength="60" style="flex: 1; min-width: 0">
+              <span style="width: 40px; font-family: 'Roboto Condensed', sans-serif; font-size: 14px; color: #8f8f8f">{{ av.noteCount }}</span>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ foot.show }}" hint-placeholder-val="{{ true }}">
+          <div style="position: absolute; left: 0; right: 0; bottom: 0; height: {{ foot.h }}px; box-sizing: border-box; padding: 0 16px; border-top: 1px solid #3c352b; background: rgba(0,0,0,0.28); display: flex; flex-direction: column; justify-content: center; gap: 8px">
+            <sc-if value="{{ foot.hasStatus }}" hint-placeholder-val="{{ false }}">
+              <div class="pp-hov" style="position: relative; align-self: flex-start; display: flex; align-items: center; gap: 8px; padding: 2px 6px; border-radius: 3px; font-family: 'Roboto Condensed', sans-serif; font-size: 16px; color: {{ foot.statusColor }}">
+                <span aria-hidden="true" style="flex: none; width: 9px; height: 9px; border-radius: 50%; background: {{ foot.dot }}"></span>
+                <span>{{ foot.statusA }}</span>
+                <sc-for list="{{ foot.chips }}" as="c" hint-placeholder-count="1">
+                  <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ c.base }}" fill="{{ c.fill }}" stroke="{{ c.stroke }}" stroke-width="1.2"></path><path d="{{ c.inner }}" fill="{{ c.innerFill }}"></path><path d="{{ c.mark }}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+                </sc-for>
+                <span style="color: #a8a8a8">{{ foot.statusB }}</span>
+                <sc-if value="{{ foot.hasTip }}" hint-placeholder-val="{{ false }}">
+                  <span class="pp-tip" style="bottom: calc(100% + 6px); left: 0; width: 400px; font-family: 'Roboto Condensed', sans-serif; font-size: 15px; color: #ffffff; line-height: 1.4">{{ foot.tip }}</span>
+                </sc-if>
+              </div>
+            </sc-if>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <sc-for list="{{ foot.left }}" as="b" hint-placeholder-count="1">
+                <button class="{{ b.cls }}" onClick="{{ b.on }}" disabled="{{ b.disabled }}" title="{{ b.title }}">{{ b.text }}</button>
+              </sc-for>
+              <span style="flex: 1"></span>
+              <sc-for list="{{ foot.right }}" as="b" hint-placeholder-count="1">
+                <button class="{{ b.cls }}" onClick="{{ b.on }}" disabled="{{ b.disabled }}" title="{{ b.title }}">{{ b.text }}</button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <div aria-hidden="true" style="position: absolute; left: -16px; top: -18px; width: 92px; height: 92px; box-sizing: border-box; border-radius: 50%; border: 3px solid #6a5f4f; background: radial-gradient(circle at 50% 50%, #ffe08a 0%, #ffcf6a 7%, #c25a12 9%, #7a2a0c 20%, #3a1640 24%, #1d0b26 58%, #0b0510 62%); box-shadow: 0 0 12px rgba(0,0,0,0.8)"></div>
+  </div>
+
+  <div style="position: absolute; left: 726px; top: 112px; display: flex; flex-direction: column; gap: 6px; pointer-events: auto">
+    <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="4">
+      <button onClick="{{ tb.pick }}" aria-label="{{ tb.label }}" aria-pressed="{{ tb.pressed }}" title="{{ tb.label }}" style="position: relative; width: 52px; height: 52px; padding: 0; box-sizing: border-box; background: linear-gradient(#2b2b2b, #141414); border: 2px solid {{ tb.border }}; border-radius: 6px; box-shadow: {{ tb.glow }}; cursor: pointer; display: flex; align-items: center; justify-content: center">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="{{ tb.icon }}" stroke="{{ tb.color }}" stroke-width="2.4" fill="none" stroke-linecap="round"></path></svg>
+        <sc-if value="{{ tb.hasBadge }}" hint-placeholder-val="{{ false }}">
+          <span style="position: absolute; right: -7px; top: -7px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #c8251b; border: 1px solid #ffd100; color: #ffffff; font-family: 'Roboto Condensed', sans-serif; font-weight: 700; font-size: 12px; line-height: 18px; text-align: center">{{ tb.badge }}</span>
+        </sc-if>
+      </button>
+    </sc-for>
+  </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scenario":{"editor":"enum","options":["browse","apply","pending","availEdit","available","empty","few","busy","publish","leader","raid","full","expired","member","long"],"default":"browse"},"language":{"editor":"enum","options":["fr","en"],"default":"fr"},"pin":{"editor":"text","default":""},"$preview":{"width":800,"height":880}}'>
+var SERIF = "Marcellus, Georgia, serif";
+var COND = "'Roboto Condensed', sans-serif";
+var NOPATH = "M0 0";
+
+var T = {
+  fr: {
+    finder: "Recherche de groupe", close: "Fermer", title: "Groupes de la guilde",
+    activity: "Activité :", rolesLabel: "Rôles :", compat: "Groupes compatibles",
+    compatTip: "Ne montre que les groupes que vous pouvez rejoindre : votre niveau, un des rôles cochés recherché, une place libre, et vous n'êtes pas déjà dans un groupe. Les groupes où vous avez postulé restent toujours affichés.",
+    actF: ["Toutes", "Donjons", "Raids", "Autres"],
+    secGroups: "Groupes en recrutement", secPlayers: "Joueurs disponibles", secMine: "Mon groupe",
+    secApps: "Candidatures", secOthers: "Autres groupes", secPreview: "Aperçu de l'annonce",
+    secActivity: "Activité", secGroup: "Votre groupe", secNeed: "Rôles recherchés", secNote: "Note",
+    colSize: "Taille", colLvl: "Niv.", colNeed: "Recherche", colAge: "Depuis", sortTip: "Cliquez pour trier",
+    kind: { d: "Donjon", r: "Raid", a: "Autre" },
+    any: { d: "Tout donjon", r: "Tout raid", a: "Toute activité" },
+    role: { t: "Tank", h: "Soigneur", d: "Dégâts" },
+    cls: { druid: "Druide", mage: "Mage", priest: "Prêtre", warrior: "Guerrier", rogue: "Voleur", hunter: "Chasseur", shaman: "Chaman", warlock: "Démoniste", paladin: "Paladin" },
+    ago: "{n} min", now: "à l'instant", lvlPlus: "Niv. {n}+", lvlShort: "{n}+",
+    applyAs: "Postuler comme :", notePh: "Note pour le chef (facultative)", apply: "Postuler", cancel: "Annuler",
+    pending: "En attente · {role} · envoyée il y a {n} min", pendingNow: "En attente · {role} · envoyée à l'instant",
+    invitedApp: "Invitation du jeu envoyée : acceptez-la pour rejoindre le groupe",
+    withdraw: "Retirer", ok: "OK", resultFull: "Groupe complet : votre candidature est close.",
+    publish: "Publier une annonce", avail: "Me rendre disponible",
+    edit: "Modifier", remove: "Retirer", extend: "Prolonger",
+    availStatus: "Vous êtes disponible : {what} ·", availLeft: "· encore {n} min",
+    availTip: "Votre disponibilité dure 1 h (encore {n} min). Elle prend fin plus tôt si vous rejoignez un groupe ou publiez une annonce. Retirer : ne plus être disponible.",
+    availRemoveTip: "Ne plus être disponible",
+    expiresIn: "Expire dans {n} min", posted: "publiée il y a {n} min", postedNow: "publiée à l'instant",
+    invite: "Inviter", decline: "Refuser", reinvite: "Réinviter", inviteSent: "Invitation envoyée · {t}",
+    lapsed: "Sans réponse", joined: "A rejoint le groupe", invited: "Invité", simAccept: "maquette : accepte",
+    roleFilled: "· rôle pourvu", outstanding: "Une invitation attend déjà pour {r}",
+    outstandingTip: "Une invitation attend déjà une réponse pour ce poste. Vous pouvez inviter quand même.",
+    pendingInv1: "1 invitation en attente", pendingInvN: "{n} invitations en attente",
+    hidden1: "1 groupe masqué : {why}.", hiddenN: "{n} groupes masqués : {why}.", showAll: "Tout afficher",
+    why: { level: "niveau trop bas", roles: "aucun de vos rôles n'est recherché", ingroup: "vous êtes déjà dans un groupe" },
+    held1: "1 nouvelle annonce", heldN: "{n} nouvelles annonces", heldShow: "Afficher",
+    heldTip: "Les nouvelles annonces attendent que la souris quitte la liste, pour ne pas déplacer les lignes sous votre curseur.",
+    emptyGroups: "Aucun groupe de la guilde ne recrute pour l'instant.",
+    emptyGroupsHint: "Publiez le vôtre : il s'affichera ici chez chaque membre en ligne.",
+    emptyPlayers: "Personne ne s'est rendu disponible.",
+    noApps: "Aucune candidature pour l'instant.",
+    guildOnly: "Visible par la guilde uniquement", publishTitle: "Publier une annonce", editTitle: "Modifier l'annonce",
+    restored: "Réglages repris de votre annonce précédente",
+    kindLabel: "Type :", instance: "Instance :", minLevel: "Niveau minimum :", instMin: "minimum de l'instance : {n}",
+    noInst: "Aucune (note requise)",
+    freeSlots: "{s} · {f} places libres", freeSlots1: "{s} · 1 place libre", freeAny: "{s} joueurs",
+    tipGuess: ["Rôle suggéré", "Ce rôle est estimé selon la classe du personnage.", "Cliquez pour le modifier."],
+    tipSet: ["Rôle confirmé", "Vous l'avez choisi.", "Cliquez pour le modifier."],
+    tipMe: ["Votre rôle", "Votre préférence, gardée pour ce personnage.", "Cliquez pour le modifier."],
+    tipOnly: ["{r}", "Le seul rôle possible pour la classe {cls}."],
+    roleAria: "Rôle de {name} : {r}. Cliquez pour le modifier.",
+    guessHint: "Icône en pointillé : rôle estimé d'après la classe. Cliquez sur une icône pour le corriger.",
+    bigText: "{n} membres :", unknown: "{n} rôles inconnus", bigHint: "Rôles estimés d'après la classe : corrigez les rôles recherchés au besoin.",
+    needOf: "{n} / {f} places", autoHint: "Suggestion d'après l'instance et votre groupe.",
+    manualHint: "Point doré : valeur modifiée, gardée quand le groupe change.", editedTitle: "Modifié par vous",
+    resetSuggest: "Rétablir la suggestion",
+    conflict: "Trop de rôles recherchés : {n} pour {f} places. Retirez-en {x}.", noNeed: "Indiquez au moins un rôle recherché.",
+    lessOf: "Un {r} de moins", moreOf: "Un {r} de plus",
+    notePhList: "Note (facultative)", publishBtn: "Publier", update: "Mettre à jour", removeListing: "Retirer l'annonce",
+    availTitle: "Me rendre disponible", availFor: "Visible par la guilde pendant 1 h", anyInst: "Toutes", availNotePh: "Note (facultative)",
+    leaderOnly: "Seul le chef de groupe, {name}, peut publier ou modifier l'annonce.",
+    managedBy: "Annonce de votre groupe, gérée par {name} (chef de groupe).",
+    fullNotice: "Groupe complet : l'annonce a été retirée et les candidatures restantes closes.",
+    expiredNotice: "Annonce expirée après 1 h : ses candidatures ont été closes.",
+    leftNotice: "Un membre a quitté le groupe ({s}). L'annonce reste retirée : republiez-la si vous recrutez encore.",
+    republish: "Republier l'annonce", closeCard: "Fermer",
+    you: "(vous)", mainOf: "Main : {name}",
+    tipApply: "Clic : postuler · Clic droit : menu du joueur",
+    tipWhisper: "Clic : chuchoter · Clic droit : menu du joueur",
+    tipInvite: "Inviter : invitation du jeu · Clic : chuchoter",
+    tipPosted: "Publiée il y a {n} min", tipPostedNow: "Publiée à l'instant",
+    tipSince: "Disponible depuis {n} min", tipSinceNow: "Disponible à l'instant",
+    tipGroup: "Groupe {s} · recherche {list}", tipNoNeed: "Groupe {s}", tipLevel: "{kind} · niveau minimum {n}",
+    tipAvail: "Cherche : {what}", tipRoles: "Rôles : {list}", otherLang: "En anglais : {name}",
+    tipApplied: "Votre candidature : {state}",
+    quote: "« {t} »",
+    nativeTitle: "Page de Blizzard : {name}",
+    nativeBody: "Inchangée. La page Guilde ne la remplace pas : elle la recouvre seulement tant que son onglet est choisi.",
+    native: { list: "Lister un groupe", browse: "Parcourir", who: "Qui" }, blizz: " (Blizzard)", tabGuild: "Guilde (Parse Partout)",
+    caption: "Vous : Nina Roseau, {cls} {lvl}", capLeader: " · chef de groupe", capMember: " · dans le groupe de {name}",
+    langFr: "Client FR", langEn: "Client EN", scaleLabel: "Échelle UI",
+    mockArrive: "maquette : une annonce arrive dans 3 s", mockLeave: "maquette : un membre quitte le groupe"
+  },
+  en: {
+    finder: "Group Finder", close: "Close", title: "Guild groups",
+    activity: "Activity:", rolesLabel: "Roles:", compat: "Groups I can join",
+    compatTip: "Shows only the groups you can join: your level, one of the ticked roles wanted, a free spot, and you're not already in a group. Groups you applied to always stay shown.",
+    actF: ["All", "Dungeons", "Raids", "Other"],
+    secGroups: "Groups recruiting", secPlayers: "Available players", secMine: "My group",
+    secApps: "Applicants", secOthers: "Other groups", secPreview: "Listing preview",
+    secActivity: "Activity", secGroup: "Your group", secNeed: "Roles wanted", secNote: "Note",
+    colSize: "Size", colLvl: "Lvl", colNeed: "Looking for", colAge: "Posted", sortTip: "Click to sort",
+    kind: { d: "Dungeon", r: "Raid", a: "Other" },
+    any: { d: "Any dungeon", r: "Any raid", a: "Any activity" },
+    role: { t: "Tank", h: "Healer", d: "Damage" },
+    cls: { druid: "Druid", mage: "Mage", priest: "Priest", warrior: "Warrior", rogue: "Rogue", hunter: "Hunter", shaman: "Shaman", warlock: "Warlock", paladin: "Paladin" },
+    ago: "{n} min", now: "just now", lvlPlus: "Lvl {n}+", lvlShort: "{n}+",
+    applyAs: "Apply as:", notePh: "Note to the leader (optional)", apply: "Apply", cancel: "Cancel",
+    pending: "Pending · {role} · sent {n} min ago", pendingNow: "Pending · {role} · sent just now",
+    invitedApp: "Game invite sent: accept it to join the group",
+    withdraw: "Withdraw", ok: "OK", resultFull: "Group full: your application is closed.",
+    publish: "Post a listing", avail: "Make myself available",
+    edit: "Edit", remove: "Remove", extend: "Extend",
+    availStatus: "You're available: {what} ·", availLeft: "· {n} min left",
+    availTip: "Your availability lasts 1 h ({n} min left). It ends sooner if you join a group or post a listing. Remove: stop being available.",
+    availRemoveTip: "Stop being available",
+    expiresIn: "Expires in {n} min", posted: "posted {n} min ago", postedNow: "posted just now",
+    invite: "Invite", decline: "Decline", reinvite: "Re-invite", inviteSent: "Invite sent · {t}",
+    lapsed: "No answer", joined: "Joined the group", invited: "Invited", simAccept: "mockup: accepts",
+    roleFilled: "· role filled", outstanding: "An invite is already pending for {r}",
+    outstandingTip: "An invite is already waiting for an answer for this spot. You can still invite.",
+    pendingInv1: "1 pending invite", pendingInvN: "{n} pending invites",
+    hidden1: "1 group hidden: {why}.", hiddenN: "{n} groups hidden: {why}.", showAll: "Show all",
+    why: { level: "level too low", roles: "none of your roles is wanted", ingroup: "you're already in a group" },
+    held1: "1 new listing", heldN: "{n} new listings", heldShow: "Show",
+    heldTip: "New listings wait until the mouse leaves the list, so rows never move under your cursor.",
+    emptyGroups: "No guild group is recruiting right now.",
+    emptyGroupsHint: "Post yours: it shows up here for every guildmate online.",
+    emptyPlayers: "Nobody has made themselves available.",
+    noApps: "No applicants yet.",
+    guildOnly: "Visible to the guild only", publishTitle: "Post a listing", editTitle: "Edit the listing",
+    restored: "Settings from your previous listing",
+    kindLabel: "Type:", instance: "Instance:", minLevel: "Minimum level:", instMin: "instance minimum: {n}",
+    noInst: "None (note required)",
+    freeSlots: "{s} · {f} open spots", freeSlots1: "{s} · 1 open spot", freeAny: "{s} players",
+    tipGuess: ["Suggested role", "This role is estimated from the character's class.", "Click to change it."],
+    tipSet: ["Confirmed role", "You chose it.", "Click to change it."],
+    tipMe: ["Your role", "Your preference, kept for this character.", "Click to change it."],
+    tipOnly: ["{r}", "The only role a {cls} can take."],
+    roleAria: "{name}'s role: {r}. Click to change it.",
+    guessHint: "Dotted icon: role estimated from class. Click an icon to correct it.",
+    bigText: "{n} members:", unknown: "{n} unknown roles", bigHint: "Roles estimated from class: adjust the roles wanted if needed.",
+    needOf: "{n} / {f} spots", autoHint: "Suggested from the instance and your group.",
+    manualHint: "Gold dot: a value you changed, kept when the group changes.", editedTitle: "Changed by you",
+    resetSuggest: "Restore the suggestion",
+    conflict: "Too many roles wanted: {n} for {f} spots. Remove {x}.", noNeed: "Choose at least one role wanted.",
+    lessOf: "One {r} less", moreOf: "One {r} more",
+    notePhList: "Note (optional)", publishBtn: "Post", update: "Update", removeListing: "Remove listing",
+    availTitle: "Make myself available", availFor: "Visible to the guild for 1 h", anyInst: "Any", availNotePh: "Note (optional)",
+    leaderOnly: "Only the group leader, {name}, can post or edit the listing.",
+    managedBy: "Your group's listing, managed by {name} (group leader).",
+    fullNotice: "Group full: the listing was taken down and the remaining applications closed.",
+    expiredNotice: "Listing expired after 1 h: its applications were closed.",
+    leftNotice: "A member left the group ({s}). The listing stays down: post it again if you're still recruiting.",
+    republish: "Post the listing again", closeCard: "Close",
+    you: "(you)", mainOf: "Main: {name}",
+    tipApply: "Click: apply · Right-click: player menu",
+    tipWhisper: "Click: whisper · Right-click: player menu",
+    tipInvite: "Invite: game invite · Click: whisper",
+    tipPosted: "Posted {n} min ago", tipPostedNow: "Posted just now",
+    tipSince: "Available for {n} min", tipSinceNow: "Available just now",
+    tipGroup: "Group {s} · looking for {list}", tipNoNeed: "Group {s}", tipLevel: "{kind} · minimum level {n}",
+    tipAvail: "Looking for: {what}", tipRoles: "Roles: {list}", otherLang: "In French: {name}",
+    tipApplied: "Your application: {state}",
+    quote: "“{t}”",
+    nativeTitle: "Blizzard's page: {name}",
+    nativeBody: "Unchanged. The Guild page doesn't replace it: it only covers it while its tab is selected.",
+    native: { list: "List a group", browse: "Browse", who: "Who" }, blizz: " (Blizzard)", tabGuild: "Guild (Parse Partout)",
+    caption: "You: Nina Roseau, {cls} {lvl}", capLeader: " · group leader", capMember: " · in {name}'s group",
+    langFr: "FR client", langEn: "EN client", scaleLabel: "UI scale",
+    mockArrive: "mockup: a listing arrives in 3 s", mockLeave: "mockup: a member leaves the group"
+  }
+};
+
+function f(s, o) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return o && o[k] != null ? String(o[k]) : m; }); }
+
+var CIRCLE = "M10 1.8 A8.2 8.2 0 1 1 9.99 1.8 Z";
+var ROLE_ART = {
+  t: { base: "M10 1.4 L17.6 4 V9.6 C17.6 14.1 14.4 17.1 10 18.6 C5.6 17.1 2.4 14.1 2.4 9.6 V4 Z", fill: "#2d64b8", stroke: "#a9c8ff", inner: "M10 3.6 L15.5 5.5 V9.6 C15.5 12.9 13.3 15.2 10 16.5 Z", innerFill: "#5f97e8", mark: NOPATH },
+  h: { base: CIRCLE, fill: "#1c8530", stroke: "#9be3a6", inner: NOPATH, innerFill: "none", mark: "M10 5.2 V14.8 M5.2 10 H14.8" },
+  d: { base: CIRCLE, fill: "#a5281d", stroke: "#f2a090", inner: NOPATH, innerFill: "none", mark: "M6 14 L14 6 M5.5 11.5 L8.5 14.5 M12 5 H15 V8" }
+};
+var ROLES = ["t", "h", "d"];
+var RING = "0 0 0 2px #ffd100, 0 0 6px rgba(255,209,0,0.55)";
+
+var CLASS = {
+  druid: { color: "#FF7C0A", roles: "thd", gF: "M10 12.5 m-4 0 a4 3.4 0 1 0 8 0 a4 3.4 0 1 0 -8 0 M4.6 7.4 m-1.7 0 a1.7 1.9 0 1 0 3.4 0 a1.7 1.9 0 1 0 -3.4 0 M8.2 4.8 m-1.7 0 a1.7 1.9 0 1 0 3.4 0 a1.7 1.9 0 1 0 -3.4 0 M11.8 4.8 m-1.7 0 a1.7 1.9 0 1 0 3.4 0 a1.7 1.9 0 1 0 -3.4 0 M15.4 7.4 m-1.7 0 a1.7 1.9 0 1 0 3.4 0 a1.7 1.9 0 1 0 -3.4 0", gS: NOPATH },
+  mage: { color: "#3FC7EB", roles: "d", gF: "M10 1.5 L12 8 L18.5 10 L12 12 L10 18.5 L8 12 L1.5 10 L8 8 Z", gS: NOPATH },
+  priest: { color: "#FFFFFF", roles: "hd", gF: "M10 10 m-2.2 0 a2.2 2.2 0 1 0 4.4 0 a2.2 2.2 0 1 0 -4.4 0", gS: "M10 10 m-6.5 0 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0" },
+  warrior: { color: "#C69B6D", roles: "td", gF: NOPATH, gS: "M4 4 L16 16 M16 4 L4 16 M3 13 L7 17 M13 17 L17 13" },
+  rogue: { color: "#FFF468", roles: "d", gF: "M10 1.8 L12.2 11.5 L10 13.5 L7.8 11.5 Z", gS: "M5.5 13.5 H14.5 M10 14 V18.5" },
+  hunter: { color: "#AAD372", roles: "d", gF: NOPATH, gS: "M4 16 L15.5 4.5 M10 4.5 H15.5 V10 M4 12 V16 H8" },
+  shaman: { color: "#2E8BEB", roles: "hd", gF: "M11.5 1.5 L5 11 H9.5 L8 18.5 L15 8.5 H10.8 Z", gS: NOPATH },
+  warlock: { color: "#8788EE", roles: "d", gF: "M10 1.8 C14.5 7 15.5 10.5 13.6 14.2 C12.5 16.6 7.5 16.6 6.4 14.2 C4.5 10.5 7.8 8.5 10 1.8 Z", gS: NOPATH },
+  paladin: { color: "#F48CBA", roles: "thd", gF: "M4.5 3.5 H15.5 V9 H4.5 Z", gS: "M10 9 V18" }
+};
+
+// Stand-ins for each instance's own loading screen, cropped to a 48x28 band in game.
+var ART = {
+  wc: { sky: "linear-gradient(#45663c, #0f1a0d)", mass: "M0 42 V16 C12 6 26 3 38 5 C52 7 64 13 72 18 V42 Z", massC: "#20321b", hole: "M24 42 C25 30 30 23 37 23 C44 23 49 30 50 42 Z", light: NOPATH, lightC: "none", line: "M4 40 C14 36 22 39 30 37 M46 39 C54 36 62 39 70 36", lineC: "#86c870", lineW: 1.6 },
+  mort: { sky: "linear-gradient(#86643c, #1e1209)", mass: "M8 30 H64 L57 39 H15 Z M23 9 V29 H36 Z M41 5 V29 H57 Z", massC: "#281809", hole: NOPATH, light: "M60 4 A4 4 0 1 1 59.99 4 Z", lightC: "#ffe2a0", line: "M0 40 C12 37 24 42 36 39 C48 36 60 41 72 38", lineC: "#c89a4a", lineW: 1.6 },
+  rfk: { sky: "linear-gradient(#8a6232, #22150a)", mass: "M0 42 V30 L6 24 L9 31 L14 20 L18 30 L24 18 L28 29 L34 22 L38 31 L44 16 L48 28 L54 21 L58 31 L64 19 L68 28 L72 24 V42 Z", massC: "#371f0c", hole: NOPATH, light: NOPATH, lightC: "none", line: "M10 36 L20 32 M30 38 L44 33 M52 37 L64 33", lineC: "#b07a3a", lineW: 1.4 },
+  gnome: { sky: "linear-gradient(#41606f, #0c1820)", mass: "M36 9 A11 11 0 1 1 35.99 9 Z M0 42 V35 H72 V42 Z", massC: "#8e9aa2", hole: "M36 15.5 A4.5 4.5 0 1 1 35.99 15.5 Z", light: "M10 30 H14 V35 H10 Z M58 28 H62 V35 H58 Z", lightC: "#7fe0ff", line: "M36 4 V8 M36 32 V35 M21 20 H25 M47 20 H51 M26 10 L28.5 12.5 M43.5 27.5 L46 30 M46 10 L43.5 12.5 M26 30 L28.5 27.5", lineC: "#8e9aa2", lineW: 3 },
+  sm: { sky: "linear-gradient(#93301f, #230907)", mass: "M0 42 V32 H18 V22 L24 16 L30 22 V32 H32 V14 L36 4 L40 14 V32 H42 V22 L48 16 L54 22 V32 H72 V42 Z", massC: "#170807", hole: NOPATH, light: "M35 18 H37 V24 H35 Z M23 24 H25 V28 H23 Z M47 24 H49 V28 H47 Z", lightC: "#ffc860", line: NOPATH, lineC: "none", lineW: 1 },
+  ulda: { sky: "linear-gradient(#7e7360, #1e1b15)", mass: "M6 42 V12 H66 V42 H52 V22 H20 V42 Z", massC: "#3a342a", hole: NOPATH, light: "M33 15 H35 V17 H33 Z M37 15 H39 V17 H37 Z", lightC: "#9ad8ff", line: "M6 18 H66 M6 26 H20 M52 26 H66 M6 34 H20 M52 34 H66 M24 12 V18 M40 12 V18 M56 12 V18", lineC: "#5c5444", lineW: 1.2 },
+  zf: { sky: "linear-gradient(#d9a04c, #6a3c14)", mass: "M10 38 H62 V33 H56 V28 H50 V23 H44 V18 H28 V23 H22 V28 H16 V33 H10 Z M0 42 V38 H72 V42 Z", massC: "#573212", hole: "M33 38 V31 H39 V38 Z", light: "M58 5 A5 5 0 1 1 57.99 5 Z", lightC: "#fff0b8", line: NOPATH, lineC: "none", lineW: 1 },
+  st: { sky: "linear-gradient(#317060, #0a1c16)", mass: "M18 30 H54 L50 22 H22 Z M26 22 L36 12 L46 22 Z", massC: "#182c26", hole: NOPATH, light: "M35 16 H37 V19 H35 Z", lightC: "#c8ff70", line: "M0 31 C10 28 20 33 30 30 C40 27 50 32 60 29 C64 28 68 30 72 29 M0 36 C12 33 24 38 36 35 C48 32 60 37 72 34", lineC: "#6fd0b8", lineW: 1.4 },
+  brd: { sky: "linear-gradient(#943812, #1e0703)", mass: "M0 42 V28 H8 V18 H16 V28 H26 V10 H34 V6 H38 V10 H46 V28 H56 V20 H64 V28 H72 V42 Z", massC: "#1c0d07", hole: NOPATH, light: "M29 14 H31 V18 H29 Z M41 14 H43 V18 H41 Z", lightC: "#ffb040", line: "M0 38 C14 35 22 40 36 37 C50 34 58 39 72 36", lineC: "#ff8a2a", lineW: 1.6 },
+  dire: { sky: "linear-gradient(#456a52, #0f1a12)", mass: "M4 42 V20 C4 12 16 12 16 20 V42 H22 V20 C22 12 34 12 34 20 V42 H40 V24 C40 16 52 16 52 24 V42 H58 V28 L64 24 L68 30 V42 Z", massC: "#2a2438", hole: NOPATH, light: NOPATH, lightC: "none", line: "M0 41 H72", lineC: "#8a70b8", lineW: 1.4 },
+  mc: { sky: "linear-gradient(#e2651e, #380802)", mass: "M0 42 V26 L10 16 L18 24 L28 8 L38 22 L46 14 L56 24 L64 18 L72 26 V42 Z", massC: "#190703", hole: NOPATH, light: NOPATH, lightC: "none", line: "M8 42 C14 34 20 36 26 30 M44 42 C48 36 54 36 58 30", lineC: "#ffb030", lineW: 1.8 },
+  ony: { sky: "linear-gradient(#55305f, #130716)", mass: "M8 36 C20 30 28 14 34 6 C36 14 40 18 46 18 C44 22 48 24 54 22 C52 28 58 30 64 28 C56 34 40 36 30 34 C22 34 14 38 8 36 Z M0 42 V38 H72 V42 Z", massC: "#100510", hole: NOPATH, light: NOPATH, lightC: "none", line: "M0 40 C20 38 50 41 72 39", lineC: "#a868c8", lineW: 1.4 },
+  none: { sky: "linear-gradient(#433a1a, #131108)", mass: NOPATH, massC: "none", hole: NOPATH, light: "M34 8 H38 L37.3 26 H34.7 Z M36 30.6 A2.4 2.4 0 1 1 35.99 30.6 Z", lightC: "#ffd100", line: NOPATH, lineC: "none", lineW: 1 }
+};
+
+var ACT = {
+  wc: { kind: "d", fr: "Les Cavernes des lamentations", en: "Wailing Caverns", min: 15, cap: 5 },
+  mort: { kind: "d", fr: "Les Mortemines", en: "The Deadmines", min: 15, cap: 5 },
+  rfk: { kind: "d", fr: "Kraal de Tranchebauge", en: "Razorfen Kraul", min: 25, cap: 5 },
+  gnome: { kind: "d", fr: "Gnomeregan", en: "Gnomeregan", min: 24, cap: 5 },
+  sm: { kind: "d", fr: "Le Monastère écarlate", en: "Scarlet Monastery", min: 26, cap: 5 },
+  ulda: { kind: "d", fr: "Uldaman", en: "Uldaman", min: 40, cap: 5 },
+  zf: { kind: "d", fr: "Zul'Farrak", en: "Zul'Farrak", min: 44, cap: 5 },
+  st: { kind: "d", fr: "Le temple d'Atal'Hakkar", en: "The Temple of Atal'Hakkar", min: 50, cap: 5 },
+  brd: { kind: "d", fr: "Profondeurs de Rochenoire", en: "Blackrock Depths", min: 52, cap: 5 },
+  dire: { kind: "d", fr: "Hache-Tripes", en: "Dire Maul", min: 55, cap: 5 },
+  mc: { kind: "r", fr: "Le Cœur du Magma", en: "Molten Core", min: 60, cap: 40 },
+  ony: { kind: "r", fr: "Repaire d'Onyxia", en: "Onyxia's Lair", min: 60, cap: 40 },
+  none: { kind: "a", fr: "", en: "", min: 0, cap: 0 }
+};
+var INST = { d: ["wc", "mort", "rfk", "gnome", "sm", "ulda", "zf", "st", "brd", "dire"], r: ["mc", "ony"], a: ["none"] };
+
+var P = {
+  nina: { n: "Nina Roseau", c: "druid", lvl: 46 },
+  hugo: { n: "Hugo Sapin", c: "warrior", lvl: 46 },
+  oscar: { n: "Oscar Lichen", c: "rogue", lvl: 43, main: "Rose Ardoise" },
+  jeanne: { n: "Jeanne Lapin", c: "priest", lvl: 24 },
+  max: { n: "Max Tilleul", c: "warrior", lvl: 60 },
+  lea: { n: "Léa Frêne", c: "hunter", lvl: 47 },
+  aline: { n: "Aline Dubois", c: "mage", lvl: 45 },
+  kira: { n: "Kira Orage", c: "druid", lvl: 48 },
+  owen: { n: "Owen Thistle", c: "shaman", lvl: 44 },
+  theo: { n: "Théo Mousse", c: "priest", lvl: 45 },
+  paul: { n: "Paul Chêne", c: "rogue", lvl: 44 },
+  sacha: { n: "Sacha Brume", c: "warrior", lvl: 45 },
+  emma: { n: "Emma Corbeau", c: "priest", lvl: 19 },
+  noe: { n: "Noé Fougère", c: "warlock", lvl: 28 },
+  lucas: { n: "Lucas Bruyère", c: "hunter", lvl: 30 },
+  basile: { n: "Basile Tourbe", c: "paladin", lvl: 34 },
+  felix: { n: "Félix Orme", c: "warrior", lvl: 52 },
+  margot: { n: "Margot Bise", c: "mage", lvl: 55 },
+  arthur: { n: "Arthur Talc", c: "priest", lvl: 57 },
+  jade: { n: "Jade Bouleau", c: "priest", lvl: 41 },
+  tom: { n: "Tom Ravel", c: "warrior", lvl: 39 },
+  ivy: { n: "Ivy Marsh", c: "hunter", lvl: 46 },
+  victor: { n: "Victor Grès", c: "warrior", lvl: 60 },
+  rose: { n: "Rose Ardoise", c: "priest", lvl: 60 },
+  ines: { n: "Inès Saule", c: "shaman", lvl: 60 },
+  zoe: { n: "Zoé Givre", c: "mage", lvl: 60 },
+  yanis: { n: "Yanis Ronce", c: "warlock", lvl: 60 },
+  lina: { n: "Lina Morille", c: "paladin", lvl: 60 },
+  clara: { n: "Clara Houx", c: "hunter", lvl: 60 },
+  clementine: { n: "Clémentine Vaillancourt", c: "paladin", lvl: 22 },
+  maximilien: { n: "Maximilien Bellefontaine", c: "warlock", lvl: 52 },
+  aurelien: { n: "Aurélien Grandchamp", c: "warrior", lvl: 31 },
+  gwendoline: { n: "Gwendoline Marcheterre", c: "hunter", lvl: 47 },
+  barthelemy: { n: "Barthélémy Saintonge", c: "shaman", lvl: 45 }
+};
+
+var LST = {
+  zf: { act: "zf", size: 3, need: { t: 0, h: 1, d: 1 }, who: "hugo", note: "quêtes et maillet, départ dans 10 min", ago: 5 },
+  ulda: { act: "ulda", size: 4, need: { t: 0, h: 1, d: 0 }, who: "oscar", note: "full clear, chill run", ago: 12 },
+  mort: { act: "mort", size: 3, need: { t: 1, h: 1, d: 0 }, who: "jeanne", note: "on aide un alt", ago: 20 },
+  mc: { act: "mc", size: 31, need: { t: 1, h: 3, d: 5 }, who: "max", note: "MC complet à 21 h, Discord", ago: 6 },
+  gnome: { act: "gnome", size: 2, need: { t: 1, h: 1, d: 1 }, who: "lucas", note: "première fois, on apprend", ago: 1 },
+  sm: { act: "sm", size: 4, need: { t: 0, h: 1, d: 0 }, who: "basile", note: "Cathédrale seulement", ago: 15 },
+  wc: { act: "wc", size: 2, need: { t: 1, h: 1, d: 1 }, who: "emma", note: "", ago: 31 },
+  rfk: { act: "rfk", size: 3, need: { t: 0, h: 1, d: 1 }, who: "noe", note: "need a healer for RFK", ago: 8 },
+  st: { act: "st", size: 4, need: { t: 0, h: 0, d: 1 }, who: "felix", note: "quête de la larme", ago: 4 },
+  brd: { act: "brd", size: 3, need: { t: 1, h: 0, d: 1 }, who: "margot", note: "Emperor run", ago: 22 },
+  dire: { act: "dire", size: 3, need: { t: 0, h: 1, d: 1 }, who: "arthur", note: "tribute run", ago: 41 },
+  hint: { act: "none", size: 2, need: { t: 0, h: 0, d: 2 }, who: "lea", note: "quêtes élites aux Hinterlands", ago: 18, min: 40 },
+  wcl: { act: "wc", size: 2, need: { t: 1, h: 1, d: 1 }, who: "clementine", note: "première fois aux Cavernes, on prend le temps d'expliquer chaque boss", ago: 3 },
+  stl: { act: "st", size: 3, need: { t: 1, h: 0, d: 1 }, who: "maximilien", note: "larme d'Hakkar puis l'Avatar, et le dragon vert si on a le temps", ago: 9 },
+  brdl: { act: "brd", size: 4, need: { t: 0, h: 1, d: 0 }, who: "margot", note: "Empereur et Lyceum, run complet, vocal conseillé mais pas obligatoire", ago: 14 },
+  rfkl: { act: "rfk", size: 3, need: { t: 1, h: 1, d: 0 }, who: "aurelien", note: "on aide deux rerolls, Charlga en dernier", ago: 21 }
+};
+
+var PLY = {
+  aline: { who: "aline", roles: "d", kind: "d", act: "zf", note: "j'ai le maillet", ago: 3 },
+  kira: { who: "kira", roles: "thd", kind: "d", act: null, note: "", ago: 9 },
+  owen: { who: "owen", roles: "hd", kind: "d", act: "ulda", note: "LF group, can heal", ago: 6 },
+  jade: { who: "jade", roles: "hd", kind: "d", act: "ulda", note: "", ago: 14 },
+  tom: { who: "tom", roles: "td", kind: "a", act: null, note: "quêtes de groupe à Désolace", ago: 2 },
+  ivy: { who: "ivy", roles: "d", kind: "d", act: "zf", note: "", ago: 25 },
+  lina: { who: "lina", roles: "thd", kind: "r", act: null, note: "", ago: 7 },
+  clara: { who: "clara", roles: "d", kind: "r", act: "mc", note: "dispo toute la soirée", ago: 12 },
+  gwendoline: { who: "gwendoline", roles: "d", kind: "d", act: "zf", note: "dispo jusqu'à 23 h, je peux aussi poser des pièges pour les pulls difficiles", ago: 4 },
+  barthelemy: { who: "barthelemy", roles: "hd", kind: "d", act: null, note: "totems et soins, je connais Uldaman et Zul'Farrak par cœur", ago: 11 }
+};
+
+var APPS_ZF = [
+  { id: "theo", who: "theo", role: "h", note: "dispo pour toutes les quêtes", st: "pending" },
+  { id: "paul", who: "paul", role: "d", note: "dispo 1 h", st: "pending" },
+  { id: "aline", who: "aline", role: "d", note: "j'ai le maillet", st: "invited", t: "1:24" }
+];
+var APPS_MC = [
+  { id: "victor", who: "victor", role: "t", note: "MT ok, équipement résistance feu", st: "pending" },
+  { id: "rose", who: "rose", role: "h", note: "", st: "pending" },
+  { id: "ines", who: "ines", role: "h", note: "totems de résistance au feu", st: "pending" },
+  { id: "yanis", who: "yanis", role: "d", note: "dispo jusqu'à minuit", st: "invited", t: "0:41" },
+  { id: "zoe", who: "zoe", role: "d", note: "", st: "lapsed" }
+];
+
+var MINE_ZF = { act: "zf", size: 3, need: { t: 0, h: 1, d: 1 }, note: "quêtes et maillet, départ dans 10 min", posted: 8, left: 52, status: "live", min: 44 };
+var GROUP3 = [{ who: "nina", role: "h", set: true }, { who: "sacha", role: "t", set: false }, { who: "lea", role: "d", set: true }];
+var GROUP5 = GROUP3.concat([{ who: "theo", role: "h", set: false }, { who: "aline", role: "d", set: true }]);
+var RAID31 = (function () {
+  var g = [{ who: "nina", role: "h", set: true }];
+  var mix = [["t", 3], ["h", 5], ["d", 20], ["u", 2]];
+  mix.forEach(function (p) { for (var i = 0; i < p[1]; i++) g.push({ who: null, role: p[0], set: false }); });
+  return g;
+})();
+
+var SC = {
+  browse: {},
+  apply: { expanded: "zf" },
+  pending: { lst: ["zf", "ulda", "mc"], myApps: { zf: { st: "pending", role: "h", ago: 1 }, ulda: { st: "invited", role: "h", ago: 4 } }, results: ["mort"], actF: 0 },
+  availEdit: { availEdit: true },
+  available: { avail: { kind: "d", act: "zf", roles: "h", note: "Zul'Farrak ou Uldaman, dispo 2 h", left: 52 } },
+  empty: { lst: [], ply: [] },
+  few: { lst: ["ulda", "mc"], ply: [] },
+  busy: { lst: ["zf", "ulda", "mort", "gnome", "sm", "wc", "rfk", "st", "brd", "dire", "mc", "hint"], ply: ["aline", "kira", "owen", "jade", "tom", "ivy"] },
+  publish: { view: "publish", group: GROUP3, form: { kind: "d", act: "zf", min: 44, note: "quêtes et maillet, départ dans 10 min", manual: {}, editing: false, restored: false } },
+  leader: { mine: MINE_ZF, apps: APPS_ZF, ply: ["kira", "owen"], lst: ["ulda", "mort", "mc"], group: GROUP3 },
+  raid: { lvl: 60, group: RAID31, mine: { act: "mc", size: 31, need: { t: 1, h: 3, d: 5 }, note: "MC complet à 21 h, Discord obligatoire", posted: 53, left: 7, status: "live", min: 60 }, apps: APPS_MC, ply: ["lina", "clara"], lst: ["zf", "ulda", "mort"] },
+  full: { group: GROUP5, mine: { act: "zf", size: 5, need: { t: 0, h: 0, d: 0 }, note: "quêtes et maillet, départ dans 10 min", posted: 19, left: 41, status: "full", min: 44 }, ply: ["aline", "kira"], lst: ["ulda", "mort", "mc"], collapsed: { others: true, players: true } },
+  expired: { mine: { act: "zf", size: 3, need: { t: 0, h: 1, d: 1 }, note: "quêtes et maillet, départ dans 10 min", posted: 60, left: 0, status: "expired", min: 44 }, ply: ["aline", "kira"], lst: ["ulda", "mort", "mc"], group: GROUP3 },
+  member: { member: { leader: "hugo", lst: "zf" }, lst: ["zf", "ulda", "mort", "mc"], ply: ["aline", "kira"] },
+  long: { compat: false, lst: ["wcl", "stl", "brdl", "rfkl", "sm", "ulda"], myApps: { sm: { st: "pending", role: "h", ago: 2 }, ulda: { st: "pending", role: "h", ago: 6 }, rfkl: { st: "invited", role: "h", ago: 4 } }, ply: ["gwendoline", "barthelemy", "kira"] }
+};
+
+function clone(x) { return JSON.parse(JSON.stringify(x)); }
+function roleChip(r, Lx, n) { return Object.assign({}, ROLE_ART[r], { key: r, word: Lx.role[r], count: n == null ? "" : String(n), ring: "none", op: 1 }); }
+function needChips(need, Lx) { return ROLES.filter(function (r) { return need[r] > 0; }).map(function (r) { return roleChip(r, Lx, need[r]); }); }
+function needList(need, Lx) { return ROLES.filter(function (r) { return need[r] > 0; }).map(function (r) { return need[r] + " " + Lx.role[r]; }).join(", "); }
+function clsArt(key, Lx) { var c = CLASS[key]; return { color: c.color, border: c.color + "99", bg: "radial-gradient(circle at 35% 30%, " + c.color + "40 0%, #15120e 78%)", gF: c.gF, gS: c.gS, name: Lx.cls[key] }; }
+function artOf(id) { return Object.assign({}, ART[id] || ART.none); }
+function actName(id, lang, Lx) { return id === "none" ? Lx.kind.a : ACT[id][lang]; }
+function sizeText(size, cap) { return cap > 0 ? size + "/" + cap : String(size); }
+function sumNeed(n) { return n.t + n.h + n.d; }
+function minOf(L) { return L.min != null ? L.min : ACT[L.act].min; }
+function tipLine(text, color, size, font) { return { text: text, color: color, size: size || 15, font: font || COND }; }
+function suggest(kind, group, cap) {
+  var tpl = kind === "r" ? { t: 4, h: 8, d: 28 } : (kind === "d" ? { t: 1, h: 1, d: 3 } : { t: 0, h: 0, d: 0 });
+  var have = { t: 0, h: 0, d: 0 };
+  group.forEach(function (m) { if (have[m.role] != null) have[m.role]++; });
+  var need = {};
+  ROLES.forEach(function (r) { need[r] = Math.max(0, tpl[r] - have[r]); });
+  var free = cap > 0 ? Math.max(0, cap - group.length) : 10;
+  var total = sumNeed(need);
+  ["d", "h", "t"].forEach(function (r) { while (total > free && need[r] > 0) { need[r]--; total--; } });
+  return need;
+}
+function computeNeed(F, group, cap) {
+  var sug = suggest(F.kind, group, cap);
+  var free = cap > 0 ? Math.max(0, cap - group.length) : 10;
+  var man = F.manual || {};
+  var need = {}, isMan = {};
+  ROLES.forEach(function (r) { isMan[r] = man[r] != null; need[r] = isMan[r] ? man[r] : sug[r]; });
+  var total = sumNeed(need);
+  ["d", "h", "t"].forEach(function (r) { while (total > free && !isMan[r] && need[r] > 0) { need[r]--; total--; } });
+  return { need: need, isMan: isMan, total: total, free: free, over: Math.max(0, total - free), anyMan: ROLES.some(function (r) { return isMan[r]; }) };
+}
+function btn(text, kind, on, small, disabled, title) {
+  return { text: text, cls: "pp-btn " + (small ? "pp-sm " : "") + (disabled ? "pp-off" : kind), on: on || function () {}, disabled: !!disabled, title: title || "" };
+}
+
+var ICON_WAIT = "M4 2 H12 M4 14 H12 M4.5 2 C4.5 6 11.5 6 11.5 8 C11.5 10 4.5 10 4.5 14 M11.5 2 C11.5 6 4.5 6 4.5 8 C4.5 10 11.5 10 11.5 14";
+var ICON_MAIL = "M2 4 H14 V12 H2 Z M2 4 L8 9 L14 4";
+var ICON_OK = "M2.5 8.5 L6 12 L13.5 4";
+var ICON_CLOCK = "M8 1.8 A6.2 6.2 0 1 1 7.99 1.8 Z M8 4.5 V8 L10.5 9.5";
+var ICON_WARN = "M8 2 L14.5 13.5 H1.5 Z M8 6.5 V9.5 M8 11.5 V11.6";
+var ICON_INFO = "M8 1.8 A6.2 6.2 0 1 1 7.99 1.8 Z M8 7 V11.5 M8 4.6 V4.7";
+var SORT_DEFAULT = { size: -1, lvl: 1, age: 1 };
+var ARRIVALS = ["gnome", "sm", "rfk", "wc", "dire", "st", "brd"];
+
+class Component extends DCLogic {
+  base() {
+    var b = {
+      lang: this.props.language || "fr",
+      view: "browse", nativeName: "", lvl: 46,
+      actF: 0, rf: { t: false, h: true, d: false }, compat: true,
+      sort: { k: "age", d: 1 },
+      expanded: null, applyRole: "h", applyNote: "dispo 2 h, vocal ok",
+      myApps: {}, results: [],
+      lst: ["zf", "ulda", "mort", "mc"], ply: ["aline", "kira"], held: [], overList: false,
+      avail: null, availEdit: false,
+      draft: { kind: "d", act: null, roles: "h", note: "Zul'Farrak ou Uldaman, dispo 2 h" },
+      mine: null, apps: [], invitedPly: {}, member: null,
+      collapsed: { others: true },
+      form: null, group: [{ who: "nina", role: "h", set: true }],
+      pin: this.props.pin || "", scale: 1
+    };
+    return Object.assign(b, clone(SC[this.props.scenario] || {}));
+  }
+  cur() { return Object.assign(this.base(), this.state || {}); }
+  put(p) { this.setState(Object.assign(this.cur(), p)); }
+
+  initForm(s, restore) {
+    var M = s.mine;
+    if (M && M.status === "live" && !restore) {
+      return { kind: ACT[M.act].kind, act: M.act, min: M.min, note: M.note, manual: { t: M.need.t, h: M.need.h, d: M.need.d }, editing: true, restored: false };
+    }
+    if (M && restore) return { kind: ACT[M.act].kind, act: M.act, min: M.min, note: M.note, manual: {}, editing: false, restored: true };
+    return { kind: "d", act: "zf", min: ACT.zf.min, note: "", manual: {}, editing: false, restored: false };
+  }
+
+  finishJoin(id) {
+    var s = this.cur();
+    var ap = s.apps.filter(function (x) { return x.id === id; })[0];
+    if (!ap || !s.mine) return;
+    var m = clone(s.mine);
+    m.size += 1;
+    m.need[ap.role] = Math.max(0, m.need[ap.role] - 1);
+    var cap = ACT[m.act].cap;
+    var patch = { apps: s.apps.filter(function (x) { return x.id !== id; }) };
+    if ((cap > 0 && m.size >= cap) || sumNeed(m.need) === 0) {
+      m.status = "full";
+      patch.collapsed = Object.assign({}, s.collapsed, { players: true, others: true });
+    }
+    patch.mine = m;
+    this.put(patch);
+  }
+
+  renderVals() {
+    var self = this;
+    var s = this.cur();
+    var lang = s.lang === "en" ? "en" : "fr";
+    var other = lang === "fr" ? "en" : "fr";
+    var Lx = T[lang];
+    var meCls = CLASS.druid;
+    var classRoles = ROLES.filter(function (r) { return meCls.roles.indexOf(r) >= 0; });
+    var ticked = classRoles.filter(function (r) { return s.rf[r]; });
+    var myRoles = ticked.length ? ticked : classRoles;
+    var KINDS = ["all", "d", "r", "a"];
+    var kindF = KINDS[s.actF];
+    function kindOk(k) { return kindF === "all" || k === kindF; }
+    var leaderMode = !!s.mine;
+    var isPublish = s.view === "publish";
+    var isOurs = s.view !== "native";
+
+    function reasonFor(L) {
+      if (s.member || s.mine) return "ingroup";
+      if (s.lvl < minOf(L)) return "level";
+      if (!myRoles.some(function (r) { return L.need[r] > 0; })) return "roles";
+      return "";
+    }
+
+    function listingRow(id, L, o) {
+      var a = ACT[L.act];
+      var pz = P[L.who];
+      var cap = a.cap;
+      var min = minOf(L);
+      var name = actName(L.act, lang, Lx);
+      var otherName = L.act === "none" ? "" : ACT[L.act][other];
+      var applied = o.mode === "browse" ? s.myApps[id] : null;
+      var canOpen = o.mode === "browse" && !o.why && !applied;
+      var open = canOpen && s.expanded === id;
+      var stripe = o.idx % 2 ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0)";
+      var line2 = o.why ? "– " + Lx.why[o.why] : [pz.main ? f(Lx.mainOf, { name: pz.main }) : "", L.note ? "– " + L.note : ""].filter(Boolean).join(" ");
+      var appliedText = !applied ? "" : (applied.st === "invited" ? Lx.invitedApp : (applied.ago ? f(Lx.pending, { role: Lx.role[applied.role], n: applied.ago }) : f(Lx.pendingNow, { role: Lx.role[applied.role] })));
+      var tip = [];
+      if (o.mode !== "preview") {
+        tip.push(tipLine(name, "#ffffff", 18, SERIF));
+        if (otherName && otherName !== name) tip.push(tipLine(f(Lx.otherLang, { name: otherName }), "#a8a8a8"));
+        tip.push(tipLine(f(Lx.tipLevel, { kind: Lx.kind[a.kind], n: min }), "#ffd100"));
+        tip.push(tipLine(pz.n + " · " + Lx.cls[pz.c] + " " + pz.lvl, CLASS[pz.c].color));
+        if (pz.main) tip.push(tipLine(f(Lx.mainOf, { name: pz.main }), "#a8a8a8"));
+        if (L.note) tip.push(tipLine(f(Lx.quote, { t: L.note }), "#ffffff"));
+        tip.push(tipLine(sumNeed(L.need) ? f(Lx.tipGroup, { s: sizeText(L.size, cap), list: needList(L.need, Lx) }) : f(Lx.tipNoNeed, { s: sizeText(L.size, cap) }), "#ffd100"));
+        tip.push(tipLine(f(Lx.tipPosted, { n: L.ago }), "#a8a8a8"));
+        if (applied) tip.push(tipLine(f(Lx.tipApplied, { state: appliedText }), "#ffd100"));
+        if (o.why) tip.push(tipLine(Lx.why[o.why], "#ff7b6b"));
+        tip.push(tipLine(canOpen ? Lx.tipApply : Lx.tipWhisper, "#33e633", 14));
+      }
+      var choices = ROLES.filter(function (r) { return L.need[r] > 0 && classRoles.indexOf(r) >= 0; });
+      var sel = choices.indexOf(s.applyRole) >= 0 ? s.applyRole : (choices.filter(function (r) { return s.rf[r]; })[0] || choices[0]);
+      return {
+        id: id,
+        art: artOf(L.act),
+        name: name,
+        cls: clsArt(pz.c, Lx),
+        leader: pz.n,
+        leaderLvl: String(pz.lvl),
+        line2: line2,
+        line2Color: o.why ? "#ff8a7a" : "#9a9a9a",
+        sizeText: sizeText(L.size, cap),
+        minText: min > 0 ? f(Lx.lvlShort, { n: min }) : "–",
+        minColor: s.lvl < min ? "#ff7b6b" : "#e6e6e6",
+        chips: needChips(L.need, Lx),
+        age: o.mode === "preview" ? Lx.now : f(Lx.ago, { n: L.ago }),
+        rowClass: (open || o.mode === "preview") ? "pp-row" : "pp-row pp-hov",
+        tipClass: s.pin === id ? "pp-tip pp-tip-on" : "pp-tip",
+        tip: tip,
+        bg: open ? "rgba(255,209,0,0.08)" : (applied ? "rgba(255,209,0,0.045)" : (o.mode === "preview" ? "rgba(255,209,0,0.05)" : stripe)),
+        border: open ? "#a8843a" : (applied ? "#4e4026" : (o.mode === "preview" ? "#4e4026" : "rgba(0,0,0,0)")),
+        opacity: o.why ? 0.55 : 1,
+        cursor: canOpen ? "pointer" : "default",
+        chevD: open ? "M1 3 L9 3 L5 8 Z" : "M3 1 L8 5 L3 9 Z",
+        chevOpacity: canOpen ? 1 : 0,
+        pick: function () { if (canOpen) self.put({ expanded: open ? null : id }); },
+        hasStatus: !!applied,
+        statusIcon: applied && applied.st === "invited" ? ICON_MAIL : ICON_WAIT,
+        statusColor: applied && applied.st === "invited" ? "#6ee07a" : "#ffd100",
+        statusText: appliedText,
+        withdraw: function () { var m = clone(s.myApps); delete m[id]; self.put({ myApps: m }); },
+        withdrawText: Lx.withdraw,
+        isOpen: open,
+        applyAs: Lx.applyAs,
+        applyRoles: choices.map(function (r) {
+          return Object.assign(roleChip(r, Lx), { checked: r === sel ? "true" : "false", dot: r === sel ? "#ffd100" : "transparent", pick: function () { self.put({ applyRole: r }); } });
+        }),
+        notePh: Lx.notePh,
+        applyNote: s.applyNote,
+        noteCount: s.applyNote.length + "/40",
+        onNote: function (e) { self.put({ applyNote: e.target.value.slice(0, 40) }); },
+        cancel: function () { self.put({ expanded: null }); },
+        cancelText: Lx.cancel,
+        apply: function () { var m = clone(s.myApps); m[id] = { st: "pending", role: sel, ago: 0 }; self.put({ myApps: m, expanded: null, applyRole: sel }); },
+        applyText: Lx.apply
+      };
+    }
+
+    var missing = leaderMode && s.mine.status === "live" ? s.mine.need : null;
+    function playerRow(Y, idx, isMe) {
+      var pz = P[Y.who];
+      var what = Y.act ? actName(Y.act, lang, Lx) : Lx.any[Y.kind];
+      var otherWhat = Y.act ? ACT[Y.act][other] : "";
+      var roles = ROLES.filter(function (r) { return Y.roles.indexOf(r) >= 0; });
+      var canInvite = leaderMode && s.mine.status === "live" && !isMe;
+      var invited = !!s.invitedPly[Y.who];
+      var tip = [
+        tipLine(pz.n + (isMe ? " " + Lx.you : ""), CLASS[pz.c].color, 17, SERIF),
+        tipLine(Lx.cls[pz.c] + " " + (isMe ? s.lvl : pz.lvl), "#ffffff"),
+        tipLine(f(Lx.tipAvail, { what: what }), "#ffd100")
+      ];
+      if (otherWhat && otherWhat !== what) tip.push(tipLine(f(Lx.otherLang, { name: otherWhat }), "#a8a8a8"));
+      tip.push(tipLine(f(Lx.tipRoles, { list: roles.map(function (r) { return Lx.role[r]; }).join(", ") }), "#ffffff"));
+      if (Y.note) tip.push(tipLine(f(Lx.quote, { t: Y.note }), "#ffffff"));
+      tip.push(tipLine(Y.ago ? f(Lx.tipSince, { n: Y.ago }) : Lx.tipSinceNow, "#a8a8a8"));
+      if (isMe) tip.push(tipLine(f(Lx.availTip, { n: s.avail ? s.avail.left : 60 }), "#c8b98a", 14));
+      else tip.push(tipLine(canInvite ? Lx.tipInvite : Lx.tipWhisper, "#33e633", 14));
+      return {
+        cls: clsArt(pz.c, Lx),
+        name: pz.n + (isMe ? " " + Lx.you : ""),
+        lvl: String(isMe ? s.lvl : pz.lvl),
+        roles: roles.map(function (r) {
+          var c = roleChip(r, Lx);
+          if (missing) { var hit = missing[r] > 0; c.ring = hit ? RING : "none"; c.op = hit ? 1 : 0.35; }
+          return c;
+        }),
+        what: what,
+        note: Y.note,
+        age: Y.ago ? f(Lx.ago, { n: Y.ago }) : Lx.now,
+        bg: isMe ? "rgba(255,209,0,0.08)" : (idx % 2 ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0)"),
+        border: isMe ? "#6a5530" : "rgba(0,0,0,0)",
+        tipClass: "pp-tip",
+        tip: tip,
+        buttons: canInvite && !invited ? [btn(Lx.invite, "pp-p", function () { var m = clone(s.invitedPly); m[Y.who] = true; self.put({ invitedPly: m }); }, true)] : [],
+        labels: canInvite && invited ? [{ text: Lx.invited }] : []
+      };
+    }
+
+    function colList() {
+      var defs = [["size", Lx.colSize, 46, "center"], ["lvl", Lx.colLvl, 50, "center"], [null, Lx.colNeed, 112, "left"], ["age", Lx.colAge, 58, "right"], [null, "", 12, "center"]];
+      return defs.map(function (d) {
+        var key = d[0];
+        var on = key && s.sort.k === key;
+        return {
+          text: d[1] + (on ? (s.sort.d > 0 ? " ▲" : " ▼") : ""),
+          w: d[2], align: d[3],
+          cls: key ? "pp-sort" : "",
+          title: key ? Lx.sortTip : "",
+          color: on ? "#ffd100" : "#b8a87c",
+          on: function () { if (!key) return; self.put({ sort: on ? { k: key, d: -s.sort.d } : { k: key, d: SORT_DEFAULT[key] } }); }
+        };
+      });
+    }
+
+    var EMPTY_MINE = { art: artOf("none"), name: "", line2: "", sizeText: "", minText: "", chips: [], hasNotice: false, notice: "", noticeColor: "#ffffff", noticeIcon: NOPATH, expText: "", expColor: "#b8b8b8", buttons: [], links: [], border: "#000", bg: "none", opacity: 1 };
+    function header(key, title, opts) {
+      var collapsible = !!opts.collapsible;
+      var open = collapsible ? !s.collapsed[key] : true;
+      var primary = opts.level !== 2;
+      return {
+        key: key, title: title, countText: "", right: "",
+        primary: primary, secondary: !primary,
+        collapsible: collapsible, open: open,
+        toggleD: open ? "M1.5 4.5 H7.5" : "M1.5 4.5 H7.5 M4.5 1.5 V7.5",
+        toggle: function () { if (!collapsible) return; var c = clone(s.collapsed); c[key] = open; self.put({ collapsed: c }); },
+        hdrClass: collapsible ? "pp-hdr" : "",
+        cursor: collapsible ? "pointer" : "default",
+        margin: opts.first ? "2px 0 4px 0" : (primary ? "12px 0 4px 0" : "8px 0 4px 0"),
+        bg: opts.gold ? "linear-gradient(rgba(232,176,58,0.24), rgba(120,86,24,0.12))" : "linear-gradient(rgba(70,58,40,0.55), rgba(36,30,22,0.45))",
+        border: opts.gold ? "#7a6230" : "#3e3528",
+        cols: !!opts.cols && primary,
+        colList: opts.cols ? colList() : [],
+        isMine: false, mine: EMPTY_MINE,
+        results: [], listings: [], apps: [], players: [],
+        hasEmpty: false, empty: "", emptyHint: "",
+        hasHidden: false, hiddenText: "", showAllText: Lx.showAll, showAll: function () { self.put({ compat: false }); },
+        hasHeld: false, heldText: "", heldShowText: Lx.heldShow, heldTip: Lx.heldTip, heldShow: function () { var c = self.cur(); self.put({ lst: c.lst.concat(c.held), held: [] }); }
+      };
+    }
+
+    function mineObj(M, readOnly, leaderName) {
+      var a = ACT[M.act];
+      var live = M.status === "live";
+      var buttons = [];
+      var links = [];
+      var restore = function () { self.put({ view: "publish", form: self.initForm(s, true), expanded: null }); };
+      var closeCard = function () { self.put({ mine: null, apps: [], collapsed: { others: true } }); };
+      if (!readOnly) {
+        if (live) {
+          if (M.left <= 10) buttons.push(btn(Lx.extend, "pp-p", function () { var m = clone(s.mine); m.left = 60; self.put({ mine: m }); }, true));
+          buttons.push(btn(Lx.edit, "pp-s", function () { self.put({ view: "publish", form: self.initForm(s), expanded: null }); }, true));
+          buttons.push(btn(Lx.remove, "pp-d", function () { self.put({ mine: null, apps: [] }); }, true));
+        } else if (M.status === "full") {
+          links.push({ text: Lx.mockLeave, on: function () { var m = clone(s.mine); m.size -= 1; m.status = "left"; self.put({ mine: m, group: s.group.slice(0, Math.max(1, s.group.length - 1)) }); } });
+          buttons.push(btn(Lx.closeCard, "pp-s", closeCard, true));
+        } else {
+          buttons.push(btn(Lx.closeCard, "pp-s", closeCard, true));
+          buttons.push(btn(Lx.republish, "pp-p", restore, true));
+        }
+      }
+      var notice = "", noticeColor = "#d8c48e", noticeIcon = ICON_INFO;
+      if (readOnly) notice = f(Lx.managedBy, { name: leaderName });
+      else if (M.status === "full") { notice = Lx.fullNotice; noticeColor = "#6ee07a"; noticeIcon = ICON_OK; }
+      else if (M.status === "expired") { notice = Lx.expiredNotice; noticeColor = "#ff9a85"; noticeIcon = ICON_CLOCK; }
+      else if (M.status === "left") notice = f(Lx.leftNotice, { s: sizeText(M.size, a.cap) });
+      var inv = s.apps.filter(function (x) { return x.st === "invited"; }).length;
+      var exp = live && !readOnly ? f(Lx.expiresIn, { n: M.left }) + (inv ? " · " + (inv === 1 ? Lx.pendingInv1 : f(Lx.pendingInvN, { n: inv })) : "") : "";
+      return {
+        art: artOf(M.act),
+        name: actName(M.act, lang, Lx),
+        line2: [M.note, M.posted ? f(Lx.posted, { n: M.posted }) : Lx.postedNow].filter(Boolean).join(" · "),
+        sizeText: sizeText(M.size, a.cap),
+        minText: f(Lx.lvlPlus, { n: M.min }),
+        chips: live ? needChips(M.need, Lx) : [],
+        hasNotice: !!notice,
+        notice: notice,
+        noticeColor: noticeColor,
+        noticeIcon: noticeIcon,
+        expText: exp,
+        expColor: M.left <= 10 ? "#ffa25a" : "#a8a8a8",
+        buttons: buttons,
+        links: links,
+        border: live || readOnly ? "#7a6230" : "#4a4030",
+        bg: live || readOnly ? "linear-gradient(rgba(232,176,58,0.13), rgba(232,176,58,0.03))" : "rgba(255,255,255,0.025)",
+        opacity: live || readOnly ? 1 : 0.65
+      };
+    }
+
+    function playersSection() {
+      var sec = header("players", Lx.secPlayers, { collapsible: true });
+      var rows = [];
+      if (s.avail && !s.availEdit) rows.push(playerRow({ who: "nina", roles: s.avail.roles, kind: s.avail.kind, act: s.avail.act, note: s.avail.note, ago: 0 }, 0, true));
+      s.ply.forEach(function (id) {
+        var Y = PLY[id];
+        if (!(Y.kind === "a" || kindOk(Y.kind))) return;
+        rows.push(playerRow(Y, rows.length, false));
+      });
+      sec.countText = "(" + rows.length + ")";
+      sec.players = rows;
+      if (!rows.length) { sec.hasEmpty = true; sec.empty = Lx.emptyPlayers; }
+      return sec;
+    }
+
+    function sortIds(ids) {
+      var k = s.sort.k, dir = s.sort.d;
+      return ids.slice().sort(function (a, b) {
+        var A = LST[a], B = LST[b], v = 0;
+        if (k === "size") v = (A.size - B.size) * dir;
+        else if (k === "lvl") v = (minOf(A) - minOf(B)) * dir;
+        else v = (A.ago - B.ago) * dir;
+        if (!v) v = A.ago - B.ago;
+        if (!v) v = a < b ? -1 : (a > b ? 1 : 0);
+        return v;
+      });
+    }
+
+    function groupsSection(key, title, opts) {
+      var sec = header(key, title, { collapsible: true, first: opts.first, cols: true });
+      var rows = [];
+      var hidden = 0;
+      var whys = [];
+      if (opts.results) {
+        sec.results = s.results.map(function (id) {
+          var L = LST[id];
+          return { art: artOf(L.act), name: actName(L.act, lang, Lx) + " · " + P[L.who].n, text: Lx.resultFull, okText: Lx.ok, ok: function () { self.put({ results: s.results.filter(function (x) { return x !== id; }) }); } };
+        });
+      }
+      sortIds(s.lst).forEach(function (id) {
+        var L = LST[id];
+        if (s.member && s.member.lst === id) return;
+        var pinned = opts.mode === "browse" && !!s.myApps[id];
+        if (!pinned && !kindOk(ACT[L.act].kind)) return;
+        var why = opts.mode === "browse" && !pinned ? reasonFor(L) : "";
+        if (why && s.compat) { hidden++; if (whys.indexOf(why) < 0) whys.push(why); return; }
+        rows.push(listingRow(id, L, { why: why, idx: rows.length, mode: opts.mode }));
+      });
+      sec.listings = rows;
+      sec.countText = "(" + rows.length + ")";
+      if (opts.mode === "browse" && s.held.length) {
+        sec.hasHeld = true;
+        sec.heldText = s.held.length === 1 ? Lx.held1 : f(Lx.heldN, { n: s.held.length });
+      }
+      if (hidden) {
+        sec.hasHidden = true;
+        sec.hiddenText = hidden === 1 ? f(Lx.hidden1, { why: Lx.why[whys[0]] }) : f(Lx.hiddenN, { n: hidden, why: whys.map(function (w) { return Lx.why[w]; }).join(", ") });
+      }
+      if (!rows.length && !hidden && !sec.results.length) { sec.hasEmpty = true; sec.empty = Lx.emptyGroups; sec.emptyHint = opts.mode === "browse" ? Lx.emptyGroupsHint : ""; }
+      return sec;
+    }
+
+    var sections = [];
+    var form = null;
+    if (isPublish) {
+      var F = s.form || this.initForm(s);
+      var cap = ACT[F.act].cap;
+      var size = s.group.length;
+      var C = computeNeed(F, s.group, cap);
+      var need = C.need;
+      var setForm = function (patch) { self.put({ form: Object.assign({}, F, patch) }); };
+      var small = s.group.length <= 5;
+      var counts = { t: 0, h: 0, d: 0, u: 0 };
+      s.group.forEach(function (m) { counts[m.role] = (counts[m.role] || 0) + 1; });
+      var problem = C.over > 0 ? f(Lx.conflict, { n: C.total, f: C.free, x: C.over }) : (C.total === 0 ? Lx.noNeed : "");
+      form = {
+        art: artOf(F.act),
+        restoredText: F.restored ? Lx.restored : "",
+        kinds: ["d", "r", "a"].map(function (k) {
+          return { text: Lx.kind[k], checked: F.kind === k ? "true" : "false", dot: F.kind === k ? "#ffd100" : "transparent", pick: function () { var id0 = INST[k][k === "d" ? 6 : 0]; setForm({ kind: k, act: id0, min: ACT[id0].min }); } };
+        }),
+        instName: F.act === "none" ? Lx.noInst : ACT[F.act][lang],
+        cycleInst: function () { var list = INST[F.kind]; var nx = list[(list.indexOf(F.act) + 1) % list.length]; setForm({ act: nx, min: ACT[nx].min }); },
+        min: String(F.min),
+        onMin: function (e) { var v = parseInt(e.target.value, 10); setForm({ min: isNaN(v) ? 0 : Math.max(0, Math.min(60, v)) }); },
+        instMinText: F.act === "none" ? "" : f(Lx.instMin, { n: ACT[F.act].min }),
+        freeText: cap > 0 ? (C.free === 1 ? f(Lx.freeSlots1, { s: size + "/" + cap }) : f(Lx.freeSlots, { s: size + "/" + cap, f: C.free })) : f(Lx.freeAny, { s: size }),
+        small: small,
+        big: !small,
+        bigText: f(Lx.bigText, { n: size }),
+        bigChips: ROLES.map(function (r) { return roleChip(r, Lx, counts[r]); }),
+        unknownText: counts.u ? f(Lx.unknown, { n: counts.u }) : "",
+        members: small ? s.group.map(function (m, i) {
+          var pz = P[m.who];
+          var c = CLASS[pz.c];
+          var multi = c.roles.length > 1;
+          var isMe = m.who === "nina";
+          var lines = !multi ? Lx.tipOnly : (isMe ? Lx.tipMe : (m.set ? Lx.tipSet : Lx.tipGuess));
+          return {
+            cls: clsArt(pz.c, Lx),
+            name: pz.n,
+            role: roleChip(m.role, Lx),
+            bStyle: multi && !m.set ? "dashed" : "solid",
+            bColor: multi ? (m.set ? "#a8843a" : "#d8b45a") : "transparent",
+            op: multi && !m.set ? 0.8 : 1,
+            cursor: multi ? "pointer" : "default",
+            aria: f(Lx.roleAria, { name: pz.n, r: Lx.role[m.role] }),
+            tip: lines.map(function (t, j) { return tipLine(f(t, { r: Lx.role[m.role], cls: Lx.cls[pz.c] }), j === 0 ? "#ffd100" : (j === lines.length - 1 && multi ? "#33e633" : "#ffffff"), j === 0 ? 16 : 14, j === 0 ? SERIF : COND); }),
+            cycle: function () {
+              if (!multi) return;
+              var rs = ROLES.filter(function (r) { return c.roles.indexOf(r) >= 0; });
+              var g = clone(s.group);
+              g[i].role = rs[(rs.indexOf(m.role) + 1) % rs.length];
+              g[i].set = true;
+              self.put({ group: g });
+            }
+          };
+        }) : [],
+        empties: small && cap > 0 && cap <= 5 ? Array.apply(null, Array(C.free)).map(function (x, i) { return { i: i }; }) : [],
+        guessText: small ? (s.group.some(function (m) { return !m.set && CLASS[P[m.who].c].roles.length > 1; }) ? Lx.guessHint : "") : Lx.bigHint,
+        needOfText: f(Lx.needOf, { n: C.total, f: C.free }),
+        needOfColor: C.over > 0 ? "#ffa25a" : "#e2d3a8",
+        steppers: ROLES.map(function (r) {
+          var canDec = need[r] > 0;
+          var canInc = C.total < C.free;
+          return Object.assign(roleChip(r, Lx), {
+            value: String(need[r]),
+            decCls: "pp-btn pp-sm " + (canDec ? "pp-s" : "pp-off"),
+            incCls: "pp-btn pp-sm " + (canInc ? "pp-s" : "pp-off"),
+            decLabel: f(Lx.lessOf, { r: Lx.role[r] }),
+            incLabel: f(Lx.moreOf, { r: Lx.role[r] }),
+            markColor: C.isMan[r] ? "#ffd100" : "transparent",
+            markTitle: C.isMan[r] ? Lx.editedTitle : "",
+            dec: function () { if (!canDec) return; var mm = Object.assign({}, F.manual); mm[r] = need[r] - 1; setForm({ manual: mm }); },
+            inc: function () { if (!canInc) return; var mm = Object.assign({}, F.manual); mm[r] = need[r] + 1; setForm({ manual: mm }); }
+          });
+        }),
+        statusText: C.anyMan ? Lx.manualHint : Lx.autoHint,
+        anyMan: C.anyMan,
+        reset: function () { setForm({ manual: {} }); },
+        hasProblem: !!problem,
+        problem: problem,
+        note: F.note,
+        noteCount: F.note.length + "/80",
+        onNote: function (e) { setForm({ note: e.target.value.slice(0, 80) }); }
+      };
+      var prev = header("preview", Lx.secPreview, { level: 2 });
+      prev.listings = [listingRow("preview", { act: F.act, size: size, need: need, who: "nina", note: F.note, ago: 0, min: F.min }, { why: "", idx: 0, mode: "preview" })];
+      sections.push(prev);
+      form.publishNow = function () {
+        if (problem) return;
+        var m = { act: F.act, size: size, need: clone(need), note: F.note, posted: 0, left: 60, status: "live", min: F.min };
+        self.put({ view: "browse", mine: m, apps: F.editing ? s.apps : [], avail: null, availEdit: false, expanded: null, myApps: {}, form: null, collapsed: { others: true } });
+      };
+      form.publishBack = function () { self.put({ view: "browse", form: null }); };
+      form.editing = !!F.editing;
+      form.blocked = !!problem;
+    } else if (leaderMode) {
+      var mineSec = header("mine", Lx.secMine, { first: true, gold: true });
+      mineSec.isMine = true;
+      mineSec.mine = mineObj(s.mine, false, "");
+      sections.push(mineSec);
+      if (s.mine.status === "live") {
+        var appsSec = header("apps", Lx.secApps, { level: 2 });
+        var invitedBy = { t: 0, h: 0, d: 0 };
+        s.apps.forEach(function (x) { if (x.st === "invited") invitedBy[x.role]++; });
+        appsSec.apps = s.apps.map(function (ap, i) {
+          var pz = P[ap.who];
+          var setSt = function (st, t) { self.put({ apps: s.apps.map(function (x) { return x.id === ap.id ? Object.assign({}, x, { st: st, t: t }) : x; }) }); };
+          var buttons = [];
+          var links = [];
+          var state = null;
+          var wanted = s.mine.need[ap.role] > 0;
+          var crowded = wanted && invitedBy[ap.role] >= s.mine.need[ap.role];
+          var role = roleChip(ap.role, Lx);
+          var open = ap.st === "pending" || ap.st === "lapsed";
+          if (open) { role.ring = wanted ? RING : "none"; role.op = wanted ? 1 : 0.4; }
+          if (ap.st === "pending") {
+            buttons.push(btn(Lx.invite, wanted && !crowded ? "pp-p" : "pp-s", function () { setSt("invited", "2:00"); }, true, false, crowded ? Lx.outstandingTip : ""));
+            buttons.push(btn(Lx.decline, "pp-s", function () { self.put({ apps: s.apps.filter(function (x) { return x.id !== ap.id; }) }); }, true));
+          } else if (ap.st === "invited") {
+            state = { text: f(Lx.inviteSent, { t: ap.t }), color: "#d8c48e", icon: ICON_CLOCK };
+            links.push({ text: Lx.simAccept, on: function () { setSt("joined"); setTimeout(function () { self.finishJoin(ap.id); }, 2200); } });
+          } else if (ap.st === "lapsed") {
+            state = { text: Lx.lapsed, color: "#a0a0a0", icon: ICON_CLOCK };
+            buttons.push(btn(Lx.reinvite, wanted && !crowded ? "pp-p" : "pp-s", function () { setSt("invited", "2:00"); }, true));
+          } else if (ap.st === "joined") {
+            state = { text: Lx.joined, color: "#6ee07a", icon: ICON_OK };
+          }
+          return {
+            cls: clsArt(pz.c, Lx), name: pz.n, lvl: String(pz.lvl), role: role,
+            roleColor: open && wanted ? "#ffd100" : "#d8d8d8",
+            filled: open && !wanted ? Lx.roleFilled : "",
+            note: ap.note,
+            warn: open && crowded ? f(Lx.outstanding, { r: Lx.role[ap.role] }) : "",
+            bg: ap.st === "joined" ? "rgba(60,200,80,0.12)" : (ap.st === "invited" ? "rgba(216,196,142,0.05)" : (i % 2 ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0)")),
+            border: ap.st === "joined" ? "#2f6b36" : (ap.st === "invited" ? "#4e4026" : "rgba(0,0,0,0)"),
+            hasState: !!state, stateText: state ? state.text : "", stateColor: state ? state.color : "#ffffff", stateIcon: state ? state.icon : NOPATH,
+            buttons: buttons, links: links
+          };
+        });
+        appsSec.countText = "(" + appsSec.apps.length + ")";
+        if (!appsSec.apps.length) { appsSec.hasEmpty = true; appsSec.empty = Lx.noApps; }
+        sections.push(appsSec);
+      }
+      sections.push(playersSection());
+      sections.push(groupsSection("others", Lx.secOthers, { mode: "other" }));
+    } else if (s.member) {
+      var mem = header("mine", Lx.secMine, { first: true, gold: true });
+      mem.isMine = true;
+      var ML = LST[s.member.lst];
+      mem.mine = mineObj({ act: ML.act, size: ML.size, need: ML.need, note: ML.note, posted: ML.ago, left: 55, status: "live", min: ACT[ML.act].min }, true, P[s.member.leader].n);
+      sections.push(mem);
+      sections.push(groupsSection("groups", Lx.secGroups, { mode: "browse" }));
+      sections.push(playersSection());
+    } else {
+      sections.push(groupsSection("groups", Lx.secGroups, { mode: "browse", first: true, results: true }));
+      sections.push(playersSection());
+    }
+
+    var D = s.draft;
+    var av = {
+      kindText: D.kind === "a" ? Lx.any.a : Lx.kind[D.kind],
+      cycleKind: function () { var ks = ["d", "r", "a"]; var nk = ks[(ks.indexOf(D.kind) + 1) % 3]; self.put({ draft: Object.assign({}, D, { kind: nk, act: null }) }); },
+      showInst: D.kind !== "a",
+      instText: D.act ? ACT[D.act][lang] : Lx.anyInst,
+      cycleInst: function () { var list = [null].concat(INST[D.kind] || []); var nx = list[(list.indexOf(D.act) + 1) % list.length]; self.put({ draft: Object.assign({}, D, { act: nx }) }); },
+      roles: classRoles.map(function (r) {
+        var on = D.roles.indexOf(r) >= 0;
+        return Object.assign(roleChip(r, Lx), { checked: on ? "true" : "false", tick: on ? 1 : 0, toggle: function () { var rs = on ? D.roles.replace(r, "") : D.roles + r; self.put({ draft: Object.assign({}, D, { roles: rs }) }); } });
+      }),
+      note: D.note,
+      noteCount: D.note.length + "/60",
+      onNote: function (e) { self.put({ draft: Object.assign({}, D, { note: e.target.value.slice(0, 60) }) }); }
+    };
+
+    var foot;
+    if (isPublish) {
+      foot = { show: true, h: 84,
+        left: form.editing ? [btn(Lx.removeListing, "pp-d", function () { self.put({ view: "browse", mine: null, apps: [], form: null }); })] : [],
+        right: [btn(Lx.cancel, "pp-s", form.publishBack), btn(form.editing ? Lx.update : Lx.publishBtn, "pp-p", form.publishNow, false, form.blocked, form.blocked ? form.problem : "")] };
+    } else if (leaderMode) {
+      foot = { show: false, h: 0, left: [], right: [] };
+    } else if (s.member) {
+      foot = { show: true, h: 96, hasStatus: true, statusColor: "#c8c8c8", statusA: f(Lx.leaderOnly, { name: P[s.member.leader].n }),
+        left: [btn(Lx.publish, "pp-p", null, false, true)], right: [btn(Lx.avail, "pp-p", null, false, true, Lx.why.ingroup)] };
+    } else if (s.availEdit) {
+      foot = { show: true, h: 84, left: [],
+        right: [btn(Lx.cancel, "pp-s", function () { self.put({ availEdit: false }); }), btn(Lx.avail, "pp-p", function () { self.put({ availEdit: false, avail: { kind: D.kind, act: D.act, roles: D.roles, note: D.note, left: 60 } }); }, false, !D.roles)] };
+    } else if (s.avail) {
+      var what = s.avail.kind === "a" ? Lx.any.a : Lx.kind[s.avail.kind] + (s.avail.act ? " · " + ACT[s.avail.act][lang] : "");
+      foot = { show: true, h: 96, hasStatus: true, dot: "#3ccc50", statusColor: "#e8e8e8", statusA: f(Lx.availStatus, { what: what }),
+        chips: ROLES.filter(function (r) { return s.avail.roles.indexOf(r) >= 0; }).map(function (r) { return roleChip(r, Lx); }),
+        statusB: f(Lx.availLeft, { n: s.avail.left }),
+        hasTip: true, tip: f(Lx.availTip, { n: s.avail.left }),
+        left: [btn(Lx.publish, "pp-s", function () { self.put({ view: "publish", form: self.initForm(s), expanded: null }); })],
+        right: [btn(Lx.edit, "pp-s", function () { self.put({ availEdit: true, draft: { kind: s.avail.kind, act: s.avail.act, roles: s.avail.roles, note: s.avail.note } }); }), btn(Lx.remove, "pp-d", function () { self.put({ avail: null }); }, false, false, Lx.availRemoveTip)] };
+    } else {
+      foot = { show: true, h: 84,
+        left: [btn(Lx.publish, "pp-p", function () { self.put({ view: "publish", form: self.initForm(s), expanded: null }); })],
+        right: [btn(Lx.avail, "pp-p", function () { self.put({ availEdit: true, expanded: null }); })] };
+    }
+    foot = Object.assign({ hasStatus: false, dot: "transparent", statusColor: "#c8c8c8", statusA: "", statusB: "", chips: [], hasTip: false, tip: "" }, foot);
+    var availEditOpen = isOurs && !isPublish && !leaderMode && !s.member && s.availEdit;
+    var listBottom = (foot.show ? foot.h : 0) + (availEditOpen ? 192 : 0);
+
+    var NATIVE = { list: Lx.native.list, browse: Lx.native.browse, who: Lx.native.who };
+    var TAB_ICONS = {
+      list: "M10 10 H18 M10 14 H18 M10 18 H15 M6 4 H22 V24 H6 Z",
+      browse: "M12 5 A7 7 0 1 1 11.99 5 Z M17 17 L23 23",
+      who: "M14 5 A5 5 0 1 1 13.99 5 Z M5 24 C6 17 22 17 23 24",
+      guild: "M9 6 A5.5 5.5 0 1 1 8.99 6 Z M13 15.5 L22 24.5 M18.5 21 L21.5 18 M20.5 23 L23 20.5"
+    };
+    var unseen = s.view === "native" ? (leaderMode ? s.apps.filter(function (x) { return x.st === "pending"; }).length || 1 : 1) : 0;
+    var tabs = ["list", "browse", "who", "guild"].map(function (id) {
+      var on = id === "guild" ? isOurs : (s.view === "native" && s.nativeName === id);
+      return {
+        label: id === "guild" ? Lx.tabGuild : NATIVE[id] + Lx.blizz,
+        pressed: on ? "true" : "false",
+        border: on ? "#ffd100" : "#5a5248",
+        glow: on ? "0 0 10px rgba(255,209,0,0.55)" : "none",
+        color: id === "guild" ? "#e8b03a" : "#e8d7a6",
+        icon: TAB_ICONS[id],
+        hasBadge: id === "guild" && unseen > 0,
+        badge: String(unseen),
+        pick: function () {
+          if (id === "guild") self.put({ view: s.wasPublish ? "publish" : "browse", wasPublish: false });
+          else self.put({ view: "native", nativeName: id, wasPublish: isPublish || !!s.wasPublish });
+        }
+      };
+    });
+
+    var mocks = [];
+    if (isOurs && !isPublish && !leaderMode && !s.member) {
+      mocks.push({ text: Lx.mockArrive, on: function () {
+        setTimeout(function () {
+          var c = self.cur();
+          var id = ARRIVALS.filter(function (x) { return c.lst.indexOf(x) < 0 && c.held.indexOf(x) < 0; })[0];
+          if (!id) return;
+          if (c.overList) self.put({ held: c.held.concat([id]) });
+          else self.put({ lst: c.lst.concat([id]) });
+        }, 3000);
+      } });
+    }
+
+    var caption = f(Lx.caption, { cls: Lx.cls.druid, lvl: s.lvl }) + (leaderMode || (isPublish && s.group.length > 1) ? Lx.capLeader : (s.member ? f(Lx.capMember, { name: P[s.member.leader].n }) : ""));
+    var langs = [["fr", Lx.langFr], ["en", Lx.langEn]].map(function (p) {
+      var on = lang === p[0];
+      return { label: p[1], pressed: on ? "true" : "false", border: on ? "#c9a24a" : "#3c4450", bg: on ? "rgba(255,209,0,0.15)" : "rgba(0,0,0,0.3)", color: on ? "#ffd100" : "#9aa3ad", pick: function () { self.put({ lang: p[0] }); } };
+    });
+    var scales = [[1, "100 %"], [0.85, "85 %"], [0.7, "70 %"]].map(function (p) {
+      var on = s.scale === p[0];
+      return { label: p[1], pressed: on ? "true" : "false", border: on ? "#c9a24a" : "#3c4450", bg: on ? "rgba(255,209,0,0.15)" : "rgba(0,0,0,0.3)", color: on ? "#ffd100" : "#9aa3ad", pick: function () { self.put({ scale: p[0] }); } };
+    });
+
+    return {
+      caption: caption,
+      langs: langs,
+      scales: scales,
+      scale: s.scale,
+      scaleLabel: Lx.scaleLabel,
+      mocks: mocks,
+      finderTitle: Lx.finder,
+      closeText: Lx.close,
+      isNative: !isOurs,
+      isOurs: isOurs,
+      nativeTitle: f(Lx.nativeTitle, { name: NATIVE[s.nativeName] || "" }),
+      nativeBody: Lx.nativeBody,
+      t: Lx,
+      bandTitle: isPublish ? (form.editing ? Lx.editTitle : Lx.publishTitle) : Lx.title,
+      isPublish: isPublish,
+      showFilters: !isPublish,
+      showRoleFilter: !leaderMode && !s.member,
+      actFilterText: Lx.actF[s.actF],
+      cycleAct: function () { self.put({ actF: (s.actF + 1) % 4, expanded: null }); },
+      roleToggles: classRoles.map(function (r) {
+        var on = !!s.rf[r];
+        return Object.assign(roleChip(r, Lx), {
+          pressed: on ? "true" : "false",
+          border: on ? "#ffd100" : "#4a4238",
+          bg: on ? "rgba(255,209,0,0.14)" : "#0d0d0d",
+          opacity: on ? 1 : 0.45,
+          toggle: function () { var rf = clone(s.rf); rf[r] = !on; self.put({ rf: rf, expanded: null, applyRole: !on ? r : s.applyRole }); }
+        });
+      }),
+      compat: s.compat,
+      toggleCompat: function () { self.put({ compat: !s.compat, expanded: null }); },
+      listEnter: function () { if (!self.cur().overList) self.put({ overList: true }); },
+      listLeave: function () { var c = self.cur(); self.put({ overList: false, lst: c.lst.concat(c.held), held: [] }); },
+      listBottom: listBottom,
+      availBottom: (foot.show ? foot.h : 0) + 4,
+      sections: sections,
+      form: form || { art: artOf("none"), restoredText: "", kinds: [], instName: "", cycleInst: function () {}, min: "", onMin: function () {}, instMinText: "", freeText: "", small: false, big: false, bigText: "", bigChips: [], unknownText: "", members: [], empties: [], guessText: "", needOfText: "", needOfColor: "#e2d3a8", steppers: [], statusText: "", anyMan: false, reset: function () {}, hasProblem: false, problem: "", note: "", noteCount: "", onNote: function () {} },
+      availEditOpen: availEditOpen,
+      av: av,
+      foot: foot,
+      tabs: tabs
+    };
+  }
+}
+</script>
+</body>
+</html>
