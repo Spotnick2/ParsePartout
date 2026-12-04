@@ -380,12 +380,24 @@ C_Club = {
         local info = { memberId = memberId, name = m.name, guid = m.guid, presence = m.online and 1 or 2,
                        isSelf = m.name == WoW.playerName .. " " .. WoW.playerSurname,
                        profession1ID = p1[1], profession1Name = p1[2], profession1Rank = p1[1] and 1,
-                       profession2ID = p2[1], profession2Name = p2[2], profession2Rank = p2[1] and 1 }
+                       profession2ID = p2[1], profession2Name = p2[2], profession2Rank = p2[1] and 1,
+                       race = m.race }
         if WoW.clubSecret == "member" then WoW.MarkSecret(info, "member info") end
         return info
     end,
     GetClubPrivileges = function() return { canDestroy = false } end,
     GetAssignableRoles = function() return {} end,
+}
+-- A race id's name, as the French client gives it (#73); nil for an id it
+-- doesn't know. WoW.raceCalls counts the calls (API.RaceName keeps names).
+WoW.raceCalls = 0
+local RACE_NAMES = { [1] = "Humain", [2] = "Orc", [3] = "Nain", [4] = "Elfe de la nuit", [5] = "Mort-vivant",
+                     [6] = "Tauren", [7] = "Gnome", [8] = "Troll" }
+C_CreatureInfo = {
+    GetRaceInfo = function(id)
+        WoW.raceCalls = WoW.raceCalls + 1
+        if RACE_NAMES[id] then return { raceName = RACE_NAMES[id], raceID = id } end
+    end,
 }
 -- Blizzard's UnitPopup menus (Blizzard_UnitPopup): each open is kept, with
 -- its menu name and data, in WoW.menus.

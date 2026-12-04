@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.2.1",
+        fr = {
+            "• |cffe8b03aLa race dans l'annuaire|r : l'infobulle d'un personnage donne maintenant sa race avec son niveau et sa classe (« 60 Humain Paladin »), dans la langue du jeu.",
+        },
+        en = {
+            "• |cffe8b03aThe race in the directory|r: a character's tooltip now gives their race with their level and class (\"60 Human Paladin\"), in the game's language.",
+        },
+    },
+    {
         version = "1.2.0",
         fr = {
             "• |cffe8b03aGroupes de la guilde|r : un onglet de plus dans la recherche de groupe du jeu, sous les trois de Blizzard (aussi le bouton |cffe8b03aGroupes|r de l'annuaire, ou |cffa8d8f0/pp groupes|r). Un chef y publie son groupe : l'instance, les rôles recherchés (suggérés d'après l'instance et le groupe), le niveau minimum et une note. Les membres de la guilde postulent avec un rôle et une note, et le chef invite d'un clic, avec l'invitation du jeu. Sans groupe, vous pouvez vous rendre disponible pendant une heure. Par défaut, seuls les groupes que vous pouvez rejoindre sont affichés, et un groupe où vous avez postulé reste toujours en vue. Quand quelqu'un postule à votre groupe, une ligne dans la discussion le dit, avec |cffe8b03a[Voir]|r pour ouvrir sa candidature, et un son la signale (chacun a son option). Un nombre sur l'onglet et sur le bouton de la minicarte compte ce qui est nouveau : les candidatures, les réponses aux vôtres et les groupes que vous pouvez rejoindre. Un clic gauche sur le bouton l'ouvre ; Maj + clic gauche ouvre Groupes de la guilde. Tout reste dans la guilde : rien n'apparaît dans la recherche de groupe publique. L'option |cffe8b03aTableau des groupes de la guilde|r arrête tout : rien n'est envoyé ni reçu.",

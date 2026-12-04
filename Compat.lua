@@ -255,15 +255,17 @@ end
 -- nil while its data is secret: in combat in an instance, the member list is
 -- a secret table (Bugsy, 71139, #46), a secret keeping its type. The caller
 -- keeps what it had. A secret profession only drops that profession.
+-- Second return: each member's race id, by GUID (`race`, #73), read the same
+-- way; a secret or missing one is left out.
 function API.ClubProfessions()
-    local out = {}
+    local out, races = {}, {}
     local club = rawget(_G, "C_Club")
-    if type(club) ~= "table" or type(club.GetGuildClubId) ~= "function" then return out end
+    if type(club) ~= "table" or type(club.GetGuildClubId) ~= "function" then return out, races end
     local ok, clubId = pcall(club.GetGuildClubId)
-    if not ok or API.IsSecret(clubId) or clubId == nil then return out end
+    if not ok or API.IsSecret(clubId) or clubId == nil then return out, races end
     local okIds, ids = pcall(club.GetClubMembers, clubId)
     if okIds and API.IsSecret(ids) then return nil end
-    if not okIds or type(ids) ~= "table" then return out end
+    if not okIds or type(ids) ~= "table" then return out, races end
     for _, memberId in ipairs(ids) do
         local okInfo, m = pcall(club.GetMemberInfo, clubId, memberId)
         if okInfo and API.IsSecret(m) then return nil end
@@ -281,9 +283,28 @@ function API.ClubProfessions()
                 end
             end
             if #list > 0 then out[guid] = list end
+            local race = m.race
+            if not API.IsSecret(race) and type(race) == "number" then races[guid] = race end
         end
     end
-    return out
+    return out, races
+end
+
+-- A race id's name in the client's language (C_CreatureInfo.GetRaceInfo's
+-- raceName), or nil. Kept once asked, a miss too (false): the client's race
+-- table doesn't change in a session. A raise or a secret isn't kept.
+local raceNames = {}
+function API.RaceName(id)
+    if type(id) ~= "number" then return nil end
+    if raceNames[id] ~= nil then return raceNames[id] or nil end
+    local ci = rawget(_G, "C_CreatureInfo")
+    if type(ci) ~= "table" or type(ci.GetRaceInfo) ~= "function" then return nil end
+    local ok, info = pcall(ci.GetRaceInfo, id)
+    if not ok or API.IsSecret(info) then return nil end
+    local name = type(info) == "table" and info.raceName
+    if API.IsSecret(name) then return nil end
+    raceNames[id] = type(name) == "string" and name ~= "" and name or false
+    return raceNames[id] or nil
 end
 
 -- Blizzard's own right-click menu for a guild member: the roster's

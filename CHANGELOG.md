@@ -3,6 +3,16 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.2.1
+
+- **La race dans l'annuaire** : l'infobulle d'un personnage donne maintenant sa race avec son
+  niveau et sa classe (« 60 Humain Paladin »), dans la langue du jeu.
+
+---
+
+- **The race in the directory**: a character's tooltip now gives their race with their level and
+  class ("60 Human Paladin"), in the game's language.
+
 ## v1.2.0
 
 - **Groupes de la guilde** : un onglet de plus dans la recherche de groupe du jeu, sous les trois

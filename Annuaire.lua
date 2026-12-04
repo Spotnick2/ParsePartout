@@ -289,16 +289,17 @@ function Annuaire.Target(el)
     return el.active or el.person.main
 end
 
--- A person's or a character's tooltip: rank, level and class, zone, the
+-- A person's or a character's tooltip: rank, level, race and class, zone, the
 -- public note (every guild member can read it in the roster), the alts or
--- the main.
+-- the main. The level line holds only the client's names, in its order
+-- ("60 Human Paladin"), so it needs no Locale string (#73).
 function Annuaire.Tooltip(owner, c, p)
     if not c then return end
     tipOwner = owner
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(Annuaire.Name(c))
     GameTooltip:AddLine(esc(c.rank), 1, 0.82, 0)
-    local line = (c.level and (c.level .. " ") or "") .. esc(c.class)
+    local line = (c.level and (c.level .. " ") or "") .. (c.race and (esc(c.race) .. " ") or "") .. esc(c.class)
     GameTooltip:AddLine(line, 1, 1, 1)
     if c.zone ~= "" then GameTooltip:AddLine(esc(c.zone), 0.8, 0.8, 0.8) end
     if c.note ~= "" then GameTooltip:AddLine(L("TIP_NOTE", esc(c.note)), 0.8, 0.8, 0.8, true) end

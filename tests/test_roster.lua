@@ -181,6 +181,39 @@ eq(kiraProf(), "Forge", "  without a secret read before: neither reads")
 WoW.loadedAddOns.GuildSpy = nil
 WoW.guild.members[3].prof1 = { 197, "Couture" }
 Roster.Update()
+-- Races (#73): the club's race id, named by the client, on each row, kept
+-- like the professions while the club is secret; an id the client doesn't
+-- know, or none, leaves it out.
+WoW.guild.members[3].race = 1
+WoW.guild.members[4].race = 99
+Roster.Update()
+eq(Roster.Lookup("Kira Orage").race, "Humain", "a member's race, from the guild club, named by the client")
+eq(Roster.Lookup("Kira Bouclier").race, nil, "  an id the client doesn't know: none")
+eq(Roster.Lookup("Leia Lead").race, nil, "  no race in the club: none")
+local calls = WoW.raceCalls
+Roster.Update()
+eq(WoW.raceCalls, calls, "  a name read once: the next reads ask for nothing")
+-- A secret race on a readable member (Codex on #74): the race left out of the
+-- read, the member's professions still read. MarkSecret keys on the value,
+-- so 4242 is secret wherever it appears: no other fixture uses it.
+WoW.guild.members[4].race = WoW.MarkSecret(4242, "race")
+local readProfs, readRaces = PP.API.ClubProfessions()
+local bouclier = Roster.Lookup("Kira Bouclier").guid
+eq(readRaces and readRaces[bouclier], nil, "  a secret race id: left out of the read")
+eq(readProfs and readProfs[bouclier] and readProfs[bouclier][1].name, "Ingénierie", "  its professions still read")
+eq(readRaces and readRaces[Roster.Lookup("Kira Orage").guid], 1, "  the others' races still read")
+Roster.Update()
+eq(Roster.Lookup("Kira Bouclier").race, nil, "  no race on its row")
+WoW.guild.members[4].race = nil
+WoW.guild.members[3].race = 3
+WoW.clubSecret = "member"
+Roster.Update()
+eq(Roster.Lookup("Kira Orage").race, "Humain", "  a secret member's info: the last read's race kept")
+WoW.clubSecret = nil
+Roster.Update()
+eq(Roster.Lookup("Kira Orage").race, "Nain", "  readable again: the new one")
+WoW.guild.members[4].race = nil
+
 -- Another guild's: never kept across a guild change.
 local home = WoW.guild.name
 WoW.guild.name = "Autre Guilde"
@@ -189,6 +222,8 @@ WoW.guild.name = home
 WoW.clubSecret = "list"
 Roster.Update()
 eq(Roster.Lookup("Kira Orage").profs, nil, "  after a guild change, nothing kept from before it")
+eq(Roster.Lookup("Kira Orage").race, nil, "  nor a race")
+WoW.guild.members[3].race = nil
 WoW.clubSecret = nil
 for i = 2, 4 do WoW.guild.members[i].prof1, WoW.guild.members[i].prof2 = nil, nil end
 Roster.Update()

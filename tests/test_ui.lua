@@ -25,7 +25,7 @@ WoW.guild = {
         member("Emma Sapin", 1, "Parse Orange", true),
         member("Kira Orage", 4, "Parse Orange", true, { prof1 = { 171, "Alchimie" }, prof2 = { 182, "Herboristerie" } }),
         member("Kira Bouclier", 5, "Main: Kira Orage", false, { prof1 = { 202, "Ingénierie" } }),
-        member("Mila Sauge", 4, "Parse Orange"),
+        member("Mila Sauge", 4, "Parse Orange", false, { race = 4 }),
         member("Nox Sauge", 5, "Main: Mila Sauge", true, { zone = "Ashenvale", level = 59 }),
         member("Max Tilleul", 4, "Parse Bleu", false, { level = 58 }),
         member("Init Iate", 6),
@@ -269,7 +269,9 @@ check(tip[1]:find("Mila Sauge", 1, true), "the main's tooltip: the main")
 check(text:find("Raider", 1, true) and text:find("Note : Parse Orange", 1, true) and text:find("Alts : ", 1, true),
       "  rank, note, alts")
 check(text:find("En ligne sur", 1, true), "  and where she plays")
+eq(tip[3], "60 Elfe de la nuit Guerrier", "  level, race and class, the client's names (#73)")
 local noxTip = tipOf(personRow("Nox Sauge"))
+eq(noxTip[3], "59 Guerrier", "  no race in the club: level and class, as before")
 check(noxTip[1]:find("Nox Sauge", 1, true) and table.concat(noxTip, " | "):find("Main : ", 1, true),
     "the alt's row: the alt's own tooltip, naming its main")
 

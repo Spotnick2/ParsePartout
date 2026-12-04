@@ -101,7 +101,10 @@ plan, which Codex reviewed to consensus (2026-12-02).
   (an alt's indent only shortens its name, `Annuaire.Columns`). A narrow list (the inside drawer
   open) drops the rank and profession columns: the tooltip has both. Each row's tooltip is its
   own character's: the main's on a person's row (its alts, where it plays), an alt's on the alt's
-  (its main, whether the link is a guess), professions on both. Under the online filter, a header
+  (its main, whether the link is a guess), professions on both. Its level line is the level, the
+  race and the class, the client's names in its order ("60 Humain Paladin", #73): the race is the
+  guild club's `race` id named by `C_CreatureInfo.GetRaceInfo`, read with the professions and kept
+  like them while the club is secret; none read, the line is "60 Paladin". Under the online filter, a header
   counts the players online ("N joueurs en ligne", nothing for none).
 - **Sorting** (#43): Niv., Personnage, Rang · Équipe and Zone are buttons (the roster's header
   highlight); Métiers isn't (two professions have no one order). A click sorts every section but
