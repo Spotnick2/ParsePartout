@@ -22,7 +22,7 @@ PP.GroupesDemo = GroupesDemo
 
 GroupesDemo.LEVEL = 58            -- the player's level only when the client can't say
 GroupesDemo.REFRESH = 180         -- invented entries are heard again, as a real owner refreshes
-GroupesDemo.SCENARIOS = { [""] = "solo", solo = "solo", groupe = "group", group = "group",
+GroupesDemo.SCENARIOS = { [""] = "solo", solo = "solo", groupe = "group", group = "group", plein = "full", full = "full",
                           raid = "raid", membre = "member", member = "member",
                           vide = "empty", empty = "empty", un = "one", one = "one" }
 
@@ -40,8 +40,8 @@ local LAST = { "Dubois", "Sapin", "Frêne", "Tilleul", "Orage", "Chêne", "Lapin
                "Saule", "Tremble", "Cèdre", "Pruche", "Épinette", "Noyer", "Charme", "Sorbier", "Aulne", "Hêtre" }
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local PEOPLE = 48
--- One guildmate with a long name, for the rows' widths.
-GroupesDemo.LONG_NAMES = { [7] = "Marie-Évangéline Bouleau-Tremblay" }
+-- Guildmates with long names, for the rows' and the members' widths.
+GroupesDemo.LONG_NAMES = { [7] = "Marie-Évangéline Bouleau-Tremblay", [25] = "Jean-Sébastien Létourneau-Gagnon" }
 
 -- Invented guildmate i: one name per i (a first name and a surname never
 -- repeat together), a class, a level from 38 to 60.
@@ -211,9 +211,9 @@ local function hearAll(d)
     d.heard = GetTime()
 end
 
--- The scenarios' groups: the player solo, leading a party of 3, leading a
--- raid of 24 (two members' classes unreadable), or a member of a party of 3
--- whose leader has a listing.
+-- The scenarios' groups: the player solo, leading a party of 3, a full party
+-- of 5 (one long name) or a raid of 24 (two members' classes unreadable), or
+-- a member of a party of 3 whose leader has a listing.
 local function setupGroup(d)
     local g = d.group
     local add = function(i)
@@ -222,6 +222,8 @@ local function setupGroup(d)
     end
     if d.scenario == "group" then
         g.isLeader = true; add(22); add(23)
+    elseif d.scenario == "full" then
+        g.isLeader = true; add(22); add(23); add(24); add(25)
     elseif d.scenario == "raid" then
         g.isLeader, g.raid = true, true
         for i = 24, 46 do add(i) end

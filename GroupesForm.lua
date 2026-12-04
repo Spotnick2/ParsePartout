@@ -104,8 +104,10 @@ function GroupesForm.Need(kind, have, free, manual)
     for _, r in ipairs({ "d", "h", "t" }) do
         while n > free and not isMan[r] and need[r] > 0 do need[r] = need[r] - 1; n = n - 1 end
     end
+    -- differs: what Rétablir les rôles suggérés would change.
+    local differs = need.t ~= sug.t or need.h ~= sug.h or need.d ~= sug.d
     return { need = need, manual = isMan, total = n, free = free, over = math.max(0, n - free),
-             anyManual = isMan.t or isMan.h or isMan.d }
+             anyManual = isMan.t or isMan.h or isMan.d, differs = differs }
 end
 
 --------------------------------------------------------------------------------
@@ -198,15 +200,60 @@ local function font(parent, object, justify) return P().Font(parent, object, jus
 local function styled(parent, key, justify) return P().Styled(parent, key, justify) end
 local function button(parent, w, h, fn) return P().Button(parent, w, h, fn) end
 
--- The form's measurements, beside the panel's STYLE.
+-- The form's measurements, beside the panel's STYLE: every block's height
+-- and the gaps between them, from which Y() stacks the form.
 GroupesForm.LAYOUT = {
     labelX = 6, fieldX = 132,    -- a field's label, and where its control starts
-    chipH = 24, chipGap = 4, chipMax = 200,
-    stepperH = 24, stepperGap = 2,
+    boxX = 9,                    -- a full-width edit box (its own border reaches 5 left of it)
+    secH = 21,                   -- a section's title and its line, down to its content
+    secLine = 17,                -- the line, under its title
+    secGap = 5,                  -- between a section's last line and the next title
+    lineGap = 3,                 -- between two lines of one section
+    kindH = 16, minH = 22,       -- (the instance's line: the thumbnail's height)
+    reset = 26, resetIcon = 13,  -- the minimum level's reset: the finder's refresh button, smaller
+    chipH = 22, chipGap = 4, chipPad = 3, chipNameGap = 2,
+    chipIcon = 14, chipRole = 16, chipMark = 18,   -- class icon; role icon on its mark
+    gridHeadH = 14, stepperH = 22, stepperGap = 2, statusH = 14,
+    haveX = 214,                 -- the Dans le groupe column's centre
+    stepper = { button = 26, value = 28, gap = 2 },
+    markW = 12,                  -- right of the steppers: the gold dot of a value set by hand
+    linkIcon = 12,               -- the reset link's icon
     noteH = 22,
-    preview = 4,                 -- the preview's frame, around its row
+    previewHeadH = 18, preview = 4,  -- the preview's heading; its frame, around its row
+    footGap = 8,                 -- at least this between the preview and the footer's buttons
 }
 local LY = GroupesForm.LAYOUT
+GroupesForm.WIDTH = 438          -- the form's, before the client has laid it out
+GroupesForm.HEIGHT = 410         -- the finder's content (512) less the band and the footer
+GroupesForm.REFRESH = "Interface\\Buttons\\UI-RefreshButton"   -- the finder's own refresh icon
+GroupesForm.SQUARE = { up = "Interface\\Buttons\\UI-SquareButton-Up", down = "Interface\\Buttons\\UI-SquareButton-Down",
+                       disabled = "Interface\\Buttons\\UI-SquareButton-Disabled",
+                       highlight = "Interface\\Buttons\\UI-Common-MouseHilight" }
+GroupesForm.UNKNOWN_ICON = 134400   -- INV_Misc_QuestionMark: a member whose class can't be read
+
+-- Where each block of the publish form starts (its top, from the form's),
+-- one under the other.
+function GroupesForm.Y()
+    local y, at = 0, {}
+    local function block(key, h, gap) at[key] = y; y = y - h - (gap or 0) end
+    local stack = 3 * LY.stepperH + 2 * LY.stepperGap
+    block("activity", LY.secH)
+    block("kind", LY.kindH, LY.lineGap)
+    block("inst", P().STYLE.thumb.h, LY.lineGap)
+    block("min", LY.minH, LY.secGap)
+    block("group", LY.secH)
+    block("chips", LY.chipH, LY.secGap)
+    block("need", LY.secH)
+    block("gridHead", LY.gridHeadH)
+    block("grid", stack, LY.lineGap)
+    block("status", LY.statusH, LY.secGap)
+    block("note", LY.secH)
+    block("noteBox", LY.noteH, LY.secGap)
+    block("preview", LY.previewHeadH)
+    block("previewBox", P().H.listing + 2 * LY.preview)
+    at.bottom = y
+    return at
+end
 
 local function section(parent, y, key)
     local t = styled(parent, "section", "LEFT")
@@ -214,8 +261,8 @@ local function section(parent, y, key)
     local line = parent:CreateTexture(nil, "BORDER")
     line:SetColorTexture(0.79, 0.64, 0.29, 0.35)
     line:SetHeight(1)
-    line:SetPoint("TOPLEFT", parent, "TOPLEFT", 2, y - 18)
-    line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -2, y - 18)
+    line:SetPoint("TOPLEFT", parent, "TOPLEFT", 2, y - LY.secLine)
+    line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -2, y - LY.secLine)
     local right = styled(parent, "text", "RIGHT")
     right:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4, y - 2)
     return { title = t, right = right, key = key }
@@ -295,15 +342,68 @@ local function setBox(box, text, max)
     P().UpdatePlaceholder(box)
 end
 
+-- A gold text link after a small icon, white under the pointer (no band),
+-- with its tooltip (self.tip).
+local function iconLink(parent, icon, onClick)
+    local b = P().Link(parent, onClick, true)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(LY.linkIcon, LY.linkIcon)
+    b.icon:SetTexture(icon)
+    b.icon:SetPoint("LEFT", b, "LEFT", 0, 0)
+    b.text:ClearAllPoints()
+    b.text:SetPoint("LEFT", b.icon, "RIGHT", 3, 0)
+    b:SetScript("OnEnter", function(self)
+        self.text:SetTextColor(1, 1, 1)
+        if self.tip then P().TipLines(self, self.tip) end
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.text:SetTextColor(unpack(P().STYLE.statusGold))
+        GameTooltip:Hide()
+    end)
+    return b
+end
+local function iconLinkText(b, text)
+    b.text:SetText(text)
+    b:SetWidth(LY.linkIcon + 3 + (b.text:GetUnboundedStringWidth() or 0) + 4)
+end
+
+-- The finder's own square refresh button (its Browse page's), smaller:
+-- greyed while there is nothing to reset, its tooltip shown all the same.
+local function resetButton(parent, onClick)
+    local Q = GroupesForm.SQUARE
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(LY.reset, LY.reset)
+    b:SetNormalTexture(Q.up)
+    b:SetPushedTexture(Q.down)
+    b:SetDisabledTexture(Q.disabled)
+    b:SetHighlightTexture(Q.highlight, "ADD")
+    b.icon = b:CreateTexture(nil, "OVERLAY")
+    b.icon:SetSize(LY.resetIcon, LY.resetIcon)
+    b.icon:SetTexture(GroupesForm.REFRESH)
+    b.icon:SetPoint("CENTER", b, "CENTER", -1, 0)
+    b:SetMotionScriptsWhileDisabled(true)
+    b:SetScript("OnClick", onClick)
+    b:SetScript("OnEnter", function(self) if self.tip then P().TipLines(self, self.tip) end end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+local function resetEnabled(b, on)
+    b:SetEnabled(on)
+    b.icon:SetDesaturated(not on)
+    b.icon:SetAlpha(on and 1 or 0.45)
+end
+
 local function buildPublish(page)
     local f = CreateFrame("Frame", nil, page)
     f:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -(P().LIST_TOP + 2))
     f:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, GroupesForm.FOOTER_H + 6)
     f:Hide()
+    local Y = GroupesForm.Y()
+    f.measure = styled(f, "who", "LEFT"); f.measure:Hide()
     -- Activité: the kind, the instance with its thumbnail, the minimum level.
-    f.secActivity = section(f, 0)
+    f.secActivity = section(f, Y.activity)
     f.restored = f.secActivity.right
-    f.kindLabel = styled(f, "status", "LEFT"); f.kindLabel:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -26)
+    f.kindLabel = styled(f, "status", "LEFT"); f.kindLabel:SetPoint("LEFT", f, "TOPLEFT", LY.labelX, Y.kind - LY.kindH / 2)
     f.kinds = {}
     for i, k in ipairs({ "d", "r", "a" }) do
         local rb = radio(f, "", function()
@@ -315,12 +415,13 @@ local function buildPublish(page)
             GroupesForm.Draw()
         end)
         rb.kind = k
-        rb:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX + (i - 1) * 96, -25)
+        rb:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX + (i - 1) * 96, Y.kind)
         f.kinds[i] = rb
     end
-    f.instLabel = styled(f, "status", "LEFT"); f.instLabel:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -60)
+    local thumbH = P().STYLE.thumb.h
+    f.instLabel = styled(f, "status", "LEFT"); f.instLabel:SetPoint("LEFT", f, "TOPLEFT", LY.labelX, Y.inst - thumbH / 2)
     f.thumbBorder, f.thumb = P().Thumb(f)
-    f.thumbBorder:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX, -46)
+    f.thumbBorder:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX, Y.inst)
     f.inst = dropdown(f, 220, function()
         local out = {}
         for _, a in ipairs(GroupesForm.Activities(form.kind)) do out[#out + 1] = { value = a.id, text = a.name } end
@@ -331,31 +432,37 @@ local function buildPublish(page)
         GroupesForm.Draw()
     end)
     f.inst:SetPoint("LEFT", f.thumbBorder, "RIGHT", 10, 0)
-    f.minLabel = styled(f, "status", "LEFT"); f.minLabel:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -94)
+    f.minLabel = styled(f, "status", "LEFT"); f.minLabel:SetPoint("LEFT", f, "TOPLEFT", LY.labelX, Y.min - LY.minH / 2)
     f.min = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    f.min:SetSize(32, 22)
+    f.min:SetSize(32, LY.minH)
     f.min:SetAutoFocus(false)
     f.min:SetNumeric(true)
     f.min:SetMaxLetters(2)
-    f.min:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX + 6, -90)
+    f.min:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX + 6, Y.min)
     f.min:SetScript("OnTextChanged", function(self, user)
         if user then form.minLevel = tonumber(self:GetText()) or 0; GroupesForm.Draw() end
     end)
     f.min:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     f.min:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    f.minHint = styled(f, "hint", "LEFT"); f.minHint:SetPoint("LEFT", f.min, "RIGHT", 10, 0)
-    -- Votre groupe: one chip per member, as wide as their number allows.
-    f.secGroup = section(f, -116)
+    -- Beside it, back to the instance's minimum (its tooltip says which).
+    f.minReset = resetButton(f, function() GroupesForm.ResetMinLevel() end)
+    f.minReset:SetPoint("LEFT", f.min, "RIGHT", 4, 0)
+    -- Votre groupe: one element per member, as wide as its name (11.3.3).
+    f.secGroup = section(f, Y.group)
     f.chips = {}
     for i = 1, 5 do
         local chip = CreateFrame("Button", nil, f)
         chip:SetSize(84, LY.chipH)
         chip.bg = chip:CreateTexture(nil, "BACKGROUND"); chip.bg:SetAllPoints(chip); chip.bg:SetColorTexture(1, 1, 1, 0.06)
+        chip.hl = chip:CreateTexture(nil, "HIGHLIGHT"); chip.hl:SetAllPoints(chip)
+        chip.hl:SetTexture(PP.Annuaire.ART.highlight); chip.hl:SetBlendMode("ADD")
+        chip.class = chip:CreateTexture(nil, "ARTWORK"); chip.class:SetSize(LY.chipIcon, LY.chipIcon)
+        chip.class:SetPoint("LEFT", chip, "LEFT", LY.chipPad, 0)
         chip.name = styled(chip, "who", "LEFT")
-        chip.name:SetPoint("LEFT", chip, "LEFT", 5, 0); chip.name:SetPoint("RIGHT", chip, "RIGHT", -24, 0)
-        chip.mark = chip:CreateTexture(nil, "BORDER"); chip.mark:SetSize(20, 20)
-        chip.mark:SetPoint("RIGHT", chip, "RIGHT", -2, 0)
-        chip.role = chip:CreateTexture(nil, "ARTWORK"); chip.role:SetSize(16, 16)
+        chip.name:SetPoint("LEFT", chip.class, "RIGHT", LY.chipNameGap, 0)
+        chip.mark = chip:CreateTexture(nil, "BORDER"); chip.mark:SetSize(LY.chipMark, LY.chipMark)
+        chip.mark:SetPoint("LEFT", chip.name, "RIGHT", LY.chipNameGap, 0)
+        chip.role = chip:CreateTexture(nil, "ARTWORK"); chip.role:SetSize(LY.chipRole, LY.chipRole)
         chip.role:SetPoint("CENTER", chip.mark, "CENTER")
         chip:SetScript("OnClick", function(self) GroupesForm.CycleRole(self.mem) end)
         chip:SetScript("OnEnter", function(self)
@@ -364,46 +471,67 @@ local function buildPublish(page)
         chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
         f.chips[i] = chip
     end
-    f.bigText = styled(f, "text", "LEFT"); f.bigText:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -144)
-    f.guess = styled(f, "hint", "LEFT"); f.guess:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -168)
-    -- Rôles recherchés: one line per role, its icon and word, what the group
-    -- has, then - n +.
-    f.secNeed = section(f, -186)
+    f.bigText = styled(f, "text", "LEFT"); f.bigText:SetPoint("LEFT", f, "TOPLEFT", LY.labelX, Y.chips - LY.chipH / 2)
+    -- Rôles recherchés: a grid, Rôle · Dans le groupe · Recherchés, one line
+    -- per role: its icon and word, what the group has, then - n +.
+    f.secNeed = section(f, Y.need)
+    local st = LY.stepper
+    local needC = LY.markW + 4 + st.button + st.gap + st.value / 2   -- the steppers' centre, from the right
+    f.head = {}
+    for key, spec in pairs({ role = { "LEFT", "TOPLEFT", LY.labelX }, have = { "CENTER", "TOPLEFT", LY.haveX },
+                             need = { "CENTER", "TOPRIGHT", -needC } }) do
+        local h = styled(f, "col", spec[1])
+        h:SetPoint(spec[1], f, spec[2], spec[3], Y.gridHead - LY.gridHeadH / 2)
+        f.head[key] = h
+    end
     f.steppers = {}
     for i, r in ipairs({ "t", "h", "d" }) do
         local s = CreateFrame("Frame", nil, f)
         s:SetHeight(LY.stepperH)
-        s:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -210 - (i - 1) * (LY.stepperH + LY.stepperGap))
-        s:SetPoint("RIGHT", f, "RIGHT", -2, 0)
-        s.icon = s:CreateTexture(nil, "ARTWORK"); s.icon:SetSize(18, 18); s.icon:SetPoint("LEFT", s, "LEFT", 6, 0)
+        s:SetPoint("TOPLEFT", f, "TOPLEFT", 0, Y.grid - (i - 1) * (LY.stepperH + LY.stepperGap))
+        s:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+        s.icon = s:CreateTexture(nil, "ARTWORK"); s.icon:SetSize(18, 18); s.icon:SetPoint("LEFT", s, "LEFT", LY.labelX, 0)
         s.word = styled(s, "text", "LEFT"); s.word:SetPoint("LEFT", s.icon, "RIGHT", 6, 0)
-        s.have = styled(s, "hint", "LEFT"); s.have:SetPoint("LEFT", s, "LEFT", LY.fieldX, 0)
-        s.mark = s:CreateTexture(nil, "OVERLAY"); s.mark:SetSize(6, 6); s.mark:SetPoint("RIGHT", s, "RIGHT", -6, 0)
-        s.mark:SetColorTexture(1, 0.82, 0, 1)
-        s.inc = button(s, 26, 22, function() GroupesForm.Step(r, 1) end)
-        s.inc:SetText("+")
-        s.inc:SetPoint("RIGHT", s.mark, "LEFT", -6, 0)
-        s.value = styled(s, "number", "CENTER"); s.value:SetWidth(28); s.value:SetPoint("RIGHT", s.inc, "LEFT", -2, 0)
-        s.dec = button(s, 26, 22, function() GroupesForm.Step(r, -1) end)
+        s.have = styled(s, "number", "CENTER"); s.have:SetPoint("CENTER", s, "LEFT", LY.haveX, 0)
+        -- What the count holds, under the pointer (estimated roles).
+        s.haveHit = CreateFrame("Frame", nil, s)
+        s.haveHit:SetSize(44, LY.stepperH); s.haveHit:SetPoint("CENTER", s.have, "CENTER")
+        s.haveHit:SetScript("OnEnter", function(self) if self.tip then P().TipLines(self, self.tip) end end)
+        s.haveHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        s.value = styled(s, "number", "CENTER"); s.value:SetWidth(st.value)
+        s.value:SetPoint("CENTER", s, "RIGHT", -needC, 0)
+        s.dec = button(s, st.button, LY.stepperH, function() GroupesForm.Step(r, -1) end)
         s.dec:SetText("-")
-        s.dec:SetPoint("RIGHT", s.value, "LEFT", -2, 0)
+        s.dec:SetPoint("RIGHT", s.value, "LEFT", -st.gap, 0)
+        s.inc = button(s, st.button, LY.stepperH, function() GroupesForm.Step(r, 1) end)
+        s.inc:SetText("+")
+        s.inc:SetPoint("LEFT", s.value, "RIGHT", st.gap, 0)
+        s.mark = s:CreateTexture(nil, "OVERLAY"); s.mark:SetSize(6, 6); s.mark:SetPoint("LEFT", s.inc, "RIGHT", 4, 0)
+        s.mark:SetColorTexture(1, 0.82, 0, 1)
         s.role = r
         f.steppers[i] = s
     end
-    f.status = styled(f, "hint", "LEFT"); f.status:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -290)
-    f.reset = P().Link(f, function() form.manual = {}; GroupesForm.Draw() end)
-    f.reset:SetPoint("LEFT", f.status, "RIGHT", 8, 0)
-    f.problem = font(f, "GameFontRedSmall", "LEFT"); f.problem:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -290)
-    f.problem:SetPoint("RIGHT", f, "RIGHT", -4, 0)
-    -- Note, on its own line.
-    f.noteLabel = styled(f, "status", "LEFT")
+    -- Under the grid: a problem or the unknown roles on the left; on the
+    -- right, its place kept, Rétablir les rôles suggérés when they differ.
+    f.reset = iconLink(f, GroupesForm.REFRESH, function() GroupesForm.ResetRoles() end)
+    f.reset:SetPoint("RIGHT", f, "TOPRIGHT", -4, Y.status - LY.statusH / 2)
+    f.status = styled(f, "hint", "LEFT")
+    f.status:SetPoint("LEFT", f, "TOPLEFT", LY.labelX, Y.status - LY.statusH / 2)
+    f.status:SetPoint("RIGHT", f.reset, "LEFT", -8, 0)
+    f.problem = font(f, "GameFontRedSmall", "LEFT")
+    f.problem:SetPoint("LEFT", f, "TOPLEFT", LY.labelX, Y.status - LY.statusH / 2)
+    f.problem:SetPoint("RIGHT", f.reset, "LEFT", -8, 0)
+    -- Note: its heading and letters on one line, the box under it, full width.
+    f.secNote = section(f, Y.note)
     f.note = noteBox(f, Groupes.NOTE_LISTING, "GROUPS_NOTE_PH_LISTING", function(text) form.note = text; GroupesForm.Draw() end)
-    placeNote(f, f.note, f.noteLabel, -308)
+    f.note.count:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, Y.note - 2)
+    f.note:SetPoint("TOPLEFT", f, "TOPLEFT", LY.boxX, Y.noteBox)
+    f.note:SetPoint("RIGHT", f, "RIGHT", -4, 0)
     -- Aperçu: the browsing row's own code, in a warm frame.
-    f.secPreview = { title = styled(f, "hint", "LEFT") }
-    f.secPreview.title:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -338)
+    f.secPreview = { title = styled(f, "section", "LEFT") }
+    f.secPreview.title:SetPoint("TOPLEFT", f, "TOPLEFT", 4, Y.preview)
     local box = CreateFrame("Frame", nil, f)
-    box:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -352)
+    box:SetPoint("TOPLEFT", f, "TOPLEFT", 0, Y.previewBox)
     box:SetPoint("RIGHT", f, "RIGHT", 0, 0)
     box:SetHeight(P().H.listing + 2 * LY.preview)
     box.bg = box:CreateTexture(nil, "BACKGROUND"); box.bg:SetAllPoints(box); box.bg:SetColorTexture(0.91, 0.69, 0.23, 0.07)
@@ -424,18 +552,19 @@ local function buildPublish(page)
     f.preview:SetSize(P().WIDTH, P().H.listing)
     f.preview:EnableMouse(false)
     f.error = font(f, "GameFontRedSmall", "RIGHT")
-    f.error:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -338)
-    -- Footer: Annuler, Retirer l'annonce (editing), Publier / Mettre à jour.
+    f.error:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, Y.preview - 2)
+    -- Footer: Annuler and Retirer l'annonce (editing) secondary, as the
+    -- browsing rows' Retirer; Publier / Mettre à jour the red one.
     local S = P().STYLE
     local foot = CreateFrame("Frame", nil, page)
     foot:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 6, 4)
     foot:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -6, 4)
     foot:SetHeight(GroupesForm.FOOTER_H)
-    foot.cancel = button(foot, 96, S.button, GroupesForm.Close)
+    foot.cancel = P().SecondaryButton(foot, 96, S.button, GroupesForm.Close)
     foot.cancel:SetPoint("BOTTOMLEFT", foot, "BOTTOMLEFT", 2, 3)
     foot.go = button(foot, 130, S.button, function() GroupesForm.Submit() end)
     foot.go:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", -2, 3)
-    foot.remove = button(foot, 140, S.button, function()
+    foot.remove = P().SecondaryButton(foot, 140, S.button, function()
         local c = cur and cur.src.core()
         if c then c.TakeDown() end
         GroupesForm.Close()
@@ -535,29 +664,57 @@ end
 -- The publish form, drawn
 --------------------------------------------------------------------------------
 
--- The group as the form counts it, and the roles it has.
+-- The group as the form counts it: each member's role (the leader's choice,
+-- else the class's), how many of each role are only estimated from a class
+-- with several, and the members whose class can't be read and whose role
+-- nobody set (counted apart, never guessed).
 local function groupInfo(src, me)
     local members = src.members()
-    local have, unknown = { t = 0, h = 0, d = 0 }, 0
+    local have, est, unknown = { t = 0, h = 0, d = 0 }, { t = 0, h = 0, d = 0 }, 0
     local out = {}
     for _, mem in ipairs(members) do
         local role, set, roles = GroupesForm.MemberRole(mem, me)
-        if mem.classToken or mem.me then have[role] = have[role] + 1 else unknown = unknown + 1 end
-        out[#out + 1] = { mem = mem, role = role, set = set, roles = roles }
+        local multi = 0
+        for _ in pairs(roles) do multi = multi + 1 end
+        local known = mem.me or mem.classToken ~= nil
+        if known or set then
+            have[role] = have[role] + 1
+            if multi > 1 and not set then est[role] = est[role] + 1 end
+        else
+            unknown = unknown + 1
+        end
+        out[#out + 1] = { mem = mem, role = role, set = set, roles = roles, multi = multi,
+                          unknown = not known and not set }
     end
-    return out, have, unknown
+    return out, have, unknown, est
 end
 GroupesForm.GroupInfo = groupInfo
 
 -- The form's numbers: capacity, free spots, the roles wanted.
 function GroupesForm.Numbers(src, me)
-    local list, have, unknown = groupInfo(src, me)
+    local list, have, unknown, est = groupInfo(src, me)
     local a = P().Activity(form.activity)
     local cap = Groupes.Capacity(form.kind, a and a.max)
     local size = math.max(#list, 1)
     local free = cap and math.max(0, cap - size) or GroupesForm.ANY_FREE
-    return { list = list, have = have, unknown = unknown, cap = cap, size = size, free = free,
+    return { list = list, have = have, est = est, unknown = unknown, cap = cap, size = size, free = free,
              need = GroupesForm.Need(form.kind, have, free, form.manual), activity = a }
+end
+
+-- Rétablir les rôles suggérés: the roles wanted only; the members' roles,
+-- the instance, the minimum level and the note stay.
+function GroupesForm.ResetRoles()
+    form.manual = {}
+    GroupesForm.Draw()
+end
+
+-- The instance's minimum level again (none for an activity without one).
+function GroupesForm.ResetMinLevel()
+    if not ui then return end
+    ui.publish.min:ClearFocus()
+    local a = P().Activity(form.activity)
+    form.minLevel = a and a.minLevel or 0
+    GroupesForm.Draw()
 end
 
 function GroupesForm.Step(role, delta)
@@ -571,15 +728,88 @@ end
 
 function GroupesForm.CycleRole(mem)
     if not mem or not cur then return end
-    local role, _, roles = GroupesForm.MemberRole(mem, cur.me)
+    local role, set, roles = GroupesForm.MemberRole(mem, cur.me)
     local order = {}
     for _, r in ipairs({ "t", "h", "d" }) do if roles[r] then order[#order + 1] = r end end
     if #order < 2 then return end
     local nextRole = order[1]
-    for i, r in ipairs(order) do if r == role then nextRole = order[i % #order + 1] end end
+    -- A member whose class can't be read shows no role until one is set:
+    -- the first click sets the first.
+    local unknown = not mem.me and mem.classToken == nil and not set
+    if not unknown then
+        for i, r in ipairs(order) do if r == role then nextRole = order[i % #order + 1] end end
+    end
     if mem.me then P().SetPreference(cur.me.guid, nextRole)
     elseif mem.guid then memberRoles[mem.guid] = nextRole end
     GroupesForm.Draw()
+end
+
+function GroupesForm.UnknownText(n) return n == 1 and L("GROUPS_UNKNOWN1") or L("GROUPS_UNKNOWN", n) end
+
+-- A member's element around its name: padding, class icon, gaps, role.
+GroupesForm.CHIP_FIXED = 2 * LY.chipPad + LY.chipIcon + 2 * LY.chipNameGap + LY.chipMark
+
+-- The members' elements on one line, each as wide as its name: the full
+-- names when they all fit in w, else the first names ("First Surname"),
+-- else those cut to equal shares. Returns the names shown (with .cut[i]
+-- for a name cut to its share) and each name's width.
+function GroupesForm.ChipNames(full, w, measure)
+    local n = #full
+    local shown, widths = { cut = {} }, {}
+    if n == 0 then return shown, widths end
+    local room = w - (n - 1) * LY.chipGap - n * GroupesForm.CHIP_FIXED
+    local function fit(list)
+        local ws, sum = {}, 0
+        for i, s in ipairs(list) do
+            measure:SetText(s)
+            ws[i] = math.ceil(measure:GetUnboundedStringWidth() or 0) + 1
+            sum = sum + ws[i]
+        end
+        return sum <= room, ws
+    end
+    local ok, ws = fit(full)
+    local names = full
+    if not ok then
+        names = {}
+        for i, s in ipairs(full) do names[i] = s:match("^(%S+)") or s end
+        ok, ws = fit(names)
+    end
+    for i, s in ipairs(names) do shown[i], widths[i], shown.cut[i] = s, ws[i], false end
+    if not ok then
+        -- Shortest first, each its own width while under an equal share of
+        -- what is left; the longer ones share the rest.
+        local order = {}
+        for i = 1, n do order[i] = i end
+        table.sort(order, function(a, b) if ws[a] ~= ws[b] then return ws[a] < ws[b] end return a < b end)
+        local left = room
+        for k, i in ipairs(order) do
+            local share = math.floor(left / (n - k + 1))
+            widths[i] = math.max(10, math.min(ws[i], share))
+            shown.cut[i] = ws[i] > widths[i]
+            left = left - widths[i]
+        end
+    end
+    measure:SetText("")
+    return shown, widths
+end
+
+-- Dans le groupe, for one role: "—" for none; a white count when every
+-- member's role is known; "~n", grey, when some are only estimated from a
+-- class with several roles (the tooltip says how many).
+function GroupesForm.HaveCell(s, have, est, small)
+    s.haveHit.tip = nil
+    if have == 0 then
+        s.have:SetText("—")
+        s.have:SetTextColor(unpack(P().STYLE.font.sep[3]))
+    elseif est > 0 then
+        s.have:SetText("~" .. have)
+        s.have:SetTextColor(unpack(P().STYLE.font.hint[3]))
+        s.haveHit.tip = { { L("GROUPS_EST_TITLE") }, { L("GROUPS_EST", est), 1, 1, 1 } }
+        if small then s.haveHit.tip[3] = { L("GROUPS_EST_CLICK"), 0.2, 0.9, 0.2 } end
+    else
+        s.have:SetText(tostring(have))
+        s.have:SetTextColor(1, 1, 1)
+    end
 end
 
 local function drawPublish(src, m, me)
@@ -606,84 +836,118 @@ local function drawPublish(src, m, me)
     if form.minLevel == nil then form.minLevel = sug end
     local minText = form.minLevel > 0 and tostring(form.minLevel) or ""
     if f.min:GetText() ~= minText and not f.min:HasFocus() then f.min:SetText(minText) end
-    f.minHint:SetText(sug > 0 and L("GROUPS_INST_MIN", sug) or "")
+    -- The reset: greyed at the instance's minimum; its tooltip names it.
+    local atDefault = form.minLevel == sug
+    resetEnabled(f.minReset, not atDefault)
+    f.minReset.tip = { { sug > 0 and L("GROUPS_MIN_TIP", sug) or L("GROUPS_MIN_TIP_NONE") } }
+    if not atDefault then f.minReset.tip[2] = { L("GROUPS_MIN_RESET"), 1, 1, 1 } end
     -- Votre groupe
     f.secGroup.title:SetText(L("GROUPS_SEC_GROUP"))
     local sizeText = P().SizeText(n.size, n.cap)
     f.secGroup.right:SetText(not n.cap and L("GROUPS_FREE_ANY", n.size)
         or (n.free == 1 and L("GROUPS_FREE1", sizeText)) or L("GROUPS_FREEN", sizeText, n.free))
     local small = #n.list <= 5
-    local guessed = false
-    -- As wide as the members' number allows: a solo leader's name whole.
     local W = f:GetWidth()
-    if not W or W <= 0 then W = P().WIDTH end
-    local count = small and #n.list or 0
-    local chipW = count > 0 and math.min(LY.chipMax, math.floor((W - 4 - (count - 1) * LY.chipGap) / count)) or 0
+    if not W or W <= 0 then W = GroupesForm.WIDTH end
+    local names, widths = {}, {}
+    if small then
+        local plain = {}
+        for i, it in ipairs(n.list) do plain[i] = it.mem.name or "?" end
+        names, widths = GroupesForm.ChipNames(plain, W - 8, f.measure)
+    end
+    local Y = GroupesForm.Y()
+    local x = 4
     for i, chip in ipairs(f.chips) do
         local it = small and n.list[i]
         chip:SetShown(it ~= nil and it ~= false)
         if it then
+            local nw = widths[i]
             chip:ClearAllPoints()
-            chip:SetPoint("TOPLEFT", f, "TOPLEFT", 4 + (i - 1) * (chipW + LY.chipGap), -142)
-            chip:SetWidth(chipW)
-            local multi = 0
-            for _ in pairs(it.roles) do multi = multi + 1 end
+            chip:SetPoint("TOPLEFT", f, "TOPLEFT", x, Y.chips)
+            chip.name:SetWidth(nw)
+            chip:SetWidth(GroupesForm.CHIP_FIXED + nw)
+            x = x + GroupesForm.CHIP_FIXED + nw + LY.chipGap
             chip.mem = it.mem
+            local token = it.mem.classToken
+            chip.class:SetTexture(PP.Annuaire.ART.classes)
+            PP.Annuaire.ClassIcon(chip.class, token)
+            if not chip.class:IsShown() then
+                chip.class:SetTexture(GroupesForm.UNKNOWN_ICON)
+                chip.class:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+                chip.class:Show()
+            end
             local colors = rawget(_G, "RAID_CLASS_COLORS")
-            local cc = it.mem.classToken and type(colors) == "table" and colors[it.mem.classToken]
-            chip.name:SetText(cc and cc.colorStr and ("|c" .. cc.colorStr .. esc(it.mem.name) .. "|r") or esc(it.mem.name))
-            P().SetRole(chip.role, it.role)
+            local cc = token and type(colors) == "table" and colors[token]
+            local shownName = esc(names[i])
+            chip.name:SetText(cc and cc.colorStr and ("|c" .. cc.colorStr .. shownName .. "|r") or shownName)
+            -- The role right after the name: solid once set, faint while
+            -- only guessed from the class, none while the class is unknown.
+            local multi = it.multi
+            chip.role:SetShown(not it.unknown)
+            if not it.unknown then P().SetRole(chip.role, it.role) end
             chip.mark:SetColorTexture(1, 0.82, 0, multi > 1 and (it.set and 0.45 or 0.15) or 0)
             chip.role:SetAlpha(multi > 1 and not it.set and 0.7 or 1)
-            if multi > 1 and not it.set then guessed = true end
+            -- Lit under the pointer only when a click changes something.
+            chip.hl:SetAlpha(multi > 1 and 0.5 or 0)
             local word = P().RoleWord(it.role)
-            if multi < 2 then
-                chip.tip = { { word }, { L("GROUPS_TIP_ONLY", it.mem.classToken and (rawget(_G, "LOCALIZED_CLASS_NAMES_MALE") or {})[it.mem.classToken] or "?"), 1, 1, 1 } }
+            local click = { L("GROUPS_TIP_CLICK"), 0.2, 0.9, 0.2 }
+            if it.unknown then
+                chip.tip = { { L("GROUPS_TIP_UNKNOWN") }, { L("GROUPS_TIP_UNKNOWN_BODY"), 1, 1, 1 }, click }
+            elseif multi < 2 then
+                chip.tip = { { word }, { L("GROUPS_TIP_ONLY", token and (rawget(_G, "LOCALIZED_CLASS_NAMES_MALE") or {})[token] or "?"), 1, 1, 1 } }
             elseif it.mem.me then
-                chip.tip = { { L("GROUPS_TIP_ME") }, { L("GROUPS_TIP_ME_BODY"), 1, 1, 1 }, { L("GROUPS_TIP_CLICK"), 0.2, 0.9, 0.2 } }
+                chip.tip = { { L("GROUPS_TIP_ME") }, { L("GROUPS_TIP_ME_BODY"), 1, 1, 1 }, click }
             elseif it.set then
-                chip.tip = { { L("GROUPS_TIP_SET") }, { L("GROUPS_TIP_SET_BODY"), 1, 1, 1 }, { L("GROUPS_TIP_CLICK"), 0.2, 0.9, 0.2 } }
+                chip.tip = { { L("GROUPS_TIP_SET") }, { L("GROUPS_TIP_SET_BODY"), 1, 1, 1 }, click }
             else
-                chip.tip = { { L("GROUPS_TIP_GUESS") }, { L("GROUPS_TIP_GUESS_BODY"), 1, 1, 1 }, { L("GROUPS_TIP_CLICK"), 0.2, 0.9, 0.2 } }
+                chip.tip = { { L("GROUPS_TIP_GUESS") }, { L("GROUPS_TIP_GUESS_BODY"), 1, 1, 1 }, click }
+            end
+            -- A name shortened on its element: whole in its tooltip, first.
+            if names[i] ~= (it.mem.name or "?") or names.cut[i] then
+                table.insert(chip.tip, 1, { cc and cc.colorStr and ("|c" .. cc.colorStr .. esc(it.mem.name) .. "|r") or esc(it.mem.name) })
             end
         end
     end
     if small then
         f.bigText:SetText("")
-        f.guess:SetText(guessed and L("GROUPS_GUESS_HINT") or "")
     else
         local parts = {}
         for _, r in ipairs({ "t", "h", "d" }) do parts[#parts + 1] = n.have[r] .. " " .. P().RoleWord(r) end
-        local unknownText = n.unknown > 0 and (" · " .. L("GROUPS_UNKNOWN", n.unknown)) or ""
+        local unknownText = n.unknown > 0 and (" · " .. GroupesForm.UnknownText(n.unknown)) or ""
         f.bigText:SetText(L("GROUPS_BIG_TEXT", #n.list) .. " " .. table.concat(parts, ", ") .. unknownText)
-        f.guess:SetText(L("GROUPS_BIG_HINT"))
     end
-    -- Rôles recherchés
+    -- Rôles recherchés: Rôle · Dans le groupe · Recherchés.
     local need = n.need
     f.secNeed.title:SetText(L("GROUPS_SEC_NEED"))
     f.secNeed.right:SetText(n.cap and L("GROUPS_NEED_OF", need.total, n.free) or "")
     if need.over > 0 then f.secNeed.right:SetTextColor(1, 0.42, 0.31) else f.secNeed.right:SetTextColor(0.89, 0.83, 0.66) end
+    f.head.role:SetText(L("GROUPS_GRID_ROLE"))
+    f.head.have:SetText(L("GROUPS_GRID_HAVE"))
+    f.head.need:SetText(L("GROUPS_GRID_NEED"))
     for _, s in ipairs(f.steppers) do
         local r = s.role
         P().SetRole(s.icon, r)
         s.word:SetText(P().RoleWord(r))
-        s.have:SetText((n.have[r] or 0) > 0 and L("GROUPS_HAVE", n.have[r]) or "")
+        GroupesForm.HaveCell(s, n.have[r] or 0, n.est[r] or 0, small)
         s.value:SetText(need.need[r])
         s.dec:SetEnabled(need.need[r] > 0)
         s.inc:SetEnabled(not (n.cap and need.total >= n.free))
         s.mark:SetShown(need.manual[r] == true)
     end
     local problem
-    if need.over > 0 then problem = L("GROUPS_CONFLICT", need.total, n.free, need.over)
+    if need.over > 0 then problem = L("GROUPS_CONFLICT", need.total, n.free)
     elseif need.total == 0 then problem = L("GROUPS_NO_NEED") end
     f.problem:SetText(problem or "")
-    -- The suggestion's line, unless a problem takes its place.
-    f.status:SetShown(problem == nil)
-    f.status:SetText(L(need.anyManual and "GROUPS_MANUAL_HINT" or "GROUPS_AUTO_HINT"))
-    f.reset:SetShown(problem == nil and need.anyManual == true)
-    P().LinkText(f.reset, L("GROUPS_RESET_SUGGEST"))
+    -- Else the members whose role nobody knows (a raid's are on its line).
+    f.status:SetText(not problem and small and n.unknown > 0 and GroupesForm.UnknownText(n.unknown) or "")
+    -- Rétablir les rôles suggérés, only when it would change something; its
+    -- place kept either way, so nothing moves.
+    f.reset:SetShown(need.differs == true)
+    iconLinkText(f.reset, L("GROUPS_RESET_SUGGEST"))
+    f.reset.tip = { { L("GROUPS_RESET_TIP_TITLE") }, { L("GROUPS_RESET_TIP"), 1, 1, 1 } }
+    if need.anyManual then f.reset.tip[3] = { L("GROUPS_MANUAL_HINT"), 0.8, 0.8, 0.8 } end
     -- Note
-    f.noteLabel:SetText(L("GROUPS_SEC_NOTE"))
+    f.secNote.title:SetText(L("GROUPS_SEC_NOTE"))
     setBox(f.note, form.note or "", Groupes.NOTE_LISTING)
     -- Aperçu: the browsing row's own code, on a listing made of the form.
     f.secPreview.title:SetText(L("GROUPS_SEC_PREVIEW"))
