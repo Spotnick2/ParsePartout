@@ -1,0 +1,12 @@
+## Interface: @interface@
+## Title: Parse Partout |cffe8b03aArmurerie|r
+## Notes: Blizzard's Armory data for Parse Partout: the guild's professions, recipes and portraits. Needs Parse Partout.
+## Notes-frFR: Les données de l'Armurerie de Blizzard pour Parse Partout : les métiers, recettes et portraits de la guilde. Nécessite Parse Partout.
+## Author: Spotnick
+## IconTexture: Interface\AddOns\ParsePartout\Media\Logo
+## Version: @version@
+## Dependencies: ParsePartout
+## LoadOnDemand: 1
+## X-Curse-Project-ID: @curse-project@
+
+Data.lua

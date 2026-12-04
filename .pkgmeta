@@ -26,6 +26,8 @@ ignore:
   - docs
   - tests
   - Tools
+  # The Armory pack's skeleton (#36): its own addon, built by Tools/armory_pack.py.
+  - Pack
   - CLAUDE.md
   - README.md
   - README.curseforge.md

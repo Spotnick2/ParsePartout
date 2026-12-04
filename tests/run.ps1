@@ -31,4 +31,15 @@ $kit = Get-WowTestKit -RepoRoot $RepoRoot -KitDev:$KitDev
 $probe = @(Get-Content (Join-Path $RepoRoot "Tools\PartoutProbe\PartoutProbe.toc") | ForEach-Object { $_.Trim() } |
     Where-Object { $_ -notmatch "^#" -and $_ -match "[.]lua$" } | ForEach-Object { "Tools\PartoutProbe\$_" })
 & (Join-Path $kit "scripts\run.ps1") -RepoRoot $RepoRoot -Toc "ParsePartout.toc" -Extra $probe -Lua $Lua
-exit $LASTEXITCODE
+$luaExit = $LASTEXITCODE
+
+# The Armory pack's builder (#36): Python, when it is here (with Pillow).
+$python = Get-Command python -ErrorAction SilentlyContinue
+if ($python) {
+    $env:PARSEPARTOUT_LUA = $Lua
+    & $python.Source -m unittest discover -s (Join-Path $RepoRoot "Tools\tests")
+    if ($LASTEXITCODE -ne 0 -and $luaExit -eq 0) { $luaExit = $LASTEXITCODE }
+} else {
+    Write-Host "Python not found: the pack builder's tests (Tools\tests) are skipped" -ForegroundColor Yellow
+}
+exit $luaExit
