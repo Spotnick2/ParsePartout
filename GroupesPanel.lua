@@ -40,6 +40,7 @@ GroupesPanel.H = { header = 22, sub = 20, listing = 36, status = 22, apply = 50,
                    mine = 60, notice = 16, result = 30, empty = 36, hidden = 20 }
 GroupesPanel.COLS = { age = { w = 40 }, need = { w = 70 }, min = { w = 30 }, size = { w = 36 } }
 GroupesPanel.TEXT_X = 58
+GroupesPanel.ARROW_ROOM = 10   -- a sorted column's arrow and its gap
 GroupesPanel.LIST_TOP = 60      -- the band's height on the page
 GroupesPanel.FOOTER_H = 32
 GroupesPanel.STATUS_H = 18
@@ -546,8 +547,8 @@ function BUILD.header(row)
         local b = CreateFrame("Button", nil, row)
         b:SetHeight(18)
         b.text = font(b, "GameFontNormalSmall", "CENTER")
-        b.text:SetAllPoints(b)
-        b.arrow = tex(b, "OVERLAY"); b.arrow:SetSize(8, 6); b.arrow:SetPoint("LEFT", b.text, "CENTER", 0, 0)
+        b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+        b.arrow = tex(b, "OVERLAY"); b.arrow:SetSize(8, 6)
         b.key = k
         local sortKey = k == "min" and "lvl" or k
         if GroupesPanel.SORTS[sortKey] then
@@ -665,7 +666,7 @@ function BUILD.apply(row)
     row.go = button(row, 80, 22, function(self) GroupesPanel.Apply(self:GetParent().el) end)
     row.go:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -4, 4)
     row.cancel = button(row, 70, 22, function()
-        view.open, view.applyError = nil, nil
+        view.open, view.applyNote, view.applyError = nil, "", nil
         GroupesPanel.Redraw(true)
     end)
     row.cancel:SetPoint("RIGHT", row.go, "LEFT", -4, 0)
@@ -813,8 +814,18 @@ function INIT.header(row, el)
             b:SetWidth(GroupesPanel.COLS[k].w)
             b.text:SetText(L("GROUPS_COL_" .. k))
             local sortKey = k == "min" and "lvl" or k
-            b.arrow:SetShown(sort.by == sortKey)
-            if sort.by == sortKey then arrowOn(b.arrow, sort.desc) end
+            local on = sort.by == sortKey
+            b.arrow:SetShown(on)
+            -- The arrow after its centred label, never on it: a label too
+            -- wide for both moves left by what the arrow needs.
+            local w, tw = GroupesPanel.COLS[k].w, on and (b.text:GetUnboundedStringWidth() or 0) or 0
+            local shift = on and math.max(0, w / 2 + tw / 2 + GroupesPanel.ARROW_ROOM - w) or 0
+            b.text:SetPoint("CENTER", b, "CENTER", -shift, 0)
+            if on then
+                arrowOn(b.arrow, sort.desc)
+                b.arrow:ClearAllPoints()
+                b.arrow:SetPoint("LEFT", b, "LEFT", w / 2 + tw / 2 + 2 - shift, 0)
+            end
         end
     end
 end
@@ -920,7 +931,7 @@ function INIT.apply(row, el)
     row.count:SetText(PP.GroupesForm.Letters(view.applyNote) .. "/" .. Groupes.NOTE_APPLY)
     row.go:SetText(L("GROUPS_APPLY"))
     row.cancel:SetText(L("GROUPS_CANCEL"))
-    row.go:SetEnabled(chosen ~= nil)
+    row.go:SetEnabled(chosen ~= nil and not current.ended[el.key])
     row.error:SetText(view.applyError or "")
 end
 
@@ -1099,15 +1110,39 @@ function GroupesPanel.ClickListing(row, b)
         return
     end
     if current.ended[el.key] or el.leading or openApp(el.l.app) or not el.l.eligible then return end
-    if view.open == el.key then view.open = nil else view.open, view.applyError = el.key, nil end
-    view.applyNote = view.open and view.applyNote or ""
+    -- A note belongs to the listing it was written for: opening another
+    -- group's form, or closing this one, starts it empty (Codex, #56).
+    if view.open == el.key then view.open = nil else view.open = el.key end
+    view.applyNote, view.applyError, view.applyRole = "", nil, nil
     GroupesPanel.Redraw(true)
+end
+
+-- The listing as the core has it now, only while it is the one shown: a
+-- leader's replacement keeps their key with a new id (Codex, #56). Checked
+-- at the click, so a redraw still to come can't let an old form through.
+local function stillListing(c, l)
+    for _, v in ipairs(c.Model().listings) do
+        if v.key == l.key and v.id == l.id then return v end
+    end
+end
+-- The applicant as the core has it now, only while it is the application
+-- shown: the same listing, the same op (a reapplication has a new one).
+local function stillApplicant(c, el)
+    local m = c.Model().mine
+    if not (m and el.mine and m.id == el.mine.id and not m.ended) then return nil end
+    for _, a in ipairs(m.applicants) do
+        if a.guid == el.a.guid and a.op == el.a.op then return a end
+    end
 end
 
 function GroupesPanel.Apply(el)
     if not el or not view.applyRole then return end
     local c = core()
     if not c then return end
+    if current.ended[el.key] or not stillListing(c, el.l) then
+        view.applyError = L("GROUPS_APPLY_ERR_changed")
+        return GroupesPanel.Redraw()
+    end
     local ok, why = c.Apply(el.l.key, view.applyRole, view.applyNote)
     if ok then
         GroupesPanel.SetPreference(current.me.guid, view.applyRole)
@@ -1125,8 +1160,15 @@ function GroupesPanel.Withdraw(el)
     return GroupesPanel.Act("Withdraw", el.l.key)
 end
 function GroupesPanel.Dismiss(el) if el then GroupesPanel.Act("Dismiss", el.app.key) end end
-function GroupesPanel.Invite(el) if el then GroupesPanel.Act("Invite", el.a.guid) end end
-function GroupesPanel.Decline(el) if el then GroupesPanel.Act("Decline", el.a.guid) end end
+local function onApplicant(action, el)
+    if not el then return end
+    local c = core()
+    if not c then return end
+    if current.ended[el.key] or not stillApplicant(c, el) then return GroupesPanel.Redraw() end
+    GroupesPanel.Act(action, el.a.guid)
+end
+function GroupesPanel.Invite(el) onApplicant("Invite", el) end
+function GroupesPanel.Decline(el) onApplicant("Decline", el) end
 function GroupesPanel.InviteFlag(el) if el then GroupesPanel.Act("InviteFlag", el.f.guid, el.f.id) end end
 
 -- A click on a guildmate's name: whisper; right-click: the player menu.
@@ -1352,6 +1394,8 @@ local function build()
     foot.status.text = font(foot.status, "GameFontHighlightSmall", "LEFT")
     foot.status.text:SetPoint("LEFT", foot.status.dot, "RIGHT", 5, 0)
     foot.status.text:SetPoint("RIGHT", foot.status, "RIGHT", 0, 0)
+    foot.status.extend = button(foot.status, 80, 18)
+    foot.status.extend:SetPoint("RIGHT", foot.status, "RIGHT", 0, 0)
     foot.status:SetScript("OnEnter", function(self) if self.tip then tipLines(self, { { self.tip, 1, 1, 1 } }) end end)
     foot.status:SetScript("OnLeave", hideTip)
     foot.status:EnableMouse(true)
@@ -1401,6 +1445,12 @@ local function drawFooter(m, me)
         local left = math.max(0, math.ceil(((mf.endsAt or t) - t) / 60))
         foot.status.text:SetText(L("GROUPS_AVAIL_STATUS", playerWhat(mf), left))
         foot.status.tip = L("GROUPS_AVAIL_TIP", left)
+        -- Prolonger in its last EXTEND_WINDOW, as the listing's (Codex, #56).
+        local ext = foot.status.extend
+        ext:SetShown((mf.endsAt or t) - t <= Groupes.EXTEND_WINDOW)
+        ext:SetText(L("GROUPS_EXTEND"))
+        ext:SetScript("OnClick", function() GroupesPanel.Act("Extend", "F") end)
+        foot.status.text:SetPoint("RIGHT", foot.status, "RIGHT", ext:IsShown() and -84 or 0, 0)
         foot.status:Show()
         foot.right:SetText(L("GROUPS_REMOVE"))
         foot.right:SetWidth(80)
@@ -1601,7 +1651,7 @@ PP.FinderTab.OnChange(function(what)
     if what == "shown" then
         GroupesPanel.Redraw(true)
     else
-        view.open, view.applyError, view.showAll = nil, nil, false
+        view.open, view.applyNote, view.applyError, view.showAll = nil, "", nil, false
         if view.mode ~= "browse" then view.mode = "browse"; PP.GroupesForm.Hide() end
         hideTip()
     end

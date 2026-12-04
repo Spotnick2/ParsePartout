@@ -219,6 +219,15 @@ check(listingOrder() ~= bySize, "  a second click reverses it")
 WoW.click(row("H:groups").cols.age)
 WoW.click(row("H:groups").cols.age)
 local before = listingOrder()
+do
+    local col = row("H:groups").cols.age
+    local _, rel, rp, ax = col.arrow:GetPoint(1)
+    local _, _, _, tx = col.text:GetPoint(1)
+    local w, tw = PP.GroupesPanel.COLS.age.w, col.text:GetUnboundedStringWidth()
+    check(col.arrow:IsShown() and rel == col and rp == "LEFT" and ax >= w / 2 + tx + tw / 2 + 1,
+          "the sort arrow sits after its label, never on it")
+    check(ax + 8 <= w, "  inside its column")
+end
 
 T().panel().scroll._mouseOver = true
 from("Émile Côté", "GL", GL(401, 799, "d", { t = 1, h = 0, d = 1 }, 4, 0))   -- replaces Émile's listing
@@ -240,6 +249,34 @@ for _, key in ipairs(T().shown()) do
 end
 eq(#twins, 2, "Denise and Émile both using id 401: two rows")
 check(twins[1] ~= twins[2], "  under two keys")
+
+-- A note belongs to the listing it was written for (Codex, #56).
+local dk = keyOf("listing", function(el) return el.l.guid == DENISE end)
+WoW.click(row(k), "LeftButton")
+typeInto(row(k .. ":a").note, "pour Carl seulement")
+WoW.click(row(dk), "LeftButton")
+check(row(k .. ":a") == nil and row(dk .. ":a") ~= nil, "another group's row opens its own form")
+eq(row(dk .. ":a").note:GetText(), "", "  without the note written for the first")
+typeInto(row(dk .. ":a").note, "brouillon")
+WoW.click(row(dk .. ":a").cancel)
+WoW.click(row(dk), "LeftButton")
+eq(row(dk .. ":a").note:GetText(), "", "  Annuler leaves no note behind")
+
+-- That form held under the pointer while Denise replaces her listing: the
+-- old draft never reaches the new one (Codex, #56).
+local form = row(dk .. ":a")
+typeInto(form.note, "pour la 401")
+T().panel().scroll._mouseOver = true
+from("Denise Roy", "GL", GL(402, 799, "d", { t = 0, h = 0, d = 3 }, 2, 0))
+check(row(dk .. ":a") == form and form:IsShown(), "a form held while its listing is replaced")
+check(not form.go:IsEnabled(), "  can't be sent")
+WoW.addonSent = {}
+T().current().ended[dk .. ":a"] = nil      -- the moment before the redraw marks it
+form.note._scripts.OnEnterPressed(form.note)
+eq(#sent("GA"), 0, "  not even with Enter before the redraw: nothing goes to the new listing")
+eq(form.error:GetText(), "Cette annonce a changé ou pris fin : rouvrez-la pour postuler.", "  it says why")
+T().panel().scroll._mouseOver = false
+WoW.step(1.1)
 
 --------------------------------------------------------------------------------
 -- Letters, as the client counts them
@@ -378,6 +415,29 @@ local gd = sent("GR")
 eq(gd[1] and gd[1].fields[3], "d", "Refuser: the applicant told")
 eq(gd[1] and gd[1].target, "Denise Roy", "  by whisper to them")
 
+-- Émile withdraws and applies again while the leader's pointer holds the old
+-- row: its buttons act on nothing (Codex, #56).
+from("Émile Côté", "GA", { id = mine.id, op = 510, role = "h", note = "" }, "WHISPER")
+local ek1 = keyOf("applicant", function(el) return el.a.guid == EMILE end)
+check(ek1 ~= nil, "Émile's application is a row")
+local oldEl = row(ek1).el
+T().panel().scroll._mouseOver = true
+from("Émile Côté", "GW", { id = mine.id, op = 510 }, "WHISPER")
+from("Émile Côté", "GA", { id = mine.id, op = 511, role = "h", note = "autre essai" }, "WHISPER")
+T().current().ended[ek1] = nil              -- the moment before the redraw marks it
+WoW.addonSent = {}
+local invited = #WoW.partyInvites
+PP.GroupesPanel.Invite(oldEl)
+eq(#WoW.partyInvites, invited, "Inviter on a replaced application invites nobody")
+PP.GroupesPanel.Decline(oldEl)
+eq(#sent("GR"), 0, "  neither it nor Refuser answers the new one")
+T().panel().scroll._mouseOver = false
+WoW.step(1.1)
+local ek2 = keyOf("applicant", function(el) return el.a.guid == EMILE end)
+check(ek2 ~= nil and ek2 ~= ek1, "the new application is its own row")
+WoW.click(row(ek2).invite)
+eq(WoW.partyInvites[#WoW.partyInvites], "Émile Côté", "  where Inviter invites")
+
 --------------------------------------------------------------------------------
 -- The availability, the whisper, the member menu
 --------------------------------------------------------------------------------
@@ -402,6 +462,14 @@ eq(PP.GroupesPanel.Mode(), "browse", "  the panel closes")
 local own = keyOf("player", function(el) return el.me end)
 check(own ~= nil and row(own).name:GetText():find("(vous)", 1, true) ~= nil, "one's own row, (vous)")
 check(footer().status.text:GetText():find("Vous êtes disponible", 1, true) ~= nil, "  the footer says so")
+check(not footer().status.extend:IsShown(), "no Prolonger before the last ten minutes")
+WoW.advance(51 * 60)
+PP.GroupesPanel.Redraw()
+check(footer().status.extend:IsShown(), "in the last ten minutes: Prolonger (Codex, #56)")
+WoW.click(footer().status.extend)
+local flag = PP.GroupesLive.Core().Model().myFlag
+check(flag and flag.endsAt - GetTime() > 50 * 60, "  it extends the availability by its lifetime")
+check(not footer().status.extend:IsShown(), "  and goes until its next last ten minutes")
 
 from("Émile Côté", "LF", { id = 600, rev = 600, kind = "d", activity = 0, roles = "th", age = 0, note = "" })
 local ek = keyOf("player", function(el) return not el.me end)

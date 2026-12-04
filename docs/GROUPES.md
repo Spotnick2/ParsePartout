@@ -347,7 +347,8 @@ Blizzard's frame is ever written.
   guilde uniquement" is a label, not a choice.
 - **Availability**: a compact panel above the footer (activity, optional instance, the class's
   roles, note). Once active, a footer status line (its tooltip: it lasts 1 h and ends on joining
-  a group or posting) with Modifier and Retirer; one's own row in gold with "(vous)".
+  a group or posting) with Prolonger in its last 10 min, Modifier and Retirer; one's own row in
+  gold with "(vous)".
 - **The leader's view**: a subtle gold ring on the role icon of applicants and available players
   who fill a role still missing; a filled role dims, "rôle pourvu". An invited row shows its
   countdown and no Inviter. When a role already has as many current invites as open spots,
@@ -496,7 +497,9 @@ Parcourir there, so our page hides (a native selection, as designed).
   the other language), Postuler and the status line, Retirer, Groupes compatibles and the hidden
   line, the filters saved, a group one applied to never hidden, the sort, held rows, two leaders
   with one id, the suggestion and the leader's values, the conflict, letters with accents, the
-  preview, Publier, Inviter (and a raising invite), the join shown 2 s, Refuser, the availability,
+  preview, Publier, Inviter (and a raising invite), the join shown 2 s, Refuser, a held form or
+  applicant row acting only on the entry it shows (the listing's `id`, the application's `op`), a
+  note kept to its own listing, the availability and its Prolonger, the sort arrow after its label,
   the whisper and the member menu, `/pp langue en`, the demo (release builds refuse it; nothing
   sent, nothing invited, no member menu; it ends with the page). Counts and alerts: PR D.
 - `test_methods.lua`, `test_toc.lua`, `test_locale.lua`: the widget methods, the load order, both

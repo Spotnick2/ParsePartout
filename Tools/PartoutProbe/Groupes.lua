@@ -150,6 +150,7 @@ local G = {
     showN = 0,           -- our page shown, hidden, /who results: counters (couverture)
     hideN = 0,
     whoN = 0,
+    realShowN = 0,       -- the shipped board's page shown (lister)
     base = {},           -- those counters when a step began
     tally = nil,         -- the clicks of the current step (couverture)
     informN = 0,         -- whispers this client sent (CHAT_MSG_WHISPER_INFORM), counted only
@@ -735,10 +736,48 @@ local function hiddenBy(why)
     end
 end
 
+-- The shipped board (#6, PR C): Parse Partout's own page, its band inside it.
+-- The lister step measures it rather than the probe's stand-in page.
+local function realPage()
+    local fn = get("ParsePartout.FinderTab.Page")
+    local ok, p = pcall(fn or error)
+    return ok and type(p) == "table" and p or nil
+end
+local function isOurs(focus)
+    if mine[focus] then return true end
+    local rp = realPage()
+    return rp ~= nil and isInside(focus, rp)
+end
+local function coverShown()
+    if ui and ui.page:IsShown() then return true end
+    local rp = realPage()
+    return rp ~= nil and rp:IsVisible() == true
+end
+local realHooked = false
+local function hookReal()
+    if realHooked then return true end
+    local on = get("ParsePartout.FinderTab.OnChange")
+    if type(on) ~= "function" then return false, "Parse Partout's board isn't loaded" end
+    realHooked = true
+    on(function(what) if what == "shown" then G.realShowN = G.realShowN + 1 end end)
+    return true
+end
+
 -- couverture: every wait counts from the step's start, never from an earlier step's state.
 local function mark()
-    G.base = { show = G.showN, hide = G.hideN, who = G.whoN, wheel = G.wheel }
+    G.base = { show = G.showN, hide = G.hideN, who = G.whoN, wheel = G.wheel, real = G.realShowN }
     return true
+end
+-- The shipped board shown over Blizzard's tab n since the step began.
+local function realOver(n)
+    return function()
+        local rp = realPage()
+        if not rp then return false, "Parse Partout's board isn't loaded: deploy it, then /reload" end
+        if rp:IsVisible() and G.realShowN > (G.base.real or 0) and G.tabN == n then
+            return true, "the board over tab " .. show(G.tabN)
+        end
+        return false, "click Blizzard's tab " .. n .. ", then the Guilde tab"
+    end
 end
 local function shownOver(n)
     return function()
@@ -766,7 +805,7 @@ local function tallyClick(t, x, y, w, h, focus)
         t.outside = t.outside + 1
         return "outside"
     end
-    if focus and mine[focus] then t.ours = t.ours + 1; return "ours" end
+    if focus and isOurs(focus) then t.ours = t.ours + 1; return "ours" end
     if focus and focus == get("LFGParentFramePortrait") then t.eye = t.eye + 1; return "the eye" end
     t.blizz = t.blizz + 1
     t.names[#t.names + 1] = focus and describe(focus) or "nothing"
@@ -802,7 +841,7 @@ local function recordClick(button)
         y and string.format("%.0f", y) or "?", where, focus and describe(focus) or "nothing"))
     C_Timer.After(0.1, function()
         local okK, fo = pcall(get("GetCurrentKeyBoardFocus") or error)
-        if okK and fo and not mine[fo] and f and isInside(fo, f) then
+        if okK and fo and not isOurs(fo) and f and isInside(fo, f) then
             t.keys = t.keys + 1
             say("keyboard focus after the click: " .. describe(fo))
         end
@@ -814,7 +853,7 @@ local function watchClicks()
     watcher = CreateFrame("Frame")
     watcher:SetScript("OnUpdate", function()
         local isDown = get("IsMouseButtonDown")
-        if not (isDown and ui and ui.page:IsShown()) then down = {}; return end
+        if not (isDown and coverShown()) then down = {}; return end
         for _, b in ipairs({ "LeftButton", "RightButton" }) do
             local ok, d = pcall(isDown, b)
             d = ok and d == true
@@ -1430,16 +1469,18 @@ Probe:Steps("couverture", {
 
 -- P2 over Lister, the gate before the board's panel (#6, PR C): couverture's
 -- first step ran over Parcourir (pressed Done by hand), so Lister was never
--- under our page. The wait accepts only our page shown over tab 1.
+-- under our page. Since rev 2 it measures the shipped board (PR C), not the
+-- probe's stand-in page, and builds no tab of its own: the wait accepts only
+-- Parse Partout's page shown over tab 1.
 Probe:Steps("lister", {
-    title = "Group board (#6): our page over Lister, click by click",
-    rev = 1,
-    { text = "Open the group finder and click Blizzard's Lister tab (the top side tab, \"Lister un groupe\"). Pick a category there (Donjons), so its list, its comment box and its buttons show. Then click the probe's tab.\nThis step ends by itself once our page shows over Lister: don't press Done.",
-      when = function() buildUI(); watchClicks(); return mark() end, wait = shownOver(1), timeout = 300,
-      screenshot = "groupes page over Lister (couverture)" },
-    { text = "Click all over our page where Lister's controls sit: its list, the comment box, the role menu, the buttons at the bottom (Retour, Lister), the strip under the eye, the edges. Scroll too. At least eight clicks, then press Done.",
+    title = "Group board (#6): the board over Lister, click by click",
+    rev = 2,
+    { text = "Open the group finder and click Blizzard's top side tab (List a group). Pick a category there (Dungeons), so its list, its comment box and its buttons show. Then click the Guilde tab (Parse Partout's, under Blizzard's three).\nThis step ends by itself once the board shows over Lister: don't press Done.",
+      when = function() watchClicks(); hookReal(); return mark() end, wait = realOver(1), timeout = 300,
+      screenshot = "the board over Lister" },
+    { text = "Click all over the board where Lister's controls sit: its list, the comment box, the role menu, the buttons at the bottom, the strip under the eye, the edges. Not the board's own buttons (Post a listing, Make myself available). Scroll too. At least eight clicks, then press Done.",
       when = startTally, check = function() return coverResult(G.tally) end },
-    { text = "Did any of Lister's controls react under our page (a menu, a check box, a highlight, the comment box taking the keyboard)?", ask = true },
+    { text = "Did any of Lister's controls react under the board (a menu, a check box, a highlight, the comment box taking the keyboard)?", ask = true },
 })
 
 Probe:Steps("groupes", {
@@ -1523,4 +1564,4 @@ NS._test.groupes = { G = G, ART = ART, ACTIVITY_IDS = ACTIVITY_IDS, CROPS = CROP
     unitCheck = unitCheck, onAddonMessage = onAddonMessage, onRosterRead = onRosterRead,
     setTaintLog = setTaintLog, lockEnd = lockEnd, artAt = artAt, heardBase = heardBase, heard = heard,
     newTally = newTally, tallyClick = tallyClick, coverResult = coverResult, mark = mark, shownOver = shownOver,
-    hiddenSince = hiddenSince, mine = mine }
+    hiddenSince = hiddenSince, mine = mine, hookReal = hookReal, realOver = realOver, coverShown = coverShown }
