@@ -680,9 +680,10 @@ def checks(b, last, lua=None):
 
 
 def upload_due(content, last, now):
-    """(due, why): the content changed, or the last upload is RENEW_DAYS old."""
+    """(due, why): the content changed, or the last upload is RENEW_DAYS old. last: the newest
+    hosted file's record (`run`), None when nothing is hosted."""
     if not last:
-        return True, "no published pack yet"
+        return True, "no pack hosted"
     if content != last.get("hash"):
         return True, "the content changed"
     age = (now - last.get("uploaded", 0)) / 86400
@@ -764,12 +765,16 @@ MONTHS_EN = ("January", "February", "March", "April", "May", "June", "July", "Au
              "September", "October", "November", "December")
 
 
-class UploadError(Exception):
-    """CurseForge refused the file, or no clear answer came. timed_out: it may have landed."""
+# An attempt that may have put a file up: status lists it until `deleted` (or it's found).
+UNCERTAIN = ("uncertain", "sending")
 
-    def __init__(self, message, timed_out=False):
+
+class UploadError(Exception):
+    """CurseForge refused the file, or no clear answer came. uncertain: it may have landed."""
+
+    def __init__(self, message, uncertain=False):
         super().__init__(message)
-        self.timed_out = timed_out
+        self.uncertain = uncertain
 
 
 def next_version(state, now):
@@ -837,7 +842,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def http(method, url, headers, data=None, timeout=UPLOAD_TIMEOUT):
     """(status, body). A timeout or a dropped connection may have delivered the request:
-    UploadError(timed_out=True). No answer at all (no route, refused) didn't."""
+    UploadError(uncertain=True). No answer at all (no route, refused) didn't."""
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as r:
@@ -848,10 +853,10 @@ def http(method, url, headers, data=None, timeout=UPLOAD_TIMEOUT):
         finally:
             e.close()
     except (TimeoutError, ConnectionResetError) as e:
-        raise UploadError("no answer: %s" % e, timed_out=True)
+        raise UploadError("no answer: %s" % e, uncertain=True)
     except urllib.error.URLError as e:
         uncertain = isinstance(e.reason, (TimeoutError, ConnectionResetError))
-        raise UploadError("no answer: %s" % e.reason, timed_out=uncertain)
+        raise UploadError("no answer: %s" % e.reason, uncertain=uncertain)
 
 
 def _short(body, token):
@@ -866,14 +871,16 @@ def upload(zip_path, project, meta, token, transport=http):
                                {"X-Api-Token": token, "Content-Type": ctype,
                                 "User-Agent": USER_AGENT}, body)
     if not 200 <= status < 300:
-        raise UploadError("CurseForge answered HTTP %d: %s" % (status, _short(answer, token)))
+        # A 5xx may come from a gateway after CurseForge took the file: uncertain (Codex on #61).
+        raise UploadError("CurseForge answered HTTP %d: %s" % (status, _short(answer, token)),
+                          uncertain=status >= 500)
     try:
         fid = json.loads(answer.decode("utf-8"))["id"]
     except (ValueError, KeyError, TypeError, AttributeError):
         fid = None
     if not _num(fid):                   # a 2xx without an id: it may well be up
         raise UploadError("HTTP %d without a file id: %s" % (status, _short(answer, token)),
-                          timed_out=True)
+                          uncertain=True)
     return fid
 
 
@@ -893,7 +900,24 @@ def _prune(state, now):
     att = state.get("attempts") or []
     keep = set(range(max(0, len(att) - 20), len(att)))
     state["attempts"] = [a for i, a in enumerate(att)
-                         if i in keep or a.get("outcome") in ("timed out", "sending")]
+                         if i in keep or a.get("outcome") in UNCERTAIN]
+
+
+def newest_hosted(state):
+    """The newest file still hosted, the renewal's reference: none (the owner deleted it, or
+    nothing went up yet) makes an upload due at once (Codex on #61)."""
+    files = state.get("files") or []
+    return files[-1] if files else None
+
+
+def baseline_of(state):
+    """What the roster and last-pack checks compare with: the last upload's build, or the
+    build a --rebaseline accepted since."""
+    return state.get("baseline") or state.get("published")
+
+
+def baseline_record(b, now):
+    return {"members": b["members"], "ids": sorted(b["with_data"]), "at": now}
 
 
 def run(armory, config, work, recipe_map, iface, template, first=False, rebaseline=False,
@@ -903,18 +927,17 @@ def run(armory, config, work, recipe_map, iface, template, first=False, rebaseli
     now = int(now if now is not None else time.time())
     work = Path(work)
     state = read_state(work)
-    last = state.get("published")
     version = next_version(state, now)
     b = build(armory, config, work, recipe_map, iface, template, now=now,
               fetch_errors=fetch_errors, version=version)
-    results = checks(b, None if rebaseline else last, lua)
+    results = checks(b, None if rebaseline else baseline_of(state), lua)
     if rebaseline:
         results.append(("rebaseline", "skip", "the roster and last-pack checks waived by hand"))
     leaked = read_exclusions(work / "exclude.txt") & b["with_data"]
     if leaked:
         results.append(("exclusions", "FAIL", "%d character(s) excluded since the build began"
                         % len(leaked)))
-    due = upload_due(b["hash"], last, now)
+    due = upload_due(b["hash"], newest_hosted(state), now)
     report(b, results, due)
     record = {"at": now, "version": version, "due": due[1],
               "checks": [[n, s, d] for n, s, d in results]}
@@ -928,7 +951,11 @@ def run(armory, config, work, recipe_map, iface, template, first=False, rebaseli
         return code
 
     if any(s == "FAIL" for _, s, _ in results):
+        if leaked:                      # deploy.ps1 -Pack must not find it either (Codex on #61)
+            clear_staging(work)
         return done("a check failed: nothing uploaded", EXIT_CHECK)
+    if rebaseline:                      # accepted: the next runs check against this build
+        state["baseline"] = baseline_record(b, now)
     if not due[0]:
         return done("nothing to upload: " + due[1], EXIT_OK)
     if not state.get("first_upload") and not first:
@@ -948,7 +975,7 @@ def run(armory, config, work, recipe_map, iface, template, first=False, rebaseli
     try:
         fid = upload(b["zip"], config["curseforge_project"], meta, tok, transport or http)
     except UploadError as e:
-        attempt["outcome"] = "timed out" if e.timed_out else "failed"
+        attempt["outcome"] = "uncertain" if e.uncertain else "failed"
         attempt["error"] = str(e)
         return done("upload %s: %s" % (attempt["outcome"], e), EXIT_UPLOAD)
     attempt.update(outcome="uploaded", file=fid)
@@ -957,7 +984,8 @@ def run(armory, config, work, recipe_map, iface, template, first=False, rebaseli
                           "members": b["members"], "ids": ids,
                           "characters": len(ids), "portraits": len(b["portraits"])}
     state.setdefault("files", []).append({"file": fid, "version": version, "uploaded": now,
-                                          "ids": ids})
+                                          "hash": b["hash"], "ids": ids})
+    state["baseline"] = baseline_record(b, now)
     state.setdefault("first_upload", {"version": version, "file": fid, "at": now})
     return done("uploaded %s as file %d" % (version, fid), EXIT_OK)
 
@@ -1029,7 +1057,7 @@ def status_lines(state, now, task=None):
                 note += "; %d DAYS OLD: replace or delete it before day 30" % age
             out.append("  file %d, %s, %s: %s" % (f["file"], f["version"], _day(f["uploaded"]), note))
     for a in state.get("attempts") or []:
-        if a.get("outcome") in ("timed out", "sending"):
+        if a.get("outcome") in UNCERTAIN:
             out.append("Upload of %s on %s %s: it may be on CurseForge; delete it if it is, then "
                        "`deleted %s`" % (a["version"], _day(a["at"]), a["outcome"], a["version"]))
     for t in state.get("test_files") or []:
@@ -1040,6 +1068,9 @@ def status_lines(state, now, task=None):
         if holders:
             out.append("Removal of %d (%s): delete file(s) %s, then run, today"
                        % (r["id"], _day(r["at"]), ", ".join(str(f["file"]) for f in holders)))
+        if r.get("cleanup", "done") != "done":
+            out.append("Removal of %d: local cleanup incomplete (%s): run `remove %d` again"
+                       % (r["id"], r["cleanup"], r["id"]))
     if task is None:
         out.append("Task: not installed (install --at HH:MM)")
     else:
@@ -1065,7 +1096,7 @@ def mark_deleted(state, keys, now):
                 kept.append(f)
         state["files"] = kept
         for a in state.get("attempts") or []:
-            if a["version"] == k and a.get("outcome") in ("timed out", "sending"):
+            if a["version"] == k and a.get("outcome") in UNCERTAIN:
                 a["outcome"] = "deleted"
                 hit = True
         tests = [t for t in state.get("test_files") or [] if str(t.get("file")) != k]
@@ -1091,18 +1122,37 @@ def remove(work, cid, armory, addons=None, now=None, wait=LOCK_WAIT):
                 lead = "\n"
             with open(p, "a", encoding="utf-8") as f:
                 f.write("%s%d  # removed %s\n" % (lead, cid, _day(now)[:10]))
-        purged = armory.purge(cid)
-        clear_staging(work)
-        Portraits(work).drop(cid)
+        # On record before any cleanup can fail, so status keeps the files to withdraw whatever
+        # happens next; a second `remove` finishes the cleanup (Codex on #61).
+        state = read_state(work)
+        removals = state.setdefault("removals", [])
+        rec = next((r for r in removals if r["id"] == cid), None)
+        if rec is None:
+            rec = {"id": cid, "at": now}
+            removals.append(rec)
+        rec["cleanup"] = "pending"
+        write_state(work, state)
+        errors = []
+
+        def step(what, fn):
+            try:
+                return fn()
+            except Exception as e:      # any of them: recorded, the others still run
+                errors.append("%s: %s" % (what, e))
+                return None
+
+        purged = step("the fetcher's cache", lambda: armory.purge(cid))
+        step("staging", lambda: clear_staging(work))
+        step("the converted portrait", lambda: Portraits(work).drop(cid))
         deployed = Path(addons or ADDONS) / PACK
         had_deployed = deployed.is_dir()
         if had_deployed:
-            shutil.rmtree(deployed)
-        state = read_state(work)
-        state.setdefault("removals", []).append({"id": cid, "at": now})
+            step("the deployed pack", lambda: shutil.rmtree(deployed))
+        rec["cleanup"] = "; ".join(errors) if errors else "done"
         write_state(work, state)
-    return {"cache": purged, "deployed": had_deployed,
-            "files": [f["file"] for f in state.get("files") or [] if cid in f["ids"]]}
+    return {"cache": purged or {"api": 0, "media": 0}, "deployed": had_deployed and not deployed.exists(),
+            "files": [f["file"] for f in state.get("files") or [] if cid in f["ids"]],
+            "errors": errors}
 
 
 # --------------------------------------------------------------------------- install and the task
@@ -1254,11 +1304,11 @@ def _build_or_run(args, armory, transport, now):
             return run(armory, config, WORK, recipes, iface, template, first=args.first,
                        rebaseline=args.rebaseline, now=now, fetch_errors=fetch_errors,
                        transport=transport)
-        last = read_state(WORK).get("published")
+        state = read_state(WORK)
         b = build(armory, config, WORK, recipes, iface, template, now=now,
                   fetch_errors=fetch_errors)
-        results = checks(b, last)
-        report(b, results, upload_due(b["hash"], last, b["built"]))
+        results = checks(b, baseline_of(state))
+        report(b, results, upload_due(b["hash"], newest_hosted(state), b["built"]))
         return EXIT_CHECK if any(state == "FAIL" for _, state, _ in results) else EXIT_OK
 
 
@@ -1305,6 +1355,10 @@ def main(argv=None, armory=None, transport=None, tasks=None, git_run=None, now=N
                    ", the deployed pack deleted" if out["deployed"] else ""))
             say("next: delete file(s) %s on CurseForge, `deleted` them, then run, today"
                 % (", ".join(map(str, out["files"])) or "(none hosted)"))
+            if out["errors"]:
+                say("local cleanup incomplete: %s. Run remove %d again."
+                    % ("; ".join(out["errors"]), args.character_id))
+                return EXIT_STOPPED
             return EXIT_OK
         if args.cmd == "deleted":
             with RunLock(WORK, wait=LOCK_WAIT):

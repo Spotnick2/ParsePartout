@@ -43,8 +43,8 @@ then `/reload` (`-RemovePack` takes it out).
 
 **"Parse Partout Armory"** runs `app\run.ps1` daily at the owner's hour, while they're logged on,
 catching up at the next logon after a missed day, stopped at 30 minutes. A failed run shows a
-Windows notification with the log's last line. It uploads only when the content changed, or
-when the last upload is 14 days old.
+Windows notification with the log's last line. It uploads only when the content changed, when
+the newest hosted file is 14 days old, or when none is hosted (`deleted` the newest).
 
 - **After a change to the builder merges:** on `main`, clean, `python Tools\armory_pack.py install`.
   It refuses another branch or a dirty tree. It keeps the task's hour and its enabled state.
@@ -60,7 +60,7 @@ when the last upload is 14 days old.
 | `recipes` | under 99 % of the recipe ids map to spells | a new build added recipes: a newer `SkillLineAbility` table, adopted in a PR (`wago-tools`, `docs/ARMORY.md`) |
 | `last pack` | under 90 % of the last pack's characters still have data | as `roster` |
 | `pack loads`, `portrait files` | `Data.lua` doesn't load in Lua 5.1, or the portraits don't match it | a builder bug: never rebaseline it |
-| `exclusions` | someone was excluded while the run built | run again |
+| `exclusions` | someone was excluded while the run built (staging is emptied) | run again |
 
 ## Hosted files: only the newest stays
 
@@ -69,7 +69,8 @@ upload and update metadata only). So the owner deletes by hand, on the project's
 - each older file, **once the newest is live** (approved and public), never before;
 - any file `status` flags **21 days old**, the newest included: renew it (`run`) or delete it
   before day 30, whatever is wrong;
-- an upload `status` calls uncertain (timed out): it may be there under its version.
+- an upload `status` calls uncertain (a timeout, a 5xx, no file id): it may be there under
+  its version.
 
 Then `deleted <file id or version>` so `status` stops listing it.
 
@@ -80,7 +81,9 @@ A guildmate asks (a whisper, Discord) to leave the pack: same day.
    from the name they gave. Each of their characters.
 2. `python Tools\armory_pack.py remove <id>` for each. It waits for a run in progress, then
    excludes the id, purges the fetcher's cache, `staging\`, the converted portrait and a pack
-   deployed in the game, and prints the hosted files that hold it.
+   deployed in the game, and prints the hosted files that hold it. If a cleanup step fails
+   (exit 2, `status` says "local cleanup incomplete"), the withdrawal still stands: go on with
+   step 3, and run `remove <id>` again once the file is free.
 3. The owner deletes those files on CurseForge (`status` lists them, plus any uncertain upload),
    then `deleted` them.
 4. `run` uploads a pack without them, that day (it's due: the content changed).

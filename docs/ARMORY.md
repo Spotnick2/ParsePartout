@@ -235,14 +235,17 @@ in `run`. A bad answer must not ship unattended:
 - **The pack loads:** `Data.lua` runs in Lua 5.1, has `format`, `built` and `guild`, and its
   `a = 1` entries are exactly the zip's `Portraits\64\` files.
 - **Something changed, or the pack needs renewing:** a hash of the pack's content (the data
-  without `built`, the portraits, the TOC without `## Version`) differs from the last published
-  one, **or the last upload is 14 days old**. Parse Partout refuses a pack after 30 days, so an
+  without `built`, the portraits, the TOC without `## Version`) differs from the newest hosted
+  file's, **or that file is 14 days old**, **or no file is hosted** (the owner deleted the newest:
+  a replacement is due at once). Parse Partout refuses a pack after 30 days, so an
   unchanged guild still gets a fresh pack, built from a full revalidation, well before that.
   Otherwise nothing is uploaded, the run succeeds, and `state.json` records the check.
 
 A failed check uploads nothing, logs why and exits non-zero. A real large change (the guild
-pruned its roster) is accepted with `run --rebaseline`, by the owner, by hand. The first
-release's baseline is the build the owner checked in game.
+pruned its roster) is accepted with `run --rebaseline`, by the owner, by hand. An accepted
+rebaseline is kept (`state.json`'s `baseline`), uploaded or not: the next runs check against
+that build until the next upload replaces it. The first release's baseline is the build the
+owner checked in game.
 
 ### 3. Publishing, the daily task and the skill
 
@@ -268,10 +271,12 @@ release's baseline is the build the owner checked in game.
 - **A failed or timed-out POST** isn't retried in the same run. Its version is recorded as used
   even so (before the POST goes), and the next run (or a manual one the same day) takes the next
   suffix. CurseForge rejects a duplicate file, so one that did land isn't uploaded twice under
-  two names. A timeout, a dropped connection or a 2xx without a file id is **uncertain**: the
-  file may be up, so `status` lists it until `deleted <version>`.
+  two names. A timeout, a dropped connection, a 5xx (a gateway may answer after CurseForge took
+  the file) or a 2xx without a file id is **uncertain**: the file may be up, so `status` lists
+  it until `deleted <version>`. A 4xx is a refusal.
 - **Exclusions are read again** after the build, before the upload: an id excluded meanwhile
-  (by hand: `remove` waits for the run) fails the run.
+  (by hand: `remove` waits for the run) fails the run, and the run empties `staging\`, so
+  `deploy.ps1 -Pack` can't install that build either.
 - **`run` uploads only by hand until the first upload is recorded** (`run --first`, which the
   owner runs after the guild's notice week). Before that, `run` builds and checks, then stops.
 
@@ -466,17 +471,22 @@ guild. So:
   build never leaves a version public:
   1. **`armory_pack.py remove <id>`**. It takes the run lock, so it waits for a run that is
      uploading. Then:
-     - it adds the id to `exclude.txt`;
+     - it adds the id to `exclude.txt`, and the removal to `state.json` (so `status` lists the
+       files to withdraw whatever happens next);
      - it purges the fetcher's cache (`armory.py purge <id>`);
      - it purges the work folder (`staging\`, converted portraits);
      - it purges any pack `deploy.ps1` copied into the game folder;
      - it releases the lock.
 
+     A cleanup step that fails (a busy file) doesn't stop the others: `remove` says which,
+     exits 2, and `status` shows the cleanup incomplete until `remove <id>` again finishes it.
+     The files to withdraw are listed either way.
+
      Every run after it leaves the character out: `run` re-reads `exclude.txt` under the lock,
      before the upload.
   2. **Withdraw:** the owner deletes from CurseForge every version that holds the character,
      including any uploaded while `remove` waited, and any attempt `state.json` records as
-     timed out, whatever the next build does. `status` lists those files; `deleted` records
+     uncertain, whatever the next build does. `status` lists those files; `deleted` records
      each one gone.
   3. `run` uploads a pack without them, that day, by hand.
 - **Only the newest version stays hosted** (the owner, 2026-12-03). Each new version replaces

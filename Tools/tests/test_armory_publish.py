@@ -159,7 +159,7 @@ class TestRun(Publish):
 
     def test_a_failed_post_uses_up_its_version_and_the_next_run_takes_2(self):
         with self.quiet():
-            code = self.run_(first=True, cf=FakeCurseForge((500, b"oops")))
+            code = self.run_(first=True, cf=FakeCurseForge((400, b"invalid game version")))
         self.assertEqual(code, ap.EXIT_UPLOAD)
         s = self.state()
         version = ap.version_of(tb.NOW)
@@ -172,21 +172,74 @@ class TestRun(Publish):
         self.assertEqual(self.state()["published"]["version"], version + ".2")
 
     def test_a_timeout_is_uncertain_status_lists_it_and_deleted_clears_it(self):
-        cf = FakeCurseForge(ap.UploadError("no answer: timed out", timed_out=True))
+        cf = FakeCurseForge(ap.UploadError("no answer: timed out", uncertain=True))
         with self.quiet():
             self.assertEqual(self.run_(first=True, cf=cf), ap.EXIT_UPLOAD)
         version = ap.version_of(tb.NOW)
         s = self.state()
-        self.assertEqual(s["attempts"][-1]["outcome"], "timed out")
+        self.assertEqual(s["attempts"][-1]["outcome"], "uncertain")
         lines = "\n".join(ap.status_lines(s, tb.NOW))
         self.assertIn("Upload of %s" % version, lines)
         self.assertEqual(ap.mark_deleted(s, [version], tb.NOW), [])
         self.assertNotIn("Upload of", "\n".join(ap.status_lines(s, tb.NOW)))
 
+    def test_a_5xx_is_uncertain_a_4xx_is_not(self):
+        version = ap.version_of(tb.NOW)
+        with self.quiet():
+            self.assertEqual(self.run_(first=True, cf=FakeCurseForge((504, b"gateway"))), ap.EXIT_UPLOAD)
+        s = self.state()
+        self.assertEqual(s["attempts"][-1]["outcome"], "uncertain")
+        self.assertIn("Upload of %s" % version, "\n".join(ap.status_lines(s, tb.NOW)))
+        with self.quiet():
+            self.run_(now=tb.NOW + 60, first=True, cf=FakeCurseForge((403, b"forbidden")))
+        s = self.state()
+        self.assertEqual(s["attempts"][-1]["outcome"], "failed")
+        self.assertNotIn("Upload of %s.2" % version, "\n".join(ap.status_lines(s, tb.NOW)))
+
+    def test_deleting_the_newest_file_makes_an_upload_due(self):
+        with self.quiet():
+            self.run_(first=True)
+        s = self.state()
+        self.assertEqual(ap.mark_deleted(s, ["5550001"], tb.NOW), [])
+        ap.write_state(self.work, s)
+        with self.quiet():
+            self.assertEqual(self.run_(now=tb.NOW + DAY), ap.EXIT_OK)
+        self.assertEqual(len(self.cf.calls), 1, "unchanged, but nothing is hosted any more")
+        self.assertIn("no pack hosted", self.state()["last_run"]["due"])
+
+    def test_an_accepted_rebaseline_holds_when_nothing_changed(self):
+        for i in range(3):                            # three below the minimum level: no data
+            self.add(900200 + i, level=5)
+        with self.quiet():
+            self.run_(first=True)
+        self.net.members = [m for m in self.net.members if m["character"]["level"] >= 10]
+        with self.quiet():                            # 20 of 23: the roster check fails
+            self.assertEqual(self.run_(now=tb.NOW + DAY), ap.EXIT_CHECK)
+            self.assertEqual(self.run_(now=tb.NOW + DAY, rebaseline=True), ap.EXIT_OK)
+            self.assertEqual(self.cf.calls, [], "the pack is unchanged: nothing to upload")
+            self.assertEqual(self.state()["baseline"]["members"], 20)
+            self.assertEqual(self.run_(now=tb.NOW + 2 * DAY), ap.EXIT_OK, "the next run passes")
+
+    def test_an_upload_replaces_an_accepted_rebaseline(self):
+        for i in range(3):
+            self.add(900200 + i, level=5)
+        with self.quiet():
+            self.run_(first=True)
+            self.net.members = [m for m in self.net.members if m["character"]["level"] >= 10]
+            self.run_(now=tb.NOW + DAY, rebaseline=True)      # accepted at 20 members
+            for i in range(5):
+                self.add(900300 + i)
+            self.assertEqual(self.run_(now=tb.NOW + 2 * DAY), ap.EXIT_OK)
+            self.assertEqual(len(self.cf.calls), 1, "25 members, new data: uploaded")
+            self.net.members = [m for m in self.net.members
+                                if not 900300 <= m["character"]["id"] < 900305]
+            self.assertEqual(self.run_(now=tb.NOW + 3 * DAY), ap.EXIT_CHECK,
+                             "20 of the upload's 25: compared with the upload, not the old rebaseline")
+
     def test_a_2xx_without_a_file_id_is_uncertain(self):
         with self.quiet():
             self.assertEqual(self.run_(first=True, cf=FakeCurseForge((200, b"<html>"))), ap.EXIT_UPLOAD)
-        self.assertEqual(self.state()["attempts"][-1]["outcome"], "timed out")
+        self.assertEqual(self.state()["attempts"][-1]["outcome"], "uncertain")
 
     def test_an_unchanged_pack_uploads_nothing_until_fourteen_days(self):
         with self.quiet():
@@ -220,6 +273,7 @@ class TestRun(Publish):
         with mock.patch.object(ap, "read_exclusions", side_effect=[set(), {900001}]), self.quiet():
             self.assertEqual(self.run_(first=True), ap.EXIT_CHECK)
         self.assertEqual(self.cf.calls, [])
+        self.assertFalse((self.work / "staging").exists(), "nor the pack nor its zip stay staged")
 
     def test_no_token_or_no_game_version_stops_without_a_request(self):
         def none():
@@ -364,6 +418,34 @@ class TestRemove(Publish):
         with self.quiet():
             self.run_(now=tb.NOW + 180)
         self.assertNotIn(900003, self.state()["published"]["ids"])
+
+
+class TestRemoveFailing(Publish):
+    def test_a_failed_cleanup_keeps_the_withdrawal_on_record_and_remove_again_finishes(self):
+        with self.quiet():
+            self.run_(first=True)
+
+        def broken(cid):
+            raise OSError("the cache is busy")
+        addons = self.tmp / "AddOns"
+        err = io.StringIO()
+        with mock.patch.object(self.net, "purge", broken), mock.patch.object(ap, "WORK", self.work), \
+                mock.patch.object(ap, "ADDONS", addons), mock.patch("sys.stderr", err):
+            self.assertEqual(ap.main(["remove", "900005"], armory=self.net, now=tb.NOW + 60),
+                             ap.EXIT_STOPPED)
+        self.assertIn("delete file(s) 5550001", err.getvalue())
+        self.assertEqual(ap.read_exclusions(self.work / "exclude.txt"), {900005})
+        lines = "\n".join(ap.status_lines(self.state(), tb.NOW + 60))
+        self.assertIn("Removal of 900005 (", lines)
+        self.assertIn("delete file(s) 5550001", lines)
+        self.assertIn("local cleanup incomplete (the fetcher's cache: the cache is busy)", lines)
+        with self.quiet():
+            out = ap.remove(self.work, 900005, self.net, addons=addons, now=tb.NOW + 120)
+        self.assertEqual((out["errors"], self.net.purged), ([], [900005]))
+        s = self.state()
+        self.assertEqual([(r["id"], r["at"], r["cleanup"]) for r in s["removals"]],
+                         [(900005, tb.NOW + 60, "done")], "one record, kept from the first try")
+        self.assertNotIn("cleanup incomplete", "\n".join(ap.status_lines(s, tb.NOW + 120)))
 
 
 class TestStatus(unittest.TestCase):
