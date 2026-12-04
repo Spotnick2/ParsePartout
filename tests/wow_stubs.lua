@@ -457,3 +457,35 @@ end
 -- ForeverProbe and the probe's saved table: the probe's tests load the host.
 Kit.strict({ ParsePartout = true, ParsePartoutDB = true, LibStub = true,
     ForeverProbe = true, ForeverProbeDB = true, PartoutProbeDB = true })
+
+-- The Armory pack (#36): what the reader touches. LoadAddOn answers as
+-- measured (docs/ARMORY.md): "MISSING" unless a test installs a pack
+-- (WoW.pack: its data, or WoW.packReason for a refusal). The secondaries'
+-- names as a French client gives them. date() is the client's os.date.
+WoW.pack, WoW.packReason, WoW.packLoads = nil, nil, 0
+C_AddOns.LoadAddOn = function(name)
+    if name ~= "ParsePartout_Armory" then return false, "MISSING" end
+    if WoW.packReason then return false, WoW.packReason end
+    if WoW.pack == nil then return false, "MISSING" end
+    WoW.packLoads = WoW.packLoads + 1
+    ParsePartoutArmoryData = WoW.pack
+    return true, nil
+end
+C_TradeSkillUI = { GetTradeSkillDisplayName = function(id)
+    return ({ [171] = "Alchimie", [182] = "Herboristerie", [185] = "Cuisine", [129] = "Secourisme", [356] = "Pêche" })[id]
+end }
+date = rawget(_G, "date") or os.date
+-- GameTooltip: OnTooltipCleared fires on SetOwner, ClearLines and Hide, as
+-- measured (FOREVER-PROBE.md A3); its padding is kept (Blizzard resets it on hide).
+do
+    local function cleared(self)
+        local fn = self._scripts and self._scripts.OnTooltipCleared
+        if fn then fn(self) end
+    end
+    local setOwner, clearLines, hide = GameTooltip.SetOwner, GameTooltip.ClearLines, GameTooltip.Hide
+    function GameTooltip:SetOwner(...) cleared(self); return setOwner(self, ...) end
+    function GameTooltip:ClearLines(...) cleared(self); return clearLines(self, ...) end
+    function GameTooltip:Hide(...) cleared(self); self._padding = nil; return hide(self, ...) end
+    function GameTooltip:SetPadding(r, b) self._padding = { r, b } end
+end
+WoW.Methods.SetMask = function(t, mask) t._mask = mask end

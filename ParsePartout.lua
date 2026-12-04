@@ -19,6 +19,7 @@ local DEFAULTS = {
     hello = true,        -- the hello module (Hello.lua): its switch; off, nothing sent, received or shown
     updateNotice = true, -- ...and under it, a line when a guildmate runs a newer release
     whatsNew = true,     -- the What's new window after an update (WhatsNew.lua)
+    armory = true,       -- the Armory pack (Armory.lua, #36): its switch; off, never loaded or read
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -110,6 +111,15 @@ function Settings.SetUpdateNotice(on)
     PP.Options.Refresh()
 end
 
+-- "Données de l'Armurerie": the Armory pack's switch (#36, Armory.lua). Off,
+-- the pack is never loaded nor read, and its texts go at once.
+function Settings.SetArmory(on)
+    on = on == true
+    if on == DEFAULTS.armory then PP.db.armory = nil else PP.db.armory = on end
+    PP.Armory.Toggled()
+    PP.Options.Refresh()
+end
+
 -- The minimap button, shown by default. Its `hide` is LibDBIcon's, in its own
 -- table: LibDBIcon's Show and Hide never write it (Minimap.lua).
 function Settings.SetMinimapButton(on)
@@ -177,6 +187,9 @@ local function failures()
         say(L("FAILURE_EVENT", f.event, API.Reason(f.why)))
     end
     if not any then say(L("NO_FAILURES")) end
+    -- The Armory pack's state (#36): a refusal is kept here, never a failure.
+    local armory = PP.Armory.StateText()
+    if armory then say(L("ARMORY_STATE", armory)) end
 end
 
 -- The command list: /partout aide (or help) prints it.

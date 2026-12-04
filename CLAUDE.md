@@ -19,7 +19,7 @@ guild's account count (#27).
 tab in the game's group finder) is planned: `docs/GROUPES.md` (its probe: `docs/FOREVER-PROBE.md`).
 The Armory data pack (#36: professions, recipes and portraits from Battle.net's API, as its own
 CurseForge addon, rebuilt daily on the owner's machine) is in progress: `docs/ARMORY.md` (the
-probe, the shared fetcher and the builder are done; the reader, publishing and the release next).
+probe, the shared fetcher, the builder and the reader are done; publishing and the release next).
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 
@@ -71,14 +71,14 @@ class and zone names) stays as the client gives it.
 TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\ChatThrottleLib.lua`
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Groupes.lua` → `Hello.lua` → `Roster.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
+`Versions.lua` → `Groupes.lua` → `Hello.lua` → `Roster.lua` → `Armory.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` →
 `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures), `Fail(key, err)` (the
   **one** failure recorder, read by `/pp erreurs`; a reason the addon writes is `Text(<Locale
   key>)`, translated when shown by `Reason`; any other error is kept as text when recorded), `SafeFrame`, `AddOnMeta`, `AddOnVersion`,
-  `PlayerFullName`, `LevelCap`, `GuildKey`, `RequestRoster`, `GuildInfoTextFromClick` (only from
+  `PlayerFullName`, `LevelCap`, `GuildKey`, `RequestRoster`, `LoadAddOn` (loaded and the client's reason, nil on a raise), `SkillLineName`, `InCombat`, `GuildInfoTextFromClick` (only from
   a click: `HasRestrictions`). A subset of GlassMail's and GuildSpy's.
 - **`Locale.lua`**: the strings (`STRINGS.fr`, `STRINGS.en`), `Locale.Current()`, `PP.L`.
 - **`Glass.lua`**: `ParsePartout.Glass = LibStub("LibGlass-1.0"):New({ preset = "pearl" })`
@@ -157,7 +157,11 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   the `armory` skill), with **`Tools\armory_pack.json`** (the pinned guild id, the recipe table's
   build) and **`Pack\`** (its TOC template and README, the CurseForge page). Its work folder,
   `%LOCALAPPDATA%\ParsePartoutArmory`, holds the guild's data: none of it ever goes into the
-  repo, an issue, a PR or a fixture.
+  repo, an issue, a PR or a fixture. Parse Partout reads it with **`Armory.lua`**: loaded on
+  the Annuaire's first show (after combat), its switch `armory`; joined by the GUID's hex id,
+  never adding a character; the skills, secondaries and a recipe count in the tooltip, the
+  portrait inside it (gone on `OnTooltipCleared`), the date in the footer; refused past 30 days
+  on every read, or for an unknown format or another guild. `/pp erreurs` says what became of it.
 
 ## Forever basics (shared with the siblings)
 

@@ -220,10 +220,25 @@ local function build()
     local openHint = label(panel, "OPTIONS_OPEN_DIRECTORY_HINT", "GameFontDisableSmall")
     openHint:SetPoint("TOPLEFT", openBox, "BOTTOMLEFT", 28, 0)
 
+    -- The Armory pack (#36): its switch.
+    local armory = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+    armory:SetSize(24, 24)
+    armory:SetPoint("TOPLEFT", openHint, "BOTTOMLEFT", -28, -8)
+    armory:SetScript("OnClick", function(self) PP.Settings.SetArmory(self:GetChecked() == true) end)
+    local armoryLabel = armory.text or label(panel, "", "GameFontHighlight", true)
+    if not armory.text then armoryLabel:SetPoint("LEFT", armory, "RIGHT", 4, 0) end
+    refreshers[#refreshers + 1] = function()
+        armory:SetChecked(PP.db.armory ~= false)
+        armoryLabel:SetText(L("OPTIONS_ARMORY"))
+    end
+    Options._test.armory = armory
+    local armoryHint = label(panel, "OPTIONS_ARMORY_HINT", "GameFontDisableSmall")
+    armoryHint:SetPoint("TOPLEFT", armory, "BOTTOMLEFT", 28, 0)
+
     -- The What's new window after an update (#45).
     local newsBox = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
     newsBox:SetSize(24, 24)
-    newsBox:SetPoint("TOPLEFT", openHint, "BOTTOMLEFT", -28, -12)
+    newsBox:SetPoint("TOPLEFT", armoryHint, "BOTTOMLEFT", -28, -12)
     newsBox:SetScript("OnClick", function(self) PP.Settings.SetWhatsNew(self:GetChecked() == true) end)
     local newsLabel = newsBox.text or label(panel, "", "GameFontHighlight", true)
     if not newsBox.text then newsLabel:SetPoint("LEFT", newsBox, "RIGHT", 4, 0) end
