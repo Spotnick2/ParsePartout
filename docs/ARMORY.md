@@ -181,7 +181,7 @@ ParsePartoutArmoryData = {
 bytes. The size is estimated at a few hundred KB (about 400 characters, about 2.5 professions
 each, up to 70 recipes each). The first build measures it. The probe's dummy of that size
 (400 characters, 45,513 recipes, a 343 KB `Data.lua`) weighs **3,576 KB in memory** once
-loaded (run #855); what stays after a garbage collect is the `chargement` procedure's.
+loaded (run #855), 1,768 KB after a garbage collect (run #857).
 
 **The checks** run on the finished staging folder and on the exact zip that would be uploaded,
 in `run`. A bad answer must not ship unattended:
@@ -336,7 +336,13 @@ installs it as a Forever update.
 - `Armory.Load()` runs the first time the Annuaire shows, and only with the setting on.
 - **In combat it waits** (`PLAYER_REGEN_ENABLED`), then loads.
 - It reads `C_AddOns.LoadAddOn`'s own results (`loaded`, `reason`: missing, disabled, ...), not
-  only a `pcall`, and keeps the outcome for `/pp erreurs`.
+  only a `pcall`, and keeps the outcome for `/pp erreurs`. **Measured** (runs #855 and #857,
+  71139): a pack not installed gives `false, "MISSING"`; one disabled for the character gives
+  `false, "DISABLED"`; the pack gives `true, nil`, and again once loaded.
+- **Its cost, measured** on the dummy of the guild's size (400 characters, 45,513 recipes): the
+  first load takes **38 ms**, once a session, when the Annuaire first shows; it weighs
+  3,576 KB right after, **1,768 KB** once the load's garbage is collected. That is what load
+  on demand spares a player who never opens the directory.
 - No pack is normal, not a failure.
 - **It refuses** a `format` it doesn't know, a `guild` other than the constant (the pinned
   Armory guild id, also in `Armory.lua`), and **a pack built more than 30 days ago** (the TTL).

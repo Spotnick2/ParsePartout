@@ -53,7 +53,6 @@ timeout records a FAIL).
 | **P6** Addon messages during a boss encounter (none locked in a 5-player dungeon: Measured, below) | Chat lockdown (plan 1.8) | a later two-client run |
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
 | **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
-| **A1** The rest of the load-on-demand pack (the missing name and the load itself: Measured, below): `LoadAddOn` on the pack disabled for the character (by GUID), a **first** load's time, and its memory after a garbage collect | `Armory.Load` reads a refusal; whether load on demand is worth it (ARMORY.md section 6) | chargement procedure |
 | **A4** The profession names in French (English: Measured, below) | The names in a French client | armurerie procedure on a `frFR` client, or the reader's own run |
 
 ## The procedures
@@ -153,6 +152,15 @@ Both: take the pack out afterwards with `pwsh Tools\deploy.ps1 -RemovePack`:
 
 ## Measured
 
+### The Armory pack (#36): the chargement procedure
+
+Run #857, build 71139, the same client and dummy pack, after a `/reload`. Every step passed.
+- **A1, the rest.** `DisableAddOn(pack, UnitGUID("player"))` set the enable state to 0;
+  `LoadAddOn` then returned `false, "DISABLED"` and defined nothing; `EnableAddOn` with the GUID
+  put it back to 2.
+- **The first load:** **37.7 ms** (`debugprofilestop` around `LoadAddOn`), 3,576 KB right after
+  (as in #855), **1,768 KB** after `collectgarbage("collect")`.
+
 ### The Armory pack (#36): the armurerie procedure
 
 Run #855, build 71139, an `enUS` client, the dummy pack (400 invented characters, 45,513
@@ -162,10 +170,11 @@ recipes, a 343 KB `Data.lua`), out of combat. Three screenshots, read and delete
   says `loadable` false, `DEMAND_LOADED` once loaded. `LoadAddOn` on a name that isn't there
   returns `false, "MISSING"`. `LoadAddOn` on the pack returns `true, nil`, and again
   `true, nil` once loaded. Loaded, the pack weighs **3,576 KB** (`GetAddOnMemoryUsage`, before
-  any collect). **Not measured:** the disabled case and the first load's time. The probe passed
-  `UnitName("player")` to `DisableAddOn`: the state stayed 2 and that step's "refused" load
-  loaded the pack, so the next step timed a second load (0.2 ms). The step said so and failed
-  (the review fix); the chargement procedure measures both.
+  any collect). **Not measured here:** the disabled case and the first load's time. The probe
+  passed `UnitName("player")` to `DisableAddOn`, which the porting guide already says changes
+  nothing: the state stayed 2 and that step's "refused" load loaded the pack, so the next step
+  timed a second load (0.2 ms). The step said so and failed (the review fix); the chargement
+  procedure measured both (above).
 - **A2, the portraits.** Square, all draw upright and sharp: the 64x64 24-bit TGA, the same
   with RLE, the 128x128 TGA with texcoords to its 84 px corner, the 84x84 TGA. Round
   (`SetMask` with `TempPortraitAlphaMask`): the 64x64 files are right; **the 128 with
