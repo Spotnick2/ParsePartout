@@ -56,6 +56,13 @@ local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, a
 for name, i in pairs(where) do
     check(PP.Options._test[name]:GetParent() == pages[i].frame, name .. " is on page " .. i)
 end
+-- Every grey line wraps inside the page: the French runs longer (#67).
+local notes = PP.Options._test.notes
+eq(#notes, 11, "eleven grey lines")
+for i, fs in ipairs(notes) do
+    eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
+end
+check(PP.Options.NOTE_WIDTH + 64 + 16 <= 690, "  inside the canvas from the deepest indent")
 
 -- /pp, and the older names: one command.
 eq(SLASH_PARSEPARTOUT1, "/pp", "/pp")

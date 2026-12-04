@@ -33,6 +33,12 @@ panel:Hide()
 
 local category
 local refreshers = {}
+local notes = {}   -- every grey line, for the tests
+
+-- A grey line's width: it wraps inside the page, whatever the language (the
+-- French runs longer). GlassChat's measured 560, inside the canvas (about 690
+-- wide) from either indent.
+Options.NOTE_WIDTH = 560
 
 -- A label whose text is a locale key (re-read on every show) or a literal.
 local function label(parent, key, font, literal)
@@ -113,9 +119,18 @@ local function check(parent, anchor, x, y, name, text, get, set, enabled, arg)
     return box
 end
 
+-- A grey line of the locale key, wrapping at NOTE_WIDTH.
+local function note(parent, key)
+    local fs = label(parent, key, "GameFontDisableSmall")
+    fs:SetWidth(Options.NOTE_WIDTH)
+    fs:SetJustifyH("LEFT")
+    notes[#notes + 1] = fs
+    return fs
+end
+
 -- A grey line under a check button, indented to its label.
 local function hint(parent, box, key)
-    local fs = label(parent, key, "GameFontDisableSmall")
+    local fs = note(parent, key)
     fs:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 28, 0)
     return fs
 end
@@ -182,7 +197,7 @@ page(nil, function(f)
     -- The guild's communications (What's new), French by default (#45).
     local comm = label(f, "OPTIONS_COMM_LANGUAGE", "GameFontNormal")
     comm:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
-    local commHint = label(f, "OPTIONS_COMM_LANGUAGE_HINT", "GameFontDisableSmall")
+    local commHint = note(f, "OPTIONS_COMM_LANGUAGE_HINT")
     commHint:SetPoint("TOPLEFT", comm, "BOTTOMLEFT", 0, -2)
     local commChoices = {}
     for _, v in ipairs(PP.Locale.COMM_LANGUAGES) do commChoices[#commChoices + 1] = { v, "LANGUAGE_" .. v } end
@@ -195,7 +210,7 @@ page(nil, function(f)
     local newsBox = check(f, last, -4, -12, "whatsNew", "OPTIONS_WHATSNEW", on("whatsNew"), PP.Settings.SetWhatsNew)
     local newsHint = hint(f, newsBox, "OPTIONS_WHATSNEW_HINT")
 
-    local help = label(f, "OPTIONS_HINT", "GameFontDisableSmall")
+    local help = note(f, "OPTIONS_HINT")
     help:SetPoint("TOPLEFT", newsHint, "BOTTOMLEFT", -24, -16)
 end)
 
@@ -287,4 +302,4 @@ function Options.Open()
     return pcall(Settings.OpenToCategory, category:GetID()) and true or false
 end
 
-Options._test = { panel = panel, refreshers = refreshers, pages = PAGES }
+Options._test = { panel = panel, refreshers = refreshers, pages = PAGES, notes = notes }
