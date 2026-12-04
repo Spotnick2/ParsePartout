@@ -68,7 +68,7 @@ def portraits(folder):
     small = src.resize((64, 64), Image.LANCZOS)
     small.save(os.path.join(folder, "t64.tga"))
     small.save(os.path.join(folder, "t64rle.tga"), compression="tga_rle")
-    small.quantize(256).save(os.path.join(folder, "t64.blp"))
+    small.quantize(256).save(os.path.join(folder, "b64.blp"))  # its own base name: the client ignores the extension (run #855)
     padded = Image.new("RGB", (128, 128))
     padded.paste(src, (0, 0))
     padded.save(os.path.join(folder, "t128.tga"))

@@ -53,11 +53,8 @@ timeout records a FAIL).
 | **P6** Addon messages during a boss encounter (none locked in a 5-player dungeon: Measured, below) | Chat lockdown (plan 1.8) | a later two-client run |
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
 | **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
-| **A1** A load-on-demand pack (`## Dependencies: ParsePartout`, `## LoadOnDemand: 1`): `C_AddOns.LoadAddOn`'s results for a missing name, the pack disabled, and the pack itself; the load's time and memory with about 400 characters' data | `Armory.Load` reads those results; whether load on demand is worth it (ARMORY.md section 6) | armurerie procedure |
-| **A2** Which portrait files the client draws from an addon's folder: TGA 64x64 24-bit, the same with RLE, a palettized BLP2 (Pillow's), a 128x128 TGA with the 84 px picture in a corner, an 84x84 TGA; upright, not mirrored, sharp; and the round mask on them | The pack's portrait format and size (ARMORY.md section 4) | armurerie procedure (screenshot) |
-| **A3** A portrait on `GameTooltip`, inside (with `SetPadding`) or beside it; which calls fire `OnTooltipCleared` (a new owner, `ClearLines`, `Hide`) | The portrait never outlives its tooltip (ARMORY.md section 6) | armurerie procedure (screenshots) |
-| **A4** `C_TradeSkillUI.GetTradeSkillDisplayName` for every profession's SkillLine id, known or not | The secondaries' names in the player's language | armurerie procedure |
-| **A5** The player's own Armory id from the GUID, and the guild club's profession ids for the player's own row, against the Armory's answer for that character | The join by profession id between the live list and the pack | armurerie procedure, then the session's Armory query for that id |
+| **A1** The rest of the load-on-demand pack (the missing name and the load itself: Measured, below): `LoadAddOn` on the pack disabled for the character (by GUID), a **first** load's time, and its memory after a garbage collect | `Armory.Load` reads a refusal; whether load on demand is worth it (ARMORY.md section 6) | chargement procedure |
+| **A4** The profession names in French (English: Measured, below) | The names in a French client | armurerie procedure on a `frFR` client, or the reader's own run |
 
 ## The procedures
 
@@ -143,10 +140,52 @@ case only when the enable state read 0 before the load and above 0 after. The si
 question (A2). An invented guildmate's tooltip with the portrait inside, then beside, a
 screenshot each, and what clears it (A3). The profession names (A4). The player's own Armory id
 and professions (A5): the step fails without a profession id in the player's club row, since
-there would be nothing to compare. Take the pack out afterwards with `pwsh Tools\deploy.ps1 -RemovePack`:
+there would be nothing to compare.
+
+**chargement** (#36, one client, out of combat, after a `/reload`): the armurerie procedure's
+first four steps alone, the load-on-demand ones (A1), for what run #855 left open. The
+disabled case passes the character as its GUID, as Blizzard's AddOn list does
+(`Blizzard_AddOnList/AddonList.lua:16`), and asks no load unless the enable state reads 0, so
+the next step's load is the session's first. The load step fails a load that isn't the first.
+
+Both: take the pack out afterwards with `pwsh Tools\deploy.ps1 -RemovePack`:
 `Remove-Probe.ps1` doesn't, since it is a separate addon.
 
 ## Measured
+
+### The Armory pack (#36): the armurerie procedure
+
+Run #855, build 71139, an `enUS` client, the dummy pack (400 invented characters, 45,513
+recipes, a 343 KB `Data.lua`), out of combat. Three screenshots, read and deleted.
+- **A1, in part.** Before any load, `GetAddOnInfo` gives the pack `loadable` false with the
+  reason `DEMAND_LOADED`, `IsAddOnLoadOnDemand` true, not loaded, enable state 2, and it still
+  says `loadable` false, `DEMAND_LOADED` once loaded. `LoadAddOn` on a name that isn't there
+  returns `false, "MISSING"`. `LoadAddOn` on the pack returns `true, nil`, and again
+  `true, nil` once loaded. Loaded, the pack weighs **3,576 KB** (`GetAddOnMemoryUsage`, before
+  any collect). **Not measured:** the disabled case and the first load's time. The probe passed
+  `UnitName("player")` to `DisableAddOn`: the state stayed 2 and that step's "refused" load
+  loaded the pack, so the next step timed a second load (0.2 ms). The step said so and failed
+  (the review fix); the chargement procedure measures both.
+- **A2, the portraits.** Square, all draw upright and sharp: the 64x64 24-bit TGA, the same
+  with RLE, the 128x128 TGA with texcoords to its 84 px corner, the 84x84 TGA. Round
+  (`SetMask` with `TempPortraitAlphaMask`): the 64x64 files are right; **the 128 with
+  texcoords and the 84x84 draw smeared stripes** (the owner's note and the screenshot). The
+  client **ignores the extension**: `t64.blp` got `t64.tga`'s file id (-10423), so the BLP
+  wasn't seen. A loose file gets a negative file id. **A missing file:** `SetTexture` returns
+  true, `IsObjectLoaded` is true, `GetTextureFileID` and `GetTextureFilePath` are nil, and
+  nothing draws.
+- **A3, the tooltip.** The portrait inside `GameTooltip`, top right with `SetPadding`, stays
+  clear of the text (the owner: yes; screenshot); beside it, off the left edge, also draws.
+  `OnTooltipCleared` fires once on each of: `SetOwner` to a new owner, `ClearLines`, `Hide`,
+  and the portrait is hidden after each.
+- **A4, in English.** `C_TradeSkillUI.GetTradeSkillDisplayName` names all 12 SkillLine ids,
+  known or not: Alchemy, Blacksmithing, Leatherworking, Herbalism, Mining, Tailoring,
+  Engineering, Enchanting, Skinning, Cooking, First Aid, Fishing.
+- **A5, the join.** The owner's character: the GUID's last field as hex is its Armory id, found
+  in the Armory's guild roster. The club's `profession1ID`/`profession2ID` (two primaries) and
+  the five skills `C_SkillInfo.GetSkillLineInfoByID` reads (rank and maximum) equal the
+  Armory's `/professions` exactly. The club's `professionRank` reads 1 for both (skills 256 and
+  198): not the skill.
 
 ### The group board (#6): the finder procedure
 

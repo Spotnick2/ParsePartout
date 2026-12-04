@@ -36,7 +36,7 @@ local TIP = 40                                   -- the portrait's size on the t
 local CANDIDATES = {
     { key = "t64", file = "t64.tga", used = 1, what = "TGA 64x64 24-bit" },
     { key = "t64rle", file = "t64rle.tga", used = 1, what = "TGA 64x64 24-bit RLE" },
-    { key = "t64blp", file = "t64.blp", used = 1, what = "BLP2 64x64 palettized" },
+    { key = "t64blp", file = "b64.blp", used = 1, what = "BLP2 64x64 palettized" },  -- not t64.blp: the client ignores the extension (run #855)
     { key = "t128", file = "t128.tga", used = 84 / 128, what = "TGA 128x128, the 84 px padded" },
     { key = "t84", file = "t84.tga", used = 1, what = "TGA 84x84 (not a power of two)" },
     { key = "none", file = "missing.tga", used = 1, what = "a missing file (the control)" },
@@ -103,11 +103,20 @@ local function enableState(A, who)
     return ok and type(state) == "number" and state or nil
 end
 
+-- The character is the GUID, as Blizzard's AddOn list passes it
+-- (Blizzard_AddOnList/AddonList.lua:16): run #855 passed UnitName, the state
+-- stayed 2 and the "refused" load loaded the pack. A load is asked only once
+-- the state reads 0, so a failed disable never spends the next step's first load.
 local function loadDisabled()
-    local A, who = addons(), UnitName("player")
+    local A, who = addons(), UnitGUID("player")
     local okOff = Probe:Try("DisableAddOn", A.DisableAddOn, PACK, who)
     local stateOff = enableState(A, who)
-    local ok, loaded, reason = Probe:Try("LoadAddOn(disabled)", A.LoadAddOn, PACK)
+    local ok, loaded, reason = false, nil, nil
+    if stateOff == 0 then
+        ok, loaded, reason = Probe:Try("LoadAddOn(disabled)", A.LoadAddOn, PACK)
+    else
+        say(("not disabled (enable state %s): no load asked"):format(show(stateOff)))
+    end
     local okOn = Probe:Try("EnableAddOn", A.EnableAddOn, PACK, who)
     local stateOn = enableState(A, who)
     local r = { ok = ok, loaded = loaded, reason = reason, off = stateOff, on = stateOn,
@@ -133,23 +142,31 @@ local function loadPack()
     if InCombatLockdown() then say("load: in combat, not tried"); return nil, "in combat" end
     local A = addons()
     local update, usage = get("UpdateAddOnMemoryUsage"), get("GetAddOnMemoryUsage")
+    -- Run #855 timed a pack already loaded (0.2 ms): only a first load is a measurement.
+    local okB, _, loadedBefore = Probe:Try("IsAddOnLoaded", A.IsAddOnLoaded, PACK)
+    local fresh = okB and not loadedBefore and type(rawget(_G, "ParsePartoutArmoryData")) ~= "table"
     local t0 = debugprofilestop()
     local ok, loaded, reason = Probe:Try("LoadAddOn", A.LoadAddOn, PACK)
     local ms = debugprofilestop() - t0
-    local kb
-    if update and usage then update(); kb = usage(PACK) end
+    local kb, kbGC
+    if update and usage then
+        update(); kb = usage(PACK)
+        -- What stays once the load's garbage is collected (run #855: 3576 KB before).
+        if Probe:Try("collectgarbage", collectgarbage, "collect") then update(); kbGC = usage(PACK) end
+    end
     local d = rawget(_G, "ParsePartoutArmoryData")
     local chars, recipes = 0, 0
     if type(d) == "table" then chars, recipes = countChars(d) end
-    obs.load = { loaded = loaded, reason = reason, ms = ms, kb = kb, chars = chars, recipes = recipes,
-        format = type(d) == "table" and d.format or nil }
-    say(("LoadAddOn -> loaded %s, reason %s, %.1f ms, %s KB; data: format %s, %d characters, %d recipes"):format(
-        show(loaded), show(reason), ms, show(kb and math.floor(kb)), show(obs.load.format), chars, recipes))
+    obs.load = { loaded = loaded, reason = reason, ms = ms, kb = kb, kbGC = kbGC, fresh = fresh,
+        chars = chars, recipes = recipes, format = type(d) == "table" and d.format or nil }
+    say(("LoadAddOn -> loaded %s, reason %s, %.1f ms%s, %s KB (%s KB after a collect); data: format %s, %d characters, %d recipes"):format(
+        show(loaded), show(reason), ms, fresh and "" or " (NOT A FIRST LOAD)", show(kb and math.floor(kb)),
+        show(kbGC and math.floor(kbGC)), show(obs.load.format), chars, recipes))
     local again = Probe.Pack(Probe:Try("LoadAddOn(again)", A.LoadAddOn, PACK))
     say("LoadAddOn again -> " .. show(again[2]) .. ", " .. show(again[3]))
     local after = packState("after the load")
     db().load = obs.load
-    return ok and loaded == true and chars > 0 and after.loaded == true, obs.load
+    return fresh and ok and loaded == true and chars > 0 and after.loaded == true, obs.load
 end
 
 --------------------------------------------------------------------------------
@@ -370,9 +387,10 @@ Probe:Command("pack", function() packState("now") end, "the Armory pack's state 
 Probe:Command("portraits", function() showBoard() end, "show the Armory pack's portrait candidates (#36); /fp partout portraits again to hide")
 Probe:Command("armoryid", function() readOwn() end, "your own character's Armory id and professions (#36)")
 
-Probe:Steps("armurerie", {
-    title = "Armory pack (#36): load on demand, portraits, tooltip, names",
-    rev = 1,
+-- The load-on-demand steps (A1), shared by both procedures: def's array part
+-- gets them first, then its own steps.
+local function withLoadSteps(def)
+    local steps = {
     { text = "Deployed with the dummy pack (deploy.ps1 -Pack). The pack's state before any load.",
       auto = true, run = function() obs = {}; return before() end,
       check = function() return obs.before ~= nil and obs.before.found and obs.before.lod and not obs.before.loaded, "found, LoD, not loaded" end },
@@ -385,7 +403,25 @@ Probe:Steps("armurerie", {
           return r ~= nil and r.valid and not r.loaded and not r.data, "disabled, refused, enabled again"
       end },
     { text = "Out of combat, press Load: the pack loads, timed and weighed.", button = "Load", run = loadPack,
-      check = function() return obs.load ~= nil and obs.load.loaded == true and obs.load.chars > 0, "loaded with data" end },
+      check = function()
+          local r = obs.load
+          return r ~= nil and r.fresh and r.loaded == true and r.chars > 0, "a first load, with data"
+      end } }
+    for i = 1, #def do steps[#steps + 1] = def[i]; def[i] = nil end
+    for i, s in ipairs(steps) do def[i] = s end
+    return def
+end
+
+-- Run #855 measured everything but the disabled case and a first load's time.
+Probe:Steps("chargement", withLoadSteps({
+    title = "Armory pack (#36): the disabled case and a first load, timed",
+    rev = 1,
+    { text = "Type /reload to save the results.", reload = true },
+}))
+
+Probe:Steps("armurerie", withLoadSteps({
+    title = "Armory pack (#36): load on demand, portraits, tooltip, names",
+    rev = 2,
     { text = "Press Show: six pictures, square on top, round below. 6 is a missing file (the control).\nThe right picture: a gold band on top, a red column on the left, PP in a white ring.",
       button = "Show", run = showBoard, screenshot = "armory portraits" },
     { text = "Waiting for the client's word on each texture.", wait = function() return obs.board ~= nil end, timeout = 10 },
@@ -407,9 +443,9 @@ Probe:Steps("armurerie", {
       button = "Read", run = readOwn,
       check = function() return obs.own ~= nil and obs.own.armoryId ~= nil and obs.own.profs > 0, "an id and a club profession" end },
     { text = "Type /reload to save the results.", reload = true },
-})
+}))
 
 NS._test.armory = { armoryId = armoryId, CANDIDATES = CANDIDATES, packState = packState, before = before,
     loadMissing = loadMissing, loadDisabled = loadDisabled, loadPack = loadPack, showBoard = showBoard,
     readBoard = readBoard, showTip = showTip, hideTip = hideTip, clearedTest = clearedTest,
-    readNames = readNames, readOwn = readOwn, obs = function() return obs end }
+    readNames = readNames, readOwn = readOwn, withLoadSteps = withLoadSteps, obs = function() return obs end }

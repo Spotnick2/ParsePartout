@@ -49,8 +49,14 @@ On top of the porting guide's five requests (2026-12-02):
   on `render.worldofwarcraft.com`, under a path with a render number
   (`.../character/<a>/<b>/<n>-avatar.jpg`).
 - The in-game profession ids (`C_Club.GetMemberInfo`'s `profession1ID`, read by
-  `API.ClubProfessions`) are SkillLine ids too, so the two sources join by id. Not yet measured
-  on the same characters.
+  `API.ClubProfessions`) are SkillLine ids too, so the two sources join by id. **Measured on the
+  same character** (probe run #855, 71139): the GUID's last field, read as hex, is the roster's
+  `character.id`; the club's two profession ids and all five skills (`C_SkillInfo`, ranks and
+  maximums) equal the Armory's `/professions`. The club's `professionRank` reads 1 for skills
+  of 256 and 198 (as GuildSpy measured): the skill comes only from the pack.
+- **A character's path is the roster's `slug`** (`<first>-<surname>`, the porting guide's
+  rule; the roster's `name` is the first name alone, and a path built from it answers 404). The
+  fetcher takes the path from the roster's `slug`, never builds it.
 
 ## Blizzard's API terms
 
@@ -173,7 +179,9 @@ ParsePartoutArmoryData = {
 
 `chars` is written in id order and each list in a fixed order, so the same data gives the same
 bytes. The size is estimated at a few hundred KB (about 400 characters, about 2.5 professions
-each, up to 70 recipes each). The first build measures it.
+each, up to 70 recipes each). The first build measures it. The probe's dummy of that size
+(400 characters, 45,513 recipes, a 343 KB `Data.lua`) weighs **3,576 KB in memory** once
+loaded (run #855); what stays after a garbage collect is the `chargement` procedure's.
 
 **The checks** run on the finished staging folder and on the exact zip that would be uploaded,
 in `run`. A bad answer must not ship unattended:
@@ -284,13 +292,19 @@ installs it as a Forever update.
 
 - The source is the `avatar` JPEG (84x84). The client reads BLP and TGA. **The plan's format is
   a 64x64, 24-bit uncompressed TGA** (12 KB, about 4.7 MB for 393 characters, less zipped), made
-  with Pillow (installed: 12.2.0). The probe checks that the client draws it, and an 84x84 one
-  for comparison.
-- A smaller encoding (RLE TGA, a palettized BLP) is probed only if the zip's measured size calls
-  for it.
-- **Shown round,** like the game's portraits: a circle mask through `Texture:AddMaskTexture` or
-  `SetMask`, both in the 71139 dump. The probe checks one on the pack's texture. It sits in the
-  member's tooltip.
+  with Pillow (installed: 12.2.0). **Measured (run #855):** the client draws it upright and
+  sharp, square and round. An 84x84 TGA and a 128x128 one with the 84 px picture in a corner
+  draw right square, but smeared under the round mask: so 64x64 it is.
+- An RLE TGA draws right too. A smaller encoding is probed only if the zip's measured size
+  calls for it. The client ignores a texture path's extension (`t64.tga` and `t64.blp` got the
+  same file id), so a probe of a BLP needs its own base name.
+- **Shown round,** like the game's portraits: `SetMask` with
+  `Interface\CharacterFrame\TempPortraitAlphaMask` (measured on the 64x64 TGA). It sits inside
+  the member's tooltip, top right, clear of its text with `SetPadding` (measured, with a
+  screenshot).
+- **A missing portrait file can't be told by `SetTexture`** (it returns true, and
+  `IsObjectLoaded` is true): only `GetTextureFileID()` is nil, and nothing draws. The pack
+  lists its portraits in `Data.lua` (`a = 1`), so the reader never asks for one it lacks.
 - A character without a portrait (no `a`, or below 10) shows no portrait.
 
 ### 5. The pack addon, `Pack\` → `ParsePartout_Armory`

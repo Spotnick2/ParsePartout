@@ -481,6 +481,8 @@ eq(Ar.armoryId(nil), nil, "  nor nothing")
 
 -- A fake client for the pack: found, load on demand, not loaded; disabled
 -- it refuses; enabled it loads and defines the data.
+local savedGuid = rawget(_G, "UnitGUID")
+UnitGUID = function(unit) if unit == "player" then return "Player-1-0000A11E" end end
 local saved = {}
 for _, k in ipairs({ "GetAddOnInfo", "IsAddOnLoadOnDemand", "IsAddOnLoaded", "GetAddOnEnableState",
     "DisableAddOn", "EnableAddOn", "LoadAddOn" }) do saved[k] = C_AddOns[k] end
@@ -494,10 +496,14 @@ C_AddOns.IsAddOnLoaded = function(name)
     if name == "ParsePartout_Armory" then return pack.loaded, pack.loaded end
     return saved.IsAddOnLoaded(name)
 end
+-- Like the client (run #855), a per-character change takes the GUID: a name changes nothing.
+local function isMe(who) return who ~= nil and who == UnitGUID("player") end
 C_AddOns.GetAddOnEnableState = function() return pack.enabled end
-C_AddOns.DisableAddOn = function() pack.enabled = 0 end
-C_AddOns.EnableAddOn = function() pack.enabled = 2 end
+C_AddOns.DisableAddOn = function(_, who) if isMe(who) then pack.enabled = 0 end end
+C_AddOns.EnableAddOn = function(_, who) if isMe(who) then pack.enabled = 2 end end
+pack.loads = 0
 C_AddOns.LoadAddOn = function(name)
+    pack.loads = pack.loads + 1
     if name ~= "ParsePartout_Armory" then return false, "MISSING" end
     if pack.enabled == 0 then return false, "DISABLED" end
     pack.loaded = true
@@ -528,15 +534,17 @@ eq(pack.enabled, 2, "  and the pack is enabled again")
 check(rawget(_G, "ParsePartoutArmoryData") == nil, "  no data was defined")
 local realDisable, realEnable = C_AddOns.DisableAddOn, C_AddOns.EnableAddOn
 C_AddOns.DisableAddOn = function() end
+local loadsBefore = pack.loads
 check(not Ar.loadDisabled(), "  a pack that never got disabled isn't a measurement")
 eq(Ar.obs().disabled.valid, false, "  and the step's check sees it")
+eq(pack.loads, loadsBefore, "  and no load is asked, so the next step's load stays the first (run #855)")
+check(not pack.loaded, "  nothing loaded")
 C_AddOns.DisableAddOn, C_AddOns.EnableAddOn = realDisable, function() end
 check(not Ar.loadDisabled(), "  nor one left disabled afterwards")
 C_AddOns.LoadAddOn = function() error("no such API") end
 C_AddOns.EnableAddOn = realEnable
 check(not Ar.loadDisabled(), "  nor one whose LoadAddOn throws")
 C_AddOns.LoadAddOn, pack.enabled = realLoad, 2
-pack.loaded, ParsePartoutArmoryData = false, nil  -- the never-disabled case really loaded it
 WoW.combat = true
 local okC, whyC = Ar.loadPack()
 eq(okC, nil, "in combat the load isn't tried")
@@ -548,6 +556,17 @@ check(okL, "out of combat the pack loads")
 eq(load.chars, 2, "  its characters are counted")
 eq(load.recipes, 3, "  and its recipes")
 eq(PartoutProbeDB.armory.load.chars, 2, "  saved for the session to read")
+eq(load.fresh, true, "  a first load")
+local okL2, load2 = Ar.loadPack()
+check(not okL2, "a second load isn't a measurement of the load (run #855 timed one)")
+eq(load2.fresh, false, "  and says so")
+
+-- Both procedures start with the four load steps, then their own.
+local def = Ar.withLoadSteps({ title = "t", rev = 9, { text = "own 1" }, { text = "own 2" } })
+eq(#def, 6, "the load steps come first, then the procedure's own")
+eq(def[5].text, "own 1", "  in order")
+eq(def[6].text, "own 2", "  all of them")
+eq(def.rev, 9, "  its fields kept")
 
 -- The portraits and the tooltip are judged in game (screenshots); here they
 -- only run without an error, and the tooltip's clearing is counted.
@@ -572,8 +591,6 @@ eq(detailN, "11 of 12 named", "  and says how many have one")
 eq(PartoutProbeDB.armory.names.names[171], "métier 171", "  the names are saved with the locale")
 C_TradeSkillUI.GetTradeSkillDisplayName = savedName
 
-local savedGuid = rawget(_G, "UnitGUID")
-UnitGUID = function(unit) if unit == "player" then return "Player-1-0000A11E" end end
 WoW.guild.members[1].prof1 = { 171, "Alchimie" }
 local okO, own = Ar.readOwn()
 check(okO, "the player's own Armory id is read")
@@ -592,7 +609,7 @@ newLog()
 -- The procedures are defined.
 SlashCmdList.FOREVERPROBE("steps")
 local listed = { owner = false, officer = false, annuaire = false, finder = false, onglet = false, groupes = false,
-    instance = false, couverture = false, armurerie = false }
+    instance = false, couverture = false, armurerie = false, chargement = false }
 for _, l in ipairs(FP.lines) do
     for name in pairs(listed) do
         if l.text:find("partout " .. name .. "%f[^%w]") then listed[name] = true end   -- the whole name
