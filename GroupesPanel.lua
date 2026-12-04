@@ -32,18 +32,77 @@ GroupesPanel.CLASS_ROLES = { WARRIOR = "td", PALADIN = "thd", HUNTER = "d", ROGU
 GroupesPanel.KIND_CATEGORY = { d = 2, r = 114, a = 116 }
 GroupesPanel.KIND_ATLAS = { d = "groupfinder-button-dungeons", r = "groupfinder-button-raids-warlords",
                             a = "groupfinder-button-questing" }
-GroupesPanel.CROP = { 0.10, 0.90, 0.20, 0.80 }   -- one shared crop of a loading screen (P9)
+GroupesPanel.LOADING_ASPECT = 4 / 3              -- a loading screen's narrow (4:3) file
 GroupesPanel.BORDER = { 0.60, 0.48, 0.26 }        -- the thumbnails' bronze
+-- An application's icons, the client's own files (checked with
+-- GetFileIDFromPath; none when missing).
+GroupesPanel.ICON_PENDING = "Interface\\Common\\mini-hourglass"
+GroupesPanel.ICON_INVITED = "Interface\\RaidFrame\\ReadyCheck-Ready"
 
--- Heights of each kind of row, and the list's columns from the row's right.
-GroupesPanel.H = { header = 22, sub = 20, listing = 36, status = 22, apply = 50, player = 24, applicant = 34,
-                   mine = 60, notice = 16, result = 30, empty = 36, hidden = 20 }
-GroupesPanel.COLS = { age = { w = 40 }, need = { w = 70 }, min = { w = 30 }, size = { w = 36 } }
-GroupesPanel.TEXT_X = 58
+-- The board's look, in one place to tune after testing in game.
+--   font: a native font object, a height (that object's own raised: its face
+--         and outline kept) and a colour, each optional but the object;
+--   the rest: sizes and gaps in UI units.
+GroupesPanel.STYLE = {
+    font = {
+        section  = { "GameFontNormalMed2" },                           -- section bars (14)
+        sub      = { "GameFontNormalMed1" },                           -- secondary headers (13)
+        col      = { "GameFontNormalSmall2" },                         -- column labels (11)
+        instance = { "GameFontHighlightMed2", 15 },                    -- the instance, first (15, then 14, 13 when long)
+        who      = { "GameFontHighlight" },                            -- a guildmate (12, class colour)
+        level    = { "GameFontHighlight", nil, { 0.80, 0.80, 0.80 } },
+        note     = { "GameFontHighlightSmall2", nil, { 0.76, 0.72, 0.62 } },   -- (11)
+        number   = { "GameFontHighlight", 13 },                        -- size, minimum level
+        count    = { "GameFontHighlight" },                            -- a role's count (12)
+        age      = { "GameFontHighlightSmall2", nil, { 0.66, 0.66, 0.66 } },
+        status   = { "GameFontNormal" },                               -- an application's state (gold)
+        link     = { "GameFontNormal" },                               -- the band's counters (gold)
+        text     = { "GameFontHighlight" },                            -- plain lines (12)
+        hint     = { "GameFontHighlightSmall2", nil, { 0.70, 0.70, 0.70 } },
+        heading  = { "GameFontNormalLarge" },                          -- the empty board's heading (16)
+    },
+    instanceSizes = { 15, 14, 13 },
+    thumb = { w = 54, h = 34, x = 6, top = 6, zoom = 0.71 },  -- zoom: y 0.20-0.80, under the logo (P9)
+    role = 16,           -- role icons (13 before: +25 %)
+    roleBand = 22,       -- the band's role toggles
+    pairGap = 4,         -- between two role/count pairs
+    textGap = 8,         -- between the thumbnail and the text
+    colGap = 4,          -- between two columns
+    colPad = 4,          -- inside a column, around its widest value
+    rightPad = 4,
+    rowGap = 2,          -- between two rows
+    minNote = 30,        -- a note narrower than this goes (the tooltip has it)
+    button = 24,         -- the footer's buttons
+    rowButton = 22,      -- a row's buttons
+    -- Backgrounds: { r, g, b, a }.
+    shade = { 0, 0, 0, 0.30 },              -- under every populated row, over Blizzard's art
+    stripe = { 1, 1, 1, 0.035 },            -- every other listing
+    separator = { 0.79, 0.64, 0.29, 0.16 },
+    selected = { 0.91, 0.69, 0.23, 0.12 },  -- an open application form's row
+    pending = { 0.91, 0.69, 0.23, 0.10 },
+    accent = { 0.91, 0.69, 0.23, 0.70 },
+    invited = { 0.30, 0.80, 0.30, 0.10 },
+    invitedAccent = { 0.40, 0.85, 0.40, 0.70 },
+    mine = { 0.91, 0.69, 0.23, 0.11 },
+    statusGold = { 1, 0.82, 0 },
+    statusGreen = { 0.45, 0.90, 0.45 },
+    muted = 0.55,                            -- a closed or hidden row's alpha
+}
+local S = GroupesPanel.STYLE
+
+-- Heights of each kind of row. A listing with an application has its state
+-- on a third line (appLine more).
+GroupesPanel.H = { header = 24, sub = 24, listing = 46, appLine = 22, apply = 64, player = 32, applicant = 44,
+                   mine = 88, notice = 30, result = 34, empty = 40, hidden = 24, filtered = 52, welcome = 220 }
+-- The list's columns, from the row's right; their widths are measured from
+-- their texts (MeasureColumns), these are the floors.
+GroupesPanel.COLS = { age = { w = 36 }, need = { w = 60 }, min = { w = 28 }, size = { w = 32 } }
+GroupesPanel.TEXT_X = S.thumb.x + S.thumb.w + 2 + S.textGap
 GroupesPanel.ARROW_ROOM = 10   -- a sorted column's arrow and its gap
 GroupesPanel.LIST_TOP = 60      -- the band's height on the page
-GroupesPanel.FOOTER_H = 32
-GroupesPanel.STATUS_H = 18
+GroupesPanel.FOOTER_H = 34
+GroupesPanel.FOOT_GAP = 8       -- between the list's last row and the footer
+GroupesPanel.STATUS_H = 20
 GroupesPanel.WIDTH = 424        -- the rows', before the client has laid the list out
 
 --------------------------------------------------------------------------------
@@ -93,27 +152,57 @@ function GroupesPanel.ActivityName(id, kind, any)
     return any and L("GROUPS_ANY_" .. (kind or "a")) or GroupesPanel.KindText(kind)
 end
 
--- The thumbnail: the instance's loading screen cropped to a band, else the
--- finder's art for its kind, else a flat colour.
-function GroupesPanel.SetArt(tex, activity, kind)
+-- The centred window of a source (its texture coordinates l, r, t, b; its
+-- size sw x sh) with the thumbnail's aspect w / h, never stretched; zoom < 1
+-- keeps a smaller part of it.
+function GroupesPanel.Crop(l, r, t, b, sw, sh, w, h, zoom)
+    local fu, fv = 1, 1
+    local src, want = sw / sh, w / h
+    if src > want then fu = want / src else fv = src / want end
+    fu, fv = fu * (zoom or 1), fv * (zoom or 1)
+    local cu, cv, du, dv = (l + r) / 2, (t + b) / 2, (r - l) * fu / 2, (b - t) * fv / 2
+    return cu - du, cu + du, cv - dv, cv + dv
+end
+
+-- The thumbnail: the instance's loading screen, else the finder's own art for
+-- its kind (a category banner), else a flat colour. Both cropped to the
+-- thumbnail's aspect. An atlas is one region of a larger file: its crop is
+-- taken inside that region (GetAtlasInfo's coordinates), since SetTexCoord
+-- after SetAtlas counts in the whole file. Forever's own instances have no
+-- loading screen the client draws (P9), so they show their kind's banner.
+function GroupesPanel.SetArt(tex, activity, kind, w, h)
+    w, h = w or S.thumb.w, h or S.thumb.h
     local a = GroupesPanel.Activity(activity)
     if a and a.art then
         tex:SetTexture(a.art)
-        tex:SetTexCoord(unpack(GroupesPanel.CROP))
+        tex:SetTexCoord(GroupesPanel.Crop(0, 1, 0, 1, GroupesPanel.LOADING_ASPECT, 1, w, h, S.thumb.zoom))
         return
     end
-    tex:SetTexCoord(0, 1, 0, 1)
     local k = a and a.kind or kind or "a"
     local textures = rawget(_G, "LFGLISTING_CATEGORY_TEXTURES")
     local atlas = (type(textures) == "table" and textures[GroupesPanel.KIND_CATEGORY[k]]) or GroupesPanel.KIND_ATLAS[k]
     local get = C_Texture and C_Texture.GetAtlasInfo
-    if atlas and get and get(atlas) then
+    local info = atlas and get and get(atlas)
+    if info then
         tex:SetAtlas(atlas)
-        tex:SetTexCoord(0.10, 0.90, 0.25, 0.75)
+        local l, r = info.leftTexCoord or 0, info.rightTexCoord or 1
+        local t, b = info.topTexCoord or 0, info.bottomTexCoord or 1
+        local aw, ah = info.width or 0, info.height or 0
+        if aw > 0 and ah > 0 then tex:SetTexCoord(GroupesPanel.Crop(l, r, t, b, aw, ah, w, h)) end
     else
+        tex:SetTexCoord(0, 1, 0, 1)
         tex:SetColorTexture(0.18, 0.15, 0.11, 1)
     end
 end
+
+-- A client file's id, or nil when the client lacks it.
+local function fileId(path)
+    local get = rawget(_G, "GetFileIDFromPath")
+    if type(get) ~= "function" then return nil end
+    local ok, id = pcall(get, path)
+    if ok and type(id) == "number" and id > 0 then return id end
+end
+GroupesPanel.FileId = fileId
 
 -- A role's icon (the finder's own).
 function GroupesPanel.SetRole(tex, role)
@@ -138,8 +227,9 @@ function GroupesPanel.Person(src, guid, fallbackName)
     local row = guid and src.byGuid(guid)
     local c = row or { name = fallbackName or "?", online = true }
     local online = not (row and row.offline)
+    local className = row and type(row.class) == "string" and row.class ~= "" and row.class or nil
     return { name = PP.Annuaire.Name(c, online), plain = c.name, level = row and row.level, classToken = row and row.classToken,
-             main = guid and src.mainName(guid) or nil, row = row }
+             className = className, main = guid and src.mainName(guid) or nil, row = row }
 end
 
 -- The roles a class can take, as a set; the player's from the client when
@@ -345,17 +435,20 @@ function GroupesPanel.Elements(src, m, t)
         end
     end
 
-    -- Groupes en recrutement (browsing) or Autres groupes (leading, folded by default).
-    local listings, hidden, why = {}, 0, {}
+    -- Groupes en recrutement (browsing) or Autres groupes (leading, folded by
+    -- default). A group one applied to (or whose answer is still to be seen)
+    -- passes every filter.
+    local listings, hidden, actHidden, why, others = {}, 0, 0, {}, 0
     for _, l in ipairs(m.listings) do
-        local mineApp = openApp(l.app) or (l.app and l.app.state == "failed")
+        local mineApp = openApp(l.app) or (l.app and (l.app.state == "failed" or l.app.result))
         if l.guid ~= me.guid and (not l.hidden or mineApp) then
+            others = others + 1
             local ok, reason = Groupes.Eligible(l, me)
             l.eligible, l.why = ok, not ok and reason or nil
             if mineApp or view.showAll then
                 listings[#listings + 1] = l
             elseif not kindPasses(l.kind, act) then
-                -- filtered by the activity: not counted as hidden
+                actHidden = actHidden + 1
             elseif compat and not ok and not leading then
                 hidden = hidden + 1
                 local w = WHY[reason]
@@ -366,37 +459,18 @@ function GroupesPanel.Elements(src, m, t)
         end
     end
     sortListings(listings, GroupesPanel.Sort())
+    -- An ended application's answer sits on its listing's row while the
+    -- listing shows; else on a line of its own.
+    local onRow = {}
+    for _, l in ipairs(listings) do onRow[l.key] = true end
     local results = {}
-    for _, app in ipairs(m.apps) do if app.result then results[#results + 1] = app end end
+    for _, app in ipairs(m.apps) do if app.result and not onRow[app.key] then results[#results + 1] = app end end
     table.sort(results, function(a, b) return tostring(a.key) < tostring(b.key) end)
 
-    local secKey = leading and "others" or "groups"
-    local folded = view.folded[secKey]
-    if folded == nil then folded = leading or (mine and mine.ended == "f" and showCard) or false end
-    add({ kind = "header", key = "H:" .. secKey, section = secKey, title = L(leading and "GROUPS_SEC_OTHERS" or "GROUPS_SEC_GROUPS"),
-          count = #listings, cols = not folded, foldable = true, folded = folded })
-    if not folded then
-        for _, r in ipairs(results) do add({ kind = "result", key = "R:" .. tostring(r.key), app = r, h = H.result }) end
-        for _, l in ipairs(listings) do
-            local k = keyOf(l)
-            add({ kind = "listing", key = k, l = l, leading = leading })
-            if l.app and (openApp(l.app) or l.app.state == "failed") then add({ kind = "status", key = k .. ":s", l = l }) end
-            if view.open == k and not openApp(l.app) then add({ kind = "apply", key = k .. ":a", l = l }) end
-        end
-        if #listings == 0 and hidden == 0 and not leading then
-            add({ kind = "empty", key = "E:groups", text = L("GROUPS_EMPTY"), hint = L("GROUPS_EMPTY_HINT") })
-        end
-        if hidden > 0 then
-            local words = {}
-            for _, w in ipairs(why) do words[#words + 1] = L("GROUPS_WHY_" .. w) end
-            add({ kind = "hidden", key = "X:groups", count = hidden,
-                  text = L(hidden == 1 and "GROUPS_HIDDEN1" or "GROUPS_HIDDENN", hidden, table.concat(words, ", ")) })
-        end
-    end
-
     -- Joueurs disponibles: the others' availabilities, then one's own in gold.
-    local flags = {}
+    local flags, anyFlag = {}, false
     for _, f in ipairs(m.flags) do
+        anyFlag = anyFlag or not f.hidden
         if not f.hidden and (f.kind == "a" or kindPasses(f.kind, act)) then flags[#flags + 1] = f end
     end
     table.sort(flags, function(a, b)
@@ -404,18 +478,62 @@ function GroupesPanel.Elements(src, m, t)
         return flagKey(a) < flagKey(b)
     end)
     local mf = m.myFlag and not m.myFlag.ended and m.myFlag or nil
-    local pfolded = view.folded.players
-    if pfolded == nil then pfolded = (mine and mine.ended == "f" and showCard) or false end
-    add({ kind = "header", key = "H:players", section = "players", title = L("GROUPS_SEC_PLAYERS"),
-          count = #flags + (mf and 1 or 0), foldable = true, folded = pfolded })
-    if not pfolded then
+    local counts = { groups = #listings, players = #flags + (mf and 1 or 0) }
+
+    -- Nobody recruiting, nobody available, nothing of one's own: the empty
+    -- board's welcome instead of two empty sections.
+    if not showCard and others == 0 and not anyFlag and not mf and #results == 0 then
+        add({ kind = "welcome", key = "W:board" })
+        for _, el in ipairs(els) do el.h = el.h or H[el.kind] end
+        counts.empty = true
+        return els, me, counts
+    end
+
+    local function groupsSection()
+        local secKey = leading and "others" or "groups"
+        local folded = view.folded[secKey]
+        if folded == nil then folded = leading or (mine and mine.ended == "f" and showCard) or false end
+        add({ kind = "header", key = "H:" .. secKey, section = secKey, title = L(leading and "GROUPS_SEC_OTHERS" or "GROUPS_SEC_GROUPS"),
+              count = #listings, cols = not folded, foldable = true, folded = folded })
+        if folded then return end
+        for _, r in ipairs(results) do add({ kind = "result", key = "R:" .. tostring(r.key), app = r }) end
+        for i, l in ipairs(listings) do
+            local k = keyOf(l)
+            local withApp = l.app ~= nil and (openApp(l.app) or l.app.state == "failed" or l.app.result == true)
+            add({ kind = "listing", key = k, l = l, leading = leading, alt = i % 2 == 0, withApp = withApp,
+                  h = H.listing + (withApp and H.appLine or 0) })
+            if view.open == k and not openApp(l.app) then add({ kind = "apply", key = k .. ":a", l = l }) end
+        end
+        if #listings == 0 and (hidden > 0 or actHidden > 0) then
+            local words = {}
+            for _, w in ipairs(why) do words[#words + 1] = L("GROUPS_WHY_" .. w) end
+            add({ kind = "filtered", key = "X:groups", count = hidden + actHidden,
+                  reasons = #words > 0 and table.concat(words, ", ") or nil })
+        elseif #listings == 0 and not leading then
+            add({ kind = "empty", key = "E:groups", text = L("GROUPS_EMPTY"), hint = L("GROUPS_EMPTY_HINT") })
+        elseif hidden > 0 then
+            local words = {}
+            for _, w in ipairs(why) do words[#words + 1] = L("GROUPS_WHY_" .. w) end
+            add({ kind = "hidden", key = "X:groups", count = hidden,
+                  text = L(hidden == 1 and "GROUPS_HIDDEN1" or "GROUPS_HIDDENN", hidden, table.concat(words, ", ")) })
+        end
+    end
+    local function playersSection()
+        local pfolded = view.folded.players
+        if pfolded == nil then pfolded = (mine and mine.ended == "f" and showCard) or false end
+        add({ kind = "header", key = "H:players", section = "players", title = L("GROUPS_SEC_PLAYERS"),
+              count = counts.players, foldable = true, folded = pfolded })
+        if pfolded then return end
         if mf then add({ kind = "player", key = "F:me", f = mf, me = true }) end
         for _, f in ipairs(flags) do add({ kind = "player", key = flagKey(f), f = f, leading = leading }) end
         if #flags == 0 and not mf then add({ kind = "empty", key = "E:players", text = L("GROUPS_EMPTY_PLAYERS") }) end
     end
+    -- Browsing: the groups, then the players. Leading: the players first, the
+    -- other groups last and folded (V3).
+    if leading then playersSection(); groupsSection() else groupsSection(); playersSection() end
 
     for _, el in ipairs(els) do el.h = el.h or H[el.kind] end
-    return els, me
+    return els, me, counts
 end
 
 --------------------------------------------------------------------------------
@@ -437,18 +555,73 @@ local function font(parent, object, justify)
 end
 GroupesPanel.Font = font
 
-local function tex(parent, layer)
-    return parent:CreateTexture(nil, layer or "ARTWORK")
+-- A font string in one of STYLE's fonts: its object, then its height (the
+-- object's own face and outline kept) and its colour.
+local function setStyle(fs, key, size)
+    local spec = S.font[key]
+    fs:SetFontObject(spec[1])
+    local h = size or spec[2]
+    if h then
+        local file, _, flags = fs:GetFont()
+        if file then fs:SetFont(file, h, flags or "") end
+    end
+    if spec[3] then fs:SetTextColor(unpack(spec[3])) end
+end
+GroupesPanel.SetStyle = setStyle
+local function styled(parent, key, justify)
+    local fs = font(parent, S.font[key][1], justify)
+    setStyle(fs, key)
+    return fs
+end
+GroupesPanel.Styled = styled
+local function width(fs) return fs:GetUnboundedStringWidth() or 0 end
+
+local function tex(parent, layer, sub)
+    return parent:CreateTexture(nil, layer or "ARTWORK", nil, sub)
 end
 
 -- A native red button.
 function GroupesPanel.Button(parent, w, h, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, h or 22)
+    b:SetSize(w, h or S.rowButton)
     b:SetScript("OnClick", onClick)
     return b
 end
 local button = GroupesPanel.Button
+
+-- A gold text link with the rows' native highlight.
+local function link(parent, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetHeight(18)
+    b.text = styled(b, "link", "LEFT")
+    b.text:SetPoint("LEFT", b, "LEFT", 0, 0)
+    local hl = tex(b, "HIGHLIGHT")
+    hl:SetAllPoints(b)
+    hl:SetTexture(PP.Annuaire.ART.highlight)
+    hl:SetBlendMode("ADD")
+    hl:SetAlpha(0.5)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+local function linkText(b, text)
+    b.text:SetText(text)
+    b:SetWidth(width(b.text) + 4)
+end
+GroupesPanel.Link, GroupesPanel.LinkText = link, linkText
+
+-- An edit box's placeholder: shown while it is empty.
+function GroupesPanel.Placeholder(box, key)
+    local ph = styled(box, "hint", "LEFT")
+    ph:SetPoint("LEFT", box, "LEFT", 1, 0)
+    ph:SetPoint("RIGHT", box, "RIGHT", -6, 0)
+    box.placeholder, box.placeholderKey = ph, key
+end
+function GroupesPanel.UpdatePlaceholder(box)
+    local ph = box.placeholder
+    if not ph then return end
+    ph:SetText(L(box.placeholderKey))
+    ph:SetShown((box:GetText() or "") == "")
+end
 
 -- Blizzard's sort arrow, as the Annuaire's column headers draw it.
 local function arrowOn(t, desc)
@@ -472,13 +645,14 @@ local function needIcons(row, prefix, n)
     row[prefix] = {}
     for i = 1, n do
         local icon = tex(row)
-        icon:SetSize(13, 13)
-        local count = font(row, "GameFontHighlightSmall", "LEFT")
+        icon:SetSize(S.role, S.role)
+        local count = styled(row, "count", "LEFT")
         row[prefix][i] = { icon = icon, count = count }
     end
 end
--- Role icons with counts, from x leftwards to right: "need" chips.
-local function drawNeed(chips, need, x, anchor, y)
+-- Role icons with their counts (tank, healer, damage), from x on, centred on
+-- y below the anchor's top: the "need" chips.
+local function drawNeed(chips, need, x, y, anchor)
     local i = 0
     for _, r in ipairs(GroupesPanel.ROLES) do
         local n = need and need[r] or 0
@@ -488,12 +662,12 @@ local function drawNeed(chips, need, x, anchor, y)
             if not c then break end
             GroupesPanel.SetRole(c.icon, r)
             c.icon:ClearAllPoints()
-            c.icon:SetPoint("LEFT", anchor, "LEFT", x, y or 0)
+            c.icon:SetPoint("LEFT", anchor, "TOPLEFT", x, y)
             c.count:ClearAllPoints()
             c.count:SetPoint("LEFT", c.icon, "RIGHT", 1, 0)
-            c.count:SetText(n)
+            c.count:SetText(tostring(n))
             c.icon:Show(); c.count:Show()
-            x = x + 24
+            x = x + S.role + 1 + width(c.count) + S.pairGap
         end
     end
     for j = i + 1, #chips do chips[j].icon:Hide(); chips[j].count:Hide() end
@@ -506,7 +680,7 @@ local function drawRoles(icons, roles, x, anchor)
             local t = icons[i].icon
             GroupesPanel.SetRole(t, r)
             t:ClearAllPoints()
-            t:SetPoint("LEFT", anchor, "LEFT", x + (i - 1) * 15, 0)
+            t:SetPoint("LEFT", anchor, "LEFT", x + (i - 1) * (S.role + 1), 0)
             t:Show()
             icons[i].count:Hide()
         end
@@ -514,15 +688,77 @@ local function drawRoles(icons, roles, x, anchor)
     for j = i + 1, #icons do icons[j].icon:Hide(); icons[j].count:Hide() end
 end
 
--- The columns' x, from the row's left, for a row `w` wide.
+-- The columns' x, from the row's left, for a row `w` wide; textW is what the
+-- instance and the leader's line may take, so nothing reaches a column.
 function GroupesPanel.Columns(w)
     local C = GroupesPanel.COLS
-    local right = (w or GroupesPanel.WIDTH) - 4
+    local right = (w or GroupesPanel.WIDTH) - S.rightPad
     local age = right - C.age.w
-    local need = age - 4 - C.need.w
-    local min = need - 4 - C.min.w
-    local size = min - 4 - C.size.w
-    return { age = age, need = need, min = min, size = size, textW = size - 4 - GroupesPanel.TEXT_X, right = right }
+    local need = age - S.colGap - C.need.w
+    local min = need - S.colGap - C.min.w
+    local size = min - S.colGap - C.size.w
+    return { age = age, need = need, min = min, size = size, right = right,
+             textW = size - S.colGap - GroupesPanel.TEXT_X }
+end
+
+-- Each column as wide as its label (with the sort arrow's room) and its
+-- widest value, measured in their own fonts: 38/40 for a raid, 60+, three
+-- roles with two-digit counts, the longest age. Once per language.
+GroupesPanel.SORTABLE = { size = "size", min = "lvl", age = "age" }
+GroupesPanel.COL_FLOOR = { age = 36, need = 60, min = 28, size = 32 }
+local measuredFor
+function GroupesPanel.MeasureColumns(fs, force)
+    local lang = PP.Locale.Current()
+    if measuredFor == lang and not force then return end
+    local function w(key, text) setStyle(fs, key); fs:SetText(text); return width(fs) end
+    local function head(k) return w("col", L("GROUPS_COL_" .. k)) + (GroupesPanel.SORTABLE[k] and GroupesPanel.ARROW_ROOM or 0) end
+    local C, F, pad = GroupesPanel.COLS, GroupesPanel.COL_FLOOR, S.colPad
+    local pair = S.role + 1 + w("count", "10")
+    C.size.w = math.max(F.size, head("size"), w("number", "38/40") + pad)
+    C.min.w = math.max(F.min, head("min"), w("number", "60+") + pad)
+    C.need.w = math.max(F.need, head("need"), 3 * pair + 2 * S.pairGap)
+    C.age.w = math.max(F.age, head("age"), w("age", L("GROUPS_NOW")) + pad, w("age", L("GROUPS_MIN", 59)) + pad)
+    fs:SetText("")
+    measuredFor = lang
+end
+GroupesPanel._forgetMeasure = function() measuredFor = nil end
+
+-- The instance's name in its font, a step smaller while too long, then cut.
+function GroupesPanel.FitName(fs, text, w)
+    fs:SetText(text)
+    for _, size in ipairs(S.instanceSizes) do
+        setStyle(fs, "instance", size)
+        if width(fs) <= w then break end
+    end
+    fs:SetWidth(math.max(1, w))
+end
+
+-- A guildmate's line: the name (class colour), the level, then the note. The
+-- note is cut first, and goes when too little is left; the name is whole
+-- whenever the line can hold it with the level.
+function GroupesPanel.FitPerson(row, name, level, note, x, y, w)
+    row.leader:SetText(name)
+    row.level:SetText(level and tostring(level) or "")
+    local lw = level and (width(row.level) + 4) or 0
+    local nameW = math.max(1, math.min(width(row.leader) + 1, w - lw))
+    row.leader:SetWidth(nameW)
+    row.leader:ClearAllPoints()
+    row.leader:SetPoint("TOPLEFT", row, "TOPLEFT", x, y)
+    row.level:ClearAllPoints()
+    row.level:SetPoint("LEFT", row.leader, "RIGHT", 4, 0)
+    row.note:SetText(note or "")
+    local dotW = width(row.dot) + 8
+    local rest = w - nameW - lw - dotW
+    local showNote = note ~= nil and note ~= "" and rest >= S.minNote
+    row.dot:SetShown(showNote)
+    row.note:SetShown(showNote)
+    if showNote then
+        row.dot:ClearAllPoints()
+        row.dot:SetPoint("LEFT", level and row.level or row.leader, "RIGHT", 4, 0)
+        row.note:ClearAllPoints()
+        row.note:SetPoint("LEFT", row.dot, "RIGHT", 4, 0)
+        row.note:SetWidth(rest)
+    end
 end
 
 local BUILD = {}
@@ -531,27 +767,28 @@ local BUILD = {}
 -- (sortable ones underlined on hover) on Groupes en recrutement.
 function BUILD.header(row)
     local A = PP.Annuaire.ART
+    local h = GroupesPanel.H.header - 2
     row.hLeft = tex(row, "BORDER"); row.hLeft:SetTexture(A.header); row.hLeft:SetTexCoord(unpack(A.left))
-    row.hLeft:SetSize(76, 18); row.hLeft:SetPoint("LEFT", row, "LEFT", 0, 0)
+    row.hLeft:SetSize(76, h); row.hLeft:SetPoint("LEFT", row, "LEFT", 0, 0)
     row.hRight = tex(row, "BORDER"); row.hRight:SetTexture(A.header); row.hRight:SetTexCoord(unpack(A.right))
-    row.hRight:SetSize(76, 18); row.hRight:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.hRight:SetSize(76, h); row.hRight:SetPoint("RIGHT", row, "RIGHT", 0, 0)
     row.hMiddle = tex(row, "BACKGROUND"); row.hMiddle:SetTexture(A.header); row.hMiddle:SetTexCoord(unpack(A.middle))
-    row.hMiddle:SetHeight(18)
+    row.hMiddle:SetHeight(h)
     row.hMiddle:SetPoint("LEFT", row.hLeft, "RIGHT", -20, 0); row.hMiddle:SetPoint("RIGHT", row.hRight, "LEFT", 20, 0)
-    row.toggle = tex(row); row.toggle:SetSize(12, 12); row.toggle:SetPoint("LEFT", row, "LEFT", 7, 0)
-    row.title = font(row, "GameFontNormalMed1", "LEFT")
-    row.count = font(row, "GameFontHighlightSmall", "LEFT")
+    row.toggle = tex(row); row.toggle:SetSize(14, 14); row.toggle:SetPoint("LEFT", row, "LEFT", 7, 0)
+    row.title = styled(row, "section", "LEFT")
+    row.count = styled(row, "section", "LEFT")
     row.count:SetTextColor(0.78, 0.73, 0.54)
     row.cols = {}
     for _, k in ipairs({ "size", "min", "need", "age" }) do
         local b = CreateFrame("Button", nil, row)
-        b:SetHeight(18)
-        b.text = font(b, "GameFontNormalSmall", "CENTER")
+        b:SetHeight(h)
+        b.text = styled(b, "col", "CENTER")
         b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
         b.arrow = tex(b, "OVERLAY"); b.arrow:SetSize(8, 6)
         b.key = k
-        local sortKey = k == "min" and "lvl" or k
-        if GroupesPanel.SORTS[sortKey] then
+        local sortKey = GroupesPanel.SORTABLE[k]
+        if sortKey then
             b:SetScript("OnClick", function() GroupesPanel.SortBy(sortKey) end)
             b:SetScript("OnEnter", function(self) tipLines(self, { { L("GROUPS_SORT_TIP") } }) end)
             b:SetScript("OnLeave", hideTip)
@@ -567,129 +804,170 @@ function BUILD.header(row)
     end)
 end
 function BUILD.sub(row)
-    row.title = font(row, "GameFontNormal", "LEFT")
-    row.title:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 4, 3)
-    row.count = font(row, "GameFontHighlightSmall", "LEFT")
+    row.title = styled(row, "sub", "LEFT")
+    row.title:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 4, 4)
+    row.count = styled(row, "sub", "LEFT")
     row.count:SetTextColor(0.78, 0.73, 0.54)
     row.count:SetPoint("LEFT", row.title, "RIGHT", 6, 0)
-    row.right = font(row, "GameFontDisableSmall", "RIGHT")
-    row.right:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -4, 3)
+    row.right = styled(row, "hint", "RIGHT")
+    row.right:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -S.rightPad, 4)
     row.line = tex(row, "BORDER")
     row.line:SetColorTexture(0.79, 0.64, 0.29, 0.35)
     row.line:SetHeight(1)
     row.line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 2, 0); row.line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -2, 0)
 end
 
-local function stripe(row)
-    row.bg = tex(row, "BACKGROUND")
+-- A populated row's backing: a shade over Blizzard's art, its state's colour,
+-- a hairline under it, an accent on its left edge, the native highlight.
+local function backing(row)
+    row.shade = tex(row, "BACKGROUND")
+    row.shade:SetAllPoints(row)
+    row.shade:SetColorTexture(unpack(S.shade))
+    row.bg = tex(row, "BACKGROUND", 1)
     row.bg:SetAllPoints(row)
-    row.bg:SetColorTexture(1, 1, 1, 0.03)
+    row.bg:SetColorTexture(0, 0, 0, 0)
+    row.sep = tex(row, "BORDER")
+    row.sep:SetColorTexture(unpack(S.separator))
+    row.sep:SetHeight(1)
+    row.sep:SetPoint("TOPLEFT", row, "BOTTOMLEFT", 4, 0)
+    row.sep:SetPoint("TOPRIGHT", row, "BOTTOMRIGHT", -4, 0)
+    row.accent = tex(row, "BORDER")
+    row.accent:SetWidth(2)
+    row.accent:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.accent:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+    row.accent:Hide()
     local hl = tex(row, "HIGHLIGHT")
     hl:SetAllPoints(row)
     hl:SetTexture(PP.Annuaire.ART.highlight)
     hl:SetBlendMode("ADD")
     hl:SetAlpha(0.35)
 end
+local function paint(row, color, accent)
+    if color then row.bg:SetColorTexture(unpack(color)) else row.bg:SetColorTexture(0, 0, 0, 0) end
+    row.accent:SetShown(accent ~= nil)
+    if accent then row.accent:SetColorTexture(unpack(accent)) end
+end
+GroupesPanel.Paint = paint
 
--- A thumbnail with its one-pixel bronze border.
-local function thumb(row, w, h)
-    local border = tex(row, "BORDER")
+-- A thumbnail with its one-pixel bronze border: the same in the list, the
+-- card, the publish form and its preview.
+local function thumb(parent, w, h)
+    w, h = w or S.thumb.w, h or S.thumb.h
+    local border = tex(parent, "BORDER")
     border:SetColorTexture(unpack(GroupesPanel.BORDER))
     border:SetSize(w + 2, h + 2)
-    local art = tex(row, "ARTWORK")
+    local art = tex(parent, "ARTWORK")
     art:SetSize(w, h)
     art:SetPoint("CENTER", border, "CENTER", 0, 0)
     if PixelUtil and PixelUtil.SetSize then PixelUtil.SetSize(border, w + 2, h + 2) end
     return border, art
 end
+GroupesPanel.Thumb = thumb
+
+-- A guildmate's line's font strings: name, level, the dot, the note.
+local function personLine(row)
+    row.leader = styled(row, "who", "LEFT")
+    row.level = styled(row, "level", "LEFT")
+    row.dot = styled(row, "note", "LEFT")
+    row.dot:SetText("·")
+    row.note = styled(row, "note", "LEFT")
+end
 
 function BUILD.listing(row)
-    stripe(row)
-    row.thumbBorder, row.thumb = thumb(row, 48, 28)
-    row.thumbBorder:SetPoint("LEFT", row, "LEFT", 4, 0)
-    row.name = font(row, "GameFontHighlightMed2", "LEFT")
-    row.leader = font(row, "GameFontHighlightSmall", "LEFT")
-    row.note = font(row, "GameFontDisableSmall", "LEFT")
-    row.size = font(row, "GameFontHighlight", "CENTER")
-    row.min = font(row, "GameFontHighlightSmall", "CENTER")
-    row.age = font(row, "GameFontDisableSmall", "RIGHT")
+    backing(row)
+    row.thumbBorder, row.thumb = thumb(row)
+    row.thumbBorder:SetPoint("TOPLEFT", row, "TOPLEFT", S.thumb.x - 1, -(S.thumb.top - 1))
+    row.name = styled(row, "instance", "LEFT")
+    personLine(row)
+    row.size = styled(row, "number", "CENTER")
+    row.min = styled(row, "number", "CENTER")
+    row.age = styled(row, "age", "RIGHT")
     needIcons(row, "chips", 3)
+    -- The application's line, under the leader's: its icon, its state,
+    -- Retirer (or OK once it ended).
+    row.stIcon = tex(row, "ARTWORK")
+    row.stIcon:SetSize(14, 14)
+    row.stIcon:SetPoint("LEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -(GroupesPanel.H.listing + GroupesPanel.H.appLine / 2 - 3))
+    row.withdraw = button(row, 96, S.rowButton, function(self) GroupesPanel.Withdraw(self:GetParent().el) end)
+    row.withdraw:SetPoint("RIGHT", row, "TOPRIGHT", -S.rightPad, -(GroupesPanel.H.listing + GroupesPanel.H.appLine / 2 - 3))
+    row.st = styled(row, "status", "LEFT")
+    row.st:SetPoint("LEFT", row.stIcon, "RIGHT", 4, 0)
+    row.st:SetPoint("RIGHT", row.withdraw, "LEFT", -8, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(self, b) GroupesPanel.ClickListing(self, b) end)
     row:SetScript("OnEnter", function(self) GroupesPanel.ListingTip(self) end)
     row:SetScript("OnLeave", hideTip)
 end
 
-function BUILD.status(row)
-    row.text = font(row, "GameFontHighlightSmall", "LEFT")
-    row.text:SetPoint("LEFT", row, "LEFT", GroupesPanel.TEXT_X, 0)
-    row.text:SetPoint("RIGHT", row, "RIGHT", -84, 0)
-    row.withdraw = button(row, 76, 20, function(self) GroupesPanel.Withdraw(self:GetParent().el) end)
-    row.withdraw:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-end
-
 -- The inline application form: the role (only needed roles the class can
--- take), a note (40 letters), Annuler, Postuler.
+-- take; a single one is shown, not offered), a note (40 letters), Annuler,
+-- Postuler.
 function BUILD.apply(row)
     row.bg = tex(row, "BACKGROUND")
     row.bg:SetAllPoints(row)
-    row.bg:SetColorTexture(0.79, 0.64, 0.29, 0.08)
-    row.as = font(row, "GameFontNormal", "LEFT")
-    row.as:SetPoint("TOPLEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -6)
+    row.bg:SetColorTexture(unpack(S.selected))
+    row.as = styled(row, "status", "LEFT")
+    row.as:SetPoint("TOPLEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -8)
     row.radios = {}
     for i, r in ipairs(GroupesPanel.ROLES) do
         local cb = CreateFrame("CheckButton", nil, row, "UIRadioButtonTemplate")
         cb:SetSize(16, 16)
         cb.role = r
-        cb.icon = tex(cb); cb.icon:SetSize(14, 14); cb.icon:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-        cb.word = font(cb, "GameFontHighlightSmall", "LEFT"); cb.word:SetPoint("LEFT", cb.icon, "RIGHT", 2, 0)
+        cb.icon = tex(cb); cb.icon:SetSize(S.role, S.role); cb.icon:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+        cb.word = styled(cb, "text", "LEFT"); cb.word:SetPoint("LEFT", cb.icon, "RIGHT", 3, 0)
         cb:SetScript("OnClick", function(self)
             view.applyRole = self.role
             GroupesPanel.Redraw()
         end)
         row.radios[i] = cb
     end
-    row.note = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
-    row.note:SetSize(170, 20)
-    row.note:SetAutoFocus(false)
-    row.note:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", GroupesPanel.TEXT_X + 6, 5)
-    row.note:SetScript("OnTextChanged", function(self, user)
-        if user then view.applyNote = self:GetText() end
-        local n = PP.GroupesForm.Letters(self:GetText())
-        self:GetParent().count:SetText(n .. "/" .. Groupes.NOTE_APPLY)
-    end)
-    row.note:SetScript("OnEnterPressed", function(self) GroupesPanel.Apply(self:GetParent().el) end)
-    row.note:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    PP.GroupesForm.LimitLetters(row.note, Groupes.NOTE_APPLY)
-    row.count = font(row, "GameFontDisableSmall", "LEFT")
-    row.count:SetPoint("LEFT", row.note, "RIGHT", 4, 0)
-    row.go = button(row, 80, 22, function(self) GroupesPanel.Apply(self:GetParent().el) end)
-    row.go:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -4, 4)
-    row.cancel = button(row, 70, 22, function()
+    -- The one role a class can take here: shown as chosen, nothing to tick.
+    row.only = tex(row); row.only:SetSize(S.role, S.role)
+    row.onlyWord = styled(row, "text", "LEFT"); row.onlyWord:SetPoint("LEFT", row.only, "RIGHT", 3, 0)
+    row.go = button(row, 96, S.rowButton, function(self) GroupesPanel.Apply(self:GetParent().el) end)
+    row.go:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -S.rightPad, 6)
+    row.cancel = button(row, 80, S.rowButton, function()
         view.open, view.applyNote, view.applyError = nil, "", nil
         GroupesPanel.Redraw(true)
     end)
     row.cancel:SetPoint("RIGHT", row.go, "LEFT", -4, 0)
+    row.note = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+    row.note:SetHeight(22)
+    row.note:SetAutoFocus(false)
+    row.note:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", GroupesPanel.TEXT_X + 6, 7)
+    row.note:SetPoint("RIGHT", row.cancel, "LEFT", -48, 0)
+    row.note:SetScript("OnTextChanged", function(self, user)
+        if user then view.applyNote = self:GetText() end
+        local n = PP.GroupesForm.Letters(self:GetText())
+        self:GetParent().count:SetText(n .. "/" .. Groupes.NOTE_APPLY)
+        GroupesPanel.UpdatePlaceholder(self)
+    end)
+    row.note:SetScript("OnEnterPressed", function(self) GroupesPanel.Apply(self:GetParent().el) end)
+    row.note:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    PP.GroupesForm.LimitLetters(row.note, Groupes.NOTE_APPLY)
+    GroupesPanel.Placeholder(row.note, "GROUPS_NOTE_PH_APPLY")
+    row.count = styled(row, "hint", "RIGHT")
+    row.count:SetPoint("RIGHT", row.cancel, "LEFT", -6, 0)
     row.error = font(row, "GameFontRedSmall", "RIGHT")
-    row.error:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -7)
+    row.error:SetPoint("TOPRIGHT", row, "TOPRIGHT", -S.rightPad, -9)
 end
 
 function BUILD.player(row)
-    stripe(row)
-    row.icon = tex(row); row.icon:SetTexture(PP.Annuaire.ART.classes); row.icon:SetSize(16, 16)
-    row.icon:SetPoint("LEFT", row, "LEFT", 6, 0)
-    row.name = font(row, "GameFontHighlight", "LEFT")
-    row.name:SetPoint("LEFT", row, "LEFT", 26, 0)
-    row.name:SetWidth(108)
-    row.level = font(row, "GameFontDisableSmall", "LEFT")
-    row.level:SetPoint("LEFT", row, "LEFT", 136, 0)
+    backing(row)
+    row.icon = tex(row); row.icon:SetTexture(PP.Annuaire.ART.classes); row.icon:SetSize(18, 18)
+    row.icon:SetPoint("LEFT", row, "LEFT", 8, 0)
+    row.name = styled(row, "who", "LEFT")
+    row.name:SetPoint("LEFT", row, "LEFT", 32, 0)
+    row.name:SetWidth(104)
+    row.level = styled(row, "level", "LEFT")
+    row.level:SetPoint("LEFT", row, "LEFT", 140, 0)
     needIcons(row, "roles", 3)
-    row.what = font(row, "GameFontHighlightSmall", "LEFT")
-    row.what:SetPoint("LEFT", row, "LEFT", 206, 0)
-    row.what:SetWidth(96)
-    row.note = font(row, "GameFontDisableSmall", "LEFT")
-    row.age = font(row, "GameFontDisableSmall", "RIGHT")
-    row.invite = button(row, 64, 20, function(self) GroupesPanel.InviteFlag(self:GetParent().el) end)
+    row.what = styled(row, "text", "LEFT")
+    row.what:SetPoint("LEFT", row, "LEFT", 220, 0)
+    row.what:SetWidth(84)
+    row.note = styled(row, "note", "LEFT")
+    row.age = styled(row, "age", "RIGHT")
+    row.invite = button(row, 64, S.rowButton, function(self) GroupesPanel.InviteFlag(self:GetParent().el) end)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(self, b) GroupesPanel.ClickPlayer(self, b) end)
     row:SetScript("OnEnter", function(self) GroupesPanel.PlayerTip(self) end)
@@ -697,95 +975,127 @@ function BUILD.player(row)
 end
 
 function BUILD.applicant(row)
-    stripe(row)
-    row.icon = tex(row); row.icon:SetTexture(PP.Annuaire.ART.classes); row.icon:SetSize(16, 16)
-    row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 6, -3)
-    row.name = font(row, "GameFontHighlight", "LEFT")
-    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 26, -4)
-    row.level = font(row, "GameFontDisableSmall", "LEFT")
+    backing(row)
+    row.icon = tex(row); row.icon:SetTexture(PP.Annuaire.ART.classes); row.icon:SetSize(18, 18)
+    row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -5)
+    row.name = styled(row, "who", "LEFT")
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 32, -8)
+    row.level = styled(row, "level", "LEFT")
     row.level:SetPoint("LEFT", row.name, "RIGHT", 5, 0)
-    row.roleIcon = tex(row); row.roleIcon:SetSize(14, 14)
-    row.roleIcon:SetPoint("LEFT", row.level, "RIGHT", 6, 0)
+    row.roleIcon = tex(row); row.roleIcon:SetSize(S.role, S.role)
+    row.roleIcon:SetPoint("LEFT", row.level, "RIGHT", 8, 0)
     -- A role still missing: a soft gold mark behind its icon.
     row.ring = tex(row, "BORDER")
     row.ring:SetColorTexture(1, 0.82, 0, 0.35)
     row.ring:SetPoint("TOPLEFT", row.roleIcon, "TOPLEFT", -2, 2); row.ring:SetPoint("BOTTOMRIGHT", row.roleIcon, "BOTTOMRIGHT", 2, -2)
-    row.role = font(row, "GameFontNormalSmall", "LEFT")
-    row.role:SetPoint("LEFT", row.roleIcon, "RIGHT", 3, 0)
-    row.filled = font(row, "GameFontDisableSmall", "LEFT")
-    row.filled:SetPoint("LEFT", row.role, "RIGHT", 4, 0)
-    row.note = font(row, "GameFontDisableSmall", "LEFT")
-    row.note:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 26, 4)
-    row.state = font(row, "GameFontHighlightSmall", "RIGHT")
-    row.invite = button(row, 64, 20, function(self) GroupesPanel.Invite(self:GetParent().el) end)
-    row.invite:SetPoint("RIGHT", row, "RIGHT", -72, 0)
-    row.decline = button(row, 64, 20, function(self) GroupesPanel.Decline(self:GetParent().el) end)
-    row.decline:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    row.state:SetPoint("RIGHT", row.invite, "LEFT", -6, 0)
+    row.role = styled(row, "status", "LEFT")
+    row.role:SetPoint("LEFT", row.roleIcon, "RIGHT", 4, 0)
+    row.filled = styled(row, "hint", "LEFT")
+    row.filled:SetPoint("LEFT", row.role, "RIGHT", 5, 0)
+    row.decline = button(row, 70, S.rowButton, function(self) GroupesPanel.Decline(self:GetParent().el) end)
+    row.decline:SetPoint("RIGHT", row, "RIGHT", -S.rightPad, 0)
+    row.invite = button(row, 70, S.rowButton, function(self) GroupesPanel.Invite(self:GetParent().el) end)
+    row.invite:SetPoint("RIGHT", row.decline, "LEFT", -4, 0)
+    row.state = styled(row, "text", "RIGHT")
+    row.state:SetPoint("RIGHT", row.invite, "LEFT", -8, 0)
+    row.note = styled(row, "note", "LEFT")
+    row.note:SetPoint("TOPLEFT", row, "TOPLEFT", 32, -27)
+    row.note:SetPoint("RIGHT", row.invite, "LEFT", -8, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(self, b) GroupesPanel.ClickApplicant(self, b) end)
     row:SetScript("OnEnter", function(self) GroupesPanel.ApplicantTip(self) end)
     row:SetScript("OnLeave", hideTip)
 end
 
+-- Mon groupe: the listing as the others see it, a hairline, then its time
+-- left and its actions on one line.
+GroupesPanel.MINE_TOP = 52       -- the card's listing part, above the hairline
 function BUILD.mine(row)
     row.bg = tex(row, "BACKGROUND")
     row.bg:SetAllPoints(row)
-    row.bg:SetColorTexture(0.91, 0.69, 0.23, 0.07)
+    row.bg:SetColorTexture(unpack(S.mine))
     row.edge = tex(row, "BORDER")
-    row.edge:SetColorTexture(0.91, 0.69, 0.23, 0.6)
+    row.edge:SetColorTexture(unpack(S.accent))
     row.edge:SetWidth(2)
     row.edge:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0); row.edge:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
-    row.thumbBorder, row.thumb = thumb(row, 48, 28)
-    row.thumbBorder:SetPoint("TOPLEFT", row, "TOPLEFT", 5, -4)
-    row.name = font(row, "GameFontHighlightMed2", "LEFT")
-    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -4)
-    row.line2 = font(row, "GameFontDisableSmall", "LEFT")
-    row.line2:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
-    row.size = font(row, "GameFontHighlight", "CENTER")
-    row.min = font(row, "GameFontHighlightSmall", "CENTER")
+    row.thumbBorder, row.thumb = thumb(row)
+    row.thumbBorder:SetPoint("TOPLEFT", row, "TOPLEFT", S.thumb.x - 1, -(S.thumb.top + 1))
+    row.name = styled(row, "instance", "LEFT")
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -8)
+    row.line2 = styled(row, "note", "LEFT")
+    row.line2:SetPoint("TOPLEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -29)
+    row.size = styled(row, "number", "CENTER")
+    row.min = styled(row, "number", "CENTER")
     needIcons(row, "chips", 3)
-    row.notice = font(row, "GameFontNormalSmall", "LEFT")
+    row.rule = tex(row, "BORDER")
+    row.rule:SetColorTexture(0.79, 0.64, 0.29, 0.30)
+    row.rule:SetHeight(1)
+    row.rule:SetPoint("TOPLEFT", row, "TOPLEFT", 6, -GroupesPanel.MINE_TOP)
+    row.rule:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -GroupesPanel.MINE_TOP)
+    row.notice = styled(row, "status", "LEFT")
     row.notice:SetWordWrap(true)
-    row.exp = font(row, "GameFontHighlightSmall", "LEFT")
-    row.exp:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", GroupesPanel.TEXT_X, 8)
-    row.b1 = button(row, 76, 20)
-    row.b2 = button(row, 76, 20)
-    row.b3 = button(row, 90, 20)
-    row.b3:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -4, 4)
+    row.notice:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -(GroupesPanel.MINE_TOP + 5))
+    row.notice:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    row.b3 = button(row, 90, S.rowButton)
+    row.b3:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -S.rightPad, 7)
+    row.b2 = button(row, 84, S.rowButton)
     row.b2:SetPoint("RIGHT", row.b3, "LEFT", -4, 0)
+    row.b1 = button(row, 84, S.rowButton)
     row.b1:SetPoint("RIGHT", row.b2, "LEFT", -4, 0)
+    row.exp = styled(row, "text", "LEFT")
+    row.exp:SetPoint("LEFT", row, "BOTTOMLEFT", 10, 7 + S.rowButton / 2)
 end
 
 function BUILD.result(row)
-    row.name = font(row, "GameFontDisable", "LEFT")
-    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -3)
-    row.text = font(row, "GameFontRedSmall", "LEFT")
-    row.text:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", GroupesPanel.TEXT_X, 4)
-    row.text:SetPoint("RIGHT", row, "RIGHT", -60, 0)
-    row.ok = button(row, 48, 20, function(self) GroupesPanel.Dismiss(self:GetParent().el) end)
-    row.ok:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    backing(row)
+    row.name = styled(row, "text", "LEFT")
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -4)
+    row.text = styled(row, "hint", "LEFT")
+    row.text:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", GroupesPanel.TEXT_X, 5)
+    row.text:SetPoint("RIGHT", row, "RIGHT", -70, 0)
+    row.ok = button(row, 56, S.rowButton, function(self) GroupesPanel.Dismiss(self:GetParent().el) end)
+    row.ok:SetPoint("RIGHT", row, "RIGHT", -S.rightPad, 0)
 end
 
 function BUILD.empty(row)
-    row.text = font(row, "GameFontHighlightSmall", "LEFT")
+    row.text = styled(row, "text", "LEFT")
     row.text:SetPoint("TOPLEFT", row, "TOPLEFT", 10, -6)
-    row.hint = font(row, "GameFontDisableSmall", "LEFT")
-    row.hint:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -3)
+    row.hint = styled(row, "hint", "LEFT")
+    row.hint:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -4)
 end
 
 function BUILD.hidden(row)
-    row.text = font(row, "GameFontDisableSmall", "LEFT")
-    row.text:SetPoint("LEFT", row, "LEFT", 8, 0)
-    row.all = CreateFrame("Button", nil, row)
-    row.all:SetHeight(16)
-    row.all.text = font(row.all, "GameFontNormalSmall", "LEFT")
-    row.all.text:SetAllPoints(row.all)
-    row.all:SetPoint("LEFT", row.text, "RIGHT", 6, 0)
-    row.all:SetScript("OnClick", function()
+    row.text = styled(row, "hint", "LEFT")
+    row.text:SetPoint("LEFT", row, "LEFT", 10, 0)
+    row.all = link(row, function()
         view.showAll = true
         GroupesPanel.Redraw(true)
     end)
+    row.all:SetPoint("LEFT", row.text, "RIGHT", 8, 0)
+end
+
+-- Every group filtered out: said, and a way back to all of them.
+function BUILD.filtered(row)
+    row.text = styled(row, "text", "LEFT")
+    row.text:SetPoint("TOPLEFT", row, "TOPLEFT", 10, -8)
+    row.why = styled(row, "hint", "LEFT")
+    row.why:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -5)
+    row.why:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+    row.reset = link(row, function() GroupesPanel.ResetFilters() end)
+    row.reset:SetPoint("TOPRIGHT", row, "TOPRIGHT", -S.rightPad, -6)
+end
+
+-- The empty board: Blizzard's art, a heading and two lines, centred.
+function BUILD.welcome(row)
+    row.heading = styled(row, "heading", "CENTER")
+    row.body = styled(row, "text", "CENTER")
+    row.body:SetWordWrap(true)
+    row.body:SetPoint("TOP", row.heading, "BOTTOM", 0, -12)
+    row.body:SetWidth(330)
+    row.hint = styled(row, "hint", "CENTER")
+    row.hint:SetWordWrap(true)
+    row.hint:SetPoint("TOP", row.body, "BOTTOM", 0, -10)
+    row.hint:SetWidth(330)
 end
 
 --------------------------------------------------------------------------------
@@ -799,7 +1109,7 @@ function INIT.header(row, el)
     row.toggle:SetShown(el.foldable == true)
     if el.foldable then row.toggle:SetTexture(el.folded and A.plus or A.minus) end
     row.title:ClearAllPoints()
-    row.title:SetPoint("LEFT", row, "LEFT", el.foldable and 24 or 8, 0)
+    row.title:SetPoint("LEFT", row, "LEFT", el.foldable and 26 or 8, 0)
     row.title:SetText(el.title)
     row.count:ClearAllPoints()
     row.count:SetPoint("LEFT", row.title, "RIGHT", 6, 0)
@@ -813,12 +1123,11 @@ function INIT.header(row, el)
             b:SetPoint("LEFT", row, "LEFT", cols[k], 0)
             b:SetWidth(GroupesPanel.COLS[k].w)
             b.text:SetText(L("GROUPS_COL_" .. k))
-            local sortKey = k == "min" and "lvl" or k
-            local on = sort.by == sortKey
+            local on = sort.by == GroupesPanel.SORTABLE[k]
             b.arrow:SetShown(on)
             -- The arrow after its centred label, never on it: a label too
             -- wide for both moves left by what the arrow needs.
-            local w, tw = GroupesPanel.COLS[k].w, on and (b.text:GetUnboundedStringWidth() or 0) or 0
+            local w, tw = GroupesPanel.COLS[k].w, on and width(b.text) or 0
             local shift = on and math.max(0, w / 2 + tw / 2 + GroupesPanel.ARROW_ROOM - w) or 0
             b.text:SetPoint("CENTER", b, "CENTER", -shift, 0)
             if on then
@@ -836,59 +1145,81 @@ function INIT.sub(row, el)
     row.right:SetText(el.right or "")
 end
 
--- A listing row's own text: the instance first, then the leader (class
--- colour, level, main) and the note.
-local function listingTexts(src, l, t)
-    local who = GroupesPanel.Person(src, l.guid, l.name)
-    local leader = who.name .. (who.level and ("  |cffa8a8a8" .. who.level .. "|r") or "")
-    if who.main then leader = leader .. " |cffa8a8a8(" .. L("GROUPS_MAIN_OF", esc(who.main)) .. ")|r" end
-    return GroupesPanel.ActivityName(l.activity, l.kind), leader, esc(l.note or ""), who
+-- An application's state, short (the row's third line), and its kind:
+-- pending, invited, failed or ended. The details are in the tooltip.
+function GroupesPanel.AppText(app)
+    if not app then return "", nil end
+    if app.state == "invited" then return L("GROUPS_APP_INVITED"), "invited" end
+    if app.state == "failed" then return GroupesPanel.Reason("GROUPS_APPLY_ERR_", app.reason or "lockdown"), "failed" end
+    if app.result or not openApp(app) then
+        local key = app.state == "closed" and app.why == "f" and "full" or (app.state or "closed")
+        return GroupesPanel.Reason("GROUPS_STATE_", key), "ended"
+    end
+    return L("GROUPS_APP_PENDING", app.role and GroupesPanel.RoleWord(app.role) or ""), "pending"
+end
+-- When it was sent, for the tooltip.
+function GroupesPanel.AppSent(app, t)
+    if not app or not app.since then return nil end
+    local d = (t or GetTime()) - app.since
+    if d < 60 then return L("GROUPS_TIP_SENT_NOW") end
+    return L("GROUPS_TIP_SENT", math.floor(d / 60))
+end
+
+local function drawAppLine(row, el, app)
+    local text, kind = GroupesPanel.AppText(app)
+    row.st:SetText(text)
+    local icon = kind == "invited" and fileId(GroupesPanel.ICON_INVITED) or kind == "pending" and fileId(GroupesPanel.ICON_PENDING) or nil
+    row.stIcon:SetShown(icon ~= nil)
+    if icon then row.stIcon:SetTexture(icon) end
+    row.st:ClearAllPoints()
+    if icon then row.st:SetPoint("LEFT", row.stIcon, "RIGHT", 4, 0)
+    else row.st:SetPoint("LEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -(GroupesPanel.H.listing + GroupesPanel.H.appLine / 2 - 3)) end
+    row.st:SetPoint("RIGHT", row.withdraw, "LEFT", -8, 0)
+    if kind == "invited" then row.st:SetTextColor(unpack(S.statusGreen))
+    elseif kind == "failed" then row.st:SetTextColor(1, 0.42, 0.31)
+    elseif kind == "ended" then row.st:SetTextColor(0.66, 0.66, 0.66)
+    else row.st:SetTextColor(unpack(S.statusGold)) end
+    row.withdraw:SetText((kind == "failed" or kind == "ended") and L("GROUPS_OK") or L("GROUPS_WITHDRAW"))
+    row.withdraw:SetEnabled(not current.ended[el.key])
+    return kind
 end
 
 function INIT.listing(row, el)
     local l, src, t = el.l, current.src, GetTime()
     local cols = GroupesPanel.Columns(row:GetWidth())
+    local H = GroupesPanel.H
     GroupesPanel.SetArt(row.thumb, l.activity, l.kind)
-    local name, leader, note = listingTexts(src, l, t)
+    local who = GroupesPanel.Person(src, l.guid, l.name)
+    local x, w = GroupesPanel.TEXT_X, cols.textW
+    -- The instance first, then the leader, the level, the note.
     row.name:ClearAllPoints()
-    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -4)
-    row.name:SetWidth(cols.textW)
-    row.name:SetText(name)
-    row.leader:ClearAllPoints()
-    row.leader:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", GroupesPanel.TEXT_X, 5)
-    row.leader:SetText(leader)
-    row.note:ClearAllPoints()
-    row.note:SetPoint("LEFT", row.leader, "RIGHT", 6, 0)
-    row.note:SetPoint("RIGHT", row, "LEFT", cols.size - 2, 0)
-    row.note:SetText(note)
-    row.size:ClearAllPoints(); row.size:SetPoint("LEFT", row, "LEFT", cols.size, 0); row.size:SetWidth(GroupesPanel.COLS.size.w)
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", x, -6)
+    GroupesPanel.FitName(row.name, GroupesPanel.ActivityName(l.activity, l.kind), w)
+    GroupesPanel.FitPerson(row, who.name, who.level, esc(l.note or ""), x, -27, w)
+    -- The columns, centred on those two lines.
+    local cy = -H.listing / 2
+    row.size:ClearAllPoints(); row.size:SetPoint("LEFT", row, "TOPLEFT", cols.size, cy); row.size:SetWidth(GroupesPanel.COLS.size.w)
     row.size:SetText(GroupesPanel.SizeText(l.size, l.capacity))
-    row.min:ClearAllPoints(); row.min:SetPoint("LEFT", row, "LEFT", cols.min, 0); row.min:SetWidth(GroupesPanel.COLS.min.w)
+    row.min:ClearAllPoints(); row.min:SetPoint("LEFT", row, "TOPLEFT", cols.min, cy); row.min:SetWidth(GroupesPanel.COLS.min.w)
     row.min:SetText((l.minLevel or 0) > 0 and L("GROUPS_LVL_SHORT", l.minLevel) or "")
-    drawNeed(row.chips, l.need, cols.need, row)
-    row.age:ClearAllPoints(); row.age:SetPoint("RIGHT", row, "LEFT", cols.right, 0)
+    drawNeed(row.chips, l.need, cols.need, cy, row)
+    row.age:ClearAllPoints(); row.age:SetPoint("RIGHT", row, "TOPLEFT", cols.right, cy)
     row.age:SetText(GroupesPanel.Age(l.start, t))
-    local dim = l.expired or l.hidden
-    row:SetAlpha(dim and 0.55 or 1)
-    row.bg:SetColorTexture(1, 1, 1, view.open == el.key and 0.08 or 0.03)
-end
-
--- An application's state on its row: a short line, the reason in the tooltip.
-function GroupesPanel.AppText(app, t)
-    if not app then return "" end
-    local role = app.role and GroupesPanel.RoleWord(app.role) or ""
-    if app.state == "invited" then return "|cff33e633" .. L("GROUPS_APP_INVITED") .. "|r" end
-    if app.state == "failed" then return "|cffff6a50" .. GroupesPanel.Reason("GROUPS_APPLY_ERR_", app.reason or "lockdown") .. "|r" end
-    local d = app.since and (t - app.since) or 0
-    if d < 60 then return L("GROUPS_APP_PENDING_NOW", role) end
-    return L("GROUPS_APP_PENDING", role, math.floor(d / 60))
-end
-
-function INIT.status(row, el)
-    local app = el.l.app
-    row.text:SetText(GroupesPanel.AppText(app, GetTime()))
-    row.withdraw:SetText(app.state == "failed" and L("GROUPS_OK") or L("GROUPS_WITHDRAW"))
-    row.withdraw:SetEnabled(not current.ended[el.key:gsub(":s$", "")])
+    -- The application's line, when the row has its room (a row held under
+    -- the pointer keeps its height until the rebuild).
+    local app = el.withApp and el.h >= H.listing + H.appLine and l.app or nil
+    row.stIcon:SetShown(false)
+    row.st:SetShown(app ~= nil)
+    row.withdraw:SetShown(app ~= nil)
+    local kind = app and drawAppLine(row, el, app) or nil
+    -- Its state: the open form's row warm, a pending one gold, an invited
+    -- one green; a closed or hidden one muted.
+    if view.open == el.key then paint(row, S.selected, S.accent)
+    elseif kind == "pending" then paint(row, S.pending, S.accent)
+    elseif kind == "invited" then paint(row, S.invited, S.invitedAccent)
+    elseif el.alt then paint(row, S.stripe)
+    else paint(row, nil) end
+    row:SetAlpha((l.expired or l.hidden) and S.muted or 1)
 end
 
 -- The roles one may apply as on this listing, the preference first chosen.
@@ -913,21 +1244,30 @@ function INIT.apply(row, el)
         view.applyRole = chosen
     end
     row.as:SetText(L("GROUPS_APPLY_AS"))
+    local single = #choices == 1
+    row.only:SetShown(single); row.onlyWord:SetShown(single)
+    if single then
+        row.only:ClearAllPoints()
+        row.only:SetPoint("LEFT", row.as, "RIGHT", 10, 0)
+        GroupesPanel.SetRole(row.only, choices[1])
+        row.onlyWord:SetText(GroupesPanel.RoleWord(choices[1]))
+    end
     local x = 0
     for _, cb in ipairs(row.radios) do
         local can = false
         for _, r in ipairs(choices) do if r == cb.role then can = true end end
-        cb:SetShown(can)
+        cb:SetShown(can and not single)
         if can then
             cb:ClearAllPoints()
             cb:SetPoint("LEFT", row.as, "RIGHT", 10 + x, 0)
             cb:SetChecked(cb.role == chosen)
             GroupesPanel.SetRole(cb.icon, cb.role)
             cb.word:SetText(GroupesPanel.RoleWord(cb.role))
-            x = x + 92
+            x = x + 104
         end
     end
     if row.note:GetText() ~= view.applyNote then row.note:SetText(view.applyNote) end
+    GroupesPanel.UpdatePlaceholder(row.note)
     row.count:SetText(PP.GroupesForm.Letters(view.applyNote) .. "/" .. Groupes.NOTE_APPLY)
     row.go:SetText(L("GROUPS_APPLY"))
     row.cancel:SetText(L("GROUPS_CANCEL"))
@@ -952,23 +1292,25 @@ function INIT.player(row, el)
     row.name:SetText(name)
     local level = el.me and me.level or who.level
     row.level:SetText(level and tostring(level) or "")
-    drawRoles(row.roles, f.roles, 160, row)
+    drawRoles(row.roles, f.roles, 162, row)
     row.what:SetText(playerWhat(f))
     local canInvite = el.leading and not el.me
     row.invite:SetShown(canInvite)
     if canInvite then
         row.invite:ClearAllPoints()
-        row.invite:SetPoint("RIGHT", row, "RIGHT", -46, 0)
+        row.invite:SetPoint("RIGHT", row, "RIGHT", -42, 0)
         row.invite:SetText(L("GROUPS_INVITE"))
         row.invite:SetEnabled(not current.ended[el.key])
     end
-    row.age:ClearAllPoints(); row.age:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    row.age:ClearAllPoints(); row.age:SetPoint("RIGHT", row, "RIGHT", -S.rightPad, 0)
     row.age:SetText(el.me and "" or GroupesPanel.Age(f.start, t))
+    -- The note while there is room for it (with Inviter, the tooltip has it).
     row.note:ClearAllPoints()
-    row.note:SetPoint("LEFT", row.what, "RIGHT", 4, 0)
-    row.note:SetPoint("RIGHT", canInvite and row.invite or row.age, "LEFT", -4, 0)
+    row.note:SetPoint("LEFT", row.what, "RIGHT", 6, 0)
+    row.note:SetPoint("RIGHT", row.age, "LEFT", -6, 0)
     row.note:SetText(esc(f.note or ""))
-    row.bg:SetColorTexture(el.me and 0.91 or 1, el.me and 0.69 or 1, el.me and 0.23 or 1, el.me and 0.08 or 0.03)
+    row.note:SetShown(not canInvite)
+    if el.me then paint(row, S.pending, S.accent) else paint(row, nil) end
 end
 
 function INIT.applicant(row, el)
@@ -976,6 +1318,7 @@ function INIT.applicant(row, el)
     local who = GroupesPanel.Person(src, a.guid, a.name)
     PP.Annuaire.ClassIcon(row.icon, who.classToken)
     row.name:SetText(who.name)
+    row.name:SetWidth(math.min(width(row.name) + 1, 130))
     row.level:SetText(who.level and tostring(who.level) or "")
     GroupesPanel.SetRole(row.roleIcon, a.role)
     row.role:SetText(GroupesPanel.RoleWord(a.role))
@@ -983,7 +1326,7 @@ function INIT.applicant(row, el)
     row.ring:SetShown(stillNeeded and a.outcome == "pending")
     row.filled:SetText(stillNeeded and "" or L("GROUPS_ROLE_FILLED"))
     row.role:SetAlpha(stillNeeded and 1 or 0.5)
-    local note = a.note and a.note ~= "" and ("|cff9a9a9a" .. esc(a.note) .. "|r") or ""
+    local note = a.note and a.note ~= "" and esc(a.note) or ""
     local warn = ""
     local waiting = mine.invites and mine.invites[a.role] or 0
     if a.outcome == "pending" and waiting > 0 and waiting >= (mine.need[a.role] or 0) then
@@ -994,65 +1337,65 @@ function INIT.applicant(row, el)
     if a.member or a.outcome == "joined" then
         row.state:SetText("|cff33e633" .. L("GROUPS_JOINED") .. "|r")
         row.invite:Hide(); row.decline:Hide()
+        paint(row, S.invited, S.invitedAccent)
     elseif a.outcome == "invited" then
         local left = (a.invitedAt or t) + Groupes.INVITE_WAIT - t
         row.state:SetText(L("GROUPS_INVITE_SENT", mmss(left)))
         row.invite:Hide()
         row.decline:Show(); row.decline:SetText(L("GROUPS_DECLINE")); row.decline:SetEnabled(not gone)
+        paint(row, S.invited)
     else
         local lapsed = a.invitedAt ~= nil
         row.state:SetText(lapsed and ("|cffa8a8a8" .. L("GROUPS_LAPSED") .. "|r") or "")
         row.invite:Show(); row.invite:SetText(L(lapsed and "GROUPS_REINVITE" or "GROUPS_INVITE"))
         row.invite:SetEnabled(not gone and not a.hidden)
         row.decline:Show(); row.decline:SetText(L("GROUPS_DECLINE")); row.decline:SetEnabled(not gone)
+        paint(row, nil)
     end
-    row:SetAlpha(a.hidden and 0.55 or 1)
+    row:SetAlpha(a.hidden and S.muted or 1)
 end
 
 function INIT.mine(row, el)
     local mine, t = el.mine, GetTime()
     local cols = GroupesPanel.Columns(row:GetWidth())
     GroupesPanel.SetArt(row.thumb, mine.activity, mine.kind)
-    row.name:SetWidth(cols.textW)
-    row.name:SetText(GroupesPanel.ActivityName(mine.activity, mine.kind))
+    GroupesPanel.FitName(row.name, GroupesPanel.ActivityName(mine.activity, mine.kind), cols.textW)
     local ago = mine.postedAt and (t - mine.postedAt) or 0
     local posted = ago < 60 and L("GROUPS_POSTED_NOW") or L("GROUPS_POSTED", math.floor(ago / 60))
     local note = mine.note and mine.note ~= "" and (esc(mine.note) .. " · ") or ""
     row.line2:SetWidth(cols.textW)
     row.line2:SetText(note .. posted)
-    row.size:ClearAllPoints(); row.size:SetPoint("TOPLEFT", row, "TOPLEFT", cols.size, -8); row.size:SetWidth(GroupesPanel.COLS.size.w)
+    local cy = -(GroupesPanel.MINE_TOP / 2)
+    row.size:ClearAllPoints(); row.size:SetPoint("LEFT", row, "TOPLEFT", cols.size, cy); row.size:SetWidth(GroupesPanel.COLS.size.w)
     row.size:SetText(GroupesPanel.SizeText(mine.size, mine.capacity))
-    row.min:ClearAllPoints(); row.min:SetPoint("TOPLEFT", row, "TOPLEFT", cols.min, -9); row.min:SetWidth(GroupesPanel.COLS.min.w)
+    row.min:ClearAllPoints(); row.min:SetPoint("LEFT", row, "TOPLEFT", cols.min, cy); row.min:SetWidth(GroupesPanel.COLS.min.w)
     row.min:SetText((mine.minLevel or 0) > 0 and L("GROUPS_LVL_SHORT", mine.minLevel) or "")
-    drawNeed(row.chips, mine.need, cols.need, row, el.h / 2 - 15)
-    row.notice:ClearAllPoints()
-    row.notice:SetPoint("TOPLEFT", row.line2, "BOTTOMLEFT", 0, -5)
-    row.notice:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    drawNeed(row.chips, mine.need, cols.need, cy, row)
     row.notice:SetText(el.notice and L(el.notice) or "")
     local b1, b2, b3 = row.b1, row.b2, row.b3
     b1:SetScript("OnClick", nil); b2:SetScript("OnClick", nil); b3:SetScript("OnClick", nil)
     if not mine.ended then
         local left = (mine.endsAt or t) - t
+        local soon = left <= Groupes.EXTEND_WINDOW
         row.exp:SetText(L("GROUPS_EXPIRES_IN", math.max(0, math.ceil(left / 60))))
-        row.exp:SetTextColor(left <= Groupes.EXTEND_WINDOW and 1 or 0.85, left <= Groupes.EXTEND_WINDOW and 0.64 or 0.85,
-                             left <= Groupes.EXTEND_WINDOW and 0.35 or 0.85)
-        b1:SetShown(left <= Groupes.EXTEND_WINDOW)
+        row.exp:SetTextColor(soon and 1 or 0.88, soon and 0.64 or 0.88, soon and 0.35 or 0.88)
+        b1:SetShown(soon)
         b1:SetText(L("GROUPS_EXTEND")); b1:SetScript("OnClick", function() GroupesPanel.Act("Extend", "L") end)
         b2:Show(); b2:SetText(L("GROUPS_EDIT")); b2:SetScript("OnClick", function() PP.GroupesForm.OpenPublish(true) end)
+        b2:SetWidth(84)
         b3:Show(); b3:SetText(L("GROUPS_REMOVE")); b3:SetScript("OnClick", function() GroupesPanel.Act("TakeDown") end)
     else
         row.exp:SetText("")
         b1:Hide()
         b2:SetShown(el.republish ~= nil)
         b2:SetText(L("GROUPS_REPUBLISH")); b2:SetScript("OnClick", function() PP.GroupesForm.OpenPublish(false, el.republish) end)
-        b2:SetWidth(140)
+        b2:SetWidth(150)
         b3:Show(); b3:SetText(L("GROUPS_CLOSE_CARD"))
         b3:SetScript("OnClick", function()
             view.closedMine = mine.id
             GroupesPanel.Redraw(true)
         end)
     end
-    if not mine.ended then b2:SetWidth(76) end
 end
 
 function INIT.result(row, el)
@@ -1060,8 +1403,10 @@ function INIT.result(row, el)
     local l
     for _, x in ipairs(current.m.listings) do if x.key == app.key then l = x end end
     row.name:SetText(l and GroupesPanel.ActivityName(l.activity, l.kind) or L("GROUPS_GROUP_OF", esc(app.leaderName or "?")))
-    row.text:SetText(GroupesPanel.Reason("GROUPS_RESULT_", app.state or "closed"))
+    row.text:SetText(GroupesPanel.AppText(app))
     row.ok:SetText(L("GROUPS_OK"))
+    paint(row, nil)
+    row:SetAlpha(0.8)
 end
 
 function INIT.empty(row, el)
@@ -1071,8 +1416,21 @@ end
 
 function INIT.hidden(row, el)
     row.text:SetText(el.text)
-    row.all.text:SetText(L("GROUPS_SHOW_ALL"))
-    row.all:SetWidth(math.max(40, (row.all.text:GetStringWidth() or 60) + 4))
+    linkText(row.all, L("GROUPS_SHOW_ALL"))
+end
+
+function INIT.filtered(row, el)
+    row.text:SetText(L("GROUPS_FILTERED"))
+    row.why:SetText(el.reasons and L("GROUPS_FILTERED_WHY", el.reasons) or L("GROUPS_FILTERED_ACT"))
+    linkText(row.reset, L("GROUPS_RESET_FILTERS"))
+end
+
+function INIT.welcome(row, el)
+    row.heading:ClearAllPoints()
+    row.heading:SetPoint("TOP", row, "TOP", 0, -math.floor(el.h * 0.28))
+    row.heading:SetText(L("GROUPS_WELCOME_TITLE"))
+    row.body:SetText(L("GROUPS_WELCOME_BODY"))
+    row.hint:SetText(L("GROUPS_WELCOME_HINT"))
 end
 
 -- A row of one kind outside the list (the publish form's preview).
@@ -1153,11 +1511,38 @@ function GroupesPanel.Apply(el)
     GroupesPanel.Redraw(true)
 end
 
+-- The button on an application's line: Retirer while it is open, OK once it
+-- failed or ended (the answer seen).
 function GroupesPanel.Withdraw(el)
     if not el then return end
     local app = el.l.app
-    if app and app.state == "failed" then return GroupesPanel.Act("Dismiss", el.l.key) end
+    if app and not openApp(app) then return GroupesPanel.Act("Dismiss", el.l.key) end
     return GroupesPanel.Act("Withdraw", el.l.key)
+end
+
+-- The band's counters: a section unfolded and scrolled to.
+function GroupesPanel.Reveal(which)
+    if not current or not panel then return end
+    local leading = current.m.mine ~= nil and not current.m.mine.ended
+    local key = which == "players" and "players" or (leading and "others" or "groups")
+    view.folded[key] = false
+    GroupesPanel.Redraw(true)
+    local r = rows["H:" .. key]
+    if r and r.top then
+        local range = math.max(0, (panel.content:GetHeight() or 0) - (panel.scroll:GetHeight() or 0))
+        panel.scroll:SetVerticalScroll(math.min(r.top, range))
+    end
+end
+
+-- Every group back: all activities, no role narrowing, and those Groupes
+-- compatibles hides shown for this visit (as Tout afficher).
+function GroupesPanel.ResetFilters()
+    local s = saved()
+    s.act = nil
+    local me = current and current.me
+    if me and me.guid then s.toggles[me.guid] = nil end
+    view.showAll = true
+    GroupesPanel.Redraw(true)
 end
 function GroupesPanel.Dismiss(el) if el then GroupesPanel.Act("Dismiss", el.app.key) end end
 local function onApplicant(action, el)
@@ -1203,9 +1588,9 @@ function GroupesPanel.ListingTip(row)
     if a and a.other then lines[#lines + 1] = { L("GROUPS_OTHER_LANG", a.other), 0.7, 0.7, 0.7 } end
     lines[#lines + 1] = { L("GROUPS_TIP_LEVEL", GroupesPanel.KindText(l.kind), (l.minLevel or 0) > 0 and l.minLevel or "-"), 1, 1, 1 }
     local who = GroupesPanel.Person(current.src, l.guid, l.name)
-    local whoLine = who.name .. (who.level and (" " .. who.level) or "")
-    if who.main then whoLine = whoLine .. " · " .. L("GROUPS_MAIN_OF", esc(who.main)) end
+    local whoLine = who.name .. (who.className and (" · " .. who.className) or "") .. (who.level and (" " .. who.level) or "")
     lines[#lines + 1] = { whoLine }
+    if who.main then lines[#lines + 1] = { L("GROUPS_MAIN_OF", esc(who.main)), 0.7, 0.7, 0.7 } end
     if l.note and l.note ~= "" then lines[#lines + 1] = { L("GROUPS_QUOTE", esc(l.note)), 1, 1, 1 } end
     local needs = {}
     for _, r in ipairs(GroupesPanel.ROLES) do
@@ -1214,7 +1599,16 @@ function GroupesPanel.ListingTip(row)
     lines[#lines + 1] = { #needs > 0 and L("GROUPS_TIP_GROUP", GroupesPanel.SizeText(l.size, l.capacity), table.concat(needs, ", "))
                           or L("GROUPS_TIP_NO_NEED", GroupesPanel.SizeText(l.size, l.capacity)), 0.8, 0.8, 0.8 }
     lines[#lines + 1] = { (t - (l.start or t)) < 60 and L("GROUPS_TIP_POSTED_NOW") or L("GROUPS_TIP_POSTED", math.floor((t - l.start) / 60)), 0.6, 0.6, 0.6 }
-    if l.app then lines[#lines + 1] = { L("GROUPS_TIP_APPLIED", GroupesPanel.AppText(l.app, t)), 1, 0.82, 0 } end
+    if l.app then
+        local text, kind = GroupesPanel.AppText(l.app)
+        lines[#lines + 1] = { L("GROUPS_TIP_APPLIED", text), 1, 0.82, 0 }
+        if kind == "invited" then lines[#lines + 1] = { L("GROUPS_TIP_INVITED"), 0.45, 0.9, 0.45 }
+        elseif kind == "ended" and l.app.state ~= "closed" then
+            lines[#lines + 1] = { GroupesPanel.Reason("GROUPS_RESULT_", l.app.state), 0.8, 0.8, 0.8 }
+        end
+        local sentAt = GroupesPanel.AppSent(l.app, t)
+        if sentAt and (kind == "pending" or kind == "invited") then lines[#lines + 1] = { sentAt, 0.6, 0.6, 0.6 } end
+    end
     if not l.eligible and l.why and l.why ~= "own" then
         lines[#lines + 1] = { GroupesPanel.Reason("GROUPS_APPLY_ERR_", l.why), 1, 0.42, 0.31 }
     elseif l.eligible and not el.leading and not openApp(l.app) then
@@ -1320,11 +1714,17 @@ local function build()
     f.roles = {}
     for i, r in ipairs(GroupesPanel.ROLES) do
         local b = CreateFrame("CheckButton", nil, f)
-        b:SetSize(20, 20)
+        b:SetSize(S.roleBand, S.roleBand)
         b.icon = tex(b); b.icon:SetAllPoints(b)
         b.role = r
-        b:SetScript("OnClick", function(self) GroupesPanel.Toggle(current and current.me.guid, self.role) end)
-        b:SetScript("OnEnter", function(self) tipLines(self, { { GroupesPanel.RoleWord(self.role) } }) end)
+        -- A class with one role: that role, fixed (nothing to narrow).
+        b:SetScript("OnClick", function(self)
+            if self.single then self:SetChecked(true); return end
+            GroupesPanel.Toggle(current and current.me.guid, self.role)
+        end)
+        b:SetScript("OnEnter", function(self)
+            tipLines(self, { { GroupesPanel.RoleWord(self.role) }, { L(self.single and "GROUPS_ROLE_ONLY_TIP" or "GROUPS_ROLE_TOGGLE_TIP"), 1, 1, 1 } })
+        end)
         b:SetScript("OnLeave", hideTip)
         f.roles[i] = b
     end
@@ -1334,9 +1734,31 @@ local function build()
     f.compat:SetScript("OnClick", function(self) GroupesPanel.SetCompat(self:GetChecked() == true) end)
     f.compat:SetScript("OnEnter", function(self) tipLines(self, { { L("GROUPS_COMPAT") }, { L("GROUPS_COMPAT_TIP"), 1, 1, 1 } }) end)
     f.compat:SetScript("OnLeave", hideTip)
-    -- The demo's warning, in the band.
-    panel.demo = font(top, "GameFontRedSmall", "RIGHT")
-    panel.demo:SetPoint("TOPRIGHT", top, "TOPRIGHT", -30, -11)
+    -- The counters, right of the title: N groupes · N joueurs, each a link
+    -- to its section.
+    local counters = CreateFrame("Frame", nil, top)
+    counters:SetSize(220, 20)
+    counters:SetPoint("TOPRIGHT", top, "TOPRIGHT", -10, -8)
+    counters:SetFrameLevel(top:GetFrameLevel() + 2)
+    counters.players = link(counters, function() GroupesPanel.Reveal("players") end)
+    counters.players:SetPoint("RIGHT", counters, "RIGHT", 0, 0)
+    counters.dot = styled(counters, "link", "CENTER")
+    counters.dot:SetText("·")
+    counters.dot:SetPoint("RIGHT", counters.players, "LEFT", -5, 0)
+    counters.groups = link(counters, function() GroupesPanel.Reveal("groups") end)
+    counters.groups:SetPoint("RIGHT", counters.dot, "LEFT", -5, 0)
+    for _, b in ipairs({ counters.groups, counters.players }) do
+        b:SetScript("OnEnter", function(self) tipLines(self, { { self.text:GetText() }, { L("GROUPS_COUNT_TIP"), 1, 1, 1 } }) end)
+        b:SetScript("OnLeave", hideTip)
+    end
+    panel.counters = counters
+    -- The demo's warning: a short tag after the title, clear of the counters.
+    panel.demo = font(top, "GameFontRedSmall", "LEFT")
+    local title = page.title
+    if title then panel.demo:SetPoint("LEFT", title, "RIGHT", 8, 0) else panel.demo:SetPoint("TOPLEFT", top, "TOPLEFT", 11, -30) end
+    -- Measures the columns' texts (MeasureColumns).
+    panel.measure = font(page, "GameFontNormal", "LEFT")
+    panel.measure:Hide()
 
     -- The list.
     local scroll = CreateFrame("ScrollFrame", nil, page, "ScrollFrameTemplate")
@@ -1345,31 +1767,30 @@ local function build()
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(GroupesPanel.WIDTH, 10)
     scroll:SetScrollChild(content)
+    -- Our own scroll bar shows only when the rows overflow.
+    if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
     panel.scroll, panel.content = scroll, content
     -- New listings held while the pointer is over the list: a fixed strip
     -- over the list's top edge, so nothing under it moves.
     local held = CreateFrame("Button", nil, page)
-    held:SetHeight(18)
+    held:SetHeight(20)
     held:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
     held:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 0, 0)
     held:SetFrameLevel(scroll:GetFrameLevel() + 20)
     held.bg = tex(held, "BACKGROUND")
     held.bg:SetAllPoints(held)
     held.bg:SetColorTexture(0.10, 0.08, 0.04, 0.95)
-    held.text = font(held, "GameFontNormalSmall", "LEFT")
-    held.text:SetPoint("LEFT", held, "LEFT", 4, 0)
-    held.show = CreateFrame("Button", nil, held)
-    held.show:SetSize(60, 16)
-    held.show.text = font(held.show, "GameFontHighlightSmall", "LEFT")
-    held.show.text:SetAllPoints(held.show)
-    held.show:SetPoint("LEFT", held.text, "RIGHT", 6, 0)
-    held.show:SetScript("OnClick", function() GroupesPanel.Redraw(true, true) end)
+    held.text = styled(held, "status", "LEFT")
+    held.text:SetPoint("LEFT", held, "LEFT", 6, 0)
+    held.show = link(held, function() GroupesPanel.Redraw(true, true) end)
+    held.show.text:SetTextColor(1, 1, 1)
+    held.show:SetPoint("LEFT", held.text, "RIGHT", 8, 0)
     held:SetScript("OnEnter", function(self) tipLines(self, { { L("GROUPS_HELD_TIP"), 1, 1, 1 } }) end)
     held:SetScript("OnLeave", hideTip)
     held:Hide()
     panel.held = held
     -- A notice instead of the list's actions (a member who isn't the leader).
-    panel.notice = font(page, "GameFontNormalSmall", "LEFT")
+    panel.notice = styled(page, "status", "LEFT")
     panel.notice:SetWordWrap(true)
     panel.notice:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 12, 10)
     panel.notice:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, 10)
@@ -1378,23 +1799,23 @@ local function build()
     foot:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 6, 4)
     foot:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -6, 4)
     foot:SetHeight(GroupesPanel.FOOTER_H)
-    foot.left = button(foot, 150, 22)
-    foot.left:SetPoint("BOTTOMLEFT", foot, "BOTTOMLEFT", 2, 2)
-    foot.right = button(foot, 150, 22)
-    foot.right:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", -2, 2)
-    foot.right2 = button(foot, 80, 22)
+    foot.left = button(foot, 160, S.button)
+    foot.left:SetPoint("BOTTOMLEFT", foot, "BOTTOMLEFT", 2, 3)
+    foot.right = button(foot, 160, S.button)
+    foot.right:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", -2, 3)
+    foot.right2 = button(foot, 84, S.button)
     foot.right2:SetPoint("RIGHT", foot.right, "LEFT", -4, 0)
     foot.status = CreateFrame("Frame", nil, foot)
     foot.status:SetHeight(GroupesPanel.STATUS_H)
-    foot.status:SetPoint("BOTTOMLEFT", foot, "BOTTOMLEFT", 2, 26)
-    foot.status:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", -2, 26)
+    foot.status:SetPoint("BOTTOMLEFT", foot, "BOTTOMLEFT", 2, S.button + 6)
+    foot.status:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", -2, S.button + 6)
     foot.status.dot = tex(foot.status); foot.status.dot:SetSize(8, 8)
     foot.status.dot:SetColorTexture(0.2, 0.9, 0.2, 1)
     foot.status.dot:SetPoint("LEFT", foot.status, "LEFT", 2, 0)
-    foot.status.text = font(foot.status, "GameFontHighlightSmall", "LEFT")
+    foot.status.text = styled(foot.status, "text", "LEFT")
     foot.status.text:SetPoint("LEFT", foot.status.dot, "RIGHT", 5, 0)
     foot.status.text:SetPoint("RIGHT", foot.status, "RIGHT", 0, 0)
-    foot.status.extend = button(foot.status, 80, 18)
+    foot.status.extend = button(foot.status, 84, GroupesPanel.STATUS_H)
     foot.status.extend:SetPoint("RIGHT", foot.status, "RIGHT", 0, 0)
     foot.status:SetScript("OnEnter", function(self) if self.tip then tipLines(self, { { self.tip, 1, 1, 1 } }) end end)
     foot.status:SetScript("OnLeave", hideTip)
@@ -1406,6 +1827,7 @@ local function build()
 end
 
 -- The footer, by situation.
+local drawCounters
 local function drawFooter(m, me)
     local foot = panel.foot
     local mf = m.myFlag and not m.myFlag.ended and m.myFlag or nil
@@ -1450,18 +1872,18 @@ local function drawFooter(m, me)
         ext:SetShown((mf.endsAt or t) - t <= Groupes.EXTEND_WINDOW)
         ext:SetText(L("GROUPS_EXTEND"))
         ext:SetScript("OnClick", function() GroupesPanel.Act("Extend", "F") end)
-        foot.status.text:SetPoint("RIGHT", foot.status, "RIGHT", ext:IsShown() and -84 or 0, 0)
+        foot.status.text:SetPoint("RIGHT", foot.status, "RIGHT", ext:IsShown() and -90 or 0, 0)
         foot.status:Show()
         foot.right:SetText(L("GROUPS_REMOVE"))
-        foot.right:SetWidth(80)
+        foot.right:SetWidth(84)
         foot.right:SetScript("OnClick", function() GroupesPanel.Act("LowerFlag") end)
         foot.right2:SetText(L("GROUPS_EDIT"))
         foot.right2:SetScript("OnClick", function() PP.GroupesForm.OpenAvail(true) end)
         foot.right2:Show()
-        footH = footH + GroupesPanel.STATUS_H + 4
+        footH = footH + GroupesPanel.STATUS_H + 6
     else
         foot.right:SetText(L("GROUPS_AVAIL"))
-        foot.right:SetWidth(150)
+        foot.right:SetWidth(160)
         foot.right:SetScript("OnClick", function() PP.GroupesForm.OpenAvail(false) end)
         foot.right:SetEnabled(not me.inGroup)
     end
@@ -1479,21 +1901,49 @@ local function drawBand(me)
     elseif f.act.GenerateMenu then f.act:GenerateMenu() end
     f.rolesLabel:SetText(L("GROUPS_ROLES"))
     local toggles = GroupesPanel.Toggles(me.guid)
+    -- Lit: the roles Groupes compatibles counts (the ticked ones, or all of
+    -- the class's when none is). A class with one role shows it lit, fixed.
+    local n, ticked = 0, false
+    for _, b in ipairs(f.roles) do
+        if me.classRoles[b.role] then
+            n = n + 1
+            ticked = ticked or toggles[b.role] == true
+        end
+    end
     local x = 0
     for _, b in ipairs(f.roles) do
         local can = me.classRoles[b.role] == true
         b:SetShown(can)
         if can then
+            b.single = n == 1
             b:ClearAllPoints()
             b:SetPoint("LEFT", f.rolesLabel, "RIGHT", 6 + x, 0)
             GroupesPanel.SetRole(b.icon, b.role)
-            b.icon:SetAlpha(toggles[b.role] and 1 or 0.4)
-            b:SetChecked(toggles[b.role] == true)
-            x = x + 22
+            local lit = b.single or not ticked or toggles[b.role] == true
+            b.icon:SetAlpha(lit and 1 or 0.4)
+            b:SetChecked(b.single or toggles[b.role] == true)
+            x = x + S.roleBand + 3
         end
     end
     f.compat:SetChecked(GroupesPanel.Compat())
     if f.compat.text then f.compat.text:SetText(L("GROUPS_COMPAT")) end
+end
+
+-- The band's counters: the sections' counts, hidden while publishing and on
+-- the empty board. French says "0 groupe", English "0 groups".
+local function counted(base, n)
+    if n == 1 then return L(base .. "1", n) end
+    if n == 0 then return L(base .. "0", n) end
+    return L(base .. "N", n)
+end
+GroupesPanel.Counted = counted
+function drawCounters(counts)
+    local c = panel.counters
+    local show = view.mode ~= "publish" and counts ~= nil and not counts.empty
+    c:SetShown(show)
+    if not show then return end
+    linkText(c.groups, counted("GROUPS_COUNT_G", counts.groups))
+    linkText(c.players, counted("GROUPS_COUNT_P", counts.players))
 end
 
 -- Lays the rows out from the top; keeps the first visible entry where it was.
@@ -1523,6 +1973,9 @@ local function layout(els)
         local r = rows[el.key]
         if r and r.kind ~= el.kind then releaseRow(r); r = nil end
         if not r then r = newRow(el.kind); rows[el.key] = r end
+        if el.kind == "welcome" then
+            el.h = math.max(GroupesPanel.H.welcome, math.floor((scroll:GetHeight() or 0) - 4))
+        end
         r.el, r.top = el, y
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
@@ -1531,7 +1984,7 @@ local function layout(els)
         INIT[el.kind](r, el)
         if el.key == anchorKey then newOffset = y + anchorDelta end
         shown[#shown + 1] = el.key
-        y = y + el.h + 1
+        y = y + el.h + S.rowGap
     end
     content:SetHeight(math.max(y, 1))
     if newOffset and newOffset ~= offset then scroll:SetVerticalScroll(math.max(0, newOffset)) end
@@ -1559,6 +2012,7 @@ local function sameOrder(els)
         if shown[i] ~= el.key then return false end
         local r = rows[el.key]
         if not r or r.kind ~= el.kind then return false end
+        if el.kind ~= "welcome" and r.el and r.el.h ~= el.h then return false end   -- a row grew or shrank
     end
     return true
 end
@@ -1575,16 +2029,19 @@ function GroupesPanel.Redraw(structural, force)
     local c = src.core()
     if not c then return end
     local m = c.Model()
-    local els, me = GroupesPanel.Elements(src, m, GetTime())
+    GroupesPanel.MeasureColumns(panel.measure)
+    local els, me, counts = GroupesPanel.Elements(src, m, GetTime())
     local _, leaderName = src.members()
-    current = { src = src, m = m, me = me, els = els, ended = current and current.ended or {}, leaderName = leaderName }
+    current = { src = src, m = m, me = me, els = els, ended = current and current.ended or {}, leaderName = leaderName,
+                counts = counts }
     panel.demo:SetText(src.live and "" or L("GROUPS_DEMO"))
     drawBand(me)
+    drawCounters(counts)
     local footH = drawFooter(m, me)
     panel.scroll:ClearAllPoints()
     local top = GroupesPanel.LIST_TOP + 2
     panel.scroll:SetPoint("TOPLEFT", PP.FinderTab.Page(), "TOPLEFT", 6, -top)
-    panel.scroll:SetPoint("BOTTOMRIGHT", PP.FinderTab.Page(), "BOTTOMRIGHT", -24, footH + 6)
+    panel.scroll:SetPoint("BOTTOMRIGHT", PP.FinderTab.Page(), "BOTTOMRIGHT", -24, footH + GroupesPanel.FOOT_GAP)
     if view.mode == "publish" then
         panel.scroll:Hide(); panel.held:Hide()
         PP.GroupesForm.Draw(src, m, me)
@@ -1669,5 +2126,6 @@ GroupesPanel._test = {
         view.folded, view.open, view.applyRole, view.applyNote, view.applyError = {}, nil, nil, "", nil
         view.showAll, view.closedMine, view.mode, view.joinedAt = false, nil, "browse", {}
         activityCache = {}
+        GroupesPanel._forgetMeasure()
     end,
 }

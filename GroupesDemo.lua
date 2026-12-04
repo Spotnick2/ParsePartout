@@ -1,5 +1,6 @@
 -- GroupesDemo.lua: the group board with invented data, on dev builds only
--- (#6, docs/GROUPES.md, "The demo"): /pp demo [groupe, raid ou membre].
+-- (#6, docs/GROUPES.md, "The demo"): /pp demo [groupe, raid, membre, vide
+-- ou un].
 --
 -- A real core (Groupes.NewCore) hears invented guildmates through its own
 -- OnMessage, from lines built and decoded as the wire would carry them. Its
@@ -19,10 +20,19 @@ local L = PP.L
 local GroupesDemo = {}
 PP.GroupesDemo = GroupesDemo
 
-GroupesDemo.LEVEL = 58            -- the player's level in the demo: the 60s raids read "niveau trop bas"
+GroupesDemo.LEVEL = 58            -- the player's level only when the client can't say
 GroupesDemo.REFRESH = 180         -- invented entries are heard again, as a real owner refreshes
 GroupesDemo.SCENARIOS = { [""] = "solo", solo = "solo", groupe = "group", group = "group",
-                          raid = "raid", membre = "member", member = "member" }
+                          raid = "raid", membre = "member", member = "member",
+                          vide = "empty", empty = "empty", un = "one", one = "one" }
+
+-- The player's own level: the demo filters as the live board does (a level
+-- 47 doesn't see a group for 55 as compatible).
+function GroupesDemo.Level()
+    local lvl = UnitLevel and UnitLevel("player")
+    if PP.API.IsSecret(lvl) or type(lvl) ~= "number" or lvl < 1 then return GroupesDemo.LEVEL end
+    return lvl
+end
 
 local FIRST = { "Annick", "Hugo", "Léa", "Maxime", "Kira", "Paul", "Jeanne", "Éloi", "Maëlle", "Noé",
                 "Rosalie", "Félix", "Anaïs", "Théo", "Zoé", "Gaël", "Inès", "Jérôme", "Océane", "Loïc" }
@@ -30,6 +40,8 @@ local LAST = { "Dubois", "Sapin", "Frêne", "Tilleul", "Orage", "Chêne", "Lapin
                "Saule", "Tremble", "Cèdre", "Pruche", "Épinette", "Noyer", "Charme", "Sorbier", "Aulne", "Hêtre" }
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local PEOPLE = 48
+-- One guildmate with a long name, for the rows' widths.
+GroupesDemo.LONG_NAMES = { [7] = "Marie-Évangéline Bouleau-Tremblay" }
 
 -- Invented guildmate i: one name per i (a first name and a surname never
 -- repeat together), a class, a level from 38 to 60.
@@ -37,7 +49,7 @@ function GroupesDemo.Person(i)
     local f = (i - 1) % #FIRST
     local s = ((i - 1) * 7 + math.floor((i - 1) / #FIRST)) % #LAST
     local level = 60 - ((i * 7) % 23)
-    return { guid = string.format("Player-0-DE%06d", i), name = FIRST[f + 1] .. " " .. LAST[s + 1],
+    return { guid = string.format("Player-0-DE%06d", i), name = GroupesDemo.LONG_NAMES[i] or (FIRST[f + 1] .. " " .. LAST[s + 1]),
              classToken = CLASSES[(i * 5) % #CLASSES + 1], level = level, online = true, offline = false }
 end
 
@@ -167,7 +179,9 @@ local function react(d, kind, fields, channel, target)
 end
 
 local function seedEntries(d)
+    if d.scenario == "empty" then return end
     for i, s in ipairs(GroupesDemo.LISTINGS) do
+        if d.scenario == "one" and i > 1 then break end
         local row = people(d, s.who)
         local kind = s.kind or kindOf(s.activity)
         if row and kind and kindOf(s.activity, kind) == kind then
@@ -177,6 +191,7 @@ local function seedEntries(d)
         end
     end
     for i, s in ipairs(GroupesDemo.FLAGS) do
+        if d.scenario == "one" then break end
         local row = people(d, s.who)
         if row then
             local id = 3000000 + i
@@ -234,7 +249,7 @@ local function newDemo(scenario)
     local _, token = UnitClass("player")
     token = plain(token)
     d.self = { guid = type(guid) == "string" and guid or "Player-0-DE000000", name = type(name) == "string" and name or "?",
-               level = GroupesDemo.LEVEL, classToken = token, online = true, offline = false }
+               level = GroupesDemo.Level(), classToken = token, online = true, offline = false }
     for i = 1, PEOPLE do
         local row = GroupesDemo.Person(i)
         if row.name ~= d.self.name then d.rows[row.guid], d.byName[row.name] = row, row end
@@ -262,7 +277,7 @@ local function newDemo(scenario)
         byGuid = function(g) return d.rows[g] end,
         self = function() return d.self end,
         group = function() return d.group end,
-        myLevel = function() return GroupesDemo.LEVEL end,
+        myLevel = function() return d.self.level end,
         myRoles = PP.GroupesLive.MyRoles,
         lockdown = function() return false end,
         activity = PP.GroupesLive.Activity,
@@ -281,7 +296,7 @@ local function newDemo(scenario)
         mainName = function(g) return d.mains[g] end,
         me = function()
             local g = d.group
-            return { guid = d.self.guid, level = GroupesDemo.LEVEL, roles = PP.GroupesLive.MyRoles(),
+            return { guid = d.self.guid, level = d.self.level, roles = PP.GroupesLive.MyRoles(),
                      classToken = d.self.classToken, inGroup = g.inGroup, isLeader = g.isLeader, size = g.size }
         end,
         members = function()
@@ -315,9 +330,10 @@ function GroupesDemo.Start(arg)
     demo = d
     hearAll(d)
     if scenario == "solo" then
-        -- Three applications: the first is invited, the third refused.
+        -- Four applications, where the level allows: the first is invited,
+        -- the third refused, the others wait.
         local m = d.core.Model()
-        for _, act in ipairs({ 799, 808, 805 }) do
+        for _, act in ipairs({ 799, 808, 805, 803 }) do
             for _, l in ipairs(m.listings) do
                 if l.activity == act then
                     for _, r in ipairs({ "t", "h", "d" }) do

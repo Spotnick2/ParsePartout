@@ -26,6 +26,8 @@ local ACTIVITIES = {
               minLevel = 0, minLevelSuggestion = 44, orderIndex = 2 },
     [839] = { fullName = "Cœur du Magma", shortName = "", categoryID = 114, maxNumPlayers = 40,
               minLevel = 0, minLevelSuggestion = 60, orderIndex = 1 },
+    [813] = { fullName = "Haches-Tripes (est)", shortName = "", categoryID = 2, maxNumPlayers = 5,
+              minLevel = 0, minLevelSuggestion = 55, orderIndex = 3 },
 }
 local DENISE, EMILE = "Player-1-0000D0E1", "Player-1-0000E111"
 
@@ -110,8 +112,10 @@ end
 fresh()
 check(page:IsShown(), "the page shows")
 check(T().panel() ~= nil, "  the panel is built on it")
-eq(kinds(), "header,empty,header,empty", "an empty board: Groupes en recrutement and Joueurs disponibles, each empty")
-eq(row("E:groups").text:GetText(), "Aucun groupe de la guilde ne recrute pour l'instant.", "  the empty line, in French")
+eq(kinds(), "welcome", "an empty board: one welcome, no empty sections")
+eq(row("W:board").heading:GetText(), "Trouvez un groupe dans votre guilde", "  its heading, in French")
+eq(row("W:board").hint:GetText(), "Publiez une annonce ou indiquez votre disponibilité.", "  and what to do")
+check(not T().panel().counters:IsShown(), "  no counters over an empty board")
 
 from("Carl Martin", "GL", GL(100, 799, "d", { t = 1, h = 1, d = 1 }, 2, 15, "Élites à Orgrimmar, ça part"))
 local k = listingKey(799)
@@ -125,6 +129,24 @@ eq(r.size:GetText(), "2/5", "  the size against the capacity")
 eq(r.min:GetText(), "15+", "  the minimum level")
 eq(r.thumb:GetTexture(), 131833, "  the instance's loading screen as its thumbnail")
 eq(row("H:groups").count:GetText(), "(1)", "  the section counts it")
+eq(row("H:groups").title:GetText(), "Recrutement", "  under Recrutement")
+check(T().panel().counters:IsShown(), "the band's counters show")
+eq(T().panel().counters.groups.text:GetText(), "1 groupe", "  1 groupe")
+eq(T().panel().counters.players.text:GetText(), "0 joueur", "  0 joueur")
+do
+    local P = PP.GroupesPanel
+    local cols, C, S = P.Columns(r:GetWidth()), P.COLS, P.STYLE
+    local m = T().panel().measure
+    local function w(key, text) P.SetStyle(m, key); m:SetText(text); return m:GetUnboundedStringWidth() end
+    check(C.size.w >= w("number", "38/40") and C.min.w >= w("number", "60+"), "the columns hold 38/40 and 60+")
+    check(C.need.w >= 3 * (S.role + 1 + w("count", "10")), "  three roles with two-digit counts")
+    check(C.size.w >= w("col", "Taille") + P.ARROW_ROOM, "  a sortable label and its arrow")
+    check(cols.size + C.size.w <= cols.min and cols.min + C.min.w <= cols.need and cols.need + C.need.w <= cols.age
+          and cols.age + C.age.w <= r:GetWidth(), "  side by side, inside the row")
+    check(P.TEXT_X + cols.textW <= cols.size - S.colGap, "  the text stops before the first column")
+    check(r.name:GetWidth() <= cols.textW, "  the instance's name inside it")
+    check(r.leader:GetWidth() + r.note:GetWidth() <= cols.textW, "  the leader's line too")
+end
 WoW.enter(r)
 local tip = tipText()
 check(tip:find("Deadmines", 1, true) ~= nil, "  its tooltip names it in the other language (GroupesData)")
@@ -135,6 +157,20 @@ local unknown = listingKey(4242)
 check(unknown ~= nil and row(unknown).name:GetText() == "Autre", "an id the client doesn't know reads Autre")
 from("Émile Côté", "GL", GL(400, 808, "d", { t = 0, h = 1, d = 2 }, 3, 0))
 eq(row(listingKey(808)).name:GetText(), "Zul’Farrak", "no short name: the full name")
+do
+    local S = PP.GroupesPanel.STYLE
+    local want = S.thumb.w / S.thumb.h
+    local info = WoW.atlases["groupfinder-button-dungeons"]
+    local c = row(unknown).thumb._texCoord
+    check(c[1] >= info.leftTexCoord and c[2] <= info.rightTexCoord and c[3] >= info.topTexCoord
+          and c[4] <= info.bottomTexCoord, "no loading screen: the kind's banner, cropped inside its atlas")
+    local aw = (c[2] - c[1]) / (info.rightTexCoord - info.leftTexCoord) * info.width
+    local ah = (c[4] - c[3]) / (info.bottomTexCoord - info.topTexCoord) * info.height
+    check(math.abs(aw / ah - want) < 0.01, "  at the thumbnail's aspect")
+    local l = row(k).thumb._texCoord
+    check(math.abs((l[2] - l[1]) * PP.GroupesPanel.LOADING_ASPECT / (l[4] - l[3]) - want) < 0.01,
+          "a loading screen: cropped at the thumbnail's aspect")
+end
 
 --------------------------------------------------------------------------------
 -- Applying inline, the state on the row
@@ -147,8 +183,9 @@ check(row(applyKey) ~= nil, "a click opens the application under the row")
 local a = row(applyKey)
 local shownRoles = {}
 for _, cb in ipairs(a.radios) do if cb:IsShown() then shownRoles[#shownRoles + 1] = cb.role end end
-eq(table.concat(shownRoles), "d", "  only the needed roles the class can take (a mage: damage)")
-check(a.radios[3]:GetChecked(), "  preselected")
+eq(table.concat(shownRoles), "", "  a class with one role has nothing to choose: no radio")
+check(a.only:IsShown(), "  its role shown instead")
+eq(a.onlyWord:GetText(), "Dégâts", "  damage, for a mage")
 typeInto(a.note, "dispo 1 h, vocal ok")
 eq(a.count:GetText(), "19/40", "  the note's letters counted")
 WoW.click(a.go)
@@ -159,11 +196,27 @@ eq(ga[1] and ga[1].target, "Carl Martin", "  to the leader")
 eq(ga[1] and ga[1].fields[3], "d", "  as damage")
 eq(ga[1] and ga[1].fields[4], "dispo 1 h, vocal ok", "  with the note")
 check(row(applyKey) == nil, "  the form closes")
-local status = row(k .. ":s")
-check(status ~= nil, "  a status line under the row")
-eq(status and status.text:GetText(), "En attente · Dégâts · envoyée à l'instant", "  pending, the role, just now")
-eq(status and status.withdraw:GetText(), "Retirer", "  with Retirer")
+local status = row(k)
+check(status.st:IsShown(), "  a third line on the row")
+eq(status.st:GetText(), "En attente · Dégâts", "  pending, the role")
+eq(status.el.h, PP.GroupesPanel.H.listing + PP.GroupesPanel.H.appLine, "  the row grows by that line")
+check(status.stIcon:IsShown(), "  an hourglass")
+eq(status.withdraw:GetText(), "Retirer", "  with Retirer")
+WoW.enter(status)
+check(tipText():find("Envoyée à l'instant", 1, true) ~= nil, "  when it was sent, in the tooltip")
+WoW.leave(status)
 eq(ParsePartoutDB.groups.roles[PP.Roster.Self().guid], "d", "the role applied as is the character's preference")
+do
+    local shownToggles, single = {}, nil
+    for _, b in ipairs(T().panel().filters.roles) do
+        if b:IsShown() then shownToggles[#shownToggles + 1] = b.role; single = b end
+    end
+    eq(table.concat(shownToggles), "d", "the band: a mage's one role")
+    check(single.single and single:GetChecked(), "  lit and fixed")
+    WoW.click(single)
+    check(single:GetChecked(), "  a click doesn't turn it off")
+    eq(next(PP.GroupesPanel.Toggles(PP.Roster.Self().guid)), nil, "  nor narrows anything")
+end
 
 -- A group one applied to is never hidden: the Raids filter keeps it.
 PP.GroupesPanel.SetActFilter("r")
@@ -173,9 +226,10 @@ eq(ParsePartoutDB.groups.act, "r", "  the filter is saved")
 PP.GroupesPanel.SetActFilter("all")
 
 WoW.addonSent = {}
-WoW.click(row(k .. ":s").withdraw)
+WoW.click(row(k).withdraw)
 eq(#sent("GW"), 1, "Retirer sends the withdrawal")
-check(row(k .. ":s") == nil, "  the status line goes")
+check(not row(k).st:IsShown(), "  the state line goes")
+eq(row(k).el.h, PP.GroupesPanel.H.listing, "  and the row shrinks back")
 
 --------------------------------------------------------------------------------
 -- Groupes compatibles: what it hides, and says
@@ -197,6 +251,16 @@ eq(ParsePartoutDB.groups.compat, false, "unticking Groupes compatibles is saved"
 check(listingKey(839) ~= nil, "  and shows every group")
 WoW.click(T().panel().filters.compat)
 check(listingKey(839) == nil, "ticked again: hidden again")
+PP.GroupesPanel.SetActFilter("r")
+local fr = row("X:groups")
+eq(fr and fr.el.kind, "filtered", "Raids only, the raid too high: nothing matches, said")
+eq(fr.text:GetText(), "Aucun groupe ne correspond à vos filtres.", "  in French")
+check(fr.why:GetText():find("niveau trop bas", 1, true) ~= nil, "  with why")
+WoW.click(fr.reset)
+eq(ParsePartoutDB.groups.act, nil, "Réinitialiser les filtres: every activity again")
+check(listingKey(839) ~= nil and listingKey(799) ~= nil, "  and every group shown")
+T().view.showAll = false
+PP.GroupesPanel.Redraw(true)
 
 --------------------------------------------------------------------------------
 -- The sort, and rows that don't move under the pointer
@@ -367,6 +431,12 @@ eq(gl[1] and gl[1].fields[7], "15", "  the minimum level")
 eq(gl[1] and gl[1].fields[9], "Élites à Zul’Farrak, ça part", "  the note")
 eq(PP.GroupesPanel.Mode(), "browse", "  the form closes")
 check(keyOf("mine") ~= nil, "Mon groupe: the leader's card")
+do
+    local at = {}
+    for i, key in ipairs(T().shown()) do at[key] = i end
+    check(at[keyOf("mine")] < at["H:players"] and at["H:players"] < at["H:others"],
+          "  leading: Mon groupe, Joueurs disponibles, then Autres groupes")
+end
 check(not footer():IsShown(), "  no footer while leading")
 eq(page.title:GetText(), "Groupes de la guilde", "  the title back")
 
@@ -450,7 +520,8 @@ check(av:IsShown(), "  above the footer")
 check(T().panel().scroll:IsShown(), "  the list stays")
 local can = {}
 for _, cb in ipairs(av.roles) do if cb:IsShown() then can[#can + 1] = cb.role end end
-eq(table.concat(can), "d", "  only the class's roles")
+eq(table.concat(can), "", "  a class with one role: nothing to tick")
+check(av.only:IsShown() and av.onlyWord:GetText() == "Dégâts", "  its role shown")
 typeInto(av.note, "Gnomeregan ou Mortemines")
 WoW.addonSent = {}
 WoW.click(av.foot.go)
@@ -472,6 +543,11 @@ check(flag and flag.endsAt - GetTime() > 50 * 60, "  it extends the availability
 check(not footer().status.extend:IsShown(), "  and goes until its next last ten minutes")
 
 from("Émile Côté", "LF", { id = 600, rev = 600, kind = "d", activity = 0, roles = "th", age = 0, note = "" })
+eq(T().panel().counters.players.text:GetText(), "2 joueurs", "the band counts the available players")
+WoW.click(row("H:players"))
+check(row("H:players").el.folded, "Joueurs disponibles folded")
+WoW.click(T().panel().counters.players)
+check(not row("H:players").el.folded, "  a click on 2 joueurs unfolds it")
 local ek = keyOf("player", function(el) return not el.me end)
 local menus = {}
 local realMenu = PP.API.MemberMenu
@@ -490,7 +566,8 @@ from("Carl Martin", "GL", GL(100, 799, "d", { t = 1, h = 1, d = 1 }, 2, 15))
 SlashCmdList.PARSEPARTOUT("langue en")
 WoW.advance(1)
 eq(page.title:GetText(), "Guild groups", "/pp langue en: the title in English")
-eq(row("H:groups").title:GetText(), "Groups recruiting", "  the sections")
+eq(row("H:groups").title:GetText(), "Recruiting", "  the sections")
+eq(T().panel().counters.groups.text:GetText(), "1 Group", "  the counters")
 eq(row(listingKey(799)).name:GetText(), "Mortemines", "  the instance stays the client's")
 SlashCmdList.PARSEPARTOUT("langue fr")
 WoW.advance(1)
@@ -512,7 +589,7 @@ SlashCmdList.PARSEPARTOUT("demo")
 WoW.advance(1)
 check(PP.GroupesDemo.Active(), "/pp demo on a dev build: the demo")
 check(finder:IsShown() and page:IsShown(), "  opened through the real opener, on our page")
-eq(T().panel().demo:GetText(), "DÉMO : données inventées", "  the band says so")
+eq(T().panel().demo:GetText(), "DÉMO", "  the band says so")
 check(listingKey(799) ~= nil, "  invented listings, by the client's names")
 WoW.advance(10)
 eq(boardSent(), 0, "  nothing of the board sent (no query, no application)")
@@ -542,5 +619,28 @@ eq(boardSent(), 0, "  and nothing leaves")
 HideUIPanel(finder)
 check(not PP.GroupesDemo.Active(), "the page hides: the demo ends")
 check(PP.GroupesLive.Source().live, "  the live board is the source again")
+
+fresh({ dev = true })
+WoW.level = 47
+SlashCmdList.PARSEPARTOUT("demo")
+WoW.advance(1)
+check(listingKey(808) ~= nil, "the demo at the character's level: a group for 44 shows to a 47")
+check(listingKey(813) == nil, "  a group for 55 doesn't")
+SlashCmdList.PARSEPARTOUT("demo vide")
+WoW.advance(1)
+eq(kinds(), "welcome", "/pp demo vide: the empty board")
+
+--------------------------------------------------------------------------------
+-- An application closed by a full group
+--------------------------------------------------------------------------------
+
+fresh()
+from("Carl Martin", "GL", GL(100, 799, "d", { t = 1, h = 1, d = 1 }, 2, 15))
+WoW.click(row(listingKey(799)), "LeftButton")
+WoW.click(row(listingKey(799) .. ":a").go)
+from("Carl Martin", "GX", { id = 100, reason = "f" })
+local rk = keyOf("result")
+check(rk ~= nil, "the group filled: a result line")
+eq(rk and row(rk).text:GetText(), "Groupe complet · Candidature fermée", "  that says so")
 
 done("test_groupes_ui")

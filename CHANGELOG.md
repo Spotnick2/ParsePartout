@@ -35,7 +35,7 @@ Release notes are in French first, then English.
   directory's **Groups** button, or `/pp groups`). A leader posts their group there: the
   instance, the roles wanted (suggested from the instance and the group), the minimum level and a
   note. Guildmates apply with a role and a note, and the leader invites with one click, with the
-  game's own invite. Without a group, you can make yourself available for an hour. By default
+  game's own invite. Without a group, you can list yourself as available for an hour. By default
   only the groups you can join are shown, and a group you applied to always stays in view.
   Everything stays in the guild: nothing shows in the public group finder. The option **Guild
   group board** turns it all off: nothing is sent or received.

@@ -517,10 +517,14 @@ function Groupes.NewCore(d, carry)
         app.state, app.endedAt = state, now()
         app.result = (state == "refused" or state == "declined" or state == "closed") or nil
     end
-    -- The listing at key ended (a GX, a replacement): its applications close.
-    local function closeApps(k, uptoId)
+    -- The listing at key ended (a GX, a replacement): its applications close,
+    -- with the GX's reason when it gave one (f: the group filled).
+    local function closeApps(k, uptoId, why)
         local app = apps[k]
-        if open(app) and app.id <= uptoId then endApp(app, "closed") end
+        if open(app) and app.id <= uptoId then
+            endApp(app, "closed")
+            app.why = why
+        end
     end
 
     local function onAnswer(row, m)
@@ -621,7 +625,7 @@ function Groupes.NewCore(d, carry)
         if rec and rec.id and m.id < rec.id then return end
         rec = record(row, t)
         rec.id, rec.removed, rec.removedAt, rec.reason, rec.touched = m.id, true, now(), m.reason, now()
-        if t == "L" then closeApps(k, m.id) end
+        if t == "L" then closeApps(k, m.id, m.reason) end
         changed()
     end
 
@@ -1160,7 +1164,8 @@ function Groupes.NewCore(d, carry)
                 local expired = t - rec.heardAt >= G.EXPIRY
                 if rec.t == "L" and (not expired or open(app)) then
                     local v = listingView(rec)
-                    v.app = app and { state = app.state, role = app.role, op = app.op, reason = app.reason, since = app.since } or nil
+                    v.app = app and { state = app.state, role = app.role, op = app.op, reason = app.reason, since = app.since,
+                                      result = app.result, why = app.why } or nil
                     m.listings[#m.listings + 1] = v
                 elseif rec.t == "F" and not expired then
                     m.flags[#m.flags + 1] = { key = k, guid = rec.guid, name = rec.name, id = rec.id, rev = rec.rev,
@@ -1172,7 +1177,7 @@ function Groupes.NewCore(d, carry)
         for k, app in pairs(apps) do
             m.apps[#m.apps + 1] = { key = k, leaderGuid = app.leaderGuid, leaderName = app.leaderName, id = app.id,
                                     op = app.op, role = app.role, state = app.state, reason = app.reason, since = app.since,
-                                    result = app.result }
+                                    result = app.result, why = app.why }
         end
         local L = own.L
         if L then

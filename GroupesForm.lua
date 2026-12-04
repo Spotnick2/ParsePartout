@@ -19,8 +19,8 @@ PP.GroupesForm = GroupesForm
 GroupesForm.TEMPLATE = { d = { t = 1, h = 1, d = 3 }, r = { t = 4, h = 8, d = 28 }, a = { t = 0, h = 0, d = 0 } }
 GroupesForm.ANY_FREE = 10        -- the free spots assumed for an activity without capacity
 GroupesForm.CATEGORIES = { d = { 2 }, r = { 114 }, a = { 116, 118, 120 } }
-GroupesForm.FOOTER_H = 32
-GroupesForm.AVAIL_H = 120
+GroupesForm.FOOTER_H = 34
+GroupesForm.AVAIL_H = 160         -- the availability panel and its footer
 
 local P = function() return PP.GroupesPanel end
 local esc = function(s) return PP.Annuaire.Esc(s) end
@@ -195,17 +195,28 @@ end
 --------------------------------------------------------------------------------
 
 local function font(parent, object, justify) return P().Font(parent, object, justify) end
+local function styled(parent, key, justify) return P().Styled(parent, key, justify) end
 local function button(parent, w, h, fn) return P().Button(parent, w, h, fn) end
 
+-- The form's measurements, beside the panel's STYLE.
+GroupesForm.LAYOUT = {
+    labelX = 6, fieldX = 132,    -- a field's label, and where its control starts
+    chipH = 24, chipGap = 4, chipMax = 200,
+    stepperH = 24, stepperGap = 2,
+    noteH = 22,
+    preview = 4,                 -- the preview's frame, around its row
+}
+local LY = GroupesForm.LAYOUT
+
 local function section(parent, y, key)
-    local t = font(parent, "GameFontNormalMed1", "LEFT")
+    local t = styled(parent, "section", "LEFT")
     t:SetPoint("TOPLEFT", parent, "TOPLEFT", 4, y)
     local line = parent:CreateTexture(nil, "BORDER")
     line:SetColorTexture(0.79, 0.64, 0.29, 0.35)
     line:SetHeight(1)
-    line:SetPoint("TOPLEFT", parent, "TOPLEFT", 2, y - 16)
-    line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -2, y - 16)
-    local right = font(parent, "GameFontHighlightSmall", "RIGHT")
+    line:SetPoint("TOPLEFT", parent, "TOPLEFT", 2, y - 18)
+    line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -2, y - 18)
+    local right = styled(parent, "text", "RIGHT")
     right:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4, y - 2)
     return { title = t, right = right, key = key }
 end
@@ -213,7 +224,7 @@ end
 local function dropdown(parent, w, items, isSelected, select)
     local tpl = PP.Annuaire.Template("WowStyle1DropdownTemplate", "UIPanelButtonTemplate")
     local dd = CreateFrame(tpl == "UIPanelButtonTemplate" and "Button" or "DropdownButton", nil, parent, tpl)
-    dd:SetSize(w, 20)
+    dd:SetSize(w, 22)
     if tpl == "WowStyle1DropdownTemplate" then
         dd:SetupMenu(function(_, root)
             for _, it in ipairs(items()) do
@@ -244,31 +255,44 @@ end
 local function radio(parent, text, onClick)
     local cb = CreateFrame("CheckButton", nil, parent, "UIRadioButtonTemplate")
     cb:SetSize(16, 16)
-    cb.label = font(cb, "GameFontHighlight", "LEFT")
+    cb.label = styled(cb, "text", "LEFT")
     cb.label:SetPoint("LEFT", cb, "RIGHT", 3, 0)
     cb:SetScript("OnClick", onClick)
     return cb
 end
 
-local function noteBox(parent, w, max, onChange)
+-- A note's box: as wide as it is given, its letters counted at its right
+-- end, a placeholder while empty.
+local function noteBox(parent, max, placeholder, onChange)
     local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-    box:SetSize(w, 20)
+    box:SetHeight(LY.noteH)
     box:SetAutoFocus(false)
     GroupesForm.LimitLetters(box, max)
-    box.count = font(parent, "GameFontDisableSmall", "LEFT")
-    box.count:SetPoint("LEFT", box, "RIGHT", 6, 0)
+    box.count = styled(parent, "hint", "RIGHT")
+    box.count:SetWidth(44)
     box:SetScript("OnTextChanged", function(self, user)
         if user then onChange(self:GetText()) end
         self.count:SetText(GroupesForm.Letters(self:GetText()) .. "/" .. max)
+        P().UpdatePlaceholder(self)
     end)
     box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    P().Placeholder(box, placeholder)
     return box
+end
+-- Places a note's box on a line: its label at x, the box to the right edge
+-- less its counter.
+local function placeNote(parent, box, label, y)
+    label:SetPoint("TOPLEFT", parent, "TOPLEFT", LY.labelX, y - 4)
+    box.count:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4, y - 5)
+    box:SetPoint("TOPLEFT", parent, "TOPLEFT", LY.fieldX + 4, y)
+    box:SetPoint("RIGHT", box.count, "LEFT", -8, 0)
 end
 
 local function setBox(box, text, max)
     if box:GetText() ~= text then box:SetText(text) end
     box.count:SetText(GroupesForm.Letters(text) .. "/" .. max)
+    P().UpdatePlaceholder(box)
 end
 
 local function buildPublish(page)
@@ -276,10 +300,10 @@ local function buildPublish(page)
     f:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -(P().LIST_TOP + 2))
     f:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, GroupesForm.FOOTER_H + 6)
     f:Hide()
-    -- Activité
+    -- Activité: the kind, the instance with its thumbnail, the minimum level.
     f.secActivity = section(f, 0)
     f.restored = f.secActivity.right
-    f.kindLabel = font(f, "GameFontNormal", "LEFT"); f.kindLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -24)
+    f.kindLabel = styled(f, "status", "LEFT"); f.kindLabel:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -26)
     f.kinds = {}
     for i, k in ipairs({ "d", "r", "a" }) do
         local rb = radio(f, "", function()
@@ -291,18 +315,13 @@ local function buildPublish(page)
             GroupesForm.Draw()
         end)
         rb.kind = k
-        rb:SetPoint("TOPLEFT", f, "TOPLEFT", 120 + (i - 1) * 90, -22)
+        rb:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX + (i - 1) * 96, -25)
         f.kinds[i] = rb
     end
-    f.instLabel = font(f, "GameFontNormal", "LEFT"); f.instLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -50)
-    f.thumbBorder = f:CreateTexture(nil, "BORDER")
-    f.thumbBorder:SetColorTexture(unpack(P().BORDER))
-    f.thumbBorder:SetSize(50, 30)
-    f.thumbBorder:SetPoint("TOPLEFT", f, "TOPLEFT", 118, -44)
-    f.thumb = f:CreateTexture(nil, "ARTWORK")
-    f.thumb:SetSize(48, 28)
-    f.thumb:SetPoint("CENTER", f.thumbBorder, "CENTER")
-    f.inst = dropdown(f, 200, function()
+    f.instLabel = styled(f, "status", "LEFT"); f.instLabel:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -60)
+    f.thumbBorder, f.thumb = P().Thumb(f)
+    f.thumbBorder:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX, -46)
+    f.inst = dropdown(f, 220, function()
         local out = {}
         for _, a in ipairs(GroupesForm.Activities(form.kind)) do out[#out + 1] = { value = a.id, text = a.name } end
         if form.kind == "a" then table.insert(out, 1, { value = 0, text = L("GROUPS_NO_INSTANCE") }) end
@@ -311,33 +330,32 @@ local function buildPublish(page)
         form.activity, form.minLevel = v, nil
         GroupesForm.Draw()
     end)
-    f.inst:SetPoint("LEFT", f.thumbBorder, "RIGHT", 8, 0)
-    f.minLabel = font(f, "GameFontNormal", "LEFT"); f.minLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -82)
+    f.inst:SetPoint("LEFT", f.thumbBorder, "RIGHT", 10, 0)
+    f.minLabel = styled(f, "status", "LEFT"); f.minLabel:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -94)
     f.min = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    f.min:SetSize(30, 20)
+    f.min:SetSize(32, 22)
     f.min:SetAutoFocus(false)
     f.min:SetNumeric(true)
     f.min:SetMaxLetters(2)
-    f.min:SetPoint("TOPLEFT", f, "TOPLEFT", 124, -78)
+    f.min:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX + 6, -90)
     f.min:SetScript("OnTextChanged", function(self, user)
         if user then form.minLevel = tonumber(self:GetText()) or 0; GroupesForm.Draw() end
     end)
     f.min:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     f.min:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    f.minHint = font(f, "GameFontDisableSmall", "LEFT"); f.minHint:SetPoint("LEFT", f.min, "RIGHT", 8, 0)
-    -- Votre groupe
-    f.secGroup = section(f, -104)
+    f.minHint = styled(f, "hint", "LEFT"); f.minHint:SetPoint("LEFT", f.min, "RIGHT", 10, 0)
+    -- Votre groupe: one chip per member, as wide as their number allows.
+    f.secGroup = section(f, -116)
     f.chips = {}
     for i = 1, 5 do
         local chip = CreateFrame("Button", nil, f)
-        chip:SetSize(84, 22)
-        chip:SetPoint("TOPLEFT", f, "TOPLEFT", 4 + (i - 1) * 88, -126)
-        chip.bg = chip:CreateTexture(nil, "BACKGROUND"); chip.bg:SetAllPoints(chip); chip.bg:SetColorTexture(1, 1, 1, 0.05)
-        chip.name = font(chip, "GameFontHighlightSmall", "LEFT")
-        chip.name:SetPoint("LEFT", chip, "LEFT", 3, 0); chip.name:SetPoint("RIGHT", chip, "RIGHT", -20, 0)
-        chip.mark = chip:CreateTexture(nil, "BORDER"); chip.mark:SetSize(18, 18)
-        chip.mark:SetPoint("RIGHT", chip, "RIGHT", -1, 0)
-        chip.role = chip:CreateTexture(nil, "ARTWORK"); chip.role:SetSize(14, 14)
+        chip:SetSize(84, LY.chipH)
+        chip.bg = chip:CreateTexture(nil, "BACKGROUND"); chip.bg:SetAllPoints(chip); chip.bg:SetColorTexture(1, 1, 1, 0.06)
+        chip.name = styled(chip, "who", "LEFT")
+        chip.name:SetPoint("LEFT", chip, "LEFT", 5, 0); chip.name:SetPoint("RIGHT", chip, "RIGHT", -24, 0)
+        chip.mark = chip:CreateTexture(nil, "BORDER"); chip.mark:SetSize(20, 20)
+        chip.mark:SetPoint("RIGHT", chip, "RIGHT", -2, 0)
+        chip.role = chip:CreateTexture(nil, "ARTWORK"); chip.role:SetSize(16, 16)
         chip.role:SetPoint("CENTER", chip.mark, "CENTER")
         chip:SetScript("OnClick", function(self) GroupesForm.CycleRole(self.mem) end)
         chip:SetScript("OnEnter", function(self)
@@ -346,58 +364,78 @@ local function buildPublish(page)
         chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
         f.chips[i] = chip
     end
-    f.bigText = font(f, "GameFontHighlight", "LEFT"); f.bigText:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -130)
-    f.guess = font(f, "GameFontDisableSmall", "LEFT"); f.guess:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -152)
-    -- Rôles recherchés
-    f.secNeed = section(f, -170)
+    f.bigText = styled(f, "text", "LEFT"); f.bigText:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -144)
+    f.guess = styled(f, "hint", "LEFT"); f.guess:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -168)
+    -- Rôles recherchés: one line per role, its icon and word, what the group
+    -- has, then - n +.
+    f.secNeed = section(f, -186)
     f.steppers = {}
     for i, r in ipairs({ "t", "h", "d" }) do
         local s = CreateFrame("Frame", nil, f)
-        s:SetSize(136, 22)
-        s:SetPoint("TOPLEFT", f, "TOPLEFT", 4 + (i - 1) * 140, -192)
-        s.icon = s:CreateTexture(nil, "ARTWORK"); s.icon:SetSize(14, 14); s.icon:SetPoint("LEFT", s, "LEFT", 0, 0)
-        s.word = font(s, "GameFontHighlightSmall", "LEFT"); s.word:SetPoint("LEFT", s.icon, "RIGHT", 3, 0)
-        s.dec = button(s, 22, 20, function() GroupesForm.Step(r, -1) end)
-        s.dec:SetText("-")
-        s.dec:SetPoint("LEFT", s, "LEFT", 62, 0)
-        s.value = font(s, "GameFontHighlight", "CENTER"); s.value:SetWidth(18); s.value:SetPoint("LEFT", s.dec, "RIGHT", 1, 0)
-        s.inc = button(s, 22, 20, function() GroupesForm.Step(r, 1) end)
-        s.inc:SetText("+")
-        s.inc:SetPoint("LEFT", s.value, "RIGHT", 1, 0)
-        s.mark = s:CreateTexture(nil, "OVERLAY"); s.mark:SetSize(6, 6); s.mark:SetPoint("LEFT", s.inc, "RIGHT", 3, 0)
+        s:SetHeight(LY.stepperH)
+        s:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -210 - (i - 1) * (LY.stepperH + LY.stepperGap))
+        s:SetPoint("RIGHT", f, "RIGHT", -2, 0)
+        s.icon = s:CreateTexture(nil, "ARTWORK"); s.icon:SetSize(18, 18); s.icon:SetPoint("LEFT", s, "LEFT", 6, 0)
+        s.word = styled(s, "text", "LEFT"); s.word:SetPoint("LEFT", s.icon, "RIGHT", 6, 0)
+        s.have = styled(s, "hint", "LEFT"); s.have:SetPoint("LEFT", s, "LEFT", LY.fieldX, 0)
+        s.mark = s:CreateTexture(nil, "OVERLAY"); s.mark:SetSize(6, 6); s.mark:SetPoint("RIGHT", s, "RIGHT", -6, 0)
         s.mark:SetColorTexture(1, 0.82, 0, 1)
+        s.inc = button(s, 26, 22, function() GroupesForm.Step(r, 1) end)
+        s.inc:SetText("+")
+        s.inc:SetPoint("RIGHT", s.mark, "LEFT", -6, 0)
+        s.value = styled(s, "number", "CENTER"); s.value:SetWidth(28); s.value:SetPoint("RIGHT", s.inc, "LEFT", -2, 0)
+        s.dec = button(s, 26, 22, function() GroupesForm.Step(r, -1) end)
+        s.dec:SetText("-")
+        s.dec:SetPoint("RIGHT", s.value, "LEFT", -2, 0)
         s.role = r
         f.steppers[i] = s
     end
-    f.status = font(f, "GameFontDisableSmall", "LEFT"); f.status:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -218)
-    f.reset = CreateFrame("Button", nil, f)
-    f.reset:SetSize(140, 14)
-    f.reset.text = font(f.reset, "GameFontNormalSmall", "LEFT"); f.reset.text:SetAllPoints(f.reset)
+    f.status = styled(f, "hint", "LEFT"); f.status:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -290)
+    f.reset = P().Link(f, function() form.manual = {}; GroupesForm.Draw() end)
     f.reset:SetPoint("LEFT", f.status, "RIGHT", 8, 0)
-    f.reset:SetScript("OnClick", function() form.manual = {}; GroupesForm.Draw() end)
-    f.problem = font(f, "GameFontRedSmall", "LEFT"); f.problem:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -234)
-    -- Note
-    f.secNote = section(f, -250)
-    f.note = noteBox(f, 360, Groupes.NOTE_LISTING, function(text) form.note = text; GroupesForm.Draw() end)
-    f.note:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -272)
-    -- Aperçu
-    f.secPreview = section(f, -298)
-    f.preview = P().MakeRow("listing", f)
-    f.preview:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -318)
+    f.problem = font(f, "GameFontRedSmall", "LEFT"); f.problem:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -290)
+    f.problem:SetPoint("RIGHT", f, "RIGHT", -4, 0)
+    -- Note, on its own line.
+    f.noteLabel = styled(f, "status", "LEFT")
+    f.note = noteBox(f, Groupes.NOTE_LISTING, "GROUPS_NOTE_PH_LISTING", function(text) form.note = text; GroupesForm.Draw() end)
+    placeNote(f, f.note, f.noteLabel, -308)
+    -- Aperçu: the browsing row's own code, in a warm frame.
+    f.secPreview = { title = styled(f, "hint", "LEFT") }
+    f.secPreview.title:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -338)
+    local box = CreateFrame("Frame", nil, f)
+    box:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -352)
+    box:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+    box:SetHeight(P().H.listing + 2 * LY.preview)
+    box.bg = box:CreateTexture(nil, "BACKGROUND"); box.bg:SetAllPoints(box); box.bg:SetColorTexture(0.91, 0.69, 0.23, 0.07)
+    box.edges = {}
+    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" } }) do
+        local e = box:CreateTexture(nil, "BORDER"); e:SetColorTexture(0.79, 0.64, 0.29, 0.55); e:SetHeight(1)
+        e:SetPoint(pts[1], box, pts[1], 0, 0); e:SetPoint(pts[2], box, pts[2], 0, 0)
+        box.edges[i] = e
+    end
+    for i, pts in ipairs({ { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local e = box:CreateTexture(nil, "BORDER"); e:SetColorTexture(0.79, 0.64, 0.29, 0.55); e:SetWidth(1)
+        e:SetPoint(pts[1], box, pts[1], 0, 0); e:SetPoint(pts[2], box, pts[2], 0, 0)
+        box.edges[2 + i] = e
+    end
+    f.previewBox = box
+    f.preview = P().MakeRow("listing", box)
+    f.preview:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -LY.preview)
     f.preview:SetSize(P().WIDTH, P().H.listing)
     f.preview:EnableMouse(false)
-    f.error = font(f, "GameFontRedSmall", "LEFT")
-    f.error:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 4, 2)
+    f.error = font(f, "GameFontRedSmall", "RIGHT")
+    f.error:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -338)
     -- Footer: Annuler, Retirer l'annonce (editing), Publier / Mettre à jour.
+    local S = P().STYLE
     local foot = CreateFrame("Frame", nil, page)
     foot:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 6, 4)
     foot:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -6, 4)
     foot:SetHeight(GroupesForm.FOOTER_H)
-    foot.cancel = button(foot, 90, 22, GroupesForm.Close)
-    foot.cancel:SetPoint("BOTTOMLEFT", foot, "BOTTOMLEFT", 2, 2)
-    foot.go = button(foot, 120, 22, function() GroupesForm.Submit() end)
-    foot.go:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", -2, 2)
-    foot.remove = button(foot, 130, 22, function()
+    foot.cancel = button(foot, 96, S.button, GroupesForm.Close)
+    foot.cancel:SetPoint("BOTTOMLEFT", foot, "BOTTOMLEFT", 2, 3)
+    foot.go = button(foot, 130, S.button, function() GroupesForm.Submit() end)
+    foot.go:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", -2, 3)
+    foot.remove = button(foot, 140, S.button, function()
         local c = cur and cur.src.core()
         if c then c.TakeDown() end
         GroupesForm.Close()
@@ -409,26 +447,27 @@ local function buildPublish(page)
 end
 
 local function buildAvail(page)
+    local S = P().STYLE
     local f = CreateFrame("Frame", nil, page)
     f:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 6, GroupesForm.FOOTER_H + 4)
     f:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -6, GroupesForm.FOOTER_H + 4)
     f:SetHeight(GroupesForm.AVAIL_H - GroupesForm.FOOTER_H)
-    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(f); f.bg:SetColorTexture(0.12, 0.10, 0.06, 0.95)
+    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(f); f.bg:SetColorTexture(0.12, 0.10, 0.06, 0.96)
     f.edge = f:CreateTexture(nil, "BORDER"); f.edge:SetColorTexture(0.79, 0.64, 0.29, 0.6); f.edge:SetHeight(1)
     f.edge:SetPoint("TOPLEFT", f, "TOPLEFT"); f.edge:SetPoint("TOPRIGHT", f, "TOPRIGHT")
-    f.title = font(f, "GameFontNormalMed1", "LEFT"); f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -6)
-    f.sub = font(f, "GameFontHighlightSmall", "RIGHT"); f.sub:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -8)
-    f.actLabel = font(f, "GameFontNormal", "LEFT"); f.actLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -28)
-    f.kind = dropdown(f, 110, function()
+    f.title = styled(f, "section", "LEFT"); f.title:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -8)
+    f.sub = styled(f, "hint", "RIGHT"); f.sub:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -10)
+    f.actLabel = styled(f, "status", "LEFT"); f.actLabel:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -40)
+    f.kind = dropdown(f, 120, function()
         return { { value = "a", text = L("GROUPS_ANY_a") }, { value = "d", text = L("GROUPS_KIND_d") },
                  { value = "r", text = L("GROUPS_KIND_r") } }
     end, function(v) return avail.kind == v end, function(v)
         avail.kind, avail.activity = v, 0
         GroupesForm.Draw()
     end)
-    f.kind:SetPoint("LEFT", f.actLabel, "RIGHT", 6, 0)
-    f.instLabel = font(f, "GameFontNormal", "LEFT"); f.instLabel:SetPoint("LEFT", f.kind, "RIGHT", 10, 0)
-    f.inst = dropdown(f, 140, function()
+    f.kind:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX, -35)
+    f.instLabel = styled(f, "status", "LEFT"); f.instLabel:SetPoint("LEFT", f.kind, "RIGHT", 12, 0)
+    f.inst = dropdown(f, 150, function()
         local out = { { value = 0, text = L("GROUPS_ANY_INSTANCE") } }
         for _, a in ipairs(GroupesForm.Activities(avail.kind)) do out[#out + 1] = { value = a.id, text = a.name } end
         return out
@@ -437,32 +476,37 @@ local function buildAvail(page)
         GroupesForm.Draw()
     end)
     f.inst:SetPoint("LEFT", f.instLabel, "RIGHT", 6, 0)
-    f.rolesLabel = font(f, "GameFontNormal", "LEFT"); f.rolesLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -52)
+    f.rolesLabel = styled(f, "status", "LEFT"); f.rolesLabel:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -70)
     f.roles = {}
     for i, r in ipairs({ "t", "h", "d" }) do
         local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-        cb:SetSize(20, 20)
+        cb:SetSize(22, 22)
         cb.role = r
-        cb.icon = cb:CreateTexture(nil, "ARTWORK"); cb.icon:SetSize(14, 14); cb.icon:SetPoint("LEFT", cb, "RIGHT", 1, 0)
-        cb.word = font(cb, "GameFontHighlightSmall", "LEFT"); cb.word:SetPoint("LEFT", cb.icon, "RIGHT", 2, 0)
+        cb.icon = cb:CreateTexture(nil, "ARTWORK"); cb.icon:SetSize(18, 18); cb.icon:SetPoint("LEFT", cb, "RIGHT", 1, 0)
+        cb.word = styled(cb, "text", "LEFT"); cb.word:SetPoint("LEFT", cb.icon, "RIGHT", 3, 0)
         cb:SetScript("OnClick", function(self)
             avail.roles[self.role] = self:GetChecked() == true or nil
             GroupesForm.Draw()
         end)
         f.roles[i] = cb
     end
-    f.note = noteBox(f, 330, Groupes.NOTE_FLAG, function(text) avail.note = text end)
-    f.note:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 10, 4)
-    f.error = font(f, "GameFontRedSmall", "RIGHT"); f.error:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -52)
+    -- A class with one role: that role, shown, nothing to tick.
+    f.only = f:CreateTexture(nil, "ARTWORK"); f.only:SetSize(18, 18)
+    f.only:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX + 4, -67)
+    f.onlyWord = styled(f, "text", "LEFT"); f.onlyWord:SetPoint("LEFT", f.only, "RIGHT", 4, 0)
+    f.noteLabel = styled(f, "status", "LEFT")
+    f.note = noteBox(f, Groupes.NOTE_FLAG, "GROUPS_NOTE_PH_AVAIL", function(text) avail.note = text end)
+    placeNote(f, f.note, f.noteLabel, -96)
+    f.error = font(f, "GameFontRedSmall", "RIGHT"); f.error:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -70)
     f:Hide()
     local foot = CreateFrame("Frame", nil, page)
     foot:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 6, 4)
     foot:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -6, 4)
     foot:SetHeight(GroupesForm.FOOTER_H)
-    foot.cancel = button(foot, 90, 22, GroupesForm.Close)
-    foot.cancel:SetPoint("BOTTOMLEFT", foot, "BOTTOMLEFT", 2, 2)
-    foot.go = button(foot, 150, 22, function() GroupesForm.SubmitAvail() end)
-    foot.go:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", -2, 2)
+    foot.cancel = button(foot, 96, S.button, GroupesForm.Close)
+    foot.cancel:SetPoint("BOTTOMLEFT", foot, "BOTTOMLEFT", 2, 3)
+    foot.go = button(foot, 160, S.button, function() GroupesForm.SubmitAvail() end)
+    foot.go:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", -2, 3)
     foot:Hide()
     f.foot = foot
     return f
@@ -471,11 +515,10 @@ end
 function GroupesForm.Build(page, band)
     ui = { publish = buildPublish(page), avail = buildAvail(page), band = band }
     -- "Visible par la guilde uniquement", in the band while publishing.
-    ui.guildOnly = font(band, "GameFontHighlightSmall", "LEFT")
-    ui.guildOnly:SetPoint("TOPLEFT", page, "TOPLEFT", 64, -36)
+    ui.guildOnly = styled(band, "hint", "LEFT")
+    ui.guildOnly:SetPoint("TOPLEFT", page, "TOPLEFT", 64, -38)
     ui.guildOnly:Hide()
 end
-
 function GroupesForm.FooterHeight() return GroupesForm.FOOTER_H end
 function GroupesForm.AvailHeight() return GroupesForm.AVAIL_H end
 
@@ -571,10 +614,18 @@ local function drawPublish(src, m, me)
         or (n.free == 1 and L("GROUPS_FREE1", sizeText)) or L("GROUPS_FREEN", sizeText, n.free))
     local small = #n.list <= 5
     local guessed = false
+    -- As wide as the members' number allows: a solo leader's name whole.
+    local W = f:GetWidth()
+    if not W or W <= 0 then W = P().WIDTH end
+    local count = small and #n.list or 0
+    local chipW = count > 0 and math.min(LY.chipMax, math.floor((W - 4 - (count - 1) * LY.chipGap) / count)) or 0
     for i, chip in ipairs(f.chips) do
         local it = small and n.list[i]
         chip:SetShown(it ~= nil and it ~= false)
         if it then
+            chip:ClearAllPoints()
+            chip:SetPoint("TOPLEFT", f, "TOPLEFT", 4 + (i - 1) * (chipW + LY.chipGap), -142)
+            chip:SetWidth(chipW)
             local multi = 0
             for _ in pairs(it.roles) do multi = multi + 1 end
             chip.mem = it.mem
@@ -616,23 +667,28 @@ local function drawPublish(src, m, me)
         local r = s.role
         P().SetRole(s.icon, r)
         s.word:SetText(P().RoleWord(r))
+        s.have:SetText((n.have[r] or 0) > 0 and L("GROUPS_HAVE", n.have[r]) or "")
         s.value:SetText(need.need[r])
         s.dec:SetEnabled(need.need[r] > 0)
         s.inc:SetEnabled(not (n.cap and need.total >= n.free))
         s.mark:SetShown(need.manual[r] == true)
     end
-    f.status:SetText(L(need.anyManual and "GROUPS_MANUAL_HINT" or "GROUPS_AUTO_HINT"))
-    f.reset:SetShown(need.anyManual == true)
-    f.reset.text:SetText(L("GROUPS_RESET_SUGGEST"))
     local problem
     if need.over > 0 then problem = L("GROUPS_CONFLICT", need.total, n.free, need.over)
     elseif need.total == 0 then problem = L("GROUPS_NO_NEED") end
     f.problem:SetText(problem or "")
+    -- The suggestion's line, unless a problem takes its place.
+    f.status:SetShown(problem == nil)
+    f.status:SetText(L(need.anyManual and "GROUPS_MANUAL_HINT" or "GROUPS_AUTO_HINT"))
+    f.reset:SetShown(problem == nil and need.anyManual == true)
+    P().LinkText(f.reset, L("GROUPS_RESET_SUGGEST"))
     -- Note
-    f.secNote.title:SetText(L("GROUPS_SEC_NOTE"))
+    f.noteLabel:SetText(L("GROUPS_SEC_NOTE"))
     setBox(f.note, form.note or "", Groupes.NOTE_LISTING)
     -- Aperçu: the browsing row's own code, on a listing made of the form.
     f.secPreview.title:SetText(L("GROUPS_SEC_PREVIEW"))
+    local pw = f.previewBox:GetWidth()
+    if pw and pw > 0 then f.preview:SetWidth(pw) end
     P().DrawRow(f.preview, { kind = "listing", key = "preview", l = {
         guid = me.guid, name = me.guid and src.byGuid(me.guid) and src.byGuid(me.guid).name or "", kind = form.kind,
         activity = form.activity, need = need.need, size = n.size, capacity = n.cap, minLevel = form.minLevel,
@@ -681,19 +737,29 @@ local function drawAvail(src, m, me)
     f.instLabel:SetText(L("GROUPS_INSTANCE"))
     if showInst then ddText(f.inst) end
     f.rolesLabel:SetText(L("GROUPS_ROLES"))
+    local classRoles = {}
+    for _, r in ipairs({ "t", "h", "d" }) do if me.classRoles[r] then classRoles[#classRoles + 1] = r end end
+    local single = #classRoles == 1
+    f.only:SetShown(single); f.onlyWord:SetShown(single)
+    if single then
+        avail.roles = { [classRoles[1]] = true }
+        P().SetRole(f.only, classRoles[1])
+        f.onlyWord:SetText(P().RoleWord(classRoles[1]))
+    end
     local x = 0
     for _, cb in ipairs(f.roles) do
-        local can = me.classRoles[cb.role] == true
+        local can = me.classRoles[cb.role] == true and not single
         cb:SetShown(can)
         if can then
             cb:ClearAllPoints()
-            cb:SetPoint("LEFT", f.rolesLabel, "RIGHT", 6 + x, 0)
+            cb:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX + x, -66)
             cb:SetChecked(avail.roles[cb.role] == true)
             P().SetRole(cb.icon, cb.role)
             cb.word:SetText(P().RoleWord(cb.role))
             x = x + 100
         end
     end
+    f.noteLabel:SetText(L("GROUPS_SEC_NOTE"))
     setBox(f.note, avail.note or "", Groupes.NOTE_FLAG)
     f.error:SetText(avail.error or "")
     f.foot.cancel:SetText(L("GROUPS_CANCEL"))

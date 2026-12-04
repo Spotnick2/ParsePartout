@@ -16,3 +16,7 @@ They are design-canvas sources: they render in the artifact viewer they were mad
 `support.js` runtime isn't part of this repo), not as plain pages. The frames the acceptance
 compares against (1, 2, 9, 10, 11, 15 and 17: browsing, applying, publishing, the leader, a raid,
 a long board, long texts) go beside the in-game screenshots in PR C.
+
+A refinement pass after the first in-game look (2026-12-03, a design critique of the shipped
+board) supersedes parts of V3: the rows, the application's state on its row, the headings, the
+empty state, the counters and the forms. `docs/GROUPES.md` ("The UI (V3)") describes the result.
