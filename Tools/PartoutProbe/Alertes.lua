@@ -56,6 +56,20 @@ local function grouped()
     return ok and v == true
 end
 local function live(l) return l ~= nil and not l.ended end
+-- A join lowers the availability after GroupesLive's group debounce (1 s),
+-- and the leader hears its LX after that: a join's step waits for it, up to
+-- 10 s, before its check judges (the first rerun checked the same instant).
+local function flagSettled(gone)
+    if gone() then G.joinAt = nil; return true end
+    G.joinAt = G.joinAt or GetTime()
+    if GetTime() - G.joinAt >= 10 then G.joinAt = nil; return true end
+    return false
+end
+local function flagOf(guid)
+    for _, f in ipairs(model().flags) do
+        if f.guid == guid then return f end
+    end
+end
 
 -- Parse Partout's own lines (the combat refusal): API.Print, hooked once.
 local function hookPrint()
@@ -267,7 +281,8 @@ local chef = {
           local m = model()
           local mine = m and m.mine
           if not grouped() then return false, "waiting for the group" end
-          return mine ~= nil and mine.ended == "f", "listing " .. tostring(mine and mine.ended or "live")
+          if not (mine ~= nil and mine.ended == "f") then return false, "listing " .. tostring(mine and mine.ended or "live") end
+          return flagSettled(function() return flagOf(G.b) == nil end), "filled: waiting for B's availability to lower"
       end, timeout = 600,
       check = function()
           for _, f in ipairs(model().flags) do
@@ -437,7 +452,10 @@ local candidat = {
       check = function() return mapCount() ~= "", "button " .. mapCount() end,
       screenshot = "candidat invited counted" },
     { text = "Accept the game's invite.",
-      wait = function() return grouped(), "waiting for the group" end, timeout = 300,
+      wait = function()
+          if not grouped() then return false, "waiting for the group" end
+          return flagSettled(function() return not live(model().myFlag) end), "in the group: waiting for the availability to lower"
+      end, timeout = 300,
       check = function()
           local f = model().myFlag
           return not live(f), "availability lowered on joining: " .. tostring(not live(f))
@@ -573,7 +591,9 @@ local chef2 = {
     { text = "Wait: B applies (B's panel). Then /pp groupes and Inviter on B's row. B accepts (auto-accept is fine).",
       wait = function()
           local mine = model().mine
-          if grouped() and mine and mine.id == G.id2 and mine.ended == "f" then return true, "filled" end
+          if grouped() and mine and mine.id == G.id2 and mine.ended == "f" then
+              return flagSettled(function() return flagOf(G.b) == nil end), "filled: waiting for B's availability to lower"
+          end
           local a = applicantOf(G.b, G.id2)
           if a and a.outcome == "pending" then return false, "B applied: click Inviter" end
           if a and a.outcome == "invited" then return false, "invited: waiting for B to join" end
@@ -701,7 +721,9 @@ local candidat2 = {
           local s = memo2()
           local l = listingOf(s.leader)
           if l and l.id ~= s.id1 then s.id2 = l.id end
-          if grouped() then return true, "in A's group" end
+          if grouped() then
+              return flagSettled(function() return not live(model().myFlag) end), "in A's group: waiting for the availability to lower"
+          end
           if not s.id2 then return false, "waiting for A's new listing" end
           if l and l.app and l.app.state == "sent" then return false, "applied: waiting for A's invite" end
           return false, "apply to A's new listing"

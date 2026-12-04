@@ -298,6 +298,29 @@ candidat on B), both in Gadgetzan, GuildSpy on.
   logoff and the expiry (B's panel finished before A's last steps). B's invite count: B accepts
   invites automatically and joined within a second; the count is the refusal's code path.
 
+### The group board (#6): PR D's acceptance run, the rerun (2026-12-04, 71139)
+
+chef2 on A, candidat2 on B (c673e3b), the same clients; Bugsy clean on both.
+- **B's refusal** counted on the button with B's finder closed throughout, then seen on its row.
+- **The availability panel in game** (English, 0.64): the instance's menu 174 wide, its right
+  end 8 inside the panel (e661cf0 holds). B's availability went live and reached A; nothing
+  logged a refusal. The first pass's missing availability didn't come back.
+- **Inviter → a join** (auto-accepted) filled A's one-spot listing. **B's availability lowered**:
+  both checks ran the instant B was in the group and failed, but A's board 37 s later read
+  "Available players (0)". The lowering waits for GroupesLive's 1 s group debounce, and A hears
+  the `LX` after that: the probe's timing, not the board's. The join steps now wait for it, up
+  to 10 s, before their checks judge.
+- **Posting again while leading** (a party of two): Publier enabled with nothing to explain,
+  the listing posted and reached B 8 s later. The step was finished by hand with the finder
+  still open (its wait asks it closed). The first pass's "no listing reached B" didn't come back.
+- **The switch** ended the listing on B, and on again. **A's logoff**: B hid A's last listing
+  about 20 s after A left the group and posted it, A having logged out between. Its expiry was
+  skipped (7 min; unit-tested).
+- **Seen by the owner, not caught by a check**: a red refusal under an inline application ran
+  across its row (it hung from the row's corner with no width). It now has its own line under the
+  roles (`test_groupes_ui`). And posting made no sound where the game's finder does: the board
+  now plays the finder's own (GROUPES.md, "Alerts and counts").
+
 ### The group board (#6): the finder procedure
 
 Build 71139, 2026-12-03, a level 47 mage on an English (`enUS`) client at UI scale 0.64. The

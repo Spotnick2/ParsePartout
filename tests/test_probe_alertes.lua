@@ -293,6 +293,14 @@ core().Invite(DENISE)
 WoW.advance(1)
 WoW.group = { leader = true, units = { { guid = DENISE, name = "Denise Roy", class = "PRIEST" } } }
 WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.advance(2)
+do
+    local okJ, dJ = c2[7].wait()
+    check(not okJ and dJ:find("lower", 1, true) ~= nil, "  filled, B's availability not lowered yet: waiting [" .. tostring(dJ) .. "]")
+    WoW.advance(11)
+    check(c2[7].wait() and not c2[7].check(), "  not lowered within 10 s: the step goes on and its check fails")
+    A2.G.joinAt = nil
+end
 from("Denise Roy", "LX", { id = 800 })
 waits(c2[7], "  B joins: the listing filled")
 checks(c2[7], "  B's availability lowered on joining")
@@ -393,6 +401,10 @@ local app3 = core()._test.apps()[key]
 from("Félix Gagnon", "GR", { id = 200, op = app3.op, code = "i" }, "WHISPER")
 WoW.group = { units = { { guid = FELIX, name = "Félix Gagnon", class = "WARRIOR" } } }
 WoW.fire("GROUP_ROSTER_UPDATE")
+do
+    local okJ, dJ = k2[8].wait()
+    check(not okJ and dJ:find("lower", 1, true) ~= nil, "  in the group before the debounce: waiting for the availability [" .. tostring(dJ) .. "]")
+end
 WoW.advance(2)
 waits(k2[8], "  joined")
 checks(k2[8], "  the availability lowered on joining")
