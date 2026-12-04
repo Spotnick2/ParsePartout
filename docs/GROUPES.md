@@ -462,13 +462,11 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 | P10 the alert sound | `groupSound` |
 | P11 `UnitGetAvailableRoles`, secret or not | eligibility, role preselection |
 
-Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P2 over Parcourir and the Who page (no
-click under our page reached a Blizzard control, and every native selection, `/who` included,
-hides it); P3; P4; P5; P6 in a 5-player dungeon (no lockdown); P7 but a promotion; P8 with
+Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P2 over Parcourir, the Who page and
+Lister, the last on the shipped board (no click under our page reached a Blizzard control, and
+every native selection, `/who` included, hides it); P3; P4; P5; P6 in a 5-player dungeon (no lockdown); P7 but a promotion; P8 with
 GuildSpy loaded; P9 (the French names from the client table, `wago.py --locale frFR`); P10; P11.
-**Still open: P2 over Lister.** Our page sits above Lister's highest frame level too, but no click
-was made over Lister's controls; PR C's in-game run does it before relying on the cover there (the
-checklist below). On a group member's client, the leader listing the group natively selects
+On a group member's client, the leader listing the group natively selects
 Parcourir there, so our page hides (a native selection, as designed).
 
 ## What the tests will cover
@@ -515,8 +513,9 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
   (Lister, Parcourir, Qui); any Blizzard tab, `/who`, a search and a delist bring Blizzard's page
   back. Esc and the close button work; the eye still takes its clicks (it animates only with an
   active listing). Nothing blocked in Bugsy.
-- [ ] Over Lister: click all over the board where Lister's controls sit (its buttons, the bottom
-  row, the edges): none of them reacts. P2 measured the cover over Parcourir and Qui only.
+- [x] Over Lister: click all over the board where Lister's controls sit (its buttons, the bottom
+  row, the edges): none of them reacts (the lister procedure, 2026-12-03: 12 clicks on the board,
+  none on Lister's).
 - [ ] Blizzard's own finder still lists, searches and delists after our page was shown.
 - [ ] The opener (P3 on the shipped code): after a `/reload`, the **first** finder open of the
   session comes from the Groupes button (and, after another `/reload`, from `/pp groupes`). Then
