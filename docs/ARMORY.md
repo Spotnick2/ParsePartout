@@ -1,0 +1,526 @@
+# The Armory data pack (#36): plan
+
+Parse Partout can show what the game can't tell about a guildmate: real profession levels,
+known recipes and a portrait. In game, every guildmate's profession rank reads 1 and no
+character but your own can be rendered. Battle.net's profile API has both for Forever (porting
+guide, "The Armory: Battle.net's profile API answers for Forever"). A tool on the owner's machine
+reads the guild from it once a day and publishes the result as its own CurseForge addon, the
+**pack**. Parse Partout reads the pack when it is installed and works as today when it isn't.
+
+**Status: planned.** Agreed with Codex (6 rounds) and approved by the owner (2026-12-03),
+together with the reading of Blizzard's API terms (below). A measurement that contradicts a rule
+here wins: the rule changes in the same PR, and the plan goes back to review.
+
+## Decided (the owner)
+
+- **The Armory is the source, not in-game sharing** (2026-12-02). One writer, no traffic between
+  clients, no stale or duplicate reports (GuildSpy #59). Sharing your own characters in game can
+  come later, for freshness.
+- **Its own addon on CurseForge** (2026-12-02), so addon managers keep it current.
+- **v1 is professions (with their recipes) and portraits** (2026-12-03). Gear, item level and
+  spec wait for v2.
+- **A portrait for every character the Armory renders**, so level 10 and up (2026-12-03).
+- **Published through CurseForge's upload API**, with a token in `~\.secrets` (2026-12-03). No
+  guild data in any git repo.
+- **The tools are split** (2026-12-03): a shared, cached Battle.net fetcher in
+  `References\Tools\Armory\`, and the pack's builder and publisher in this repo's `Tools\`.
+- **The goal is unattended** (2026-12-03): a scheduled task at a set hour each day regenerates
+  the pack and uploads it. The skill is the same run by hand.
+
+## Measured (2026-12-03, from this session, the owner's API client)
+
+On top of the porting guide's five requests (2026-12-02):
+- **The roster has 433 members, 393 of them level 10 or up, 63 at 60.**
+- **`known_recipes` ids are SkillLineAbility ids, not spell ids.** All 349 recipes of the three
+  highest characters are rows of `SkillLineAbility` (71139), and each row's `Spell` is a spell
+  with the recipe's name (`SpellName`, 71139). Recipe 1816, "Lesser Mana Potion", is that table's
+  row 1816. The answer's `key.href` names the static namespace `static-1.60.1_70399-forever-us`.
+- **A profession is a SkillLine id** (`171` Alchemy, `182` Herbalism, `185` Cooking, `356`
+  Fishing, `129` First Aid). Each has one tier (`tiers[1]`, its own id, e.g. 2937) with
+  `skill_points`, `max_skill_points` and `known_recipes`. Gathering professions list a few
+  recipes too (Herbalism: 5).
+- **Every answer names its character.** `/professions` and `/character-media` both carry
+  `character` with `id`, `name`, `surname` and `slug`, so a child answer can be checked against
+  the roster's id.
+- **Conditional requests work.** Each answer carries `Last-Modified`, and the same request with
+  `If-Modified-Since` returns **304**. The roster says `Cache-Control: public, max-age=10800`
+  (3 hours). So a daily run asks for everything and gets a body only for what changed.
+- **`/character-media`** lists `avatar` (84x84 JPEG), `avatar-sd`, `main-raw` and `main-sd-raw`,
+  on `render.worldofwarcraft.com`, under a path with a render number
+  (`.../character/<a>/<b>/<n>-avatar.jpg`).
+- The in-game profession ids (`C_Club.GetMemberInfo`'s `profession1ID`, read by
+  `API.ClubProfessions`) are SkillLine ids too, so the two sources join by id. Not yet measured
+  on the same characters.
+
+## Blizzard's API terms
+
+The [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use)
+(last updated 2019-10-01, read 2026-12-03) bind the owner's API client. Section numbers are
+counted on the page.
+- **What they allow:** the licence covers "distribut[ing] the Data to end users for their
+  personal use via Your Application", for "Applications that benefit the Blizzard player
+  community". The pack is that application. It is free, with no ads and no donation prompt
+  (2.2, 2.8).
+- **What they require, and where this plan meets it:**
+  - **A 30-day TTL (2.19):** data is kept "for no longer than 30 days", and a character that no
+    longer exists has its data deleted and "not display[ed]". Met three ways:
+    - the daily run revalidates every character;
+    - the fetcher's cache drops what it hasn't revalidated in 30 days;
+    - **Parse Partout shows nothing from a pack older than 30 days.**
+  - **A privacy policy (2.16)** that players are told about. It goes on the pack's CurseForge
+    page and README ("What a public pack publishes", below).
+  - **Deletion on request (11.3):** "immediately cease using" and "delete all copies of the
+    individual's Data in your possession or under your control". The removal procedure is below.
+  - **Blizzard credited as the source (2.13),** with no Blizzard trademark in the title or URL.
+    The pack's name says "Parse Partout", not "World of Warcraft".
+  - **The API key never ships (2.12).** It stays in `~\.secrets`.
+  - **The application must be registered (2.1):** the owner's API client is registered, and its
+    description on the developer portal should name this use.
+- **What they leave unclear:**
+  - whether hosting on CurseForge is a "transfer to a third party" (2.9);
+  - whether the avatar renders (Blizzard-owned API output, 9.1) count as "Data" that the licence
+    lets the pack distribute.
+
+  This plan reads the grant as covering both: CurseForge is how the application reaches its end
+  users. **The owner accepted that reading** (2026-12-03).
+
+## The parts
+
+```
+References\Tools\Armory\armory.py     shared: token, cached conditional GETs, media download
+  └─ used by
+ParsePartout\Tools\armory_pack.py     build, run, install, status
+ParsePartout\Pack\                    the pack's skeleton (TOC, README), no data
+ParsePartout\Armory.lua               Parse Partout's reader: load the pack, join by id, the kill switch
+```
+
+### 1. The shared fetcher, `References\Tools\Armory\armory.py`
+
+A module like `wowhead.py` and `wago.py`, standard library only. Its CLI is one debugging
+command, `get <path>`, plus `status`. Other callers add commands when they need them.
+- **Credentials:** `~\.secrets\battlenet-client.txt`, read by the tool, never printed or logged.
+  It keeps the token in memory, gets a new one on a 401 (once), and never writes it to the cache.
+- **Cache:** `%LOCALAPPDATA%\WowArmory\cache\`, outside every repo and outside `References` (a
+  guild's data is the guild's).
+  - **An entry is its body and validator, written together** (a temporary file, then a rename),
+    with the time it was last validated.
+  - A GET goes out with `If-Modified-Since` when an entry exists. A 304 whose entry is missing
+    or unreadable is asked again once without the validator.
+  - A 404 deletes the entry.
+  - An entry not validated in 30 days is deleted (the TTL, 2.19).
+  - `purge <character-id>` deletes every entry for that character (removal requests).
+- **Politeness:** one request at a time, at most 20 per second (Blizzard allows 36,000/h),
+  each with a 30 s timeout.
+  - On a 429 or a 5xx it honours `Retry-After`, then gives up after three tries and reports the
+    path.
+  - AltStableCompanion's `BlizzardApi.cs` handles these the same way.
+- **Media:** an asset downloads to the cache, keyed by its URL. A new render gets a new URL.
+- **A root skill, `armory`** (`C:\Projects\WoW\.claude\skills\armory\SKILL.md`, with its
+  `~\.claude\skills` junction), like `wowhead-forever`. It says the tool is the only way to query
+  the API, and that guild data never goes into a repo, an issue or a PR.
+- Tests next to it (`tests\`), with a fake transport, as `curseforge.py` has.
+
+`References` isn't a git repo, so this part ships without a PR. It is written and tested, and
+then named in the PR that first uses it.
+
+### 2. The builder, `Tools\armory_pack.py`
+
+Python, because of the fetcher, the images and the zip. Its tests are in
+`Tools\tests\test_armory_pack.py` (unittest), run by `tests\run.ps1` when Python is present and
+by CI.
+
+**Its configuration,** `Tools\armory_pack.json`, is committed. It holds no guild data, only:
+- the guild's slug and **its Armory guild id**, measured once by hand and pinned (no run picks
+  it);
+- the pack's CurseForge project id and Forever's `gameVersions` id;
+- **the `SkillLineAbility` build** the recipe map was verified on (71139 today). A newer table is
+  adopted by changing this line in a PR, after a check like the one above.
+
+**`build`** writes into an empty staging folder:
+1. **The roster.** Its `guild.id` must be the pinned one.
+2. **Each member at level 10 or up, minus `exclude.txt`:** `/professions` and
+   `/character-media`. Below 10 the Armory has neither, so nothing is asked. An excluded
+   character is never fetched.
+3. **Identity.** Each answer's `character.id` must be the roster's id. If it isn't (a slug now
+   names someone else), the answer is dropped, that slug's cache is purged, and the character
+   counts as failed.
+4. **Recipes** become spell ids through the pinned `SkillLineAbility` table (installed with the
+   tool). An id missing from the table is dropped and counted. The client's `GetSpellInfo` gives
+   names in the player's language.
+5. **The avatar** becomes a texture ("Portraits", below). It is redone only when its URL or the
+   conversion settings changed.
+6. **The pack:** the skeleton from `Pack\` (the TOC's `## Interface:` from `ParsePartout.toc`,
+   read at install), `Data.lua`, and `Portraits\`.
+
+**The pack's data** (`Data.lua`), keyed by the Armory id, **with no names**:
+
+```lua
+ParsePartoutArmoryData = {
+    format = 1,            -- the reader refuses a format it doesn't know
+    built = 1764806400,    -- when this pack was built, Unix seconds (UTC)
+    guild = 12345,         -- the Armory's guild id
+    chars = {
+        [678282] = {
+            p = {           -- professions, primaries then secondaries
+                { 171, 300, 300, { 2330, 2332, ... } },   -- skill line, skill, max, recipe spells
+                { 185, 300, 300, { ... } },
+            },
+            a = 1,          -- 1 when Portraits\678282.<ext> is in the pack
+        },
+    },
+}
+```
+
+`chars` is written in id order and each list in a fixed order, so the same data gives the same
+bytes. The size is estimated at a few hundred KB (about 400 characters, about 2.5 professions
+each, up to 70 recipes each). The first build measures it.
+
+**The checks** run on the finished staging folder and on the exact zip that would be uploaded,
+in `run`. A bad answer must not ship unattended:
+- **The roster:** its distinct members are at least 90 % of the last published run's. A truncated
+  roster can't pass by making everyone else a "departure".
+- **Coverage, against the eligible ids** (the roster's 10+, distinct, minus exclusions):
+  - at least 95 % have professions data;
+  - at least 95 % have a portrait;
+  - at least 99 % of all recipe ids mapped.
+
+  Only a valid answer counts:
+  - a 200 whose `character.id` matches;
+  - with `primaries` and `secondaries` as lists, each tier with numeric skills and a
+    `known_recipes` list;
+  - and an `avatar` asset for a portrait.
+
+  What the API returns for a character with no profession, and for a tier with no recipe, is
+  measured in PR B. A shape not measured is a miss, never an empty list. A 404 is a miss like
+  any failure, so 393 404s fail the check.
+- **Against the last published pack:** the characters with data are at least 90 % of the last
+  pack's, after its exclusions and its departures (ids no longer in the roster) are taken out.
+- **The pack loads:** `Data.lua` runs in Lua 5.1, has `format`, `built` and `guild`, and its
+  `a = 1` entries are exactly the zip's `Portraits\` files.
+- **Something changed, or the pack needs renewing:** a hash of the pack's content (the data
+  without `built`, the portraits, the TOC without `## Version`) differs from the last published
+  one, **or the last upload is 14 days old**. Parse Partout refuses a pack after 30 days, so an
+  unchanged guild still gets a fresh pack, built from a full revalidation, well before that.
+  Otherwise nothing is uploaded, the run succeeds, and `state.json` records the check.
+
+A failed check uploads nothing, logs why and exits non-zero. A real large change (the guild
+pruned its roster) is accepted with `run --rebaseline`, by the owner, by hand. The first
+release's baseline is the build the owner checked in game.
+
+### 3. Publishing, the daily task and the skill
+
+**`run`** is `build`, the checks, then the upload:
+- **The zip** has one root folder, `ParsePartout_Armory\`.
+- **The upload** is a multipart POST to
+  `https://wow.curseforge.com/api/projects/<id>/upload-file`. The header is `X-Api-Token`, read
+  from `~\.secrets\curseforge-upload-token.txt`. The `metadata` part holds:
+  - `changelog`, with `changelogType: markdown`;
+  - `displayName`, with `releaseType: release`;
+  - `gameVersions`, Forever's id;
+  - `relations`: a required dependency on Parse Partout's project (1787925).
+- **The version** is the build date, `YYYY.MM.DD` (`.2` on a second upload that day). It goes in
+  the TOC's `## Version` and in `displayName`.
+- **The changelog** is one line, French then English: "Données du 3 décembre 2026 : 380
+  personnages, 375 portraits. / Data from December 3, 2026: ...".
+- **After a 2xx,** it records the returned file id, the hash, the version and the counts in
+  `state.json`.
+- **A failed or timed-out POST** isn't retried in the same run. Its version is recorded as used
+  even so, and the next run (or a manual one the same day) takes the next suffix. CurseForge
+  rejects a duplicate file, so one that did land isn't uploaded twice under two names.
+- **`run` uploads only by hand until the first upload is recorded** (`run --first`, which the
+  owner runs after the guild's notice week). Before that, `run` builds and checks, then stops.
+
+**The work folder** is `%LOCALAPPDATA%\ParsePartoutArmory\`. It holds:
+- `state.json`;
+- `exclude.txt` (character ids, one per line);
+- `log\YYYY-MM-DD.log`, kept 14 days;
+- `staging\`;
+- `app\`, the installed copy (below).
+
+A lock file there keeps a manual run and the task from running at the same time. It holds the
+run's process id, and a lock whose process is gone is stale, so a run killed by the time limit
+doesn't block the next.
+
+**`install`** copies everything the task runs into `app\`, so a branch switch or an edit in the
+checkout can't change it:
+- `armory_pack.py` and its configuration;
+- the shared `armory.py`;
+- the pinned `SkillLineAbility` CSV;
+- `Pack\`, and the Interface value read from `ParsePartout.toc`;
+- `run.ps1`.
+
+It refuses a dirty tree or a branch other than `main`. Then it registers or updates the
+scheduled task, **"Parse Partout Armory"**, **disabled** the first time:
+- `enable` turns it on, and refuses until `state.json` records the first upload;
+- a later `install` keeps the task's enabled state.
+
+The task:
+- at the owner's hour;
+- with absolute paths to `pwsh`, `run.ps1` and Python, and `app\` as the working folder;
+- interactive: it runs while the owner is logged on;
+- `StartWhenAvailable`, so a missed run (the machine off) runs at the next logon;
+- a 30-minute limit.
+
+`run.ps1` passes the exit code back.
+
+**Seeing that it runs.** A failed run shows a Windows notification with the log's last line.
+A task that never starts can't notify, so the in-game footer is the backstop: the owner plays
+most days, and a pack older than the 14-day renewal turns the footer orange ("Freshness",
+below). `status` prints the last run, the last check, the last upload and its file id, and the
+next run.
+
+**The skill,** `.claude\skills\armory-pack\SKILL.md` in this repo, covers:
+- `build` to look at a pack;
+- `run` by hand;
+- `status`;
+- `install` after a change merges, and `enable` once;
+- what each failed check means;
+- the removal procedure.
+
+The first upload is by hand, with the owner's OK. Then the owner checks that the CurseForge app
+installs it as a Forever update.
+
+### 4. Portraits
+
+- The source is the `avatar` JPEG (84x84). The client reads BLP and TGA. **The plan's format is
+  a 64x64, 24-bit uncompressed TGA** (12 KB, about 4.7 MB for 393 characters, less zipped), made
+  with Pillow (installed: 12.2.0). The probe checks that the client draws it, and an 84x84 one
+  for comparison.
+- A smaller encoding (RLE TGA, a palettized BLP) is probed only if the zip's measured size calls
+  for it.
+- **Shown round,** like the game's portraits: a circle mask through `Texture:AddMaskTexture` or
+  `SetMask`, both in the 71139 dump. The probe checks one on the pack's texture. It sits in the
+  member's tooltip.
+- A character without a portrait (no `a`, or below 10) shows no portrait.
+
+### 5. The pack addon, `Pack\` → `ParsePartout_Armory`
+
+- **`ParsePartout_Armory.toc`:**
+  - `## Interface:` from `ParsePartout.toc`;
+  - `## Title: Parse Partout |cffe8b03aArmurerie|r`;
+  - `## Notes` and `## Notes-frFR`;
+  - `## Version`;
+  - `## Dependencies: ParsePartout`;
+  - **`## LoadOnDemand: 1`**;
+  - its own `X-Curse-Project-ID`.
+
+  It loads only `Data.lua`.
+- **Load on demand,** so a player who never opens the directory pays no memory for it. The probe
+  checks the whole path on Forever (section 6).
+- **`README.md` (the CurseForge page)** is French first, then English. It says:
+  - what the pack is, and that it needs Parse Partout;
+  - that its data comes from Blizzard's Armory, through Blizzard's API (2.13);
+  - how old its data is (the version);
+  - the privacy policy ("What a public pack publishes").
+- No `CHANGELOG.md` in the pack: the upload's changelog line says it.
+- `.pkgmeta` gains `Pack` in `ignore`, so the skeleton never ships inside Parse Partout.
+
+### 6. Reading it in Parse Partout, `Armory.lua`
+
+**Loading:**
+- `Armory.lua` comes after `Roster.lua` in the TOC.
+- `Armory.Load()` runs the first time the Annuaire shows, and only with the setting on.
+- **In combat it waits** (`PLAYER_REGEN_ENABLED`), then loads.
+- It reads `C_AddOns.LoadAddOn`'s own results (`loaded`, `reason`: missing, disabled, ...), not
+  only a `pcall`, and keeps the outcome for `/pp erreurs`.
+- No pack is normal, not a failure.
+- **It refuses** a `format` it doesn't know, a `guild` other than the constant (the pinned
+  Armory guild id, also in `Armory.lua`), and **a pack built more than 30 days ago** (the TTL).
+  The age is checked on every read (`ForGuid`), not only at load, so a session left open past
+  the limit stops showing it.
+
+**Join by id, never by name.**
+- The Armory id is the GUID's last field, read as hex (`Player-<server>-000A598A` is 678282).
+- `Armory.ForGuid(guid)` gives that character's entry or nil.
+- The pack is only looked up for rows the Annuaire already shows. It never adds a character.
+  Names, levels, classes and ranks stay the live roster's.
+- The Annuaire shows the last complete roster while a read is incomplete. A departed member can
+  be in that view, and can then show pack data, until the next complete read.
+
+**Professions:**
+- The live list (`r.profs`, `API.ClubProfessions`) says which primaries a character has. The
+  pack adds the skill (`Alchimie 300/300`) where the profession id matches.
+- The pack's secondaries (Cooking, First Aid, Fishing) are added after them, with their names
+  from `C_TradeSkillUI.GetTradeSkillDisplayName(skillLineID)` (in the 71139 dump; the probe checks
+  that it answers for a profession the player doesn't have).
+- A primary in the pack but no longer in the live list isn't shown.
+- The tooltip line reads "Métiers : Alchimie 300/300, Herboristerie 300/300".
+
+**Portrait:** in the member's tooltip. It is removed when the tooltip is cleared or changes owner
+(`OnTooltipCleared`), not only on hide.
+
+**Freshness:**
+- The Annuaire's footer gains "Armurerie : 3 déc." (the pack's build date) when the pack is
+  loaded.
+- Past 15 days it turns orange ("Armurerie : il y a 16 jours"). An unchanged guild gets a new
+  pack every 14 days, so an older one means something stalled: the task, the upload, or the
+  player's own update.
+- Past 30 days the pack is refused, and the footer says so.
+
+**Recipes:** v1 carries them in the pack and only counts them in the tooltip ("69 recettes").
+The search is **#8**, which then reads the pack instead of sharing in game. The pack's format
+doesn't change for it.
+
+**The kill switch, `armory`** (on by default), in the Annuaire's section of Options: "Données de
+l'Armurerie".
+- **Off:** `Armory.Load` is never called. There is no line, portrait or footer text, and
+  `ForGuid` returns nil.
+- Turning it off clears the footer and any Armory tooltip at once.
+- Turning it on with the Annuaire open loads and refreshes it.
+- A pack already loaded this session stays in memory until the next `/reload` (an addon can't be
+  unloaded), but is never read.
+
+Every string is in `Locale.lua`, French then English.
+
+## What a public pack publishes (the privacy policy's substance)
+
+Anyone can download a CurseForge addon, and every version stays downloadable until it's deleted.
+The pack holds, for each guild member at level 10 or up:
+- the Armory id;
+- their professions and skill;
+- their known recipes;
+- the Armory's own avatar render.
+
+It holds no names. But each id resolves to a character on the public Armory, so the pack, read
+with the public API, says who is in Parse Partout and what they craft. Its dated versions are a
+history of that.
+
+All of it is already public on the Armory, one character at a time. The pack gathers it per
+guild. So:
+- **Before the first upload,** the owner tells the guild (a guild message, the Discord):
+  - what the pack holds;
+  - that anyone can opt out;
+  - how to ask (a whisper or a Discord message to an officer);
+  - that copies already downloaded can't be recalled, but Parse Partout stops showing a pack
+    after 30 days.
+
+  The first upload waits a week after that message.
+- **The removal procedure** (2.19, 11.3), on a request. Each step stands alone, so a failed
+  build never leaves a version public:
+  1. **`armory_pack.py remove <id>`**. It takes the run lock, so it waits for a run that is
+     uploading. Then:
+     - it adds the id to `exclude.txt`;
+     - it purges the fetcher's cache (`armory.py purge <id>`);
+     - it purges the work folder (`staging\`, converted portraits);
+     - it purges any pack `deploy.ps1` copied into the game folder;
+     - it releases the lock.
+
+     Every run after it leaves the character out: `run` re-reads `exclude.txt` under the lock,
+     before the upload.
+  2. **Withdraw:** the owner deletes from CurseForge every version that holds the character,
+     including any uploaded while `remove` waited, and any attempt `state.json` records as
+     timed out, whatever the next build does. `status` lists those files.
+  3. `run` uploads a pack without them, that day, by hand.
+- **Only the newest version stays hosted** (the owner, 2026-12-03). Each new version replaces
+  the one before, which is deleted, so the project holds one file almost every day.
+  - **The old file goes only once the new one is live.** A new file CurseForge holds for review
+    (or that never appears) keeps the old one up, so players are never left without a pack.
+  - Whether CurseForge can delete files by API is checked in PR D. If it can, `run` deletes the
+    previous file once the new one is live. If not, `status` lists the files to delete, and the
+    owner deletes them from the project's Files page.
+  - **The 30-day cap still holds when renewal stalls** (an outage, a failed check, a rejected
+    upload). `status` flags every hosted version 21 days old or more, the newest included. The
+    owner fixes the run and publishes a replacement, or **deletes the newest before day 30
+    anyway**. Parse Partout works without the pack.
+- **A condition of the first upload:** CurseForge lets an author delete a file so that its
+  download link stops working, not only archive it (CurseForge describes archiving as removal
+  from general view). The owner expects to delete daily (2026-12-03). PR D checks that a deleted
+  file's link stops working, on the new project, before the first upload. If only archiving is
+  possible, the plan comes back here before anything is uploaded.
+- The README carries this section, French first.
+- No pack data, raw answers or names ever go into a repo, a test fixture, an issue or a PR.
+  Tests use invented ids and invented data (the fixture rule).
+
+## Delivery (`Part of #36` until the last)
+
+0. **The owner:**
+   - creates the CurseForge project "Parse Partout Armurerie", whose id goes into
+     `Tools\armory_pack.json`;
+   - creates a CurseForge upload token in `~\.secrets\curseforge-upload-token.txt` (CurseForge >
+     Account > API Tokens). It is not the `CURSEFORGE_API_KEY` that `curseforge.py` reads.
+   - updates the API client's description on the developer portal.
+
+   CurseForge may review the first file of a new project by hand.
+1. **PR A:** this document, plus the probe for the pack (`Tools\PartoutProbe`,
+   `docs/FOREVER-PROBE.md`):
+   - a dummy `ParsePartout_Armory` (`Tools\PartoutProbe\dummy_pack.py`: invented data, a
+     synthetic test picture), deployed by `deploy.ps1`'s new `-Pack DIR` and taken out by
+     `-RemovePack`;
+   - with it, `C_AddOns.LoadAddOn`'s results for a missing name, the pack disabled and the pack
+     itself, and the load's time and memory out of combat;
+   - the portrait candidates (64x64 TGA, the same with RLE, a palettized BLP, a padded 128 TGA,
+     an 84x84 TGA, a missing file), square and with the round mask, and on the tooltip, inside
+     and beside, with screenshots, and what fires `OnTooltipCleared`;
+   - `C_TradeSkillUI.GetTradeSkillDisplayName` for a profession the player doesn't have;
+   - whether `C_Club`'s profession ids are the Armory's, on the owner's own characters only.
+2. **The shared fetcher** in `References\Tools\Armory\` and its root skill (no PR, see above).
+3. **PR B:** `build`, the checks, `Tools\armory_pack.json`, `Pack\`, and their tests. Nothing is
+   published. A local build is checked in game through `deploy.ps1 -Pack DIR`.
+4. **PR C:** `Armory.lua`: the reader, the tooltip, the footer, the kill switch, Options, Locale,
+   and the tests.
+5. **PR D:** the upload, `run`, `install`, `enable`, `status`, `remove`, the scheduled task
+   (installed disabled) and the `armory-pack` skill. Then, in order:
+   1. a test file with no guild data is uploaded and deleted on the new project, and its link
+      stops working (above);
+   2. the guild is told;
+   3. a week later, `run --first`, with the owner's OK;
+   4. the CurseForge app is checked;
+   5. `enable`.
+6. **PR E:** Parse Partout's release prep (`README`, `CHANGELOG`, `Releases.lua`), `Closes #36`.
+
+## What the tests will cover
+
+- **The fetcher:**
+  - a 304 returns the cached copy;
+  - a 304 without a readable copy asks again once without the validator;
+  - a 404 deletes the entry;
+  - an entry older than 30 days is deleted;
+  - `purge` deletes all of one character's entries;
+  - a 401 gets a new token once;
+  - 429 and `Retry-After`, and giving up after three failures;
+  - a secret is never in a log line or the cache.
+- **The builder:**
+  - recipe ids map to spells through a fixture table, and an unknown id is dropped and counted;
+  - below level 10 nothing is asked;
+  - an excluded id is never fetched and never in the pack;
+  - an answer whose `character.id` differs from the roster's is dropped;
+  - the guild id must be the pinned one;
+  - `Data.lua` loads in Lua 5.1 and is byte-identical for the same data;
+  - each check blocks the upload:
+    - coverage;
+    - against the last pack;
+    - the portrait files against `a`;
+    - all 404s;
+  - a truncated roster blocks the upload;
+  - an answer of an unmeasured shape is a miss;
+  - an unchanged pack uploads nothing and succeeds, until the last upload is 14 days old;
+  - a failed POST uses up its version, and the next run takes `.2`;
+  - `run` without `--first` never uploads before the first upload is recorded;
+  - `enable` refuses before it;
+  - `install` refuses a dirty tree or another branch and keeps the task's state;
+  - the lock stops a second run, and a dead run's lock is stale;
+  - `remove` waits for the lock, then excludes the id and removes it from the cache, staging,
+    the converted portraits and a deployed copy.
+- **Parse Partout:**
+  - the GUID → id conversion (hex; malformed GUIDs give nil);
+  - the join adds no character;
+  - a primary absent from the live list is hidden;
+  - the secondaries are added;
+  - the age text, its 15-day threshold, and the refusal after 30 days, checked on every read;
+  - an unknown `format` and a foreign `guild` are refused;
+  - the load waits for the end of combat;
+  - `LoadAddOn`'s refusals are kept, not failures;
+  - the kill switch keeps the pack unloaded and clears every display;
+  - the portrait goes with `OnTooltipCleared`;
+  - both languages have every new key (`test_locale`).
+- Mutation-tested, as every new test.
+
+## Settled with the review
+
+1. **Daily,** uploading whenever the content changed. A threshold could hold back an opt-out
+   or a departure.
+2. **Portraits for every character at 10+,** as a 64x64 TGA. A smaller encoding only if the
+   measured zip calls for it.
+3. **Load on demand,** if the probe's end-to-end test passes. It also lets the kill switch keep
+   the pack from loading at all.
+4. **The installed copy,** with everything it runs, rather than a clone that pulls `main`.
