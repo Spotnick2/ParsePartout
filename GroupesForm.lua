@@ -208,6 +208,15 @@ function GroupesForm.OpenPublish(editing, draft)
     local c = src.core()
     if not c then return end
     local m = c.Model()
+    -- A draft a click's target set aside (Park), opened the same way again:
+    -- as it was left.
+    local parked = form.parked
+    form.parked = nil
+    if parked and not draft and (form.editing and true or false) == (editing and true or false)
+        and (not editing or (m.mine and not m.mine.ended and form.editId == m.mine.id)) then
+        P().SetMode("publish")
+        return
+    end
     form = { editing = editing, manual = {}, error = nil }
     if editing and m.mine and not m.mine.ended then
         local mine = m.mine
@@ -252,6 +261,11 @@ function GroupesForm.Close()
     form, avail = {}, {}
     P().SetMode("browse")
 end
+
+-- A click's target (the count's, a [Voir] link) took the page to the list:
+-- the draft waits for the form's next opening, until the page hides.
+function GroupesForm.Park() form.parked = true end
+function GroupesForm.Unpark() form.parked = nil end
 
 --------------------------------------------------------------------------------
 -- Frames

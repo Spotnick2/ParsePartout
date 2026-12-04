@@ -2297,9 +2297,12 @@ end
 
 -- What the list's viewport shows is seen (the count): a listing, its
 -- application's answer, an applicant, a result line. Rows held under the
--- pointer, folded away or scrolled off aren't drawn there.
+-- pointer, folded away or scrolled off aren't drawn there. answer: the
+-- listings whose application line is drawn (the row has its room: a held
+-- row keeps its height) and whole in the viewport, its answer seen with it.
 function GroupesPanel.Visible()
-    local out = {}
+    local out, answer = {}, {}
+    local H = GroupesPanel.H
     local top = panel.scroll:GetVerticalScroll() or 0
     local h = panel.scroll:GetHeight() or 0
     for _, key in ipairs(shown) do
@@ -2307,17 +2310,22 @@ function GroupesPanel.Visible()
         local el = r and r.el
         if el and r.top and r.top < top + h and r.top + el.h > top and not current.ended[key] then
             out[#out + 1] = el
+            if el.kind == "listing" and el.withApp and el.h >= H.listing + H.appLine then
+                local lineTop = r.top + H.listing
+                answer[el] = lineTop >= top and lineTop + H.appLine <= top + h
+            end
         end
     end
-    return out
+    return out, answer
 end
 local function markSeen(c)
     local toks = {}
     local function add(tok) if tok then toks[#toks + 1] = tok end end
-    for _, el in ipairs(GroupesPanel.Visible()) do
+    local els, answer = GroupesPanel.Visible()
+    for _, el in ipairs(els) do
         if el.kind == "listing" then
             add(Groupes.ListingToken(el.l))
-            if el.l.app then add(Groupes.AnswerToken(el.l.key, el.l.app)) end
+            if el.l.app and answer[el] then add(Groupes.AnswerToken(el.l.key, el.l.app)) end
         elseif el.kind == "applicant" then
             add(Groupes.ApplicantToken(el.a))
         elseif el.kind == "result" then
@@ -2365,7 +2373,7 @@ function GroupesPanel.Redraw(structural, force)
     if sameOrder(els) then
         current.ended = {}
         inPlace(byKey)
-        heldCount = 0
+        heldCount, panel.pending = 0, false      -- the drawn order is current: nothing held
     elseif not structural and not force and panel.scroll:IsMouseOver() then
         -- Hold: what's shown updates in place; the new listings are counted.
         local drawn = {}
@@ -2422,11 +2430,21 @@ end
 
 PP.FinderTab.OnChange(function(what, target)
     if what == "shown" then
-        if target then view.target, view.pin = target, target.token end
+        if target then
+            view.target, view.pin = target, target.token
+            -- On the publish form: the list, to show the target; the draft
+            -- is kept for the form's next opening (GroupesForm.Park).
+            if view.mode == "publish" then
+                PP.GroupesForm.Park()
+                view.mode = "browse"
+                PP.GroupesForm.Hide()
+            end
+        end
         GroupesPanel.Redraw(true)
     else
         view.open, view.applyNote, view.applyError, view.showAll = nil, "", nil, false
         view.target, view.pin = nil, nil
+        PP.GroupesForm.Unpark()                  -- a draft never outlives the page
         if view.mode ~= "browse" then view.mode = "browse"; PP.GroupesForm.Hide() end
         hideTip()
     end

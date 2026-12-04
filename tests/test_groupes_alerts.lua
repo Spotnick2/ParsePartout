@@ -27,7 +27,7 @@ local DENISE, EMILE, FELIX, GAELLE = "Player-1-0000D0E1", "Player-1-0000E111", "
 local sounds = {}
 PlaySound = function(kit, channel) sounds[#sounds + 1] = tostring(kit) .. " " .. tostring(channel) end
 
-local finder, PP
+local finder, fx, PP
 local function fresh(opts)
     opts = opts or {}
     WoW.reset({ releaseNames = true })
@@ -44,7 +44,7 @@ local function fresh(opts)
     ParsePartout, ParsePartoutDB = nil, nil
     WoW.ldb, WoW.ldbi = nil, nil                 -- a fresh broker: the button's name free again
     sounds = {}
-    finder = newLFGParentFrame()
+    finder, fx = newLFGParentFrame()
     PP = loadAddon({ db = opts.db })
     WoW.advance(2)                               -- the roster read
     newChat()
@@ -321,6 +321,47 @@ PP.GroupesPanel.Redraw(false)
 eq(count(), 0, "  opened by the minimap: its row seen, with the answer")
 finder:Hide()
 
+-- The answer has its own line, the row's third: seen only once that line is
+-- whole in the viewport (Codex on b97ab92).
+fresh()
+from("Denise Roy", "GL", gl(100, 799))
+check(core().Apply(DENISE .. "/L", "d", ""), "the player applies")
+app = core()._test.apps()[DENISE .. "/L"]
+from("Denise Roy", "GR", { id = 100, op = app.op, code = "i" }, "WHISPER")
+PP.FinderTab.Open()
+WoW.advance(1)
+local H = PP.GroupesPanel.H
+r = T().rows()["L:" .. DENISE .. "/L:100"]
+check(r ~= nil and r.el.h == H.listing + H.appLine, "the listing's row, with its application line")
+setHeight(r.top + H.listing + H.appLine - 4)
+PP.GroupesPanel.Redraw(false)
+eq(PP.GroupesLive.Count().answers, 1, "  its first two lines in view, the answer's cut: the answer still new")
+setHeight(r.top + H.listing + H.appLine)
+PP.GroupesPanel.Redraw(false)
+eq(count(), 0, "  the answer's line whole: seen")
+finder:Hide()
+-- A row held under the pointer keeps its height: an answer that came then
+-- isn't drawn, so isn't seen.
+fresh()
+from("Denise Roy", "GL", gl(100, 799))
+PP.FinderTab.Open()
+WoW.advance(1)
+setHeight(400)
+PP.GroupesPanel.Redraw(false)
+eq(count(), 0, "a listing in view: seen")
+T().panel().scroll._mouseOver = true
+check(core().Apply(DENISE .. "/L", "d", ""), "the player applies, the pointer over the list")
+app = core()._test.apps()[DENISE .. "/L"]
+from("Denise Roy", "GR", { id = 100, op = app.op, code = "i" }, "WHISPER")
+PP.GroupesPanel.Redraw(false)
+r = T().rows()["L:" .. DENISE .. "/L:100"]
+eq(r.el.h, H.listing, "  the row held at its height")
+eq(PP.GroupesLive.Count().answers, 1, "  its answer not drawn: still new")
+T().panel().scroll._mouseOver = nil
+PP.GroupesPanel.Redraw(false, true)
+eq(count(), 0, "  the pointer gone, the row rebuilt with its line: seen")
+finder:Hide()
+
 --------------------------------------------------------------------------------
 -- [Voir]
 --------------------------------------------------------------------------------
@@ -349,6 +390,96 @@ WoW.advance(1)
 WoW.combat = nil
 check(not finder:IsShown(), "in combat: the finder stays closed")
 check(chatHas("combat"), "  with the reason")
+-- The finder already open (Blizzard's page): nothing to open, so combat
+-- refuses nothing; our page shows at the target, as the Groupes button's.
+fx.nativeOpen(2)
+check(finder:IsShown() and not PP.FinderTab.IsShown(), "the finder open on Blizzard's page")
+newChat()
+WoW.combat = true
+WoW.clickLink(link)
+WoW.advance(1)
+WoW.combat = nil
+check(PP.FinderTab.IsShown(), "in combat, the finder already open: our page")
+eq(PP.GroupesPanel._view.pin, "A:" .. DENISE .. ":10", "  at its applicant")
+check(not table.concat(newChat(), " "):find("combat"), "  no refusal")
+finder:Hide()
+
+-- A click while the leader edits the listing: the list, at the applicant;
+-- the draft waits for Modifier (Codex on b97ab92).
+fresh()
+id = post()
+PP.FinderTab.Open()
+WoW.advance(1)
+PP.GroupesForm.OpenPublish(true)
+local form = PP.GroupesForm._test.form
+form().note = "brouillon en cours"
+eq(PP.GroupesPanel.Mode(), "publish", "the leader edits the listing")
+apply("Denise Roy", id, 10, "h")
+local link3 = newChat()[1]:match("|H(addon:ParsePartout:g:%d+)|h")
+WoW.clickLink(link3)
+WoW.advance(1)
+eq(PP.GroupesPanel.Mode(), "browse", "a [Voir] click: the list")
+check(T().panel().scroll:IsShown(), "  shown")
+eq(PP.GroupesPanel._view.pin, "A:" .. DENISE .. ":10", "  at its applicant")
+check(T().rows()["A:" .. DENISE .. ":10"] ~= nil, "  its row")
+setHeight(400)
+PP.GroupesPanel.Redraw(false)
+eq(count(), 0, "  seen")
+PP.GroupesForm.OpenPublish(true)
+eq(PP.GroupesPanel.Mode() .. "|" .. form().note, "publish|brouillon en cours", "Modifier: the draft as it was left")
+PP.GroupesForm.OpenPublish(true)
+form().note = "pour l'ancienne annonce"
+apply("Gaëlle Roy", id, 12, "d")
+WoW.clickLink(newChat()[1]:match("|H(addon:ParsePartout:g:%d+)|h"))
+WoW.advance(1)
+core().TakeDown()
+WoW.advance(1)
+local gone = core().Model().mine
+check(gone == nil or gone.ended ~= nil, "  the listing taken down")
+local id2 = post()
+PP.GroupesForm.OpenPublish(true)
+eq(form().note .. "|" .. tostring(form().editId == id2), "|true", "  another listing since: Modifier edits that one, not the old draft")
+PP.GroupesForm.Close()
+PP.GroupesForm.OpenPublish(true)
+eq(form().note, "", "  closed, then Modifier: the listing's own")
+id = id2
+form().note = "un autre brouillon"
+apply("Émile Côté", id, 11, "t")
+WoW.clickLink(newChat()[1]:match("|H(addon:ParsePartout:g:%d+)|h"))
+WoW.advance(1)
+finder:Hide()
+PP.FinderTab.Open()
+WoW.advance(1)
+PP.GroupesForm.OpenPublish(true)
+eq(form().note, "", "  a draft set aside never outlives the page")
+finder:Hide()
+
+-- A hold that came to nothing (an applicant arrived under the pointer and
+-- withdrew before the rebuild): an older applicant's [Voir] still scrolls
+-- (Codex on b97ab92).
+fresh()
+id = post()
+apply("Denise Roy", id, 10, "h")
+local older = newChat()[1]:match("|H(addon:ParsePartout:g:%d+)|h")
+PP.FinderTab.Open()
+WoW.advance(1)
+setHeight(30)
+PP.GroupesPanel.Redraw(false)
+T().panel().scroll._mouseOver = true
+apply("Émile Côté", id, 11, "t")
+PP.GroupesPanel.Redraw(false)
+check(T().panel().pending == true, "an applicant under the pointer: held")
+from("Émile Côté", "GW", { id = id, op = 11 }, "WHISPER")
+PP.GroupesPanel.Redraw(false)
+check(not T().panel().pending, "  withdrawn before the rebuild: nothing held")
+T().panel().scroll:SetVerticalScroll(0)
+WoW.clickLink(older)
+WoW.advance(1)
+r = T().rows()["A:" .. DENISE .. ":10"]
+check(r ~= nil and r.top > 0, "the older applicant's row, below the top")
+eq(T().panel().scroll:GetVerticalScroll(), math.min(r.top, T().panel().content:GetHeight() - 30), "  its [Voir]: scrolled to it")
+T().panel().scroll._mouseOver = nil
+finder:Hide()
 
 -- An old link never names a newer entry: the map is forgotten with the
 -- board, the counter keeps growing.

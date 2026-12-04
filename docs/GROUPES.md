@@ -583,8 +583,10 @@ Blizzard's frame is ever written.
   (an edit stays seen, a new `id` is new), an applicant by GUID and `op`, an answer by listing,
   `op` and what it said. Applying marks the listing seen. A guild change forgets it all.
 - **Seen**: what the list's viewport shows while our page is visible (`GroupesPanel.Visible`):
-  rows held under the pointer, folded away or scrolled off aren't. A listing's row also shows
-  its application's answer. The live count only: the demo's rows count for nothing.
+  rows held under the pointer, folded away or scrolled off aren't. An answer sits on its own
+  line, the listing row's third: it is seen only when that line is drawn (a row held under the
+  pointer keeps its height, so a line that came meanwhile isn't) and whole in the viewport. The
+  live count only: the demo's rows count for nothing.
 - **Where**: a number at the corner of our tab and of the minimap button (font strings of ours;
   none at 0, "99+" past 99), and one tooltip line on the button, "Groupes de la guilde :
   2 nouveautés". The count is recomputed after each redraw of the board (at most twice a
@@ -595,15 +597,19 @@ Blizzard's frame is ever written.
   The tooltip names each. The target rides with the open (`FinderTab.Open(target)`, through its
   deferred show) and is applied before rows are marked seen: its section unfolded, a listing
   pinned through every filter for the visit (as one applied to), the list scrolled to its row
-  once. A stale one opens the board.
+  once. A stale one opens the board. On the publish form (editing the listing, or a new one),
+  the click shows the list; the draft is set aside and Modifier or Publier une annonce opens it
+  as it was left, while the page stays shown and the listing is the same one.
 - **The [Voir] link**: `|Haddon:ParsePartout:g:<n>|h[Voir]|h` (in the brand's gold), handled
   through `EventRegistry:RegisterCallback("SetItemRef", ...)` (measured: porting guide; either
   mouse button). `<n>` is a session counter mapped to a target (the applicant's token), never a
   name or a GUID; the map is cleared on a guild change and when the switch turns, and the counter
   keeps increasing, so an old link never selects a new entry. An unknown key opens the board; the
   board off, it opens nothing and says why.
-- **Opening the finder** (the Groupes button, `/pp groupes`, the minimap, [Voir]): refused in
-  combat with a line; the finder unusable → the reason. Already open: our page. Hidden: opened from
+- **Opening the finder** (the Groupes button, `/pp groupes`, the minimap, [Voir]): the finder
+  already open, our page, in combat too (nothing to open: our page is a frame of ours). Hidden
+  and in combat: refused with a line (`ShowUIPanel` refuses an addon's call then). The finder
+  unusable → the reason. Hidden: opened from
   our code (P3: cold, warm, from a slash command and from [Voir], Blizzard's own actions intact
   after), finished a frame later only if no native selection came in between. The pending open
   (the player presses the finder's key, the page shown at its next open) stays for a refusal.
@@ -840,8 +846,8 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
   count. B applies twice: one row, one alert.
 - [ ] The count (PR D): on A, the number on our tab and the minimap button, the button's
   tooltip line; [Voir] (left and right button) and the button's left-click open A's finder on
-  B's row, from a closed finder too; once it shows, the count goes. In combat: refused, with the
-  line. Shift-left-click: the board. On B: A's listing counts until B's board shows it; A's
+  B's row, from a closed finder too; once it shows, the count goes. In combat, the finder
+  closed: refused, with the line; open: our page at the row. Shift-left-click: the board. On B: A's listing counts until B's board shows it; A's
   Inviter counts on B as an answer. The kill switch off: no number anywhere.
 - [ ] Inviter: B gets the game's invite, joins; the need drops; A's row "A rejoint le groupe",
   then gone. Refuser on another application. An invited row has no Inviter; a second invite for
