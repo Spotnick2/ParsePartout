@@ -933,10 +933,14 @@ def run(armory, config, work, recipe_map, iface, template, first=False, rebaseli
     results = checks(b, None if rebaseline else baseline_of(state), lua)
     if rebaseline:
         results.append(("rebaseline", "skip", "the roster and last-pack checks waived by hand"))
-    leaked = read_exclusions(work / "exclude.txt") & b["with_data"]
-    if leaked:
-        results.append(("exclusions", "FAIL", "%d character(s) excluded since the build began"
-                        % len(leaked)))
+    try:
+        leaked = read_exclusions(work / "exclude.txt") & b["with_data"]
+        if leaked:
+            results.append(("exclusions", "FAIL", "%d character(s) excluded since the build began"
+                            % len(leaked)))
+    except BuildError as e:             # edited mid-run and unreadable: this build is unverified
+        leaked = True
+        results.append(("exclusions", "FAIL", "exclude.txt can't be read again: %s" % e))
     due = upload_due(b["hash"], newest_hosted(state), now)
     report(b, results, due)
     record = {"at": now, "version": version, "due": due[1],

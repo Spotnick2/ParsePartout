@@ -275,6 +275,16 @@ class TestRun(Publish):
         self.assertEqual(self.cf.calls, [])
         self.assertFalse((self.work / "staging").exists(), "nor the pack nor its zip stay staged")
 
+    def test_an_exclusion_file_unreadable_after_the_build_blocks_and_clears_staging(self):
+        late = ap.BuildError("exclude.txt line 2 is not a character id")
+        with mock.patch.object(ap, "read_exclusions", side_effect=[set(), late]), self.quiet():
+            self.assertEqual(self.run_(first=True), ap.EXIT_CHECK)
+        self.assertEqual(self.cf.calls, [])
+        self.assertFalse((self.work / "staging").exists(), "an unverified build isn't left to deploy")
+        run = self.state()["last_run"]
+        self.assertIn(["exclusions", "FAIL", "exclude.txt can't be read again: " + str(late)], run["checks"])
+        self.assertEqual(run["result"], "a check failed: nothing uploaded")
+
     def test_no_token_or_no_game_version_stops_without_a_request(self):
         def none():
             raise ap.BuildError("no upload token in x")

@@ -275,7 +275,8 @@ owner checked in game.
   the file) or a 2xx without a file id is **uncertain**: the file may be up, so `status` lists
   it until `deleted <version>`. A 4xx is a refusal.
 - **Exclusions are read again** after the build, before the upload: an id excluded meanwhile
-  (by hand: `remove` waits for the run) fails the run, and the run empties `staging\`, so
+  (by hand: `remove` waits for the run), or an `exclude.txt` that can't be read again, fails the
+  run, and the run empties `staging\`, so
   `deploy.ps1 -Pack` can't install that build either.
 - **`run` uploads only by hand until the first upload is recorded** (`run --first`, which the
   owner runs after the guild's notice week). Before that, `run` builds and checks, then stops.
