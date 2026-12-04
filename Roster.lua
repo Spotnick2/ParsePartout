@@ -72,6 +72,9 @@ function Roster.ReadClient()
                 level = num(level), class = str(class) or "", classToken = str(token),
                 zone = str(zone) or "", note = str(note) or "",
                 online = not API.IsSecret(online) and online == true,
+                -- Read as a plain false: proof of a logoff. A secret flag reads
+                -- neither online nor offline (the group board's hiding rule, #6).
+                offline = not API.IsSecret(online) and online == false,
             }
         else
             reason = "rows"

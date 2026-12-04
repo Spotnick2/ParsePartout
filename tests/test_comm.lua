@@ -83,6 +83,31 @@ eq(got and got[2], 3, "  with its result")
 WoW.addonResult = nil
 ChatThrottleLib = ctl
 
+-- still() (#6): asked right before the line leaves. False: not sent,
+-- reported "stale"; true or none: sent as before. Both send paths.
+local asked = 0
+WoW.addonSent = {}
+got = nil
+Comm.Send(Wire.Encode("ZZ", "s1"), "GUILD", nil, function(ok, code) got = { ok, code } end,
+    function() asked = asked + 1; return false end)
+eq(asked, 1, "still() is asked before an immediate send")
+eq(#WoW.addonSent, 0, "  false: nothing leaves")
+eq(got and tostring(got[1]) .. "/" .. tostring(got[2]), "false/stale", "  reported stale")
+got = nil
+Comm.Send(Wire.Encode("ZZ", "s2"), "GUILD", nil, function(ok, code) got = { ok, code } end, function() return true end)
+eq(#WoW.addonSent, 1, "  true: it leaves")
+eq(got and got[1], true, "  reported sent")
+ChatThrottleLib = nil
+WoW.addonSent = {}
+got = nil
+Comm.Send(Wire.Encode("ZZ", "s3"), "GUILD", nil, function(ok, code) got = { ok, code } end, function() return false end)
+eq(#WoW.addonSent, 0, "without ChatThrottleLib too: false, nothing leaves")
+eq(got and got[2], "stale", "  reported stale")
+Comm.Send(Wire.Encode("ZZ", "s4"), "GUILD", nil, nil, function() return true end)
+eq(#WoW.addonSent, 1, "  true: it leaves")
+ChatThrottleLib = ctl
+WoW.addonSent = {}
+
 --------------------------------------------------------------------------------
 -- Receiving: a member answers a leader's query by whisper
 --------------------------------------------------------------------------------

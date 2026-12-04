@@ -23,11 +23,19 @@ goes back to Codex. The player-facing description will be the README.
 
 ## Where the code will be
 
+The core's client dependencies are injected (`NewCore(d, carry)`, as `Versions.lua`): `send`
+(Comm.Send's five arguments), `now`, `after`, `random`, `guild`, `lookup`, `byGuid`, `self`,
+`group()` → `{inGroup, isLeader, size, guids}`, `myLevel`, `myRoles`, `lockdown`,
+`activity(id)` → `{kind, max}` (the kind from the activity's category, `max` its
+`maxNumPlayers`), `invite(name)` → `ok, err`, `serial()` (GroupesLive saves the last one in
+`ParsePartoutDB.groupSerial`), `alert`, `changed`. `carry` is what `core.Disable()` returns: the
+query timing a new core takes over.
+
 | File | PR | What |
 |---|---|---|
 | `Wire.lua` | B | `Wire.EncodeFit`: like `Encode`, the last field cut to fit 255 bytes, never inside a UTF-8 character |
-| `Comm.lua` | B | `Comm.Send`'s optional fifth argument `still()`, checked before an immediate send and when a queued message leaves |
-| `Groupes.lua` | B | pure: codecs per kind, `CleanNote`, `Serial`, `Capacity`, `Eligible`, `NewCore(d)`, `Demo` |
+| `Comm.lua` | #3 | `Comm.Send`'s optional fifth argument `still()`, checked before an immediate send and when a queued message leaves (`"stale"`); a line reported timed out never leaves afterwards. The hello (#3) added it; PR B uses it |
+| `Groupes.lua` | B, C, D | pure: codecs per kind, `CleanNote`, `NextSerial`, `Capacity`, `Eligible`, `NewCore(d, carry)` (B); `Demo` (C); the core's `Unseen` / `Seen` (D) |
 | `Roster.lua` | B | rows gain `offline`: true only when the flag reads a plain `false` |
 | `GroupesLive.lua` | C | builds the core: `Comm.On` for the eight kinds, group events, the 15 s tick, the invite `pcall`, the whisper, alerts |
 | `GroupesData.lua` | C | generated, pure, committed: activity id → `{ en, fr, art }`, the art a loading screen's file id |
@@ -116,7 +124,8 @@ Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its 
   outside the board changes the size only.
 - **Lost lead** (`PARTY_LEADER_CHANGED`, `GROUP_ROSTER_UPDATE`) → `GX l`, and the panel says why.
 - **A `/reload` leaves a ghost** for up to 7 min: an application to an `id` the leader doesn't know
-  gets `GR c` (once per applicant per 60 s), and the applicant drops the ghost.
+  gets `GR c` (once per applicant per 60 s), and the applicant drops the ghost: its application
+  closes and that listing `id` is retired, as by a `GX` (a newer `id` of that leader stays).
 - **Republier**: on the owner's own end transition to filled or expired (not when its `GX`
   leaves), the owner keeps a draft in memory: kind, activity, minimum level, note. The card offers
   "Republier l'annonce" after an expiry, and after a fill when the listing has no capacity or the
@@ -128,7 +137,8 @@ Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its 
   hidden like a listing. Lowered by itself on joining any group, on posting, and after 60 min
   (unless Prolonger); a player with a listing can't raise one. Its kind `a` means any activity,
   its instance 0 any instance of that kind. Clicking a player: Chuchoter; a leader with a live
-  listing also gets Inviter (a plain invite: no role tracked, the need unchanged).
+  listing also gets Inviter (a plain invite: no role tracked, the need unchanged), only for the
+  availability the row showed, still current and not hidden (`core.InviteFlag(guid, id)`).
 - **Chat lockdown** (`C_ChatInfo.InChatMessagingLockdown()`, or a send result 11): the owner's
   entry stays dirty and its removals pending; the next clear tick sends them. An application in
   lockdown fails at once with the reason ("Le jeu bloque les messages ici"). **A send result 3**
@@ -141,8 +151,10 @@ Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its 
   after 7 min and comes back after it ends.
 - **Nothing stale leaves the queue**: a `GL` / `LF` leaves only while its `id` and `rev` are the
   entry's current ones and it isn't removed; a `GA` only while its `op` is the current
-  application; a `GW` while its listing is current; a `GQ` only while its token is current. A
-  timeout means "maybe sent": idempotent messages are sent again when due. Callbacks carry their
+  application and still `sent` (not withdrawn, ended or joined); a `GW` while its listing is
+  current; a `GQ` only while its token is current. A timeout means "not sent": `Comm.Send` never
+  sends a line after reporting its timeout, so the entry stays due, a removal is retried and an
+  application fails. Callbacks carry their
   operation and the guild generation, and an older one does nothing.
 
 ## Protocol
@@ -169,8 +181,9 @@ the receiving side; nothing names a group's members. Cadence is a constant (refr
 ### Fields
 
 Checked after `Wire.Decode`; a message with a bad field is dropped; extra trailing fields are
-ignored.
-- **Serials** (`id`, `rev`, `op`): 1-12 digits, from `Groupes.Serial`: `max(time() * 100, last +
+ignored. The owner checks the same bounds on posting and on every edit, so nothing is sent that
+the others would drop.
+- **Serials** (`id`, `rev`, `op`): 1-12 digits, from `Groupes.NextSerial`: `max(time() * 100, last +
   1)`, `last` saved in `ParsePartoutDB.groupSerial` on each allocation. They strictly increase
   across a `/reload` and a crash, and are only compared between messages of the **same sender**.
   `id` is the serial when the entry was posted (`rev = id` then); `rev` the serial of its last
@@ -207,7 +220,8 @@ ignored.
   - `GX` / `LX` with an `id` at least the highest: removed, that `id` kept as the highest.
 
   Records are dropped 10 min after the entry ends or expires. Caps: 50 listings, 100
-  availabilities (the oldest heard goes first).
+  availabilities (the oldest heard goes first, never a listing with an open application or a
+  withdrawal still to send).
 
 ### Catching up: one query
 
@@ -258,8 +272,9 @@ leader reads the group live: a GUID already in it goes through rule 8, and the a
 
 **The applicant keeps one current application per listing**: `{leader, id, op, role, note,
 state, since}`.
-- Apply: a new `op`, `GA` by WHISPER, state `sent`. A known client failure makes it `failed`; a
-  timeout doesn't (it may still leave).
+- Apply: a new `op`, `GA` by WHISPER, state `sent`. A client failure or a timeout makes it
+  `failed` (a timeout as the throttle: ChatThrottleLib's queue was full); a `GA` still queued
+  leaves only while its application is `sent`.
 - Retirer: cleared at once; the `GW` gets its own record, sent until it leaves or the listing ends.
 - **A `GR` counts only for the current application's leader, `id` and `op`.** `GR i` → `invited`,
   its first receipt only (a 120 s timer, then back to `sent`); `GR d` → declined; `GR f` →

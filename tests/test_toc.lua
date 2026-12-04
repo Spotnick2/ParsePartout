@@ -42,7 +42,7 @@ eq(tocFiles()[#tocFiles()], "ParsePartout.lua", "the bootstrap loads last")
 -- The pure modules load before the code that builds on them.
 local at = {}
 for i, f in ipairs(tocFiles()) do at[f] = i end
-for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.lua" }, { "Directory.lua", "Roster.lua" },
+for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.lua" }, { "Wire.lua", "Groupes.lua" }, { "Directory.lua", "Roster.lua" },
                         { "Roster.lua", "Comm.lua" }, { "Roster.lua", "Levels.lua" }, { "Levels.lua", "Accounts.lua" }, { "Accounts.lua", "Annuaire.lua" }, { "Comm.lua", "Drawers.lua" }, { "Annuaire.lua", "Window.lua" } }) do
     check(at[pair[1]] and at[pair[2]] and at[pair[1]] < at[pair[2]], pair[1] .. " loads before " .. pair[2])
 end
