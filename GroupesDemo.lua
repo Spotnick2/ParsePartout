@@ -1,7 +1,7 @@
 -- GroupesDemo.lua: the group board with invented data, on dev builds only
 -- (#6, docs/GROUPES.md, "The demo"): /pp demo [groupe, quatre, plein, raid
--- [6 à 40], membre, vide ou un]; while it runs, /pp demo + or - (a member
--- joins or leaves) and chef (the lead passed or taken back).
+-- [6 à 40] [inconnus], membre, vide ou un]; while it runs, /pp demo + or -
+-- (a member joins or leaves) and chef (the lead passed or taken back).
 --
 -- A real core (Groupes.NewCore) hears invented guildmates through its own
 -- OnMessage, from lines built and decoded as the wire would carry them. Its
@@ -65,7 +65,7 @@ GroupesDemo.LISTINGS = {
     { who = 4, activity = 0, kind = "a", need = "0/0/2", size = 2, minLevel = 45, age = 5,
       note = "quêtes élites aux Hinterlands, on finit la chaîne du marteau" },
     { who = 5, activity = 811, kind = "d", need = "1/0/2", size = 2, minLevel = 52, age = 18,
-      note = "Course rapide jusqu'à l'Empereur, on connaît le chemin ; il faut un tank patient et calme" },
+      note = "Course rapide jusqu'à l'Empereur, on connaît le chemin ; il faut un tank patient" },
     { who = 6, activity = 813, kind = "d", need = "0/1/1", size = 3, minLevel = 55, age = 1, note = "Haches-Tripes, tour rapide" },
     { who = 7, activity = 816, kind = "d", need = "1/1/2", size = 1, minLevel = 58, age = 25, note = "" },
     { who = 8, activity = 797, kind = "d", need = "1/0/0", size = 4, minLevel = 58, age = 7, note = "il nous manque juste le tank" },
@@ -238,9 +238,9 @@ local function setupGroup(d)
     elseif d.scenario == "raid" then
         g.isLeader = true
         for i = 47 - ((d.raidSize or 24) - 1), 46 do add(i) end
-        for _, i in ipairs({ 45, 46 }) do
+        for _, i in ipairs(d.manyUnknown and { 41, 42, 43, 44, 45, 46 } or { 45, 46 }) do
             local row = people(d, i)
-            if row then d.unknown[row.guid] = true end
+            if row and g.guids[row.guid] then d.unknown[row.guid] = true end
         end
     elseif d.scenario == "member" then
         g.isLeader = false; add(47); add(48)
@@ -254,8 +254,8 @@ local function setupGroup(d)
     g.raid = g.size > 5
 end
 
-local function newDemo(scenario, raidSize)
-    local d = { scenario = scenario, raidSize = raidSize, rows = {}, byName = {}, seeds = {}, order = {}, unknown = {}, applied = {},
+local function newDemo(scenario, raidSize, manyUnknown)
+    local d = { scenario = scenario, raidSize = raidSize, manyUnknown = manyUnknown, rows = {}, byName = {}, seeds = {}, order = {}, unknown = {}, applied = {},
                 listed = {}, n = 0, applications = 0, started = GetTime(),
                 group = { inGroup = false, isLeader = false, size = 1, guids = {} } }
     local function plain(v) if PP.API.IsSecret(v) then return nil end return v end
@@ -336,17 +336,28 @@ function GroupesDemo.Active() return demo ~= nil end
 -- /pp demo [scenario] (dev builds only: the slash command checks), with the
 -- board on, through the real opener (the demo is the source before our page
 -- shows, so nothing is asked of the guild).
+-- A raid's options: its size (6 to 40) and "inconnus" (six members whose
+-- class can't be read, instead of two), in either order.
+GroupesDemo.UNKNOWN_WORDS = { inconnus = true, unknown = true }
 function GroupesDemo.Start(arg)
-    local word, size = (arg or ""):match("^(%S*)%s*(%S*)")
+    local words = {}
+    for w in (arg or ""):gmatch("%S+") do words[#words + 1] = w end
+    local word = words[1] or ""
     if GroupesDemo.CHANGES[word] then return GroupesDemo.Change(GroupesDemo.CHANGES[word]) end
     local scenario = GroupesDemo.SCENARIOS[word]
-    local n = tonumber(size)
-    if not scenario or (size ~= "" and (scenario ~= "raid" or not n or n < 6 or n > 40 or n % 1 ~= 0)) then
+    local n, many, bad = nil, false, false
+    for i = 2, #words do
+        local num = tonumber(words[i])
+        if num and n == nil then n = num
+        elseif GroupesDemo.UNKNOWN_WORDS[words[i]] and not many then many = true
+        else bad = true end
+    end
+    if not scenario or bad or ((n or many) and scenario ~= "raid") or (n and (n < 6 or n > 40 or n % 1 ~= 0)) then
         PP.API.Print(L("GROUPS_DEMO_USAGE")); return false
     end
     if not PP.GroupesLive.On() then PP.API.Print(L("GROUPS_OFF")); return false end
     GroupesDemo.Stop()
-    local d = newDemo(scenario, n)
+    local d = newDemo(scenario, n, many)
     demo = d
     hearAll(d)
     if scenario == "solo" then

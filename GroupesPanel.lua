@@ -2088,7 +2088,8 @@ local function drawFooter(m, me)
         local leaderName = current.leaderName
         local listed
         for _, l in ipairs(m.listings) do if leaderName and l.name == leaderName then listed = true end end
-        panel.notice:SetText(leaderName and L(listed and "GROUPS_MANAGED_BY" or "GROUPS_LEADER_ONLY", esc(leaderName)) or "")
+        panel.notice:SetText(leaderName and L(listed and "GROUPS_MANAGED_BY" or "GROUPS_LEADER_ONLY", esc(leaderName))
+                             or L("GROUPS_LIST_ERR_leader"))
         panel.notice:Show()
         return 30
     end

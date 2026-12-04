@@ -520,8 +520,24 @@ local n1 = Need("d", { d = 1 }, 4, { d = 3 })
 eq(needText(n1.need), "1/0/3", "a value set by hand stays; the suggestion is trimmed around it")
 check(n1.manual.d and not n1.manual.t, "  only it is marked")
 local n2 = Need("d", {}, 4, { t = 3, h = 3 })
-eq(needText(n2.need), "3/3/0", "the hand's values over the free spots: kept")
-eq(n2.over, 2, "  the conflict counted")
+eq(needText(n2.need), "3/1/0", "the hand's values over the free spots: trimmed to them (healer before tank)")
+eq(n2.total, 4, "  never more than the free spots")
+check(n2.manual.t and n2.manual.h, "  both still the hand's (kept for when there is room)")
+eq(needText(Need("d", {}, 2, { d = 2 }).need), "0/0/2", "  the suggestion gives way before the hand's values")
+local Template = PP.GroupesForm.Template
+eq(needText(Template("d", 5)), "1/1/3", "the template for an activity: a dungeon of 5, the kind's own")
+eq(needText(Template("r", 40)), "4/8/28", "  a raid of 40, the kind's own")
+eq(needText(Template("d", 10)), "2/2/6", "  Upper Blackrock Spire's 10: scaled")
+eq(needText(Template("r", 20)), "2/4/14", "  a raid of 20: scaled")
+eq(needText(Template("r", 10)), "1/2/7", "  a raid of 10")
+eq(needText(Template("r", 15)), "2/3/10", "  a raid of 15: tanks and healers rounded to the nearest")
+eq(needText(Template("d", 2)), "1/1/0", "  never under one tank and one healer")
+eq(needText(Template("r", nil)), "4/8/28", "  no capacity: the kind's own")
+eq(needText(Template("a", 12)), "0/0/0", "  Autre: nothing")
+eq(needText(Suggest("r", { t = 1, h = 2, d = 7 }, 10, 20)), "1/2/7", "a raid of 20 with 10: its own template minus the group")
+eq(needText(Suggest("r", {}, nil)), "4/8/28", "no capacity (free nil): nothing trimmed")
+local n3 = Need("a", {}, nil, { d = 11 })
+eq(needText(n3.need) .. " " .. n3.total, "0/0/11 11", "  the hand's 11 kept: no free-spot limit without a capacity")
 
 --------------------------------------------------------------------------------
 -- Publishing: the form, the suggestion, the preview
@@ -613,27 +629,41 @@ check(not form.preview:IsShown() and form.explain:IsShown(), "  no preview: what
 eq(form.explain:GetText(), "Choisissez un raid dans la liste pour voir l'aperçu de l'annonce.", "  said")
 eq(form.problem:GetText(), "", "  nothing under the grid: the preview says it")
 check(not form.foot.go:IsEnabled(), "  Publier waits for a raid")
+WoW.enter(form.foot.go)
+eq(tipText(), "Choisissez un raid dans la liste pour voir l'aperçu de l'annonce.", "  its tooltip says what to do")
+WoW.leave(form.foot.go)
 check(choose(form.inst, "Cœur du Magma"), "  the raids offered")
 eq(PP.GroupesForm._test.form().activity, 839, "a raid chosen")
 eq(steps(), "4/8/27", "  4/8/28 minus the player's damage")
 check(form.preview:IsShown() and not form.explain:IsShown(), "  its preview")
 eq(form.secPreview.title:GetText(), "Aperçu de l'annonce", "  under its own heading")
 check(form.foot.go:IsEnabled(), "  Publier offered")
--- The conflict: the hand's values over the free spots block Publier.
+-- The hand's values past the free spots: trimmed to them, damage first,
+-- kept for when there is room; never more than the spots.
 local f0 = PP.GroupesForm._test.form()
 f0.manual = { t = 10, h = 10, d = 30 }
 PP.GroupesForm.Draw()
-eq(form.problem:GetText(), "Trop de rôles : 50 pour 39 places.", "too many roles: said")
-check(not form.foot.go:IsEnabled(), "  and Publier disabled")
-eq(table.concat({ form.problem:GetTextColor() }, ","), table.concat(PP.GroupesForm.RED, ","), "  in red: a mistake to fix")
+eq(steps(), "10/10/19", "the hand's values over the free spots: trimmed to the 39, damage first")
+eq(form.secNeed.right:GetText(), "39/39 attribuées", "  never more than the free spots")
+check(form.problem:GetText() == "" and form.foot.go:IsEnabled(), "  nothing to fix: Publier offered")
+eq(f0.manual.d, 30, "  the hand's value kept")
+GameTooltip:Hide()
+WoW.enter(form.foot.go)
+check(not GameTooltip:IsShown(), "  no tooltip on Publier while it can post")
+WoW.leave(form.foot.go)
 typeInto(form.min, "75")
-eq(form.problem:GetText(), "Le niveau minimum dépasse le niveau maximum du jeu (60).",
-   "a minimum level above the game's cap: said first (before the roles' conflict)")
+eq(form.problem:GetText(), "Le niveau minimum dépasse le niveau maximum du jeu (60).", "a minimum level above the game's cap: said")
+eq(table.concat({ form.problem:GetTextColor() }, ","), table.concat(PP.GroupesForm.RED, ","), "  in red: input to fix")
+check(not form.foot.go:IsEnabled(), "  Publier disabled for it")
+WoW.enter(form.foot.go)
+eq(tipText(), "Le niveau minimum dépasse le niveau maximum du jeu (60).", "  Publier's tooltip says why")
+WoW.leave(form.foot.go)
 f0.manual = {}
-PP.GroupesForm.Draw()
-check(not form.foot.go:IsEnabled(), "  Publier disabled for it alone")
 WoW.click(form.minReset)
 check(form.foot.go:IsEnabled(), "  the instance's minimum again: Publier offered")
+for _, st in ipairs(form.steppers) do
+    check(#tostring(st.value:GetText()) * 7 <= st.value:GetWidth(), "  " .. st.value:GetText() .. ": two digits fit the column (7 px a digit)")
+end
 -- An activity without a minimum level: none, said in the reset's tooltip.
 WoW.click(form.kinds[3])
 eq(form.min:GetText(), "", "Autre: no minimum level")
@@ -993,9 +1023,11 @@ do
 end
 eq(pf().kind .. " " .. tostring(pf().activity), "d 799", "a party: a dungeon (none has room for six: the first)")
 eq(pform.secGroup.right:GetText(), "5/5 · 0 places libres", "a full party: its size against the dungeon's")
-eq(pform.problem:GetText(), "Votre groupe est complet. Aucune place n'est disponible pour cette activité.",
-   "  said as a state, not \"choose a role\"")
-eq(table.concat({ pform.problem:GetTextColor() }, ","), table.concat(PP.GroupesForm.AMBER, ","), "  in amber")
+eq(pform.problem:GetText(), "", "  no sentence under the grid: the header and the counter say it")
+WoW.enter(pform.foot.go)
+eq(tipText(), "Groupe complet\nVotre groupe est complet. Aucune place n\'est disponible pour cette activité.", "  the longer explanation in Publier's tooltip")
+WoW.leave(pform.foot.go)
+eq(table.concat({ pform.secNeed.right:GetTextColor() }, ","), table.concat(PP.GroupesForm.AMBER, ","), "  the counter in amber")
 do
     local _, rel, rp = pform.problem:GetPoint(2)
     check(rel == pform and rp == "TOPRIGHT" and not pform.reset:IsShown(), "  on the line's whole width")
@@ -1015,7 +1047,7 @@ eq(pform.error:GetText(), "", "  refused by the form, not by the core (no core e
 demoDo("-")
 eq(pform.secGroup.right:GetText(), "4/5 · 1 place libre", "a member leaves (/pp demo -): a spot again")
 eq(PP.GroupesLive.Source().me().size, 4, "  the demo's group too (what the core reads)")
-check(pform.problem:GetText() ~= PP.L("GROUPS_FULL"), "  no longer full")
+check(pform.foot.go.tip == nil, "  no reason left for Publier's tooltip")
 check(pform.secNeed.right:GetText():find("/1 attribuées$") ~= nil, "  the counter back: " .. pform.secNeed.right:GetText())
 -- A value set by hand survives the group filling up and emptying again.
 pf().manual = { t = 1, h = 0, d = 0 }
@@ -1030,19 +1062,82 @@ eq(pf().manual.t, 1, "  the value kept")
 demoDo("-")
 eq(psteps(), "1/0/0", "a spot again: the hand's value back")
 check(pform.steppers[1].mark:IsShown(), "  marked")
--- The lead passed, then taken back.
+-- The lead passed, then taken back: a permission, not a mistake; the draft
+-- kept, nothing to change until the lead comes back.
+typeInto(pform.note, "brouillon")
+typeInto(pform.min, "20")
+-- What the lead offers and read-only takes away: a member lit under the
+-- pointer (lit), and the click hints of an estimated member (guess), a
+-- confirmed one (click) and an estimated count (est).
+local function hintsFound()
+    local found = {}
+    local function scan(tip, kind)
+        for _, line in ipairs(tip or {}) do
+            if tostring(line[1]):find("Cliquez", 1, true) then found[kind] = true end
+        end
+    end
+    for _, c in ipairs(pform.chips) do
+        if c:IsShown() then
+            found.lit = found.lit or c.hl:GetAlpha() > 0
+            scan(c.tip, c.tip and c.tip[1] and c.tip[1][1] == "Rôle estimé" and "guess" or "click")
+        end
+    end
+    for _, st in ipairs(pform.steppers) do scan(st.haveHit.tip, "est") end
+    return found
+end
 demoDo("chef")
-eq(pform.problem:GetText(), "Seul le chef de groupe peut publier l'annonce.", "the lead passed (/pp demo chef): said first")
-eq(table.concat({ pform.problem:GetTextColor() }, ","), table.concat(PP.GroupesForm.RED, ","), "  in red")
-check(not anyStepper() and not pform.foot.go:IsEnabled(), "  nothing to do but cancel")
+local chefName = select(2, PP.GroupesLive.Source().members())
+eq(chefName, "Hugo Érable", "the lead passed (/pp demo chef) to the first member")
+eq(pform.problem:GetText(), "Seul le chef de groupe, Hugo Érable, peut publier une annonce.", "  said first, with the leader's name")
+eq(table.concat({ pform.problem:GetTextColor() }, ","), table.concat(PP.GroupesForm.AMBER, ","), "  in amber: a permission")
+check(not anyStepper() and not pform.foot.go:IsEnabled(), "  no roles, no Publier")
+local function anyEditable()
+    local on = pform.inst:IsEnabled() or pform.min:IsEnabled() or pform.note:IsEnabled() or pform.minReset:IsEnabled()
+    for _, rb in ipairs(pform.kinds) do on = on or rb:IsEnabled() end
+    for _, c in ipairs(pform.chips) do on = on or (c:IsShown() and c:IsEnabled()) end
+    return on
+end
+check(not anyEditable(), "  the draft read-only: type, instance, minimum level, note, members' roles")
+check(pform.foot.cancel:IsEnabled(), "  Annuler still there")
+WoW.enter(pform.foot.go)
+eq(tipText(), "Seul le chef de groupe, Hugo Érable, peut publier une annonce.", "  Publier's tooltip says why")
+WoW.leave(pform.foot.go)
+do
+    local found = hintsFound()
+    check(not (found.lit or found.guess or found.click or found.est), "  no member lit, no click hint in any tooltip")
+end
+pf().editing = true
+PP.GroupesForm.Draw()
+check(pform.foot.remove:IsShown() and not pform.foot.remove:IsEnabled(), "  editing: Retirer l'annonce off too")
+pf().editing = false
+PP.GroupesForm.Draw()
 demoDo("chef")
 check(pform.problem:GetText() == "" and pform.foot.go:IsEnabled(), "the lead taken back: the form as it was")
+check(anyEditable() and pform.note:IsEnabled() and pform.kinds[2]:IsEnabled(), "  editable again")
 eq(psteps(), "1/0/0", "  the hand's value still there")
+eq(pf().note, "brouillon", "  the note too")
+eq(pf().minLevel, 20, "  the minimum level too")
+check(pform.minReset:IsEnabled(), "  its reset offered again")
+WoW.click(pform.minReset)
+typeInto(pform.note, "")
 demoDo("+")
+do
+    local found = hintsFound()
+    check(found.lit and found.guess and found.est, "five, leading: the paladin lit, its estimated role and count with their click hints")
+end
 demoDo("chef")
-eq(pform.problem:GetText(), "Seul le chef de groupe peut publier l'annonce.", "the lead passed while full: the lead said first")
+eq(pform.problem:GetText(), "Seul le chef de groupe, Hugo Érable, peut publier une annonce.", "the lead passed while full: the lead said first")
+do
+    local found = hintsFound()
+    check(not found.lit and not found.guess and not found.est, "  read-only: none of it")
+end
 demoDo("chef")
-eq(pform.problem:GetText(), PP.L("GROUPS_FULL"), "  taken back: full again")
+WoW.click(pform.chips[5])
+check(hintsFound().click, "the paladin's role confirmed: its click hint")
+demoDo("chef")
+check(not hintsFound().click, "  read-only: none")
+demoDo("chef")
+check(pform.problem:GetText() == "" and pform.secNeed.right:GetText() == "Groupe complet", "  taken back: full again")
 demoDo("-")
 demoDo("-")
 local keepManual = pf().manual
@@ -1057,7 +1152,10 @@ demoDo("+")
 -- The minimum level over the cap waits behind a full group.
 typeInto(pform.min, "75")
 demoDo("+")
-eq(pform.problem:GetText(), PP.L("GROUPS_FULL"), "full and a minimum level over the cap: full said first")
+eq(pform.problem:GetText(), "", "full and a minimum level over the cap: full first (no sentence)")
+WoW.enter(pform.foot.go)
+eq(tipText(), "Groupe complet\nVotre groupe est complet. Aucune place n\'est disponible pour cette activité.", "  Publier's tooltip: full, not the level")
+WoW.leave(pform.foot.go)
 demoDo("-")
 eq(pform.problem:GetText(), "Le niveau minimum dépasse le niveau maximum du jeu (60).", "  then the level")
 PP.GroupesForm.Submit()
@@ -1073,23 +1171,26 @@ eq(pf().note, "on part bientôt", "  the note kept")
 eq(pform.secGroup.right:GetText(), "6 membres · 5 au maximum", "  the size against the dungeon's, plainly (no 6/5)")
 eq(table.concat({ pform.secGroup.right:GetTextColor() }, ","), table.concat(PP.GroupesForm.AMBER, ","), "  in amber")
 eq(pform.secNeed.right:GetText(), "Trop de membres", "  the counter")
-eq(pform.secPreview.title:GetText(), "Votre groupe dépasse la capacité de l'activité", "  the preview's heading says why")
-eq(pform.explain:GetText(),
-   "Mortemines accepte jusqu'à 5 joueurs.\nVotre groupe compte actuellement 6 membres.\nSélectionnez une autre activité pour continuer.",
-   "  and what to do, with the client's name and the numbers")
+eq(pform.secPreview.title:GetText(), "Le groupe dépasse la capacité de l'activité", "  the preview's heading says why")
+eq(pform.explain:GetText(), "Cette instance peut accueillir jusqu\'à 5 joueurs.\nChoisissez une activité plus grande ou réduisez votre groupe.", "  and what to do (the French without the name: no article to agree)")
+check(pform.explain:CanWordWrap(), "  wrapped, never cut short")
+check(pform.explain:GetHeight() >= 3 * 14, "  room for three lines in the preview's frame (a long name wrapping)")
+WoW.enter(pform.foot.go)
+eq(tipText(), "Le groupe dépasse la capacité de l'activité\n" .. "Cette instance peut accueillir jusqu\'à 5 joueurs.\nChoisissez une activité plus grande ou réduisez votre groupe.", "  Publier's tooltip says it too")
+WoW.leave(pform.foot.go)
 check(not pform.preview:IsShown(), "  no listing previewed")
 eq(pform.problem:GetText(), "", "  nothing else under the grid")
 check(not pform.foot.go:IsEnabled() and not anyStepper(), "  Publier and the roles off")
 eq(psteps(), "0/0/0", "  nothing to recruit")
-check(not pform.chips[1]:IsShown() and pform.bigText:GetText() == "6 membres", "  more than five: the summary line")
+check(not pform.chips[1]:IsShown() and pform.sum[1]:IsShown(), "  more than five: the roles' line (the size in the header only)")
 check(not pform.sum[4]:IsShown(), "  no unknown role: its mark hidden")
 PP.GroupesForm.Submit()
 eq(PP.GroupesLive.Source().core().Model().mine, nil, "  Submit refuses it too")
 -- Back to five, then four: the dungeon fits again.
 demoDo("-")
-eq(pform.problem:GetText(), PP.L("GROUPS_FULL"), "back to five: full again")
+eq(pform.secNeed.right:GetText(), "Groupe complet", "back to five: full again")
 eq(table.concat({ pform.secGroup.right:GetTextColor() }, ","), "1,1,1", "  its size white again")
-check(pform.chips[1]:IsShown() and pform.bigText:GetText() == "", "  the members' elements again")
+check(pform.chips[1]:IsShown() and not pform.sum[1]:IsShown(), "  the members' elements again")
 demoDo("-")
 check(pform.foot.go:IsEnabled() and pform.preview:IsShown(), "four: the listing can be posted again")
 eq(psteps(), "1/0/0", "  with the hand's value")
@@ -1107,6 +1208,7 @@ WoW.level = 60
 for _, r in ipairs({ "tank", "heal", "dps" }) do
     WoW.atlases["groupfinder-icon-role-large-" .. r] = { file = 1000010, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
 end
+WoW.atlases["UI-LFG-PendingMark"] = { file = 1000011, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
 SlashCmdList.PARSEPARTOUT("demo raid")
 WoW.advance(1)
 WoW.click(footer().left)
@@ -1117,15 +1219,16 @@ eq(rform.secGroup.right:GetText(), "24 joueurs", "  its size alone")
 eq(rform.explain:GetText(), "Choisissez un raid dans la liste pour voir l'aperçu de l'annonce.", "  the preview says what to do")
 check(not rform.foot.go:IsEnabled(), "  Publier waits")
 do
-    eq(rform.bigText:GetText(), "24 membres", "the summary: the size")
+    check(rform.sum[1]:IsShown() and not rform.chips[1]:IsShown(), "the summary: the roles' line, the size in the header only")
     local total = 0
     for _, g in ipairs(rform.sum) do if g:IsShown() then total = total + tonumber(g.count:GetText()) end end
     eq(total, 24, "  the roles and the unknown add up to the group")
     check(rform.sum[4]:IsShown() and rform.sum[4].count:GetText() == "2", "  the two unreadable members apart")
-    eq(rform.sum[4].icon:GetTexture(), PP.GroupesForm.UNKNOWN_ICON, "  a question mark for them")
+    eq(rform.sum[4].icon._atlas, PP.GroupesForm.UNKNOWN_ATLAS, "  the finder's own gold \"?\" for them")
+    eq(rform.sum[4].icon:GetAlpha(), PP.GroupesForm.UNKNOWN_ALPHA, "  muted")
     eq(rform.sum[1].icon._atlas, "groupfinder-icon-role-large-tank", "  the roles' own icons (the kit keeps the atlas set)")
     local _, rel, rp, gx = rform.sum[1]:GetPoint(1)
-    check(rel == rform.bigText and rp == "RIGHT" and gx == PP.GroupesForm.LAYOUT.sumGap, "  the roles after the size")
+    check(rel == rform and rp == "TOPLEFT" and gx == PP.GroupesForm.LAYOUT.labelX, "  the roles where the members start")
     local _, rel2, rp2 = rform.sum[2]:GetPoint(1)
     check(rel2 == rform.sum[1] and rp2 == "RIGHT", "  tank, healer, damage in order")
     local eg
@@ -1136,8 +1239,13 @@ do
           "  its tooltip: what that means")
     check(tipText():find("Confirmés : %d+\nEstimés : %d+$") ~= nil, "  then how many are confirmed and estimated")
     WoW.leave(eg)
+    local unknownNames = {}
+    for _, mem in ipairs((PP.GroupesLive.Source().members())) do
+        if not mem.me and mem.classToken == nil then unknownNames[#unknownNames + 1] = mem.name end
+    end
     WoW.enter(rform.sum[4])
-    eq(tipText(), "2 rôles inconnus\nLeur classe n'a pas pu être lue : leur rôle n'est pas compté.", "  the unknown's tooltip")
+    eq(tipText(), "2 rôles inconnus\nLeur classe n'a pas pu être lue : leur rôle n'est pas compté.\n" .. table.concat(unknownNames, "\n"),
+       "  the unknown's tooltip, with their names")
     WoW.leave(rform.sum[4])
     local se
     for _, st in ipairs(rform.steppers) do if st.est:IsShown() then se = se or st end end
@@ -1148,9 +1256,7 @@ end
 WoW.click(rform.kinds[1])
 eq(pf().activity, 799, "Donjon on purpose: allowed, its first dungeon")
 eq(rform.secGroup.right:GetText(), "24 membres · 5 au maximum", "  the size against it")
-eq(rform.explain:GetText(),
-   "Mortemines accepte jusqu'à 5 joueurs.\nVotre groupe compte actuellement 24 membres.\nSélectionnez une autre activité pour continuer.",
-   "  explained")
+eq(rform.explain:GetText(), "Cette instance peut accueillir jusqu\'à 5 joueurs.\nChoisissez une activité plus grande ou réduisez votre groupe.", "  explained")
 check(not rform.foot.go:IsEnabled(), "  never posted")
 WoW.click(rform.kinds[2])
 choose(rform.inst, "Cœur du Magma")
@@ -1163,6 +1269,7 @@ WoW.activities[836] = { fullName = "Zul’Gurub", shortName = "", categoryID = 1
 choose(rform.inst, "Zul’Gurub")
 eq(pf().activity, 836, "a 20-player raid")
 eq(rform.secNeed.right:GetText(), "Trop de membres", "  24 is too many")
+eq(rform.secGroup.right:GetText(), "24 membres · 20 au maximum", "  its size against the raid's")
 -- Twenty in a raid of twenty: full; forty in a raid of forty: full.
 fresh({ dev = true })
 WoW.level = 60
@@ -1172,22 +1279,74 @@ SlashCmdList.PARSEPARTOUT("demo raid 20")
 WoW.advance(1)
 WoW.click(footer().left)
 rform = PP.GroupesForm._test.ui().publish
-eq(rform.bigText:GetText(), "20 membres", "/pp demo raid 20: twenty")
+eq(rform.secGroup.right:GetText(), "20 joueurs", "/pp demo raid 20: twenty")
 choose(rform.inst, "Zul’Gurub")
 eq(pf().activity, 836, "  its 20-player raid")
-eq(rform.problem:GetText(), PP.L("GROUPS_FULL"), "  at capacity: full")
+check(rform.secGroup.right:GetText() == "20/20 · 0 places libres" and rform.secNeed.right:GetText() == "Groupe complet",
+      "  at capacity: full")
+local function rhaves()
+    local h = {}
+    for i, r in ipairs({ "t", "h", "d" }) do h[r] = tonumber(rform.steppers[i].have:GetText()) or 0 end
+    return h
+end
+local function rsteps()
+    local out = {}
+    for _, s in ipairs(rform.steppers) do out[#out + 1] = s.value:GetText() end
+    return table.concat(out, "/")
+end
+for _, case in ipairs({ { 10, "10/20 · 10 places libres", "10/10 attribuées" }, { 19, "19/20 · 1 place libre", "1/1 attribuées" } }) do
+    SlashCmdList.PARSEPARTOUT("demo raid " .. case[1])
+    WoW.advance(1)
+    WoW.click(footer().left)
+    rform = PP.GroupesForm._test.ui().publish
+    choose(rform.inst, "Zul’Gurub")
+    eq(rform.secGroup.right:GetText(), case[2], "/pp demo raid " .. case[1] .. " on Zul'Gurub")
+    eq(rform.secNeed.right:GetText(), case[3], "  every free spot allocated")
+    eq(rsteps(), needText(PP.GroupesForm.Suggest("r", rhaves(), case[1] == 10 and 10 or 1, 20)),
+       "  the suggestion from a raid of 20's template (2/4/14), not 40's")
+    check(rform.foot.go:IsEnabled(), "  Publier offered")
+end
 SlashCmdList.PARSEPARTOUT("demo raid 40")
 WoW.advance(1)
 WoW.click(footer().left)
 rform = PP.GroupesForm._test.ui().publish
 choose(rform.inst, "Cœur du Magma")
-eq(rform.bigText:GetText() .. " " .. tostring(pf().activity), "40 membres 839", "/pp demo raid 40 on a raid of forty")
-eq(rform.problem:GetText(), PP.L("GROUPS_FULL"), "  full")
+eq(rform.secGroup.right:GetText() .. " " .. tostring(pf().activity), "40/40 · 0 places libres 839", "/pp demo raid 40 on a raid of forty")
+eq(rform.secNeed.right:GetText(), "Groupe complet", "  full")
+SlashCmdList.PARSEPARTOUT("demo raid 39")
+WoW.advance(1)
+WoW.click(footer().left)
+rform = PP.GroupesForm._test.ui().publish
+choose(rform.inst, "Cœur du Magma")
+check(rform.secGroup.right:GetText() == "39/40 · 1 place libre" and rform.secNeed.right:GetText() == "1/1 attribuées",
+      "/pp demo raid 39 on Molten Core: one spot")
 for _, size in ipairs({ 6, 10 }) do
     SlashCmdList.PARSEPARTOUT("demo raid " .. size)
     WoW.advance(1)
     WoW.click(footer().left)
-    eq(PP.GroupesForm._test.ui().publish.bigText:GetText(), size .. " membres", "/pp demo raid " .. size)
+    eq(PP.GroupesForm._test.ui().publish.secGroup.right:GetText():match("^%d+"), tostring(size), "/pp demo raid " .. size)
+end
+-- Several unknown roles (/pp demo raid 40 inconnus): six, named in the
+-- tooltip; past ten names, how many more.
+SlashCmdList.PARSEPARTOUT("demo raid 40 inconnus")
+WoW.advance(1)
+WoW.click(footer().left)
+rform = PP.GroupesForm._test.ui().publish
+eq(rform.sum[4].count:GetText(), "6", "/pp demo raid 40 inconnus: six unknown roles")
+WoW.enter(rform.sum[4])
+eq(select(2, tipText():gsub("\n", "\n")), 7, "  their six names in the tooltip")
+WoW.leave(rform.sum[4])
+SlashCmdList.PARSEPARTOUT("demo raid inconnus 12")
+eq(PP.GroupesDemo._test.demo().raidSize, 12, "  the options in either order")
+do
+    local list = {}
+    for i = 1, 12 do list[i] = { unknown = true, mem = { name = "Membre " .. i } } end
+    local tip = PP.GroupesForm.UnknownTip(list, 12)
+    eq(#tip, 2 + 10 + 1, "UnknownTip: ten names, then a line for the rest")
+    eq(tip[#tip][1], "et 2 autres", "  the rest counted")
+    list[12] = nil
+    tip = PP.GroupesForm.UnknownTip(list, 11)
+    eq(tip[#tip][1], "et 1 autre", "  one more: singular")
 end
 do
     local before = PP.GroupesDemo._test.demo()
@@ -1198,33 +1357,54 @@ do
     check(PP.GroupesDemo._test.demo() == before, "  a size only for a raid")
     SlashCmdList.PARSEPARTOUT("demo raid 5")
     check(PP.GroupesDemo._test.demo() == before, "  five is a party, not a raid")
+    SlashCmdList.PARSEPARTOUT("demo groupe inconnus")
+    check(PP.GroupesDemo._test.demo() == before, "  unknown members only for a raid")
+    SlashCmdList.PARSEPARTOUT("demo raid 20 30")
+    check(PP.GroupesDemo._test.demo() == before, "  one size")
 end
+
+-- The demo's menu: every activity the client describes, at any level (no
+-- Raid category below 60, P9); the real one: Blizzard's level filter.
+fresh({ dev = true })
+WoW.level = 47
+SlashCmdList.PARSEPARTOUT("demo raid")
+WoW.advance(1)
+WoW.click(footer().left)
+check(choose(PP.GroupesForm._test.ui().publish.inst, "Cœur du Magma"), "the demo at 47: Molten Core offered")
+PP.GroupesForm.Close()
+fresh()
+WoW.level = 47
+WoW.click(footer().left)
+WoW.click(PP.GroupesForm._test.ui().publish.kinds[2])
+check(not choose(PP.GroupesForm._test.ui().publish.inst, "Cœur du Magma"), "  a real 47: no raid offered (Blizzard's filter)")
+PP.GroupesForm.Close()
 
 -- The activity a new listing starts on.
 do
     local G = PP.GroupesForm
     WoW.level = 60
-    WoW.activities[900] = { fullName = "Pic Rochenoire supérieur", shortName = "", categoryID = 2, maxNumPlayers = 10,
+    WoW.activities[837] = { fullName = "Sommet du pic Rochenoire", shortName = "", categoryID = 2, maxNumPlayers = 10,
                             minLevel = 0, minLevelSuggestion = 55, orderIndex = 4 }
     eq(G.DefaultActivity("d", 3), 799, "DefaultActivity: a party of 3, the first dungeon")
-    eq(G.DefaultActivity("d", 5), 900, "  a full party: the first with room for a sixth")
+    eq(G.DefaultActivity("d", 5), 837, "  a full party: the first with room for a sixth")
     eq(G.DefaultActivity("d", 10), 799, "  none with room: the first")
     eq(G.DefaultActivity("r", 10), nil, "  a raid: none, the player picks")
     eq(G.DefaultActivity("a", 3), 0, "  Autre with nothing listed: no instance")
-    WoW.activities[900] = nil
+    WoW.activities[837] = nil
 end
 
 -- A full party (/pp demo plein) opens on a dungeon with room for a sixth.
 fresh({ dev = true })
 WoW.level = 60
-WoW.activities[900] = { fullName = "Pic Rochenoire supérieur", shortName = "", categoryID = 2, maxNumPlayers = 10,
+WoW.activities[837] = { fullName = "Sommet du pic Rochenoire", shortName = "", categoryID = 2, maxNumPlayers = 10,
                         minLevel = 0, minLevelSuggestion = 55, orderIndex = 4 }
 SlashCmdList.PARSEPARTOUT("demo plein")
 WoW.advance(1)
 WoW.click(footer().left)
-eq(pf().activity, 900, "a full party: the dungeon that holds a sixth")
+eq(pf().activity, 837, "a full party: the dungeon that holds a sixth")
+eq(PP.GroupesForm._test.ui().publish.secNeed.right:GetText(), "5/5 attribuées", "  its five spots from its own template (2/2/6)")
 PP.GroupesForm.Close()
-WoW.activities[900] = nil
+WoW.activities[837] = nil
 
 -- A live raid group (not the demo): Raid, none chosen.
 fresh()
@@ -1251,6 +1431,18 @@ do
     WoW.step(1.1)
 end
 
+-- A member, not the leader, whose leader can't be named: the board offers
+-- no Publier, and says who can.
+fresh()
+WoW.group = { leader = false, units = { { guid = DENISE, name = "Denise Roy", class = "PRIEST" } } }
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.step(1.1)
+check(not footer():IsShown(), "a member of a group: no Publier on the board")
+eq(T().panel().notice:GetText(), "Seul le chef de groupe peut publier une annonce.", "  the leader unnamed: the plain sentence")
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.step(1.1)
+
 -- Autre without an instance needs a note: said as what to do.
 fresh()
 WoW.click(footer().left)
@@ -1265,6 +1457,21 @@ typeInto(aform.note, "quêtes élites")
 eq(aform.problem:GetText(), "Indiquez au moins un rôle recherché.", "  a note: next, the roles (Autre suggests none)")
 WoW.click(aform.steppers[3].inc)
 check(aform.foot.go:IsEnabled() and aform.problem:GetText() == "", "  a role: Publier offered")
+-- No capacity: no free-spot limit (an outdoor guild event); 40 a role, the
+-- protocol's limit (Codex on 7851673).
+for _ = 1, 10 do WoW.click(aform.steppers[3].inc) end
+eq(tostring(aform.steppers[3].value:GetText()), "11", "Autre: 11 damage wanted")
+check(aform.foot.go:IsEnabled() and aform.problem:GetText() == "", "  Publier offered: nothing to fix")
+eq(aform.secNeed.right:GetText(), "", "  no spots counted without a capacity")
+pf().manual.d = 40
+PP.GroupesForm.Draw()
+check(not aform.steppers[3].inc:IsEnabled(), "  40 a role at most")
+check(aform.steppers[1].inc:IsEnabled(), "  another role still offered")
+PP.GroupesForm.Step("d", 1)
+eq(pf().manual.d, 40, "  Step refuses the 41st")
+PP.GroupesForm.Submit()
+eq(PP.GroupesLive.Source().core().Model().mine.need.d, 40, "  posted as set (the core takes 40 a role)")
+PP.GroupesLive.Source().core().TakeDown()
 PP.GroupesForm.Close()
 
 -- The same states in English.
@@ -1274,14 +1481,21 @@ WoW.advance(1)
 WoW.click(footer().left)
 do
     local ef = PP.GroupesForm._test.ui().publish
-    eq(ef.problem:GetText(), "Your group is full. No additional players can be recruited for this activity.", "English: a full group")
-    eq(ef.secNeed.right:GetText(), "Group full", "  its counter")
+    eq(ef.secNeed.right:GetText(), "Group full", "English: a full group's counter")
+    WoW.enter(ef.foot.go)
+    eq(tipText(), "Group full\nYour group is full. No additional players can be recruited for this activity.", "  Publier's tooltip")
+    WoW.leave(ef.foot.go)
+    SlashCmdList.PARSEPARTOUT("demo lead")
+    WoW.advance(1)
+    eq(ef.problem:GetText(), "Only Hugo Érable, your group leader, can post a listing.", "  the lead passed")
+    SlashCmdList.PARSEPARTOUT("demo lead")
+    WoW.advance(1)
     SlashCmdList.PARSEPARTOUT("demo +")
     WoW.advance(1)
     eq(ef.secGroup.right:GetText(), "6 members · 5 max", "  too many: the size")
     eq(ef.secPreview.title:GetText(), "Group exceeds activity capacity", "  the heading")
-    eq(ef.explain:GetText(), "Mortemines supports up to 5 players.\nYour group currently has 6 members.\nSelect another activity to continue.",
-       "  the explanation")
+    eq(ef.explain:GetText(), "Mortemines supports up to 5 players.\nSelect a larger activity or reduce your group size.",
+       "  the explanation, with the client's name")
     eq(ef.secNeed.right:GetText(), "Too many members", "  the counter")
     PP.GroupesForm.Close()
 end
@@ -1387,7 +1601,49 @@ do
     check(gy1 == Y1.grid and sp == "RIGHT", "  the grid back, its anchors in their order")
 end
 
+-- A member whose name can't be read (secret, not known yet) has no record but
+-- takes a spot: the size is the client's, as the core checks it (Codex on
+-- 7851673).
 fresh()
+WoW.level = 60
+WoW.activities[837] = { fullName = "Sommet du pic Rochenoire", shortName = "", categoryID = 2, maxNumPlayers = 10,
+                        minLevel = 0, minLevelSuggestion = 55, orderIndex = 4 }
+WoW.group = { leader = true, units = {
+    { guid = PP.Roster.Lookup("Carl Martin").guid, name = "Carl Martin", class = "WARRIOR" },
+    { guid = PP.Roster.Lookup("Émile Côté").guid, name = "Émile Côté", class = "DRUID" },
+    { guid = DENISE, name = "Denise Roy", class = "PRIEST" },
+    { guid = "Player-1-0000BEEF" } } }          -- no name: no record
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.step(1.1)
+WoW.click(footer().left)
+do
+    local hf = PP.GroupesForm._test.ui().publish
+    eq(pf().activity, 837, "a party of five, one unreadable: the dungeon that holds a sixth")
+    eq(hf.secGroup.right:GetText(), "5/10 · 5 places libres", "  five, as the client counts")
+    check(choose(hf.inst, "Mortemines"), "  a dungeon of five")
+    eq(hf.secGroup.right:GetText(), "5/5 · 0 places libres", "  full")
+    eq(hf.secNeed.right:GetText(), "Groupe complet", "  nothing to recruit")
+    check(not hf.foot.go:IsEnabled(), "  Publier off (the core would refuse it)")
+    eq(hf.status:GetText(), "1 rôle inconnu", "  the unreadable member's role unknown")
+    PP.GroupesForm.Submit()
+    eq(PP.GroupesLive.Source().core().Model().mine, nil, "  Submit refuses it")
+    WoW.group.raid = true
+    table.insert(WoW.group.units, { guid = "Player-1-0000F00D", name = "Inès Bouleau", class = "MAGE" })
+    WoW.fire("GROUP_ROSTER_UPDATE")
+    WoW.step(1.1)
+    check(hf.sum[1]:IsShown() and not hf.chips[1]:IsShown(), "six in a raid, five records: the summary line (the client's size)")
+    eq(hf.sum[4].count:GetText(), "1", "  the unreadable member counted unknown")
+    WoW.enter(hf.sum[4])
+    eq(tipText(), "1 rôle inconnu\nLeur classe n'a pas pu être lue : leur rôle n'est pas compté.", "  no name to list for it")
+    WoW.leave(hf.sum[4])
+    local _, rel3 = hf.sum[3]:GetPoint(1)
+    check(rel3 == hf.sum[2], "  damage after healer, each role after the one before")
+end
+PP.GroupesForm.Close()
+WoW.activities[837] = nil
+
+fresh()
+WoW.atlases["UI-LFG-PendingMark"] = nil   -- a client without the finder's "?" (the fallback)
 WoW.group = { leader = true, units = {
     { guid = PP.Roster.Lookup("Carl Martin").guid, name = "Carl Martin", class = "WARRIOR" },
     { guid = DENISE, name = "Denise Roy" } } }          -- a member whose class can't be read
@@ -1406,7 +1662,7 @@ do
     eq(table.concat({ pf.steppers[1].est:GetTextColor() }, ","), table.concat(PP.GroupesForm.AMBER, ","), "  amber")
     WoW.enter(pf.steppers[1].haveHit)
     eq(tipText(), "Rôles estimés\nCertains rôles ont été estimés selon la classe des personnages et peuvent différer de leurs rôles réels."
-       .. "\nTank : 1\nConfirmés : 0\nEstimés : 1\nCliquez sur un membre pour confirmer son rôle.",
+       .. "\nTank : 1\nConfirmés : 0\nEstimés : 1\nCliquez sur l'icône du rôle d'un membre pour le modifier.",
        "  its tooltip: what that means, then how many are confirmed and estimated")
     WoW.leave(pf.steppers[1].haveHit)
     eq(pf.status:GetText(), "1 rôle inconnu", "  the role nobody knows, said apart")
@@ -1420,9 +1676,15 @@ do
     local carl, denise = pf.chips[2], pf.chips[3]
     check(carl.hl:GetAlpha() > 0, "  a warrior's element lit under the pointer: two roles")
     check(not denise.role:IsShown(), "  no role guessed for an unreadable class")
-    eq(denise.class:GetTexture(), PP.GroupesForm.UNKNOWN_ICON, "  a question mark for its class")
+    eq(denise.class:GetTexture(), PP.GroupesForm.UNKNOWN_ICON, "  without the finder's \"?\" atlas: the question-mark icon")
+    check(denise.class._desaturated and denise.class:GetAlpha() == PP.GroupesForm.UNKNOWN_ALPHA, "  greyed and muted")
+    WoW.enter(carl)
+    eq(tipText(), "Rôle estimé\nCe rôle a été estimé selon la classe du personnage.\nCliquez sur l'icône du rôle pour le modifier.",
+       "  an estimated role's tooltip: how, and how to correct it")
+    WoW.leave(carl)
     WoW.click(carl)
     eq(haves(), "— — 2", "Carl set to damage: counted, known")
+    check(not carl.class._desaturated and carl.class:GetAlpha() == 1, "  a known class's icon in full colour")
     WoW.click(denise)
     eq(haves(), "1 — 2", "the unreadable member set to tank: counted")
     check(not pf.steppers[1].est:IsShown(), "  confirmed: no \"?\"")
@@ -1434,6 +1696,10 @@ do
     check(pf.reset:IsShown(), "the roles wanted changed by hand")
     WoW.click(pf.reset)
     eq(haves(), "1 — 2", "Rétablir les rôles suggérés keeps the members' roles")
+    WoW.group.units[2].class = "PRIEST"   -- the class read at last
+    WoW.fire("GROUP_ROSTER_UPDATE")
+    WoW.step(1.1)
+    check(not denise.class._desaturated and denise.class:GetAlpha() == 1, "the class read at last: the element in full colour again")
 end
 PP.GroupesForm.Close()
 WoW.group = nil
