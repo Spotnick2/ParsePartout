@@ -30,7 +30,7 @@ window's default view if you like. Or open it on its own with `/pp` or the minim
 
 ## A group, without leaving the guild
 
-![Guild groups in the game's group finder (the demo, with invented names): seven groups recruiting, each with its instance, size, minimum level, roles wanted and age, and the state of the applications sent](https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/groupes.jpg)
+![Guild groups in the game's group finder (the demo, with invented names): seven groups recruiting, each with its instance, size, minimum level, roles wanted and age, and the state of the applications sent](https://media.forgecdn.net/attachments/2335/370/groupes-jpg.jpg)
 
 **Guild groups** is one more tab in the game's group finder. Post your group: the instance, the
 roles you still need, a minimum level and a note. Guildmates apply with their role in one click,
