@@ -8,9 +8,11 @@ The probe is `Tools/PartoutProbe`, a ForeverProbe module (`..\ForeverProbe\docs\
 Deploy it with `pwsh Tools\deploy.ps1 -Probe`, then `/reload` in game:
 - `/fp partout` lists its commands: `state`, `globals`, `info`, `target <First Surname>`,
   `ping [First Surname]`, `census`, `clear`; for the group board (#6): `finder`, `page`, `open`,
-  `art [page]`, `advert`, `lockdown`, `taint on|off`.
+  `art [page]`, `advert`, `lockdown`, `taint on|off`; for the Armory pack (#36): `pack`,
+  `portraits`, `armoryid`.
 - `/fp steps partout owner`, `officer` and `annuaire` start the procedures below; the group
-  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`.
+  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`;
+  the Armory pack's (#36, `Tools/PartoutProbe/Armory.lua`) is `armurerie`.
 - Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log, and
   `PartoutProbeDB.groupes.activities[<locale>]`: every activity's name in that client's language)
   and `ForeverProbe.lua` (`steps.records["PartoutProbe/<name>"]`), read after a `/reload`.
@@ -51,6 +53,11 @@ timeout records a FAIL).
 | **P6** Addon messages during a boss encounter (none locked in a 5-player dungeon: Measured, below) | Chat lockdown (plan 1.8) | a later two-client run |
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
 | **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
+| **A1** A load-on-demand pack (`## Dependencies: ParsePartout`, `## LoadOnDemand: 1`): `C_AddOns.LoadAddOn`'s results for a missing name, the pack disabled, and the pack itself; the load's time and memory with about 400 characters' data | `Armory.Load` reads those results; whether load on demand is worth it (ARMORY.md section 6) | armurerie procedure |
+| **A2** Which portrait files the client draws from an addon's folder: TGA 64x64 24-bit, the same with RLE, a palettized BLP2 (Pillow's), a 128x128 TGA with the 84 px picture in a corner, an 84x84 TGA; upright, not mirrored, sharp; and the round mask on them | The pack's portrait format and size (ARMORY.md section 4) | armurerie procedure (screenshot) |
+| **A3** A portrait on `GameTooltip`, inside (with `SetPadding`) or beside it; which calls fire `OnTooltipCleared` (a new owner, `ClearLines`, `Hide`) | The portrait never outlives its tooltip (ARMORY.md section 6) | armurerie procedure (screenshots) |
+| **A4** `C_TradeSkillUI.GetTradeSkillDisplayName` for every profession's SkillLine id, known or not | The secondaries' names in the player's language | armurerie procedure |
+| **A5** The player's own Armory id from the GUID, and the guild club's profession ids for the player's own row, against the Armory's answer for that character | The join by profession id between the live list and the pack | armurerie procedure, then the session's Armory query for that id |
 
 ## The procedures
 
@@ -122,6 +129,19 @@ typed in the box `SendTell` opens, outside then inside, known sent by A's own
 `CHAT_MSG_WHISPER_INFORM` (counted only; P5). The lockdown, combat and roles inside; GUILD and WHISPER pings each way, with the pongs; a ping in combat; the
 lockdown's end after leaving, timed from entering the world (P6, P11). An addon message with a
 secret value is counted and logged by shape.
+
+**armurerie** (#36, one client, out of combat; a character with a profession for the last step).
+Deploy the dummy pack first: `python Tools\PartoutProbe\dummy_pack.py <dir>`, then
+`pwsh Tools\deploy.ps1 -ProbeOnly -Pack <dir>\ParsePartout_Armory` (Parse Partout's dev copy
+must be deployed too: the pack depends on it). Its data is invented (ids from 900001, random
+recipes, as many as the real guild's) and its pictures are a synthetic test picture: a gold band
+on top, a red column on the left, PP in a white ring, a checker row. The pack's state; a load of
+a name that isn't there; the pack disabled for the character, a load, then enabled again; the
+load itself, timed and weighed (A1). The six pictures, square and round, a screenshot and a
+question (A2). An invented guildmate's tooltip with the portrait inside, then beside, a
+screenshot each, and what clears it (A3). The profession names (A4). The player's own Armory id
+and professions (A5). Take the pack out afterwards with `pwsh Tools\deploy.ps1 -RemovePack`:
+`Remove-Probe.ps1` doesn't, since it is a separate addon.
 
 ## Measured
 

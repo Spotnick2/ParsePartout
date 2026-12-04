@@ -18,6 +18,14 @@
         pwsh Tools/deploy.ps1 -ProbeOnly    # just PartoutProbe
         pwsh Tools/deploy.ps1 -Version 0.2.0   # a test version, for the version check
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_forever_\Interface\AddOns"
+        pwsh Tools/deploy.ps1 -ProbeOnly -Pack <dir>\ParsePartout_Armory   # ...and an Armory pack (#36)
+        pwsh Tools/deploy.ps1 -RemovePack   # take the Armory pack out of AddOns, nothing else
+
+    -Pack copies a built Armory pack folder (docs/ARMORY.md; today the probe's
+    dummy, Tools\PartoutProbe\dummy_pack.py) to AddOns\ParsePartout_Armory,
+    whole, removing what the folder no longer has. It refuses a folder whose
+    TOC isn't ParsePartout_Armory.toc. -RemovePack deletes that AddOns folder:
+    the pack is a separate addon, so Remove-Probe.ps1 doesn't take it out.
 
     PartoutProbe is a ForeverProbe module: -Probe and -ProbeOnly hand it to the
     ForeverProbe checkout's deploy.ps1 -Module ($env:FOREVERPROBE, else
@@ -31,6 +39,8 @@ param(
     [string]$AddOnsPath = "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns",
     [switch]$Probe,
     [switch]$ProbeOnly,
+    [string]$Pack,
+    [switch]$RemovePack,
     [string]$Version = "dev"
 )
 
@@ -67,8 +77,34 @@ function Deploy-Probe {
     if ($LASTEXITCODE -ne 0) { Write-Error "probe deploy refused"; exit 1 }
 }
 
+# The Armory pack (#36): a separate addon, copied whole from a built folder.
+$PackName = "ParsePartout_Armory"
+function Deploy-Pack {
+    if (-not $Pack) { return }
+    if (-not (Test-Path -LiteralPath (Join-Path $Pack "$PackName.toc"))) {
+        Write-Error "-Pack: no $PackName.toc in $Pack"; exit 1
+    }
+    $to = Join-Path $AddOnsPath $PackName
+    Write-Host "Deploying $PackName -> $to" -ForegroundColor Cyan
+    if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Recurse -Force }
+    Copy-Item -LiteralPath $Pack -Destination $to -Recurse -Force
+    Get-ChildItem -LiteralPath $to -File -Recurse | ForEach-Object { Write-Host "  $($_.FullName.Substring($to.Length + 1))" }
+}
+
+if ($RemovePack) {
+    $to = Join-Path $AddOnsPath $PackName
+    if (Test-Path -LiteralPath $to) {
+        Remove-Item -LiteralPath $to -Recurse -Force
+        Write-Host "Removed $to" -ForegroundColor Cyan
+    } else {
+        Write-Host "No $PackName in $AddOnsPath" -ForegroundColor DarkYellow
+    }
+    exit 0
+}
+
 if ($ProbeOnly) {
     Deploy-Probe
+    Deploy-Pack
     Write-Host ""
     Write-Host "In game:  /reload, then /fp partout (commands) or /fp steps partout owner" -ForegroundColor Green
     exit 0
@@ -119,6 +155,7 @@ Get-ChildItem -LiteralPath $dest -File -Recurse | Where-Object { $_.FullName -no
     }
 
 if ($Probe) { Deploy-Probe }
+Deploy-Pack
 
 Write-Host ""
 Write-Host "Deployed as version $Version (X-Dev: 1)." -ForegroundColor Cyan

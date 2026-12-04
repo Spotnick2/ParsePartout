@@ -108,6 +108,10 @@ function GameTooltip:SetText(text) self._lines = { text } end
 function GameTooltip:AddLine(text) table.insert(self._lines, text) end
 function GameTooltip:Show() self._shown = true end
 function GameTooltip:Hide() self._shown, self._owner = false, nil end
+-- No script fires here: which calls fire OnTooltipCleared is what the probe's
+-- armurerie procedure measures in game (#36).
+function GameTooltip:GetOwner() return self._owner end
+function GameTooltip:ClearLines() self._lines = {} end
 
 -- The retail list widgets Forever ships (Blizzard_SharedXML/Shared/Scroll):
 -- the view keeps its row initializer, so a test can draw a row with it.

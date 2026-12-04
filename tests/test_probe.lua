@@ -470,10 +470,111 @@ check(ok6, "  B's ping on each channel is")
 eq(detail6, "from B: GUILD yes, WHISPER yes; unidentifiable (secret) 2", "  the secret ones counted apart")
 newLog()
 
+-- The Armory pack's procedure (#36), in Armory.lua: the same module, its own file.
+local Ar = P.armory
+check(Ar ~= nil, "Armory.lua loads with the probe (its TOC line)")
+eq(Ar.armoryId("Player-4395-000A598A"), 678282, "the Armory id is the GUID's last field, read as hex (porting guide)")
+eq(Ar.armoryId("Player-1-0000A11E"), 41246, "  any server field")
+eq(Ar.armoryId("Creature-0-1-2-3-4-5"), nil, "  not for a creature")
+eq(Ar.armoryId("Player-1-XYZ"), nil, "  nor a malformed one")
+eq(Ar.armoryId(nil), nil, "  nor nothing")
+
+-- A fake client for the pack: found, load on demand, not loaded; disabled
+-- it refuses; enabled it loads and defines the data.
+local saved = {}
+for _, k in ipairs({ "GetAddOnInfo", "IsAddOnLoadOnDemand", "IsAddOnLoaded", "GetAddOnEnableState",
+    "DisableAddOn", "EnableAddOn", "LoadAddOn" }) do saved[k] = C_AddOns[k] end
+local pack = { enabled = 2, loaded = false }
+C_AddOns.GetAddOnInfo = function(name)
+    if name == "ParsePartout_Armory" then return name, "Armurerie", "", true, "DEMAND_LOADED", "INSECURE" end
+    return nil, nil, nil, false, "MISSING"
+end
+C_AddOns.IsAddOnLoadOnDemand = function(name) return name == "ParsePartout_Armory" end
+C_AddOns.IsAddOnLoaded = function(name)
+    if name == "ParsePartout_Armory" then return pack.loaded, pack.loaded end
+    return saved.IsAddOnLoaded(name)
+end
+C_AddOns.GetAddOnEnableState = function() return pack.enabled end
+C_AddOns.DisableAddOn = function() pack.enabled = 0 end
+C_AddOns.EnableAddOn = function() pack.enabled = 2 end
+C_AddOns.LoadAddOn = function(name)
+    if name ~= "ParsePartout_Armory" then return false, "MISSING" end
+    if pack.enabled == 0 then return false, "DISABLED" end
+    pack.loaded = true
+    ParsePartoutArmoryData = { format = 1, built = 0, guild = 0, chars = {
+        [900001] = { p = { { 171, 300, 300, { 2330, 2332 } }, { 185, 1, 75, { 2538 } } }, a = 1 },
+        [900002] = { p = {}, a = 1 } } }
+    return true, nil
+end
+debugprofilestop = rawget(_G, "debugprofilestop") or function() return 0 end
+
+local okB, before = Ar.before()
+check(okB, "before any load: found, load on demand, not loaded")
+eq(before.reason, "DEMAND_LOADED", "  GetAddOnInfo's reason is kept")
+local okM, loadedM, reasonM = Ar.loadMissing()
+check(okM and loadedM == false, "a missing name doesn't load")
+eq(reasonM, "MISSING", "  and its reason is kept")
+local realLoad = C_AddOns.LoadAddOn
+C_AddOns.LoadAddOn = function() return true, nil end
+check(not Ar.loadMissing(), "  a client that says it loaded a missing name fails the step")
+C_AddOns.LoadAddOn = realLoad
+local okD, loadedD, reasonD = Ar.loadDisabled()
+check(okD, "the pack disabled: the load is refused")
+eq(reasonD, "DISABLED", "  for its reason")
+eq(pack.enabled, 2, "  and the pack is enabled again")
+check(rawget(_G, "ParsePartoutArmoryData") == nil, "  no data was defined")
+WoW.combat = true
+local okC, whyC = Ar.loadPack()
+eq(okC, nil, "in combat the load isn't tried")
+eq(whyC, "in combat", "  and says why")
+check(not pack.loaded, "  nothing loaded")
+WoW.combat = false
+local okL, load = Ar.loadPack()
+check(okL, "out of combat the pack loads")
+eq(load.chars, 2, "  its characters are counted")
+eq(load.recipes, 3, "  and its recipes")
+eq(PartoutProbeDB.armory.load.chars, 2, "  saved for the session to read")
+
+-- The portraits and the tooltip are judged in game (screenshots); here they
+-- only run without an error, and the tooltip's clearing is counted.
+check(Ar.showBoard(), "the portrait board shows")
+WoW.advance(2)
+eq(#Ar.CANDIDATES, 6, "  six candidates, the missing file included")
+check(PartoutProbeDB.armory.portraits.t64 ~= nil, "  and the client's word on each is saved a second later")
+check(Ar.showTip("inside"), "the tooltip with its portrait inside shows")
+check(Ar.showTip("beside"), "  and beside")
+Ar.hideTip()
+local okT, cleared = Ar.clearedTest()
+check(cleared["ClearLines"] ~= nil and cleared["Hide"] ~= nil, "what clears the tooltip is tried three ways")
+eq(okT, cleared["SetOwner (a new owner)"].fired > 0, "  the step passes only when a new owner fires OnTooltipCleared")
+
+-- Profession names and the player's own character, from the club and skills.
+C_TradeSkillUI = rawget(_G, "C_TradeSkillUI") or {}
+local savedName = C_TradeSkillUI.GetTradeSkillDisplayName
+C_TradeSkillUI.GetTradeSkillDisplayName = function(id) return id ~= 393 and ("métier " .. id) or "" end
+local okN, detailN = Ar.readNames()
+check(not okN, "a SkillLine without a name fails the names check")
+eq(detailN, "11 of 12 named", "  and says how many have one")
+eq(PartoutProbeDB.armory.names.names[171], "métier 171", "  the names are saved with the locale")
+C_TradeSkillUI.GetTradeSkillDisplayName = savedName
+
+local savedGuid = rawget(_G, "UnitGUID")
+UnitGUID = function(unit) if unit == "player" then return "Player-1-0000A11E" end end
+WoW.guild.members[1].prof1 = { 171, "Alchimie" }
+local okO, own = Ar.readOwn()
+check(okO, "the player's own Armory id is read")
+eq(own.armoryId, 41246, "  from its GUID")
+eq(own.club[1].id, 171, "  and its first profession's id from its own club row")
+WoW.guild.members[1].prof1 = nil
+UnitGUID = savedGuid
+for k, fn in pairs(saved) do C_AddOns[k] = fn end
+ParsePartoutArmoryData = nil
+newLog()
+
 -- The procedures are defined.
 SlashCmdList.FOREVERPROBE("steps")
 local listed = { owner = false, officer = false, annuaire = false, finder = false, onglet = false, groupes = false,
-    instance = false, couverture = false }
+    instance = false, couverture = false, armurerie = false }
 for _, l in ipairs(FP.lines) do
     for name in pairs(listed) do
         if l.text:find("partout " .. name .. "%f[^%w]") then listed[name] = true end   -- the whole name
@@ -485,6 +586,7 @@ check(listed.annuaire, "the annuaire procedure is listed")
 for _, name in ipairs({ "finder", "onglet", "couverture", "groupes", "instance" }) do
     check(listed[name], "the " .. name .. " procedure is listed (#6)")
 end
+check(listed.armurerie, "the armurerie procedure is listed (#36)")
 
 -- Nothing in chat but the deliberate stimulus (none was printed here).
 eq(#newChat(), 0, "nothing in chat")
