@@ -315,12 +315,24 @@ function Annuaire.Tooltip(owner, c, p)
     if p and p.main == c and p.leads then
         GameTooltip:AddLine(L("LEADS", L("SECTION_" .. p.leads)), 1, 0.82, 0)
     end
-    if c.profs then
+    -- The professions: with the Armory pack (#36), their skill, the
+    -- secondaries and a recipe count; else the guild club's names.
+    local armory = PP.Armory.Professions(c)
+    if armory and #armory > 0 then
+        local names, recipes = {}, 0
+        for _, pr in ipairs(armory) do
+            names[#names + 1] = pr.skill and L("TIP_PROF_SKILL", esc(pr.name), pr.skill, pr.max) or esc(pr.name)
+            recipes = recipes + pr.recipes
+        end
+        GameTooltip:AddLine(L("TIP_PROFS", table.concat(names, ", ")), 0.8, 0.8, 0.8, true)
+        if recipes > 0 then GameTooltip:AddLine(L(recipes == 1 and "TIP_RECIPES_ONE" or "TIP_RECIPES", recipes), 0.5, 0.5, 0.5) end
+    elseif c.profs then
         local names = {}
         for _, pr in ipairs(c.profs) do names[#names + 1] = esc(pr.name) end
         GameTooltip:AddLine(L("TIP_PROFS", table.concat(names, ", ")), 0.8, 0.8, 0.8, true)
     end
     GameTooltip:Show()
+    PP.Armory.Portrait(c)   -- after Show: it sizes the tooltip to hold the portrait
 end
 local function hideTip()
     tipOwner = nil
@@ -883,6 +895,7 @@ end
 function Annuaire.Refresh()
     if not panel or not panel:IsVisible() then return end
     if tipOwner then hideTip() end
+    PP.Armory.Shown()   -- the first time: the Armory pack (#36), with its setting on
     local Roster = PP.Roster
     local guild = Roster.Guild()
     panel.title:SetText(hostKind == "guild" and L("ANNUAIRE_TITLE") or esc(guild or L("ANNUAIRE_TITLE")))
@@ -942,12 +955,14 @@ function Annuaire.Refresh()
     elseif #items == 0 then empty = st.search:match("%S") and L("EMPTY_SEARCH") or L("EMPTY_FILTERS") end
     panel.empty:SetText(empty or "")
     panel.empty:SetShown(empty ~= nil)
+    -- The Armory pack's date (#36) after the stamp, alone over a stale list.
+    local armory = PP.Armory.FooterText()
     if model and reason then
         panel.footer:SetText("|cffff8060" .. L("NOTICE_STALE", why(reason), Annuaire.Ago(at)) .. "|r")
-        panel.stamp:SetText("")
+        panel.stamp:SetText(armory or "")
     elseif model then
         panel.footer:SetText(Annuaire.StatsText(Directory.Stats(model)))
-        panel.stamp:SetText(L("FOOTER_UPDATED", Annuaire.Ago(at)))
+        panel.stamp:SetText(L("FOOTER_UPDATED", Annuaire.Ago(at)) .. (armory and ("  ·  " .. armory) or ""))
     else
         panel.footer:SetText("")
         panel.stamp:SetText("")

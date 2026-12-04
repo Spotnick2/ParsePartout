@@ -112,6 +112,38 @@ function API.AddOnLoaded(addon)
     return ok and not API.IsSecret(loaded) and loaded == true
 end
 
+-- Loads a load-on-demand addon: loaded (true/false) and the client's reason
+-- ("MISSING", "DISABLED", ...: measured, docs/ARMORY.md); nil and the error
+-- when the call itself raised. "NO_API" when the client has no LoadAddOn.
+function API.LoadAddOn(addon)
+    local ns = rawget(_G, "C_AddOns")
+    local fn = type(ns) == "table" and ns.LoadAddOn or rawget(_G, "LoadAddOn")
+    if type(fn) ~= "function" then return false, "NO_API" end
+    local ok, loaded, reason = pcall(fn, addon)
+    if not ok then return nil, errorText(loaded) end
+    if API.IsSecret(loaded) or API.IsSecret(reason) then return false, "SECRET" end
+    return loaded == true, type(reason) == "string" and reason or nil
+end
+
+-- A profession's name in the client's language, by its SkillLine id, known
+-- to the player or not (measured on 71139, all 12: FOREVER-PROBE.md A4); nil
+-- when the client can't say.
+function API.SkillLineName(id)
+    local ns = rawget(_G, "C_TradeSkillUI")
+    local fn = type(ns) == "table" and ns.GetTradeSkillDisplayName
+    if type(fn) ~= "function" then return nil end
+    local ok, name = pcall(fn, id)
+    if not ok or API.IsSecret(name) or type(name) ~= "string" or name == "" then return nil end
+    return name
+end
+
+function API.InCombat()
+    local fn = rawget(_G, "InCombatLockdown")
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn)
+    return ok and not API.IsSecret(v) and v == true
+end
+
 -- The player's full name, "First Surname". GuildSpy's API.PlayerFullName
 -- (from AltStable, measured on 70009+): the surname is UnitName's SECOND
 -- return, the slot documented as the realm; a first return that already has

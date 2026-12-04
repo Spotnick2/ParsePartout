@@ -29,6 +29,7 @@ Groupes.lua
 GroupesData.lua
 Hello.lua
 Roster.lua
+Armory.lua
 Levels.lua
 Accounts.lua
 Comm.lua

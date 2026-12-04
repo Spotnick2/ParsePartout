@@ -10,7 +10,7 @@ reads the guild from it once a day and publishes the result as its own CurseForg
 **Status: in progress.** Agreed with Codex (6 rounds) and approved by the owner (2026-12-03),
 together with the reading of Blizzard's API terms (below). A measurement that contradicts a rule
 here wins: the rule changes in the same PR, and the plan goes back to review. Delivered: the
-probe (PR A, #57), the shared fetcher (wow-dev-tools #112), the builder (PR B).
+probe (PR A, #57), the shared fetcher (wow-dev-tools #112), the builder (PR B, #58), the reader (PR C).
 
 ## Decided (the owner)
 
@@ -359,7 +359,7 @@ installs it as a Forever update.
 
 **Loading:**
 - `Armory.lua` comes after `Roster.lua` in the TOC.
-- `Armory.Load()` runs the first time the Annuaire shows, and only with the setting on.
+- `Armory.Shown()` runs from the Annuaire's redraw: the first time it shows, and only with the setting on, it loads the pack (once a session).
 - **In combat it waits** (`PLAYER_REGEN_ENABLED`), then loads.
 - It reads `C_AddOns.LoadAddOn`'s own results (`loaded`, `reason`: missing, disabled, ...), not
   only a `pcall`, and keeps the outcome for `/pp erreurs`. **Measured** (runs #855 and #857,
@@ -369,7 +369,7 @@ installs it as a Forever update.
   first load takes **38 ms**, once a session, when the Annuaire first shows; it weighs
   3,576 KB right after, **1,768 KB** once the load's garbage is collected. That is what load
   on demand spares a player who never opens the directory.
-- No pack is normal, not a failure.
+- No pack is normal, not a failure. `/pp erreurs` gives the outcome in a line of its own ("Armurerie : pack non installé", "pack du 3 déc. chargé", ...). Only `LoadAddOn` raising is recorded as a failure (`armory`).
 - **It refuses** a `format` it doesn't know, a `guild` other than the constant (the pinned
   Armory guild id, also in `Armory.lua`), and **a pack built more than 30 days ago** (the TTL).
   The age is checked on every read (`ForGuid`), not only at load, so a session left open past
@@ -393,7 +393,7 @@ installs it as a Forever update.
 - The tooltip line reads "Métiers : Alchimie 300/300, Herboristerie 300/300".
 
 **Portrait:** in the member's tooltip. It is removed when the tooltip is cleared or changes owner
-(`OnTooltipCleared`), not only on hide.
+(`OnTooltipCleared`), not only on hide. The probe's recipe (A2, A3): the 64x64 file drawn at 40 on `GameTooltip`, `TOPRIGHT` at -8,-8, with the round mask, and `SetPadding(48, 0)` so the lines keep clear of it. A tooltip of a few lines, shorter than the portrait and its margins (56), gets the missing height as bottom padding and is shown again to resize (#59's review). The hook resets the padding we set, since Blizzard resets it only on hide. Only a character the pack lists with `a = 1` gets one.
 
 **Freshness:**
 - The Annuaire's footer gains "Armurerie : 3 déc." (the pack's build date) when the pack is
@@ -402,6 +402,7 @@ installs it as a Forever update.
   pack every 14 days, so an older one means something stalled: the task, the upload, or the
   player's own update.
 - Past 30 days the pack is refused, and the footer says so.
+- The date follows the stamp ("Liste lue … · Armurerie : 3 déc."). Over an incomplete roster, whose notice takes the whole left, it stands alone on the right.
 
 **Recipes:** v1 carries them in the pack and only counts them in the tooltip ("69 recettes").
 The search is **#8**, which then reads the pack instead of sharing in game. The pack's format
