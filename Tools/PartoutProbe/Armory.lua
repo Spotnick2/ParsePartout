@@ -96,18 +96,28 @@ local function loadMissing()
 end
 
 -- The pack disabled for this character, a load asked, then enabled again.
+-- A refusal counts only when the calls themselves ran: the pack really was
+-- disabled (state 0) before the load, and enabled again (state > 0) after it.
+local function enableState(A, who)
+    local ok, state = Probe:Try("GetAddOnEnableState", A.GetAddOnEnableState, PACK, who)
+    return ok and type(state) == "number" and state or nil
+end
+
 local function loadDisabled()
     local A, who = addons(), UnitName("player")
-    Probe:Try("DisableAddOn", A.DisableAddOn, PACK, who)
-    local stateOff = select(2, Probe:Try("GetAddOnEnableState", A.GetAddOnEnableState, PACK, who))
+    local okOff = Probe:Try("DisableAddOn", A.DisableAddOn, PACK, who)
+    local stateOff = enableState(A, who)
     local ok, loaded, reason = Probe:Try("LoadAddOn(disabled)", A.LoadAddOn, PACK)
-    Probe:Try("EnableAddOn", A.EnableAddOn, PACK, who)
-    local stateOn = select(2, Probe:Try("GetAddOnEnableState", A.GetAddOnEnableState, PACK, who))
-    obs.disabled = { loaded = loaded, reason = reason, off = stateOff, on = stateOn,
+    local okOn = Probe:Try("EnableAddOn", A.EnableAddOn, PACK, who)
+    local stateOn = enableState(A, who)
+    local r = { ok = ok, loaded = loaded, reason = reason, off = stateOff, on = stateOn,
         data = type(rawget(_G, "ParsePartoutArmoryData")) == "table" }
-    say(("disabled (enable state %s): LoadAddOn -> loaded %s, reason %s, data %s; enabled again: state %s"):format(
-        show(stateOff), show(loaded), show(reason), show(obs.disabled.data), show(stateOn)))
-    return ok and not loaded and not obs.disabled.data, loaded, reason
+    r.valid = okOff and okOn and ok and stateOff == 0 and (stateOn or 0) > 0
+    obs.disabled = r
+    say(("disabled (enable state %s): LoadAddOn -> loaded %s, reason %s, data %s; enabled again: state %s%s"):format(
+        show(stateOff), show(loaded), show(reason), show(r.data), show(stateOn),
+        r.valid and "" or " (NOT A MEASUREMENT: a call failed or the state didn't change)"))
+    return r.valid and not loaded and not r.data, loaded, reason
 end
 
 local function countChars(d)
@@ -342,10 +352,14 @@ local function readOwn()
             say(("own skill %d: %s/%s"):format(sid, show(info.rank), show(info.maxRank)))
         end
     end
-    say(("own Armory id %s (from the GUID's last field); %d skills read"):format(show(id), #r.skills))
+    -- A5 compares these with the Armory's answer: an id alone is nothing to compare.
+    r.profs = 0
+    for slot = 1, 2 do if r.club[slot] and r.club[slot].id then r.profs = r.profs + 1 end end
+    say(("own Armory id %s (from the GUID's last field); %d club professions, %d skills read%s"):format(
+        show(id), r.profs, #r.skills, r.profs > 0 and "" or " (INCONCLUSIVE: no profession id in the club row)"))
     db().own = r
     obs.own = r
-    return id ~= nil, r
+    return id ~= nil and r.profs > 0, r
 end
 
 --------------------------------------------------------------------------------
@@ -363,10 +377,13 @@ Probe:Steps("armurerie", {
       auto = true, run = function() obs = {}; return before() end,
       check = function() return obs.before ~= nil and obs.before.found and obs.before.lod and not obs.before.loaded, "found, LoD, not loaded" end },
     { text = "Asking to load an addon that isn't there.", auto = true, run = loadMissing,
-      check = function() return obs.missing ~= nil and not obs.missing.loaded, "not loaded" end },
+      check = function() return obs.missing ~= nil and obs.missing.ok and not obs.missing.loaded, "the call ran, not loaded" end },
     { text = "Out of combat, press Run: the pack is disabled for this character, a load is asked, then it is enabled again.",
       run = loadDisabled,
-      check = function() return obs.disabled ~= nil and not obs.disabled.loaded and not obs.disabled.data, "refused" end },
+      check = function()
+          local r = obs.disabled
+          return r ~= nil and r.valid and not r.loaded and not r.data, "disabled, refused, enabled again"
+      end },
     { text = "Out of combat, press Load: the pack loads, timed and weighed.", button = "Load", run = loadPack,
       check = function() return obs.load ~= nil and obs.load.loaded == true and obs.load.chars > 0, "loaded with data" end },
     { text = "Press Show: six pictures, square on top, round below. 6 is a missing file (the control).\nThe right picture: a gold band on top, a red column on the left, PP in a white ring.",
@@ -387,7 +404,8 @@ Probe:Steps("armurerie", {
     { text = "Profession names for every SkillLine id, in this client's language.", auto = true, run = readNames,
       check = function() return obs.names == 0, "all named" end },
     { text = "Log in a character with a profession first if this one has none.\nYour own character: its Armory id and professions (club and skills).",
-      button = "Read", run = readOwn, check = function() return obs.own ~= nil and obs.own.armoryId ~= nil, "an id" end },
+      button = "Read", run = readOwn,
+      check = function() return obs.own ~= nil and obs.own.armoryId ~= nil and obs.own.profs > 0, "an id and a club profession" end },
     { text = "Type /reload to save the results.", reload = true },
 })
 

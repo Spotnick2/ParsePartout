@@ -79,12 +79,22 @@ function Deploy-Probe {
 
 # The Armory pack (#36): a separate addon, copied whole from a built folder.
 $PackName = "ParsePartout_Armory"
-function Deploy-Pack {
-    if (-not $Pack) { return }
+$PackTo = Join-Path (Resolve-Path -LiteralPath $AddOnsPath).ProviderPath.TrimEnd('\') $PackName
+# Checked before anything is deployed: a source that is (or is inside, or holds)
+# the installed pack would be deleted before it is copied.
+if ($Pack) {
     if (-not (Test-Path -LiteralPath (Join-Path $Pack "$PackName.toc"))) {
         Write-Error "-Pack: no $PackName.toc in $Pack"; exit 1
     }
-    $to = Join-Path $AddOnsPath $PackName
+    $from = (Resolve-Path -LiteralPath $Pack).ProviderPath.TrimEnd('\')
+    $a, $b = "$from\".ToLowerInvariant(), "$PackTo\".ToLowerInvariant()
+    if ($a.StartsWith($b) -or $b.StartsWith($a)) {
+        Write-Error "-Pack: $from overlaps the installed pack $PackTo; build the pack elsewhere"; exit 1
+    }
+}
+function Deploy-Pack {
+    if (-not $Pack) { return }
+    $to = $PackTo
     Write-Host "Deploying $PackName -> $to" -ForegroundColor Cyan
     if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Recurse -Force }
     Copy-Item -LiteralPath $Pack -Destination $to -Recurse -Force
@@ -92,7 +102,7 @@ function Deploy-Pack {
 }
 
 if ($RemovePack) {
-    $to = Join-Path $AddOnsPath $PackName
+    $to = $PackTo
     if (Test-Path -LiteralPath $to) {
         Remove-Item -LiteralPath $to -Recurse -Force
         Write-Host "Removed $to" -ForegroundColor Cyan

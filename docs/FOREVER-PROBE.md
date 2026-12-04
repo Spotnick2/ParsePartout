@@ -133,14 +133,17 @@ secret value is counted and logged by shape.
 **armurerie** (#36, one client, out of combat; a character with a profession for the last step).
 Deploy the dummy pack first: `python Tools\PartoutProbe\dummy_pack.py <dir>`, then
 `pwsh Tools\deploy.ps1 -ProbeOnly -Pack <dir>\ParsePartout_Armory` (Parse Partout's dev copy
-must be deployed too: the pack depends on it). Its data is invented (ids from 900001, random
+must be deployed too: the pack depends on it). `<dir>` is anywhere but the AddOns folder: the
+deploy refuses a source that is, or overlaps, the installed pack. Its data is invented (ids from 900001, random
 recipes, as many as the real guild's) and its pictures are a synthetic test picture: a gold band
 on top, a red column on the left, PP in a white ring, a checker row. The pack's state; a load of
 a name that isn't there; the pack disabled for the character, a load, then enabled again; the
-load itself, timed and weighed (A1). The six pictures, square and round, a screenshot and a
+load itself, timed and weighed (A1). A refusal passes only when the calls ran, and the disabled
+case only when the enable state read 0 before the load and above 0 after. The six pictures, square and round, a screenshot and a
 question (A2). An invented guildmate's tooltip with the portrait inside, then beside, a
 screenshot each, and what clears it (A3). The profession names (A4). The player's own Armory id
-and professions (A5). Take the pack out afterwards with `pwsh Tools\deploy.ps1 -RemovePack`:
+and professions (A5): the step fails without a profession id in the player's club row, since
+there would be nothing to compare. Take the pack out afterwards with `pwsh Tools\deploy.ps1 -RemovePack`:
 `Remove-Probe.ps1` doesn't, since it is a separate addon.
 
 ## Measured

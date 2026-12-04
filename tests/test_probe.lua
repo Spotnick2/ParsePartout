@@ -517,12 +517,26 @@ eq(reasonM, "MISSING", "  and its reason is kept")
 local realLoad = C_AddOns.LoadAddOn
 C_AddOns.LoadAddOn = function() return true, nil end
 check(not Ar.loadMissing(), "  a client that says it loaded a missing name fails the step")
+C_AddOns.LoadAddOn = function() error("no such API") end
+check(not Ar.loadMissing(), "  a LoadAddOn that throws isn't a refusal")
+eq(Ar.obs().missing.ok, false, "  and the step's check sees the call failed")
 C_AddOns.LoadAddOn = realLoad
 local okD, loadedD, reasonD = Ar.loadDisabled()
 check(okD, "the pack disabled: the load is refused")
 eq(reasonD, "DISABLED", "  for its reason")
 eq(pack.enabled, 2, "  and the pack is enabled again")
 check(rawget(_G, "ParsePartoutArmoryData") == nil, "  no data was defined")
+local realDisable, realEnable = C_AddOns.DisableAddOn, C_AddOns.EnableAddOn
+C_AddOns.DisableAddOn = function() end
+check(not Ar.loadDisabled(), "  a pack that never got disabled isn't a measurement")
+eq(Ar.obs().disabled.valid, false, "  and the step's check sees it")
+C_AddOns.DisableAddOn, C_AddOns.EnableAddOn = realDisable, function() end
+check(not Ar.loadDisabled(), "  nor one left disabled afterwards")
+C_AddOns.LoadAddOn = function() error("no such API") end
+C_AddOns.EnableAddOn = realEnable
+check(not Ar.loadDisabled(), "  nor one whose LoadAddOn throws")
+C_AddOns.LoadAddOn, pack.enabled = realLoad, 2
+pack.loaded, ParsePartoutArmoryData = false, nil  -- the never-disabled case really loaded it
 WoW.combat = true
 local okC, whyC = Ar.loadPack()
 eq(okC, nil, "in combat the load isn't tried")
@@ -565,7 +579,11 @@ local okO, own = Ar.readOwn()
 check(okO, "the player's own Armory id is read")
 eq(own.armoryId, 41246, "  from its GUID")
 eq(own.club[1].id, 171, "  and its first profession's id from its own club row")
+eq(own.profs, 1, "  one profession to compare with the Armory's")
 WoW.guild.members[1].prof1 = nil
+local okNP, noProf = Ar.readOwn()
+check(not okNP, "  an id without a club profession leaves nothing to compare: the step fails")
+eq(noProf.profs, 0, "  and says none was read")
 UnitGUID = savedGuid
 for k, fn in pairs(saved) do C_AddOns[k] = fn end
 ParsePartoutArmoryData = nil
