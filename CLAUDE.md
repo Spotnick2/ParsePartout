@@ -16,7 +16,7 @@ release: the **Annuaire** (#18), the guild directory (teams, alts, an officer ve
 Blizzard's guild window and in our own (`/pp`); the level-60 announcement (#19); mains from the
 guild's account count (#27).
 `docs/ANNUAIRE.md` holds its rules and in-game checklist. The guild group board (#6, a "Guilde"
-tab in the game's group finder) is in progress (PR C: the tab and the board): `docs/GROUPES.md`
+tab in the game's group finder) is in progress (PR D: the alerts and the count): `docs/GROUPES.md`
 (its probe: `docs/FOREVER-PROBE.md`).
 The Armory data pack (#36: professions, recipes and portraits from Battle.net's API, as its own
 CurseForge addon, rebuilt daily on the owner's machine) is in progress: `docs/ARMORY.md` (the
@@ -118,7 +118,10 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
     window opened), unless a side tab is clicked first).
 - The group board (#6), `docs/GROUPES.md`: **`GroupesLive.lua`** (builds the core on the client:
   its dependencies, the board's `Comm.On`, group events, the tick, the kill switch `groupBoard`
-  and its drain; `Source()` is what the panel draws, the live board or the demo's),
+  and its drain; `Source()` is what the panel draws, the live board or the demo's; a new
+  applicant's chat line with its `[Voir]` link (`EventRegistry`'s `SetItemRef`) and sound, under
+  `groupChat` and `groupSound`; the count of what is new, `Recount` and `OnCount`, live only,
+  marked seen by the panel only for rows its viewport shows),
   **`FinderTab.lua`** (our side tab, page and HIGH band on `LFGParentFrame`: GuildTab's rule, no
   field of Blizzard's frame written; every native selection, through the global
   `PanelTemplates_SetTab`, hides ours; `Open()` for the Annuaire's Groupes button and
@@ -152,6 +155,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   recipe: a LibDataBroker launcher shown by LibDBIcon, its table `ParsePartoutDB.minimap` (made
   once, never replaced), `PP.Settings.SetMinimapButton`, the TOC's `AddonCompartmentFunc*`
   globals. Its label is the TOC title without colour, so a button collector shows it once.
+  The board's count on it (a font string of ours) and in its tooltip; left-click opens what the
+  count announces, else the Annuaire; Shift-left-click the board (#6, PR D).
 - **`ParsePartout.lua`**: bootstrap, saved settings (only what the player set is saved),
   `PP.Settings` (every setting goes through it), `PP.IsDev()` (the deployed TOC's `X-Dev: 1`, or
   `dev`), `/pp` (`/partout`, `/parsepartout`).

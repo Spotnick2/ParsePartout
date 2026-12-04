@@ -20,6 +20,8 @@ local DEFAULTS = {
     updateNotice = true, -- ...and under it, a line when a guildmate runs a newer release
     whatsNew = true,     -- the What's new window after an update (WhatsNew.lua)
     groupBoard = true,   -- the group board (GroupesLive.lua): its switch; off, nothing sent, received or shown
+    groupChat = true,    -- ...and under it, a new applicant's chat line
+    groupSound = true,   -- ...and its sound, its own setting
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -153,6 +155,19 @@ function Settings.SetCapSound(on)
     setOnByDefault("capSound", on)
     capMuted()
     if on == true then PP.Levels.Sound() end
+    PP.Options.Refresh()
+end
+
+-- A new applicant to the player's listing (the group board, #6): the chat
+-- line and the sound, each on by default, under the board's switch. Ticking
+-- the sound plays it.
+function Settings.SetGroupChat(on)
+    setOnByDefault("groupChat", on)
+    PP.Options.Refresh()
+end
+function Settings.SetGroupSound(on)
+    setOnByDefault("groupSound", on)
+    if on == true then PP.GroupesLive.Sound() end
     PP.Options.Refresh()
 end
 

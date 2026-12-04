@@ -904,6 +904,7 @@ inj(A, "Théo Mousse", "GW", gw(10))
 inj(A, "Théo Mousse", "GA", ga(12, "d"))
 eq(#A.alerts, 1, "one alert per applicant per listing, across withdraw and reapply")
 eq(A.alerts[1].note, "Prêtresse... non : Prêtre", "  with the note")
+eq(A.alerts[1].kind .. " " .. A.alerts[1].activity .. " " .. A.alerts[1].op, "d 799 10", "  the listing's kind and activity, the op")
 
 -- The leader's checks: a role not sought, a level under the minimum, 30 waiting.
 guild()
@@ -1357,6 +1358,109 @@ check(not okI and whyI == "gone", "  a row showing a replaced availability: refu
 eq(#W.invites, 0, "  none of these invited anyone")
 check(A.core.InviteFlag(guidOf("Théo Mousse"), fid + 10), "  the current one: invited")
 eq(#W.invites, 1, "  one invite")
+
+--------------------------------------------------------------------------------
+-- The count (PR D): Unseen and Seen
+--------------------------------------------------------------------------------
+local function unseen(c, wanted) return c.core.Unseen(wanted) end
+local function whats(u)
+    local t = {}
+    for _, x in ipairs(u.targets) do t[#t + 1] = x.what end
+    return table.concat(t, ",")
+end
+
+-- A listing one can join is new until seen; one's own never.
+guild()
+local uB = unseen(B)
+eq(uB.n .. " " .. whats(uB), "1 listing", "a guildmate's listing one can join: counted")
+local tokA = G.ListingToken(listingOf(B, "Hugo Sapin"))
+eq(uB.targets[1].token, tokA, "  its token, the panel's row key")
+eq(tokA, "L:" .. keyOf("Hugo Sapin") .. ":" .. lid(), "  by entry key and id")
+eq(uB.targets[1].key, keyOf("Hugo Sapin"), "  the target names the entry")
+eq(unseen(A).n, 0, "one's own listing: never counted")
+eq(unseen(B, function() return false end).n, 0, "wanted refuses it: not counted")
+check(B.core.Seen({ tokA }), "Seen marks it")
+check(not B.core.Seen({ tokA }), "  a second time, nothing new")
+eq(unseen(B).n, 0, "  then it no longer counts")
+A.core.Edit({ need = { t = 1, h = 0, d = 2 } })
+eq(unseen(B).n, 0, "an edit (a new rev) is still the listing seen")
+A.core.TakeDown()
+advance(2)
+post(A)
+eq(unseen(B).n, 1, "posted again (a new id): new again")
+
+-- By default, only what the player can join (Eligible): not from a group.
+guild()
+party("Léa Frêne", "Théo Mousse")
+eq(unseen(B).n, 0, "in a group: no listing counted")
+
+-- Applicants: pending ones, by GUID and op.
+guild()
+inj(A, "Théo Mousse", "GA", ga(10, "h"))
+local uA = unseen(A)
+eq(uA.n .. " " .. whats(uA), "1 applicant", "a new applicant: counted")
+eq(uA.targets[1].token, "A:" .. guidOf("Théo Mousse") .. ":10", "  by GUID and op")
+eq(uA.applicants, 1, "  in the applicants' count")
+A.core.Seen({ uA.targets[1].token })
+eq(unseen(A).n, 0, "  seen: no longer")
+inj(A, "Théo Mousse", "GW", gw(10))
+inj(A, "Théo Mousse", "GA", ga(12, "d"))
+eq(unseen(A).n, 1, "  a new application (a new op): new again, though not alerted")
+A.core.Invite(guidOf("Théo Mousse"))
+eq(unseen(A).n, 0, "  invited: no longer counted")
+inj(A, "Léa Frêne", "GA", ga(10, "h"))
+eq(unseen(A).n, 1, "another applicant")
+party("Hugo Sapin", "Léa Frêne")
+eq(unseen(A).n, 0, "  in the group already, before the group's debounce: not counted")
+A.core.GroupChanged()
+eq(unseen(A).n, 0, "  who joined: no longer")
+
+-- Answers: an invite, then an end; the listing applied to isn't counted.
+guild()
+check(B.core.Apply(keyOf("Hugo Sapin"), "h", ""), "B applies")
+eq(unseen(B).n, 0, "the listing applied to: not counted, no answer yet")
+A.core.Invite(guidOf("Théo Mousse"))
+local uI = unseen(B)
+eq(uI.n .. " " .. whats(uI), "1 answer", "an invite: counted")
+eq(uI.targets[1].token, "R:" .. keyOf("Hugo Sapin") .. ":" .. appTo(B, "Hugo Sapin").op .. ":i", "  by listing, op and what it said")
+B.core.Seen({ uI.targets[1].token })
+eq(unseen(B).n, 0, "  seen")
+advance(121)
+tick(B)
+eq(unseen(B).n, 0, "  back to sent after 120 s: nothing to count")
+A.core.Decline(guidOf("Théo Mousse"))
+eq(whats(unseen(B)), "answer", "a decline: a new answer")
+B.core.Dismiss(keyOf("Hugo Sapin"))
+eq(unseen(B).n, 0, "  dismissed: gone, and the listing applied to isn't new again")
+
+-- The order a click opens: answers before listings, listings newest first.
+guild()
+member("Zoé Bouleau", 30)
+local Z = client("Zoé Bouleau")
+check(B.core.Apply(keyOf("Hugo Sapin"), "h", ""), "B applies to A")
+A.core.Invite(guidOf("Théo Mousse"))
+advance(10)
+check(post(Z, { kind = "d", activity = 808, need = { t = 0, h = 1, d = 1 }, minLevel = 0, note = "" }), "Z posts")
+advance(10)
+check(post(C, { kind = "d", activity = 808, need = { t = 1, h = 0, d = 1 }, minLevel = 0, note = "" }), "then C")
+local uO = unseen(B)
+eq(whats(uO), "answer,listing,listing", "an answer first, then the listings")
+eq(uO.targets[2].key .. " " .. uO.targets[3].key, keyOf("Léa Frêne") .. " " .. keyOf("Zoé Bouleau"), "  the newest listing first")
+eq(uO.answers .. "/" .. uO.listings, "1/2", "  counted by kind")
+-- A leader counts no listing (Eligible: leading); with a wanted that takes
+-- every one, the applicants still come first.
+inj(C, "Théo Mousse", "GA", { id = mine(C).id, op = 30, role = "d", note = "" })
+eq(whats(unseen(C)), "applicant", "a leader: the applicant, no listing")
+eq(whats(unseen(C, function() return true end)), "applicant,listing,listing", "  applicants before listings")
+
+-- A guild change forgets what was seen.
+guild()
+B.core.Seen({ G.ListingToken(listingOf(B, "Hugo Sapin")) })
+local id0 = lid()
+B.core.Reset()
+inj(B, "Hugo Sapin", "GL", { id = id0, rev = id0, kind = "d", activity = 799, need = { t = 1, h = 1, d = 2 }, size = 1,
+                             minLevel = 15, age = 0, note = "" })
+eq(unseen(B).n, 1, "after a reset, the same listing counts again")
 
 --------------------------------------------------------------------------------
 -- Eligibility

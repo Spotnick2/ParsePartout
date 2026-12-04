@@ -221,6 +221,18 @@ function Groupes.Eligible(listing, me)
     return true, roles
 end
 
+-- What the count shows (PR D) is marked seen by token, the panel's own row
+-- keys: a listing by its entry key and id, an applicant by GUID and op, an
+-- answer by its listing's key, the op and what it said (i: an invite, e: an
+-- end). A new id, op or answer is new again.
+function Groupes.ListingToken(l) return "L:" .. tostring(l.key) .. ":" .. tostring(l.id) end
+function Groupes.ApplicantToken(a) return "A:" .. tostring(a.guid) .. ":" .. tostring(a.op) end
+function Groupes.AnswerToken(key, app)
+    local what = app.state == "invited" and "i" or (app.result and "e") or nil
+    if not what then return nil end
+    return "R:" .. tostring(key) .. ":" .. tostring(app.op) .. ":" .. what
+end
+
 --------------------------------------------------------------------------------
 -- The core
 --------------------------------------------------------------------------------
@@ -254,6 +266,7 @@ function Groupes.NewCore(d, carry)
     local budget = {}             -- [guid] = { times }
     local answered, answerTimes = {}, {}
     local ghostAt = {}            -- [guid] = when GR c was last sent
+    local seen = {}               -- [token] = true: drawn on the visible page (Seen)
     carry = carry or {}
     local query = { lastSent = carry.lastSent, notBefore = carry.notBefore, pending = false }
 
@@ -494,7 +507,7 @@ function Groupes.NewCore(d, carry)
         if not L.alerted[row.guid] then
             L.alerted[row.guid] = true
             if d.alert then d.alert("applicant", { guid = row.guid, name = row.name, role = m.role, note = m.note,
-                                                   activity = L.activity }) end
+                                                   activity = L.activity, kind = L.kind, op = m.op }) end
         end
         changed()
     end
@@ -952,6 +965,7 @@ function Groupes.NewCore(d, carry)
         local app = { key = k, leaderGuid = rec.guid, leaderName = rec.name, id = rec.id, role = role, note = note,
                       since = t }
         apps[k] = app
+        seen[G.ListingToken(rec)] = true          -- applied to: never new again (the count)
         if lockdown() then
             app.state, app.reason = "failed", "lockdown"
             changed()
@@ -1117,7 +1131,7 @@ function Groupes.NewCore(d, carry)
         for _, r in ipairs(removals) do r.alive = false end
         for _, rec in ipairs(outbox) do rec.alive = false end
         entries, own, draft, removals, outbox, apps = {}, {}, nil, {}, {}, {}
-        lastApplyTo, budget, answered, answerTimes, ghostAt = {}, {}, {}, {}, {}
+        lastApplyTo, budget, answered, answerTimes, ghostAt, seen = {}, {}, {}, {}, {}, {}
         query = { pending = false }
         changed()
     end
@@ -1210,6 +1224,62 @@ function Groupes.NewCore(d, carry)
                          endsAt = F.endsAt, ended = F.ended }
         end
         return m
+    end
+
+    -- The count (PR D): new applicants to the player's listing (pending, not
+    -- hidden, not in the group yet), answers to the player's applications (an
+    -- invite, an end), and listings `wanted(listing)` accepts (by default,
+    -- those the player can join: Eligible; one applied to is seen by Apply);
+    -- never availabilities. Each until Seen. targets: what a click opens, in that
+    -- order (applicants and answers oldest first, listings newest first).
+    function core.Unseen(wanted)
+        local m = core.Model()
+        if not wanted then
+            local me = meInfo()
+            wanted = function(l) return (G.Eligible(l, me)) end
+        end
+        local out = { n = 0, applicants = 0, answers = 0, listings = 0, targets = {} }
+        local apps_, answers, listings = {}, {}, {}
+        local mine = m.mine
+        if mine and not mine.ended then
+            for _, a in ipairs(mine.applicants or {}) do
+                local tok = G.ApplicantToken(a)
+                if a.outcome == "pending" and not a.member and not a.hidden and not seen[tok] then
+                    apps_[#apps_ + 1] = { what = "applicant", token = tok, guid = a.guid, op = a.op, at = a.since or 0 }
+                end
+            end
+        end
+        for _, app in ipairs(m.apps) do
+            local tok = G.AnswerToken(app.key, app)
+            if tok and not seen[tok] then
+                answers[#answers + 1] = { what = "answer", token = tok, key = app.key, at = app.since or 0 }
+            end
+        end
+        for _, l in ipairs(m.listings) do
+            local tok = G.ListingToken(l)
+            if not l.expired and not seen[tok] and wanted(l) then
+                listings[#listings + 1] = { what = "listing", token = tok, key = l.key, id = l.id, at = -(l.start or 0) }
+            end
+        end
+        for _, list in ipairs({ apps_, answers, listings }) do
+            table.sort(list, function(a, b)
+                if a.at ~= b.at then return a.at < b.at end
+                return a.token < b.token
+            end)
+            for _, t in ipairs(list) do out.targets[#out.targets + 1] = t end
+        end
+        out.applicants, out.answers, out.listings = #apps_, #answers, #listings
+        out.n = #out.targets
+        return out
+    end
+
+    -- Marks what the visible page drew; true when anything was new.
+    function core.Seen(tokens)
+        local new = false
+        for _, tok in ipairs(tokens) do
+            if tok and not seen[tok] then seen[tok], new = true, true end
+        end
+        return new
     end
 
     core._test = {

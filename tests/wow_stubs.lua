@@ -174,6 +174,9 @@ C_AddOns = {
     IsAddOnLoaded = function(name) return WoW.loadedAddOns[name] == true end,
 }
 function GetMaxLevelForPlayerExpansion() return 60 end
+-- Shift held (the minimap's Shift-click): WoW.shift.
+WoW.shift = false
+function IsShiftKeyDown() return WoW.shift == true end
 
 WoW.categories = {}
 Settings = {
