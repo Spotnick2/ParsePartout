@@ -1,19 +1,30 @@
-"""The Armory data pack's builder (#36, docs/ARMORY.md section 2).
+"""The Armory data pack's builder and publisher (#36, docs/ARMORY.md sections 2 and 3).
 
 Reads the guild from Battle.net's profile API through the shared fetcher
 (References\\Tools\\Armory\\armory.py, the `armory` skill) and writes the pack,
 ParsePartout_Armory: Data.lua (professions and recipe spells, keyed by the Armory id, no
-names) and Portraits\\64\\<id>.tga. Then it checks the result. Nothing is uploaded here.
+names) and Portraits\\64\\<id>.tga. Then it checks the result, and `run` uploads it to
+CurseForge. The `armory-pack` skill (.claude/skills/armory-pack) is the routine.
 
-    python Tools/armory_pack.py build          # staging\\ParsePartout_Armory and its zip
+    python Tools/armory_pack.py build          # staging\\ParsePartout_Armory and its zip, no upload
+    python Tools/armory_pack.py run [--first] [--rebaseline]   # build, check, upload when due
+    python Tools/armory_pack.py status         # the last run, the hosted files, the task
+    python Tools/armory_pack.py remove <id>    # a removal request (then delete its files)
+    python Tools/armory_pack.py deleted <file id or version>...   # files deleted on CurseForge
+    python Tools/armory_pack.py install --at HH:MM   # the installed copy and the daily task
+    python Tools/armory_pack.py enable         # the task, once the first upload is recorded
+    python Tools/armory_pack.py versions       # CurseForge's game versions (to pin Forever's)
+    python Tools/armory_pack.py test-upload    # a pack with no data, to check the project
     pwsh Tools/deploy.ps1 -Pack <staging>\\ParsePartout_Armory    # to look at it in game
 
 Its work folder is %LOCALAPPDATA%\\ParsePartoutArmory (PARSEPARTOUT_ARMORY_WORK overrides):
-exclude.txt (character ids, one per line: they are never fetched), state.json (the last
-published pack, written by `run`), staging\\ and portraits\\ (the converted avatars).
-Guild data stays there: never in a repo, an issue, a PR or a test fixture.
+exclude.txt (character ids, one per line: they are never fetched), state.json (the runs,
+uploads, hosted files and removals), log\\, staging\\, portraits\\ (the converted avatars)
+and app\\ (the installed copy the task runs). Guild data stays there: never in a repo, an
+issue, a PR or a test fixture.
 
-Exit codes: 0 built and every check passed, 1 a check failed, 2 the build stopped.
+Exit codes: 0 done, 1 a check failed, 2 stopped (an input, the configuration), 3 the upload
+failed, 4 busy (another run holds the lock).
 """
 import argparse
 import collections
@@ -28,6 +39,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
+import uuid
 import zipfile
 from pathlib import Path
 
@@ -52,13 +66,52 @@ PORTRAIT = 64
 PORTRAIT_SETTINGS = "avatar 64x64 LANCZOS RGB, TGA uncompressed, v1"
 LUA_WINDOWS = r"C:\Program Files (x86)\Lua\5.1\lua.exe"
 
+# Publishing (docs/ARMORY.md section 3).
+UPLOAD_HOST = "https://wow.curseforge.com"
+TOKEN_FILE = Path.home() / ".secrets" / "curseforge-armory-upload-token.txt"
+ADDONS = Path(os.environ.get("PARSEPARTOUT_ADDONS")
+              or r"C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns")
+TASK = "Parse Partout Armory"
+LOG_DAYS = 14
+FLAG_DAYS = 21          # a hosted version this old is flagged: shown no longer than 30 days (2.19)
+LOCK_WAIT = 40 * 60     # `remove` waits out a run (the task stops one at 30 minutes)
+UPLOAD_TIMEOUT = 300
+EXIT_OK, EXIT_CHECK, EXIT_STOPPED, EXIT_UPLOAD, EXIT_BUSY = 0, 1, 2, 3, 4
+
 
 class BuildError(Exception):
     """The build can't go on: nothing is written past this point."""
 
 
+_log = None             # the day's log file, while `run` or `remove` runs
+
+
 def say(*a):
-    print(*a, file=sys.stderr, flush=True)
+    text = " ".join(str(x) for x in a)
+    print(text, file=sys.stderr, flush=True)
+    if _log is not None:
+        try:
+            with open(_log, "a", encoding="utf-8") as f:
+                f.write(time.strftime("%H:%M:%S ") + text + "\n")
+        except OSError:
+            pass
+
+
+def open_log(work, now):
+    """log\\YYYY-MM-DD.log, appended to; logs LOG_DAYS days old are deleted."""
+    global _log
+    d = Path(work) / "log"
+    d.mkdir(parents=True, exist_ok=True)
+    today = datetime.date.fromtimestamp(now)
+    for f in d.glob("*.log"):
+        try:
+            day = datetime.date.fromisoformat(f.stem)
+        except ValueError:
+            continue
+        if (today - day).days >= LOG_DAYS:
+            f.unlink(missing_ok=True)
+    _log = d / ("%s.log" % today.isoformat())
+    return _log
 
 
 # --------------------------------------------------------------------------- inputs
@@ -72,9 +125,14 @@ def load_config(path=CONFIG):
     for k, t in want.items():
         if not isinstance(c.get(k), t) or isinstance(c.get(k), bool):
             raise BuildError("the configuration's %s is missing or not a %s" % (k, t.__name__))
-    p = c.get("curseforge_project")
-    if p is not None and (not isinstance(p, int) or isinstance(p, bool)):
-        raise BuildError("the configuration's curseforge_project is not a number")
+    for k in ("curseforge_project", "curseforge_game_version"):
+        v = c.get(k)
+        if v is not None and (not isinstance(v, int) or isinstance(v, bool)):
+            raise BuildError("the configuration's %s is not a number" % k)
+    r = c.get("curseforge_requires")
+    if r is not None and not (isinstance(r, dict) and isinstance(r.get("slug"), str)
+                              and isinstance(r.get("project"), int)):
+        raise BuildError("the configuration's curseforge_requires needs a slug and a project")
     return c
 
 
@@ -131,7 +189,18 @@ def load_recipe_map(path):
 
 
 def interface(toc=REPO / "ParsePartout.toc"):
-    m = re.search(r"^## Interface:\s*(\d+)\s*$", Path(toc).read_text(encoding="utf-8"), re.M)
+    """Parse Partout's Interface: from its TOC, or the installed copy's interface.txt (read
+    from the TOC at install)."""
+    installed = HERE / "interface.txt"
+    if installed.is_file():
+        text = installed.read_text(encoding="utf-8").strip()
+        if re.fullmatch(r"\d+", text):
+            return text
+        raise BuildError("%s holds no Interface" % installed)
+    try:
+        m = re.search(r"^## Interface:\s*(\d+)\s*$", Path(toc).read_text(encoding="utf-8"), re.M)
+    except OSError as e:
+        raise BuildError("Parse Partout's TOC: %s" % e)
     if not m:
         raise BuildError("no ## Interface: in %s" % toc)
     return m.group(1)
@@ -145,6 +214,15 @@ def read_state(work):
     except ValueError as e:
         raise BuildError("state.json: %s" % e)
     return s if isinstance(s, dict) else {}
+
+
+def write_state(work, state):
+    """Whole or not at all: a temporary file, then a rename."""
+    p = Path(work) / "state.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name("state.json.tmp")
+    tmp.write_text(json.dumps(state, indent=1, sort_keys=True), encoding="utf-8")
+    os.replace(tmp, p)
 
 
 # --------------------------------------------------------------------------- answers
@@ -273,6 +351,15 @@ class Portraits:
             for f in self.dir.glob("*.tga"):
                 if f.stem not in keep:
                     f.unlink()
+        self.save()
+
+    def drop(self, cid):
+        """A removal: the character's converted portrait and its record go."""
+        self.index.pop(str(cid), None)
+        (self.dir / ("%d.tga" % cid)).unlink(missing_ok=True)
+        self.save()
+
+    def save(self):
         self.index_path.parent.mkdir(parents=True, exist_ok=True)
         self.index_path.write_text(json.dumps(self.index, sort_keys=True), encoding="utf-8")
 
@@ -367,8 +454,10 @@ def version_of(now):
     return datetime.datetime.fromtimestamp(now).strftime("%Y.%m.%d")
 
 
-def build(armory, config, work, recipe_map, iface, template, now=None, fetch_errors=()):
-    """Builds staging\\ParsePartout_Armory and its zip. Returns the build's record."""
+def build(armory, config, work, recipe_map, iface, template, now=None, fetch_errors=(),
+          version=None):
+    """Builds staging\\ParsePartout_Armory and its zip. Returns the build's record. version:
+    the TOC's (`run` picks the day's next free one), else the day's date."""
     now = int(now if now is not None else time.time())
     work = Path(work)
     clear_staging(work)
@@ -443,7 +532,7 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
     staging = work / "staging"                # emptied when the build began
     folder = staging / PACK
     (folder / "Portraits" / str(PORTRAIT)).mkdir(parents=True)
-    version = version_of(now)
+    version = version or version_of(now)
     data = data_lua({i: {"p": c.get("p"), "a": "a" in c} for i, c in chars.items()},
                     now, config["guild_id"])
     (folder / "Data.lua").write_bytes(data.encode("utf-8"))
@@ -464,8 +553,9 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
             "hash": content_hash(folder), "exclusions": excluded}
 
 
-def read_template(pack_dir=REPO / "Pack"):
-    pack_dir = Path(pack_dir)
+def read_template(pack_dir=None):
+    """Pack\\: the installed copy's, next to this script, else the repo's."""
+    pack_dir = Path(pack_dir or (HERE / "Pack" if (HERE / "Pack").is_dir() else REPO / "Pack"))
     return {"toc": (pack_dir / (PACK + ".toc")).read_text(encoding="utf-8"),
             "readme": (pack_dir / "README.md").read_bytes()}
 
@@ -601,6 +691,529 @@ def upload_due(content, last, now):
     return False, "unchanged since the upload %d days ago" % age
 
 
+# --------------------------------------------------------------------------- the run lock
+
+class Busy(Exception):
+    """Another run (or `remove`, `install`) holds the work folder."""
+
+
+if os.name == "nt":
+    import msvcrt
+
+    def _lock(f):
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+
+    def _unlock(f):
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl
+
+    def _lock(f):
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def _unlock(f):
+        fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+class RunLock:
+    """One run at a time in the work folder: the task, a manual run, `remove`, `install`. An
+    OS lock on run.lock, which the system releases with its process: a run killed at the
+    task's time limit leaves no lock behind (the plan's "a dead run's lock is stale")."""
+
+    def __init__(self, work, wait=0, sleep=time.sleep, clock=time.monotonic):
+        self.path = Path(work) / "run.lock"
+        self.wait, self.sleep, self.clock = wait, sleep, clock
+        self.f = None
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        f = open(self.path, "a+b")
+        deadline = self.clock() + self.wait
+        told = False
+        while True:
+            try:
+                _lock(f)
+                break
+            except OSError:
+                if self.clock() >= deadline:
+                    f.close()
+                    raise Busy("another run holds %s" % self.path)
+                if not told:
+                    say("waiting for the run in progress to finish...")
+                    told = True
+                self.sleep(5)
+        self.f = f
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            _unlock(self.f)
+        finally:
+            self.f.close()
+            self.f = None
+
+
+# --------------------------------------------------------------------------- publishing
+
+USER_AGENT = "ParsePartout-armory-pack/1.0"
+MONTHS_FR = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+             "septembre", "octobre", "novembre", "décembre")
+MONTHS_EN = ("January", "February", "March", "April", "May", "June", "July", "August",
+             "September", "October", "November", "December")
+
+
+class UploadError(Exception):
+    """CurseForge refused the file, or no clear answer came. timed_out: it may have landed."""
+
+    def __init__(self, message, timed_out=False):
+        super().__init__(message)
+        self.timed_out = timed_out
+
+
+def next_version(state, now):
+    """The day's date, then .2, .3...: a version already uploaded or tried is never reused
+    (CurseForge refuses a duplicate, and one that did land is never sent twice)."""
+    base = version_of(now)
+    used = set(state.get("versions_used") or [])
+    if base not in used:
+        return base
+    n = 2
+    while "%s.%d" % (base, n) in used:
+        n += 1
+    return "%s.%d" % (base, n)
+
+
+def changelog(now, chars, portraits):
+    """The upload's one line, French then English."""
+    d = datetime.date.fromtimestamp(now)
+    return ("Données du %s %s %d : %d personnages, %d portraits. / "
+            "Data from %s %d, %d: %d characters, %d portraits."
+            % ("1er" if d.day == 1 else d.day, MONTHS_FR[d.month - 1], d.year, chars, portraits,
+               MONTHS_EN[d.month - 1], d.day, d.year, chars, portraits))
+
+
+def metadata(config, version, text, release="release", name=None):
+    """The upload's metadata part (CurseForge's upload API)."""
+    m = {"changelog": text, "changelogType": "markdown",
+         "displayName": name or "Parse Partout Armurerie %s" % version,
+         "releaseType": release, "gameVersions": [config["curseforge_game_version"]]}
+    r = config.get("curseforge_requires")
+    if r:
+        m["relations"] = {"projects": [{"slug": r["slug"], "projectID": str(r["project"]),
+                                        "type": "requiredDependency"}]}
+    return m
+
+
+def read_token(path=None):
+    """The upload token, never printed nor logged."""
+    path = Path(path or TOKEN_FILE)
+    try:
+        t = path.read_text(encoding="utf-8-sig").strip()
+    except OSError:
+        raise BuildError("no upload token in %s" % path)
+    if not re.fullmatch(r"[A-Za-z0-9-]{16,128}", t):
+        raise BuildError("%s doesn't hold one upload token" % path)
+    return t
+
+
+def multipart(meta, filename, data):
+    """(content type, body): the metadata part, then the file."""
+    boundary = "ParsePartoutArmory" + uuid.uuid4().hex
+    b = boundary.encode("ascii")
+    body = (b"--" + b + b"\r\nContent-Disposition: form-data; name=\"metadata\"\r\n"
+            b"Content-Type: application/json\r\n\r\n" + json.dumps(meta).encode("utf-8") + b"\r\n"
+            b"--" + b + b"\r\nContent-Disposition: form-data; name=\"file\"; filename=\""
+            + filename.encode("ascii") + b"\"\r\nContent-Type: application/zip\r\n\r\n"
+            + data + b"\r\n--" + b + b"--\r\n")
+    return "multipart/form-data; boundary=" + boundary, body
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **kw):
+        return None                     # the token never follows a redirect elsewhere
+
+
+def http(method, url, headers, data=None, timeout=UPLOAD_TIMEOUT):
+    """(status, body). A timeout or a dropped connection may have delivered the request:
+    UploadError(timed_out=True). No answer at all (no route, refused) didn't."""
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, e.read(2000)
+        finally:
+            e.close()
+    except (TimeoutError, ConnectionResetError) as e:
+        raise UploadError("no answer: %s" % e, timed_out=True)
+    except urllib.error.URLError as e:
+        uncertain = isinstance(e.reason, (TimeoutError, ConnectionResetError))
+        raise UploadError("no answer: %s" % e.reason, timed_out=uncertain)
+
+
+def _short(body, token):
+    text = body.decode("utf-8", "replace") if isinstance(body, bytes) else str(body)
+    return re.sub(r"\s+", " ", text.replace(token, "***")).strip()[:300]
+
+
+def upload(zip_path, project, meta, token, transport=http):
+    """Posts the zip to the project: CurseForge's new file id."""
+    ctype, body = multipart(meta, Path(zip_path).name, Path(zip_path).read_bytes())
+    status, answer = transport("POST", "%s/api/projects/%d/upload-file" % (UPLOAD_HOST, project),
+                               {"X-Api-Token": token, "Content-Type": ctype,
+                                "User-Agent": USER_AGENT}, body)
+    if not 200 <= status < 300:
+        raise UploadError("CurseForge answered HTTP %d: %s" % (status, _short(answer, token)))
+    try:
+        fid = json.loads(answer.decode("utf-8"))["id"]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        fid = None
+    if not _num(fid):                   # a 2xx without an id: it may well be up
+        raise UploadError("HTTP %d without a file id: %s" % (status, _short(answer, token)),
+                          timed_out=True)
+    return fid
+
+
+def game_versions(token, transport=http):
+    status, body = transport("GET", UPLOAD_HOST + "/api/game/versions",
+                             {"X-Api-Token": token, "User-Agent": USER_AGENT})
+    if status != 200:
+        raise UploadError("game versions: HTTP %d: %s" % (status, _short(body, token)))
+    return json.loads(body.decode("utf-8"))
+
+
+def _prune(state, now):
+    """Keeps state.json small: versions used in the last days, the last attempts and every
+    uncertain one (status lists those)."""
+    floor = version_of(now - 3 * 86400)
+    state["versions_used"] = [v for v in state.get("versions_used") or [] if v[:10] >= floor]
+    att = state.get("attempts") or []
+    keep = set(range(max(0, len(att) - 20), len(att)))
+    state["attempts"] = [a for i, a in enumerate(att)
+                         if i in keep or a.get("outcome") in ("timed out", "sending")]
+
+
+def run(armory, config, work, recipe_map, iface, template, first=False, rebaseline=False,
+        now=None, fetch_errors=(), lua=None, token=read_token, transport=http):
+    """build, the checks, then the upload when it is due. Called under the run lock.
+    Returns the exit code; state.json records the run."""
+    now = int(now if now is not None else time.time())
+    work = Path(work)
+    state = read_state(work)
+    last = state.get("published")
+    version = next_version(state, now)
+    b = build(armory, config, work, recipe_map, iface, template, now=now,
+              fetch_errors=fetch_errors, version=version)
+    results = checks(b, None if rebaseline else last, lua)
+    if rebaseline:
+        results.append(("rebaseline", "skip", "the roster and last-pack checks waived by hand"))
+    leaked = read_exclusions(work / "exclude.txt") & b["with_data"]
+    if leaked:
+        results.append(("exclusions", "FAIL", "%d character(s) excluded since the build began"
+                        % len(leaked)))
+    due = upload_due(b["hash"], last, now)
+    report(b, results, due)
+    record = {"at": now, "version": version, "due": due[1],
+              "checks": [[n, s, d] for n, s, d in results]}
+    state["last_run"] = record
+
+    def done(result, code):
+        record["result"] = result
+        _prune(state, now)
+        write_state(work, state)
+        say(result)
+        return code
+
+    if any(s == "FAIL" for _, s, _ in results):
+        return done("a check failed: nothing uploaded", EXIT_CHECK)
+    if not due[0]:
+        return done("nothing to upload: " + due[1], EXIT_OK)
+    if not state.get("first_upload") and not first:
+        return done("checked; the first upload is by hand: run --first", EXIT_OK)
+    for k in ("curseforge_project", "curseforge_game_version"):
+        if not config.get(k):
+            return done("stopped: the configuration has no %s" % k, EXIT_STOPPED)
+    try:
+        tok = token()
+    except BuildError as e:
+        return done("stopped: %s" % e, EXIT_STOPPED)
+    meta = metadata(config, version, changelog(now, len(b["with_data"]), len(b["portraits"])))
+    attempt = {"version": version, "at": now, "outcome": "sending"}
+    state.setdefault("versions_used", []).append(version)
+    state.setdefault("attempts", []).append(attempt)
+    write_state(work, state)            # the version is used before the POST goes
+    try:
+        fid = upload(b["zip"], config["curseforge_project"], meta, tok, transport)
+    except UploadError as e:
+        attempt["outcome"] = "timed out" if e.timed_out else "failed"
+        attempt["error"] = str(e)
+        return done("upload %s: %s" % (attempt["outcome"], e), EXIT_UPLOAD)
+    attempt.update(outcome="uploaded", file=fid)
+    ids = sorted(b["with_data"])
+    state["published"] = {"version": version, "file": fid, "uploaded": now, "hash": b["hash"],
+                          "members": b["members"], "ids": ids,
+                          "characters": len(ids), "portraits": len(b["portraits"])}
+    state.setdefault("files", []).append({"file": fid, "version": version, "uploaded": now,
+                                          "ids": ids})
+    state.setdefault("first_upload", {"version": version, "file": fid, "at": now})
+    return done("uploaded %s as file %d" % (version, fid), EXIT_OK)
+
+
+def test_upload(config, work, iface, template, now, token=read_token, transport=http):
+    """A pack with no character, as an alpha, to check the project before any guild data goes
+    (docs/ARMORY.md, Delivery 5.1). status lists it until `deleted` records it."""
+    for k in ("curseforge_project", "curseforge_game_version"):
+        if not config.get(k):
+            raise BuildError("the configuration has no %s" % k)
+    tok = token()
+    folder = Path(work) / "test-upload" / PACK
+    if folder.parent.exists():
+        shutil.rmtree(folder.parent)
+    folder.mkdir(parents=True)
+    (folder / "Data.lua").write_bytes(data_lua({}, now, config["guild_id"]).encode("utf-8"))
+    (folder / (PACK + ".toc")).write_bytes(
+        toc_text(template["toc"], iface, "test", config.get("curseforge_project")).encode("utf-8"))
+    (folder / "README.md").write_bytes(template["readme"])
+    zip_path = folder.parent / ("%s-test.zip" % PACK)
+    write_zip(folder, zip_path)
+    meta = metadata(config, "test",
+                    "Fichier de test, sans données : supprimé après la vérification. / "
+                    "Test file, no data: deleted after the check.",
+                    release="alpha", name="Test (no data, to delete)")
+    state = read_state(work)
+    try:
+        fid = upload(zip_path, config["curseforge_project"], meta, tok, transport)
+    except UploadError as e:
+        state.setdefault("test_files", []).append({"file": None, "at": now, "error": str(e)})
+        write_state(work, state)
+        raise
+    state.setdefault("test_files", []).append({"file": fid, "at": now})
+    write_state(work, state)
+    return fid
+
+
+# --------------------------------------------------------------------------- the files hosted
+
+def _day(t):
+    return datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M")
+
+
+def status_lines(state, now, task=None):
+    """What `status` prints: the last run, the uploads, what to delete, the task."""
+    out = []
+    lr = state.get("last_run")
+    if lr:
+        out.append("Last run: %s, version %s: %s" % (_day(lr["at"]), lr["version"],
+                                                     lr.get("result", "unfinished")))
+        out += ["  FAIL %s: %s" % (n, d) for n, s, d in lr.get("checks", []) if s == "FAIL"]
+    else:
+        out.append("No run yet.")
+    pub = state.get("published")
+    if pub:
+        out.append("Last upload: %s, file %d, %s (%d days ago): %d characters, %d portraits"
+                   % (pub["version"], pub["file"], _day(pub["uploaded"]),
+                      (now - pub["uploaded"]) // 86400, pub["characters"], pub["portraits"]))
+    out.append("First upload: %s" % (
+        "%s, file %d" % (state["first_upload"]["version"], state["first_upload"]["file"])
+        if state.get("first_upload") else "not yet (run --first, after the guild's notice week)"))
+    files = state.get("files") or []
+    if files:
+        out.append("Hosted files (delete each older one once the newest is live on CurseForge):")
+        for i, f in enumerate(files):
+            age = (now - f["uploaded"]) // 86400
+            note = "newest" if i == len(files) - 1 else "DELETE once the newest is live"
+            if age >= FLAG_DAYS:
+                note += "; %d DAYS OLD: replace or delete it before day 30" % age
+            out.append("  file %d, %s, %s: %s" % (f["file"], f["version"], _day(f["uploaded"]), note))
+    for a in state.get("attempts") or []:
+        if a.get("outcome") in ("timed out", "sending"):
+            out.append("Upload of %s on %s %s: it may be on CurseForge; delete it if it is, then "
+                       "`deleted %s`" % (a["version"], _day(a["at"]), a["outcome"], a["version"]))
+    for t in state.get("test_files") or []:
+        if t.get("file"):
+            out.append("Test file %d (%s): delete it, then `deleted %d`" % (t["file"], _day(t["at"]), t["file"]))
+    for r in state.get("removals") or []:
+        holders = [f for f in files if r["id"] in f["ids"]]
+        if holders:
+            out.append("Removal of %d (%s): delete file(s) %s, then run, today"
+                       % (r["id"], _day(r["at"]), ", ".join(str(f["file"]) for f in holders)))
+    if task is None:
+        out.append("Task: not installed (install --at HH:MM)")
+    else:
+        out.append("Task: %s, next run %s, last run %s (result %s)"
+                   % (task.get("state"), task.get("next") or "-", task.get("last") or "-",
+                      task.get("result")))
+    return out
+
+
+def mark_deleted(state, keys, now):
+    """Records files the owner deleted on CurseForge, by file id or version. Returns the keys
+    nothing matched."""
+    unmatched = []
+    for k in keys:
+        hit = False
+        kept = []
+        for f in state.get("files") or []:
+            if k in (str(f["file"]), f["version"]):
+                hit = True
+                state.setdefault("deleted", []).append(
+                    {"file": f["file"], "version": f["version"], "deleted": now})
+            else:
+                kept.append(f)
+        state["files"] = kept
+        for a in state.get("attempts") or []:
+            if a["version"] == k and a.get("outcome") in ("timed out", "sending"):
+                a["outcome"] = "deleted"
+                hit = True
+        tests = [t for t in state.get("test_files") or [] if str(t.get("file")) != k]
+        if len(tests) != len(state.get("test_files") or []):
+            hit = True
+            state["test_files"] = tests
+        if not hit:
+            unmatched.append(k)
+    return unmatched
+
+
+def remove(work, cid, armory, addons=None, now=None, wait=LOCK_WAIT):
+    """A removal request (docs/ARMORY.md, "The removal procedure", step 1): under the run lock,
+    so after any run in progress, the id is excluded and purged from the fetcher's cache, the
+    staging folder, the converted portraits and a pack deployed in the game."""
+    now = int(now if now is not None else time.time())
+    work = Path(work)
+    with RunLock(work, wait=wait):
+        p = work / "exclude.txt"
+        if cid not in read_exclusions(p):
+            lead = ""
+            if p.is_file() and p.read_bytes() and not p.read_bytes().endswith(b"\n"):
+                lead = "\n"
+            with open(p, "a", encoding="utf-8") as f:
+                f.write("%s%d  # removed %s\n" % (lead, cid, _day(now)[:10]))
+        purged = armory.purge(cid)
+        clear_staging(work)
+        Portraits(work).drop(cid)
+        deployed = Path(addons or ADDONS) / PACK
+        had_deployed = deployed.is_dir()
+        if had_deployed:
+            shutil.rmtree(deployed)
+        state = read_state(work)
+        state.setdefault("removals", []).append({"id": cid, "at": now})
+        write_state(work, state)
+    return {"cache": purged, "deployed": had_deployed,
+            "files": [f["file"] for f in state.get("files") or [] if cid in f["ids"]]}
+
+
+# --------------------------------------------------------------------------- install and the task
+
+def git(args, cwd=REPO):
+    r = subprocess.run(["git"] + list(args), cwd=cwd, capture_output=True, text=True)
+    if r.returncode:
+        raise BuildError("git %s: %s" % (" ".join(args), r.stderr.strip()))
+    return r.stdout.strip()
+
+
+class Tasks:
+    """The scheduled task, through PowerShell's ScheduledTasks module. Values go through the
+    environment, never through a command line to quote."""
+
+    def _ps(self, script, **env):
+        e = dict(os.environ, PPA_TASK=TASK, **{"PPA_" + k.upper(): str(v) for k, v in env.items()})
+        r = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command",
+                            "$ErrorActionPreference = 'Stop'\n" + script],
+                           capture_output=True, text=True, env=e)
+        if r.returncode:
+            raise BuildError("the scheduled task: %s" % (r.stderr.strip() or r.stdout.strip()))
+        return r.stdout.strip()
+
+    def state(self):
+        """None when absent, else {state, next, last, result}."""
+        out = self._ps(
+            "$t = Get-ScheduledTask -TaskName $env:PPA_TASK -ErrorAction SilentlyContinue\n"
+            "if ($t) { $i = $t | Get-ScheduledTaskInfo\n"
+            "  $f = { param($d) if ($d -and $d.Year -gt 2000) { $d.ToString('yyyy-MM-dd HH:mm') } else { '' } }\n"
+            "  @{ state = [string]$t.State; next = (& $f $i.NextRunTime); last = (& $f $i.LastRunTime);"
+            " result = $i.LastTaskResult } | ConvertTo-Json -Compress }\n"
+            "exit 0")                   # a missing task, silenced, would still exit 1
+        return json.loads(out) if out else None
+
+    def register(self, app, python, at, enabled):
+        self._ps(
+            "$pwsh = (Get-Process -Id $PID).Path\n"
+            "$arg = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File \"' + "
+            "(Join-Path $env:PPA_APP 'run.ps1') + '\" -Python \"' + $env:PPA_PYTHON + '\"'\n"
+            "$a = New-ScheduledTaskAction -Execute $pwsh -Argument $arg -WorkingDirectory $env:PPA_APP\n"
+            "$t = New-ScheduledTaskTrigger -Daily -At $env:PPA_AT\n"
+            "$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew "
+            "-ExecutionTimeLimit (New-TimeSpan -Minutes 30)\n"
+            "$p = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) "
+            "-LogonType Interactive\n"
+            "Register-ScheduledTask -TaskName $env:PPA_TASK -Action $a -Trigger $t -Settings $s "
+            "-Principal $p -Force | Out-Null\n"
+            "if ($env:PPA_ENABLED -ne 'True') { Disable-ScheduledTask -TaskName $env:PPA_TASK | Out-Null }",
+            app=app, python=python, at=at, enabled=enabled)
+
+    def enable(self):
+        self._ps("Enable-ScheduledTask -TaskName $env:PPA_TASK | Out-Null")
+
+
+def install(work, at=None, git=git, tasks=None, python=None, now=None):
+    """Copies what the task runs into app\\ (from a clean main only) and registers the task:
+    disabled the first time, its enabled state kept after."""
+    now = int(now if now is not None else time.time())
+    work = Path(work)
+    branch = git(["rev-parse", "--abbrev-ref", "HEAD"])
+    if branch != "main":
+        raise BuildError("install runs from main, not %s" % branch)
+    if git(["status", "--porcelain"]):
+        raise BuildError("the checkout has uncommitted changes")
+    state = read_state(work)
+    at = at or state.get("task_at")
+    if not at or not re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", at):
+        raise BuildError("the task's hour: install --at HH:MM")
+    config = load_config(CONFIG)
+    files = {"armory_pack.py": HERE / "armory_pack.py", "armory_pack.json": CONFIG,
+             "armory.py": locate("armory.py", "Tools/Armory/armory.py"),
+             "run.ps1": HERE / "armory_run.ps1"}
+    csv_path = sla_csv(config["skill_line_ability_build"])
+    files[csv_path.name] = csv_path
+    iface = interface()
+    commit = git(["rev-parse", "HEAD"])
+    tasks = tasks or Tasks()
+    with RunLock(work):                 # never while a run uses app\
+        new, app = work / "app.new", work / "app"
+        if new.exists():
+            shutil.rmtree(new)
+        new.mkdir(parents=True)
+        for name, src in files.items():
+            shutil.copyfile(src, new / name)
+        shutil.copytree(REPO / "Pack", new / "Pack")
+        (new / "interface.txt").write_text(iface + "\n", encoding="utf-8")
+        (new / "installed.json").write_text(json.dumps({"commit": commit, "at": now}), encoding="utf-8")
+        if app.exists():
+            shutil.rmtree(app)
+        os.replace(new, app)
+        current = tasks.state()
+        enabled = current is not None and current.get("state") != "Disabled"
+        tasks.register(app, python or sys.executable, at, enabled)
+        state = read_state(work)
+        state["task_at"] = at
+        state["installed"] = {"commit": commit, "at": now}
+        write_state(work, state)
+    return {"app": app, "commit": commit, "enabled": enabled, "at": at}
+
+
+def enable(work, tasks=None):
+    """Turns the task on, once the first upload is recorded."""
+    if not read_state(work).get("first_upload"):
+        raise BuildError("no first upload recorded yet: run --first comes before enable")
+    tasks = tasks or Tasks()
+    if tasks.state() is None:
+        raise BuildError("the task isn't installed: install --at HH:MM")
+    tasks.enable()
+
+
 # --------------------------------------------------------------------------- the command
 
 def report(b, results, due):
@@ -618,29 +1231,123 @@ def report(b, results, due):
     say("  upload %s: %s" % ("due" if due[0] else "not due", due[1]))
 
 
-def main(argv=None, armory=None):
-    p = argparse.ArgumentParser(prog="armory_pack.py", description=__doc__.split("\n\n")[0])
-    sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("build", help="build the pack in the work folder and check it (no upload)")
-    args = p.parse_args(argv)
-    try:
-        clear_staging(WORK)                     # before any input is read
+def fetcher():
+    """The shared fetcher: (Armory(), its errors)."""
+    sys.path.insert(0, str(locate("armory.py", "Tools/Armory/armory.py").parent))
+    import armory as f
+    return f.Armory(), (f.ArmoryError,)
+
+
+def _build_or_run(args, armory, transport, now):
+    with RunLock(WORK):                 # a build empties staging: never under a run
+        if args.cmd == "run":
+            open_log(WORK, now)
+        clear_staging(WORK)             # before any input is read
         config = load_config(CONFIG)
         fetch_errors = ()
         if armory is None:
-            sys.path.insert(0, str(locate("armory.py", "Tools/Armory/armory.py").parent))
-            import armory as fetcher
-            armory, fetch_errors = fetcher.Armory(), (fetcher.ArmoryError,)
+            armory, fetch_errors = fetcher()
         WORK.mkdir(parents=True, exist_ok=True)
+        recipes = load_recipe_map(sla_csv(config["skill_line_ability_build"]))
+        iface, template = interface(), read_template()
+        if args.cmd == "run":
+            return run(armory, config, WORK, recipes, iface, template, first=args.first,
+                       rebaseline=args.rebaseline, now=now, fetch_errors=fetch_errors,
+                       transport=transport)
         last = read_state(WORK).get("published")
-        b = build(armory, config, WORK, load_recipe_map(sla_csv(config["skill_line_ability_build"])),
-                  interface(), read_template(), fetch_errors=fetch_errors)
+        b = build(armory, config, WORK, recipes, iface, template, now=now,
+                  fetch_errors=fetch_errors)
+        results = checks(b, last)
+        report(b, results, upload_due(b["hash"], last, b["built"]))
+        return EXIT_CHECK if any(state == "FAIL" for _, state, _ in results) else EXIT_OK
+
+
+def main(argv=None, armory=None, transport=None, tasks=None, git_run=None, now=None):
+    global _log
+    p = argparse.ArgumentParser(prog="armory_pack.py", description=__doc__.split("\n\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("build", help="build the pack in the work folder and check it (no upload)")
+    r = sub.add_parser("run", help="build, check, and upload when due (the task's command)")
+    r.add_argument("--first", action="store_true", help="the first upload, by hand, with the owner's OK")
+    r.add_argument("--rebaseline", action="store_true",
+                   help="accept a real large change: waive the roster and last-pack checks")
+    sub.add_parser("status", help="the last run, the hosted files, what to delete, the task")
+    rm = sub.add_parser("remove", help="a removal request: exclude and purge a character id")
+    rm.add_argument("character_id", type=int)
+    d = sub.add_parser("deleted", help="record files deleted on CurseForge (file ids or versions)")
+    d.add_argument("keys", nargs="+")
+    i = sub.add_parser("install", help="the installed copy and the scheduled task (from a clean main)")
+    i.add_argument("--at", help="the task's daily hour, HH:MM (kept from the last install)")
+    sub.add_parser("enable", help="turn the task on (after the first upload)")
+    v = sub.add_parser("versions", help="CurseForge's game versions, to pin Forever's id")
+    v.add_argument("--match", default="1.60", help="a part of the name (default 1.60)")
+    sub.add_parser("test-upload", help="upload a pack with no data, to check the project")
+    args = p.parse_args(argv)
+    now = int(now if now is not None else time.time())
+    transport = transport or http
+    try:
+        if args.cmd in ("build", "run"):
+            return _build_or_run(args, armory, transport, now)
+        if args.cmd == "status":
+            try:
+                task = (tasks or Tasks()).state()
+            except (BuildError, OSError) as e:
+                task = {"state": "unknown (%s)" % e}
+            print("\n".join(status_lines(read_state(WORK), now, task)))
+            return EXIT_OK
+        if args.cmd == "remove":
+            open_log(WORK, now)
+            if armory is None:
+                armory, _ = fetcher()
+            out = remove(WORK, args.character_id, armory, now=now)
+            say("removed %d: excluded, %d cached answer(s) and %d render(s) purged%s"
+                % (args.character_id, out["cache"]["api"], out["cache"]["media"],
+                   ", the deployed pack deleted" if out["deployed"] else ""))
+            say("next: delete file(s) %s on CurseForge, `deleted` them, then run, today"
+                % (", ".join(map(str, out["files"])) or "(none hosted)"))
+            return EXIT_OK
+        if args.cmd == "deleted":
+            with RunLock(WORK, wait=LOCK_WAIT):
+                state = read_state(WORK)
+                unmatched = mark_deleted(state, args.keys, now)
+                write_state(WORK, state)
+            if unmatched:
+                say("not hosted nor tried: %s" % ", ".join(unmatched))
+                return EXIT_STOPPED
+            return EXIT_OK
+        if args.cmd == "install":
+            out = install(WORK, args.at, git=git_run or git, tasks=tasks, now=now)
+            say("installed %s at %s; the task runs daily at %s, %s"
+                % (out["commit"][:7], out["app"], out["at"], "enabled" if out["enabled"] else "disabled"))
+            return EXIT_OK
+        if args.cmd == "enable":
+            enable(WORK, tasks)
+            say("the task is enabled")
+            return EXIT_OK
+        if args.cmd == "versions":
+            for g in game_versions(read_token(), transport):
+                name = str(g.get("name", ""))
+                if args.match.lower() in name.lower():
+                    print("%s  type %s  %s" % (g.get("id"), g.get("gameVersionTypeID"), name))
+            return EXIT_OK
+        if args.cmd == "test-upload":
+            with RunLock(WORK):
+                fid = test_upload(load_config(CONFIG), WORK, interface(), read_template(), now,
+                                  transport=transport)
+            say("uploaded the test file as file %d: delete it on CurseForge, then `deleted %d`"
+                % (fid, fid))
+            return EXIT_OK
+    except Busy as e:
+        say("busy: %s" % e)
+        return EXIT_BUSY
+    except UploadError as e:
+        say("%s failed: %s" % (args.cmd, e))
+        return EXIT_UPLOAD
     except BuildError as e:
-        say("build stopped: %s" % e)
-        return 2
-    results = checks(b, last)
-    report(b, results, upload_due(b["hash"], last, b["built"]))
-    return 1 if any(state == "FAIL" for _, state, _ in results) else 0
+        say("%s stopped: %s" % (args.cmd, e))
+        return EXIT_STOPPED
+    finally:
+        _log = None
 
 
 if __name__ == "__main__":
