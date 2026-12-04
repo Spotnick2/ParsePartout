@@ -159,6 +159,16 @@ class TestFetching(Base):
             self.assertFalse((b["folder"] / "Portraits" / "64" / ("%d.tga" % cid)).exists())
         self.assertEqual((b["excluded"], len(b["eligible"])), (2, 18))
 
+    def test_a_stopped_rebuild_leaves_no_pack_behind(self):
+        # Codex on #58: the last pack, with someone excluded since, stayed in staging.
+        self.build()
+        self.assertTrue((self.work / "staging" / "ParsePartout_Armory").is_dir())
+        (self.work / "exclude.txt").write_text("900003\n", encoding="utf-8")
+        self.net.guild = 9999                         # the roster check stops this build
+        with self.assertRaises(ap.BuildError):
+            self.build()
+        self.assertFalse((self.work / "staging").exists())
+
     def test_an_unreadable_exclusion_stops_the_build(self):
         (self.work / "exclude.txt").write_text("900003\nPerso Inventé\n", encoding="utf-8")
         with self.assertRaises(ap.BuildError):
@@ -268,6 +278,40 @@ class TestShapes(Base):
         for name, body in cases.items():
             with self.subTest(name):
                 self.assertEqual(self.miss(body), "shape")
+
+    def test_malformed_nested_fields_are_misses_not_errors(self):
+        # Codex on #58: these raised and stopped the whole build.
+        bad_prof = professions(900001)
+        bad_prof["primaries"][0]["profession"] = "inconnu"
+        cases = {
+            "professions: character a list": dict(professions(900001), character=[1]),
+            "professions: profession a text": bad_prof,
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.miss(body), ("someone else" if "character" in name else "shape"))
+        for name, body in {"media: character a list": {"character": [1], "assets": []},
+                           "media: assets a number": {"character": {"id": 900001}, "assets": 1}}.items():
+            with self.subTest(name):
+                self.assertIsNone(ap.avatar_of(body, 900001)[0])
+
+    def test_one_malformed_character_doesnt_stop_the_build(self):
+        self.net.answers[self.path(900001, "professions")]["character"] = [1]
+        self.net.answers[self.path(900002, "character-media")]["assets"] = 1
+        b = self.build()
+        self.assertEqual((len(b["professions"]), len(b["portraits"])), (19, 19))
+
+    def test_a_malformed_roster_guild_stops_the_build_cleanly(self):
+        real = self.net.get
+
+        def get(path, **kw):
+            a = real(path, **kw)
+            if path.endswith("/roster"):
+                a["body"]["guild"] = [GUILD]
+            return a
+        self.net.get = get
+        with self.assertRaises(ap.BuildError):
+            self.build()
 
     def test_an_unmeasured_shape_counts_against_coverage(self):
         for i in range(2):

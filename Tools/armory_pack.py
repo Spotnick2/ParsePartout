@@ -149,6 +149,13 @@ def read_state(work):
 
 # --------------------------------------------------------------------------- answers
 
+def _field(d, key):
+    """d[key] when d is a dict and that is a dict, else {}: a malformed answer is a shape miss,
+    never an exception (Codex on #58)."""
+    v = d.get(key) if isinstance(d, dict) else None
+    return v if isinstance(v, dict) else {}
+
+
 def _num(v):
     return isinstance(v, int) and not isinstance(v, bool) and v >= 0
 
@@ -160,7 +167,7 @@ def professions_of(body, cid):
     A shape not measured is a miss, never an empty list."""
     if not isinstance(body, dict):
         return None, "shape"
-    if (body.get("character") or {}).get("id") != cid:
+    if _field(body, "character").get("id") != cid:
         return None, "someone else"
     if "primaries" not in body and "secondaries" not in body:
         return None, "shape"                    # never seen: a character with neither
@@ -175,7 +182,7 @@ def professions_of(body, cid):
         for prof in v:
             if not isinstance(prof, dict):
                 return None, "shape"
-            skill_line = (prof.get("profession") or {}).get("id")
+            skill_line = _field(prof, "profession").get("id")
             tiers = prof.get("tiers")
             if not _num(skill_line) or not isinstance(tiers, list) or len(tiers) != 1:
                 return None, "shape"
@@ -197,9 +204,10 @@ def avatar_of(body, cid):
     """(url, None) or (None, why)."""
     if not isinstance(body, dict):
         return None, "shape"
-    if (body.get("character") or {}).get("id") != cid:
+    if _field(body, "character").get("id") != cid:
         return None, "someone else"
-    for a in body.get("assets") or []:
+    assets = body.get("assets")
+    for a in assets if isinstance(assets, list) else []:
         if isinstance(a, dict) and a.get("key") == "avatar":
             url = a.get("value")
             if isinstance(url, str) and url.startswith("https://"):
@@ -212,7 +220,7 @@ def roster_of(answer, config):
     if answer["status"] not in (200, 304) or not isinstance(answer.get("body"), dict):
         raise BuildError("the roster: HTTP %s" % answer["status"])
     body = answer["body"]
-    gid = (body.get("guild") or {}).get("id")
+    gid = _field(body, "guild").get("id")
     if gid != config["guild_id"]:
         raise BuildError("the roster's guild id is %r, not the pinned %d"
                          % (gid, config["guild_id"]))
@@ -355,6 +363,10 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
     """Builds staging\\ParsePartout_Armory and its zip. Returns the build's record."""
     now = int(now if now is not None else time.time())
     work = Path(work)
+    # The last pack goes first: a build that stops must not leave it where deploy.ps1 -Pack
+    # finds it, holding someone excluded since (Codex on #58).
+    if (work / "staging").exists():
+        shutil.rmtree(work / "staging")
     excluded = read_exclusions(work / "exclude.txt")
     try:
         answer = armory.get("/data/wow/guild/%s/roster" % config["guild_slug"])
@@ -423,9 +435,7 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
             say("  %d/%d characters" % (n, len(eligible)))
     portraits.keep_only(with_portrait)
 
-    staging = work / "staging"
-    if staging.exists():
-        shutil.rmtree(staging)
+    staging = work / "staging"                # emptied when the build began
     folder = staging / PACK
     (folder / "Portraits" / str(PORTRAIT)).mkdir(parents=True)
     version = version_of(now)
