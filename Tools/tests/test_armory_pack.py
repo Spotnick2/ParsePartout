@@ -548,6 +548,9 @@ class TestCommand(Base):
         cfg.write_text(json.dumps(config()), encoding="utf-8")
         for name, csv in (("no recipe table", self.tmp / "none.csv"), ("another guild", None)):
             with self.subTest(name):
+                self.net.guild = GUILD
+                self.build()                          # a previous pack, then a new exclusion
+                (self.work / "exclude.txt").write_text("900003\n", encoding="utf-8")
                 if csv is None:
                     csv = self.tmp / "sla.csv"
                     csv.write_text("ID,Spell\n101,5001\n", encoding="utf-8")
@@ -557,6 +560,7 @@ class TestCommand(Base):
                         mock.patch.object(ap, "sla_csv", return_value=csv), mock.patch("sys.stderr", err):
                     self.assertEqual(ap.main(["build"], armory=self.net), 2)
                 self.assertIn("build stopped:", err.getvalue())
+                self.assertFalse((self.work / "staging").exists())   # Codex on #58
 
 
 if __name__ == "__main__":

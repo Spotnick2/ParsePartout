@@ -355,6 +355,14 @@ def write_zip(folder, path):
             z.writestr(info, f.read_bytes())
 
 
+def clear_staging(work):
+    """The last pack goes first: a build that stops, on any input, must not leave it where
+    deploy.ps1 -Pack finds it, holding someone excluded since (Codex on #58)."""
+    staging = Path(work) / "staging"
+    if staging.exists():
+        shutil.rmtree(staging)
+
+
 def version_of(now):
     return datetime.datetime.fromtimestamp(now).strftime("%Y.%m.%d")
 
@@ -363,10 +371,7 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
     """Builds staging\\ParsePartout_Armory and its zip. Returns the build's record."""
     now = int(now if now is not None else time.time())
     work = Path(work)
-    # The last pack goes first: a build that stops must not leave it where deploy.ps1 -Pack
-    # finds it, holding someone excluded since (Codex on #58).
-    if (work / "staging").exists():
-        shutil.rmtree(work / "staging")
+    clear_staging(work)
     excluded = read_exclusions(work / "exclude.txt")
     try:
         answer = armory.get("/data/wow/guild/%s/roster" % config["guild_slug"])
@@ -619,6 +624,7 @@ def main(argv=None, armory=None):
     sub.add_parser("build", help="build the pack in the work folder and check it (no upload)")
     args = p.parse_args(argv)
     try:
+        clear_staging(WORK)                     # before any input is read
         config = load_config(CONFIG)
         fetch_errors = ()
         if armory is None:
