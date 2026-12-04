@@ -21,6 +21,8 @@ local DEFAULTS = {
     whatsNew = true,     -- the What's new window after an update (WhatsNew.lua)
     armory = true,       -- the Armory pack (Armory.lua, #36): its switch; off, never loaded or read
     groupBoard = true,   -- the group board (GroupesLive.lua): its switch; off, nothing sent, received or shown
+    groupChat = true,    -- ...and under it, a new applicant's chat line
+    groupSound = true,   -- ...and its sound, its own setting
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -142,21 +144,40 @@ function Settings.SetMinimapButton(on)
     PP.Options.Refresh()
 end
 
--- A guildmate reaching the level cap (Levels.lua): the chat line and the
--- fanfare, each on by default. Off, the levels are still followed, so turning
--- one back on never says an old one. Ticking the sound plays it (GuildSpy's).
+-- A setting on by default: only "off" is saved.
 local function setOnByDefault(key, on)
     on = on == true
     if on == DEFAULTS[key] then PP.db[key] = nil else PP.db[key] = on end
+end
+
+-- A guildmate reaching the level cap (Levels.lua): the chat line and the
+-- fanfare, each on by default. Off, the levels are still followed, so turning
+-- one back on never says an old one. Ticking the sound plays it (GuildSpy's).
+local function capMuted()
     if PP.db.capChat == false and PP.db.capSound == false then PP.Levels.Muted() end
 end
 function Settings.SetCapChat(on)
     setOnByDefault("capChat", on)
+    capMuted()
     PP.Options.Refresh()
 end
 function Settings.SetCapSound(on)
     setOnByDefault("capSound", on)
+    capMuted()
     if on == true then PP.Levels.Sound() end
+    PP.Options.Refresh()
+end
+
+-- A new applicant to the player's listing (the group board, #6): the chat
+-- line and the sound, each on by default, under the board's switch. Ticking
+-- the sound plays it.
+function Settings.SetGroupChat(on)
+    setOnByDefault("groupChat", on)
+    PP.Options.Refresh()
+end
+function Settings.SetGroupSound(on)
+    setOnByDefault("groupSound", on)
+    if on == true then PP.GroupesLive.Sound() end
     PP.Options.Refresh()
 end
 

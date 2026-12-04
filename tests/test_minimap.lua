@@ -92,7 +92,8 @@ local function compartmentTip()
     return table.concat(lines, "|")
 end
 eq(compartmentTip(), "Parse Partout|2 joueurs en ligne|Personnages : 6 · Alts reliés : 2 · À relier : 1"
-    .. "|Clic gauche : ouvrir ou fermer l'annuaire|Clic droit : options", "the compartment's tooltip")
+    .. "|Clic gauche : ouvrir ou fermer l'annuaire|Maj + clic gauche : groupes de la guilde|Clic droit : options",
+   "the compartment's tooltip")
 local tip = { lines = {} }
 function tip:AddLine(text) self.lines[#self.lines + 1] = plain(text) end
 obj.OnTooltipShow(tip)
@@ -117,8 +118,8 @@ check(compartmentTip():find("|2 joueurs en ligne|", 1, true), "a complete read a
 WoW.guild.name = "Autre Guilde"
 PP.Roster.Update()
 WoW.advance(2)
-eq(compartmentTip(), "Parse Partout|Clic gauche : ouvrir ou fermer l'annuaire|Clic droit : options",
-   "another guild: no numbers in the tooltip")
+eq(compartmentTip(), "Parse Partout|Clic gauche : ouvrir ou fermer l'annuaire|Maj + clic gauche : groupes de la guilde"
+   .. "|Clic droit : options", "another guild: no numbers in the tooltip")
 WoW.guild.name = "Parse Partout"
 PP.Roster.Update()
 WoW.advance(2)

@@ -11,9 +11,13 @@ Release notes are in French first, then English.
   minimum et une note. Les membres de la guilde postulent avec un rôle et une note, et le chef
   invite d'un clic, avec l'invitation du jeu. Sans groupe, vous pouvez vous rendre disponible
   pendant une heure. Par défaut, seuls les groupes que vous pouvez rejoindre sont affichés, et un
-  groupe où vous avez postulé reste toujours en vue. Tout reste dans la guilde : rien n'apparaît
-  dans la recherche de groupe publique. L'option **Tableau des groupes de la guilde** arrête tout :
-  rien n'est envoyé ni reçu.
+  groupe où vous avez postulé reste toujours en vue. Quand quelqu'un postule à votre groupe, une
+  ligne dans la discussion le dit, avec **[Voir]** pour ouvrir sa candidature, et un son la
+  signale (chacun a son option). Un nombre sur l'onglet et sur le bouton de la minicarte compte
+  ce qui est nouveau : les candidatures, les réponses aux vôtres et les groupes que vous pouvez
+  rejoindre. Un clic gauche sur le bouton l'ouvre ; Maj + clic gauche ouvre Groupes de la guilde.
+  Tout reste dans la guilde : rien n'apparaît dans la recherche de groupe publique. L'option
+  **Tableau des groupes de la guilde** arrête tout : rien n'est envoyé ni reçu.
 - **Nouveautés** : après une mise à jour, une fenêtre montre ce qui change, en français, ou en
   anglais avec l'option **Langue des communications**, quelle que soit la langue de l'addon.
   Elle s'ouvre une fois, à la première connexion avec la nouvelle version, hors combat et dans la
@@ -36,7 +40,11 @@ Release notes are in French first, then English.
   instance, the roles wanted (suggested from the instance and the group), the minimum level and a
   note. Guildmates apply with a role and a note, and the leader invites with one click, with the
   game's own invite. Without a group, you can list yourself as available for an hour. By default
-  only the groups you can join are shown, and a group you applied to always stays in view.
+  only the groups you can join are shown, and a group you applied to always stays in view. When
+  someone applies to your group, a line in chat says so, with **[View]** to open their
+  application, and a sound plays (each has its option). A number on the tab and on the minimap
+  button counts what's new: applications, answers to yours, and groups you can join. Left-click
+  the button to open it; Shift + left-click opens Guild groups.
   Everything stays in the guild: nothing shows in the public group finder. The option **Guild
   group board** turns it all off: nothing is sent or received.
 - **What's new**: after an update, a window shows what changes, in French, or in English with the

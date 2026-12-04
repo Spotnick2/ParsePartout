@@ -252,10 +252,32 @@ local function build()
     local boardHint = label(panel, "OPTIONS_GROUP_BOARD_HINT", "GameFontDisableSmall")
     boardHint:SetPoint("TOPLEFT", board, "BOTTOMLEFT", 28, 0)
 
+    -- Under it, greyed out while it is off: a new applicant's line and sound.
+    above = boardHint
+    for i, alert in ipairs({ { "groupChat", "OPTIONS_GROUP_CHAT", PP.Settings.SetGroupChat },
+                             { "groupSound", "OPTIONS_GROUP_SOUND", PP.Settings.SetGroupSound } }) do
+        local key, text, set = alert[1], alert[2], alert[3]
+        local box = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+        box:SetSize(24, 24)
+        box:SetPoint("TOPLEFT", above, "BOTTOMLEFT", i == 1 and -4 or 0, -4)
+        box:SetScript("OnClick", function(self) set(self:GetChecked() == true) end)
+        local boxLabel = box.text or label(panel, "", "GameFontHighlight", true)
+        if not box.text then boxLabel:SetPoint("LEFT", box, "RIGHT", 4, 0) end
+        refreshers[#refreshers + 1] = function()
+            box:SetChecked(PP.db[key] ~= false)
+            if PP.db.groupBoard == false then box:Disable() else box:Enable() end
+            boxLabel:SetText(L(text))
+        end
+        Options._test[key] = box
+        above = box
+    end
+    local alertHint = label(panel, "OPTIONS_GROUP_ALERTS_HINT", "GameFontDisableSmall")
+    alertHint:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 28, 0)
+
     -- The What's new window after an update (#45).
     local newsBox = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
     newsBox:SetSize(24, 24)
-    newsBox:SetPoint("TOPLEFT", boardHint, "BOTTOMLEFT", -28, -12)
+    newsBox:SetPoint("TOPLEFT", alertHint, "BOTTOMLEFT", -28, -12)
     newsBox:SetScript("OnClick", function(self) PP.Settings.SetWhatsNew(self:GetChecked() == true) end)
     local newsLabel = newsBox.text or label(panel, "", "GameFontHighlight", true)
     if not newsBox.text then newsLabel:SetPoint("LEFT", newsBox, "RIGHT", 4, 0) end

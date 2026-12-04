@@ -8,8 +8,8 @@ vanilla-style group finder (`LFGParentFrame`), with a "Groupes" button in the An
 GUILD only, listings in memory, instances by id with the client's own names: it complements the
 game's finder, it doesn't replace it.
 
-**Status: PR A and PR B merged, PR C in review** (the finder tab, the board, the instance data,
-the kill switch, the demo). The plan was agreed with Codex (14 rounds for sections 1-8, 3 for the V3
+**Status: PR A, B and C merged, PR D in review** (the applicant's line, [Voir] and sound, the
+count on the tab and the minimap button, the minimap's clicks). The plan was agreed with Codex (14 rounds for sections 1-8, 3 for the V3
 changes, 3 for the kill switch, 2026-12-03) and is posted on #6. The HTML mockups (V3, frames
 1-17) are the approved visual and functional baseline. Delivery (`Part of #6` until the last):
 - **PR A**: this document and the probe's procedures for the board (`docs/FOREVER-PROBE.md`).
@@ -38,11 +38,11 @@ query timing a new core takes over.
 | `Comm.lua` | #3 | `Comm.Send`'s optional fifth argument `still()`, checked before an immediate send and when a queued message leaves (`"stale"`); a line reported timed out never leaves afterwards. The hello (#3) added it; PR B uses it |
 | `Groupes.lua` | B, D | pure: codecs per kind, `CleanNote`, `NextSerial`, `Capacity`, `Eligible`, `NewCore(d, carry)` (B); the core's `Unseen` / `Seen` (D) |
 | `Roster.lua` | B | rows gain `offline`: true only when the flag reads a plain `false` |
-| `GroupesLive.lua` | C | builds the core: `Comm.On` for the eight kinds, group events, the 15 s tick, the invite `pcall`, the whisper, the switch's drain; `Source()`, what the panel draws (the live board, or the demo's) |
+| `GroupesLive.lua` | C, D | builds the core: `Comm.On` for the eight kinds, group events, the 15 s tick, the invite `pcall`, the whisper, the switch's drain; `Source()`, what the panel draws (the live board, or the demo's) (C); the applicant's line, its [Voir] link and the sound, the links' map, the count (`Recount`, `OnCount`), `OpenNew` (D) |
 | `GroupesData.lua` | C | generated, pure, committed: activity id → `{ en, fr, art }`, the art a loading screen's file id |
 | `Tools/groupes_data.py` | C | the generator, from the shared client tables of named builds |
-| `FinderTab.lua` | C | the side tab, the page and its band on `LFGParentFrame`, the hooks, `Open()` |
-| `GroupesPanel.lua` | C | the board's content: the band's filters, the list and its rows, the footer |
+| `FinderTab.lua` | C, D | the side tab, the page and its band on `LFGParentFrame`, the hooks, `Open()` (C); the tab's count, `Open(target)` (D) |
+| `GroupesPanel.lua` | C, D | the board's content: the band's filters, the list and its rows, the footer (C); what the viewport shows marked seen, a click's target revealed and scrolled to, the count's filter (D) |
 | `GroupesForm.lua` | C | Publier une annonce (and Modifier, Republier) and Me rendre disponible; `Letters` |
 | `GroupesDemo.lua` | C | `/pp demo`, dev builds: a real core fed invented guildmates, nothing sent (below) |
 | `Annuaire.lua` | C | the "Groupes" header button (no count) |
@@ -403,7 +403,11 @@ Blizzard's frame is ever written.
   `GX` or a replacement frees the slot and leaves the result line, even once the row is gone.
 - **Applying** opens inline under the row, one at a time: the role preselected, only needed
   roles the class can take (a class with one role sees it, with nothing to tick), a 40-letter
-  note with a placeholder. Then the row itself grows a third line: an hourglass, the state in
+  note with a placeholder. A refusal at the source (10 s since the last application to that
+  leader, five open, the listing changed) is red on its own line under the roles, the row's
+  width, two lines at most, the row grown for it; a form held under the pointer can't grow yet
+  (its listing changed: nothing left to choose), so there it takes the roles' line. Then the row
+  itself grows a third line: an hourglass, the state in
   gold ("En attente · Soigneur"; "Pending · Healer") and Retirer at the right (a secondary
   button: the dark silver `UIMenuButtonStretchTemplate` the finder's own Delist uses, gold text,
   its native highlight; the footer's actions stay red), over a warm gold
@@ -570,23 +574,51 @@ Blizzard's frame is ever written.
 
 ## Alerts and counts
 
+- **Posting** (Publier, Mettre à jour) and **listing oneself** (Me rendre disponible, its
+  update) play the sound the game's finder plays for its own listing (`SOUNDKIT.PVP_ENTER_QUEUE`,
+  8458 in 71139, `Blizzard_LFGVanilla_Listing.lua`), only once the core took it (the owner,
+  2026-12-04). The player's own click's feedback, so no setting: the game's sound settings.
 - **A new applicant** (the leader): one chat line, "Théo Mousse postule comme Soigneur pour
   Zul'Farrak. [Voir]", and a soft sound (8960, the ready check: P10), at most one sound per 15 s; once per GUID
   per listing (`alerted`), across withdraw and reapply. Settings `groupChat` and `groupSound`.
-- **The count** (`core.Unseen()`): new applicants to one's listing, new listings one can join,
-  answers to one's applications; availabilities never count. Shown on our tab and on the minimap
-  button, with one tooltip line. What is drawn while the page is visible is seen.
+  No instance (Autre, or an id the client doesn't name): "pour votre groupe".
+- **The count** (`core.Unseen(wanted)`): new applicants to one's listing (pending, not hidden,
+  not in the group yet), answers to one's applications (an invite, then an end: refused,
+  declined, closed), and new listings one can join; availabilities never count. A listing counts
+  when the board would list it as joinable: `Groupes.Eligible` with the role toggles, under the
+  Activité filter, whether Groupes compatibles is ticked or not (`GroupesPanel.CountFilter`).
+  Each is new until seen, by token, the panel's own row keys: a listing by entry key and `id`
+  (an edit stays seen, a new `id` is new), an applicant by GUID and `op`, an answer by listing,
+  `op` and what it said. Applying marks the listing seen. A guild change forgets it all.
+- **Seen**: what the list's viewport shows while our page is visible (`GroupesPanel.Visible`):
+  rows held under the pointer, folded away or scrolled off aren't. An answer sits on its own
+  line, the listing row's third: it is seen only when that line is drawn (a row held under the
+  pointer keeps its height, so a line that came meanwhile isn't) and whole in the viewport. An
+  answer on a row of its own (its listing gone) is that whole row: seen only whole in the
+  viewport. The live count only: the demo's rows count for nothing.
+- **Where**: a number at the corner of our tab and of the minimap button (font strings of ours;
+  none at 0, "99+" past 99), and one tooltip line on the button, "Groupes de la guilde :
+  2 nouveautés". The count is recomputed after each redraw of the board (at most twice a
+  second, a tick every 15 s) and each redraw of the page; the switch clears it at once.
 - **Minimap clicks**: left-click opens what the count announces while it shows (applicants first,
-  then answers, then listings), otherwise the Annuaire; Shift-left-click opens Groupes de la
-  guilde; right-click the options. The target is resolved after the finder opened and before
-  rows are marked seen; a folded or filtered target is revealed; a stale one opens the board.
-- **The [Voir] link**: `|Haddon:ParsePartout:g:<n>|h[Voir]|h`, handled through
-  `EventRegistry:RegisterCallback("SetItemRef", ...)` (measured: porting guide). `<n>` is a
-  session-local key mapped to an entry key, never a name or a GUID; the map is cleared on
-  `core.Reset` and the counter keeps increasing, so an old link never selects a new entry. An
-  unknown key opens the board.
-- **Opening the finder** (the Groupes button, `/pp groupes`, the minimap, [Voir]): refused in
-  combat with a line; the finder unusable → the reason. Already open: our page. Hidden: opened from
+  then answers, then listings; applicants and answers oldest first, listings newest first),
+  otherwise the Annuaire; Shift-left-click opens Groupes de la guilde; right-click the options.
+  The tooltip names each. The target rides with the open (`FinderTab.Open(target)`, through its
+  deferred show) and is applied before rows are marked seen: its section unfolded, a listing
+  pinned through every filter for the visit (as one applied to), the list scrolled to its row
+  once. A stale one opens the board. On the publish form (editing the listing, or a new one),
+  the click shows the list; the draft is set aside and Modifier or Publier une annonce opens it
+  as it was left, while the page stays shown and the listing is the same one.
+- **The [Voir] link**: `|Haddon:ParsePartout:g:<n>|h[Voir]|h` (in the brand's gold), handled
+  through `EventRegistry:RegisterCallback("SetItemRef", ...)` (measured: porting guide; either
+  mouse button). `<n>` is a session counter mapped to a target (the applicant's token), never a
+  name or a GUID; the map is cleared on a guild change and when the switch turns, and the counter
+  keeps increasing, so an old link never selects a new entry. An unknown key opens the board; the
+  board off, it opens nothing and says why.
+- **Opening the finder** (the Groupes button, `/pp groupes`, the minimap, [Voir]): the finder
+  already open, our page, in combat too (nothing to open: our page is a frame of ours). Hidden
+  and in combat: refused with a line (`ShowUIPanel` refuses an addon's call then). The finder
+  unusable → the reason. Hidden: opened from
   our code (P3: cold, warm, from a slash command and from [Voir], Blizzard's own actions intact
   after), finished a frame later only if no native selection came in between. The pending open
   (the player presses the finder's key, the page shown at its next open) stays for a refusal.
@@ -821,6 +853,11 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
 **Two clients** (the owner's two accounts; the acceptance run, PR D)
 - [ ] A posts: B sees it (level, class and main from B's roster). B applies: A's line, sound and
   count. B applies twice: one row, one alert.
+- [ ] The count (PR D): on A, the number on our tab and the minimap button, the button's
+  tooltip line; [Voir] (left and right button) and the button's left-click open A's finder on
+  B's row, from a closed finder too; once it shows, the count goes. In combat, the finder
+  closed: refused, with the line; open: our page at the row. Shift-left-click: the board. On B: A's listing counts until B's board shows it; A's
+  Inviter counts on B as an answer. The kill switch off: no number anywhere.
 - [ ] Inviter: B gets the game's invite, joins; the need drops; A's row "A rejoint le groupe",
   then gone. Refuser on another application. An invited row has no Inviter; a second invite for
   the last spot is warned.

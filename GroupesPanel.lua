@@ -94,7 +94,7 @@ local S = GroupesPanel.STYLE
 
 -- Heights of each kind of row. A listing with an application has its state
 -- on a third line (appLine more).
-GroupesPanel.H = { header = 24, sub = 24, listing = 46, appLine = 22, apply = 64, player = 28, playerNote = 42,
+GroupesPanel.H = { header = 24, sub = 24, listing = 46, appLine = 22, apply = 64, applyErr = 13, player = 28, playerNote = 42,
                    applicant = 44, mine = 88, notice = 30, result = 34, empty = 40, hidden = 24, filtered = 52, welcome = 220 }
 -- An available player's row: line 1 (the class icon, the name and level, the
 -- three role slots, what they look for, the age; Inviter in the age's place
@@ -326,10 +326,18 @@ local function saved()
     return s
 end
 GroupesPanel.Saved = saved
+-- The saved view as it is, nothing created: what the count reads for every
+-- player, the page shown or not (only what the player set is saved).
+local function peek()
+    local db = ParsePartoutDB
+    local s = type(db) == "table" and rawget(db, "groups")
+    return type(s) == "table" and s or nil
+end
 
 GroupesPanel.ACT_FILTERS = { "all", "d", "r", "a" }
 function GroupesPanel.ActFilter()
-    local v = saved().act
+    local s = peek()
+    local v = s and s.act
     for _, k in ipairs(GroupesPanel.ACT_FILTERS) do if v == k then return v end end
     return "all"
 end
@@ -372,7 +380,8 @@ end
 -- The role toggles narrow Groupes compatibles: the ticked roles, or every
 -- role of the class when none is.
 function GroupesPanel.Toggles(guid)
-    local s = guid and saved().toggles[guid]
+    local saved_ = peek()
+    local s = guid and saved_ and type(saved_.toggles) == "table" and saved_.toggles[guid]
     local out = {}
     if type(s) == "string" then for r in s:gmatch("[thd]") do out[r] = true end end
     return out
@@ -414,6 +423,15 @@ end
 
 local function kindPasses(kind, act)
     return act == "all" or kind == act
+end
+
+-- What the count (GroupesLive) takes as a new listing: one the board lists
+-- as joinable (Groupes compatibles, with the role toggles) under the
+-- Activité filter, whether or not the box is ticked.
+function GroupesPanel.CountFilter(src, m)
+    local me = GroupesPanel.MeFor(src, m)
+    local act = GroupesPanel.ActFilter()
+    return function(l) return kindPasses(l.kind, act) and (Groupes.Eligible(l, me)) == true end
 end
 
 local function sortListings(list, sort)
@@ -491,7 +509,9 @@ function GroupesPanel.Elements(src, m, t)
             others = others + 1
             local ok, reason = Groupes.Eligible(l, me)
             l.eligible, l.why = ok, not ok and reason or nil
-            if mineApp then
+            -- The listing a click opened (the count, [Voir]) passes every
+            -- filter for the visit, as one applied to does.
+            if mineApp or (view.pin ~= nil and view.pin == keyOf(l)) then
                 listings[#listings + 1] = l
             elseif not kindPasses(l.kind, act) then
                 actHidden = actHidden + 1
@@ -537,6 +557,7 @@ function GroupesPanel.Elements(src, m, t)
 
     local function groupsSection()
         local secKey = leading and "others" or "groups"
+        if view.target and view.target.what ~= "applicant" then view.folded[secKey] = false end   -- revealed
         local folded = view.folded[secKey]
         if folded == nil then folded = leading or (mine and mine.ended == "f" and showCard) or false end
         -- The columns' headings only over rows to head.
@@ -549,7 +570,9 @@ function GroupesPanel.Elements(src, m, t)
             local withApp = l.app ~= nil and (openApp(l.app) or l.app.state == "failed" or l.app.result == true)
             add({ kind = "listing", key = k, l = l, leading = leading, alt = i % 2 == 0, withApp = withApp,
                   h = H.listing + (withApp and H.appLine or 0) })
-            if view.open == k and not openApp(l.app) then add({ kind = "apply", key = k .. ":a", l = l }) end
+            if view.open == k and not openApp(l.app) then
+                add({ kind = "apply", key = k .. ":a", l = l, h = H.apply + GroupesPanel.ApplyErrorHeight() })
+            end
         end
         if #listings == 0 and hidden > 0 and actHidden == 0 and #why == 1 and why[1] == "group" then
             -- Only Groupes compatibles, only for being in a group: said
@@ -1088,8 +1111,25 @@ function BUILD.apply(row)
     GroupesPanel.Placeholder(row.note, "GROUPS_NOTE_PH_APPLY")
     row.count = styled(row, "hint", "RIGHT")
     row.count:SetPoint("RIGHT", row.cancel, "LEFT", -6, 0)
-    row.error = font(row, "GameFontRedSmall", "RIGHT")
-    row.error:SetPoint("TOPRIGHT", row, "TOPRIGHT", -S.rightPad, -9)
+    -- A refusal has its own line under the roles (the row grows for it), the
+    -- row's width, two lines at most: hung from the corner, a long one ran
+    -- across the roles (seen in game, 2026-12-04).
+    row.error = font(row, "GameFontRedSmall", "LEFT")
+    row.error:SetWordWrap(true)
+    row.error:SetMaxLines(2)
+end
+
+-- The room the apply row's refusal takes: none, or one or two lines, from its
+-- text's width against the row's.
+function GroupesPanel.ApplyErrorHeight()
+    if not view.applyError or view.applyError == "" then return 0 end
+    local lines = 1
+    if panel and panel.errMeasure then
+        panel.errMeasure:SetText(view.applyError)
+        local room = (panel.scroll:GetWidth() or 0) - GroupesPanel.TEXT_X - S.rightPad
+        if width(panel.errMeasure) > room then lines = 2 end
+    end
+    return 4 + lines * GroupesPanel.H.applyErr
 end
 
 function BUILD.player(row)
@@ -1457,7 +1497,20 @@ function INIT.apply(row, el)
     row.go:SetText(L("GROUPS_APPLY"))
     row.cancel:SetText(L("GROUPS_CANCEL"))
     row.go:SetEnabled(chosen ~= nil and not current.ended[el.key])
-    row.error:SetText(view.applyError or "")
+    -- The refusal on its own line under the roles; a row held under the
+    -- pointer can't grow yet (its listing changed: no role to choose any
+    -- more), so there it takes the roles' line.
+    local err = view.applyError or ""
+    local grown = el.h > GroupesPanel.H.apply
+    row.error:ClearAllPoints()
+    row.error:SetPoint("TOPLEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, (err ~= "" and not grown) and -8 or -28)
+    row.error:SetPoint("RIGHT", row, "RIGHT", -S.rightPad, 0)
+    if err ~= "" and not grown then
+        row.as:SetText("")
+        row.only:Hide(); row.onlyWord:Hide()
+        for _, cb in ipairs(row.radios) do cb:Hide() end
+    end
+    row.error:SetText(err)
 end
 
 local function playerWhat(f)
@@ -1712,7 +1765,7 @@ function GroupesPanel.Apply(el)
     if not c then return end
     if current.ended[el.key] or not stillListing(c, el.l) then
         view.applyError = L("GROUPS_APPLY_ERR_changed")
-        return GroupesPanel.Redraw()
+        return GroupesPanel.Redraw()           -- held under the pointer: the form stays to say why
     end
     local ok, why = c.Apply(el.l.key, view.applyRole, view.applyNote)
     if ok then
@@ -1992,6 +2045,8 @@ local function build()
     if title then panel.demo:SetPoint("LEFT", title, "RIGHT", 8, 0) else panel.demo:SetPoint("TOPLEFT", top, "TOPLEFT", 11, -30) end
     -- Measures the columns' texts (MeasureColumns).
     panel.measure = font(page, "GameFontNormal", "LEFT")
+    panel.errMeasure = font(page, "GameFontRedSmall", "LEFT")
+    panel.errMeasure:Hide()
     panel.measure:Hide()
 
     -- The list.
@@ -2254,6 +2309,71 @@ end
 
 function GroupesPanel.IsShown() return panel ~= nil and PP.FinderTab.IsShown() end
 
+-- A click's target (the count's, a [Voir] link): its row, where the list has
+-- it. An answer sits on its listing's row, else on a result line.
+local function targetRow(t)
+    if t.what ~= "answer" then return rows[t.token] end
+    for _, key in ipairs(shown) do
+        local r = rows[key]
+        local el = r and r.el
+        if el and ((el.kind == "listing" and el.l.key == t.key) or (el.kind == "result" and el.app.key == t.key)) then
+            return r
+        end
+    end
+end
+local function scrollTo(t)
+    local r = targetRow(t)
+    if not (r and r.top) then return false end   -- gone since: the board as it is
+    local range = math.max(0, (panel.content:GetHeight() or 0) - (panel.scroll:GetHeight() or 0))
+    panel.scroll:SetVerticalScroll(math.min(r.top, range))
+    return true
+end
+
+-- What the list's viewport shows is seen (the count): a listing, its
+-- application's answer, an applicant, a result line. Rows held under the
+-- pointer, folded away or scrolled off aren't drawn there. answer: the
+-- listings whose application line is drawn (the row has its room: a held
+-- row keeps its height) and whole in the viewport, its answer seen with it.
+function GroupesPanel.Visible()
+    local out, answer = {}, {}
+    local H = GroupesPanel.H
+    local top = panel.scroll:GetVerticalScroll() or 0
+    local h = panel.scroll:GetHeight() or 0
+    for _, key in ipairs(shown) do
+        local r = rows[key]
+        local el = r and r.el
+        if el and r.top and r.top < top + h and r.top + el.h > top and not current.ended[key] then
+            out[#out + 1] = el
+            if el.kind == "listing" and el.withApp and el.h >= H.listing + H.appLine then
+                local lineTop = r.top + H.listing
+                answer[el] = lineTop >= top and lineTop + H.appLine <= top + h
+            elseif el.kind == "result" then
+                -- A result row is its answer (its group's name, the status
+                -- above its bottom edge): seen only whole in view, as an
+                -- answer's line is (Codex on 1ebeeaa).
+                answer[el] = r.top >= top and r.top + el.h <= top + h
+            end
+        end
+    end
+    return out, answer
+end
+local function markSeen(c)
+    local toks = {}
+    local function add(tok) if tok then toks[#toks + 1] = tok end end
+    local els, answer = GroupesPanel.Visible()
+    for _, el in ipairs(els) do
+        if el.kind == "listing" then
+            add(Groupes.ListingToken(el.l))
+            if el.l.app and answer[el] then add(Groupes.AnswerToken(el.l.key, el.l.app)) end
+        elseif el.kind == "applicant" then
+            add(Groupes.ApplicantToken(el.a))
+        elseif el.kind == "result" then
+            if answer[el] then add(Groupes.AnswerToken(el.app.key, el.app)) end
+        end
+    end
+    c.Seen(toks)
+end
+
 -- Redraws from the current model. structural: the player asked for it (a
 -- filter, a sort, a fold), so it rebuilds even under the pointer. force: the
 -- held notice's Afficher.
@@ -2292,7 +2412,7 @@ function GroupesPanel.Redraw(structural, force)
     if sameOrder(els) then
         current.ended = {}
         inPlace(byKey)
-        heldCount = 0
+        heldCount, panel.pending = 0, false      -- the drawn order is current: nothing held
     elseif not structural and not force and panel.scroll:IsMouseOver() then
         -- Hold: what's shown updates in place; the new listings are counted.
         local drawn = {}
@@ -2311,6 +2431,14 @@ function GroupesPanel.Redraw(structural, force)
         panel.held.text:SetText(L(heldCount == 1 and "GROUPS_HELD1" or "GROUPS_HELDN", heldCount))
         panel.held.show.text:SetText(L("GROUPS_HELD_SHOW"))
     end
+    -- A click's target: scrolled to once the list is laid out, before what
+    -- shows is marked seen.
+    if view.target and not panel.pending then
+        scrollTo(view.target)
+        view.target = nil
+    end
+    markSeen(c)
+    if src.live then PP.GroupesLive.Recount() end
 end
 
 -- A held rebuild happens once the pointer leaves the list.
@@ -2339,11 +2467,23 @@ function GroupesPanel.Refresh()
     if panel then GroupesPanel.Redraw(true) end
 end
 
-PP.FinderTab.OnChange(function(what)
+PP.FinderTab.OnChange(function(what, target)
     if what == "shown" then
+        if target then
+            view.target, view.pin = target, target.token
+            -- On the publish form: the list, to show the target; the draft
+            -- is kept for the form's next opening (GroupesForm.Park).
+            if view.mode == "publish" then
+                PP.GroupesForm.Park()
+                view.mode = "browse"
+                PP.GroupesForm.Hide()
+            end
+        end
         GroupesPanel.Redraw(true)
     else
         view.open, view.applyNote, view.applyError, view.showAll = nil, "", nil, false
+        view.target, view.pin = nil, nil
+        PP.GroupesForm.Unpark()                  -- a draft never outlives the page
         if view.mode ~= "browse" then view.mode = "browse"; PP.GroupesForm.Hide() end
         hideTip()
     end
@@ -2360,6 +2500,7 @@ GroupesPanel._test = {
         panel, rows, pools, shown, current, heldCount = nil, {}, {}, {}, nil, 0
         view.folded, view.open, view.applyRole, view.applyNote, view.applyError = {}, nil, nil, "", nil
         view.showAll, view.closedMine, view.mode, view.joinedAt = false, nil, "browse", {}
+        view.target, view.pin = nil, nil
         activityCache = {}
         GroupesPanel._forgetMeasure()
     end,

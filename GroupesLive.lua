@@ -10,6 +10,9 @@
 --   - turned on again, a fresh core starts at once, with the query timing the
 --     old one handed on;
 --   - a guild change resets every core, a draining one included.
+-- And what the board tells the player when its page is closed (PR D): a new
+-- applicant's chat line with its [Voir] link and the sound, and the count of
+-- what is new (Groupes.lua's Unseen) that our tab and the minimap button show.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -21,6 +24,9 @@ GroupesLive.TICK = 15            -- s between two ticks of the cores
 GroupesLive.GROUP_DEBOUNCE = 1   -- s: GROUP_ROSTER_UPDATE comes in bursts (three, P7)
 GroupesLive.REDRAW_GAP = 0.5     -- s between two redraws
 GroupesLive.CATEGORY_KIND = { [2] = "d", [114] = "r" }   -- Donjons, Raids; anything else "a"
+GroupesLive.SOUND = 8960         -- a new applicant: the ready check's (P10, picked by ear)
+GroupesLive.SOUND_GAP = 15       -- s: at most one sound in that time
+GroupesLive.LINK = "^addon:ParsePartout:g:(%d+)"
 
 local core                       -- the enabled core, or nil
 local draining = {}              -- switched-off cores still sending their removals
@@ -28,6 +34,11 @@ local carry                      -- the query timing the last switched-off core 
 local ticker
 local sinceWorld = true          -- a loading screen since the page last asked
 local listeners = {}
+local links, linkN = {}, 0       -- [Voir]: [n] = a target; n never reused in the session
+local lastSound                  -- when the last applicant's sound played
+local NONE = { n = 0, applicants = 0, answers = 0, listings = 0, targets = {} }
+local count = NONE               -- the last count (Recount)
+local countListeners = {}
 
 -- The switch, before the saved settings: off.
 function GroupesLive.On() return PP.db ~= nil and PP.db.groupBoard ~= false end
@@ -42,6 +53,7 @@ local function redraw()
         local ok, err = pcall(fn)
         if not ok then API.Fail("groupes redraw", err) end
     end
+    GroupesLive.Recount()
 end
 -- At most twice a second, never inside the core's own call.
 local function changed()
@@ -168,6 +180,96 @@ function GroupesLive.Whisper(name)
     return (pcall(fn, name))
 end
 
+--------------------------------------------------------------------------------
+-- What the player is told (PR D): the applicant's line and sound, the count
+--------------------------------------------------------------------------------
+
+-- The applicant's sound, following the game's sound settings. Ticking its
+-- setting plays it too.
+function GroupesLive.Sound()
+    local play = rawget(_G, "PlaySound")
+    if type(play) == "function" then pcall(play, GroupesLive.SOUND, "SFX") end
+end
+
+-- A [Voir] link to a target: |Haddon:ParsePartout:g:<n>|h, n a session
+-- counter, never a name or a GUID. The map is cleared with the board (a
+-- guild change, the switch); n keeps growing, so an old link never names a
+-- newer entry.
+function GroupesLive.Link(target)
+    linkN = linkN + 1
+    links[linkN] = target
+    return "|cffe8b03a|Haddon:ParsePartout:g:" .. linkN .. "|h[" .. PP.L("GROUPS_VIEW") .. "]|h|r"
+end
+local function forgetLinks() links = {} end
+
+-- The core's alert: a new applicant to the player's listing (once per
+-- applicant per listing, the core's rule). One chat line, "Théo Mousse
+-- postule comme Soigneur pour Zul'Farrak. [Voir]", and the sound at most
+-- once in SOUND_GAP; each its own setting.
+function GroupesLive.Alert(what, info)
+    if what ~= "applicant" or not GroupesLive.On() then return end
+    local P = PP.GroupesPanel
+    if PP.db.groupChat ~= false then
+        local who = P.Person(GroupesLive.LiveSource, info.guid, info.name).name
+        local link = GroupesLive.Link({ what = "applicant", token = Groupes.ApplicantToken(info) })
+        local a = P.Activity(info.activity)
+        if a then API.Print(PP.L("GROUPS_ALERT_APPLICANT", who, P.RoleWord(info.role), a.name, link))
+        else API.Print(PP.L("GROUPS_ALERT_APPLICANT_ANY", who, P.RoleWord(info.role), link)) end
+    end
+    if PP.db.groupSound ~= false then
+        local t = GetTime()
+        if not lastSound or t - lastSound >= GroupesLive.SOUND_GAP then
+            lastSound = t
+            GroupesLive.Sound()
+        end
+    end
+end
+
+-- The count on the live board (never the demo's), with the panel's filters:
+-- a listing counts when the board would list it as one the player can join.
+-- None outside Parse Partout: a guild change resets the core. fn(count): it
+-- changed.
+function GroupesLive.OnCount(fn) countListeners[#countListeners + 1] = fn end
+function GroupesLive.Count() return count end
+function GroupesLive.Recount()
+    local new = NONE
+    if core then
+        new = core.Unseen(PP.GroupesPanel.CountFilter(GroupesLive.LiveSource, core.Model()))
+    end
+    local was = count.n
+    count = new
+    if new.n == was then return count end
+    for _, fn in ipairs(countListeners) do
+        local ok, err = pcall(fn, count)
+        if not ok then API.Fail("groupes count", err) end
+    end
+    return count
+end
+
+-- Opens the finder on our page at what the count names first (the minimap's
+-- left-click); false when nothing is new.
+function GroupesLive.OpenNew()
+    local c = GroupesLive.Recount()
+    if c.n == 0 then return false end
+    PP.FinderTab.Open(c.targets[1])
+    return true
+end
+
+-- A [Voir] click, from either mouse button (measured: porting guide): the
+-- finder on our page at its target; an unknown or forgotten one opens the
+-- board.
+function GroupesLive.OnLink(link)
+    if type(link) ~= "string" then return false end
+    local n = link:match(GroupesLive.LINK)
+    if not n then return false end
+    PP.FinderTab.Open(links[tonumber(n)])
+    return true
+end
+local registry = rawget(_G, "EventRegistry")
+if type(registry) == "table" and type(registry.RegisterCallback) == "function" then
+    registry:RegisterCallback("SetItemRef", function(_, link) GroupesLive.OnLink(link) end, GroupesLive)
+end
+
 -- A new serial over the saved last one (docs/GROUPES.md, "Serials").
 function GroupesLive.Serial()
     local s = Groupes.NextSerial(time(), PP.db and tonumber(PP.db.groupSerial))
@@ -192,6 +294,7 @@ local function build()
         activity = GroupesLive.Activity,
         invite = GroupesLive.Invite,
         serial = GroupesLive.Serial,
+        alert = GroupesLive.Alert,
         changed = changed,
     }, carry)
     carry = nil
@@ -231,8 +334,10 @@ function GroupesLive.Toggled()
         if core.Draining() then draining[#draining + 1] = core end
         core = nil
     end
+    forgetLinks()
     syncTicker()
     PP.FinderTab.Toggled()
+    GroupesLive.Recount()
     changed()
 end
 
@@ -251,6 +356,7 @@ function GroupesLive.Source()
     local demo = PP.GroupesDemo and PP.GroupesDemo.Source()
     return demo or liveSource
 end
+GroupesLive.LiveSource = liveSource
 
 -- Our page shown (FinderTab): catch up, with the shorter gap after a loading
 -- screen. Never for the demo.
@@ -271,7 +377,9 @@ Roster.OnChange(function(what)
         for _, c in ipairs(draining) do c.Reset() end
         draining = {}
         if core then core.Reset() end
+        forgetLinks()
         syncTicker()
+        GroupesLive.Recount()
     elseif core then
         core.RosterChanged(GetTime())
     end
@@ -306,5 +414,7 @@ GroupesLive._test = {
     reset = function()
         if ticker then ticker:Cancel() end
         core, draining, carry, ticker, sinceWorld, drawQueued, lastDraw, groupDue = nil, {}, nil, nil, true, false, nil, false
+        links, linkN, lastSound, count = {}, 0, nil, NONE
     end,
+    links = function() return links end,
 }

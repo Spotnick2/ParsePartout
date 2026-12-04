@@ -46,6 +46,7 @@ FinderTab.BAND = { left = 55, bottom = -80, eyeRight = 58, eyeBottom = -55 }
 FinderTab.ART = { stone = "groupfinder-Stat-StoneBG", list = "groupfinder-background", border = "common-insideframe" }
 FinderTab.BG = { 0.06, 0.06, 0.07, 1 }      -- under the art, and the art's stand-in when an atlas is missing
 FinderTab.STONE = { 0.16, 0.15, 0.14, 1 }
+FinderTab.COUNT_FONT = "NumberFontNormal"   -- the tab's count: the client's outlined number font
 
 local tab, page
 local band = {}               -- the band's pieces, each { frame, rect, art }
@@ -54,11 +55,12 @@ local selections = 0          -- native selections seen (PanelTemplates_SetTab o
 local opening = 0             -- the last open's number: a later one, or the switch, supersedes it
 local listeners = {}
 
--- fn(what): "shown" or "hidden" (GroupesLive, the panel).
+-- fn(what, target): "shown" (with what to show first, when an open named
+-- one: the minimap's click, a [Voir] link) or "hidden" (the panel, the demo).
 function FinderTab.OnChange(fn) listeners[#listeners + 1] = fn end
-local function notify(what)
+local function notify(what, target)
     for _, fn in ipairs(listeners) do
-        local ok, err = pcall(fn, what)
+        local ok, err = pcall(fn, what, target)
         if not ok then API.Fail("finder " .. what, err) end
     end
 end
@@ -187,8 +189,9 @@ local function clearCoveredFocus(f)
     if ok and type(fo) == "table" and fo.ClearFocus and inside(fo, f) and not inside(fo, page) then fo:ClearFocus() end
 end
 
--- Our page over the finder's active page; false when it can't show now.
-function FinderTab.Show()
+-- Our page over the finder's active page, at `target` when given (the
+-- count's: GroupesLive); false when it can't show now.
+function FinderTab.Show(target)
     local f = finder()
     if not (page and f and f:IsShown() and available()) then return false end
     local ok, top = pcall(topLevel)
@@ -201,7 +204,7 @@ function FinderTab.Show()
     nativeChecked(f, false)
     clearCoveredFocus(f)
     PP.GroupesLive.PageShown()
-    notify("shown")
+    notify("shown", target)
     return true
 end
 
@@ -284,6 +287,16 @@ function FinderTab.Refresh()
     page.title:SetText(L("GROUPS_TITLE"))
 end
 
+-- What is new on the board (GroupesLive's count), a number at the tab's
+-- corner; none at 0.
+function FinderTab.DrawCount()
+    if not tab then return end
+    local n = PP.GroupesLive.Count().n
+    tab.count:SetText(n > 99 and "99+" or tostring(n))
+    tab.count:SetShown(n > 0)
+end
+PP.GroupesLive.OnCount(function() FinderTab.DrawCount() end)
+
 local function build(f)
     local t, templated = API.SafeFrame("Frame", f, FinderTab.TEMPLATE, "Icon")
     if not templated then
@@ -297,6 +310,9 @@ local function build(f)
     tab:SetCustomOnMouseUpHandler(function(_, button, upInside)
         if button == "LeftButton" and upInside then FinderTab.Show() end
     end)
+    tab.count = tab:CreateFontString(nil, "OVERLAY", rawget(_G, FinderTab.COUNT_FONT) and FinderTab.COUNT_FONT or "GameFontHighlight")
+    tab.count:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -3, 4)
+    tab.count:Hide()
     tab:Hide()
 
     page = CreateFrame("Frame", nil, f)
@@ -334,6 +350,7 @@ local function build(f)
     page.title:SetPoint("TOPLEFT", band[1].frame, "TOPLEFT", 11, -9)
     page.title:SetJustifyH("LEFT")
     FinderTab.Refresh()
+    FinderTab.DrawCount()
     return true
 end
 
@@ -384,16 +401,17 @@ local function blocked()
     return nil
 end
 
--- Opens the finder on our page; prints why not. The finder's own OnShow
+-- Opens the finder on our page, at `target` when given (GroupesLive: the
+-- minimap's click, a [Voir] link); prints why not. The finder's own OnShow
 -- selects a Blizzard tab, so our page shows a frame later, and only if no
 -- selection came in between and nothing superseded this open (Show then
 -- checks the finder is still shown, in Parse Partout, with the board on).
-function FinderTab.Open()
+function FinderTab.Open(target)
     local why = blocked()
     if why then API.Print(L(why)); return false end
     if not FinderTab.Attach() then API.Print(L("GROUPS_NO_FINDER")); return false end
     local f = finder()
-    if f:IsShown() then return FinderTab.Show() end
+    if f:IsShown() then return FinderTab.Show(target) end
     if InCombatLockdown() then API.Print(L("GROUPS_COMBAT")); return false end
     opening = opening + 1
     local n = opening
@@ -405,7 +423,7 @@ function FinderTab.Open()
     end
     local seen = selections
     C_Timer.After(0, function()
-        if n == opening and selections == seen then FinderTab.Show() end   -- Show checks the finder and the guild
+        if n == opening and selections == seen then FinderTab.Show(target) end   -- Show checks the finder and the guild
     end)
     return true
 end
