@@ -193,6 +193,18 @@ eq(Roster.Lookup("Leia Lead").race, nil, "  no race in the club: none")
 local calls = WoW.raceCalls
 Roster.Update()
 eq(WoW.raceCalls, calls, "  a name read once: the next reads ask for nothing")
+-- A secret race on a readable member (Codex on #74): the race left out of the
+-- read, the member's professions still read. MarkSecret keys on the value,
+-- so 4242 is secret wherever it appears: no other fixture uses it.
+WoW.guild.members[4].race = WoW.MarkSecret(4242, "race")
+local readProfs, readRaces = PP.API.ClubProfessions()
+local bouclier = Roster.Lookup("Kira Bouclier").guid
+eq(readRaces and readRaces[bouclier], nil, "  a secret race id: left out of the read")
+eq(readProfs and readProfs[bouclier] and readProfs[bouclier][1].name, "Ingénierie", "  its professions still read")
+eq(readRaces and readRaces[Roster.Lookup("Kira Orage").guid], 1, "  the others' races still read")
+Roster.Update()
+eq(Roster.Lookup("Kira Bouclier").race, nil, "  no race on its row")
+WoW.guild.members[4].race = nil
 WoW.guild.members[3].race = 3
 WoW.clubSecret = "member"
 Roster.Update()
