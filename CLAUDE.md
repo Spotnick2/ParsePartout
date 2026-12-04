@@ -18,6 +18,8 @@ guild's account count (#27).
 `docs/ANNUAIRE.md` holds its rules and in-game checklist. The guild group board (#6, a "Guilde"
 tab in the game's group finder) is in progress (PR C: the tab and the board): `docs/GROUPES.md`
 (its probe: `docs/FOREVER-PROBE.md`).
+The Armory data pack (#36: professions, recipes and portraits from Battle.net's API, as its own
+CurseForge addon, rebuilt daily on the owner's machine) is planned: `docs/ARMORY.md`.
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 
@@ -198,7 +200,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 Anything about the client that can be checked in game is measured, not reasoned, with a probe,
 and **a probe is a ForeverProbe module** (`..\ForeverProbe`, private; read
 `C:\Projects\WoW\References\Docs\PROBES.md` and `..\ForeverProbe\docs\GUIDE.md` first). Ours is
-`Tools\PartoutProbe\` (`/fp partout`, procedures `/fp steps partout owner|officer`), deployed with
+`Tools\PartoutProbe\` (`/fp partout`, procedures `/fp steps partout <name>`), deployed with
 `Tools\deploy.ps1 -Probe` (or `-ProbeOnly`), through ForeverProbe's `deploy.ps1 -Module`, which
 checks the module, lints its globals and stamps its TOC with the commit; what it measures and
 what is still open is `docs/FOREVER-PROBE.md`. Its addon messages use the test prefix
