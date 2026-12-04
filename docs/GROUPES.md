@@ -46,7 +46,7 @@ query timing a new core takes over.
 | `GroupesForm.lua` | C | Publier une annonce (and Modifier, Republier) and Me rendre disponible; `Letters` |
 | `GroupesDemo.lua` | C | `/pp demo`, dev builds: a real core fed invented guildmates, nothing sent (below) |
 | `Annuaire.lua` | C | the "Groupes" header button (no count) |
-| `Options.lua` | C, D, E | the Groupes section: the kill switch, then the alert settings under it |
+| `Options.lua` | C, D, E | the Groupes page (#67): the kill switch, then the alert settings under it |
 | `Minimap.lua` | D | the count, its tooltip line, the clicks |
 | `ParsePartout.lua` | C, D | defaults, `PP.Settings`, `/pp groupes` (`groups`), `/pp demo` on dev builds |
 | `Locale.lua` | every PR | every string, French then English |
@@ -58,7 +58,7 @@ GroupesForm.lua → GroupesDemo.lua → Options.lua → Minimap.lua → ParsePar
 
 ## Settings
 
-- **The kill switch, `groupBoard`** (on by default; first in Options' Groupes section). The rule
+- **The kill switch, `groupBoard`** (on by default; first on Options' Groupes page). The rule
   for every feature module (the owner, 2026-12-03): a player can opt out.
   It is read at load, before any board handler or timer starts.
   - **Off, at once**: the board's page and band close, the finder tab hides (Blizzard's tabs
