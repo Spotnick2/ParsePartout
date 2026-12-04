@@ -8,9 +8,11 @@ The probe is `Tools/PartoutProbe`, a ForeverProbe module (`..\ForeverProbe\docs\
 Deploy it with `pwsh Tools\deploy.ps1 -Probe`, then `/reload` in game:
 - `/fp partout` lists its commands: `state`, `globals`, `info`, `target <First Surname>`,
   `ping [First Surname]`, `census`, `clear`; for the group board (#6): `finder`, `page`, `open`,
-  `art [page]`, `advert`, `lockdown`, `taint on|off`.
+  `art [page]`, `advert`, `lockdown`, `taint on|off`; for the Armory pack (#36): `pack`,
+  `portraits`, `armoryid`.
 - `/fp steps partout owner`, `officer` and `annuaire` start the procedures below; the group
-  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`.
+  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`;
+  the Armory pack's (#36, `Tools/PartoutProbe/Armory.lua`) is `armurerie`.
 - Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log, and
   `PartoutProbeDB.groupes.activities[<locale>]`: every activity's name in that client's language)
   and `ForeverProbe.lua` (`steps.records["PartoutProbe/<name>"]`), read after a `/reload`.
@@ -51,6 +53,7 @@ timeout records a FAIL).
 | **P6** Addon messages during a boss encounter (none locked in a 5-player dungeon: Measured, below) | Chat lockdown (plan 1.8) | a later two-client run |
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
 | **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
+| **A4** The profession names in French (English: Measured, below) | The names in a French client | armurerie procedure on a `frFR` client, or the reader's own run |
 
 ## The procedures
 
@@ -123,7 +126,75 @@ typed in the box `SendTell` opens, outside then inside, known sent by A's own
 lockdown's end after leaving, timed from entering the world (P6, P11). An addon message with a
 secret value is counted and logged by shape.
 
+**armurerie** (#36, one client, out of combat; a character with a profession for the last step).
+Deploy the dummy pack first: `python Tools\PartoutProbe\dummy_pack.py <dir>`, then
+`pwsh Tools\deploy.ps1 -ProbeOnly -Pack <dir>\ParsePartout_Armory` (Parse Partout's dev copy
+must be deployed too: the pack depends on it). `<dir>` is anywhere but the AddOns folder: the
+deploy refuses a source that is, or overlaps, the installed pack. Its data is invented (ids from 900001, random
+recipes, as many as the real guild's) and its pictures are a synthetic test picture: a gold band
+on top, a red column on the left, PP in a white ring, a checker row. The pack's state; a load of
+a name that isn't there; the pack disabled for the character, a load, then enabled again; the
+load itself, timed and weighed (A1). A refusal passes only when the calls ran, and the disabled
+case only when the enable state read 0 before the load and above 0 after. The six pictures, square and round, a screenshot and a
+question (A2). An invented guildmate's tooltip with the portrait inside, then beside, a
+screenshot each, and what clears it (A3). The profession names (A4). The player's own Armory id
+and professions (A5): the step fails without a profession id in the player's club row, since
+there would be nothing to compare.
+
+**chargement** (#36, one client, out of combat, after a `/reload`): the armurerie procedure's
+first four steps alone, the load-on-demand ones (A1), for what run #855 left open. The
+disabled case passes the character as its GUID, as Blizzard's AddOn list does
+(`Blizzard_AddOnList/AddonList.lua:16`), and asks no load unless the enable state reads 0, so
+the next step's load is the session's first. The load step fails a load that isn't the first.
+
+Both: take the pack out afterwards with `pwsh Tools\deploy.ps1 -RemovePack`:
+`Remove-Probe.ps1` doesn't, since it is a separate addon.
+
 ## Measured
+
+### The Armory pack (#36): the chargement procedure
+
+Run #857, build 71139, the same client and dummy pack, after a `/reload`. Every step passed.
+- **A1, the rest.** `DisableAddOn(pack, UnitGUID("player"))` set the enable state to 0;
+  `LoadAddOn` then returned `false, "DISABLED"` and defined nothing; `EnableAddOn` with the GUID
+  put it back to 2.
+- **The first load:** **37.7 ms** (`debugprofilestop` around `LoadAddOn`), 3,576 KB right after
+  (as in #855), **1,768 KB** after `collectgarbage("collect")`.
+
+### The Armory pack (#36): the armurerie procedure
+
+Run #855, build 71139, an `enUS` client, the dummy pack (400 invented characters, 45,513
+recipes, a 343 KB `Data.lua`), out of combat. Three screenshots, read and deleted.
+- **A1, in part.** Before any load, `GetAddOnInfo` gives the pack `loadable` false with the
+  reason `DEMAND_LOADED`, `IsAddOnLoadOnDemand` true, not loaded, enable state 2, and it still
+  says `loadable` false, `DEMAND_LOADED` once loaded. `LoadAddOn` on a name that isn't there
+  returns `false, "MISSING"`. `LoadAddOn` on the pack returns `true, nil`, and again
+  `true, nil` once loaded. Loaded, the pack weighs **3,576 KB** (`GetAddOnMemoryUsage`, before
+  any collect). **Not measured here:** the disabled case and the first load's time. The probe
+  passed `UnitName("player")` to `DisableAddOn`, which the porting guide already says changes
+  nothing: the state stayed 2 and that step's "refused" load loaded the pack, so the next step
+  timed a second load (0.2 ms). The step said so and failed (the review fix); the chargement
+  procedure measured both (above).
+- **A2, the portraits.** Square, all draw upright and sharp: the 64x64 24-bit TGA, the same
+  with RLE, the 128x128 TGA with texcoords to its 84 px corner, the 84x84 TGA. Round
+  (`SetMask` with `TempPortraitAlphaMask`): the 64x64 files are right; **the 128 with
+  texcoords and the 84x84 draw smeared stripes** (the owner's note and the screenshot). The
+  client **ignores the extension**: `t64.blp` got `t64.tga`'s file id (-10423), so the BLP
+  wasn't seen. A loose file gets a negative file id. **A missing file:** `SetTexture` returns
+  true, `IsObjectLoaded` is true, `GetTextureFileID` and `GetTextureFilePath` are nil, and
+  nothing draws.
+- **A3, the tooltip.** The portrait inside `GameTooltip`, top right with `SetPadding`, stays
+  clear of the text (the owner: yes; screenshot); beside it, off the left edge, also draws.
+  `OnTooltipCleared` fires once on each of: `SetOwner` to a new owner, `ClearLines`, `Hide`,
+  and the portrait is hidden after each.
+- **A4, in English.** `C_TradeSkillUI.GetTradeSkillDisplayName` names all 12 SkillLine ids,
+  known or not: Alchemy, Blacksmithing, Leatherworking, Herbalism, Mining, Tailoring,
+  Engineering, Enchanting, Skinning, Cooking, First Aid, Fishing.
+- **A5, the join.** The owner's character: the GUID's last field as hex is its Armory id, found
+  in the Armory's guild roster. The club's `profession1ID`/`profession2ID` (two primaries) and
+  the five skills `C_SkillInfo.GetSkillLineInfoByID` reads (rank and maximum) equal the
+  Armory's `/professions` exactly. The club's `professionRank` reads 1 for both (skills 256 and
+  198): not the skill.
 
 ### The group board (#6): the finder procedure
 
