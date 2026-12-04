@@ -189,8 +189,19 @@ waits(chef[17], "chef 17: Inviter")
 checks(chef[17], "  an invited row has no Inviter")
 
 eq(chef[21].button, "Turn off", "chef 21: the switch's button")
-chef[21].run()
-checks(chef[21], "  off: no count anywhere")
+do
+    local before = A.tabCount()
+    local said = chef[21].run()
+    checks(chef[21], "  off: no count anywhere")
+    local _, d = chef[21].check()
+    check(said:find("before: button", 1, true) ~= nil, "  the badges before the click recorded [" .. tostring(said) .. "]")
+    if before ~= "" then
+        check(d:find("no clearing seen", 1, true) == nil and d:find('tab "' .. before .. '"', 1, true) ~= nil,
+              "  a badge shown before: its clearing seen [" .. tostring(d) .. "]")
+    else
+        check(d:find("no clearing seen", 1, true) ~= nil, "  nothing shown before: said [" .. tostring(d) .. "]")
+    end
+end
 chef[22].run()
 checks(chef[22], "chef 22: on again")
 finder:Hide()
@@ -321,8 +332,20 @@ waits(c2[8], "  then it passes")
 check(core().Model().mine.id ~= r2, "  a new listing, leading a group of two")
 
 eq(c2[9].button, "Turn off", "chef2 9: the switch's button")
-c2[9].run()
-checks(c2[9], "  off: no count anywhere")
+do
+    -- An unread applicant first, so the badges show before the click.
+    local mine = core().Model().mine
+    local role
+    for _, r in ipairs({ "t", "h", "d" }) do if (mine.need[r] or 0) > 0 then role = role or r end end
+    from("Félix Gagnon", "GA", { id = mine.id, op = 40, role = role, note = "" }, "WHISPER")
+    eq(A2.tabCount() .. "/" .. A2.mapCount(), "1/1", "  an unread applicant: both badges at 1")
+    local said = c2[9].run()
+    check(said:find('before: button "1", tab "1"', 1, true) ~= nil, "  the badges before the click recorded [" .. tostring(said) .. "]")
+    checks(c2[9], "  off: no count anywhere")
+    local _, d = c2[9].check()
+    check(d:find("no clearing seen", 1, true) == nil and d:find('before: button "1", tab "1"', 1, true) ~= nil,
+          "  their clearing seen [" .. tostring(d) .. "]")
+end
 c2[10].run()
 checks(c2[10], "chef2 10: on again")
 

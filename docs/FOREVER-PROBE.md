@@ -285,8 +285,10 @@ candidat on B), both in Gadgetzan, GuildSpy on.
   withdrawn and made again gives no second line; Shift-left-click opens the board, a left-click
   with nothing new the directory; in combat a [Voir] click leaves the finder closed with its line;
   Refuser; Inviter, the invited row without Inviter; B's join fills a one-spot listing and lowers
-  B's availability; Republier, then Annuler, posts nothing; the switch off clears the count on the
-  button and the tab.
+  B's availability; Republier, then Annuler, posts nothing; the switch off leaves no count on the
+  button or the tab (whether one showed before the click wasn't recorded, so its clearing isn't
+  established in game: `test_groupes_alerts` covers it, and the step now records the badges
+  before the click and says when there was nothing to clear).
 - **Measured on B**: A's listing counted on the button until the board shows it; the application
   withdrawn and made again; after a `/reload` the board refilled by the query; A's whisper from
   B's availability row received.

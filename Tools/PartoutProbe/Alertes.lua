@@ -65,6 +65,21 @@ local function flagSettled(gone)
     if GetTime() - G.joinAt >= 10 then G.joinAt = nil; return true end
     return false
 end
+-- The switch: off, and every badge gone. The badges before the click are
+-- recorded, so a step whose badges were already blank says it showed no
+-- clearing (Codex on 1ebeeaa); the clearing itself is test_groupes_alerts'.
+local function switchOff()
+    G.badges = { mapCount(), tabCount() }
+    pp().Settings.SetGroupBoard(false)
+    return string.format("off; before: button %q, tab %q", G.badges[1], G.badges[2])
+end
+local function switchOffCheck()
+    local c, b = count(), G.badges or { "", "" }
+    local shown = b[1] ~= "" or b[2] ~= ""
+    return not pp().GroupesLive.On() and c.n == 0 and mapCount() == "" and tabCount() == "",
+        string.format("on %s, count %d, button %q, tab %q; before: button %q, tab %q%s", tostring(pp().GroupesLive.On()),
+            c.n, mapCount(), tabCount(), b[1], b[2], shown and "" or " (nothing shown before: no clearing seen)")
+end
 local function flagOf(guid)
     for _, f in ipairs(model().flags) do
         if f.guid == guid then return f end
@@ -316,13 +331,9 @@ local chef = {
           return true, "listing " .. tostring(G.id3)
       end, timeout = 600 },
     { text = "Press Turn off: the board's switch off, with the listing live. Every count goes; B sees the listing end.",
-      button = "Turn off", run = function() pp().Settings.SetGroupBoard(false); return "off" end,
+      button = "Turn off", run = switchOff,
       screenshot = "chef switch off",
-      check = function()
-          local c = count()
-          return not pp().GroupesLive.On() and c.n == 0 and mapCount() == "" and tabCount() == "",
-              string.format("on %s, count %d, button %q, tab %q", tostring(pp().GroupesLive.On()), c.n, mapCount(), tabCount())
-      end },
+      check = switchOffCheck },
     { text = "When B's panel has seen the listing end, press Turn on.",
       button = "Turn on", run = function() pp().Settings.SetGroupBoard(true); return "on" end,
       check = function() return pp().GroupesLive.On(), "on" end },
@@ -617,12 +628,8 @@ local chef2 = {
           return true, "listing " .. tostring(G.id3) .. ", in a group of " .. tostring(GetNumGroupMembers())
       end, timeout = 600, screenshot = "chef2 posted again" },
     { text = "When B's panel has your new listing (\"A can press Turn off now\"), press Turn off.",
-      button = "Turn off", run = function() pp().Settings.SetGroupBoard(false); return "off" end,
-      check = function()
-          local c = count()
-          return not pp().GroupesLive.On() and c.n == 0 and mapCount() == "" and tabCount() == "",
-              string.format("on %s, count %d, button %q, tab %q", tostring(pp().GroupesLive.On()), c.n, mapCount(), tabCount())
-      end },
+      button = "Turn off", run = switchOff,
+      check = switchOffCheck },
     { text = "When B's panel says the listing ended, press Turn on.",
       button = "Turn on", run = function() pp().Settings.SetGroupBoard(true); return "on" end,
       check = function() return pp().GroupesLive.On(), "on" end },
