@@ -18,7 +18,8 @@ guild's account count (#27).
 `docs/ANNUAIRE.md` holds its rules and in-game checklist. The guild group board (#6, a "Guilde"
 tab in the game's group finder) is planned: `docs/GROUPES.md` (its probe: `docs/FOREVER-PROBE.md`).
 The Armory data pack (#36: professions, recipes and portraits from Battle.net's API, as its own
-CurseForge addon, rebuilt daily on the owner's machine) is planned: `docs/ARMORY.md`.
+CurseForge addon, rebuilt daily on the owner's machine) is in progress: `docs/ARMORY.md` (the
+probe, the shared fetcher and the builder are done; the reader, publishing and the release next).
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 
@@ -150,6 +151,13 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   (`magick docs/images/logo.png -crop 760x760+247+170 +repage -resize 128x128 -alpha set -type TrueColorAlpha -compress none Media/Portrait.tga`).
 - A `/reload` loads a new texture, a new file or a TOC change (porting guide §5, #13). A full
   client exit is only for a persistence test.
+- **The Armory pack (#36), `docs/ARMORY.md`:** a separate addon, `ParsePartout_Armory`, never
+  inside Parse Partout's zip (`.pkgmeta` ignores `Pack`). **`Tools\armory_pack.py`** (Python,
+  Pillow) builds it from Battle.net's API through the shared fetcher (`References\Tools\Armory`,
+  the `armory` skill), with **`Tools\armory_pack.json`** (the pinned guild id, the recipe table's
+  build) and **`Pack\`** (its TOC template and README, the CurseForge page). Its work folder,
+  `%LOCALAPPDATA%\ParsePartoutArmory`, holds the guild's data: none of it ever goes into the
+  repo, an issue, a PR or a fixture.
 
 ## Forever basics (shared with the siblings)
 
@@ -219,6 +227,8 @@ pwsh tests\run.ps1 -KitDev                                          # the same a
 pwsh Tools\deploy.ps1                                               # copy the addon (+ LibGlass) into the _forever_ AddOns folder
 pwsh Tools\deploy.ps1 -Probe                                        # ...and PartoutProbe (+ ForeverProbe), through ForeverProbe's deploy -Module
 pwsh Tools\deploy.ps1 -Version 0.2.0                                # a test version instead of dev (the version check)
+python Tools\armory_pack.py build                                   # the Armory pack (#36), in %LOCALAPPDATA%\ParsePartoutArmory\staging; no upload
+pwsh Tools\deploy.ps1 -Pack <staging>\ParsePartout_Armory           # ...to look at it in game (-RemovePack takes it out)
 ```
 
 - In game: `/console scriptErrors 1` first, then `/reload`.
@@ -239,6 +249,8 @@ runs against the `..\WowTestKit` working copy instead of the pin.
 `WoW.locale = "frFR"`); `tests\harness.lua` has `loadAddon`, `newChat`, `chatHas`;
 `test_methods.lua` checks every `Type:Method` called exists on that widget type in the pinned
 build (`Kit.checkMethods`); `test_locale.lua` checks both languages have every key.
+The pack builder's tests are Python, `Tools\tests\test_armory_pack.py` (unittest, a fake
+fetcher, invented data): `tests\run.ps1` runs them when Python is here, CI always.
 **Mutation-test every new test**: break the behaviour, confirm it goes red.
 
 ## Workflow and releasing

@@ -161,6 +161,12 @@ Run #857, build 71139, the same client and dummy pack, after a `/reload`. Every 
 - **The first load:** **37.7 ms** (`debugprofilestop` around `LoadAddOn`), 3,576 KB right after
   (as in #855), **1,768 KB** after `collectgarbage("collect")`.
 
+**Run #863** (2026-12-04, build 71139, the same client), **the real pack**: the first build of
+`Tools\armory_pack.py` (PR B, #58), 395 characters with professions, 30,529 recipes, a 255 KB
+`Data.lua`, 394 portraits. Every step passed: found and load on demand, `MISSING` for a wrong
+name, `DISABLED` while disabled (and enabled again), then the first load: **14.6 ms**, **2,050
+KB** right after, **1,518 KB** after a collect.
+
 ### The Armory pack (#36): the armurerie procedure
 
 Run #855, build 71139, an `enUS` client, the dummy pack (400 invented characters, 45,513

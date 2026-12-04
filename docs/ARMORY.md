@@ -7,9 +7,10 @@ guide, "The Armory: Battle.net's profile API answers for Forever"). A tool on th
 reads the guild from it once a day and publishes the result as its own CurseForge addon, the
 **pack**. Parse Partout reads the pack when it is installed and works as today when it isn't.
 
-**Status: planned.** Agreed with Codex (6 rounds) and approved by the owner (2026-12-03),
+**Status: in progress.** Agreed with Codex (6 rounds) and approved by the owner (2026-12-03),
 together with the reading of Blizzard's API terms (below). A measurement that contradicts a rule
-here wins: the rule changes in the same PR, and the plan goes back to review.
+here wins: the rule changes in the same PR, and the plan goes back to review. Delivered: the
+probe (PR A, #57), the shared fetcher (wow-dev-tools #112), the builder (PR B).
 
 ## Decided (the owner)
 
@@ -135,8 +136,10 @@ command, `get <path>`, plus `status`. Other callers add commands when they need 
   the API, and that guild data never goes into a repo, an issue or a PR.
 - Tests next to it (`tests\`), with a fake transport, as `curseforge.py` has.
 
-`References` isn't a git repo, so this part ships without a PR. It is written and tested, and
-then named in the PR that first uses it.
+It shipped in wow-dev-tools #112 (`C:\Projects\WoW`, which tracks `References`), reviewed by
+Codex over four rounds. Beyond the above: a request that carries credentials follows no
+redirect, a lock file serializes the cache's writes across processes, and a purge is recorded so
+that a request already in flight can't cache the purged character again.
 
 ### 2. The builder, `Tools\armory_pack.py`
 
@@ -146,8 +149,10 @@ by CI.
 
 **Its configuration,** `Tools\armory_pack.json`, is committed. It holds no guild data, only:
 - the guild's slug and **its Armory guild id**, measured once by hand and pinned (no run picks
-  it);
-- the pack's CurseForge project id and Forever's `gameVersions` id;
+  it): `212003`, measured 2026-12-04;
+- the minimum level, 10;
+- the pack's CurseForge project id (`null` until the owner creates the project: the TOC then
+  has no `X-Curse-Project-ID`), and Forever's `gameVersions` id (added in PR D);
 - **the `SkillLineAbility` build** the recipe map was verified on (71139 today). A newer table is
   adopted by changing this line in a PR, after a check like the one above.
 
@@ -157,8 +162,10 @@ by CI.
    `/character-media`. Below 10 the Armory has neither, so nothing is asked. An excluded
    character is never fetched.
 3. **Identity.** Each answer's `character.id` must be the roster's id. If it isn't (a slug now
-   names someone else), the answer is dropped, that slug's cache is purged, and the character
-   counts as failed.
+   names someone else), the answer is dropped and the character counts as failed. The cache
+   isn't purged (changed in PR B): `purge` is the removal procedure's tool, which also deletes
+   every roster naming the id and records a removal. The cached answer is the API's current one
+   for that path, revalidated like any other and gone after 30 days unasked.
 4. **Recipes** become spell ids through the pinned `SkillLineAbility` table (installed with the
    tool). An id missing from the table is dropped and counted. The client's `GetSpellInfo` gives
    names in the player's language.
@@ -187,10 +194,12 @@ ParsePartoutArmoryData = {
 ```
 
 `chars` is written in id order and each list in a fixed order, so the same data gives the same
-bytes. The size is estimated at a few hundred KB (about 400 characters, about 2.5 professions
-each, up to 70 recipes each). The first build measures it. The probe's dummy of that size
+bytes. **The first build (2026-12-04) measured it:** 395 characters with professions, 30,529
+recipes, a **255 KB `Data.lua`**; 394 portraits, 4.7 MB; a **4.3 MB zip** (uncompressed TGAs
+barely compress). The probe's dummy, a little larger
 (400 characters, 45,513 recipes, a 343 KB `Data.lua`) weighs **3,576 KB in memory** once
-loaded (run #855), 1,768 KB after a garbage collect (run #857).
+loaded (run #855), 1,768 KB after a garbage collect (run #857). **The real pack (run #863):**
+a 14.6 ms first load, 2,050 KB once loaded, 1,518 KB after a collect.
 
 **The checks** run on the finished staging folder and on the exact zip that would be uploaded,
 in `run`. A bad answer must not ship unattended:
@@ -207,9 +216,14 @@ in `run`. A bad answer must not ship unattended:
     `known_recipes` list;
   - and an `avatar` asset for a portrait.
 
-  What the API returns for a character with no profession, and for a tier with no recipe, is
-  measured in PR B. A shape not measured is a miss, never an empty list. A 404 is a miss like
-  any failure, so 393 404s fail the check.
+  **Measured on the whole guild (2026-12-04, 397 characters at 10+):** a character with no
+  primary profession has no `primaries` key at all (3), and one with no secondary no
+  `secondaries` key (6); the API never sent an empty list. So an absent key means none of that
+  tier. Every one of the 1,730 professions had exactly one tier, and every tier a non-empty
+  `known_recipes`. Still unmeasured, so still misses: a character with neither key, an empty
+  list, a tier with no recipe, a profession with more or fewer than one tier. A shape not
+  measured is a miss, never an empty list. A 404 is a miss like any failure, so 393 404s fail
+  the check. The first build had 2 `/professions` and 3 `/character-media` 404s.
 - **Against the last published pack:** the characters with data are at least 90 % of the last
   pack's, after its exclusions and its departures (ids no longer in the roster) are taken out.
 - **The pack loads:** `Data.lua` runs in Lua 5.1, has `format`, `built` and `guild`, and its
@@ -251,7 +265,9 @@ release's baseline is the build the owner checked in game.
 - `state.json`;
 - `exclude.txt` (character ids, one per line);
 - `log\YYYY-MM-DD.log`, kept 14 days;
-- `staging\`;
+- `staging\`: the pack's folder and its zip, emptied by each build;
+- `portraits\`: the converted avatars (`64\<id>.tga`) and `index.json` (each one's URL and
+  conversion settings). A build deletes those of characters it didn't give a portrait;
 - `app\`, the installed copy (below).
 
 A lock file there keeps a manual run and the task from running at the same time. It holds the
@@ -330,7 +346,8 @@ installs it as a Forever update.
   It loads only `Data.lua`.
 - **Load on demand,** so a player who never opens the directory pays no memory for it. The probe
   checks the whole path on Forever (section 6).
-- **`README.md` (the CurseForge page)** is French first, then English. It says:
+- **`README.md` (the CurseForge page, and in the pack too)** is French first, then English. It
+  says:
   - what the pack is, and that it needs Parse Partout;
   - that its data comes from Blizzard's Armory, through Blizzard's API (2.13);
   - how old its data is (the version);
@@ -482,7 +499,8 @@ guild. So:
      and beside, with screenshots, and what fires `OnTooltipCleared`;
    - `C_TradeSkillUI.GetTradeSkillDisplayName` for a profession the player doesn't have;
    - whether `C_Club`'s profession ids are the Armory's, on the owner's own characters only.
-2. **The shared fetcher** in `References\Tools\Armory\` and its root skill (no PR, see above).
+2. **The shared fetcher** in `References\Tools\Armory\` and its root skill (wow-dev-tools #112,
+   merged).
 3. **PR B:** `build`, the checks, `Tools\armory_pack.json`, `Pack\`, and their tests. Nothing is
    published. A local build is checked in game through `deploy.ps1 -Pack DIR`.
 4. **PR C:** `Armory.lua`: the reader, the tooltip, the footer, the kill switch, Options, Locale,
