@@ -324,7 +324,13 @@ Blizzard's frame is ever written.
   overflow (`ScrollBar:SetHideIfUnscrollable`). When filters hide every group: "Aucun groupe ne
   correspond à vos filtres.", why, and **Réinitialiser les filtres** (every activity, no role
   narrowing, Groupes compatibles' hidden ones shown for the visit, as Tout afficher). An activity
-  chosen after applies at once: the visit's override lifts Groupes compatibles only.
+  chosen after applies at once: the visit's override lifts Groupes compatibles only. When the
+  only reason is being in a group (Groupes compatibles alone hides them all): "Vous êtes déjà
+  dans un groupe." / "Vous pouvez consulter les autres groupes de la guilde." and **Tout
+  afficher**, which shows them for the visit and leaves every saved filter as it is (applying
+  stays refused, the tooltip says why). Each empty state keeps its own words: no group at all,
+  the Activité filter, Groupes compatibles' reasons, the group. A section's column headings
+  show only over rows (a folded or empty section keeps its title, count and +/-).
 - **Rows** (46 px, about 7 in view): the thumbnail (54×34), then two lines, each with its own
   width (the first build bound both to the instance's, and cut most names).
   - **Line 1**: the instance name, white, 15 pt, a step smaller (14, 13) while too long, then cut;
@@ -332,8 +338,8 @@ Blizzard's frame is ever written.
     edge. The name has everything up to Taille. Rôles has **three fixed slots**, tank, healer,
     damage, each an icon (19 px) and its count, as wide as an icon and a two-digit count: a role
     not needed leaves its slot empty (no zero, no grey icon), so each role reads down one column
-    from row to row. The same slots in Mon groupe and the form's preview; an available player's
-    roles stay compact.
+    from row to row. The same slots in Mon groupe, the form's preview and the available players'
+    rows (without counts).
   - **Line 2**, from the text's start to **Depuis** at the row's right end (under Rôles): the
     leader in class colour · the level (neutral) · the note (soft), "·" muted between them. The
     name and the level are whole: the name takes its own width (never a measured one, which the
@@ -343,8 +349,11 @@ Blizzard's frame is ever written.
   - The header: Taille and Min. centred over their columns; Rôles centred over the three slots;
     Depuis right-aligned at the row's end over the right-aligned ages, its arrow's room kept after
     it, so it never moves with the sort. Where the two labels can't both sit so (Rôles and
-    Depuis in French, on a narrow column), Rôles moves left only as far as Depuis needs: widening
-    the column would take the instance name's room. Each column is as wide as its label (with the
+    Depuis in French, Needed and Age in English), Rôles moves left, never before the slots, until
+    a heading's gap (`STYLE.headGap`, 12) separates them: widening the column would take the
+    instance name's room. Min. shows a subdued "—" when there is no minimum level (the tooltip:
+    "aucun niveau minimum"); Taille without a maximum (Autre) is the members so far, the tooltip
+    saying so ("Groupe de 2, sans taille maximale"). Each column is as wide as its label (with the
     sort arrow's room) and its widest value, measured in their own fonts once per language:
     38/40, 60+, three slots, the longest age; Rôles also holds its label and Depuis'. Nothing
     overlaps, and no font is made smaller to fit.
@@ -355,6 +364,27 @@ Blizzard's frame is ever written.
   sections, `GameFontHighlightMed2` instances, `GameFontHighlight` names and numbers,
   `GameFontHighlightSmall2` supporting text); a size between two objects is the object's own face
   at that height. Role icons `groupfinder-icon-role-large-*`, class icons as the Annuaire's.
+- **Joueurs disponibles' rows** follow the same principle, their columns in
+  `GroupesPanel.PlayerColumns` (`PLAYER` holds their measures):
+  - **Line 1**: the class icon, the name in class colour and its level, whole in their column
+    (cut only past it), the three fixed role slots (an icon each, no count: a mage's damage is
+    always third, a priest's healing second), what they look for (the client's instance name,
+    or "Tout donjon"...), cut by the client, and the age at the row's right end.
+  - **Line 2, only with a note**: the note under the name, from there to the row's end, in the
+    listings' note font and colour, cut with an ellipsis only past that (the tooltip has it
+    whole). A row without a note is one line (28), with one two (42); the list stacks each at
+    its own height, and a reused row keeps nothing of its last player.
+  - The headings sit in the section's own bar, no row of their own: **Rôles** centred over the
+    slots, **Activité** where what they look for starts, **Depuis** right-aligned over the ages.
+    The slots' place is measured once per language so that Rôles stays clear of the title and a
+    two-digit count (in French the title is longer: the slots move right, never the name's
+    column narrower).
+  - Actions: a click whispers, a right-click opens the player menu (its own invite included),
+    and the tooltip says so. A leader with a listing gets **Inviter** under the pointer only, in
+    the age's place at line 1's end (the age hidden meanwhile; moving onto it keeps it); what
+    they look for always stops before that place, so nothing moves on hover. It is the core's
+    `InviteFlag` (1.7), never automatic; the tooltip adds "Inviter, à droite : l'invitation du
+    jeu".
 - **Sorting** on Taille, Niv. and Depuis: an arrow on the active column, a second click
   reverses; newest first by default; ties by age, then the entry key. Saved in
   `ParsePartoutDB.groups.sort`.
@@ -398,7 +428,9 @@ Blizzard's frame is ever written.
     no highlight and no click for a class with one role; a member whose class can't be read
     shows a question mark and no role until one is set ("Rôle inconnu"). A raid shows its counts
     and unknowns on one line instead.
-  - **Rôles recherchés**: a grid under its title and the spots on the right: **Rôle** (icon and
+  - **Rôles recherchés**: a grid under its title and, on the right, the spots allocated against
+    the open ones ("4/4 attribuées", "4/4 allocated"; its tooltip: "4 des 4 places libres sont
+    attribuées aux rôles recherchés."): **Rôle** (icon and
     word), **Dans le groupe** (what the group has: "—" subdued for none, a white count when every
     member's role is known, "~n" grey when some are only estimated from the class, its tooltip
     saying how many; roles the leader set count, unknown classes don't), **Recherchés** (- n +,
@@ -515,15 +547,16 @@ Blizzard's frame is ever written.
 
 `/pp demo [groupe|plein|raid|membre|vide|un]` (English names too: `group`, `full`, `member`, `empty`, `one`),
 on dev builds only (the deployed TOC's `X-Dev: 1`, or `dev`), with the board on.
-`GroupesDemo.lua` builds a real core (`Groupes.NewCore`) whose dependencies are invented: 48
-guildmates (names, GUIDs and notes wholly invented, one with a long name), a guild of its own, the
+`GroupesDemo.lua` builds a real core (`Groupes.NewCore`) whose dependencies are invented: 50
+guildmates (names, GUIDs and notes wholly invented, three with long names), a guild of its own, the
 player at the character's own level (58 only when the client can't say), so Groupes compatibles
 filters as it does live. Their listings and availabilities reach it
 through its own `OnMessage`, as lines built and decoded as the wire would carry them, and are
 heard again every 3 minutes. Its sends go nowhere and its invites invite nobody; a few answers
 are played back so every state can be seen:
 - **solo** (the default): 14 listings (raids at 60 read "niveau trop bas", an unknown id, long
-  notes) and 6 availabilities; the player has applied to up to four groups (those its level
+  notes) and 8 availabilities (with and without notes, one role to three, a long name with a
+  60-letter note, long instance names); the player has applied to up to four groups (those its level
   allows): the first is invited after 4 s, the third refused after 7 s, the others wait.
 - **vide**: nothing at all, the empty board.
 - **un**: a single listing, no availability.
@@ -594,7 +627,17 @@ Parcourir there, so our page hides (a native selection, as designed).
   the two lines' own widths (the columns on the first, the age on the second, names whole, the
   note in what is left; a name longer than its line cut, its level kept), the three role
   slots (each role in its own, empty slots empty, a reused row cleared, a two-digit count's room,
-  Rôles centred over them and clear of Depuis, Depuis right-aligned), the available players'
+  Rôles centred over them and a heading's gap from Depuis, Depuis right-aligned; Min.'s dash and
+  its colour on a reused row, the tooltip without a minimum or a maximum size), the available
+  players' rows (one line, two with a note, the note's place, width, font and colour, the fixed
+  role slots without counts, what they look for in one column, the rows stacked at their own
+  heights, a reused or held row keeping no note, a long name cut at its column; the headings in
+  the section's bar, clear of the title with a one-, two- or three-digit count, over the slots,
+  hidden over nothing and when folded; Inviter only under a leader's pointer, in the age's
+  place, kept when moving onto it, one game invite on its click, none on hover; a click still
+  whispers), the grouped empty state (its words, Tout afficher keeping the saved filters,
+  applying still refused, the Activité filter's and the mixed case's own messages, the empty
+  section's), the form's "4/4 attribuées" and its tooltip, the available players'
   and applicants' names whole, the counters' tooltips and hover, the thumbnails (a loading screen at the thumbnail's aspect, a
   square icon on its darkened copy for Forever's own instances and Autre, a pooled texture reset, never an empty one
   for any activity or kind), Postuler and the third line (its height, the hourglass, the tooltip's sent
@@ -654,6 +697,14 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
   over them, Depuis right-aligned, in both languages. The notes readable on the amber rows. The
   counters: white under the pointer, their tooltips.
 - [ ] A level under 55: no group for 55, 56 or 58 among Groupes compatibles.
+- [ ] Joueurs disponibles (`/pp demo`): rows without a note on one line, with one on two (the
+  note under the name, to the row's end, the 60-letter one cut with "…" only there); the role
+  slots in columns (the druid's three, the shaman's second and third, a single role in
+  its own); Rôles, Activité and Depuis in the section's bar over their columns, clear of the
+  title, in French and English; scrolling through mixed heights. As a leader (Publier, then
+  hover a player): Inviter appears in the age's place and nothing moves; it invites; leaving
+  hides it. In a group (`/pp demo membre`, Groupes compatibles ticked): "Vous êtes déjà dans un
+  groupe." and Tout afficher; Needed and Age apart in English; "—" under Min. for Autre.
 - [ ] Applying inline, the third line (hourglass, gold, Retirer), the invited row (green), the
   refused one (grey, OK); availability (the panel, the footer line, "(vous)").
 - [ ] Publishing, solo (`/pp demo`), in a party (`groupe`), full (`plein`) and in a raid

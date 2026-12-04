@@ -241,8 +241,10 @@ do
     local _, _, _, cx = need.text:GetPoint(1)
     local _, _, _, ax = age:GetPoint(1)
     local tw = need.text:GetUnboundedStringWidth()
-    eq(cx, math.min(C.need.trio / 2, ax - S.colGap - cols.need - tw / 2), "Rôles centred over the slots, clear of Depuis")
-    check(cols.need + cx + tw / 2 <= ax - S.colGap, "  never on Depuis")
+    eq(cx, math.max(tw / 2, math.min(C.need.trio / 2, ax - S.headGap - cols.need - tw / 2)), "Rôles centred over the slots, clear of Depuis")
+    check(cols.need + cx + tw / 2 <= ax - S.headGap, "  a heading's gap before Depuis: never read as one")
+    check(cx - tw / 2 >= 0, "  never before the slots")
+    check(S.headGap >= 10, "  a gap that reads: " .. S.headGap)
 end
 do
     local P, D = PP.GroupesPanel, PP.GroupesData
@@ -525,7 +527,10 @@ local function steps()
     return table.concat(out, "/")
 end
 eq(steps(), "1/1/2", "the roles wanted: a dungeon's 1/1/3 minus the player's damage")
-eq(form.secNeed.right:GetText(), "4 / 4 places", "  against the free spots")
+eq(form.secNeed.right:GetText(), "4/4 attribuées", "  against the free spots: allocated")
+WoW.enter(form.needHit)
+eq(tipText(), "Places attribuées\n4 des 4 places libres sont attribuées aux rôles recherchés.", "  its tooltip says what it counts")
+WoW.leave(form.needHit)
 check(not form.steppers[3].inc:IsEnabled(), "  no more than the free spots: + disabled")
 check(not form.reset:IsShown(), "Rétablir les rôles suggérés: not offered at the suggestion")
 do
@@ -779,15 +784,48 @@ WoW.click(T().panel().counters.players)
 check(not row("H:players").el.folded, "  a click on 2 joueurs unfolds it")
 local ek = keyOf("player", function(el) return not el.me end)
 do
-    -- An available player's row: the name and level whole in their column,
-    -- the roles lined up after it, then what they look for, inside the row.
+    -- An available player's row: line 1 the name and level whole in their
+    -- column, the role slots after it, what they look for, the age; no
+    -- note, no second line.
     local P, pr = PP.GroupesPanel, row(ek)
-    local S = P.STYLE
-    eq(pr.name:GetWidth(), 0, "an available player's name its own width, not cut")
-    local _, _, _, rx = pr.roles[1].icon:GetPoint(1)
-    eq(rx, P.PLAYER_X + S.playerName + 6, "  the roles lined up after the name's column")
-    local _, _, _, wx = pr.what:GetPoint(1)
-    check(wx + pr.what:GetWidth() <= P.Columns(pr:GetWidth()).age, "  what they look for before the age")
+    local S, PL = P.STYLE, P.PLAYER
+    local pc = P.PlayerColumns(pr:GetWidth())
+    eq(pr.el.h, P.H.player, "an available player without a note: one line")
+    check(not pr.note:IsShown(), "  no note line")
+    eq(pr.name:GetWidth(), 0, "  the name its own width, not cut")
+    local _, _, _, nx, ny = pr.name:GetPoint(1)
+    eq(nx .. "," .. ny, PL.x .. "," .. PL.mid1, "  on line 1")
+    local function slotX(r, i)
+        if not r.roles[i].icon:IsShown() then return "-" end
+        local _, _, _, x, y = r.roles[i].icon:GetPoint(1)
+        check(y == PL.mid1, "  each role on line 1")
+        return tostring(x - pc.roles)
+    end
+    local sl = P.ROLE_SLOT
+    eq(slotX(pr, 1) .. "|" .. slotX(pr, 2) .. "|" .. slotX(pr, 3), "0|" .. sl .. "|-",
+       "  tank and healer in their own slots, damage's left empty")
+    check(not pr.roles[1].count:IsShown() and not pr.roles[2].count:IsShown(), "  no counts")
+    check(pc.roles >= PL.x + S.playerName + PL.nameGap, "  the slots after the name's column")
+    local _, _, _, wx, wy = pr.what:GetPoint(1)
+    eq(wx, pc.roles + P.ROLE_TRIO + PL.whatGap, "  what they look for after the third slot, wherever it is filled")
+    check(wy == PL.mid1 and wx + pr.what:GetWidth() <= pc.age - S.colGap, "  before the age")
+    local _, _, ap, ax, ay = pr.age:GetPoint(1)
+    check(ap == "TOPLEFT" and ax == pc.right and ay == PL.mid1 and pr.age:IsShown(), "  the age at the right end")
+    check(not pr.invite:IsShown(), "  browsing: no Inviter")
+    -- Joueurs disponibles' headings in its own bar, over their columns.
+    local h = row("H:players")
+    eq(h.pcols.roles:GetText() .. "|" .. h.pcols.what:GetText() .. "|" .. h.pcols.age:GetText(),
+       "Rôles|Activité|Depuis", "the players' headings, in the section's bar")
+    eq(h.el.h, P.H.header, "  no row of their own")
+    local _, _, _, rcx = h.pcols.roles:GetPoint(1)
+    local titleEnd = P.HEAD_X.fold + h.title:GetUnboundedStringWidth() + P.HEAD_X.count + h.count:GetUnboundedStringWidth()
+    local rw = h.pcols.roles:GetUnboundedStringWidth()
+    check(rcx - rw / 2 >= titleEnd + S.headGap, "  Rôles clear of the title and its count")
+    check(rcx - rw / 2 >= pc.roles and rcx + rw / 2 <= pc.roles + P.ROLE_TRIO, "  and over the role slots")
+    local _, _, _, whx = h.pcols.what:GetPoint(1)
+    eq(whx, pc.what, "  Activité where what they look for starts")
+    local _, _, agp, agx = h.pcols.age:GetPoint(1)
+    check(agp == "LEFT" and agx == pc.right, "  Depuis right-aligned over the ages")
 end
 local menus = {}
 local realMenu = PP.API.MemberMenu
@@ -1014,5 +1052,229 @@ eq(row(fk).withdraw:GetText(), "OK", "  its line offers OK")
 WoW.click(row(fk).withdraw)
 check(row(listingKey(799)).el.l.app == nil, "  OK clears it")
 check(not row(listingKey(799)).st:IsShown(), "  and its line")
+
+--------------------------------------------------------------------------------
+-- Joueurs disponibles: a note on a second line, fixed role slots, the
+-- headings in the bar, Inviter under a leader's pointer
+--------------------------------------------------------------------------------
+
+fresh()
+do
+    local P = PP.GroupesPanel
+    local PL, S = P.PLAYER, P.STYLE
+    local CARL = PP.Roster.Lookup("Carl Martin").guid
+    from("Carl Martin", "GL", GL(301, 799, "d", { t = 1, h = 1, d = 1 }, 2, 15))
+    check(not row("H:players").pcols.roles:IsShown(), "nobody available: no headings over nothing")
+    check(row("H:players").title:IsShown(), "  the bar itself kept")
+    local NOTE = "soins ou dégâts, dispo jusqu'à minuit, vocal ok"
+    from("Denise Roy", "LF", { id = 700, rev = 700, kind = "d", activity = 813, roles = "hd", age = 0, note = NOTE })
+    from("Émile Côté", "LF", { id = 701, rev = 701, kind = "a", activity = 0, roles = "thd", age = 0, note = "" })
+    from("Carl Martin", "LF", { id = 702, rev = 702, kind = "d", activity = 0, roles = "d", age = 0, note = "" })
+    local function prow(guid) return row(keyOf("player", function(el) return el.f.guid == guid end)) end
+    local function slots(r)
+        local pc = P.PlayerColumns(r:GetWidth())
+        local out = {}
+        for i = 1, 3 do
+            local ic = r.roles[i].icon
+            if ic:IsShown() then
+                local _, _, _, x = ic:GetPoint(1)
+                out[i] = tostring((x - pc.roles) / P.ROLE_SLOT + 1)
+            else
+                out[i] = "-"
+            end
+        end
+        return table.concat(out)
+    end
+    local dr, er, cr = prow(DENISE), prow(EMILE), prow(CARL)
+    eq(slots(dr) .. " " .. slots(er) .. " " .. slots(cr), "-23 123 --3",
+       "the role slots fixed: healing second, damage third, a role not offered left empty")
+    eq(dr.el.h, P.H.playerNote, "a note: the row two lines high")
+    eq(er.el.h .. "," .. cr.el.h, P.H.player .. "," .. P.H.player, "  none: one line")
+    check(dr.note:IsShown() and dr.note:GetText() == NOTE, "  the note on line 2, whole")
+    local pc = P.PlayerColumns(dr:GetWidth())
+    local _, _, _, nx, ny = dr.note:GetPoint(1)
+    check(nx == PL.x and ny == PL.mid2, "  under the name, after the class icon")
+    eq(dr.note:GetWidth(), pc.noteW, "  to the row's end, so the client cuts it only past there")
+    eq(dr.note:GetFontObject(), S.font.note[1], "  in the recruiting notes' font")
+    local r1, g1, b1 = dr.note:GetTextColor()
+    eq(r1 .. "," .. g1 .. "," .. b1, table.concat(S.font.note[3], ","), "  and colour")
+    local _, _, _, wx = dr.what:GetPoint(1)
+    local _, _, _, wx2 = cr.what:GetPoint(1)
+    eq(wx, wx2, "what they look for in one column, whatever the roles")
+    eq(dr.what:GetText(), "Haches-Tripes (est)", "  the client's name for the instance")
+    local players = {}
+    for _, k in ipairs(T().shown()) do if row(k).el.kind == "player" then players[#players + 1] = row(k) end end
+    eq(#players, 3, "three available players")
+    for i = 2, #players do
+        eq(players[i].top, players[i - 1].top + players[i - 1].el.h + S.rowGap, "  row " .. i .. " where the last ends")
+    end
+    WoW.enter(dr)
+    check(tipText():find(NOTE, 1, true) ~= nil, "the tooltip has the note whole")
+    check(tipText():find("Clic : chuchoter", 1, true) ~= nil and tipText():find("Inviter", 1, true) == nil,
+          "  browsing: the whisper and the menu, no Inviter")
+    check(not dr.invite:IsShown() and dr.age:IsShown(), "  nothing appears under the pointer")
+    WoW.leave(dr)
+    -- A pooled row drawn for another player keeps nothing of the last one.
+    P.DrawRow(er, dr.el)
+    check(er.note:IsShown() and er.note:GetText() == NOTE and slots(er) == "-23", "a one-line row drawn for a noted player")
+    P.DrawRow(er, cr.el)
+    check(not er.note:IsShown() and slots(er) == "--3", "  and back: no note, its slots cleared")
+    local heldEl = {}
+    for k, v in pairs(dr.el) do heldEl[k] = v end
+    heldEl.h = P.H.player
+    P.DrawRow(er, heldEl)
+    check(not er.note:IsShown(), "  a row held one line high when a note arrives: no note over the next row")
+    P.Redraw(true)
+    -- The headings in Joueurs disponibles' own bar, over their columns.
+    local h = row("H:players")
+    eq(h.pcols.roles:GetText() .. "|" .. h.pcols.what:GetText() .. "|" .. h.pcols.age:GetText(),
+       "Rôles|Activité|Depuis", "the players' headings in the section's bar")
+    check(h.pcols.roles:IsShown() and h.pcols.what:IsShown() and h.pcols.age:IsShown(), "  shown over rows")
+    eq(h:GetHeight(), P.H.header, "  the bar keeps its height: no row of their own")
+    local _, _, _, rcx = h.pcols.roles:GetPoint(1)
+    local titleEnd = P.HEAD_X.fold + h.title:GetUnboundedStringWidth() + P.HEAD_X.count + h.count:GetUnboundedStringWidth()
+    local rw = h.pcols.roles:GetUnboundedStringWidth()
+    check(rcx - rw / 2 >= titleEnd + S.headGap, "  Rôles clear of the title and its count")
+    check(rcx - rw / 2 >= pc.roles and rcx + rw / 2 <= pc.roles + P.ROLE_TRIO, "  and over the role slots")
+    local _, _, _, whx = h.pcols.what:GetPoint(1)
+    eq(whx, pc.what, "  Activité where what they look for starts")
+    local _, _, agp, agx = h.pcols.age:GetPoint(1)
+    check(agp == "LEFT" and agx == pc.right, "  Depuis right-aligned over the ages")
+    -- With a two-digit count too (the slots' place is measured for it).
+    local el99 = {}
+    for k, v in pairs(h.el) do el99[k] = v end
+    el99.count = 99
+    P.DrawRow(h, el99)
+    titleEnd = P.HEAD_X.fold + h.title:GetUnboundedStringWidth() + P.HEAD_X.count + h.count:GetUnboundedStringWidth()
+    _, _, _, rcx = h.pcols.roles:GetPoint(1)
+    check(rcx - rw / 2 >= titleEnd + S.headGap and rcx + rw / 2 <= pc.roles + P.ROLE_TRIO,
+          "  (99): Rôles still clear of the title, still over the slots")
+    el99.count = 999
+    P.DrawRow(h, el99)
+    titleEnd = P.HEAD_X.fold + h.title:GetUnboundedStringWidth() + P.HEAD_X.count + h.count:GetUnboundedStringWidth()
+    _, _, _, rcx = h.pcols.roles:GetPoint(1)
+    check(rcx - rw / 2 >= titleEnd + S.headGap, "  (999): moved right, never on the title")
+    P.Redraw(true)
+    -- A name longer than its column: cut there, the slots where they are.
+    local long = { guid = "Player-1-00000LNG", name = "Marie-Évangéline Bouleau-Tremblay", kind = "d", activity = 0,
+                   roles = "d", note = "", start = GetTime() }
+    P.DrawRow(cr, { kind = "player", key = "F:long", f = long, h = P.H.player })
+    check(cr.name:GetWidth() > 0 and cr.name:GetWidth() <= pc.nameW, "a long name cut at its column")
+    eq(slots(cr), "--3", "  its role in its slot")
+    P.Redraw(true)
+    WoW.click(h)
+    check(row("H:players").el.folded and not row("H:players").pcols.roles:IsShown(), "  folded: the bar alone")
+    WoW.click(row("H:players"))
+
+    -- A group without a minimum level or a maximum size.
+    from("Denise Roy", "GL", GL(300, 0, "a", { t = 0, h = 0, d = 2 }, 2, 0, "quêtes élites"))
+    local ar, mr = row(listingKey(0)), row(listingKey(799))
+    eq(ar.min:GetText(), "—", "no minimum level: a dash, not a blank")
+    eq(select(1, ar.min:GetTextColor()), S.font.sep[3][1], "  subdued")
+    eq(mr.min:GetText() .. ":" .. select(1, mr.min:GetTextColor()), "15+:1", "a minimum level: in white")
+    P.DrawRow(mr, ar.el)
+    eq(select(1, mr.min:GetTextColor()), S.font.sep[3][1], "  a pooled row: the dash's colour")
+    P.DrawRow(mr, row(listingKey(799)).el)
+    eq(select(1, mr.min:GetTextColor()), 1, "  and white again")
+    P.Redraw(true)
+    eq(ar.size:GetText(), "2", "no maximum size: the members so far")
+    WoW.enter(ar)
+    local tip = tipText()
+    check(tip:find("Autre · aucun niveau minimum", 1, true) ~= nil, "  the tooltip: no minimum level")
+    check(tip:find("Groupe de 2, sans taille maximale · recherche 2 Dégâts", 1, true) ~= nil, "  and what the size means")
+    WoW.leave(ar)
+    check(row("H:groups").cols.size:IsShown(), "groups recruiting: their headings")
+
+    -- A leader: Inviter under the pointer only, in the age's place.
+    eq(#WoW.partyInvites, 0, "nobody invited by itself")
+    WoW.click(footer().left)
+    WoW.click(PP.GroupesForm._test.ui().publish.foot.go)
+    check(PP.GroupesLive.Core().Model().mine ~= nil, "a listing posted: leading")
+    dr = prow(DENISE)
+    check(dr.el.leading, "  Denise's row under a leader")
+    check(not dr.invite:IsShown() and dr.age:IsShown(), "  Inviter hidden until the pointer comes")
+    local pcI = P.PlayerColumns(dr:GetWidth(), true)
+    check(pcI.whatW < pc.whatW and dr.what:GetWidth() <= pcI.whatW,
+          "  what they look for stops before Inviter's place, under the pointer or not")
+    WoW.enter(dr)
+    check(dr.invite:IsShown() and not dr.age:IsShown(), "  under the pointer: Inviter in the age's place")
+    local _, _, ip, ix, iy = dr.invite:GetPoint(1)
+    check(ip == "TOPLEFT" and ix == pcI.right and iy == PL.mid1, "  at line 1's right end")
+    eq(dr.invite:GetText(), "Inviter", "  so named")
+    tip = tipText()
+    check(tip:find("Inviter, à droite : l'invitation du jeu", 1, true) ~= nil and tip:find("Clic : chuchoter", 1, true) ~= nil,
+          "  the tooltip names both actions")
+    dr._mouseOver = true
+    WoW.leave(dr)
+    check(dr.invite:IsShown(), "  moving onto Inviter keeps it")
+    WoW.enter(dr.invite)
+    check(tipText():find("Inviter, à droite", 1, true) ~= nil, "  its tooltip the row's")
+    dr._mouseOver = false
+    WoW.leave(dr.invite)
+    check(not dr.invite:IsShown() and dr.age:IsShown(), "  leaving the row: gone, the age back")
+    eq(#WoW.partyInvites, 0, "  hovering invites nobody")
+    WoW.enter(dr)
+    WoW.click(dr.invite)
+    eq(#WoW.partyInvites, 1, "Inviter: one game invite")
+    eq(WoW.partyInvites[1], "Denise Roy", "  to that player")
+    WoW.leave(prow(DENISE))
+    WoW.click(prow(EMILE), "LeftButton")
+    eq(WoW.tells[#WoW.tells], "Émile Côté", "  a click on the row still whispers")
+    eq(#WoW.partyInvites, 1, "  and invites nobody")
+end
+
+-- In a group, Groupes compatibles hides every group: said plainly, with a way
+-- to look anyway; applying stays refused. The other empty states stay theirs.
+fresh()
+do
+    from("Carl Martin", "GL", GL(100, 799, "d", { t = 1, h = 1, d = 1 }, 2, 15))
+    from("Denise Roy", "LF", { id = 700, rev = 700, kind = "d", activity = 0, roles = "h", age = 0, note = "" })
+    PP.GroupesPanel.SetActFilter("d")
+    WoW.group = { leader = false, units = { { guid = EMILE, name = "Émile Côté", class = "DRUID" } } }
+    WoW.fire("GROUP_ROSTER_UPDATE")
+    WoW.step(1.1)
+    local x = row("X:groups")
+    check(x ~= nil and x.el.grouped, "in a group, every group hidden: the grouped state")
+    eq(x.text:GetText(), "Vous êtes déjà dans un groupe.", "  said plainly")
+    eq(x.why:GetText(), "Vous pouvez consulter les autres groupes de la guilde.", "  with what one can do")
+    eq(x.reset.text:GetText(), "Tout afficher", "  and its action")
+    local gh = row("H:groups")
+    check(not gh.cols.size:IsShown() and not gh.cols.need:IsShown() and not gh.cols.age:IsShown(),
+          "  no column headings over no row")
+    eq(gh.title:GetText() .. " " .. gh.count:GetText(), "Recrutement (0)", "  the title and its count kept")
+    check(gh.toggle:IsShown(), "  and its +/-")
+    WoW.click(x.reset)
+    local lk = listingKey(799)
+    check(lk ~= nil, "Tout afficher: the guild's groups shown")
+    check(ParsePartoutDB.groups.compat ~= false and ParsePartoutDB.groups.act == "d",
+          "  Groupes compatibles and the activity left as saved")
+    check(row("H:groups").cols.size:IsShown(), "  the headings back over the rows")
+    WoW.click(row(lk), "LeftButton")
+    check(row(lk .. ":a") == nil, "  applying still refused in a group")
+    WoW.enter(row(lk))
+    check(tipText():find("Vous êtes déjà dans un groupe.", 1, true) ~= nil, "  the tooltip says why")
+    WoW.leave(row(lk))
+    T().view.showAll = false
+    PP.GroupesPanel.SetActFilter("r")
+    x = row("X:groups")
+    check(x ~= nil and not x.el.grouped, "the Activity filter too: not the grouped state")
+    eq(x.why:GetText(), "Le filtre Activité masque les autres groupes.", "  its own message")
+    eq(x.reset.text:GetText(), "Réinitialiser les filtres", "  and its own action")
+    from("Denise Roy", "GL", GL(301, 839, "r", { t = 2, h = 4, d = 9 }, 25, 30))
+    x = row("X:groups")
+    check(x ~= nil and not x.el.grouped, "both filters hiding: not the grouped state either")
+    eq(x.why:GetText(), "Masqués par Groupes compatibles : vous êtes déjà dans un groupe.", "  the reasons, with Réinitialiser")
+    PP.GroupesPanel.SetActFilter("all")
+    WoW.group = nil
+    WoW.fire("GROUP_ROSTER_UPDATE")
+    WoW.step(1.1)
+    check(listingKey(799) ~= nil and row("X:groups") == nil, "out of the group: the group shown again")
+    from("Carl Martin", "GX", { id = 100, reason = "x" })
+    from("Denise Roy", "GX", { id = 301, reason = "x" })
+    local e = row("E:groups")
+    eq(e and e.text:GetText(), "Aucun groupe de la guilde ne recrute pour l'instant.", "no group at all: said so")
+    check(not row("H:groups").cols.size:IsShown(), "  no headings")
+    check(row("H:players").pcols.roles:IsShown(), "  the players' still over their row")
+end
 
 done("test_groupes_ui")

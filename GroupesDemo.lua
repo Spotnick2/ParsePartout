@@ -39,9 +39,10 @@ local FIRST = { "Annick", "Hugo", "Léa", "Maxime", "Kira", "Paul", "Jeanne", "�
 local LAST = { "Dubois", "Sapin", "Frêne", "Tilleul", "Orage", "Chêne", "Lapin", "Bouleau", "Érable", "Mélèze",
                "Saule", "Tremble", "Cèdre", "Pruche", "Épinette", "Noyer", "Charme", "Sorbier", "Aulne", "Hêtre" }
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
-local PEOPLE = 48
+local PEOPLE = 50
 -- Guildmates with long names, for the rows' and the members' widths.
-GroupesDemo.LONG_NAMES = { [7] = "Marie-Évangéline Bouleau-Tremblay", [25] = "Jean-Sébastien Létourneau-Gagnon" }
+GroupesDemo.LONG_NAMES = { [7] = "Marie-Évangéline Bouleau-Tremblay", [25] = "Jean-Sébastien Létourneau-Gagnon",
+                           [49] = "Anne-Clémentine Beauregard-Lévesque" }
 
 -- Invented guildmate i: one name per i (a first name and a surname never
 -- repeat together), a class, a level from 38 to 60.
@@ -83,6 +84,11 @@ GroupesDemo.FLAGS = {
     { who = 19, kind = "d", activity = 808, roles = "hd", age = 22, note = "ZF pour la quête du marteau" },
     { who = 20, kind = "a", activity = 0, roles = "d", age = 40,
       note = "n'importe quoi tant que ça bouge, je suis là jusqu'à minuit" },
+    -- A long name with a note at its 60 letters, for a long instance name;
+    -- then a long instance name without a note (one line).
+    { who = 49, kind = "d", activity = 801, roles = "d", age = 6,
+      note = "Brassenoire pour les quêtes, puis on enchaîne si ça te tente" },
+    { who = 50, kind = "d", activity = 816, roles = "d", age = 12, note = "" },
 }
 GroupesDemo.APPLY_NOTES = { "dispo 1 h, vocal ok", "", "première fois dans cette instance", "j'ai la clé" }
 -- Alts, whose main the rows name.

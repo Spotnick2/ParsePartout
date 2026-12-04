@@ -213,6 +213,7 @@ GroupesForm.LAYOUT = {
     reset = 26, resetIcon = 13,  -- the minimum level's reset: the finder's refresh button, smaller
     chipH = 22, chipGap = 4, chipPad = 3, chipNameGap = 2,
     chipIcon = 14, chipRole = 16, chipMark = 18,   -- class icon; role icon on its mark
+    needHitW = 110,              -- the "4/4 attribuées" counter's tooltip area, from its right
     gridHeadH = 14, stepperH = 22, stepperGap = 2, statusH = 14,
     haveX = 214,                 -- the Dans le groupe column's centre
     stepper = { button = 26, value = 28, gap = 2 },
@@ -475,6 +476,11 @@ local function buildPublish(page)
     -- Rôles recherchés: a grid, Rôle · Dans le groupe · Recherchés, one line
     -- per role: its icon and word, what the group has, then - n +.
     f.secNeed = section(f, Y.need)
+    -- Its counter's tooltip: what "4/4 attribuées" counts.
+    f.needHit = CreateFrame("Frame", nil, f)
+    f.needHit:SetSize(LY.needHitW, LY.secH); f.needHit:SetPoint("RIGHT", f.secNeed.right, "RIGHT", 0, 0)
+    f.needHit:SetScript("OnEnter", function(self) if self.tip then P().TipLines(self, self.tip) end end)
+    f.needHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local st = LY.stepper
     local needC = LY.markW + 4 + st.button + st.gap + st.value / 2   -- the steppers' centre, from the right
     f.head = {}
@@ -920,6 +926,7 @@ local function drawPublish(src, m, me)
     local need = n.need
     f.secNeed.title:SetText(L("GROUPS_SEC_NEED"))
     f.secNeed.right:SetText(n.cap and L("GROUPS_NEED_OF", need.total, n.free) or "")
+    f.needHit.tip = n.cap and { { L("GROUPS_NEED_TIP_TITLE") }, { L("GROUPS_NEED_TIP", need.total, n.free), 1, 1, 1 } } or nil
     if need.over > 0 then f.secNeed.right:SetTextColor(1, 0.42, 0.31) else f.secNeed.right:SetTextColor(0.89, 0.83, 0.66) end
     f.head.role:SetText(L("GROUPS_GRID_ROLE"))
     f.head.have:SetText(L("GROUPS_GRID_HAVE"))

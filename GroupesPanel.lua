@@ -68,6 +68,7 @@ GroupesPanel.STYLE = {
     sepGap = 4,          -- around a line's "·"
     textGap = 8,         -- between the thumbnail and the text
     colGap = 4,          -- between two columns
+    headGap = 12,        -- between two headings on a section's bar (Rôles, Depuis)
     colPad = 4,          -- inside a column, around its widest value
     rightPad = 4,
     rowGap = 2,          -- between two rows
@@ -93,8 +94,16 @@ local S = GroupesPanel.STYLE
 
 -- Heights of each kind of row. A listing with an application has its state
 -- on a third line (appLine more).
-GroupesPanel.H = { header = 24, sub = 24, listing = 46, appLine = 22, apply = 64, player = 32, applicant = 44,
-                   mine = 88, notice = 30, result = 34, empty = 40, hidden = 24, filtered = 52, welcome = 220 }
+GroupesPanel.H = { header = 24, sub = 24, listing = 46, appLine = 22, apply = 64, player = 28, playerNote = 42,
+                   applicant = 44, mine = 88, notice = 30, result = 34, empty = 40, hidden = 24, filtered = 52, welcome = 220 }
+-- An available player's row: line 1 (the class icon, the name and level, the
+-- three role slots, what they look for, the age; Inviter in the age's place
+-- under a leader's pointer), and the note on line 2 only when there is one
+-- (H.playerNote, else H.player). Its columns: GroupesPanel.PlayerColumns.
+GroupesPanel.PLAYER = { iconX = 8, icon = 18, x = 32, nameGap = 6, whatGap = 8, mid1 = -14, mid2 = -30, inviteW = 64 }
+-- A section bar's title: its x (after the +/- when it folds) and the gap
+-- before its count.
+GroupesPanel.HEAD_X = { fold = 26, plain = 8, count = 6 }
 -- The list's columns, from the row's right; their widths are measured from
 -- their texts (MeasureColumns), these are the floors.
 GroupesPanel.COLS = { age = { w = 36 }, need = { w = 60 }, min = { w = 28 }, size = { w = 32 } }
@@ -283,6 +292,18 @@ GroupesPanel.MMSS = mmss
 function GroupesPanel.SizeText(size, capacity)
     if capacity and capacity > 0 then return size .. "/" .. capacity end
     return tostring(size or 1)
+end
+-- The minimum level's cell: "40+" in white, or a subdued dash when there is
+-- none (a blank read as missing).
+GroupesPanel.NO_VALUE = "—"
+function GroupesPanel.SetMin(fs, minLevel)
+    if (minLevel or 0) > 0 then
+        fs:SetText(L("GROUPS_LVL_SHORT", minLevel))
+        fs:SetTextColor(1, 1, 1)
+    else
+        fs:SetText(GroupesPanel.NO_VALUE)
+        fs:SetTextColor(unpack(GroupesPanel.STYLE.font.sep[3]))
+    end
 end
 
 --------------------------------------------------------------------------------
@@ -518,8 +539,9 @@ function GroupesPanel.Elements(src, m, t)
         local secKey = leading and "others" or "groups"
         local folded = view.folded[secKey]
         if folded == nil then folded = leading or (mine and mine.ended == "f" and showCard) or false end
+        -- The columns' headings only over rows to head.
         add({ kind = "header", key = "H:" .. secKey, section = secKey, title = L(leading and "GROUPS_SEC_OTHERS" or "GROUPS_SEC_GROUPS"),
-              count = #listings, cols = not folded, foldable = true, folded = folded })
+              count = #listings, cols = not folded and #listings > 0, foldable = true, folded = folded })
         if folded then return end
         for _, r in ipairs(results) do add({ kind = "result", key = "R:" .. tostring(r.key), app = r }) end
         for i, l in ipairs(listings) do
@@ -529,7 +551,11 @@ function GroupesPanel.Elements(src, m, t)
                   h = H.listing + (withApp and H.appLine or 0) })
             if view.open == k and not openApp(l.app) then add({ kind = "apply", key = k .. ":a", l = l }) end
         end
-        if #listings == 0 and (hidden > 0 or actHidden > 0) then
+        if #listings == 0 and hidden > 0 and actHidden == 0 and #why == 1 and why[1] == "group" then
+            -- Only Groupes compatibles, only for being in a group: said
+            -- plainly, with the way to look anyway (applying stays refused).
+            add({ kind = "filtered", key = "X:groups", count = hidden, grouped = true })
+        elseif #listings == 0 and (hidden > 0 or actHidden > 0) then
             local words = {}
             for _, w in ipairs(why) do words[#words + 1] = L("GROUPS_WHY_" .. w) end
             add({ kind = "filtered", key = "X:groups", count = hidden + actHidden,
@@ -547,10 +573,12 @@ function GroupesPanel.Elements(src, m, t)
         local pfolded = view.folded.players
         if pfolded == nil then pfolded = (mine and mine.ended == "f" and showCard) or false end
         add({ kind = "header", key = "H:players", section = "players", title = L("GROUPS_SEC_PLAYERS"),
-              count = counts.players, foldable = true, folded = pfolded })
+              count = counts.players, foldable = true, folded = pfolded, pcols = not pfolded and counts.players > 0 })
         if pfolded then return end
-        if mf then add({ kind = "player", key = "F:me", f = mf, me = true }) end
-        for _, f in ipairs(flags) do add({ kind = "player", key = flagKey(f), f = f, leading = leading }) end
+        -- A note makes the row two lines high; none, one.
+        local function playerH(f) return (f.note or "") ~= "" and H.playerNote or H.player end
+        if mf then add({ kind = "player", key = "F:me", f = mf, me = true, h = playerH(mf) }) end
+        for _, f in ipairs(flags) do add({ kind = "player", key = flagKey(f), f = f, leading = leading, h = playerH(f) }) end
         if #flags == 0 and not mf then add({ kind = "empty", key = "E:players", text = L("GROUPS_EMPTY_PLAYERS") }) end
     end
     -- Browsing: the groups, then the players. Leading: the players first, the
@@ -717,20 +745,42 @@ local function drawNeed(chips, need, x, y, anchor)
         end
     end
 end
-local function drawRoles(icons, roles, x, anchor)
-    local i = 0
-    for _, r in ipairs(GroupesPanel.ROLES) do
+-- An available player's roles in the same three fixed slots (tank, healer,
+-- damage) from x, centred on y below the anchor's top, the recruiting rows'
+-- icons without counts: a role not offered leaves its slot empty, so a
+-- mage's damage is always third and a priest's healing second.
+GroupesPanel.ROLE_SLOT = S.role + S.pairGap
+GroupesPanel.ROLE_TRIO = 3 * S.role + 2 * S.pairGap
+local function drawRoleSlots(icons, roles, x, y, anchor)
+    for i, r in ipairs(GroupesPanel.ROLES) do
+        local c = icons[i]
         if roles and roles:find(r, 1, true) then
-            i = i + 1
-            local t = icons[i].icon
-            GroupesPanel.SetRole(t, r)
-            t:ClearAllPoints()
-            t:SetPoint("LEFT", anchor, "LEFT", x + (i - 1) * (S.role + 1), 0)
-            t:Show()
-            icons[i].count:Hide()
+            GroupesPanel.SetRole(c.icon, r)
+            c.icon:ClearAllPoints()
+            c.icon:SetPoint("LEFT", anchor, "TOPLEFT", x + (i - 1) * GroupesPanel.ROLE_SLOT, y)
+            c.icon:Show()
+        else
+            c.icon:Hide()
         end
+        c.count:Hide()
     end
-    for j = i + 1, #icons do icons[j].icon:Hide(); icons[j].count:Hide() end
+end
+
+-- An available player's columns, for a row `w` wide: the name and its level
+-- from `name` (nameW), the role slots at `roles`, what they look for at
+-- `what` (whatW, up to the age, or up to Inviter for a leader), the age
+-- right-aligned at `right`; the note under the name, to the right end. The
+-- roles' x is measured (MeasureColumns): after the name's column, or later
+-- when the section's title would reach the Rôles heading above them.
+function GroupesPanel.PlayerColumns(w, invite)
+    local P, C = GroupesPanel.PLAYER, GroupesPanel.COLS
+    local right = (w or GroupesPanel.WIDTH) - S.rightPad
+    local roles = P.rolesX or (P.x + S.playerName + P.nameGap)
+    local what = roles + GroupesPanel.ROLE_TRIO + P.whatGap
+    local age = right - C.age.w
+    local stop = (invite and (right - P.inviteW) or age) - S.colGap
+    return { name = P.x, nameW = roles - P.nameGap - P.x, roles = roles, what = what, whatW = math.max(1, stop - what),
+             age = age, right = right, noteW = right - P.x }
 end
 
 -- The columns' x, from the row's left, for a row `w` wide. Taille, Min. and
@@ -766,14 +816,22 @@ function GroupesPanel.MeasureColumns(fs, force)
     C.min.w = math.max(F.min, head("min"), w("number", "60+") + pad)
     C.age.w = math.max(F.age, head("age"), w("age", L("GROUPS_NOW")) + pad, w("age", L("GROUPS_MIN", 59)) + pad)
     -- Three fixed role slots; Rôles' label and Depuis' share the header
-    -- over them (the age is on the second line).
+    -- over them (the age is on the second line), a heading's gap apart.
     C.need.slot = pair + S.pairGap
     C.need.trio = 3 * pair + 2 * S.pairGap
-    C.need.w = math.max(F.need, head("need") + S.colGap + head("age"), C.need.trio)
+    C.need.w = math.max(F.need, head("need") + S.headGap + head("age"), C.need.trio)
+    -- Joueurs disponibles: its Rôles heading centred over the role slots,
+    -- clear of the title and a two-digit count; the slots move right only
+    -- when the title needs it (never a name's column narrower).
+    local P, X = GroupesPanel.PLAYER, GroupesPanel.HEAD_X
+    local titleEnd = X.fold + w("section", L("GROUPS_SEC_PLAYERS")) + X.count + w("section", "(99)")
+    local rolesHead = w("col", L("GROUPS_PCOL_roles"))
+    P.rolesX = math.max(P.x + S.playerName + P.nameGap,
+                        math.ceil(titleEnd + S.headGap + rolesHead / 2 - GroupesPanel.ROLE_TRIO / 2))
     fs:SetText("")
     measuredFor = lang
 end
-GroupesPanel._forgetMeasure = function() measuredFor = nil end
+GroupesPanel._forgetMeasure = function() measuredFor = nil; GroupesPanel.PLAYER.rolesX = nil end
 
 -- The instance's name in its font, a step smaller while too long, then cut.
 function GroupesPanel.FitName(fs, text, w)
@@ -863,6 +921,11 @@ function BUILD.header(row)
             b:SetScript("OnLeave", hideTip)
         end
         row.cols[k] = b
+    end
+    -- Joueurs disponibles' headings: plain labels (no sort).
+    row.pcols = {}
+    for k, justify in pairs({ roles = "CENTER", what = "LEFT", age = "RIGHT" }) do
+        row.pcols[k] = styled(row, "col", justify)
     end
     row:SetScript("OnClick", function(self)
         local el = self.el
@@ -1029,24 +1092,30 @@ function BUILD.apply(row)
     row.error:SetPoint("TOPRIGHT", row, "TOPRIGHT", -S.rightPad, -9)
 end
 
-GroupesPanel.PLAYER_X = 32
 function BUILD.player(row)
+    local P = GroupesPanel.PLAYER
     backing(row)
-    row.icon = tex(row); row.icon:SetTexture(PP.Annuaire.ART.classes); row.icon:SetSize(18, 18)
-    row.icon:SetPoint("LEFT", row, "LEFT", 8, 0)
+    row.icon = tex(row); row.icon:SetTexture(PP.Annuaire.ART.classes); row.icon:SetSize(P.icon, P.icon)
+    row.icon:SetPoint("LEFT", row, "TOPLEFT", P.iconX, P.mid1)
     row.name = styled(row, "who", "LEFT")
-    row.name:SetPoint("LEFT", row, "LEFT", GroupesPanel.PLAYER_X, 0)
+    row.name:SetPoint("LEFT", row, "TOPLEFT", P.x, P.mid1)
     row.level = styled(row, "level", "LEFT")
     row.level:SetPoint("LEFT", row.name, "RIGHT", 4, 0)
     needIcons(row, "roles", 3)
     row.what = styled(row, "text", "LEFT")
     row.note = styled(row, "note", "LEFT")
+    row.note:SetPoint("LEFT", row, "TOPLEFT", P.x, P.mid2)
     row.age = styled(row, "age", "RIGHT")
-    row.invite = button(row, 64, S.rowButton, function(self) GroupesPanel.InviteFlag(self:GetParent().el) end)
+    -- Inviter: a leader's, under the pointer only, in the age's place.
+    row.invite = button(row, P.inviteW, S.rowButton, function(self) GroupesPanel.InviteFlag(self:GetParent().el) end)
+    row.invite:SetMotionScriptsWhileDisabled(true)
+    row.invite:SetScript("OnEnter", function(self) GroupesPanel.PlayerTip(self:GetParent()) end)
+    row.invite:SetScript("OnLeave", function(self) hideTip(); GroupesPanel.PlayerHover(self:GetParent()) end)
+    row.invite:Hide()
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(self, b) GroupesPanel.ClickPlayer(self, b) end)
-    row:SetScript("OnEnter", function(self) GroupesPanel.PlayerTip(self) end)
-    row:SetScript("OnLeave", hideTip)
+    row:SetScript("OnEnter", function(self) GroupesPanel.PlayerHover(self, true); GroupesPanel.PlayerTip(self) end)
+    row:SetScript("OnLeave", function(self) hideTip(); GroupesPanel.PlayerHover(self) end)
 end
 
 function BUILD.applicant(row)
@@ -1143,10 +1212,7 @@ end
 function BUILD.hidden(row)
     row.text = styled(row, "hint", "LEFT")
     row.text:SetPoint("LEFT", row, "LEFT", 10, 0)
-    row.all = link(row, function()
-        view.showAll = true
-        GroupesPanel.Redraw(true)
-    end)
+    row.all = link(row, function() GroupesPanel.ShowAll() end)
     row.all:SetPoint("LEFT", row.text, "RIGHT", 8, 0)
 end
 
@@ -1157,7 +1223,10 @@ function BUILD.filtered(row)
     row.why = styled(row, "hint", "LEFT")
     row.why:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -5)
     row.why:SetPoint("RIGHT", row, "RIGHT", -10, 0)
-    row.reset = link(row, function() GroupesPanel.ResetFilters() end)
+    row.reset = link(row, function(self)
+        local el = self:GetParent().el
+        if el and el.grouped then GroupesPanel.ShowAll() else GroupesPanel.ResetFilters() end
+    end)
     row.reset:SetPoint("TOPRIGHT", row, "TOPRIGHT", -S.rightPad, -6)
 end
 
@@ -1184,12 +1253,28 @@ function INIT.header(row, el)
     local A = PP.Annuaire.ART
     row.toggle:SetShown(el.foldable == true)
     if el.foldable then row.toggle:SetTexture(el.folded and A.plus or A.minus) end
+    local X = GroupesPanel.HEAD_X
+    local titleX = el.foldable and X.fold or X.plain
     row.title:ClearAllPoints()
-    row.title:SetPoint("LEFT", row, "LEFT", el.foldable and 26 or 8, 0)
+    row.title:SetPoint("LEFT", row, "LEFT", titleX, 0)
     row.title:SetText(el.title)
     row.count:ClearAllPoints()
-    row.count:SetPoint("LEFT", row.title, "RIGHT", 6, 0)
+    row.count:SetPoint("LEFT", row.title, "RIGHT", X.count, 0)
     row.count:SetText(el.count and ("(" .. el.count .. ")") or "")
+    -- Joueurs disponibles: Rôles centred over the role slots (never on the
+    -- title), Activité over what they look for, Depuis over the ages.
+    for _, fs in pairs(row.pcols) do fs:SetShown(el.pcols == true) end
+    if el.pcols then
+        local pc, pcs = GroupesPanel.PlayerColumns(row:GetWidth()), row.pcols
+        pcs.roles:SetText(L("GROUPS_PCOL_roles"))
+        pcs.what:SetText(L("GROUPS_PCOL_what"))
+        pcs.age:SetText(L("GROUPS_COL_age"))
+        local titleEnd = titleX + width(row.title) + X.count + width(row.count)
+        local centre = math.max(pc.roles + GroupesPanel.ROLE_TRIO / 2, titleEnd + S.headGap + width(pcs.roles) / 2)
+        pcs.roles:ClearAllPoints(); pcs.roles:SetPoint("CENTER", row, "LEFT", centre, 0)
+        pcs.what:ClearAllPoints(); pcs.what:SetPoint("LEFT", row, "LEFT", pc.what, 0)
+        pcs.age:ClearAllPoints(); pcs.age:SetPoint("RIGHT", row, "LEFT", pc.right, 0)
+    end
     local cols, C = GroupesPanel.Columns(row:GetWidth()), GroupesPanel.COLS
     local sort = GroupesPanel.Sort()
     for k, b in pairs(row.cols) do
@@ -1216,9 +1301,9 @@ function INIT.header(row, el)
             ax = tw + 2
         elseif k == "need" then
             -- Centred over the three role slots; moved left only as far as
-            -- Depuis needs (a long label: Rôles and Depuis in French).
+            -- a heading's gap before Depuis needs, never before the slots.
             w = ageLeft - S.colGap - cols.need
-            local centre = math.min((C.need.trio or w) / 2, w - tw / 2)
+            local centre = math.max(tw / 2, math.min((C.need.trio or w) / 2, ageLeft - S.headGap - cols.need - tw / 2))
             b:SetPoint("LEFT", row, "LEFT", cols.need, 0)
             b.text:SetPoint("CENTER", b, "LEFT", centre, 0)
         else
@@ -1298,7 +1383,7 @@ function INIT.listing(row, el)
     row.size:ClearAllPoints(); row.size:SetPoint("LEFT", row, "TOPLEFT", cols.size, L1.mid); row.size:SetWidth(GroupesPanel.COLS.size.w)
     row.size:SetText(GroupesPanel.SizeText(l.size, l.capacity))
     row.min:ClearAllPoints(); row.min:SetPoint("LEFT", row, "TOPLEFT", cols.min, L1.mid); row.min:SetWidth(GroupesPanel.COLS.min.w)
-    row.min:SetText((l.minLevel or 0) > 0 and L("GROUPS_LVL_SHORT", l.minLevel) or "")
+    GroupesPanel.SetMin(row.min, l.minLevel)
     drawNeed(row.chips, l.need, cols.need, L1.mid, row)
     -- Line 2, its own width: the leader, the level, the note, then the age
     -- at its right end.
@@ -1389,42 +1474,49 @@ function INIT.player(row, el)
     PP.Annuaire.ClassIcon(row.icon, who.classToken or (el.me and me.classToken))
     local name = who.name
     if el.me then name = "|cffffd100" .. esc(who.plain) .. " " .. L("GROUPS_YOU") .. "|r" end
-    -- The name and its level whole in their column (the name its own width,
-    -- cut only past it), so the roles line up from row to row.
+    -- Line 1. The name and its level whole in their column (the name its
+    -- own width, cut only past it), so the role slots line up from row to
+    -- row; then what they look for, cut by the client; the age at the end.
+    local canInvite = el.leading and not el.me
+    local pc, P = GroupesPanel.PlayerColumns(row:GetWidth(), canInvite), GroupesPanel.PLAYER
     row.name:SetText(name)
     local level = el.me and me.level or who.level
     row.level:SetText(level and tostring(level) or "")
     local lw = level and (width(row.level) + 4) or 0
-    row.name:SetWidth(width(row.name) + lw > S.playerName and math.max(1, S.playerName - lw) or 0)
-    local rolesX = GroupesPanel.PLAYER_X + S.playerName + 6
-    drawRoles(row.roles, f.roles, rolesX, row)
-    local canInvite = el.leading and not el.me
-    row.invite:SetShown(canInvite)
-    if canInvite then
-        row.invite:ClearAllPoints()
-        row.invite:SetPoint("RIGHT", row, "RIGHT", -42, 0)
-        row.invite:SetText(L("GROUPS_INVITE"))
-        row.invite:SetEnabled(not current.ended[el.key])
-    end
-    row.age:ClearAllPoints(); row.age:SetPoint("RIGHT", row, "RIGHT", -S.rightPad, 0)
-    row.age:SetText(el.me and "" or GroupesPanel.Age(f.start, t))
-    -- Then what they look for, and the note in what is left (with Inviter,
-    -- the tooltip has it), each cut by the client.
-    local cols = GroupesPanel.Columns(row:GetWidth())
-    local whatX = rolesX + 3 * (S.role + 1) + 6
-    local endX = canInvite and (cols.right + S.rightPad - 42 - row.invite:GetWidth() - 6) or (cols.age - S.colGap)
+    row.name:SetWidth(width(row.name) + lw > pc.nameW and math.max(1, pc.nameW - lw) or 0)
+    drawRoleSlots(row.roles, f.roles, pc.roles, P.mid1, row)
     row.what:SetText(playerWhat(f))
-    local ww = math.max(1, math.min(width(row.what), endX - whatX))
     row.what:ClearAllPoints()
-    row.what:SetPoint("LEFT", row, "LEFT", whatX, 0)
-    row.what:SetWidth(ww)
-    local rest = math.floor(endX - whatX - ww - 6)
-    row.note:SetText(esc(f.note or ""))
-    row.note:SetShown(not canInvite and rest >= S.minNote and (f.note or "") ~= "")
-    row.note:ClearAllPoints()
-    row.note:SetPoint("LEFT", row.what, "RIGHT", 6, 0)
-    row.note:SetWidth(math.max(1, rest))
+    row.what:SetPoint("LEFT", row, "TOPLEFT", pc.what, P.mid1)
+    row.what:SetWidth(math.max(1, math.min(width(row.what), pc.whatW)))
+    row.age:ClearAllPoints(); row.age:SetPoint("RIGHT", row, "TOPLEFT", pc.right, P.mid1)
+    row.age:SetText(el.me and "" or GroupesPanel.Age(f.start, t))
+    row.invite:ClearAllPoints(); row.invite:SetPoint("RIGHT", row, "TOPLEFT", pc.right, P.mid1)
+    row.invite:SetText(L("GROUPS_INVITE"))
+    row.invite:SetEnabled(not current.ended[el.key])
+    GroupesPanel.PlayerHover(row)
+    -- Line 2, only with a note: under the name, to the row's end, cut by
+    -- the client (the tooltip has it whole). A row held under the pointer
+    -- keeps its height until the rebuild.
+    local note = f.note or ""
+    row.note:SetText(esc(note))
+    row.note:SetWidth(pc.noteW)
+    row.note:SetShown(note ~= "" and el.h >= GroupesPanel.H.playerNote)
     if el.me then paint(row, S.pending, S.accent) else paint(row, nil) end
+end
+
+-- A leader's Inviter shows under the pointer only, over the age (hidden
+-- meanwhile): nothing else on the row moves. `over`: the pointer is on the
+-- row (else asked: leaving the row for its own Inviter keeps it).
+function GroupesPanel.PlayerHover(row, over)
+    local el = row.el
+    if over == nil then
+        local v = row:IsMouseOver()
+        over = not API.IsSecret(v) and v == true
+    end
+    local on = el ~= nil and el.leading == true and not el.me and over == true
+    row.invite:SetShown(on)
+    row.age:SetShown(not on)
 end
 
 function INIT.applicant(row, el)
@@ -1484,7 +1576,7 @@ function INIT.mine(row, el)
     row.size:ClearAllPoints(); row.size:SetPoint("LEFT", row, "TOPLEFT", cols.size, cy); row.size:SetWidth(GroupesPanel.COLS.size.w)
     row.size:SetText(GroupesPanel.SizeText(mine.size, mine.capacity))
     row.min:ClearAllPoints(); row.min:SetPoint("LEFT", row, "TOPLEFT", cols.min, cy); row.min:SetWidth(GroupesPanel.COLS.min.w)
-    row.min:SetText((mine.minLevel or 0) > 0 and L("GROUPS_LVL_SHORT", mine.minLevel) or "")
+    GroupesPanel.SetMin(row.min, mine.minLevel)
     drawNeed(row.chips, mine.need, cols.need, cy, row)
     row.notice:SetText(el.notice and L(el.notice) or "")
     local b1, b2, b3 = row.b1, row.b2, row.b3
@@ -1535,6 +1627,12 @@ function INIT.hidden(row, el)
 end
 
 function INIT.filtered(row, el)
+    if el.grouped then
+        row.text:SetText(L("GROUPS_GROUPED"))
+        row.why:SetText(L("GROUPS_GROUPED_HINT"))
+        linkText(row.reset, L("GROUPS_SHOW_ALL"))
+        return
+    end
     row.text:SetText(L("GROUPS_FILTERED"))
     row.why:SetText(el.reasons and L("GROUPS_FILTERED_WHY", el.reasons) or L("GROUPS_FILTERED_ACT"))
     linkText(row.reset, L("GROUPS_RESET_FILTERS"))
@@ -1649,6 +1747,14 @@ function GroupesPanel.Reveal(which)
     end
 end
 
+-- Tout afficher: what Groupes compatibles hides, shown for this visit; the
+-- saved filters (the box, the activity, the roles) untouched, and applying
+-- still refused where it was (Groupes.Eligible).
+function GroupesPanel.ShowAll()
+    view.showAll = true
+    GroupesPanel.Redraw(true)
+end
+
 -- Every group back: all activities, no role narrowing, and those Groupes
 -- compatibles hides shown for this visit (as Tout afficher).
 function GroupesPanel.ResetFilters()
@@ -1701,7 +1807,8 @@ function GroupesPanel.ListingTip(row)
     local a = GroupesPanel.Activity(l.activity)
     local lines = { { a and a.full or GroupesPanel.ActivityName(l.activity, l.kind) } }
     if a and a.other then lines[#lines + 1] = { L("GROUPS_OTHER_LANG", a.other), 0.7, 0.7, 0.7 } end
-    lines[#lines + 1] = { L("GROUPS_TIP_LEVEL", GroupesPanel.KindText(l.kind), (l.minLevel or 0) > 0 and l.minLevel or "-"), 1, 1, 1 }
+    lines[#lines + 1] = { (l.minLevel or 0) > 0 and L("GROUPS_TIP_LEVEL", GroupesPanel.KindText(l.kind), l.minLevel)
+                          or L("GROUPS_TIP_NO_LEVEL", GroupesPanel.KindText(l.kind)), 1, 1, 1 }
     local who = GroupesPanel.Person(current.src, l.guid, l.name)
     local whoLine = who.name .. (who.className and (" · " .. who.className) or "") .. (who.level and (" " .. who.level) or "")
     lines[#lines + 1] = { whoLine }
@@ -1711,8 +1818,12 @@ function GroupesPanel.ListingTip(row)
     for _, r in ipairs(GroupesPanel.ROLES) do
         if (l.need[r] or 0) > 0 then needs[#needs + 1] = l.need[r] .. " " .. GroupesPanel.RoleWord(r) end
     end
-    lines[#lines + 1] = { #needs > 0 and L("GROUPS_TIP_GROUP", GroupesPanel.SizeText(l.size, l.capacity), table.concat(needs, ", "))
-                          or L("GROUPS_TIP_NO_NEED", GroupesPanel.SizeText(l.size, l.capacity)), 0.8, 0.8, 0.8 }
+    -- An activity without a maximum size (Autre): the count is the group's
+    -- members so far, said so.
+    local size = (l.capacity and l.capacity > 0) and GroupesPanel.SizeText(l.size, l.capacity)
+                 or L("GROUPS_TIP_NO_CAP", l.size or 1)
+    lines[#lines + 1] = { #needs > 0 and L("GROUPS_TIP_GROUP", size, table.concat(needs, ", "))
+                          or L("GROUPS_TIP_NO_NEED", size), 0.8, 0.8, 0.8 }
     lines[#lines + 1] = { (t - (l.start or t)) < 60 and L("GROUPS_TIP_POSTED_NOW") or L("GROUPS_TIP_POSTED", math.floor((t - l.start) / 60)), 0.6, 0.6, 0.6 }
     if l.app then
         local text, kind = GroupesPanel.AppText(l.app)
@@ -1746,7 +1857,8 @@ function GroupesPanel.PlayerTip(row)
     if f.note and f.note ~= "" then lines[#lines + 1] = { L("GROUPS_QUOTE", esc(f.note)), 1, 1, 1 } end
     if not el.me then
         lines[#lines + 1] = { (t - (f.start or t)) < 60 and L("GROUPS_TIP_SINCE_NOW") or L("GROUPS_TIP_SINCE", math.floor((t - f.start) / 60)), 0.6, 0.6, 0.6 }
-        lines[#lines + 1] = { L(el.leading and "GROUPS_TIP_INVITE" or "GROUPS_TIP_WHISPER"), 0.2, 0.9, 0.2 }
+        if el.leading then lines[#lines + 1] = { L("GROUPS_TIP_INVITE"), 0.2, 0.9, 0.2 } end
+        lines[#lines + 1] = { L("GROUPS_TIP_WHISPER"), 0.2, 0.9, 0.2 }
     end
     tipLines(row, lines)
 end
