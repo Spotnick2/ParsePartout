@@ -12,7 +12,9 @@ Deploy it with `pwsh Tools\deploy.ps1 -Probe`, then `/reload` in game:
   `portraits`, `armoryid`.
 - `/fp steps partout owner`, `officer` and `annuaire` start the procedures below; the group
   board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`,
-  and its publishing form's (`Tools/PartoutProbe/Publier.lua`) is `publier`;
+  and its publishing form's (`Tools/PartoutProbe/Publier.lua`) is `publier`; the board beside the
+  V3 frames (`Tools/PartoutProbe/Tableau.lua`) is `tableau`, and PR D's two-client acceptance run
+  (`Tools/PartoutProbe/Alertes.lua`) is `chef` on the leader's client with `candidat` on the other;
   the Armory pack's (#36, `Tools/PartoutProbe/Armory.lua`) is `armurerie`.
 - Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log, and
   `PartoutProbeDB.groupes.activities[<locale>]`: every activity's name in that client's language)
@@ -168,6 +170,37 @@ switches the addon's language and the finder's scale, and puts both back at the 
 (the language found is kept in `PartoutProbeDB.publier`, so a `/reload` on the way loses
 nothing). `tests/test_probe_publier.lua` walks it on the stub finder and checks each state's
 snapshot.
+
+**tableau** (#6, the V3 comparison carried from PR C to PR D's in-game run; one client, a dev
+build, out of combat, in Parse Partout). Hands-free: each setup runs on arriving at its step, and
+the next one waits for the redraws, logs the board as drawn (the rows' kinds, the mode, the
+scroll, the tooltip's first line) and takes a screenshot. The states, by V3 frame: 1 browsing
+(`/pp demo`), 2 applying (the first joinable listing's inline form), 15 a long board (scrolled to
+the end), 17 long texts (the longest note's tooltip), 9 publishing (`groupe`), the `quatre` demo's
+form, 10 the leader (`groupe` published, three applicants) and 11 a raid (`raid` published on
+Molten Core with no minimum, five applicants); in French and English (the addon's language: an
+English client keeps its own instance and class names), at effective scales 0.64, 0.8 and 1.0:
+48 shots, about 5 s each. Nothing is sent or invited (the demo). The language and the finder's
+scale are put back at the end or on Stop (the language found is kept in
+`PartoutProbeDB.tableau`). `tests/test_probe_tableau.lua` walks it on the stub finder.
+
+**chef** and **candidat** (#6, PR D's acceptance run; the owner's two accounts, both in Parse
+Partout with the probe, solo; the live board). A (`chef`) leads, B (`candidat`) applies; each
+step waits on what its own client has, so the panels keep in step without talking. A: a listing;
+B's application gives one line (the [Voir] links the board made) and the button's count; the
+sound (asked); the button's tooltip line; [Voir] with the right button, then the button's
+left-click, each at B's row (the panel's pin) with the count gone; B's second application gives
+no second line; Shift-left-click the board, a plain left-click with nothing new the directory;
+the combat refusal (optional); Refuser; a one-spot listing; B's availability and a whisper from
+its row (`CHAT_MSG_WHISPER_INFORM`); Inviter (the invited row has no Inviter); the join filling
+the listing and lowering B's availability; Republier sending nothing; the switch off clearing
+every count, then on; a last listing, then A logs out. B: A's listing counted until the board
+shows it; the application, withdrawn and made again; the refusal and the invite counted as
+answers; a `/reload` (what B needs after it is kept in `PartoutProbeDB.alertes`) and A's listing
+back by the query; the availability, lowered on joining; A's listing ended by A's switch, hidden
+once A reads offline, gone at its expiry. The log holds our strings, GUIDs and the board's ids.
+`tests/test_probe_alertes.lua` drives each procedure's waits with the other client's messages;
+the group, the `/reload` and the logoff are left to the game.
 
 ## Measured
 
