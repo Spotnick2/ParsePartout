@@ -220,10 +220,27 @@ local function build()
     local openHint = label(panel, "OPTIONS_OPEN_DIRECTORY_HINT", "GameFontDisableSmall")
     openHint:SetPoint("TOPLEFT", openBox, "BOTTOMLEFT", 28, 0)
 
+    -- The group board (#6): its switch first; its finer settings go under it.
+    local groups = label(panel, "OPTIONS_GROUPS", "GameFontNormal")
+    groups:SetPoint("TOPLEFT", openHint, "BOTTOMLEFT", -24, -16)
+    local board = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
+    board:SetSize(24, 24)
+    board:SetPoint("TOPLEFT", groups, "BOTTOMLEFT", -4, -6)
+    board:SetScript("OnClick", function(self) PP.Settings.SetGroupBoard(self:GetChecked() == true) end)
+    local boardLabel = board.text or label(panel, "", "GameFontHighlight", true)
+    if not board.text then boardLabel:SetPoint("LEFT", board, "RIGHT", 4, 0) end
+    refreshers[#refreshers + 1] = function()
+        board:SetChecked(PP.db.groupBoard ~= false)
+        boardLabel:SetText(L("OPTIONS_GROUP_BOARD"))
+    end
+    Options._test.groupBoard = board
+    local boardHint = label(panel, "OPTIONS_GROUP_BOARD_HINT", "GameFontDisableSmall")
+    boardHint:SetPoint("TOPLEFT", board, "BOTTOMLEFT", 28, 0)
+
     -- The What's new window after an update (#45).
     local newsBox = API.SafeFrame("CheckButton", panel, "UICheckButtonTemplate", "text")
     newsBox:SetSize(24, 24)
-    newsBox:SetPoint("TOPLEFT", openHint, "BOTTOMLEFT", -28, -12)
+    newsBox:SetPoint("TOPLEFT", boardHint, "BOTTOMLEFT", -28, -12)
     newsBox:SetScript("OnClick", function(self) PP.Settings.SetWhatsNew(self:GetChecked() == true) end)
     local newsLabel = newsBox.text or label(panel, "", "GameFontHighlight", true)
     if not newsBox.text then newsLabel:SetPoint("LEFT", newsBox, "RIGHT", 4, 0) end

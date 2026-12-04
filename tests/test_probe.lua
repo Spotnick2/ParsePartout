@@ -389,6 +389,31 @@ for _ = 1, 5 do Gp.tallyClick(through, 100, -200, 458, 535, oursF) end
 Gp.tallyClick(through, 150, -250, 458, 535, theirs)
 check(not Gp.coverResult(through), "  one click reaching Blizzard's fails it, however many were ours")
 
+-- lister (rev 2): the shipped board, not the probe's stand-in page.
+local realP = CreateFrame("Frame")
+local realRow = CreateFrame("Button", nil, CreateFrame("Frame", nil, realP))
+local boardFns = {}
+rawset(_G, "ParsePartout", { FinderTab = { Page = function() return realP end,
+    OnChange = function(fn) boardFns[#boardFns + 1] = fn end } })
+local board = Gp.newTally()
+eq(Gp.tallyClick(board, 100, -200, 458, 535, realRow), "ours", "lister: a click on a row of the shipped board is ours")
+eq(Gp.tallyClick(board, 100, -200, 458, 535, theirs), "Blizzard's", "  Blizzard's still counted against it")
+check(Gp.hookReal(), "  the board's shows are followed")
+Gp.mark()
+Gp.G.tabN = 1
+realP:Show()
+check(not Gp.realOver(1)(), "  a board already shown before the step doesn't count")
+for _, fn in ipairs(boardFns) do fn("shown") end
+check(Gp.realOver(1)(), "  shown over Lister: the step goes on")
+check(Gp.coverShown(), "  its clicks are watched")
+check(not Gp.realOver(2)(), "  over another tab: not")
+realP:Hide()
+check(not Gp.realOver(1)(), "  hidden: not")
+check(not Gp.coverShown(), "  nor watched")
+rawset(_G, "ParsePartout", nil)
+check(not Gp.realOver(1)(), "  no board loaded: not")
+eq(Gp.tallyClick(board, 100, -200, 458, 535, realRow), "Blizzard's", "  without the board, its frames are no longer ours")
+
 -- The finder now: no finder in the stub client, said so.
 newLog()
 SlashCmdList.FOREVERPROBE("partout finder")
@@ -609,7 +634,7 @@ newLog()
 -- The procedures are defined.
 SlashCmdList.FOREVERPROBE("steps")
 local listed = { owner = false, officer = false, annuaire = false, finder = false, onglet = false, groupes = false,
-    instance = false, couverture = false, armurerie = false, chargement = false }
+    instance = false, couverture = false, lister = false, armurerie = false, chargement = false, publier = false }
 for _, l in ipairs(FP.lines) do
     for name in pairs(listed) do
         if l.text:find("partout " .. name .. "%f[^%w]") then listed[name] = true end   -- the whole name
@@ -618,10 +643,11 @@ end
 check(listed.owner, "the owner procedure is listed")
 check(listed.officer, "the officer procedure is listed")
 check(listed.annuaire, "the annuaire procedure is listed")
-for _, name in ipairs({ "finder", "onglet", "couverture", "groupes", "instance" }) do
+for _, name in ipairs({ "finder", "onglet", "couverture", "lister", "groupes", "instance" }) do
     check(listed[name], "the " .. name .. " procedure is listed (#6)")
 end
 check(listed.armurerie, "the armurerie procedure is listed (#36)")
+check(listed.publier, "the publier procedure is listed (#6, the publishing form's states)")
 
 -- Nothing in chat but the deliberate stimulus (none was printed here).
 eq(#newChat(), 0, "nothing in chat")

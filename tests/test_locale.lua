@@ -7,11 +7,12 @@ dofile("tests/harness.lua")
 local PP = loadAddon()
 local S = PP.Locale.STRINGS
 
--- Every key exists in both languages, as a non-empty string, with the same
--- format specifiers in the same order.
+-- Every key exists in both languages, as a non-empty string, taking the
+-- same arguments in the same order (the conversions; "%.0s" takes a name
+-- one language leaves out).
 local function specs(s)
     local out = {}
-    for spec in s:gmatch("%%[%-%d%.]*%a") do out[#out + 1] = spec end
+    for spec in s:gmatch("%%[%-%d%.]*(%a)") do out[#out + 1] = spec end
     return table.concat(out, " ")
 end
 for _, pair in ipairs({ { "fr", "en" }, { "en", "fr" } }) do

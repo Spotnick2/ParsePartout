@@ -8,7 +8,8 @@ vanilla-style group finder (`LFGParentFrame`), with a "Groupes" button in the An
 GUILD only, listings in memory, instances by id with the client's own names: it complements the
 game's finder, it doesn't replace it.
 
-**Status: planned.** The plan was agreed with Codex (14 rounds for sections 1-8, 3 for the V3
+**Status: PR A and PR B merged, PR C in review** (the finder tab, the board, the instance data,
+the kill switch, the demo). The plan was agreed with Codex (14 rounds for sections 1-8, 3 for the V3
 changes, 3 for the kill switch, 2026-12-03) and is posted on #6. The HTML mockups (V3, frames
 1-17) are the approved visual and functional baseline. Delivery (`Part of #6` until the last):
 - **PR A**: this document and the probe's procedures for the board (`docs/FOREVER-PROBE.md`).
@@ -21,7 +22,7 @@ changes, 3 for the kill switch, 2026-12-03) and is posted on #6. The HTML mockup
 A probe result that contradicts a rule here wins: the rule changes in the same PR, and the plan
 goes back to Codex. The player-facing description will be the README.
 
-## Where the code will be
+## Where the code is
 
 The core's client dependencies are injected (`NewCore(d, carry)`, as `Versions.lua`): `send`
 (Comm.Send's five arguments), `now`, `after`, `random`, `guild`, `lookup`, `byGuid`, `self`,
@@ -35,22 +36,25 @@ query timing a new core takes over.
 |---|---|---|
 | `Wire.lua` | B | `Wire.EncodeFit`: like `Encode`, the last field cut to fit 255 bytes, never inside a UTF-8 character |
 | `Comm.lua` | #3 | `Comm.Send`'s optional fifth argument `still()`, checked before an immediate send and when a queued message leaves (`"stale"`); a line reported timed out never leaves afterwards. The hello (#3) added it; PR B uses it |
-| `Groupes.lua` | B, C, D | pure: codecs per kind, `CleanNote`, `NextSerial`, `Capacity`, `Eligible`, `NewCore(d, carry)` (B); `Demo` (C); the core's `Unseen` / `Seen` (D) |
+| `Groupes.lua` | B, D | pure: codecs per kind, `CleanNote`, `NextSerial`, `Capacity`, `Eligible`, `NewCore(d, carry)` (B); the core's `Unseen` / `Seen` (D) |
 | `Roster.lua` | B | rows gain `offline`: true only when the flag reads a plain `false` |
-| `GroupesLive.lua` | C | builds the core: `Comm.On` for the eight kinds, group events, the 15 s tick, the invite `pcall`, the whisper, alerts |
+| `GroupesLive.lua` | C | builds the core: `Comm.On` for the eight kinds, group events, the 15 s tick, the invite `pcall`, the whisper, the switch's drain; `Source()`, what the panel draws (the live board, or the demo's) |
 | `GroupesData.lua` | C | generated, pure, committed: activity id → `{ en, fr, art }`, the art a loading screen's file id |
 | `Tools/groupes_data.py` | C | the generator, from the shared client tables of named builds |
-| `GroupesPanel.lua` | C | the board's content: band, list, forms, footer |
 | `FinderTab.lua` | C | the side tab, the page and its band on `LFGParentFrame`, the hooks, `Open()` |
+| `GroupesPanel.lua` | C | the board's content: the band's filters, the list and its rows, the footer |
+| `GroupesForm.lua` | C | Publier une annonce (and Modifier, Republier) and Me rendre disponible; `Letters` |
+| `GroupesDemo.lua` | C | `/pp demo`, dev builds: a real core fed invented guildmates, nothing sent (below) |
 | `Annuaire.lua` | C | the "Groupes" header button (no count) |
 | `Options.lua` | C, D, E | the Groupes section: the kill switch, then the alert settings under it |
 | `Minimap.lua` | D | the count, its tooltip line, the clicks |
 | `ParsePartout.lua` | C, D | defaults, `PP.Settings`, `/pp groupes` (`groups`), `/pp demo` on dev builds |
 | `Locale.lua` | every PR | every string, French then English |
 
-Load order: `… Versions.lua → Groupes.lua → Roster.lua → … → Comm.lua → GroupesLive.lua →
-Annuaire.lua → … → GuildTab.lua → GroupesData.lua → GroupesPanel.lua → FinderTab.lua →
-Options.lua → Minimap.lua → ParsePartout.lua` (`GroupesData.lua` before its first consumer).
+Load order: `… Versions.lua → Groupes.lua → GroupesData.lua → Hello.lua → Roster.lua → … →
+Comm.lua → GroupesLive.lua → Annuaire.lua → … → GuildTab.lua → FinderTab.lua → GroupesPanel.lua →
+GroupesForm.lua → GroupesDemo.lua → Options.lua → Minimap.lua → ParsePartout.lua`
+(`GroupesData.lua` before its first consumer).
 
 ## Settings
 
@@ -293,24 +297,94 @@ notifications add nothing.
 
 ## The UI (V3)
 
-The approved mockups (V3, frames 1-17) are the reference; PR C commits an export under
-`docs/mockups/`. The page covers Blizzard's active page, never hides it; its top band is its own
+The approved mockups (V3, frames 1-17) are the reference; their sources are in `docs/mockups/`
+(its README says how to read them). A refinement pass after the first in-game look (2026-12-03,
+a design critique of the shipped board) changed the rows, the application's state, the headings,
+the empty state and the forms; this section describes the result, which wins over V3 where they
+differ. Every measurement is a constant at the top of `GroupesPanel.lua` (`STYLE`, `H`, `COLS`)
+or `GroupesForm.lua` (`LAYOUT`): no global scaling. The page covers Blizzard's active page, never hides it; its top band is its own
 frame at HIGH strata, shaped around the eye (P2 decides the arrangement; it is the gate before the
 panel is coded). Our tab is our own `LargeSideTabButtonTemplate`, under the lowest side tab; every
 native selection goes through `PanelTemplates_SetTab`, which our post-hook watches. No field of
 Blizzard's frame is ever written.
 
 - **Sections**: primary ones are the Annuaire's `CollapsibleHeader` bar, with +/- only where a
-  section folds; secondary headers are gold text over a hairline. Browsing: **Groupes en
-  recrutement**, **Joueurs disponibles**. Leading: **Mon groupe** (gold, no toggle: expiry,
-  Prolonger, Modifier, Retirer, pending invites counted), **Candidatures**, **Joueurs
-  disponibles**, **Autres groupes** (folded by default); no footer. One's applications show on
-  their rows, not in a section of their own.
-- **Rows**: the instance thumbnail, the instance name first (white), the leader in class colour
-  with level and main, the note grey; columns Taille, Niv., Recherche (role icons with counts),
-  Depuis. Native font objects (`GameFontNormalLarge`, `GameFontNormalMed1/Med2`,
-  `GameFontNormal`, `GameFontHighlightSmall`); role icons `groupfinder-icon-role-large-*`, class
-  icons as the Annuaire's.
+  section folds; secondary headers are gold text over a hairline. Browsing: **Recrutement**,
+  **Joueurs disponibles**. Leading: **Mon groupe** (gold tint and edge, no toggle: the listing as
+  the others see it, a hairline, then its expiry and Prolonger, Modifier, Retirer on one line),
+  **Candidatures**, **Joueurs disponibles**, **Autres groupes** (folded by default); no footer.
+  One's applications show on their rows, not in a section of their own.
+- **Counters** right of the band's title: "11 groupes · 6 joueurs" ("11 Groups · 6 Players"),
+  gold links that turn white under the pointer (no band behind them), with a native tooltip
+  ("Groupes / Cliquez pour afficher les groupes en recrutement.", "Joueurs / Cliquez pour afficher
+  les joueurs disponibles."); a click unfolds that section and scrolls to its header. Hidden while publishing and
+  on the empty board. The demo's tag ("DÉMO") sits after the title, clear of them.
+- **The empty board** is one centred welcome instead of two empty sections: "Trouvez un groupe
+  dans votre guilde", what's missing, and what to do. Our scroll bar shows only when the rows
+  overflow (`ScrollBar:SetHideIfUnscrollable`). When filters hide every group: "Aucun groupe ne
+  correspond à vos filtres.", why, and **Réinitialiser les filtres** (every activity, no role
+  narrowing, Groupes compatibles' hidden ones shown for the visit, as Tout afficher). An activity
+  chosen after applies at once: the visit's override lifts Groupes compatibles only. When the
+  only reason is being in a group (Groupes compatibles alone hides them all): "Vous êtes déjà
+  dans un groupe." / "Vous pouvez consulter les autres groupes de la guilde." and **Tout
+  afficher**, which shows them for the visit and leaves every saved filter as it is (applying
+  stays refused, the tooltip says why). Each empty state keeps its own words: no group at all,
+  the Activité filter, Groupes compatibles' reasons, the group. A section's column headings
+  show only over rows (a folded or empty section keeps its title, count and +/-).
+- **Rows** (46 px, about 7 in view): the thumbnail (54×34), then two lines, each with its own
+  width (the first build bound both to the instance's, and cut most names).
+  - **Line 1**: the instance name, white, 15 pt, a step smaller (14, 13) while too long, then cut;
+    the columns **Taille**, **Min.** and **Rôles** on its middle, Rôles ending at the row's right
+    edge. The name has everything up to Taille. Rôles has **three fixed slots**, tank, healer,
+    damage, each an icon (19 px) and its count, as wide as an icon and a two-digit count: a role
+    not needed leaves its slot empty (no zero, no grey icon), so each role reads down one column
+    from row to row. The same slots in Mon groupe, the form's preview and the available players'
+    rows (without counts).
+  - **Line 2**, from the text's start to **Depuis** at the row's right end (under Rôles): the
+    leader in class colour · the level (neutral) · the note (soft), "·" muted between them. The
+    name and the level are whole: the name takes its own width (never a measured one, which the
+    client's rendering can exceed by a pixel) and is cut only when the line can't hold it with
+    its level. The note takes what is left, cut by the client with an ellipsis, and goes under
+    30 px. The leader's main and the full note are in the tooltip.
+  - The header: Taille and Min. centred over their columns; Rôles centred over the three slots;
+    Depuis right-aligned at the row's end over the right-aligned ages, its arrow's room kept after
+    it, so it never moves with the sort. Where the two labels can't both sit so (Rôles and
+    Depuis in French, Needed and Age in English), Rôles moves left, never before the slots, until
+    a heading's gap (`STYLE.headGap`, 12) separates them: widening the column would take the
+    instance name's room. Min. shows a subdued "—" when there is no minimum level (the tooltip:
+    "aucun niveau minimum"); Taille without a maximum (Autre) is the members so far, the tooltip
+    saying so ("Groupe de 2, sans taille maximale"). Each column is as wide as its label (with the
+    sort arrow's room) and its widest value, measured in their own fonts once per language:
+    38/40, 60+, three slots, the longest age; Rôles also holds its label and Depuis'. Nothing
+    overlaps, and no font is made smaller to fit.
+  - Colours: the instance white, the leader in class colour, the level neutral grey, the note a
+    soft warm grey (0.85, 0.81, 0.69: readable on the pending rows' amber too), the age dimmer
+    than the note. Alternate rows a faint
+  stripe over a dark backing, a hairline between rows. Native font objects (`GameFontNormalMed2`
+  sections, `GameFontHighlightMed2` instances, `GameFontHighlight` names and numbers,
+  `GameFontHighlightSmall2` supporting text); a size between two objects is the object's own face
+  at that height. Role icons `groupfinder-icon-role-large-*`, class icons as the Annuaire's.
+- **Joueurs disponibles' rows** follow the same principle, their columns in
+  `GroupesPanel.PlayerColumns` (`PLAYER` holds their measures):
+  - **Line 1**: the class icon, the name in class colour and its level, whole in their column
+    (cut only past it), the three fixed role slots (an icon each, no count: a mage's damage is
+    always third, a priest's healing second), what they look for (the client's instance name,
+    or "Tout donjon"...), cut by the client, and the age at the row's right end.
+  - **Line 2, only with a note**: the note under the name, from there to the row's end, in the
+    listings' note font and colour, cut with an ellipsis only past that (the tooltip has it
+    whole). A row without a note is one line (28), with one two (42); the list stacks each at
+    its own height, and a reused row keeps nothing of its last player.
+  - The headings sit in the section's own bar, no row of their own: **Rôles** centred over the
+    slots, **Activité** where what they look for starts, **Depuis** right-aligned over the ages.
+    The slots' place is measured once per language so that Rôles stays clear of the title and a
+    two-digit count (in French the title is longer: the slots move right, never the name's
+    column narrower).
+  - Actions: a click whispers, a right-click opens the player menu (its own invite included),
+    and the tooltip says so. A leader with a listing gets **Inviter** under the pointer only, in
+    the age's place at line 1's end (the age hidden meanwhile; moving onto it keeps it); what
+    they look for always stops before that place, so nothing moves on hover. It is the core's
+    `InviteFlag` (1.7), never automatic; the tooltip adds "Inviter, à droite : l'invitation du
+    jeu".
 - **Sorting** on Taille, Niv. and Depuis: an arrow on the active column, a second click
   reverses; newest first by default; ties by age, then the entry key. Saved in
   `ParsePartoutDB.groups.sort`.
@@ -321,29 +395,133 @@ Blizzard's frame is ever written.
   model, keeping the first visible entry and its offset when it survives.
 - **Entry identity**: expansion, selection, held rows, pinned applications and link targets are
   keyed by (sender GUID, type, `id`); an applicant by that key plus its GUID and `op`.
-- **Filters**: Activité (Toutes, Donjons, Raids, Autres) and the class's role toggles.
+- **Filters**: Activité (Toutes, Donjons, Raids, Autres) and the class's role toggles (a class
+  with one role shows it lit and fixed: there is nothing to narrow).
   **Groupes compatibles** (ticked by default) is `Groupes.Eligible` with the ticked roles; none
   ticked = every role of the class. Its tooltip says exactly that, and that **a group one applied
   to is never hidden by any filter**: it stays, disabled while the listing is expired locally; a
   `GX` or a replacement frees the slot and leaves the result line, even once the row is gone.
 - **Applying** opens inline under the row, one at a time: the role preselected, only needed
-  roles the class can take, a 40-letter note. Then a short status line on the row ("En attente ·
-  Soigneur · 1 min", "Invitation reçue : acceptez-la") with Retirer; the explanation is in its
-  tooltip.
-- **Publishing** (Publier une annonce): Activité (type, instance with its thumbnail, a typed
-  minimum level, prefilled with the instance's `minLevelSuggestion`: `minLevel` is 0 for every
-  activity, P9); Votre groupe (each member a chip read from the party's units; its role icon is
-  the control: dotted = guessed from the class, solid = confirmed, none = the class's only role;
-  tooltip "Rôle suggéré / Ce rôle est estimé selon la classe du personnage. / Cliquez pour le
-  modifier."); Rôles recherchés (three steppers capped at the free spots; the suggestion is the
-  template (dungeon 1/1/3, raid 4/8/28) minus the members' roles, trimmed damage first, then
-  healer, then tank; a value the leader set is kept when the group changes and marked; a conflict
-  is spelled out and blocks Publier; "Rétablir la suggestion"); Note; a live preview drawn by the
-  browsing row's code. A raid shows role counts and unknowns instead of chips. "Visible par la
-  guilde uniquement" is a label, not a choice.
-- **Availability**: a compact panel above the footer (activity, optional instance, the class's
-  roles, note). Once active, a footer status line (its tooltip: it lasts 1 h and ends on joining
-  a group or posting) with Modifier and Retirer; one's own row in gold with "(vous)".
+  roles the class can take (a class with one role sees it, with nothing to tick), a 40-letter
+  note with a placeholder. Then the row itself grows a third line: an hourglass, the state in
+  gold ("En attente · Soigneur"; "Pending · Healer") and Retirer at the right (a secondary
+  button: the dark silver `UIMenuButtonStretchTemplate` the finder's own Delist uses, gold text,
+  its native highlight; the footer's actions stay red), over a warm gold
+  background and a gold edge. Invited: a green tick, "Invitation reçue", a green tint. Ended:
+  grey, "Groupe complet · Candidature fermée" (a `GX f`), "Annonce retirée · Candidature
+  fermée", "Candidature refusée", ..., with OK to dismiss it. When it was sent and what to do are
+  in the tooltip. The states: normal, hover, open (its form under it), pending, invited, ended.
+- **Publishing** (Publier une annonce), every block's height and gap in `GroupesForm.LAYOUT`,
+  stacked by `GroupesForm.Y(rows)` (it fits the finder's 410 units with room above the footer's
+  buttons, the members on one line or two; a five-member dungeon group without scrolling). The
+  blocks from Votre groupe down are pinned to their `Y()` key and set again when the members
+  take two lines: the second line's 24 units come from four section gaps (5 to 2), never from
+  the grid.
+  - **The activity it starts on** (a new listing; editing keeps its own): a raid group (more than
+    5, `IsInRaid`) starts on Raid with no raid chosen ("Choisir un raid", the menu's own
+    placeholder, `SetDefaultText`): several raids fit any raid group, so the player picks one.
+    Otherwise Donjon, on the first dungeon of Blizzard's level-filtered list with room for one
+    more member, else the first. Changing the kind does the same for that kind. Nothing switches
+    by itself afterwards: a party becoming a raid keeps its dungeon, explained (below).
+  - **Activité**: type, instance with its thumbnail, a typed minimum level, prefilled with the
+    instance's `minLevelSuggestion` (`minLevel` is 0 for every activity, P9). Beside the box, the
+    finder's own square refresh button (its Browse page's, smaller): greyed at the instance's
+    minimum, back to it on a click; its tooltip, also while greyed, "Niveau minimum de
+    l'instance : 40" (and "Cliquez pour rétablir le niveau minimum par défaut." when it can), or
+    "Aucun niveau minimum pour cette activité".
+  - **Votre groupe**: one element per member read from the party's units, as wide as its
+    content: the class icon, the name in class colour, the role icon right after it, on a faint
+    ground (`GroupesForm.ChipRows`). Up to 3 members on one line; 4 or 5 may take two. In order:
+    the full names on one line, then on two (as many on the first as it holds); then the first
+    names the same way ("First Surname"; two alike keep their surname's initial, "Hugo É.",
+    whole characters; still alike, their full names: `GroupesForm.FirstNames`); then the first
+    names cut to equal shares of each line (the client's ellipsis). A shortened name is whole,
+    first, in its tooltip. The header on the right: the size against the activity's
+    ("3/5 · 2 places libres"), the size alone with no activity chosen or no capacity ("1 joueur",
+    "24 joueurs"), or for too many "6 membres · 5 au maximum" in amber, never "6/5". **The size
+    is the client's** (`GetNumGroupMembers`, what the core checks), never the elements shown: a
+    member whose name can't be read (secret, not known yet) has no element but takes a spot,
+    counted as an unknown role (Codex on 7851673). The role icon is the control: faint =
+    estimated from the class ("Rôle estimé / Ce rôle a été estimé selon la classe du personnage.
+    / Cliquez sur l'icône du rôle pour le modifier."), solid = confirmed, no highlight and no
+    click for a class with one role; a member whose class can't be read shows the finder's own
+    gold "?" (`UI-LFG-PendingMark`, at the class icon's size, muted; the question-mark icon
+    greyed on a client without it) and no role until one is set ("Rôle inconnu"). **More than 5
+    members**: one line instead, where the members start: each role's icon and count (a small
+    amber "?" when part of it is estimated), then the unknown members' "?" (hidden at 0), each
+    with its tooltip; the size is in the header only. The unknown's tooltip names them (the
+    first 10, then "et 2 autres").
+  - **Rôles recherchés**: a grid under its title and, on the right, the spots allocated against
+    the open ones ("4/4 attribuées", "4/4 allocated"; its tooltip: "4 des 4 places libres sont
+    attribuées aux rôles recherchés."), or the group's state when there is nothing to recruit
+    ("Groupe complet", "Trop de membres", amber; none before an activity is chosen): **Rôle**
+    (icon and word), **Dans le groupe** (what the group has: "—" subdued for none, a white count,
+    with a small amber "?" when some are only estimated from the class; its tooltip "Rôles
+    estimés", what that means, then the role's count, how many confirmed and how many estimated;
+    roles the leader set count, unknown classes don't), **Recherchés** (- n +,
+    capped at the free spots, centred under its heading; a gold dot on a value the leader set;
+    an activity without a capacity, Autre, has no free-spot limit, only the protocol's 40 a role:
+    Codex on 7851673). "Présents" would be gendered: "Dans le groupe". The suggestion is the
+    activity's template (`GroupesForm.Template`: dungeon 1/1/3 for 5, raid 4/8/28 for 40, scaled
+    to another capacity, tanks and healers rounded, at least one each: Upper Blackrock Spire's
+    10 is 2/2/6, Zul'Gurub's 20 is 2/4/14) minus the members' roles, trimmed damage first, then
+    healer, then tank. **Never more than the free spots**: past them (a join, a smaller
+    activity) the suggested values give way first, then the leader's (damage, healer, tank); the
+    leader's stay set and come back with the room, also while the roles are locked (they read 0
+    and come back with a free spot). There is no "too many roles" state. Under the grid, on one line: the one message
+    (`GroupesForm.Validate`, below), else the unknown roles, on the left; on the right, its place
+    kept so nothing moves, **Rétablir les rôles suggérés** (the finder's refresh icon, gold,
+    white under the pointer) only while the roles wanted differ from the suggestion and can
+    change; without it the message takes the line's whole width. Its tooltip says the
+    suggestion comes from the activity and the group. It resets the roles wanted only: not the
+    members' roles, the instance, the minimum level nor the note.
+  - **What stops Publier**: one result (`GroupesForm.Validate`) for the button, the roles'
+    controls, the message, the counters and the preview, checked again by Submit before the core
+    (which refuses `full` and `over` itself). The first that applies, in this order:
+    1. in a group and not its leader: "Seul le chef de groupe, Hugo Érable, peut publier une
+       annonce." (amber: a permission, not a mistake; "Seul le chef de groupe peut publier une
+       annonce." when the leader can't be named). **The draft is read-only**, kept as it is:
+       type, instance, minimum level and its reset, note, the members' roles (no highlight, no
+       click hint in any tooltip) and the roles wanted are off; Annuler stays. The lead back: everything editable again, nothing lost. The board itself offers no
+       Publier to a member: its footer gives way to the same sentence (its "ou modifier" form);
+    2. no activity chosen: no message; the preview's frame says "Choisissez un raid dans la
+       liste…", roles locked, no counter;
+    3. Autre with no instance and no note: "Une activité sans instance demande une note." (amber);
+    4. **more members than the activity holds**: the preview's heading becomes "Le groupe dépasse
+       la capacité de l'activité" (gold) and its frame, wrapped over as many lines as it needs
+       (never cut), "Cette instance peut accueillir jusqu'à 5 joueurs. / Choisissez une activité
+       plus grande ou réduisez votre groupe." ("Mortemines supports up to 5 players. / Select a
+       larger activity or reduce your group size.": the French leaves the client's name out, an
+       article would have to agree; `%.0s` takes it); roles locked at 0;
+    5. **a full group**: no sentence: the header ("5/5 · 0 places libres") and the counter
+       ("Groupe complet", amber) say it; roles locked at 0, the preview kept;
+    6. a minimum level above the game's cap: "Le niveau minimum dépasse le niveau maximum du jeu
+       (60)." (red);
+    7. no role: "Indiquez au moins un rôle recherché." (red).
+    Red is for input to fix, amber for a state. **Publier's tooltip, while it is off, says why**
+    (the line's text; for a full group "Groupe complet / Votre groupe est complet. Aucune place
+    n'est disponible pour cette activité."; too many, the preview's heading and text; no
+    activity, what to do). The activity stays changeable in every state but the first; an
+    activity without a capacity (Autre) is never full. A group that changes while the form is
+    open (a join, a leave, a party becoming a raid, the lead passed or taken back, a role
+    confirmed) redraws it at once: nothing typed or set is lost, and nothing is posted or
+    invited. **Editing a listing that ends meanwhile** (the lead passed, which ends it; its hour
+    over; taken down): the form becomes the draft of a new listing, its values kept, under
+    "Réglages repris de votre annonce précédente", with Publier in place of Mettre à jour; a
+    Mettre à jour clicked before the redraw posts nothing and shows that state (Codex on
+    6c11c35).
+  - **Note**: its heading and its letters (0/80) on one line, the box under it at full width,
+    with its placeholder.
+  - **Aperçu de l'annonce**: a gold heading, the browsing row's own code in a warm frame.
+  - Annuler (and Retirer l'annonce when editing) are secondary buttons, as the rows' Retirer;
+    Publier / Mettre à jour stays the red one. "Visible par la guilde uniquement" is a label, not
+    a choice.
+- **Availability**: a panel above the footer (activity, optional instance, the class's roles,
+  note with a placeholder; a class with one role sees it, nothing to tick). The footer's buttons:
+  **Publier une annonce** and **Me rendre disponible** (en: Post a listing, List myself), the
+  same height, and the list stops above them. Once active, a footer status line (its tooltip: it lasts 1 h and ends on joining
+  a group or posting) with Prolonger in its last 10 min, Modifier and Retirer; one's own row in
+  gold with "(vous)".
 - **The leader's view**: a subtle gold ring on the role icon of applicants and available players
   who fill a role still missing; a filled role dims, "rôle pourvu". An invited row shows its
   countdown and no Inviter. When a role already has as many current invites as open spots,
@@ -358,11 +536,28 @@ Blizzard's frame is ever written.
   zone-in: activity `MapID` → `Map.LoadingScreenID` → `LoadingScreens.NarrowScreenFileDataID`.
   The tables resolve 47 of the 56 dungeon and raid activities (Deadmines 131833, Zul'Farrak
   131885, Molten Core 131851, …), but P9 showed 7 of them as the missing-texture green: their
-  files (ids over 6,000,000, all Forever's own instances) aren't in the client. So 40 have art;
-  the other 16 show the category icon. Drawn with `SetTexture(fileID)` and `SetTexCoord` to a
-  48×28 band (one shared crop, x 0.10-0.90, y 0.20-0.80, which avoids the game's logo at the top
-  of every loading screen; no per-instance override, P9), full brightness, a one-pixel bronze border
-  (`PixelUtil`); a pooled row going back to an icon resets its coordinates. Nothing is shipped:
+  files (ids over 6,000,000, all Forever's own instances, Demon Fall Canyon and Krol'dok
+  Stronghold among them) aren't in the client. The client table `ManifestInterfaceData` lists
+  the interface files the client ships and matches P9 exactly, so the generator keeps a loading
+  screen only when it is there: 40 have art. Drawn with `SetTexture(fileID)` and `SetTexCoord`
+  to a 54×34 thumbnail: one shared crop, centred, at the thumbnail's aspect, y 0.20-0.80 (under
+  the game's logo at the top of every loading screen; no per-instance override, P9).
+- **Without art, an icon, never an empty frame**, in this order (`GroupesPanel.ArtFor`,
+  `GroupesData`): the icon of the instance's zone or of a related instance (Forever's own: Demon
+  Fall Canyon Ashenvale's, Storm Cliffs Azshara's, The Tainted Scar Blasted Lands', The Crystal
+  Vale Silithus', Scarlet Enclave Eastern Plaguelands', Nightmare Grove the Emerald Dream's LFG
+  icon, Karazhan Crypts Karazhan's); else its category's (Blizzard's own LFG icons: dungeon,
+  raid, quest, battleground); an activity with no instance (Autre) the map; nothing known the
+  question mark. Each is checked in the manifest by the generator, which stops on a missing one.
+  An icon is square (34×34, its own edge trimmed), centred, never stretched nor cropped as a
+  loading screen; behind it, the same icon cropped to the thumbnail's aspect and darkened to 30 %,
+  so the frame has no empty margins and its colours match. The client has no landscape art for
+  Demon Fall Canyon or Krol'dok Stronghold (checked in the manifest: their zone icons, the
+  generic LFG backgrounds, nothing of their own). Krol'dok Stronghold's place isn't known: the
+  dungeons' icon. (The first build cropped the category banner, an empty dark strip in the
+  middle: the empty frames.) Every draw sets the size, file, coordinates and tint, so a pooled
+  row keeps nothing of its last use. Full brightness, a one-pixel bronze border, the same
+  component in the list, the card, the form and its preview. Nothing is shipped:
   the client draws its own art. The Encounter Journal doesn't load on Forever (game type
   `camelot`).
 - **Names in both languages**: the shown name is the client's own; `GroupesData.lua` adds the
@@ -415,6 +610,44 @@ Blizzard's frame is ever written.
   - Lines: "Hugo Sapin recherche un soigneur pour Zul'Farrak. [Voir]", "Kira Orage est
     disponible pour Zul'Farrak et peut soigner. [Voir]".
 
+## The demo
+
+`/pp demo [groupe|quatre|plein|raid [6-40] [inconnus]|membre|vide|un]` (English names too: `group`,
+`four`, `full`, `unknown`, `member`, `empty`, `one`), and while it runs `/pp demo +` (a guildmate joins), `/pp demo -`
+(the last one leaves) and `/pp demo chef` (`lead`: the lead passed to a member, or taken back),
+on dev builds only (the deployed TOC's `X-Dev: 1`, or `dev`), with the board on.
+`GroupesDemo.lua` builds a real core (`Groupes.NewCore`) whose dependencies are invented: 50
+guildmates (names, GUIDs and notes wholly invented, three with long names), a guild of its own, the
+player at the character's own level (58 only when the client can't say), so Groupes compatibles
+filters as it does live. Their listings and availabilities reach it
+through its own `OnMessage`, as lines built and decoded as the wire would carry them, and are
+heard again every 3 minutes. Its sends go nowhere and its invites invite nobody; a few answers
+are played back so every state can be seen:
+- **solo** (the default): 14 listings (raids at 60 read "niveau trop bas", an unknown id, long
+  notes) and 8 availabilities (with and without notes, one role to three, a long name with a
+  60-letter note, long instance names); the player has applied to up to four groups (those its level
+  allows): the first is invited after 4 s, the third refused after 7 s, the others wait.
+- **vide**: nothing at all, the empty board.
+- **un**: a single listing, no availability.
+- **groupe**: the player leads a party of 3 (a druid's role guessed from the class); publishing
+  brings 3 applicants; an invited applicant joins 3 s later.
+- **quatre**: a party of 4 with long names and two "Hugo" (the members on two lines).
+- **plein**: the player leads a full party of 5, one with a long name (two lines; the full state).
+- **raid**: the player leads a raid of 24 (`raid 6` to `raid 40` for another size), two members'
+  classes unreadable (six with `inconnus`, in either order: `raid 40 inconnus`); publishing
+  brings 5 applicants. More than 5 members is a raid, also after `+`. Where Blizzard's level
+  filter leaves a category empty (below 60, the raids: P9), the demo's instance menu lists
+  every activity of it the client describes, so a raid of 10, 20 or 40 can be tried on
+  Zul'Gurub or Molten Core at 47. The other categories keep the filter, so the demo opens where
+  a real group would: `plein` at 47 starts on a dungeon of five (full), not Upper Blackrock
+  Spire (10, from 55).
+- **membre**: the player is in a party whose leader has a listing.
+
+It goes through the real opener (`FinderTab.Open`), and the panel draws `GroupesLive.Source()`:
+the demo's while it runs, so showing the page asks the guild nothing. It ends when our page hides,
+and nothing of it is saved (its serials included). Its rows have no member menu and no whisper.
+The band's title is followed by "DÉMO".
+
 ## What the rules wait on
 
 The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and `instance`;
@@ -434,13 +667,11 @@ The probe's four procedures (`/fp steps partout finder`, `onglet`, `groupes` and
 | P10 the alert sound | `groupSound` |
 | P11 `UnitGetAvailableRoles`, secret or not | eligibility, role preselection |
 
-Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P2 over Parcourir and the Who page (no
-click under our page reached a Blizzard control, and every native selection, `/who` included,
-hides it); P3; P4; P5; P6 in a 5-player dungeon (no lockdown); P7 but a promotion; P8 with
+Measured so far (2026-12-03, `docs/FOREVER-PROBE.md`): P1; P2 over Parcourir, the Who page and
+Lister, the last on the shipped board (no click under our page reached a Blizzard control, and
+every native selection, `/who` included, hides it); P3; P4; P5; P6 in a 5-player dungeon (no lockdown); P7 but a promotion; P8 with
 GuildSpy loaded; P9 (the French names from the client table, `wago.py --locale frFR`); P10; P11.
-**Still open: P2 over Lister.** Our page sits above Lister's highest frame level too, but no click
-was made over Lister's controls; PR C's in-game run does it before relying on the cover there (the
-checklist below). On a group member's client, the leader listing the group natively selects
+On a group member's client, the leader listing the group natively selects
 Parcourir there, so our page hides (a native selection, as designed).
 
 ## What the tests will cover
@@ -461,8 +692,56 @@ Parcourir there, so our page hides (a native selection, as designed).
 - `test_roster.lua`: `offline` only for a plain `false`.
 - `test_finder.lua`: the tab on a fake `LFGParentFrame` that fails on any field write; every
   native selection hides ours; the opener's deferred finish and its cancellations.
-- `test_groupes_ui.lua`: rows from a seeded core, Postuler, Inviter, Refuser, Chuchoter, the
-  filters, held rows, the sort, counts, alerts, options, the demo sending nothing, `/pp langue en`.
+- `test_groupes_live.lua`: the core on the client (group by GUID, the class's roles, the
+  activity's kind, the invite, the saved serial), the catch-up on showing the page, the switch
+  and its drain.
+- `test_groupes_data.lua`: `GroupesData.lua` loads alone, valid UTF-8, ids and art in range, an
+  icon only where there is no art, the fallback icons.
+- `test_groupes_ui.lua`: rows from a live core fed as Comm feeds it (the client's names, "Autre",
+  the other language), the welcome on an empty board, the counters (and their section revealed),
+  the two lines' own widths (the columns on the first, the age on the second, names whole, the
+  note in what is left; a name longer than its line cut, its level kept), the three role
+  slots (each role in its own, empty slots empty, a reused row cleared, a two-digit count's room,
+  Rôles centred over them and a heading's gap from Depuis, Depuis right-aligned; Min.'s dash and
+  its colour on a reused row, the tooltip without a minimum or a maximum size), the available
+  players' rows (one line, two with a note, the note's place, width, font and colour, the fixed
+  role slots without counts, what they look for in one column, the rows stacked at their own
+  heights, a reused or held row keeping no note, a long name cut at its column; the headings in
+  the section's bar, clear of the title with a one-, two- or three-digit count, over the slots,
+  hidden over nothing and when folded; Inviter only under a leader's pointer, in the age's
+  place, kept when moving onto it, one game invite on its click, none on hover; a click still
+  whispers), the grouped empty state (its words, Tout afficher keeping the saved filters,
+  applying still refused, the Activité filter's and the mixed case's own messages, the empty
+  section's), the form's "4/4 attribuées" and its tooltip, the available players'
+  and applicants' names whole, the counters' tooltips and hover, the thumbnails (a loading screen at the thumbnail's aspect, a
+  square icon on its darkened copy for Forever's own instances and Autre, a pooled texture reset, never an empty one
+  for any activity or kind), Postuler and the third line (its height, the hourglass, the tooltip's sent
+  time), Retirer, a group filled (`GX f`) as its own state, one role shown not offered (the
+  application, the band, the availability), Groupes compatibles and the hidden line, the filtered
+  state and its reset, the leader's section order, the demo at the character's level, the filters saved, a group one applied to never hidden, the sort, held rows, two leaders
+  with one id, the suggestion and the leader's values, the conflict, letters with accents, the
+  preview, Publier, Inviter (and a raising invite), the join shown 2 s, Refuser, a held form or
+  applicant row acting only on the entry it shows (the listing's `id`, the application's `op`), a
+  note kept to its own listing, the availability and its Prolonger, the sort arrow after its label,
+  the whisper and the member menu, `/pp langue en`; the publishing form (the grid's headings and
+  columns, "—", known counts and estimated ones with their "?" and tooltip, roles set by the leader counted, an
+  unknown class apart then set; Rétablir les rôles suggérés only when the roles differ, its place
+  kept, keeping the members' roles, the instance, the minimum level and the note; the minimum
+  level's reset, greyed at the default, its tooltip with or without a minimum; the members'
+  elements as wide as their names on one line or two, then first names (a shared one with its
+  initial), then cut, everything under them moved down and clear of the footer; the note under its heading;
+  the gold preview heading; the secondary Annuler and Retirer l'annonce; the layout's height;
+  `Validate`'s order and its one message, the full and too-many states (counters, locked roles,
+  colours, the explanation in the preview wrapped, Publier off with its tooltip, Submit refusing
+  before the core), the raid placeholder and the activity a new listing starts on (a live raid,
+  a party, a full party, a member without a readable name), the template per capacity and the
+  trims, Autre past 10 and its 40 a role, the raid's summary line with icons, its "?", the
+  unknown's names and their tooltips, the read-only draft (amber, named, every control off, no
+  hint, the draft kept), raids of 10/19/20 on Zul'Gurub and 39/40 on Molten Core, a live group
+  changing under an open form (`+`, `-`, `chef`, a class read late: values kept, nothing
+  posted), the demo's menu at any level and its options, English),
+  the demo (release builds refuse it; nothing
+  sent, nothing invited, no member menu; it ends with the page). Counts and alerts: PR D.
 - `test_methods.lua`, `test_toc.lua`, `test_locale.lua`: the widget methods, the load order, both
   languages.
 
@@ -476,19 +755,66 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
   (Lister, Parcourir, Qui); any Blizzard tab, `/who`, a search and a delist bring Blizzard's page
   back. Esc and the close button work; the eye still takes its clicks (it animates only with an
   active listing). Nothing blocked in Bugsy.
-- [ ] Over Lister: click all over the board where Lister's controls sit (its buttons, the bottom
-  row, the edges): none of them reacts. P2 measured the cover over Parcourir and Qui only.
+- [x] Over Lister: click all over the board where Lister's controls sit (its buttons, the bottom
+  row, the edges): none of them reacts (the lister procedure, 2026-12-03: 12 clicks on the board,
+  none on Lister's).
 - [ ] Blizzard's own finder still lists, searches and delists after our page was shown.
 - [ ] The opener (P3 on the shipped code): after a `/reload`, the **first** finder open of the
   session comes from the Groupes button (and, after another `/reload`, from `/pp groupes`). Then
   Parcourir, a search, a result's menu, Lister, a listing and its delist all take effect, with no
   `ADDON_ACTION_BLOCKED`, no `ADDON_ACTION_FORBIDDEN` and no Lua error in Bugsy. In combat the
   button gives its line; after combat, the finder's key opens the finder on our page.
-- [ ] The band: "DÉMO : données inventées"; the filters; Groupes compatibles and its tooltip.
-- [ ] Rows: thumbnails (recognisable, bordered), names, columns; the sort on each column and
-  back; hovering the list while a demo arrival comes in: nothing moves until the pointer leaves.
-- [ ] Applying inline, the status line, Retirer; publishing (role chips, steppers, the conflict
-  line, the preview); availability (the panel, the footer line, "(vous)").
+- [ ] The band: "DÉMO" after the title; the counters (a click reveals its section); the filters
+  (a mage's one role lit and fixed); Groupes compatibles and its tooltip.
+- [ ] Rows: about 7 in view; thumbnails (recognisable, bordered; Demon Fall Canyon shows
+  Ashenvale's icon, Autre the map, square on a darkened copy of itself, no empty margins); in
+  English
+  Scarlet Graveyard, Demon Fall Canyon, Krol'dok Stronghold, Blackrock Depths, Gnomeregan and
+  Zul'Farrak whole on line 1; the leaders' names whole on line 2 (the long one too), then the
+  level and the note cut with "…"; the age at line 2's right; nothing overlapping between the
+  lines or with a column (a raid's 38/40, three roles); the sort on each column and back;
+  scrolling down and up (pooled rows redrawn right); hovering the list while a demo arrival comes
+  in: nothing moves until the pointer leaves.
+- [ ] Retirer: dark silver with gold text, lit under the pointer; Publier une annonce and Me
+  rendre disponible stay red.
+- [ ] Rôles: tank, healer and damage each in its own column down the list (Scarlet Graveyard
+  - 1 2, Deadmines 1 1 1, Autre - - 2), a raid's two-digit count inside its slot; Rôles centred
+  over them, Depuis right-aligned, in both languages. The notes readable on the amber rows. The
+  counters: white under the pointer, their tooltips.
+- [ ] A level under 55: no group for 55, 56 or 58 among Groupes compatibles.
+- [ ] Joueurs disponibles (`/pp demo`): rows without a note on one line, with one on two (the
+  note under the name, to the row's end, the 60-letter one cut with "…" only there); the role
+  slots in columns (the druid's three, the shaman's second and third, a single role in
+  its own); Rôles, Activité and Depuis in the section's bar over their columns, clear of the
+  title, in French and English; scrolling through mixed heights. As a leader (Publier, then
+  hover a player): Inviter appears in the age's place and nothing moves; it invites; leaving
+  hides it. In a group (`/pp demo membre`, Groupes compatibles ticked): "Vous êtes déjà dans un
+  groupe." and Tout afficher; Needed and Age apart in English; "—" under Min. for Autre.
+- [ ] Applying inline, the third line (hourglass, gold, Retirer), the invited row (green), the
+  refused one (grey, OK); availability (the panel, the footer line, "(vous)").
+- [ ] Publishing, solo (`/pp demo`), in a party (`groupe`), four long names (`quatre`), full
+  (`plein`) and in raids (`raid`, `raid 10`, `raid 19`, `raid 20`, `raid 39`, `raid 40`,
+  `raid 40 inconnus`): the members' elements whole on one line or two, then first names, the
+  role right after each name, lit only where a click changes it; the raid's line (the role icons
+  and two-digit counts where the members start, the "?" and the gold unknown mark with their
+  tooltips, the unknown's names); the grid's three columns aligned (Rôle, Dans le groupe,
+  Recherchés), "—" for none, the amber "?" with its tooltip, two-digit values inside their
+  slots. Raids: Zul'Gurub with 10 (10/20, 2/4/14 minus the group), 19 (one spot), 20 (full) and
+  24 (too many); Molten Core with 24, 39 and 40. The full state (`plein`): "Groupe complet",
+  no sentence, roles locked, Publier off with its tooltip; `+` twice: "6 membres · 5 au
+  maximum", the gold heading and the two wrapped lines in the preview's place, nothing cut,
+  also with a long name in English; `-` back to four: everything as it was. `chef` passes the
+  lead (the amber sentence with the leader's name, every control off but Annuler, the draft
+  kept) and takes it back. Autre: 11 or more of a role with a note, Publier on. Raid:
+  "Choisir un raid", then a raid's preview. Rétablir les rôles
+  suggérés after a - or a +, nothing moving when it comes or goes, the members' roles kept; the
+  minimum level's reset greyed at the default, its tooltip; the note under its heading, full
+  width; the gold preview heading and room above the footer; Annuler dark silver, Publier red;
+  editing (Modifier on Mon groupe) the same. Nothing overlapping or cut in French and English, at
+  UI scales 0.75, 0.85 and 1.0.
+- [ ] `/pp demo vide`: the welcome, no scroll bar. Activité: Raids at a low level: "Aucun groupe
+  ne correspond à vos filtres." and Réinitialiser les filtres.
+- [ ] At UI scales 0.75, 0.85 and 1.0 (Esc > Options > Graphics, UI Scale).
 - [ ] `/pp langue en` and back: every text follows.
 - [ ] The kill switch off: no tab, no Groupes button, no count; `/pp groupes` says why. On: back.
 
