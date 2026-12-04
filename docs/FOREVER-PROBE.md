@@ -11,7 +11,8 @@ Deploy it with `pwsh Tools\deploy.ps1 -Probe`, then `/reload` in game:
   `art [page]`, `advert`, `lockdown`, `taint on|off`; for the Armory pack (#36): `pack`,
   `portraits`, `armoryid`.
 - `/fp steps partout owner`, `officer` and `annuaire` start the procedures below; the group
-  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`;
+  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`,
+  and its publishing form's (`Tools/PartoutProbe/Publier.lua`) is `publier`;
   the Armory pack's (#36, `Tools/PartoutProbe/Armory.lua`) is `armurerie`.
 - Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log, and
   `PartoutProbeDB.groupes.activities[<locale>]`: every activity's name in that client's language)
@@ -153,6 +154,20 @@ the next step's load is the session's first. The load step fails a load that isn
 
 Both: take the pack out afterwards with `pwsh Tools\deploy.ps1 -RemovePack`:
 `Remove-Probe.ps1` doesn't, since it is a separate addon.
+
+**publier** (#6, PR C's final pass; one client, a dev build, out of combat, in Parse Partout).
+Nothing is measured here: each step sets up one state of the publishing form through the addon's
+own paths, and the next step waits for the redraws, logs the form as drawn (our strings, the
+finder's effective scale) and takes a screenshot. The states: a Deadmines group full, a spot
+open, too many (in French, then in English on the longest dungeon of five), Publier's tooltip; the
+lead passed and taken back; an edited listing that ends, then posted as new; raids of 10, 19, 20
+and 24 on Zul'Gurub and of 24, 39, 40 and 40 with six unknown on Molten Core, with the unknown
+and estimated tooltips; Autre without an instance and 11 damage; an 80-letter note; too many and
+the raid of 40 at effective scales of 0.8 and 1.0. Nothing is sent or invited (the demo). It
+switches the addon's language and the finder's scale, and puts both back at the end or on Stop
+(the language found is kept in `PartoutProbeDB.publier`, so a `/reload` on the way loses
+nothing). `tests/test_probe_publier.lua` walks it on the stub finder and checks each state's
+snapshot.
 
 ## Measured
 

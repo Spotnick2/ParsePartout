@@ -634,7 +634,7 @@ newLog()
 -- The procedures are defined.
 SlashCmdList.FOREVERPROBE("steps")
 local listed = { owner = false, officer = false, annuaire = false, finder = false, onglet = false, groupes = false,
-    instance = false, couverture = false, lister = false, armurerie = false, chargement = false }
+    instance = false, couverture = false, lister = false, armurerie = false, chargement = false, publier = false }
 for _, l in ipairs(FP.lines) do
     for name in pairs(listed) do
         if l.text:find("partout " .. name .. "%f[^%w]") then listed[name] = true end   -- the whole name
@@ -647,6 +647,7 @@ for _, name in ipairs({ "finder", "onglet", "couverture", "lister", "groupes", "
     check(listed[name], "the " .. name .. " procedure is listed (#6)")
 end
 check(listed.armurerie, "the armurerie procedure is listed (#36)")
+check(listed.publier, "the publier procedure is listed (#6, the publishing form's states)")
 
 -- Nothing in chat but the deliberate stimulus (none was printed here).
 eq(#newChat(), 0, "nothing in chat")
