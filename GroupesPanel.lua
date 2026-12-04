@@ -31,7 +31,7 @@ GroupesPanel.CLASS_ROLES = { WARRIOR = "td", PALADIN = "thd", HUNTER = "d", ROGU
 GroupesPanel.KIND_CATEGORY = { d = 2, r = 114, a = 116 }
 GroupesPanel.LOADING_ASPECT = 4 / 3              -- a loading screen's narrow (4:3) file
 GroupesPanel.BORDER = { 0.60, 0.48, 0.26 }        -- the thumbnails' bronze
-GroupesPanel.GROUND = { 0.07, 0.06, 0.05, 1 }     -- under a thumbnail's square icon
+GroupesPanel.GROUND = { 0.07, 0.06, 0.05, 1 }     -- under a thumbnail, before its art
 -- An application's icons, the client's own files (checked with
 -- GetFileIDFromPath; none when missing).
 GroupesPanel.ICON_PENDING = "Interface\\Common\\mini-hourglass"
@@ -49,7 +49,7 @@ GroupesPanel.STYLE = {
         instance = { "GameFontHighlightMed2", 15 },                    -- the instance, first (15, then 14, 13 when long)
         who      = { "GameFontHighlight" },                            -- a guildmate (12, class colour)
         level    = { "GameFontHighlight", nil, { 0.80, 0.80, 0.80 } },
-        note     = { "GameFontHighlightSmall2", nil, { 0.76, 0.72, 0.62 } },   -- (11)
+        note     = { "GameFontHighlightSmall2", nil, { 0.85, 0.81, 0.69 } },   -- (11)
         sep      = { "GameFontHighlight", nil, { 0.50, 0.50, 0.50 } },         -- a line's "·"
         number   = { "GameFontHighlight", 13 },                        -- size, minimum level
         count    = { "GameFontHighlight" },                            -- a role's count (12)
@@ -177,6 +177,7 @@ end
 -- the size, file, coordinates and colour, so a pooled texture keeps nothing
 -- of its last use. Returns "art" or "icon".
 GroupesPanel.ICON_TRIM = 0.07           -- an icon's own border, cut
+GroupesPanel.ICON_GROUND = { zoom = 0.75, shade = 0.30 }   -- the icon's copy behind it
 function GroupesPanel.ArtFor(activity, kind)
     local a = GroupesPanel.Activity(activity)
     local D = PP.GroupesData or {}
@@ -191,17 +192,29 @@ end
 function GroupesPanel.SetArt(tex, activity, kind, w, h)
     w, h = w or S.thumb.w, h or S.thumb.h
     local file, how = GroupesPanel.ArtFor(activity, kind)
+    local ground = tex.ground
     tex:SetVertexColor(1, 1, 1)
     tex:SetAlpha(1)
     if how == "art" then
         tex:SetSize(w, h)
         tex:SetTexture(file)
         tex:SetTexCoord(GroupesPanel.Crop(0, 1, 0, 1, GroupesPanel.LOADING_ASPECT, 1, w, h, S.thumb.zoom))
+        if ground then
+            ground:SetVertexColor(1, 1, 1)
+            ground:SetColorTexture(unpack(GroupesPanel.GROUND))
+        end
     else
         local t = GroupesPanel.ICON_TRIM
         tex:SetSize(h, h)
         tex:SetTexture(file)
         tex:SetTexCoord(t, 1 - t, t, 1 - t)
+        -- Behind it, the same icon cropped to the frame's aspect and
+        -- darkened: its own colours, no empty margins, nothing stretched.
+        if ground then
+            ground:SetTexture(file)
+            ground:SetTexCoord(GroupesPanel.Crop(t, 1 - t, t, 1 - t, 1, 1, w, h, GroupesPanel.ICON_GROUND.zoom))
+            ground:SetVertexColor(GroupesPanel.ICON_GROUND.shade, GroupesPanel.ICON_GROUND.shade, GroupesPanel.ICON_GROUND.shade)
+        end
     end
     tex:Show()
     return how
@@ -619,17 +632,20 @@ function GroupesPanel.SecondaryButton(parent, w, h, onClick)
     return b
 end
 
--- A gold text link with the rows' native highlight.
-local function link(parent, onClick)
+-- A gold text link with the rows' native highlight (textOnly: none, the
+-- text lighting up instead, as the counters do).
+local function link(parent, onClick, textOnly)
     local b = CreateFrame("Button", nil, parent)
     b:SetHeight(18)
     b.text = styled(b, "link", "LEFT")
     b.text:SetPoint("LEFT", b, "LEFT", 0, 0)
-    local hl = tex(b, "HIGHLIGHT")
-    hl:SetAllPoints(b)
-    hl:SetTexture(PP.Annuaire.ART.highlight)
-    hl:SetBlendMode("ADD")
-    hl:SetAlpha(0.5)
+    if not textOnly then
+        local hl = tex(b, "HIGHLIGHT")
+        hl:SetAllPoints(b)
+        hl:SetTexture(PP.Annuaire.ART.highlight)
+        hl:SetBlendMode("ADD")
+        hl:SetAlpha(0.5)
+    end
     b:SetScript("OnClick", onClick)
     return b
 end
@@ -680,27 +696,26 @@ local function needIcons(row, prefix, n)
         row[prefix][i] = { icon = icon, count = count }
     end
 end
--- Role icons with their counts (tank, healer, damage), from x on, centred on
--- y below the anchor's top: the "need" chips.
+-- Role icons with their counts in three fixed slots from x on (tank, healer,
+-- damage; each as wide as an icon and a two-digit count), centred on y below
+-- the anchor's top: the "need" chips. A role not needed leaves its slot
+-- empty, so each role reads down one column from row to row.
 local function drawNeed(chips, need, x, y, anchor)
-    local i = 0
-    for _, r in ipairs(GroupesPanel.ROLES) do
-        local n = need and need[r] or 0
-        if n > 0 then
-            i = i + 1
-            local c = chips[i]
-            if not c then break end
+    local slot = GroupesPanel.COLS.need.slot or (S.role + 1 + 14 + S.pairGap)
+    for i, r in ipairs(GroupesPanel.ROLES) do
+        local c, n = chips[i], need and need[r] or 0
+        if c and n > 0 then
             GroupesPanel.SetRole(c.icon, r)
             c.icon:ClearAllPoints()
-            c.icon:SetPoint("LEFT", anchor, "TOPLEFT", x, y)
+            c.icon:SetPoint("LEFT", anchor, "TOPLEFT", x + (i - 1) * slot, y)
             c.count:ClearAllPoints()
             c.count:SetPoint("LEFT", c.icon, "RIGHT", 1, 0)
             c.count:SetText(tostring(n))
             c.icon:Show(); c.count:Show()
-            x = x + S.role + 1 + width(c.count) + S.pairGap
+        elseif c then
+            c.icon:Hide(); c.count:Hide()
         end
     end
-    for j = i + 1, #chips do chips[j].icon:Hide(); chips[j].count:Hide() end
 end
 local function drawRoles(icons, roles, x, anchor)
     local i = 0
@@ -750,8 +765,11 @@ function GroupesPanel.MeasureColumns(fs, force)
     C.size.w = math.max(F.size, head("size"), w("number", "38/40") + pad)
     C.min.w = math.max(F.min, head("min"), w("number", "60+") + pad)
     C.age.w = math.max(F.age, head("age"), w("age", L("GROUPS_NOW")) + pad, w("age", L("GROUPS_MIN", 59)) + pad)
-    -- Rôles' label and Depuis' share the header over the roles.
-    C.need.w = math.max(F.need, head("need") + S.colGap + C.age.w, 3 * pair + 2 * S.pairGap)
+    -- Three fixed role slots; Rôles' label and Depuis' share the header
+    -- over them (the age is on the second line).
+    C.need.slot = pair + S.pairGap
+    C.need.trio = 3 * pair + 2 * S.pairGap
+    C.need.w = math.max(F.need, head("need") + S.colGap + head("age"), C.need.trio)
     fs:SetText("")
     measuredFor = lang
 end
@@ -915,6 +933,7 @@ local function thumb(parent, w, h)
     local art = tex(parent, "ARTWORK")
     art:SetSize(w, h)
     art:SetPoint("CENTER", border, "CENTER", 0, 0)
+    art.ground = ground
     if PixelUtil and PixelUtil.SetSize then PixelUtil.SetSize(border, w + 2, h + 2) end
     return border, art
 end
@@ -1171,32 +1190,51 @@ function INIT.header(row, el)
     row.count:ClearAllPoints()
     row.count:SetPoint("LEFT", row.title, "RIGHT", 6, 0)
     row.count:SetText(el.count and ("(" .. el.count .. ")") or "")
-    local cols = GroupesPanel.Columns(row:GetWidth())
+    local cols, C = GroupesPanel.Columns(row:GetWidth()), GroupesPanel.COLS
     local sort = GroupesPanel.Sort()
     for k, b in pairs(row.cols) do
         b:SetShown(el.cols == true)
-        if el.cols then
-            -- Rôles over the roles' start, left of Depuis (both share the
-            -- roles' width: the age is on the second line).
-            local w = k == "need" and (cols.age - S.colGap - cols.need) or GroupesPanel.COLS[k].w
-            b:ClearAllPoints()
-            b:SetPoint("LEFT", row, "LEFT", cols[k], 0)
-            b:SetWidth(w)
-            b.text:SetText(L("GROUPS_COL_" .. k))
-            local on = sort.by == GroupesPanel.SORTABLE[k]
-            b.arrow:SetShown(on)
+        b.text:SetText(L("GROUPS_COL_" .. k))
+    end
+    if not el.cols then return end
+    -- Depuis right-aligned over the ages (right-aligned too), its arrow's
+    -- room kept after it, so the label never moves with the sort.
+    local age = row.cols.age
+    local ageW = width(age.text) + GroupesPanel.ARROW_ROOM
+    local ageLeft = cols.right - ageW
+    for k, b in pairs(row.cols) do
+        local on = sort.by == GroupesPanel.SORTABLE[k]
+        local tw = width(b.text)
+        b.arrow:SetShown(on)
+        b:ClearAllPoints()
+        b.text:ClearAllPoints()
+        local w, ax
+        if k == "age" then
+            w = ageW
+            b:SetPoint("LEFT", row, "LEFT", ageLeft, 0)
+            b.text:SetPoint("LEFT", b, "LEFT", 0, 0)
+            ax = tw + 2
+        elseif k == "need" then
+            -- Centred over the three role slots; moved left only as far as
+            -- Depuis needs (a long label: Rôles and Depuis in French).
+            w = ageLeft - S.colGap - cols.need
+            local centre = math.min((C.need.trio or w) / 2, w - tw / 2)
+            b:SetPoint("LEFT", row, "LEFT", cols.need, 0)
+            b.text:SetPoint("CENTER", b, "LEFT", centre, 0)
+        else
             -- The arrow after its centred label, never on it: a label too
             -- wide for both moves left by what the arrow needs.
-            local tw = on and width(b.text) or 0
+            w = C[k].w
             local shift = on and math.max(0, w / 2 + tw / 2 + GroupesPanel.ARROW_ROOM - w) or 0
-            b.text:ClearAllPoints()
-            if k == "need" then b.text:SetPoint("LEFT", b, "LEFT", 0, 0)
-            else b.text:SetPoint("CENTER", b, "CENTER", -shift, 0) end
-            if on then
-                arrowOn(b.arrow, sort.desc)
-                b.arrow:ClearAllPoints()
-                b.arrow:SetPoint("LEFT", b, "LEFT", w / 2 + tw / 2 + 2 - shift, 0)
-            end
+            b:SetPoint("LEFT", row, "LEFT", cols[k], 0)
+            b.text:SetPoint("CENTER", b, "CENTER", -shift, 0)
+            ax = w / 2 + tw / 2 + 2 - shift
+        end
+        b:SetWidth(w)
+        if on and ax then
+            arrowOn(b.arrow, sort.desc)
+            b.arrow:ClearAllPoints()
+            b.arrow:SetPoint("LEFT", b, "LEFT", ax, 0)
         end
     end
 end
@@ -1817,16 +1855,23 @@ local function build()
     counters:SetSize(220, 20)
     counters:SetPoint("TOPRIGHT", top, "TOPRIGHT", -10, -8)
     counters:SetFrameLevel(top:GetFrameLevel() + 2)
-    counters.players = link(counters, function() GroupesPanel.Reveal("players") end)
+    counters.players = link(counters, function() GroupesPanel.Reveal("players") end, true)
     counters.players:SetPoint("RIGHT", counters, "RIGHT", 0, 0)
     counters.dot = styled(counters, "link", "CENTER")
     counters.dot:SetText("·")
     counters.dot:SetPoint("RIGHT", counters.players, "LEFT", -5, 0)
-    counters.groups = link(counters, function() GroupesPanel.Reveal("groups") end)
+    counters.groups = link(counters, function() GroupesPanel.Reveal("groups") end, true)
     counters.groups:SetPoint("RIGHT", counters.dot, "LEFT", -5, 0)
+    counters.groups.tip, counters.players.tip = "G", "P"
     for _, b in ipairs({ counters.groups, counters.players }) do
-        b:SetScript("OnEnter", function(self) tipLines(self, { { self.text:GetText() }, { L("GROUPS_COUNT_TIP"), 1, 1, 1 } }) end)
-        b:SetScript("OnLeave", hideTip)
+        b:SetScript("OnEnter", function(self)
+            self.text:SetTextColor(1, 1, 1)
+            tipLines(self, { { L("GROUPS_COUNT_" .. self.tip .. "_TITLE") }, { L("GROUPS_COUNT_" .. self.tip .. "_TIP"), 1, 1, 1 } })
+        end)
+        b:SetScript("OnLeave", function(self)
+            self.text:SetTextColor(unpack(S.statusGold))
+            hideTip()
+        end)
     end
     panel.counters = counters
     -- The demo's warning: a short tag after the title, clear of the counters.

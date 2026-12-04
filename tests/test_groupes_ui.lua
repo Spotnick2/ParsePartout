@@ -134,6 +134,19 @@ check(T().panel().counters:IsShown(), "the band's counters show")
 eq(T().panel().counters.groups.text:GetText(), "1 groupe", "  1 groupe")
 eq(T().panel().counters.players.text:GetText(), "0 joueur", "  0 joueur")
 do
+    local c = T().panel().counters
+    WoW.leave(c.groups)
+    check(select(3, c.groups.text:GetTextColor()) == 0, "the counters gold")
+    WoW.enter(c.groups)
+    eq(tipText(), "Groupes\nCliquez pour afficher les groupes en recrutement.", "the counters' tooltips: groups")
+    eq(select(1, c.groups.text:GetTextColor()) .. "," .. select(3, c.groups.text:GetTextColor()), "1,1", "  white under the pointer")
+    WoW.leave(c.groups)
+    eq(select(3, c.groups.text:GetTextColor()), 0, "  gold again after")
+    WoW.enter(c.players)
+    eq(tipText(), "Joueurs\nCliquez pour afficher les joueurs disponibles.", "  players")
+    WoW.leave(c.players)
+end
+do
     local P = PP.GroupesPanel
     local cols, C, S = P.Columns(r:GetWidth()), P.COLS, P.STYLE
     local m = T().panel().measure
@@ -190,6 +203,48 @@ check(unknown ~= nil and row(unknown).name:GetText() == "Autre", "an id the clie
 from("Émile Côté", "GL", GL(400, 808, "d", { t = 0, h = 1, d = 2 }, 3, 0))
 eq(row(listingKey(808)).name:GetText(), "Zul’Farrak", "no short name: the full name")
 do
+    -- Three fixed role slots: tank, healer, damage; an unneeded role's slot
+    -- stays empty, nothing moves left.
+    local P = PP.GroupesPanel
+    local C, S = P.COLS, P.STYLE
+    local function slots(r)
+        local out = {}
+        for i = 1, 3 do
+            local c = r.chips[i]
+            if c.icon:IsShown() then
+                local _, _, _, x = c.icon:GetPoint(1)
+                out[#out + 1] = i .. "@" .. (x - P.Columns(r:GetWidth()).need) .. "=" .. c.count:GetText()
+            else
+                check(not c.count:IsShown(), "  an empty slot has no count either")
+            end
+        end
+        return table.concat(out, " ")
+    end
+    local sl = C.need.slot
+    eq(slots(row(k)), "1@0=1 2@" .. sl .. "=1 3@" .. 2 * sl .. "=1", "tank, healer and damage in their slots")
+    eq(slots(row(listingKey(808))), "2@" .. sl .. "=1 3@" .. 2 * sl .. "=2", "no tank: its slot empty, healer and damage in place")
+    eq(slots(row(unknown)), "3@" .. 2 * sl .. "=1", "damage only: in its own slot")
+    local m = T().panel().measure
+    P.SetStyle(m, "count"); m:SetText("10")
+    check(sl >= S.role + 1 + m:GetUnboundedStringWidth(), "  a slot holds an icon and a two-digit count")
+    m:SetText("")
+    check(C.need.trio <= C.need.w, "  the three slots inside Rôles")
+    -- A pooled row drawn for another listing keeps nothing of the last one.
+    local pooled = row(k)
+    P.DrawRow(pooled, row(unknown).el)
+    eq(slots(pooled), "3@" .. 2 * sl .. "=1", "a reused row hides the slots it no longer needs")
+    P.Redraw(true)
+    -- Rôles centred over the three slots, unless Depuis needs the room.
+    local h = row("H:groups")
+    local cols = P.Columns(h:GetWidth())
+    local need, age = h.cols.need, h.cols.age
+    local _, _, _, cx = need.text:GetPoint(1)
+    local _, _, _, ax = age:GetPoint(1)
+    local tw = need.text:GetUnboundedStringWidth()
+    eq(cx, math.min(C.need.trio / 2, ax - S.colGap - cols.need - tw / 2), "Rôles centred over the slots, clear of Depuis")
+    check(cols.need + cx + tw / 2 <= ax - S.colGap, "  never on Depuis")
+end
+do
     local P, D = PP.GroupesPanel, PP.GroupesData
     local S = P.STYLE
     local want, t = S.thumb.w / S.thumb.h, P.ICON_TRIM
@@ -206,6 +261,12 @@ do
     local ic = row(unknown).thumb
     eq(ic:GetTexture(), D.ICONS[2], "an id the client doesn't know: the dungeons' icon")
     check(square(ic), "  square, its own edge trimmed, never stretched nor cropped as a loading screen")
+    local g = ic.ground
+    eq(g:GetTexture(), D.ICONS[2], "  behind it, the same icon")
+    local gc = g._texCoord
+    check(math.abs((gc[2] - gc[1]) / (gc[4] - gc[3]) - want) < 0.01 and gc[1] >= t and gc[2] <= 1 - t,
+          "  cropped to the thumbnail's aspect inside the icon, so no empty margins and nothing stretched")
+    check(g._vertex[1] <= 0.4, "  darkened")
     check(screen(row(k).thumb), "a loading screen: cropped at the thumbnail's aspect, the whole thumbnail")
     -- Forever's own instances (no loading screen in the client), Autre, and
     -- one texture reused for each in turn (a pooled row).
@@ -221,6 +282,8 @@ do
     eq(P.SetArt(tx, 799, "d"), "art", "the same texture back to a loading screen")
     check(screen(tx) and tx:GetTexture() == 131833, "  its size and crop reset")
     eq(table.concat(tx._vertex, ","), "1,1,1", "  its tint reset")
+    check(tx.ground:GetTexture() == nil and tx.ground._color ~= nil and table.concat(tx.ground._vertex, ",") == "1,1,1",
+          "  its ground plain again")
     WoW.activities[1607] = nil
     -- Never an empty thumbnail: every activity, every kind, nothing known.
     local empty = {}
@@ -353,10 +416,13 @@ do
     local col = row("H:groups").cols.age
     local _, rel, rp, ax = col.arrow:GetPoint(1)
     local _, _, _, tx = col.text:GetPoint(1)
-    local w, tw = PP.GroupesPanel.COLS.age.w, col.text:GetUnboundedStringWidth()
-    check(col.arrow:IsShown() and rel == col and rp == "LEFT" and ax >= w / 2 + tx + tw / 2 + 1,
+    local tw = col.text:GetUnboundedStringWidth()
+    check(col.arrow:IsShown() and rel == col and rp == "LEFT" and ax >= tx + tw + 1,
           "the sort arrow sits after its label, never on it")
-    check(ax + 8 <= w, "  inside its column")
+    check(ax + 8 <= col:GetWidth(), "  inside its column")
+    local _, _, _, bx = col:GetPoint(1)
+    eq(bx + col:GetWidth(), PP.GroupesPanel.Columns(row("H:groups"):GetWidth()).right,
+       "  Depuis right-aligned at the row's end, over the ages")
 end
 
 T().panel().scroll._mouseOver = true

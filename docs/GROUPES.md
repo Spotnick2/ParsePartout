@@ -315,7 +315,9 @@ Blizzard's frame is ever written.
   **Candidatures**, **Joueurs disponibles**, **Autres groupes** (folded by default); no footer.
   One's applications show on their rows, not in a section of their own.
 - **Counters** right of the band's title: "11 groupes · 6 joueurs" ("11 Groups · 6 Players"),
-  gold links; a click unfolds that section and scrolls to its header. Hidden while publishing and
+  gold links that turn white under the pointer (no band behind them), with a native tooltip
+  ("Groupes / Cliquez pour afficher les groupes en recrutement.", "Joueurs / Cliquez pour afficher
+  les joueurs disponibles."); a click unfolds that section and scrolls to its header. Hidden while publishing and
   on the empty board. The demo's tag ("DÉMO") sits after the title, clear of them.
 - **The empty board** is one centred welcome instead of two empty sections: "Trouvez un groupe
   dans votre guilde", what's missing, and what to do. Our scroll bar shows only when the rows
@@ -325,19 +327,29 @@ Blizzard's frame is ever written.
 - **Rows** (46 px, about 7 in view): the thumbnail (54×34), then two lines, each with its own
   width (the first build bound both to the instance's, and cut most names).
   - **Line 1**: the instance name, white, 15 pt, a step smaller (14, 13) while too long, then cut;
-    the columns **Taille**, **Min.** and **Rôles** (role icons, 19 px, with their counts) on its
-    middle, Rôles ending at the row's right edge. The name has everything up to Taille.
+    the columns **Taille**, **Min.** and **Rôles** on its middle, Rôles ending at the row's right
+    edge. The name has everything up to Taille. Rôles has **three fixed slots**, tank, healer,
+    damage, each an icon (19 px) and its count, as wide as an icon and a two-digit count: a role
+    not needed leaves its slot empty (no zero, no grey icon), so each role reads down one column
+    from row to row. The same slots in Mon groupe and the form's preview; an available player's
+    roles stay compact.
   - **Line 2**, from the text's start to **Depuis** at the row's right end (under Rôles): the
     leader in class colour · the level (neutral) · the note (soft), "·" muted between them. The
     name and the level are whole: the name takes its own width (never a measured one, which the
     client's rendering can exceed by a pixel) and is cut only when the line can't hold it with
     its level. The note takes what is left, cut by the client with an ellipsis, and goes under
     30 px. The leader's main and the full note are in the tooltip.
-  - The header: Taille, Min. and Rôles over their columns, Depuis at the right end (sortable as
-    before). Each column is as wide as its label (with the sort arrow's room) and its widest
-    value, measured in their own fonts once per language: 38/40, 60+, three roles with two-digit
-    counts, the longest age; Rôles also holds its label and Depuis'. Nothing overlaps, and no
-    font is made smaller to fit. Alternate rows a faint
+  - The header: Taille and Min. centred over their columns; Rôles centred over the three slots;
+    Depuis right-aligned at the row's end over the right-aligned ages, its arrow's room kept after
+    it, so it never moves with the sort. Where the two labels can't both sit so (Rôles and
+    Depuis in French, on a narrow column), Rôles moves left only as far as Depuis needs: widening
+    the column would take the instance name's room. Each column is as wide as its label (with the
+    sort arrow's room) and its widest value, measured in their own fonts once per language:
+    38/40, 60+, three slots, the longest age; Rôles also holds its label and Depuis'. Nothing
+    overlaps, and no font is made smaller to fit.
+  - Colours: the instance white, the leader in class colour, the level neutral grey, the note a
+    soft warm grey (0.85, 0.81, 0.69: readable on the pending rows' amber too), the age dimmer
+    than the note. Alternate rows a faint
   stripe over a dark backing, a hairline between rows. Native font objects (`GameFontNormalMed2`
   sections, `GameFontHighlightMed2` instances, `GameFontHighlight` names and numbers,
   `GameFontHighlightSmall2` supporting text); a size between two objects is the object's own face
@@ -414,8 +426,11 @@ Blizzard's frame is ever written.
   icon, Karazhan Crypts Karazhan's); else its category's (Blizzard's own LFG icons: dungeon,
   raid, quest, battleground); an activity with no instance (Autre) the map; nothing known the
   question mark. Each is checked in the manifest by the generator, which stops on a missing one.
-  An icon is square (34×34, its own edge trimmed), centred on the thumbnail's dark ground, never
-  stretched nor cropped as a loading screen. Krol'dok Stronghold's place isn't known: the
+  An icon is square (34×34, its own edge trimmed), centred, never stretched nor cropped as a
+  loading screen; behind it, the same icon cropped to the thumbnail's aspect and darkened to 30 %,
+  so the frame has no empty margins and its colours match. The client has no landscape art for
+  Demon Fall Canyon or Krol'dok Stronghold (checked in the manifest: their zone icons, the
+  generic LFG backgrounds, nothing of their own). Krol'dok Stronghold's place isn't known: the
   dungeons' icon. (The first build cropped the category banner, an empty dark strip in the
   middle: the empty frames.) Every draw sets the size, file, coordinates and tint, so a pooled
   row keeps nothing of its last use. Full brightness, a one-pixel bronze border, the same
@@ -551,9 +566,11 @@ Parcourir there, so our page hides (a native selection, as designed).
 - `test_groupes_ui.lua`: rows from a live core fed as Comm feeds it (the client's names, "Autre",
   the other language), the welcome on an empty board, the counters (and their section revealed),
   the two lines' own widths (the columns on the first, the age on the second, names whole, the
-  note in what is left; a name longer than its line cut, its level kept), the available players'
-  and applicants' names whole, the thumbnails (a loading screen at the thumbnail's aspect, a
-  square icon for Forever's own instances and Autre, a pooled texture reset, never an empty one
+  note in what is left; a name longer than its line cut, its level kept), the three role
+  slots (each role in its own, empty slots empty, a reused row cleared, a two-digit count's room,
+  Rôles centred over them and clear of Depuis, Depuis right-aligned), the available players'
+  and applicants' names whole, the counters' tooltips and hover, the thumbnails (a loading screen at the thumbnail's aspect, a
+  square icon on its darkened copy for Forever's own instances and Autre, a pooled texture reset, never an empty one
   for any activity or kind), Postuler and the third line (its height, the hourglass, the tooltip's sent
   time), Retirer, a group filled (`GX f`) as its own state, one role shown not offered (the
   application, the band, the availability), Groupes compatibles and the hidden line, the filtered
@@ -589,7 +606,8 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
 - [ ] The band: "DÉMO" after the title; the counters (a click reveals its section); the filters
   (a mage's one role lit and fixed); Groupes compatibles and its tooltip.
 - [ ] Rows: about 7 in view; thumbnails (recognisable, bordered; Demon Fall Canyon shows
-  Ashenvale's icon, Autre the map, square on the dark ground, no empty frame); in English
+  Ashenvale's icon, Autre the map, square on a darkened copy of itself, no empty margins); in
+  English
   Scarlet Graveyard, Demon Fall Canyon, Krol'dok Stronghold, Blackrock Depths, Gnomeregan and
   Zul'Farrak whole on line 1; the leaders' names whole on line 2 (the long one too), then the
   level and the note cut with "…"; the age at line 2's right; nothing overlapping between the
@@ -598,6 +616,10 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
   in: nothing moves until the pointer leaves.
 - [ ] Retirer: dark silver with gold text, lit under the pointer; Publier une annonce and Me
   rendre disponible stay red.
+- [ ] Rôles: tank, healer and damage each in its own column down the list (Scarlet Graveyard
+  - 1 2, Deadmines 1 1 1, Autre - - 2), a raid's two-digit count inside its slot; Rôles centred
+  over them, Depuis right-aligned, in both languages. The notes readable on the amber rows. The
+  counters: white under the pointer, their tooltips.
 - [ ] A level under 55: no group for 55, 56 or 58 among Groupes compatibles.
 - [ ] Applying inline, the third line (hourglass, gold, Retirer), the invited row (green), the
   refused one (grey, OK); publishing (chips, the three role lines, the note, the preview in its
