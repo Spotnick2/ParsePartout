@@ -28,6 +28,16 @@ The directory is a tab of the Guild & Communities window, right under the Chat t
 last tab, with a UI skin that lays out the tabs its own way). Make it the
 window's default view if you like. Or open it on its own with `/pp` or the minimap button.
 
+## A group, without leaving the guild
+
+![Guild groups in the game's group finder (the demo, with invented names): seven groups recruiting, each with its instance, size, minimum level, roles wanted and age, and the state of the applications sent](https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/groupes.jpg)
+
+**Guild groups** is one more tab in the game's group finder. Post your group: the instance, the
+roles you still need, a minimum level and a note. Guildmates apply with their role in one click,
+and you invite them with the game's own invite. No group yet? List yourself as available for an
+hour. A number on the tab and on the minimap button shows what's new, a line in chat tells you
+when someone applies, and nothing ever shows in the public group finder.
+
 ## Ding! Level 60
 
 When a guildmate reaches level 60, the fanfare plays and your chat says who. Already running
@@ -37,7 +47,13 @@ GuildSpy? It announces it instead, so you never hear it twice.
 
 **Check** asks every online member's addon for its version, quietly. **To follow up** lists the
 online members to chase: first those who still need an update, against the version you set in
-the Guild Information, then those who didn't answer.
+the Guild Information, then those who didn't answer. And without even a check, it knows the
+version each addon announced at login.
+
+## Always up to date
+
+When a guildmate runs a newer version than yours, a line in chat tells you, once a session. After
+each update, a **What's new** window shows what changed, once, in the guild's language.
 
 ## Nothing to set up
 
@@ -45,17 +61,16 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.1.0
+## New in 1.2.0
 
-**Sort the directory by level**, or by name, rank or zone: click a column header, and click it
-again to reverse the order. Alts stay under their main, and your choice is kept. Also fixed: an
-error in combat in a dungeon.
+**Guild groups** in the game's group finder, the **What's new** window, and a line when a newer
+version is out. The options now have one page per feature.
 
 ## Get started
 
 Install Parse Partout, log in on your Parse Partout character, and open the guild window: the
 **Annuaire** tab is right under Chat (or under the last tab, with some UI skins). Or just type
-**`/pp`**.
+**`/pp`**, and **`/pp groups`** for guild groups.
 
 **For members of the Parse Partout guild on WoW Forever.** Anywhere else, it stays quiet.
 
@@ -91,6 +106,15 @@ L'annuaire est un onglet de la fenêtre Guilde et communautés, juste sous celui
 Faites-en la vue par défaut de la fenêtre si vous le voulez. Ou ouvrez-le seul, avec `/pp` ou le
 bouton de la minicarte.
 
+## Un groupe, sans quitter la guilde
+
+**Groupes de la guilde** est un onglet de plus dans la recherche de groupe du jeu. Publiez votre
+groupe : l'instance, les rôles qui manquent, un niveau minimum et une note. Les membres postulent
+avec leur rôle en un clic, et vous les invitez avec l'invitation du jeu. Pas encore de groupe ?
+Rendez-vous disponible pendant une heure. Un nombre sur l'onglet et sur le bouton de la minicarte
+montre ce qui est nouveau, une ligne dans la discussion vous dit quand quelqu'un postule, et rien
+n'apparaît dans la recherche de groupe publique.
+
 ## Ding ! Niveau 60
 
 Quand un membre atteint le niveau 60, la fanfare joue et votre discussion dit qui. GuildSpy est
@@ -100,7 +124,14 @@ déjà chargé ? C'est lui qui l'annonce : jamais deux fois.
 
 **Vérifier** demande sa version à l'addon de chaque membre en ligne, discrètement. **À relancer**
 liste les membres en ligne à relancer : d'abord ceux qui doivent encore le mettre à jour, d'après
-la version inscrite dans les Informations de guilde, puis ceux qui n'ont pas répondu.
+la version inscrite dans les Informations de guilde, puis ceux qui n'ont pas répondu. Et sans
+même vérifier, il connaît la version que chaque addon a annoncée à sa connexion.
+
+## Toujours à jour
+
+Quand un membre a une version plus récente que la vôtre, une ligne dans la discussion vous le dit,
+une fois par session. Après chaque mise à jour, une fenêtre **Nouveautés** montre ce qui change,
+une fois, dans la langue de la guilde.
 
 ## Rien à configurer
 
@@ -108,18 +139,17 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.1.0
+## Nouveau dans la 1.2.0
 
-**Triez l'annuaire par niveau**, ou par nom, rang ou zone : cliquez sur un en-tête de colonne, et
-cliquez encore pour inverser l'ordre. Les alts restent sous leur main, et votre choix est gardé.
-Corrigé aussi : une erreur en combat dans un donjon.
+Les **groupes de la guilde** dans la recherche de groupe du jeu, la fenêtre **Nouveautés**, et une
+ligne quand une version plus récente est sortie. Les options ont maintenant une page par fonction.
 
 ## Pour commencer
 
 Installez Parse Partout, connectez-vous sur votre personnage de Parse Partout, et ouvrez la
 fenêtre de guilde : l'onglet **Annuaire** est juste sous la discussion (ou sous le dernier onglet,
 avec certaines interfaces). Ou tapez simplement
-**`/pp`**.
+**`/pp`**, et **`/pp groupes`** pour les groupes de la guilde.
 
 **Pour les membres de la guilde Parse Partout sur WoW Forever.** Ailleurs, il reste discret.
 

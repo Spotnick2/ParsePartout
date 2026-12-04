@@ -123,6 +123,16 @@ local _, fields = Wire.Decode(vr[1].message)
 eq(fields[1], "ab12", "  with the query's nonce")
 eq(fields[2], "v0.2.0", "  and this client's version")
 
+-- The hello's switch doesn't cover the leadership's check: a member who turned
+-- it off still answers (the READMEs and the options' hint say so; Codex on #70).
+PP.db.hello = false
+WoW.advance(31)
+WoW.addonSent = {}
+receive(Wire.Encode("VQ", "ab13"), "GUILD", "Leia Lead")
+WoW.advance(8)
+eq(#sentOf("VR"), 1, "the hello off: a leader's check is still answered")
+PP.db.hello = nil
+
 -- A Member's query, an unknown sender, a secret, another prefix: no answer.
 -- Each past the 30 s an asker waits between two answers, so none hides another.
 local function unanswered(what, fn)

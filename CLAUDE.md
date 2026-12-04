@@ -10,18 +10,22 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.1.0** (2026-12-03: the Annuaire's column sort, #43; no error when the guild club is
+**Status: v1.2.0** (2026-12-04: the guild group board, #6, a tab in the game's group finder; the
+What's new window, #45; the hello and its newer-version notice, #3; the options in one page per
+module, #67; the Armory pack's reader, #36, shipped ahead of the pack and not announced).
+v1.1.0 (2026-12-03: the Annuaire's column sort, #43; no error when the guild club is
 secret in combat, #46). v1.0.1 (2026-12-02; #37 renamed Parse Vert to Parse Orange). v1.0.0 (#35), the first
 release: the **Annuaire** (#18), the guild directory (teams, alts, an officer version check), in
 Blizzard's guild window and in our own (`/pp`); the level-60 announcement (#19); mains from the
 guild's account count (#27).
-`docs/ANNUAIRE.md` holds its rules and in-game checklist. The guild group board (#6, a "Guilde"
-tab in the game's group finder) is in progress (PR D: the alerts and the count): `docs/GROUPES.md`
-(its probe: `docs/FOREVER-PROBE.md`).
+`docs/ANNUAIRE.md` holds its rules and in-game checklist. The guild group board (#6) shipped in
+v1.2.0: `docs/GROUPES.md` (its probe: `docs/FOREVER-PROBE.md`). Its matching notifications (#66)
+and its own button (#64) are on hold until the guild shows it uses the board (the owner,
+2026-12-04).
 The Armory data pack (#36: professions, recipes and portraits from Battle.net's API, as its own
 CurseForge addon, rebuilt daily on the owner's machine) is in progress: `docs/ARMORY.md` (the
-probe, the shared fetcher, the builder, the reader and publishing are done; the first upload's
-steps and the release next).
+probe, the shared fetcher, the builder, the reader and publishing are done, the reader checked in
+game for v1.2.0; the first upload's steps and the pack's release next).
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 
@@ -150,7 +154,11 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `Tools\releases.lua`: **run `lua Tools\releases.lua` after every changelog edit**
   (`test_whatsnew` fails while they disagree). AtlasLoot Continued's changelog window (GPL v2:
   its behaviour only, never its code) was the model for the delay and the length.
-- **`Options.lua`**: the Esc > Options > AddOns page, built with the porting guide's recipe.
+- **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
+  ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
+  languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
+  the Settings panel): Annuaire, Groupes, Versions, Niveau 60. A new module adds its page to
+  `PAGES`, its kill switch first. The list's names follow the language at login.
   Choices are radio groups (`radios`), not dropdowns.
 - **`Minimap.lua`** (#22): the minimap button and the addon compartment's entry, GuildSpy's
   recipe: a LibDataBroker launcher shown by LibDBIcon, its table `ParsePartoutDB.minimap` (made
@@ -311,7 +319,7 @@ invented data): `tests\run.ps1` runs them when Python is here, CI always.
 - **Measured beats reasoned.** If a claim about the client can be checked in game, check it.
 - Match the surrounding code's idiom. Keep pure refactors in their own commit.
 - **Every feature module has a kill switch** (the owner, 2026-12-03): one setting in Options, through
-  `PP.Settings`, that turns the module off so a player can opt out. Off is inert: no entry point,
+  `PP.Settings`, first on the module's own Options page, that turns the module off so a player can opt out. Off is inert: no entry point,
   nothing sent, received, recorded or alerted; live state is ended first (the board's: GROUPES.md,
   Settings). The module's finer settings sit under it. Planned with the module, not after; the
   Annuaire predates the rule.

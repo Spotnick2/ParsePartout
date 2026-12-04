@@ -7,14 +7,19 @@
 L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 *The Parse Partout guild's addon, for World of Warcraft: Forever. [English below](#english).*
 
-> La première fonction est l'**annuaire de la guilde**. D'autres arriveront une à une.
+> L'**annuaire de la guilde** et les **groupes de la guilde**, dans les fenêtres du jeu. D'autres
+> fonctions arriveront une à une.
 
 ## Ce que fait Parse Partout
 
 - **L'annuaire de la guilde** : qui est le main de ce personnage, dans quelle équipe de raid il
   joue, qui est en ligne et sur quel alt.
+- **Les groupes de la guilde** : un onglet dans la recherche de groupe du jeu, pour monter un
+  groupe entre membres de la guilde avant d'aller chercher ailleurs.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
+- **Les mises à jour** : une ligne quand une version plus récente est sortie, et une fenêtre des
+  nouveautés après chaque mise à jour.
 
 Tout cela ne fonctionne que pour les membres de la guilde **Parse Partout** : ailleurs, pas
 d'onglet, rien n'est lu ni envoyé, et `/pp` le dit.
@@ -106,6 +111,51 @@ L'annuaire lit la liste de la guilde et ses **notes publiques**. Rien n'est envo
 | Member | **Amis de la guilde**, même avec une note d'équipe |
 | un autre rang | **Rangs non reconnus**, jamais classé au hasard |
 
+## Les groupes de la guilde
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/groupes.jpg" alt="Les groupes de la guilde dans la recherche de groupe du jeu (la démo, des noms inventés) : sept groupes en recrutement, avec l'instance, la taille, le niveau minimum, les rôles recherchés et l'ancienneté, et l'état des candidatures envoyées" width="460">
+</p>
+
+Le tableau des groupes est un onglet de plus dans la recherche de groupe du jeu, sous les trois
+de Blizzard, avec l'emblème de la guilde. Il s'ouvre aussi avec le bouton **Groupes** de
+l'annuaire, avec `/pp groupes`, ou en Maj + clic gauche sur le bouton de la minicarte.
+
+**Publier une annonce.** Seul ou chef de votre groupe, choisissez l'activité (l'instance, ou
+**Autre**), le niveau minimum, les rôles recherchés et une note. Les rôles sont suggérés d'après
+l'instance et les membres déjà là ; cliquez sur l'icône du rôle d'un membre pour la corriger.
+L'annonce dure une heure, et **Prolonger** la relance dans ses dix dernières minutes.
+
+**Postuler.** Choisissez un rôle que le groupe recherche et que votre classe peut tenir, ajoutez
+une note si vous voulez, et **Postuler**. La ligne du groupe montre où en est votre candidature :
+en attente, invitation reçue, ou refusée. **Retirer** l'annule.
+
+**Inviter.** Les candidatures arrivent sous **Mon groupe**. **Inviter** envoie l'invitation du
+jeu ; **Refuser** prévient le joueur. Quand un joueur invité rejoint le groupe, son rôle sort des
+rôles recherchés, et l'annonce se retire d'elle-même quand le groupe est complet.
+
+**Me rendre disponible.** Sans groupe, dites à la guilde ce que vous cherchez (une activité, une
+instance si vous voulez, vos rôles et une note) pendant une heure. Vous apparaissez sous
+**Joueurs disponibles** : un membre peut vous chuchoter, et un chef qui recrute vous inviter.
+Rejoindre un groupe ou publier une annonce y met fin.
+
+**Ce qui est nouveau.** Un nombre sur l'onglet et sur le bouton de la minicarte compte les
+candidatures à votre groupe, les réponses aux vôtres et les groupes que vous pouvez rejoindre,
+jusqu'à ce que vous les voyiez. Un clic gauche sur le bouton ouvre ce qu'il annonce. Quand
+quelqu'un postule à votre groupe, une ligne dans la discussion le dit, avec **[Voir]** pour
+ouvrir sa candidature, et un son la signale.
+
+**Les filtres.** **Activité** (donjons, raids, autres) et vos rôles. **Groupes compatibles**
+(coché par défaut) ne garde que les groupes que vous pouvez rejoindre : votre niveau, un rôle
+recherché, une place libre, et pas déjà dans un groupe. Un groupe où vous avez postulé reste
+toujours en vue. Les colonnes **Taille**, **Min.** et **Depuis** trient la liste, et une
+nouvelle annonce attend que la souris quitte la liste, pour ne pas déplacer les lignes sous
+votre curseur.
+
+Tout reste dans la guilde : rien n'apparaît dans la recherche de groupe publique, et seuls les
+membres qui ont l'addon voient le tableau. L'option **Tableau des groupes de la guilde** arrête
+tout : rien n'est envoyé ni reçu.
+
 ## Versions (la direction)
 
 Le bouton **Versions** n'apparaît que pour les rangs de la direction. **Vérifier** demande sa
@@ -113,7 +163,8 @@ version à chaque membre en ligne qui a l'addon ; chacun répond en privé, par 
 qui n'apparaît pas dans la discussion. La liste montre **À jour**, **À mettre à jour**, **Sans
 réponse** ou la **Dernière version connue**. **À relancer** ne garde que les joueurs en ligne à
 relancer : d'abord ceux dont la version est à mettre à jour, puis ceux qui n'ont pas répondu,
-à qui demander s'ils ont l'addon.
+à qui demander s'ils ont l'addon. Sans même vérifier, la liste connaît la version que chaque
+addon annonce à sa connexion (**Dernière version connue**).
 
 La version attendue vient du texte **Informations de guilde** : ajoutez-y une ligne
 `Annuaire=1.0.0` (ou `ParsePartout=1.0.0`). Sans cette ligne, l'annuaire montre les versions sans
@@ -124,41 +175,71 @@ les juger.
 Quand un membre de la guilde atteint le **niveau 60**, Parse Partout le dit dans votre
 discussion, avec une fanfare : « Nom a atteint le niveau 60, le niveau maximum ! ». Seulement ce
 qui se passe pendant que vous jouez : un niveau pris en votre absence n'est jamais annoncé comme
-une nouvelle. La ligne et le son se coupent chacun depuis la page d'options. Avec GuildSpy
+une nouvelle. La ligne et le son se coupent chacun sur la page d'options **Niveau 60**. Avec GuildSpy
 chargé, c'est lui qui l'annonce : Parse Partout se tait, pour ne pas le dire deux fois.
+
+## Les mises à jour
+
+**Une version plus récente est sortie.** À la connexion, chaque addon dit sa version à la guilde.
+Quand un membre a une version plus récente que la vôtre, une ligne dans votre discussion vous le
+dit, une fois par session. Si vous vous connectez avec une ancienne version, un seul membre à
+jour vous répond, pour que vous le sachiez tout de suite. **Prévenir quand une version plus
+récente de l'addon est sortie** coupe la ligne ; **Partager la version de l'addon avec la
+guilde** arrête ces annonces : l'addon ne dit plus sa version à la connexion et n'écoute plus
+celle des autres. Il répond encore quand la direction clique sur **Vérifier**.
+
+**Les nouveautés.** Après une mise à jour, une fenêtre montre ce qui change : une fois, à la
+première connexion avec la nouvelle version, hors combat, et jamais après une première
+installation. Avec plusieurs versions sautées, elle les montre toutes, la plus récente en haut.
+**Ne plus afficher** l'arrête ; `/pp nouveautes` ou le bouton **Nouveautés** des options la
+rouvre.
+
+La ligne et la fenêtre s'écrivent dans la **langue des communications** de la guilde : le
+français par défaut, ou l'anglais, quelle que soit la langue de l'addon.
 
 ## Options et commandes
 
-La page d'options : Échap > Options > AddOns > Parse Partout, ou `/pp options`.
+Les options : Échap > Options > AddOns > Parse Partout, ou `/pp options`. La page **Parse
+Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste dessous.
 
-| Option | Par défaut |
-|---|---|
-| **Ouvrir l'annuaire** | un bouton : ouvre sa fenêtre |
-| **Bouton de la minicarte** | coché |
-| **Annoncer dans la discussion qui atteint le niveau 60** | coché |
-| **Jouer un son quand un membre atteint le niveau 60** | coché |
-| **Langue** : Celle du jeu, Français ou English | celle du jeu |
-| **Afficher les mains** (aussi dans l'annuaire) | coché |
-| **Ouvrir la fenêtre de guilde sur l'annuaire** | décoché |
+| Page | Option | Par défaut |
+|---|---|---|
+| Parse Partout | **Ouvrir l'annuaire**, **Nouveautés** | deux boutons : l'annuaire, les nouveautés |
+| | **Bouton de la minicarte** | coché |
+| | **Langue** : Celle du jeu, Français ou English | celle du jeu |
+| | **Langue des communications** : Français ou English | Français |
+| | **Afficher les nouveautés après une mise à jour** | coché |
+| Annuaire | **Afficher les mains** (aussi dans l'annuaire) | coché |
+| | **Ouvrir la fenêtre de guilde sur l'annuaire** | décoché |
+| Groupes | **Tableau des groupes de la guilde** | coché |
+| | **Annoncer chaque nouvelle candidature dans la discussion** | coché |
+| | **Jouer un son à chaque nouvelle candidature** | coché |
+| Versions | **Partager la version de l'addon avec la guilde** | coché |
+| | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
+| Niveau 60 | **Annoncer dans la discussion qui atteint le niveau 60** | coché |
+| | **Jouer un son quand un membre atteint le niveau 60** | coché |
 
 | Commande | |
 |---|---|
 | `/pp` (ou `/partout`) | ouvrir ou fermer l'annuaire |
 | `/pp langue auto/fr/en` | la langue de l'addon (`auto` : celle du jeu) |
 | `/pp options` | ouvrir la page d'options |
+| `/pp groupes` | ouvrir les groupes de la guilde, dans la recherche de groupe |
+| `/pp nouveautes` | rouvrir la fenêtre des nouveautés |
 | `/pp version` | la version de l'addon et celle du jeu |
 | `/pp erreurs` | ce qui n'a pas pu se construire ou s'enregistrer (utile dans un rapport de bogue) |
 | `/pp aide` | toutes les commandes |
 
-Chaque commande a aussi son nom anglais (`help`, `language`, `failures`).
+Chaque commande a aussi son nom anglais (`help`, `language`, `groups`, `whatsnew`, `failures`).
 
 Le **bouton de la minicarte** (aussi dans la liste des addons de la minicarte) : clic gauche ouvre
-ou ferme l'annuaire, clic droit la page d'options. Son info-bulle compte les joueurs en ligne et
-la guilde.
+ou ferme l'annuaire, ou, quand un nombre s'y affiche, ce qu'il annonce dans les groupes de la
+guilde ; Maj + clic gauche ouvre les groupes de la guilde ; clic droit les options. Son info-bulle
+compte les joueurs en ligne et la guilde, et ce qui est nouveau dans les groupes.
 
 **La langue.** Le français est la langue principale de l'addon ; l'anglais est pris en charge
 aussi. Par défaut, l'addon suit la langue du jeu : un client français l'affiche en français, tout
-autre client en anglais.
+autre client en anglais. Les noms des pages d'options changent de langue au `/reload` suivant.
 
 ## Bon à savoir
 
@@ -182,6 +263,13 @@ autre client en anglais.
 - **Le niveau 60, à une minute près.** Le jeu ne prévient pas quand un membre prend un niveau :
   l'addon relit la liste de la guilde chaque minute, donc l'annonce peut venir environ une minute
   après.
+- **Les groupes passent par la recherche de groupe du jeu.** Elle ne s'ouvre pas en combat, et un
+  personnage à qui le jeu ne l'offre pas n'a pas de tableau.
+- **Le tableau vit en mémoire.** Rien n'est enregistré : après un `/reload`, il se remplit de
+  nouveau auprès des membres en ligne quand vous l'ouvrez. Le groupe d'un chef qui se déconnecte
+  disparaît quand la liste de la guilde le montre hors ligne, et au plus tard sept minutes après.
+- **Postuler a ses limites** : cinq candidatures ouvertes à la fois, dix secondes entre deux
+  candidatures au même chef, et une candidature sans réponse se ferme après 30 minutes.
 
 ## Installer
 
@@ -208,14 +296,18 @@ Ace3), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude) et LibGlass-1.0.
 
 The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 
-> The first feature is the **guild directory**. Others will land one at a time.
+> The **guild directory** and **guild groups**, in the game's own windows. Other features will
+> land one at a time.
 
 ### What Parse Partout does
 
 - **The guild directory**: who is this character's main, which raid team they're on, who's online
   and on which alt.
+- **Guild groups**: a tab in the game's group finder, to fill a group within the guild before
+  looking anywhere else.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
+- **Updates**: a line when a newer version is out, and a What's new window after each update.
 
 All of it works only for members of the **Parse Partout** guild: anywhere else there's no tab,
 nothing is read or sent, and `/pp` says so.
@@ -299,13 +391,57 @@ The directory reads the guild roster and its **public notes**. Nothing is sent a
 | Member | **Friends of the guild**, even with a team note |
 | any other rank | **Unrecognized ranks**, never sorted by guesswork |
 
+### Guild groups
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/groupes.jpg" alt="Guild groups in the game's group finder (the demo, with invented names): seven groups recruiting, each with its instance, size, minimum level, roles wanted and age, and the state of the applications sent" width="460">
+</p>
+
+The group board is one more tab in the game's group finder, under Blizzard's three, with the
+guild's emblem. It also opens with the directory's **Groups** button, with `/pp groups`, or with
+Shift + left-click on the minimap button.
+
+**Post a listing.** Solo or as your group's leader, pick the activity (the instance, or
+**Other**), the minimum level, the roles wanted and a note. The roles are suggested from the
+instance and the members already there; click a member's role icon to correct it. A listing
+lasts an hour, and **Extend** renews it in its last ten minutes.
+
+**Apply.** Pick a role the group wants and your class can play, add a note if you like, and
+**Apply**. The group's row shows where your application stands: pending, invite received, or
+declined. **Withdraw** cancels it.
+
+**Invite.** Applications arrive under **My group**. **Invite** sends the game's invite;
+**Decline** lets the player know. When an invited player joins the group, their role comes off the
+roles wanted, and the listing takes itself down when the group is full.
+
+**List myself.** Without a group, tell the guild what you're looking for (an activity, an
+instance if you like, your roles and a note) for an hour. You show under **Available players**:
+anyone can whisper you, and a leader who is recruiting can invite you. Joining a group or posting
+a listing ends it.
+
+**What's new.** A number on the tab and on the minimap button counts the applications to your
+group, the answers to yours and the groups you can join, until you see them. Left-click the button
+to open what it announces. When someone applies to your group, a line in chat says so, with
+**[View]** to open their application, and a sound plays.
+
+**Filters.** **Activity** (dungeons, raids, other) and your roles. **Groups I can join** (ticked
+by default) keeps only the groups you can join: your level, a role wanted, a free spot, and not
+already in a group. A group you applied to always stays in view. The **Size**, **Min.** and
+**Age** columns sort the list, and a new listing waits for the pointer to leave the list, so
+rows never move under your cursor.
+
+Everything stays in the guild: nothing shows in the public group finder, and only members with
+the addon see the board. The option **Guild group board** turns it all off: nothing is sent or
+received.
+
 ### Versions (the leadership)
 
 The **Versions** button shows only for the leadership's ranks. **Check** asks every online member
 who has the addon for their version; each answers privately, by an addon message that doesn't
 show in chat. The list shows **Up to date**, **Needs updating**, **No answer** or the **Last known
 version**. **To follow up** keeps only the online players to chase: first those whose version
-needs updating, then those who didn't answer, to ask whether they have the addon.
+needs updating, then those who didn't answer, to ask whether they have the addon. Without even a
+check, the list knows the version each addon announces at login (**Last known version**).
 
 The expected version comes from the **Guild Information** text: add a line `Annuaire=1.0.0` (or
 `ParsePartout=1.0.0`). Without that line, the directory shows the versions without judging them.
@@ -314,40 +450,71 @@ The expected version comes from the **Guild Information** text: add a line `Annu
 
 When a guildmate reaches **level 60**, Parse Partout says so in your chat, with a fanfare: "Name
 reached level 60, the level cap!". Only what happens while you play: a level gained while you
-were away is never announced as news. The line and the sound each turn off on the options page.
+were away is never announced as news. The line and the sound each turn off on the **Level 60**
+options page.
 With GuildSpy loaded, GuildSpy announces it and Parse Partout stays silent, so it's never said
 twice.
 
+### Updates
+
+**A newer version is out.** At login, each addon tells the guild its version. When a guildmate
+has a newer version than yours, a line in your chat tells you, once a session. Log in with an old
+version and a single up-to-date guildmate answers, so you know right away. **Tell me when a newer
+version of the addon is out** turns the line off; **Share the addon's version with the guild**
+stops these announcements: the addon no longer tells its version at login or listens to others'.
+It still answers when the leadership clicks **Check**.
+
+**What's new.** After an update, a window shows what changed: once, at the first login with the
+new version, out of combat, and never after a first install. If you skipped several versions, it
+shows them all, newest first. **Don't show this again** stops it; `/pp whatsnew` or the options'
+**What's new** button opens it again.
+
+The line and the window are written in the guild's **Communications language**: French by
+default, or English, whatever the addon's language.
+
 ### Options and commands
 
-The options page: Esc > Options > AddOns > Parse Partout, or `/pp options`.
+The options: Esc > Options > AddOns > Parse Partout, or `/pp options`. The **Parse Partout** page
+keeps what belongs to the whole addon, and each feature has its own page right under it.
 
-| Option | Default |
-|---|---|
-| **Open the directory** | a button: opens its window |
-| **Minimap button** | ticked |
-| **Say in chat who reaches level 60** | ticked |
-| **Play a sound when a guildmate reaches level 60** | ticked |
-| **Language**: The game's, Français or English | the game's |
-| **Show mains** (also in the directory) | ticked |
-| **Open the guild window on the directory** | unticked |
+| Page | Option | Default |
+|---|---|---|
+| Parse Partout | **Open the directory**, **What's new** | two buttons: the directory, What's new |
+| | **Minimap button** | ticked |
+| | **Language**: The game's, Français or English | the game's |
+| | **Communications language**: Français or English | Français |
+| | **Show what's new after an update** | ticked |
+| Directory | **Show mains** (also in the directory) | ticked |
+| | **Open the guild window on the directory** | unticked |
+| Groups | **Guild group board** | ticked |
+| | **Say each new application in chat** | ticked |
+| | **Play a sound for each new application** | ticked |
+| Versions | **Share the addon's version with the guild** | ticked |
+| | **Tell me when a newer version of the addon is out** | ticked |
+| Level 60 | **Say in chat who reaches level 60** | ticked |
+| | **Play a sound when a guildmate reaches level 60** | ticked |
 
 | Command | |
 |---|---|
 | `/pp` (or `/partout`) | open or close the directory |
 | `/pp language auto/fr/en` | the addon's language (`auto`: the game's) |
 | `/pp options` | open the options page |
+| `/pp groups` | open guild groups, in the group finder |
+| `/pp whatsnew` | open the What's new window again |
 | `/pp version` | the addon's version and the game's build |
 | `/pp failures` | what failed to build or register (useful in a bug report) |
 | `/pp help` | every command |
 
-Each command also has its French name (`aide`, `langue`, `erreurs`).
+Each command also has its French name (`aide`, `langue`, `groupes`, `nouveautes`, `erreurs`).
 
 The **minimap button** (also in the minimap's addon list): left-click opens or closes the
-directory, right-click the options page. Its tooltip counts the players online and the guild.
+directory, or, when it shows a number, what that number announces in guild groups; Shift +
+left-click opens guild groups; right-click the options. Its tooltip counts the players online
+and the guild, and what's new in guild groups.
 
 **Language.** French is the addon's main language, and English is supported. By default it
-follows the game: a French client shows French, any other client English.
+follows the game: a French client shows French, any other client English. The options pages'
+names change language at the next `/reload`.
 
 ### Good to know
 
@@ -370,6 +537,13 @@ follows the game: a French client shows French, any other client English.
   only that they didn't answer in time.
 - **Level 60, within a minute.** The game doesn't tell when a guildmate levels: the addon reads
   the roster again every minute, so the announcement can come about a minute later.
+- **Guild groups go through the game's group finder.** It doesn't open in combat, and a
+  character the game doesn't offer it to has no board.
+- **The board lives in memory.** Nothing is saved: after a `/reload`, it fills again from the
+  online members when you open it. A leader who logs off has their group disappear once the guild
+  roster shows them offline, and at the latest seven minutes later.
+- **Applying has limits**: five open applications at a time, ten seconds between two applications
+  to the same leader, and an unanswered application closes after 30 minutes.
 
 ### Install
 
@@ -397,7 +571,7 @@ stays embedded for a later glass skin. Guild messages go through ChatThrottleLib
 in `Libs\ChatThrottleLib`); the minimap button is LibDataBroker-1.1 and LibDBIcon-1.0, vendored in
 `Libs\` with LibStub and CallbackHandler-1.0. Tests: `pwsh tests/run.ps1` (needs `..\LibGlass`; the scaffolding is
 [WowTestKit](https://github.com/Spotnick2/WowTestKit)). The directory's rules and the in-game
-checklist: [docs/ANNUAIRE.md](docs/ANNUAIRE.md).
+checklist: [docs/ANNUAIRE.md](docs/ANNUAIRE.md). The group board's: [docs/GROUPES.md](docs/GROUPES.md).
 
 ## Licence / License
 

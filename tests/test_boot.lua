@@ -22,14 +22,47 @@ PP._test.ensureDefaults()
 eq(rawget(ParsePartoutDB, "language"), nil, "a language this version doesn't know is dropped")
 PP.db = ParsePartoutDB
 
--- The options page: registered once at login, and blank-proof (hidden at
--- creation, built on its first OnShow).
-eq(#WoW.categories, 1, "one options category")
-check(WoW.categories[1].registered, "it is an AddOns category")
+-- The options: registered once at login, the main page then each module's
+-- right under it, in order (#67: one page ran past the Settings panel), named
+-- in the language at login. Blank-proof: every page hidden at creation, and
+-- the first one shown, whichever it is, builds them all.
+eq(#WoW.categories, 5, "the main page and four module pages")
+check(WoW.categories[1].registered, "the main page is an AddOns category")
+eq(WoW.categories[1].name, "Parse Partout", "  named after the addon")
+local names = {}
+for i = 2, #WoW.categories do
+    local c = WoW.categories[i]
+    check(c.parent == WoW.categories[1], "  page " .. i .. " is under the main page")
+    check(not c.registered, "  page " .. i .. " isn't a category of its own")
+    names[#names + 1] = c.name
+end
+eq(table.concat(names, ", "), "Annuaire, Groupes, Versions, Niveau 60", "  in order, named in French")
+local pages = PP.Options._test.pages
 local panel = PP.Options._test.panel
-check(not panel:IsShown(), "the page is hidden at creation")
+eq(pages[1].frame, panel, "the main page comes first")
+for i, p in ipairs(pages) do
+    check(not p.frame:IsShown(), "page " .. i .. " is hidden at creation")
+    eq(WoW.categories[i].frame, p.frame, "  and registered in its place")
+end
+check(not PP.Options.built, "nothing is built before a page shows")
+pages[3].frame:Show()
+check(PP.Options.built, "a module's page shown first builds every page")
+check(PP.Options._test.groupBoard and PP.Options._test.minimap and PP.Options._test.capSound,
+    "  its own controls and the others'")
+pages[3].frame:Hide()
 panel:Show()
-check(PP.Options.built, "the page builds on its first show")
+local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, armory = 2,
+    groupBoard = 3, groupChat = 3, groupSound = 3, hello = 4, updateNotice = 4, capChat = 5, capSound = 5 }
+for name, i in pairs(where) do
+    check(PP.Options._test[name]:GetParent() == pages[i].frame, name .. " is on page " .. i)
+end
+-- Every grey line wraps inside the page: the French runs longer (#67).
+local notes = PP.Options._test.notes
+eq(#notes, 11, "eleven grey lines")
+for i, fs in ipairs(notes) do
+    eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
+end
+check(PP.Options.NOTE_WIDTH + 64 + 16 <= 690, "  inside the canvas from the deepest indent")
 
 -- /pp, and the older names: one command.
 eq(SLASH_PARSEPARTOUT1, "/pp", "/pp")

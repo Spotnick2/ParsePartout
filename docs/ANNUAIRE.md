@@ -199,8 +199,10 @@ plan, which Codex reviewed to consensus (2026-12-02).
   one a minute (an asker heard within it waits for its end), nothing in combat or lockdown. Best
   effort: two answers can cross.
 - **The switch** (`hello`, "Partager la version de l'addon avec la guilde", on by default):
-  off, nothing is sent, received, recorded or shown, and a pending hello or answer ends; on again,
-  a hello is owed. The notice's own setting sits under it.
+  off, no hello is sent, received, recorded or shown, and a pending hello or answer ends; on again,
+  a hello is owed. The notice's own setting sits under it. The leadership's **Vérifier** isn't
+  the hello's: a member with the switch off still answers it (`VQ` / `VR`, the version check,
+  which predates the kill-switch rule; Codex on #70). The READMEs and the options' hint say so.
 - **Dev builds**: `Tools\deploy.ps1` writes `## X-Dev: 1` into its copy of the TOC, and
   `-Version 0.2.0` stamps a test version. A dev build shows Versions to any rank. Other clients
   still answer only a leader rank, so a Member's dev check gets no answers.

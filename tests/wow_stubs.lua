@@ -187,6 +187,11 @@ Settings = {
         return c
     end,
     RegisterAddOnCategory = function(c) c.registered = true end,
+    RegisterCanvasLayoutSubcategory = function(parent, frame, name)
+        local c = Settings.RegisterCanvasLayoutCategory(frame, name)
+        c.parent = parent
+        return c
+    end,
     OpenToCategory = function(id) WoW.openedCategory = id end,
 }
 

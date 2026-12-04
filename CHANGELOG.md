@@ -30,8 +30,12 @@ Release notes are in French first, then English.
   discussion vous le dit, une fois par session ; si vous vous connectez avec une ancienne
   version, un seul membre à jour vous répond pour que vous le sachiez tout de suite. L'option
   **Prévenir quand une version plus récente de l'addon est sortie** arrête l'avertissement, et
-  **Partager la version de l'addon avec la guilde** arrête tout : rien n'est envoyé ni reçu. Pour la direction,
-  le tiroir **Versions** connaît désormais la version de chacun sans même vérifier.
+  **Partager la version de l'addon avec la guilde** arrête ces annonces (l'addon répond encore
+  quand la direction clique sur **Vérifier**). Pour la direction, le tiroir **Versions** connaît
+  désormais la version de chacun sans même vérifier.
+- **Les options en pages** : la page **Parse Partout** garde ce qui touche tout l'addon
+  (l'annuaire, les nouveautés, le bouton de la minicarte, les langues), et chaque fonction a sa
+  page juste dessous : **Annuaire**, **Groupes**, **Versions** et **Niveau 60**.
 
 ---
 
@@ -58,8 +62,12 @@ Release notes are in French first, then English.
   has a newer version than yours, a line in chat tells you, once a session; log in with an old
   version and a single up-to-date guildmate answers so you know right away. The option **Tell
   me when a newer version of the addon is out** turns the notice off, and **Share the addon's
-  version with the guild** turns it all off: nothing is sent or received. For the leadership, the
-  **Versions** drawer now knows everyone's version without even checking.
+  version with the guild** stops these announcements (the addon still answers when the leadership
+  clicks **Check**). For the leadership, the **Versions** drawer now knows everyone's version
+  without even checking.
+- **Options in pages**: the **Parse Partout** page keeps what belongs to the whole addon (the
+  directory, What's new, the minimap button, the languages), and each feature has its own page
+  right under it: **Directory**, **Groups**, **Versions** and **Level 60**.
 
 ## v1.1.0
 
