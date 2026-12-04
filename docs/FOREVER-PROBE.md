@@ -396,3 +396,30 @@ frame of Parse Partout's page or band as ours).
     avoid: a click there goes to the board by construction.
 - **So the cover holds over all three Blizzard pages** (Parcourir and Qui: the couverture
   procedure). P2 is closed.
+
+### The group board (#6): the publier procedure
+
+Build 71139, 2026-12-04, run #867, one client (enUS, the addon in French then English, level 47,
+UI scale 0.64), PR C at d6da12c. Every state of the final pass, set up from the probe's buttons,
+logged and screenshotted (25 shots, read and then deleted).
+
+- **Every state draws as its step expected**, in the log's snapshots and the screenshots: a
+  dungeon of five full (no sentence, Publier off, its tooltip "Groupe complet"), a spot open, too
+  many in French and in English (the heading, the explanation on two lines, nothing cut, Post's
+  tooltip the heading), the lead passed (amber, the leader named, every control greyed but
+  Annuler) and taken back, an edited listing that ends (the restored line, the edit and its roles
+  set by hand kept, Publier once the lead is back), raids of 10, 19, 20 and 24 on Zul'Gurub and of
+  24, 39, 40 and 40 with six unknown on Molten Core (two-digit counts in their slots, the
+  template's roles trimmed to the free spots), the unknown mark's tooltip (six names) and an
+  estimated count's (no click line), Autre with 11 damage, an 80-letter note (cut with "…" in the
+  preview only), too many and the raid of 40 at effective scales of 0.8 and 1.0. The owner saw
+  nothing out of place.
+- **The demo's default is the level's**: at 47, Blizzard's filter (`LFGUtil_GetFilteredActivities`)
+  also drops a dungeon above its `maxLevelSuggestion`, so the menu offers no Deadmines. The run
+  forced it, and the instance menu showed its placeholder over a form on Deadmines: a state no
+  player reaches, since the menu is the only way to choose. The probe now picks a dungeon of five
+  the menu offers, and logs the menu's text. Blizzard keeps its own active listing's activity in
+  that list; ours doesn't, so a player who outlevels the dungeon while editing their listing would
+  see the placeholder (not changed: rare, the listing itself is unaffected).
+- Krol'dok Stronghold (1986, a Forever dungeon) is the longest name of five the menu offers at 47,
+  in English.

@@ -54,6 +54,19 @@ local L = PP.L
 
 eq(PP.GroupesForm.Letters(Pb.NOTE80), 80, "the long note is 80 letters, as the form counts them")
 
+-- The instance menu's text as Blizzard's dropdown shows it (the stub keeps
+-- only the generator): the selected choice's, else the default text.
+local function form() return PP.GroupesForm._test.ui() and PP.GroupesForm._test.ui().publish end
+local function menuText()
+    local f = form()
+    if not f or rawget(f.inst, "Text") then return end
+    f.inst.Text = { GetText = function()
+        local text = f.inst._defaultText
+        f.inst._menu(nil, { CreateRadio = function(_, t, isSelected) if isSelected() then text = t end end })
+        return text
+    end }
+end
+
 -- Walk the procedure as the panel would: each Run, then its wait until it
 -- holds (the panel polls once a second), its snapshot kept by label.
 local shots, errors, order = {}, {}, {}
@@ -69,6 +82,7 @@ UIParent:SetScale(0.64)                          -- the owner's UI scale
 eq(string.format("%.2f", finder:GetEffectiveScale()), "0.64", "the finder at the owner's scale")
 for i = 2, #steps do
     local st = steps[i]
+    if st.run == Pb.restore then break end           -- the end, checked below
     if st.run and not st.ask then
         local ok, err = pcall(st.run)
         if not ok then errors[#errors + 1] = i .. ": " .. tostring(err) end
@@ -77,10 +91,14 @@ for i = 2, #steps do
         local done, s
         for _ = 1, 15 do
             WoW.advance(1)
+            menuText()
             done, s = st.wait()
             if done then break end
         end
         check(done, "the wait after a setup completes: " .. label)
+        check(st.check(), "  its check passes on what it observed: " .. label)
+        st.leave("done")
+        check(not st.check(), "  and not on a later visit's Done without a new observation: " .. label)
         shots[label] = s or ""
         order[#order + 1] = label
     end
@@ -99,6 +117,7 @@ end
 
 -- A dungeon of five, full; a spot opens; too many.
 has("full", "activity 799", "the Deadmines whatever the level's default")
+has("full", "menu Mortemines", "  the menu shows it")
 has("full", "go Publier (off)", "full: Publier off")
 has("full", "problem - ", "  no sentence")
 has("full tooltip", "tooltip " .. L("GROUPS_NEED_FULL"), "  its tooltip says why")
@@ -148,10 +167,28 @@ has("raid 40 1.0", "scale 1.00", "raid 40 at 1.0")
 has("raid 40 0.8", "scale 0.80", "  then 0.8")
 eq(finder:GetEffectiveScale() > 0, true, "the finder has a scale")
 
+-- A dungeon of five the menu offers: the Deadmines filtered out (Blizzard's
+-- maxLevelSuggestion, as at level 47), the menu's first one instead.
+local realFiltered = LFGUtil_GetFilteredActivities
+LFGUtil_GetFilteredActivities = function(cat)
+    local out = {}
+    for _, id in ipairs(realFiltered(cat)) do if id ~= Pb.DM then out[#out + 1] = id end end
+    return out
+end
+eq(Pb.dungeonOfFive(), 808, "the Deadmines filtered out: the menu's first dungeon of five")
+LFGUtil_GetFilteredActivities = realFiltered
+eq(Pb.dungeonOfFive(), 799, "  offered: the Deadmines")
+WoW.activities[799].orderIndex = 9
+eq(Pb.dungeonOfFive(), 799, "  even when it isn't the menu's first")
+WoW.activities[799].orderIndex = 1
+
 -- Back as found: the language, the finder's scale, no demo.
 local restoreStep = steps[#steps - 2]
 eq(restoreStep.run, Pb.restore, "the last action puts everything back")
+check(Pb.onDemo() and form():IsShown(), "before the end, the probe's form is open on its demo")
 restoreStep.run()
+eq(PP.GroupesForm._test.form().activity, nil, "the end closes the probe's form first: no draft left for the live board")
+check(not form():IsShown(), "  the form hidden")
 eq(rawget(ParsePartoutDB, "language"), nil, "the language as found (unset)")
 eq(PartoutProbeDB.publier, nil, "  and the probe forgets it")
 eq(finder:GetScale(), 1, "the finder's scale as found")
@@ -187,6 +224,91 @@ WoW.advance(3)
 steps[3].leave("stopped")
 eq(rawget(ParsePartoutDB, "language"), "en", "Stop while settling: the language as found")
 check(not PP.GroupesDemo.Active(), "  the demo ended")
+
+-- Codex on bc75daf. Stop drops what a setup still had queued: the form never
+-- opens afterwards, on any board.
+local function stepOf(prefix)
+    for i, st in ipairs(steps) do if st.text:sub(1, #prefix) == prefix then return i, st end end
+end
+local _, pleinStep = stepOf("Press Run: French, /pp demo plein")
+local _, postStep = stepOf("Press Run: post the listing")
+local _, raid10Step = stepOf("Press Run: /pp demo raid 10")
+local _, joinStep = stepOf("Press Run: two join")
+Pb.preflight()
+pleinStep.run()
+pleinStep.leave("stopped")
+WoW.advance(3)
+check(not PP.GroupesDemo.Active(), "Stop at once: the demo ended")
+check(not (form() and form():IsShown()), "  and the queued open did nothing")
+-- The page closed under a setup (the demo ends with it): its queued open
+-- never reaches the live board.
+Pb.preflight()
+pleinStep.run()
+PP.GroupesDemo.Stop()
+WoW.advance(3)
+check(not (form() and form():IsShown()), "the demo ended under a setup: its queued open does nothing")
+-- A demo started outside the run (/pp demo by hand): not the run's, so the
+-- setups leave it alone.
+Pb.preflight()
+pleinStep.run()
+WoW.advance(3)
+SlashCmdList.PARSEPARTOUT("demo raid 10")
+WoW.advance(2)
+eq(joinStep.run(), "not done: the probe's demo isn't running (Back to a step that starts one, or Stop)",
+    "a demo started by hand isn't the run's: the setups leave it alone")
+PP.GroupesDemo.Stop()
+WoW.advance(2)
+PP.GroupesForm.Close()
+-- The run's demo running, its form closed (Annuler): the wait never passes.
+Pb.preflight()
+pleinStep.run()
+WoW.advance(3)
+PP.GroupesForm.Close()
+local fullWait = steps[select(1, stepOf("Press Run: French, /pp demo plein")) + 1]
+Pb.G.readyAt = GetTime() - 1
+local okF, whyF = fullWait.wait()
+check(not okF, "the demo's form closed: the wait doesn't pass")
+eq(whyF, "the demo's form isn't shown", "  and says why")
+Pb.restore()
+-- A setup's queued actions never reach the next setup's demo: two joins
+-- queued, then a raid of 10 started at once.
+Pb.preflight()
+pleinStep.run()
+WoW.advance(3)
+joinStep.run()
+raid10Step.run()
+local raidWait = steps[select(1, stepOf("Press Run: /pp demo raid 10")) + 1]
+local okW, sW
+for _ = 1, 15 do
+    WoW.advance(1)
+    okW, sW = raidWait.wait()
+    if okW then break end
+end
+check(okW and sW:find("10/20", 1, true) ~= nil, "the earlier joins never reach the raid's demo [" .. tostring(sW) .. "]")
+raidWait.leave("done")
+-- The demo ended (the page closed) and a live draft opened: the setups and
+-- the post act on nothing, and the wait never passes.
+PP.GroupesDemo.Stop()
+WoW.advance(2)
+PP.GroupesForm.OpenPublish(false)
+WoW.advance(2)
+check(form():IsShown(), "a live draft open")
+local before = #WoW.addonSent
+eq(postStep.run(), "not done: the probe's demo isn't running (Back to a step that starts one, or Stop)",
+    "the post step refuses the live board")
+eq(joinStep.run(), "not done: the probe's demo isn't running (Back to a step that starts one, or Stop)",
+    "  as does every setup that starts no demo")
+WoW.advance(8)
+eq(#WoW.addonSent, before, "  nothing sent")
+check(not PP.GroupesLive.Source().core().Model().mine, "  no listing of the player's on the live board")
+local afterPost = steps[select(1, stepOf("Press Run: post the listing")) + 1]
+Pb.G.readyAt = GetTime() - 1
+local okL, whyL = afterPost.wait()
+check(not okL, "a wait on the live form doesn't pass")
+eq(whyL, "not done: the probe's demo isn't running (Back to a step that starts one, or Stop)", "  and says why")
+check(not afterPost.check(), "  Done by hand fails: nothing observed")
+PP.GroupesForm.Close()
+Pb.restore()
 
 -- Nothing in chat but what the demo prints.
 local chat = newChat()
