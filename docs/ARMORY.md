@@ -198,7 +198,8 @@ bytes. **The first build (2026-12-04) measured it:** 395 characters with profess
 recipes, a **255 KB `Data.lua`**; 394 portraits, 4.7 MB; a **4.3 MB zip** (uncompressed TGAs
 barely compress). The probe's dummy, a little larger
 (400 characters, 45,513 recipes, a 343 KB `Data.lua`) weighs **3,576 KB in memory** once
-loaded (run #855), 1,768 KB after a garbage collect (run #857).
+loaded (run #855), 1,768 KB after a garbage collect (run #857). **The real pack (run #863):**
+a 14.6 ms first load, 2,050 KB once loaded, 1,518 KB after a collect.
 
 **The checks** run on the finished staging folder and on the exact zip that would be uploaded,
 in `run`. A bad answer must not ship unattended:
