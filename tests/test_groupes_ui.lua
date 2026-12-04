@@ -827,6 +827,63 @@ WoW.click(footer().right)
 eq(PP.GroupesPanel.Mode(), "avail", "Me rendre disponible opens its panel")
 local av = PP.GroupesForm._test.ui().avail
 check(av:IsShown(), "  above the footer")
+
+-- A control's left and right in the finder, from its anchors (the stub lays
+-- nothing out; its text is 6 a byte, wider than the client's): enough for
+-- this panel's lines.
+local EDGE = { LEFT = 0, TOPLEFT = 0, BOTTOMLEFT = 0, RIGHT = 1, TOPRIGHT = 1, BOTTOMRIGHT = 1,
+               CENTER = 0.5, TOP = 0.5, BOTTOM = 0.5 }
+local function span(w)
+    if w:GetNumPoints() == 0 then return 0, w:GetWidth() end
+    local left, right, mid
+    for i = 1, w:GetNumPoints() do
+        local pt, rel, relPt, x = w:GetPoint(i)
+        if type(rel) ~= "table" then rel, relPt, x = w:GetParent(), pt, rel end
+        local rl, rr = span(rel)
+        if pt == "ALL" then
+            left, right = rl, rr
+        else
+            local at = rl + (rr - rl) * EDGE[relPt or pt] + (x or 0)
+            if EDGE[pt] == 0 then left = at elseif EDGE[pt] == 1 then right = at else mid = at end
+        end
+    end
+    local width = w.GetStringWidth and w:GetStringWidth() or w:GetWidth() or 0
+    if left and right then return left, right end
+    if left then return left, left + width end
+    if right then return right - width, right end
+    return mid - width / 2, mid + width / 2
+end
+local function inside(lang)
+    local pl, pr = span(av)
+    local out = {}
+    local list = { av.title, av.sub, av.actLabel, av.kind, av.instLabel, av.inst, av.rolesLabel, av.only,
+                   av.onlyWord, av.noteLabel, av.note, av.note.count }
+    for _, cb in ipairs(av.roles) do list[#list + 1] = cb.word end
+    for _, w in ipairs(list) do
+        if w:IsShown() then
+            local l, r = span(w)
+            if l < pl or r > pr then out[#out + 1] = string.format("%s %d-%d", tostring(w.GetText and w:GetText() or "?"), l - pl, r - pl) end
+        end
+    end
+    check(#out == 0, "the availability panel's controls end inside it, " .. lang .. " [" .. table.concat(out, "; ") .. "]")
+    local l, r = span(av.inst)
+    check(r - l >= 140, "  the instance's menu keeps room for a name, " .. lang .. " [" .. (r - l) .. "]")
+    eq(r, pr - PP.GroupesForm.LAYOUT.availRight, "  and runs to the panel's right edge, " .. lang)
+    local _, kr = span(av.kind)
+    local ll = span(av.instLabel)
+    check(l >= ll + av.instLabel:GetStringWidth(), "  after its label, " .. lang)
+    check(ll > kr, "  the label after the activity, " .. lang)
+    local kl = span(av.kind)
+    eq(span(av.note), kl + 4, "  the note in the fields' column, " .. lang)
+    eq(span(av.only), kl + 4, "  and the role, " .. lang)
+end
+check(av.inst:IsShown(), "  a dungeon by default: its instance")
+inside("fr")
+SlashCmdList.PARSEPARTOUT("langue en")
+WoW.advance(1)
+inside("en")
+SlashCmdList.PARSEPARTOUT("langue fr")
+WoW.advance(1)
 check(T().panel().scroll:IsShown(), "  the list stays")
 local can = {}
 for _, cb in ipairs(av.roles) do if cb:IsShown() then can[#can + 1] = cb.role end end

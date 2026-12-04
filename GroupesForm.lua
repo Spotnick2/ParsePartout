@@ -326,6 +326,8 @@ GroupesForm.LAYOUT = {
     markW = 12,                  -- right of the steppers: the gold dot of a value set by hand
     linkIcon = 12,               -- the reset link's icon
     noteH = 22,
+    availGap = 12,               -- the availability panel: its widest label to its fields
+    availRight = 8,              -- the instance's menu, from the panel's right edge
     previewHeadH = 18, preview = 4,  -- the preview's heading; its frame, around its row
     explainTop = 6,              -- in the preview's frame, why there is no listing to show
     footGap = 8,                 -- at least this between the preview and the footer's buttons
@@ -460,12 +462,12 @@ local function noteBox(parent, max, placeholder, onChange)
     P().Placeholder(box, placeholder)
     return box
 end
--- Places a note's box on a line: its label at x, the box to the right edge
--- less its counter.
-local function placeNote(parent, box, label, y)
+-- Places a note's box on a line: its label at x, the box from the fields'
+-- column (`col`, the form's unless given) to the right edge less its counter.
+local function placeNote(parent, box, label, y, col)
     label:SetPoint("TOPLEFT", parent, "TOPLEFT", LY.labelX, y - 4)
     box.count:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4, y - 5)
-    box:SetPoint("TOPLEFT", parent, "TOPLEFT", LY.fieldX + 4, y)
+    box:SetPoint("TOPLEFT", parent, "TOPLEFT", (col or LY.fieldX) + 4, y)
     box:SetPoint("RIGHT", box.count, "LEFT", -8, 0)
 end
 
@@ -762,7 +764,6 @@ local function buildAvail(page)
         avail.kind, avail.activity = v, 0
         GroupesForm.Draw()
     end)
-    f.kind:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX, -35)
     f.instLabel = styled(f, "status", "LEFT"); f.instLabel:SetPoint("LEFT", f.kind, "RIGHT", 12, 0)
     f.inst = dropdown(f, 150, function()
         local out = { { value = 0, text = L("GROUPS_ANY_INSTANCE") } }
@@ -772,7 +773,6 @@ local function buildAvail(page)
         avail.activity = v
         GroupesForm.Draw()
     end)
-    f.inst:SetPoint("LEFT", f.instLabel, "RIGHT", 6, 0)
     f.rolesLabel = styled(f, "status", "LEFT"); f.rolesLabel:SetPoint("TOPLEFT", f, "TOPLEFT", LY.labelX, -70)
     f.roles = {}
     for i, r in ipairs({ "t", "h", "d" }) do
@@ -789,11 +789,9 @@ local function buildAvail(page)
     end
     -- A class with one role: that role, shown, nothing to tick.
     f.only = f:CreateTexture(nil, "ARTWORK"); f.only:SetSize(18, 18)
-    f.only:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX + 4, -67)
     f.onlyWord = styled(f, "text", "LEFT"); f.onlyWord:SetPoint("LEFT", f.only, "RIGHT", 4, 0)
     f.noteLabel = styled(f, "status", "LEFT")
     f.note = noteBox(f, Groupes.NOTE_FLAG, "GROUPS_NOTE_PH_AVAIL", function(text) avail.note = text end)
-    placeNote(f, f.note, f.noteLabel, -96)
     f.error = font(f, "GameFontRedSmall", "RIGHT"); f.error:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -70)
     f:Hide()
     local foot = CreateFrame("Frame", nil, page)
@@ -1378,6 +1376,22 @@ end
 -- The availability panel, drawn
 --------------------------------------------------------------------------------
 
+-- The panel's own column: its labels are short (Activité, Rôles, Note), so
+-- its fields start after the widest of them, not at the publish form's
+-- column, and the instance's menu takes what is left of its line, its right
+-- end inside the panel (at the form's column it ran past the finder).
+local function layoutAvail(f)
+    local col = LY.labelX + LY.availGap + math.max(f.actLabel:GetStringWidth() or 0,
+        f.rolesLabel:GetStringWidth() or 0, f.noteLabel:GetStringWidth() or 0)
+    f.kind:SetPoint("TOPLEFT", f, "TOPLEFT", col, -35)
+    f.inst:ClearAllPoints()
+    f.inst:SetPoint("TOPLEFT", f.kind, "TOPRIGHT", 12 + (f.instLabel:GetStringWidth() or 0) + 6, 0)
+    f.inst:SetPoint("TOPRIGHT", f, "TOPRIGHT", -LY.availRight, -35)
+    f.only:SetPoint("TOPLEFT", f, "TOPLEFT", col + 4, -67)
+    placeNote(f, f.note, f.noteLabel, -96, col)
+    return col
+end
+
 local function drawAvail(src, m, me)
     local f = ui.avail
     ui.publish:Hide(); ui.publish.foot:Hide(); ui.guildOnly:Hide()
@@ -1385,12 +1399,14 @@ local function drawAvail(src, m, me)
     f.title:SetText(L("GROUPS_AVAIL_TITLE"))
     f.sub:SetText(L("GROUPS_AVAIL_FOR"))
     f.actLabel:SetText(L("GROUPS_ACTIVITY"))
+    f.instLabel:SetText(L("GROUPS_INSTANCE"))
+    f.rolesLabel:SetText(L("GROUPS_ROLES"))
+    f.noteLabel:SetText(L("GROUPS_SEC_NOTE"))
+    local col = layoutAvail(f)
     ddText(f.kind)
     local showInst = avail.kind == "d" or avail.kind == "r"
     f.instLabel:SetShown(showInst); f.inst:SetShown(showInst)
-    f.instLabel:SetText(L("GROUPS_INSTANCE"))
     if showInst then ddText(f.inst) end
-    f.rolesLabel:SetText(L("GROUPS_ROLES"))
     local classRoles = {}
     for _, r in ipairs({ "t", "h", "d" }) do if me.classRoles[r] then classRoles[#classRoles + 1] = r end end
     local single = #classRoles == 1
@@ -1406,14 +1422,13 @@ local function drawAvail(src, m, me)
         cb:SetShown(can)
         if can then
             cb:ClearAllPoints()
-            cb:SetPoint("TOPLEFT", f, "TOPLEFT", LY.fieldX + x, -66)
+            cb:SetPoint("TOPLEFT", f, "TOPLEFT", col + x, -66)
             cb:SetChecked(avail.roles[cb.role] == true)
             P().SetRole(cb.icon, cb.role)
             cb.word:SetText(P().RoleWord(cb.role))
             x = x + 100
         end
     end
-    f.noteLabel:SetText(L("GROUPS_SEC_NOTE"))
     setBox(f.note, avail.note or "", Groupes.NOTE_FLAG)
     f.error:SetText(avail.error or "")
     f.foot.cancel:SetText(L("GROUPS_CANCEL"))
