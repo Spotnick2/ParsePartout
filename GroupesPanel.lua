@@ -470,11 +470,11 @@ function GroupesPanel.Elements(src, m, t)
             others = others + 1
             local ok, reason = Groupes.Eligible(l, me)
             l.eligible, l.why = ok, not ok and reason or nil
-            if mineApp or view.showAll then
+            if mineApp then
                 listings[#listings + 1] = l
             elseif not kindPasses(l.kind, act) then
                 actHidden = actHidden + 1
-            elseif compat and not ok and not leading then
+            elseif compat and not ok and not leading and not view.showAll then
                 hidden = hidden + 1
                 local w = WHY[reason]
                 if w and not why[w] then why[w] = true; why[#why + 1] = w end
@@ -487,7 +487,7 @@ function GroupesPanel.Elements(src, m, t)
     -- An ended application's answer sits on its listing's row while the
     -- listing shows; else on a line of its own.
     local onRow = {}
-    for _, l in ipairs(listings) do onRow[l.key] = true end
+    for _, l in ipairs(listings) do onRow[l.key] = l.app ~= nil end
     local results = {}
     for _, app in ipairs(m.apps) do if app.result and not onRow[app.key] then results[#results + 1] = app end end
     table.sort(results, function(a, b) return tostring(a.key) < tostring(b.key) end)
@@ -1516,7 +1516,7 @@ end
 function INIT.result(row, el)
     local app = el.app
     local l
-    for _, x in ipairs(current.m.listings) do if x.key == app.key then l = x end end
+    for _, x in ipairs(current.m.listings) do if x.key == app.key and x.id == app.id then l = x end end
     row.name:SetText(l and GroupesPanel.ActivityName(l.activity, l.kind) or L("GROUPS_GROUP_OF", esc(app.leaderName or "?")))
     row.text:SetText(GroupesPanel.AppText(app))
     row.ok:SetText(L("GROUPS_OK"))

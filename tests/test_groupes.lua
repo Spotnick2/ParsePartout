@@ -1026,6 +1026,8 @@ W.results["Théo Mousse"] = 11
 B.core.Apply(keyOf("Hugo Sapin"), "h")
 eq(appTo(B, "Hugo Sapin").state, "failed", "a GA refused by the client: failed")
 eq(appTo(B, "Hugo Sapin").reason, "lockdown", "  result 11: the lockdown reason")
+B.core.Dismiss(keyOf("Hugo Sapin"))
+eq(appTo(B, "Hugo Sapin"), nil, "  OK dismisses a failed application (Codex, #56)")
 W.results["Théo Mousse"] = 3
 advance(10)
 B.core.Apply(keyOf("Hugo Sapin"), "h")
@@ -1176,6 +1178,17 @@ inj(B, "Hugo Sapin", "GL", { id = oldL + 50, rev = oldL + 50, kind = "d", activi
                              size = 1, minLevel = 15, age = 0, note = "" })
 inj(B, "Hugo Sapin", "GR", { id = oldL, op = oldOp, code = "c" })
 eq(listingOf(B, "Hugo Sapin").id, oldL + 50, "a GR c for an older id leaves the newer listing")
+-- The replacement carries nothing of the listing applied to (Codex, #56):
+-- the old application stays apart, under its own id.
+do
+    local m = B.core.Model()
+    local repl, kept
+    for _, l in ipairs(m.listings) do if l.key == keyOf("Hugo Sapin") then repl = l end end
+    for _, a in ipairs(m.apps) do if a.key == keyOf("Hugo Sapin") then kept = a end end
+    eq(repl and repl.id, oldL + 50, "the model: the replacement listing")
+    eq(repl and repl.app, nil, "  without the replaced listing's application")
+    eq(kept and kept.id, oldL, "  which stays apart, under its own id")
+end
 
 --------------------------------------------------------------------------------
 -- Lifecycle

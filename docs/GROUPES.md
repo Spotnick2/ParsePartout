@@ -323,7 +323,8 @@ Blizzard's frame is ever written.
   dans votre guilde", what's missing, and what to do. Our scroll bar shows only when the rows
   overflow (`ScrollBar:SetHideIfUnscrollable`). When filters hide every group: "Aucun groupe ne
   correspond à vos filtres.", why, and **Réinitialiser les filtres** (every activity, no role
-  narrowing, Groupes compatibles' hidden ones shown for the visit, as Tout afficher).
+  narrowing, Groupes compatibles' hidden ones shown for the visit, as Tout afficher). An activity
+  chosen after applies at once: the visit's override lifts Groupes compatibles only.
 - **Rows** (46 px, about 7 in view): the thumbnail (54×34), then two lines, each with its own
   width (the first build bound both to the instance's, and cut most names).
   - **Line 1**: the instance name, white, 15 pt, a step smaller (14, 13) while too long, then cut;

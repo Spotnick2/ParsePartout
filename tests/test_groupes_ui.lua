@@ -388,6 +388,9 @@ check(fr.why:GetText():find("niveau trop bas", 1, true) ~= nil, "  with why")
 WoW.click(fr.reset)
 eq(ParsePartoutDB.groups.act, nil, "Réinitialiser les filtres: every activity again")
 check(listingKey(839) ~= nil and listingKey(799) ~= nil, "  and every group shown")
+PP.GroupesPanel.SetActFilter("d")
+check(listingKey(839) == nil and listingKey(799) ~= nil, "  Donjons chosen after: the raid hidden at once (Codex, #56)")
+PP.GroupesPanel.SetActFilter("all")
 T().view.showAll = false
 PP.GroupesPanel.Redraw(true)
 
@@ -786,5 +789,35 @@ from("Carl Martin", "GX", { id = 100, reason = "f" })
 local rk = keyOf("result")
 check(rk ~= nil, "the group filled: a result line")
 eq(rk and row(rk).text:GetText(), "Groupe complet · Candidature fermée", "  that says so")
+
+-- A leader's next listing carries nothing of the one applied to (Codex, #56).
+fresh()
+from("Carl Martin", "GL", GL(100, 799, "d", { t = 1, h = 1, d = 1 }, 2, 15))
+WoW.click(row(listingKey(799)), "LeftButton")
+WoW.click(row(listingKey(799) .. ":a").go)
+from("Carl Martin", "GX", { id = 100, reason = "x" })
+from("Carl Martin", "GL", GL(200, 839, "r", { t = 2, h = 4, d = 9 }, 25, 0))
+local rk2 = keyOf("result")
+check(rk2 ~= nil, "a take-down, then the leader's raid: the answer on a line of its own")
+eq(rk2 and row(rk2).name:GetText(), "Groupe de Carl Martin", "  named from its leader, never from the raid")
+local raidRow = row(listingKey(839))
+check(raidRow ~= nil and not raidRow.el.withApp and raidRow.el.l.app == nil, "  the raid's row carries no application")
+PP.GroupesPanel.SetActFilter("d")
+check(listingKey(839) == nil, "  and the filters apply to it")
+PP.GroupesPanel.SetActFilter("all")
+
+-- A failed application: OK clears it (Codex, #56).
+fresh()
+from("Carl Martin", "GL", GL(100, 799, "d", { t = 1, h = 1, d = 1 }, 2, 15))
+WoW.click(row(listingKey(799)), "LeftButton")
+WoW.lockdown = true
+WoW.click(row(listingKey(799) .. ":a").go)
+WoW.lockdown = false
+local fk = listingKey(799)
+check(row(fk).el.l.app ~= nil and row(fk).el.l.app.state == "failed", "an application the game blocked: failed")
+eq(row(fk).withdraw:GetText(), "OK", "  its line offers OK")
+WoW.click(row(fk).withdraw)
+check(row(listingKey(799)).el.l.app == nil, "  OK clears it")
+check(not row(listingKey(799)).st:IsShown(), "  and its line")
 
 done("test_groupes_ui")

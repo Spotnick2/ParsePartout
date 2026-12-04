@@ -992,10 +992,11 @@ function Groupes.NewCore(d, carry)
         return withdraw(k)
     end
 
-    -- A result line (refused, declined, closed) dismissed.
+    -- A result line (refused, declined, closed) or a failed application
+    -- dismissed.
     function core.Dismiss(k)
         local app = apps[k]
-        if app and app.result then apps[k] = nil; changed() end
+        if app and (app.result or app.state == "failed") then apps[k] = nil; changed() end
     end
 
     ----------------------------------------------------------------------------
@@ -1160,7 +1161,10 @@ function Groupes.NewCore(d, carry)
         local m = { listings = {}, flags = {}, apps = {}, republish = core.Republish() }
         for k, rec in pairs(entries) do
             if rec.kind and not rec.removed then
+                -- Only the listing applied to: a leader's replacement (a new
+                -- id) never carries the last one's application or answer.
                 local app = apps[k]
+                if app and app.id ~= rec.id then app = nil end
                 local expired = t - rec.heardAt >= G.EXPIRY
                 if rec.t == "L" and (not expired or open(app)) then
                     local v = listingView(rec)
