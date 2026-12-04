@@ -275,6 +275,32 @@ class TestRun(Publish):
         self.assertEqual(self.cf.calls, [])
         self.assertFalse((self.work / "staging").exists(), "nor the pack nor its zip stay staged")
 
+    def test_an_exclusion_file_saved_as_utf16_during_the_build_blocks_and_clears_staging(self):
+        real = ap.read_exclusions
+        reads = []
+
+        def saved_meanwhile(path):
+            reads.append(path)
+            if len(reads) == 1:                       # the build's read, then the owner saves
+                out = real(path)
+                Path(path).write_text("900001  # removed\n", encoding="utf-16")
+                return out
+            return real(path)                         # the real decoder meets UTF-16
+        with mock.patch.object(ap, "read_exclusions", saved_meanwhile), self.quiet():
+            self.assertEqual(self.run_(first=True), ap.EXIT_CHECK)
+        self.assertEqual((len(reads), self.cf.calls), (2, []))
+        self.assertFalse((self.work / "staging").exists())
+        self.assertTrue(any(c[0] == "exclusions" and c[1] == "FAIL" and "can't be read" in c[2]
+                            for c in self.state()["last_run"]["checks"]))
+
+    def test_an_exclusion_file_held_by_an_editor_is_a_build_error(self):
+        p = self.work / "exclude.txt"
+        p.write_text("900001\n", encoding="utf-8")
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError(13, "in use")):
+            with self.assertRaisesRegex(ap.BuildError, "can't be read: .*in use"):
+                ap.read_exclusions(p)
+        self.assertEqual(ap.read_exclusions(self.work / "absent.txt"), set(), "absent: none")
+
     def test_an_exclusion_file_unreadable_after_the_build_blocks_and_clears_staging(self):
         late = ap.BuildError("exclude.txt line 2 is not a character id")
         with mock.patch.object(ap, "read_exclusions", side_effect=[set(), late]), self.quiet():

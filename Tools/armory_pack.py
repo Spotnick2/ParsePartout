@@ -137,13 +137,15 @@ def load_config(path=CONFIG):
 
 
 def read_exclusions(path):
-    """The excluded character ids. A line that isn't an id stops the build: an opt-out that
-    can't be read must never be published."""
+    """The excluded character ids. A file that can't be read, or a line that isn't an id, is a
+    BuildError: an opt-out that can't be read must never be published."""
     ids = set()
     try:
         text = Path(path).read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         return ids
+    except (OSError, UnicodeDecodeError) as e:   # held by an editor, saved as UTF-16 (Codex on #61)
+        raise BuildError("%s can't be read: %s" % (path, e))
     for n, line in enumerate(text.splitlines(), 1):
         line = line.split("#", 1)[0].strip()
         if not line:
