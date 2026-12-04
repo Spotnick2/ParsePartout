@@ -11,7 +11,8 @@ Deploy it with `pwsh Tools\deploy.ps1 -Probe`, then `/reload` in game:
   `art [page]`, `advert`, `lockdown`, `taint on|off`; for the Armory pack (#36): `pack`,
   `portraits`, `armoryid`.
 - `/fp steps partout owner`, `officer` and `annuaire` start the procedures below; the group
-  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`;
+  board's (#6, `Tools/PartoutProbe/Groupes.lua`) are `finder`, `onglet`, `couverture`, `groupes` and `instance`,
+  and its publishing form's (`Tools/PartoutProbe/Publier.lua`) is `publier`;
   the Armory pack's (#36, `Tools/PartoutProbe/Armory.lua`) is `armurerie`.
 - Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log, and
   `PartoutProbeDB.groupes.activities[<locale>]`: every activity's name in that client's language)
@@ -49,7 +50,6 @@ timeout records a FAIL).
 | `C_GuildInfo.GetInfoText` from a click: does it work, is it secret, and is the Annuaire's marker (`Annuaire=x.y.z`, or `ParsePartout=x.y.z`) read back? | The version check's target version (#18). | annuaire procedure (length and marker only) |
 | Can a Member rewrite their own public note with the rank's "Edit Public Note" flag off, and does the other client see it? | Whether a note is a trustworthy source for teams and alt links, or #4's officer-pushed data must be the authority. | annuaire procedure (verdict only when the flag is readable and off; flag 10's label is logged to confirm the index) |
 | A GUILD addon query answered 2-5 s later by an addon WHISPER to the sender string exactly as the GUILD message carried it: delivered? Any system line ("No player named ...")? Same server field on both? | The version check's answers (#18) and #4's replies. | annuaire procedure |
-| **P2** Clicks over Lister's controls under our page (measured over Parcourir and Qui only) | The cover over every Blizzard page, before PR C relies on it | the couverture procedure's first step, or PR C's in-game run |
 | **P6** Addon messages during a boss encounter (none locked in a 5-player dungeon: Measured, below) | Chat lockdown (plan 1.8) | a later two-client run |
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
 | **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
@@ -113,6 +113,11 @@ hover on the close button, the selected tab clicked again, `/who` (`WHO_LIST_UPD
 three pages' shown state logged then and a second later, a screenshot), and Browse's two dropdowns
 (shown or not), one left open across `/fp partout page`. Every wait counts from its own step.
 
+**lister** (#6, one client, PR C's board deployed). P2 over Lister on the shipped board: the board
+shown over Lister (tab 1, a category picked), then the same click watcher, a click on any frame of
+Parse Partout's page or band counting as ours; at least five, then whether any of Lister's
+controls reacted.
+
 **groupes** (#6, the owner's two clients; A runs the panel, B only needs the probe). A GUILD ping
 finds B (its pong's sender, kept in memory). The invite from a click (P4); the group read (P7);
 `SendTell` from a click, then a whisper and a party line by hand (P5); on B, the probe's page
@@ -149,6 +154,20 @@ the next step's load is the session's first. The load step fails a load that isn
 
 Both: take the pack out afterwards with `pwsh Tools\deploy.ps1 -RemovePack`:
 `Remove-Probe.ps1` doesn't, since it is a separate addon.
+
+**publier** (#6, PR C's final pass; one client, a dev build, out of combat, in Parse Partout).
+Nothing is measured here: each step sets up one state of the publishing form through the addon's
+own paths, and the next step waits for the redraws, logs the form as drawn (our strings, the
+finder's effective scale) and takes a screenshot. The states: a Deadmines group full, a spot
+open, too many (in French, then in English on the longest dungeon of five), Publier's tooltip; the
+lead passed and taken back; an edited listing that ends, then posted as new; raids of 10, 19, 20
+and 24 on Zul'Gurub and of 24, 39, 40 and 40 with six unknown on Molten Core, with the unknown
+and estimated tooltips; Autre without an instance and 11 damage; an 80-letter note; too many and
+the raid of 40 at effective scales of 0.8 and 1.0. Nothing is sent or invited (the demo). It
+switches the addon's language and the finder's scale, and puts both back at the end or on Stop
+(the language found is kept in `PartoutProbeDB.publier`, so a `/reload` on the way loses
+nothing). `tests/test_probe_publier.lua` walks it on the stub finder and checks each state's
+snapshot.
 
 ## Measured
 
@@ -352,9 +371,8 @@ Build 71139, 2026-12-03, one client. P2's cover, measured click by click.
   - Not one reached a Blizzard frame, and no Blizzard edit box took the keyboard.
   - The clicks covered the band where Browse's two dropdowns (x 70 to 370, y -43 to -68) and
     Who's search box sit, the strip under the eye, the list and the bottom row.
-  - Lister wasn't clicked over: its step showed our page over Parcourir. Our page is one level
-    above every page's highest (515 over Lister too, onglet run), but that is structure, not a
-    measurement: Lister stays open (Still open, above).
+  - Lister wasn't clicked over here: its step showed our page over Parcourir. It was measured
+    later, on the shipped board (the lister procedure, below).
 - **The band** now starts at x 55, covering Who's search box from its left edge (x 56).
 - **The eye** stays clickable through the band's gap; a click on it does nothing without a
   listing (onglet run).
@@ -367,3 +385,47 @@ Build 71139, 2026-12-03, one client. P2's cover, measured click by click.
 - **A Blizzard dropdown across the switch.** After `/fp partout page`, no Blizzard menu was open
   over our page. The owner saw the switch close the view, so nothing native stays clickable
   above the board.
+
+### The group board (#6): the lister procedure
+
+Build 71139, 2026-12-03, one client (enUS), PR C's board deployed (a97c93c). P2 over Lister, on
+the shipped board itself (rev 2: the probe builds no tab of its own and counts a click on any
+frame of Parse Partout's page or band as ours).
+
+- **Nothing reaches Lister's controls through the board.** The board was shown over Lister (tab
+  1, a category picked, so its list, comment box and buttons were up).
+  - 14 clicks: 12 on the board, 1 on the eye, 1 outside the finder; none on a Blizzard frame, and
+    no Blizzard edit box took the keyboard. The owner saw none of Lister's controls react.
+  - The clicks covered the band (its filters, the strip under the eye, x 157-385, y -37 to -71)
+    and the list (x 56-304, y -92 to -435), frame levels 516-521.
+  - Lister's bottom row lies under the board's own footer buttons, which the step asked to
+    avoid: a click there goes to the board by construction.
+- **So the cover holds over all three Blizzard pages** (Parcourir and Qui: the couverture
+  procedure). P2 is closed.
+
+### The group board (#6): the publier procedure
+
+Build 71139, 2026-12-04, run #867, one client (enUS, the addon in French then English, level 47,
+UI scale 0.64), PR C at d6da12c. Every state of the final pass, set up from the probe's buttons,
+logged and screenshotted (25 shots, read and then deleted).
+
+- **Every state draws as its step expected**, in the log's snapshots and the screenshots: a
+  dungeon of five full (no sentence, Publier off, its tooltip "Groupe complet"), a spot open, too
+  many in French and in English (the heading, the explanation on two lines, nothing cut, Post's
+  tooltip the heading), the lead passed (amber, the leader named, every control greyed but
+  Annuler) and taken back, an edited listing that ends (the restored line, the edit and its roles
+  set by hand kept, Publier once the lead is back), raids of 10, 19, 20 and 24 on Zul'Gurub and of
+  24, 39, 40 and 40 with six unknown on Molten Core (two-digit counts in their slots, the
+  template's roles trimmed to the free spots), the unknown mark's tooltip (six names) and an
+  estimated count's (no click line), Autre with 11 damage, an 80-letter note (cut with "…" in the
+  preview only), too many and the raid of 40 at effective scales of 0.8 and 1.0. The owner saw
+  nothing out of place.
+- **The demo's default is the level's**: at 47, Blizzard's filter (`LFGUtil_GetFilteredActivities`)
+  also drops a dungeon above its `maxLevelSuggestion`, so the menu offers no Deadmines. The run
+  forced it, and the instance menu showed its placeholder over a form on Deadmines: a state no
+  player reaches, since the menu is the only way to choose. The probe now picks a dungeon of five
+  the menu offers, and logs the menu's text. Blizzard keeps its own active listing's activity in
+  that list; ours doesn't, so a player who outlevels the dungeon while editing their listing would
+  see the placeholder (not changed: rare, the listing itself is unaffected).
+- Krol'dok Stronghold (1986, a Forever dungeon) is the longest name of five the menu offers at 47,
+  in English.

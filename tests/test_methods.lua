@@ -127,12 +127,44 @@ ParsePartout_OnAddonCompartmentLeave("ParsePartout", mb)
 PP.Settings.SetMinimapButton(false)
 PP.Settings.SetMinimapButton(true)
 
+-- The group board (#6): the finder's tab and page, opened, switched off and on.
+local lfg, lfgx = newLFGParentFrame()
+WoW.fire("ADDON_LOADED", "Blizzard_GroupFinder_VanillaStyle")
+WoW.advance(0)
+SlashCmdList.PARSEPARTOUT("groupes")
+WoW.advance(0)
+lfgx.click(2)
+WoW.tabUp(PP.FinderTab._test.tab(), "LeftButton", true)
+lfgx.entryUpdate()
+WoW.advance(0)
+PP.Settings.SetGroupBoard(false)
+PP.Settings.SetGroupBoard(true)
+HideUIPanel(lfg)
+-- The board's panel, its two forms, a listing's row, and the demo (dev).
+WoW.activities[799] = { fullName = "Les Mortemines", shortName = "Mortemines", categoryID = 2, maxNumPlayers = 5,
+                        minLevel = 0, minLevelSuggestion = 15, orderIndex = 1 }
+SlashCmdList.PARSEPARTOUT("groupes")
+WoW.advance(1)
+WoW.fire("CHAT_MSG_ADDON", "ParsePartout", PP.Groupes.Line("GL", { id = 7, rev = 7, kind = "d", activity = 799,
+    need = { t = 1, h = 1, d = 1 }, size = 2, minLevel = 15, age = 0, note = "Élites" }), "GUILD", "Carl Martin", "Carl Martin", 0, 0, "", 0)
+WoW.step(1.1)
+PP.GroupesForm.OpenPublish(false)
+PP.GroupesForm.Close()
+PP.GroupesForm.OpenAvail(false)
+PP.GroupesForm.Close()
+WoW.addonMeta["X-Dev"] = "1"
+SlashCmdList.PARSEPARTOUT("demo groupe")
+WoW.advance(10)
+HideUIPanel(lfg)
+WoW.addonMeta["X-Dev"] = nil
+
 local recorded = Kit.checkMethods({ allow = {
     ["Frame:SetDataProvider"] = "ScrollBoxListMixin:SetDataProvider, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:703, ScrollTemplates.xml:4)",
     ["Frame:SetPortraitToAsset"] = "PortraitFrameMixin:SetPortraitToAsset (Blizzard_SharedXML/PortraitFrame.lua:47)",
     ["Frame:SetTitle"] = "TitledPanelMixin:SetTitle, inherited by PortraitFrameMixin (Blizzard_SharedXML/PortraitFrame.lua:12)",
     ["Button:SetupMenu"] = "DropdownButtonMixin:SetupMenu, a WowStyle1DropdownTemplate's (Blizzard_Menu/DropdownButton.lua:237)",
     ["Button:GenerateMenu"] = "DropdownButtonMixin:GenerateMenu (Blizzard_Menu/DropdownButton.lua:255)",
+    ["Button:SetDefaultText"] = "DropdownSelectionTextMixin:SetDefaultText, in WowStyle1DropdownMixin (Blizzard_Menu/MenuTemplates.lua:791, :982)",
 } })
 -- What loading plus the exercise records today, rounded down: the exercise
 -- can't quietly shrink.

@@ -706,6 +706,12 @@ local function build()
     teams:SetSize(96, 22)
     teams:SetScript("OnClick", function() PP.Drawers.Toggle("teams") end)
     panel.teams = teams
+    -- The group board (#6): the game's group finder, opened on our tab.
+    local groups = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    groups:SetSize(96, 22)
+    groups:SetPoint("RIGHT", teams, "LEFT", -6, 0)
+    groups:SetScript("OnClick", function() PP.FinderTab.Open() end)
+    panel.groups = groups
 
     local search = CreateFrame("EditBox", nil, panel, "SearchBoxTemplate")
     search:SetSize(170, 20)
@@ -894,6 +900,8 @@ function Annuaire.Refresh()
     local guild = Roster.Guild()
     panel.title:SetText(hostKind == "guild" and L("ANNUAIRE_TITLE") or esc(guild or L("ANNUAIRE_TITLE")))
     panel.teams:SetText(L("BUTTON_TEAMS"))
+    panel.groups:SetText(L("BUTTON_GROUPS"))
+    panel.groups:SetShown(PP.GroupesLive.On())
     panel.versions:SetText(L("BUTTON_VERSIONS"))
     panel.versions:SetShown(PP.MayCheckVersions())
     panel.teams:ClearAllPoints()

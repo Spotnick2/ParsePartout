@@ -517,10 +517,14 @@ function Groupes.NewCore(d, carry)
         app.state, app.endedAt = state, now()
         app.result = (state == "refused" or state == "declined" or state == "closed") or nil
     end
-    -- The listing at key ended (a GX, a replacement): its applications close.
-    local function closeApps(k, uptoId)
+    -- The listing at key ended (a GX, a replacement): its applications close,
+    -- with the GX's reason when it gave one (f: the group filled).
+    local function closeApps(k, uptoId, why)
         local app = apps[k]
-        if open(app) and app.id <= uptoId then endApp(app, "closed") end
+        if open(app) and app.id <= uptoId then
+            endApp(app, "closed")
+            app.why = why
+        end
     end
 
     local function onAnswer(row, m)
@@ -621,7 +625,7 @@ function Groupes.NewCore(d, carry)
         if rec and rec.id and m.id < rec.id then return end
         rec = record(row, t)
         rec.id, rec.removed, rec.removedAt, rec.reason, rec.touched = m.id, true, now(), m.reason, now()
-        if t == "L" then closeApps(k, m.id) end
+        if t == "L" then closeApps(k, m.id, m.reason) end
         changed()
     end
 
@@ -756,6 +760,12 @@ function Groupes.NewCore(d, carry)
         if not note then return nil, why end
         local activity = spec.activity or 0
         if activity == 0 and (spec.kind ~= "a" or note == "") then return nil, "note" end
+        local info = activity ~= 0 and d.activity(activity) or nil
+        local cap = G.Capacity(spec.kind, info and info.max)
+        -- The group against the activity first: a full or oversized group has
+        -- nothing to recruit, whatever the roles say.
+        if cap and size > cap then return nil, "over" end
+        if cap and size >= cap then return nil, "full" end
         local need = spec.need or {}
         for _, r in ipairs(ROLES) do
             if not int(need[r], 0, 40) then return nil, "need" end
@@ -764,8 +774,6 @@ function Groupes.NewCore(d, carry)
         if needTotal(need) == 0 then return nil, "need" end
         local minLevel = spec.minLevel or 0
         if not int(minLevel, 0, 99) then return nil, "level" end
-        local info = activity ~= 0 and d.activity(activity) or nil
-        local cap = G.Capacity(spec.kind, info and info.max)
         if cap and size + needTotal(need) > cap then return nil, "count" end
         return { kind = spec.kind, activity = activity, need = need, minLevel = minLevel, note = note, capacity = cap }
     end
@@ -988,10 +996,11 @@ function Groupes.NewCore(d, carry)
         return withdraw(k)
     end
 
-    -- A result line (refused, declined, closed) dismissed.
+    -- A result line (refused, declined, closed) or a failed application
+    -- dismissed.
     function core.Dismiss(k)
         local app = apps[k]
-        if app and app.result then apps[k] = nil; changed() end
+        if app and (app.result or app.state == "failed") then apps[k] = nil; changed() end
     end
 
     ----------------------------------------------------------------------------
@@ -1156,11 +1165,15 @@ function Groupes.NewCore(d, carry)
         local m = { listings = {}, flags = {}, apps = {}, republish = core.Republish() }
         for k, rec in pairs(entries) do
             if rec.kind and not rec.removed then
+                -- Only the listing applied to: a leader's replacement (a new
+                -- id) never carries the last one's application or answer.
                 local app = apps[k]
+                if app and app.id ~= rec.id then app = nil end
                 local expired = t - rec.heardAt >= G.EXPIRY
                 if rec.t == "L" and (not expired or open(app)) then
                     local v = listingView(rec)
-                    v.app = app and { state = app.state, role = app.role, op = app.op, reason = app.reason } or nil
+                    v.app = app and { state = app.state, role = app.role, op = app.op, reason = app.reason, since = app.since,
+                                      result = app.result, why = app.why } or nil
                     m.listings[#m.listings + 1] = v
                 elseif rec.t == "F" and not expired then
                     m.flags[#m.flags + 1] = { key = k, guid = rec.guid, name = rec.name, id = rec.id, rev = rec.rev,
@@ -1171,8 +1184,8 @@ function Groupes.NewCore(d, carry)
         end
         for k, app in pairs(apps) do
             m.apps[#m.apps + 1] = { key = k, leaderGuid = app.leaderGuid, leaderName = app.leaderName, id = app.id,
-                                    op = app.op, role = app.role, state = app.state, reason = app.reason,
-                                    result = app.result }
+                                    op = app.op, role = app.role, state = app.state, reason = app.reason, since = app.since,
+                                    result = app.result, why = app.why }
         end
         local L = own.L
         if L then
