@@ -269,6 +269,10 @@ function Groupes.NewCore(d, carry)
     local seen = {}               -- [token] = true: drawn on the visible page (Seen)
     carry = carry or {}
     local query = { lastSent = carry.lastSent, notBefore = carry.notBefore, pending = false }
+    -- When this core last heard the board (an entry or a removal accepted)
+    -- and last asked the guild (its own GQ known sent, never a carried one):
+    -- the panel's "Mis à jour" (#76).
+    local heardAt, askedAt
 
     local function now() return d.now() end
     local function changed() if d.changed then d.changed() end end
@@ -629,6 +633,7 @@ function Groupes.NewCore(d, carry)
         rec.name, rec.via = row.name, channel
         rec.heardAt, rec.touched, rec.hidden = now(), now(), false
         rec.start = now() - m.age * 60
+        heardAt = now()
         changed()
     end
 
@@ -639,6 +644,7 @@ function Groupes.NewCore(d, carry)
         rec = record(row, t)
         rec.id, rec.removed, rec.removedAt, rec.reason, rec.touched = m.id, true, now(), m.reason, now()
         if t == "L" then closeApps(k, m.id, m.reason) end
+        heardAt = now()
         changed()
     end
 
@@ -729,6 +735,8 @@ function Groupes.NewCore(d, carry)
             query.token, query.sentAt = nil, nil
             if ok then
                 query.lastSent, query.pending = now(), false
+                askedAt = query.lastSent
+                changed()
             elseif code == "timeout" then
                 query.notBefore = now() + G.QUERY_RETRY       -- the token is gone: a queued copy can't leave
             end
@@ -1133,6 +1141,7 @@ function Groupes.NewCore(d, carry)
         entries, own, draft, removals, outbox, apps = {}, {}, nil, {}, {}, {}
         lastApplyTo, budget, answered, answerTimes, ghostAt, seen = {}, {}, {}, {}, {}, {}
         query = { pending = false }
+        heardAt, askedAt = nil, nil
         changed()
     end
 
@@ -1176,7 +1185,8 @@ function Groupes.NewCore(d, carry)
     function core.Model()
         local t = now()
         local members = group().guids
-        local m = { listings = {}, flags = {}, apps = {}, republish = core.Republish() }
+        local m = { listings = {}, flags = {}, apps = {}, republish = core.Republish(),
+                    updatedAt = (heardAt and askedAt) and math.max(heardAt, askedAt) or heardAt or askedAt }
         for k, rec in pairs(entries) do
             if rec.kind and not rec.removed then
                 -- Only the listing applied to: a leader's replacement (a new

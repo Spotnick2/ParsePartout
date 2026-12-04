@@ -7,11 +7,16 @@ Release notes are in French first, then English.
 
 - **La race dans l'annuaire** : l'infobulle d'un personnage donne maintenant sa race avec son
   niveau et sa classe (« 60 Humain Paladin »), dans la langue du jeu.
+- **Groupes de la guilde** : sous la liste, **Mis à jour il y a 2 min** dit quand le tableau a
+  eu des nouvelles de la guilde pour la dernière fois. La liste se met à jour toute seule : un
+  groupe publié apparaît aussitôt, sans bouton à cliquer.
 
 ---
 
 - **The race in the directory**: a character's tooltip now gives their race with their level and
   class ("60 Human Paladin"), in the game's language.
+- **Guild groups**: under the list, **Updated 2 min ago** says when the board last heard from
+  the guild. The list updates itself: a posted group shows up at once, with no button to click.
 
 ## v1.2.0
 

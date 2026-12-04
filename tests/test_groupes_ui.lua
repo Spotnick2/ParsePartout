@@ -162,6 +162,31 @@ do
     eq(tipText(), "Joueurs\nCliquez pour afficher les joueurs disponibles.", "  players")
     WoW.leave(c.players)
 end
+-- "Mis à jour" (#76): under the list, from the board's last message or query.
+do
+    local P, up = PP.GroupesPanel, T().panel().updated
+    local function bottom()
+        for _, p in ipairs(T().panel().scroll._points) do if p[1] == "BOTTOMRIGHT" then return p[5] end end
+    end
+    eq(P.UpdatedText(nil), nil, "updated: nothing heard or asked, no line")
+    check(up:IsShown(), "the line shows under the list")
+    eq(up.text:GetText(), "Mis à jour à l'instant", "  a listing just heard")
+    eq(bottom(), P.FOOTER_H + P.FOOT_GAP + P.UPDATED_H, "  the list ends above it")
+    WoW.advance(125)
+    P.Redraw(false)
+    eq(up.text:GetText(), "Mis à jour il y a 2 min", "  then in minutes")
+    WoW.enter(up)
+    eq(tipText(), "Mise à jour en direct\nLa liste se met à jour toute seule : un groupe publié apparaît aussitôt chez "
+       .. "chaque membre en ligne, et chaque annonce est renvoyée toutes les 3 minutes. Ouvrir cette page demande "
+       .. "aussi les annonces à la guilde, au plus toutes les 5 minutes.", "  its tooltip says the list is live")
+    WoW.leave(up)
+    from("Carl Martin", "GL", GL(100, 799, "d", { t = 1, h = 1, d = 1 }, 2, 15, "Élites à Orgrimmar, ça part"))
+    eq(up.text:GetText(), "Mis à jour à l'instant", "  the listing sent again moves it")
+    PP.GroupesForm.OpenPublish(false)
+    check(not up:IsShown(), "  never over the publish form")
+    PP.GroupesPanel.SetMode("browse")
+    check(up:IsShown(), "  back with the list")
+end
 do
     local P = PP.GroupesPanel
     local cols, C, S = P.Columns(r:GetWidth()), P.COLS, P.STYLE

@@ -8,9 +8,11 @@ ParsePartout.RELEASES = {
         version = "1.2.1",
         fr = {
             "• |cffe8b03aLa race dans l'annuaire|r : l'infobulle d'un personnage donne maintenant sa race avec son niveau et sa classe (« 60 Humain Paladin »), dans la langue du jeu.",
+            "• |cffe8b03aGroupes de la guilde|r : sous la liste, |cffe8b03aMis à jour il y a 2 min|r dit quand le tableau a eu des nouvelles de la guilde pour la dernière fois. La liste se met à jour toute seule : un groupe publié apparaît aussitôt, sans bouton à cliquer.",
         },
         en = {
             "• |cffe8b03aThe race in the directory|r: a character's tooltip now gives their race with their level and class (\"60 Human Paladin\"), in the game's language.",
+            "• |cffe8b03aGuild groups|r: under the list, |cffe8b03aUpdated 2 min ago|r says when the board last heard from the guild. The list updates itself: a posted group shows up at once, with no button to click.",
         },
     },
     {
