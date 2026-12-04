@@ -141,11 +141,43 @@ do
     check(C.size.w >= w("number", "38/40") and C.min.w >= w("number", "60+"), "the columns hold 38/40 and 60+")
     check(C.need.w >= 3 * (S.role + 1 + w("count", "10")), "  three roles with two-digit counts")
     check(C.size.w >= w("col", "Taille") + P.ARROW_ROOM, "  a sortable label and its arrow")
-    check(cols.size + C.size.w <= cols.min and cols.min + C.min.w <= cols.need and cols.need + C.need.w <= cols.age
-          and cols.age + C.age.w <= r:GetWidth(), "  side by side, inside the row")
-    check(P.TEXT_X + cols.textW <= cols.size - S.colGap, "  the text stops before the first column")
-    check(r.name:GetWidth() <= cols.textW, "  the instance's name inside it")
-    check(r.leader:GetWidth() + r.note:GetWidth() <= cols.textW, "  the leader's line too")
+    local W = r:GetWidth()
+    check(cols.size + C.size.w <= cols.min and cols.min + C.min.w <= cols.need and cols.need + C.need.w <= W,
+          "  Taille, Min. and Rôles side by side on the first line, inside the row")
+    check(cols.age >= cols.need and cols.age + C.age.w <= W, "  Depuis at the second line's right end, under Rôles")
+    eq(cols.need + C.need.w, cols.right, "  Rôles to the row's right end: no column of its own for Depuis on the first line")
+    check(C.need.w >= w("col", "Rôles") + S.colGap + C.age.w, "  Rôles and Depuis share the header over the roles")
+    check(P.TEXT_X + cols.textW <= cols.size - S.colGap, "  the instance stops before Taille")
+    check(r.name:GetWidth() <= cols.textW, "  the instance's name inside its line")
+    check(P.TEXT_X + cols.lineW <= cols.age - S.colGap and P.TEXT_X + cols.lineW > cols.need,
+          "  the second line its own: under the columns, up to Depuis")
+    check(P.LINE1.mid - S.role / 2 >= P.LINE2.top, "  the role icons clear the second line")
+    local _, _, _, _, ageY = r.age:GetPoint(1)
+    eq(ageY, P.LINE2.mid, "  the age on the second line")
+    local _, _, _, _, sizeY = r.size:GetPoint(1)
+    eq(sizeY, P.LINE1.mid, "  the size on the first")
+    eq(r.leader:GetWidth(), 0, "  the leader's name its own width, not cut")
+    check(r.dot1:IsShown() and r.level:IsShown() and r.dot:IsShown() and r.note:IsShown(), "  name · level · note")
+    local sep = r.dot1:GetUnboundedStringWidth() + 2 * S.sepGap
+    local used = r.leader:GetUnboundedStringWidth() + sep + r.level:GetUnboundedStringWidth() + sep + r.note:GetWidth()
+    check(math.abs(used - cols.lineW) <= 1 and r.note:GetWidth() >= S.minNote,
+          "  the note in what the line leaves, cut there by the client")
+    -- The names the first build cut, on demo-length lines.
+    local long = "Marie-Évangéline Bouleau-Tremblay"
+    P.FitPerson(r, long, 47, "on part d'Orgrimmar, vocal pas obligatoire", P.TEXT_X, P.LINE2.top, cols.lineW)
+    eq(r.leader:GetWidth(), 0, "a long name: whole")
+    check(r.level:IsShown(), "  its level shown")
+    local longer = long .. " " .. long
+    P.FitPerson(r, longer, 47, "", P.TEXT_X, P.LINE2.top, cols.lineW)
+    local lw = sep + r.level:GetUnboundedStringWidth()
+    eq(r.leader:GetWidth(), cols.lineW - lw, "a name longer than its whole line: cut there, its level kept")
+    check(r.level:IsShown() and not r.note:IsShown(), "  no note")
+    local note = string.rep("Élites, vocal ", 6)
+    local rest = P.FitPerson(r, "Carl Martin", 38, note, P.TEXT_X, P.LINE2.top, cols.lineW)
+    check(r.note:IsShown() and rest == r.note:GetWidth() and rest >= S.minNote, "a note at its longest: in what is left")
+    P.FitPerson(r, "Carl Martin", nil, "", P.TEXT_X, P.LINE2.top, cols.lineW)
+    check(not r.dot1:IsShown() and not r.level:IsShown() and not r.dot:IsShown(), "no level, no note: no separator")
+    P.Redraw(true)
 end
 WoW.enter(r)
 local tip = tipText()
@@ -158,18 +190,52 @@ check(unknown ~= nil and row(unknown).name:GetText() == "Autre", "an id the clie
 from("Émile Côté", "GL", GL(400, 808, "d", { t = 0, h = 1, d = 2 }, 3, 0))
 eq(row(listingKey(808)).name:GetText(), "Zul’Farrak", "no short name: the full name")
 do
-    local S = PP.GroupesPanel.STYLE
-    local want = S.thumb.w / S.thumb.h
-    local info = WoW.atlases["groupfinder-button-dungeons"]
-    local c = row(unknown).thumb._texCoord
-    check(c[1] >= info.leftTexCoord and c[2] <= info.rightTexCoord and c[3] >= info.topTexCoord
-          and c[4] <= info.bottomTexCoord, "no loading screen: the kind's banner, cropped inside its atlas")
-    local aw = (c[2] - c[1]) / (info.rightTexCoord - info.leftTexCoord) * info.width
-    local ah = (c[4] - c[3]) / (info.bottomTexCoord - info.topTexCoord) * info.height
-    check(math.abs(aw / ah - want) < 0.01, "  at the thumbnail's aspect")
-    local l = row(k).thumb._texCoord
-    check(math.abs((l[2] - l[1]) * PP.GroupesPanel.LOADING_ASPECT / (l[4] - l[3]) - want) < 0.01,
-          "a loading screen: cropped at the thumbnail's aspect")
+    local P, D = PP.GroupesPanel, PP.GroupesData
+    local S = P.STYLE
+    local want, t = S.thumb.w / S.thumb.h, P.ICON_TRIM
+    local function square(tx)
+        local c = tx._texCoord
+        return c[1] == t and c[2] == 1 - t and c[3] == t and c[4] == 1 - t
+            and tx:GetWidth() == S.thumb.h and tx:GetHeight() == S.thumb.h
+    end
+    local function screen(tx)
+        local c = tx._texCoord
+        return math.abs((c[2] - c[1]) * P.LOADING_ASPECT / (c[4] - c[3]) - want) < 0.01
+            and tx:GetWidth() == S.thumb.w and tx:GetHeight() == S.thumb.h
+    end
+    local ic = row(unknown).thumb
+    eq(ic:GetTexture(), D.ICONS[2], "an id the client doesn't know: the dungeons' icon")
+    check(square(ic), "  square, its own edge trimmed, never stretched nor cropped as a loading screen")
+    check(screen(row(k).thumb), "a loading screen: cropped at the thumbnail's aspect, the whole thumbnail")
+    -- Forever's own instances (no loading screen in the client), Autre, and
+    -- one texture reused for each in turn (a pooled row).
+    WoW.activities[1607] = { fullName = "Canyon de la Malechute", shortName = "", categoryID = 2, maxNumPlayers = 5,
+                             minLevel = 0, minLevelSuggestion = 20, orderIndex = 9 }
+    local tx = row(k).thumb
+    eq(P.SetArt(tx, 1607, "d"), "icon", "Demon Fall Canyon: an icon")
+    eq(tx:GetTexture(), D.ACTIVITIES[1607].icon, "  its zone's (GroupesData)")
+    check(square(tx), "  square")
+    eq(P.SetArt(tx, 0, "a"), "icon", "Autre, no instance: an icon")
+    eq(tx:GetTexture(), D.OTHER, "  the map")
+    tx:SetVertexColor(0.2, 0.2, 0.2)
+    eq(P.SetArt(tx, 799, "d"), "art", "the same texture back to a loading screen")
+    check(screen(tx) and tx:GetTexture() == 131833, "  its size and crop reset")
+    eq(table.concat(tx._vertex, ","), "1,1,1", "  its tint reset")
+    WoW.activities[1607] = nil
+    -- Never an empty thumbnail: every activity, every kind, nothing known.
+    local empty = {}
+    for id in pairs(D.ACTIVITIES) do
+        for _, kind in ipairs({ "d", "r", "a" }) do
+            if type(P.ArtFor(id, kind)) ~= "number" then empty[#empty + 1] = id .. kind end
+        end
+    end
+    for _, kind in ipairs({ "d", "r", "a", "x" }) do
+        for _, id in ipairs({ 0, 4242 }) do
+            if type(P.ArtFor(id, kind)) ~= "number" then empty[#empty + 1] = id .. kind end
+        end
+    end
+    eq(table.concat(empty, ","), "", "every activity and kind has a thumbnail")
+    P.Redraw(true)
 end
 
 --------------------------------------------------------------------------------
@@ -452,6 +518,7 @@ local ar = row(ak)
 eq(ar.role:GetText(), "Tank", "  its role")
 check(ar.note:GetText():find("j'ai la clé", 1, true) ~= nil, "  its note")
 check(ar.ring:IsShown(), "  a role still missing: the gold mark")
+eq(ar.name:GetWidth(), 0, "  the applicant's name its own width, not cut")
 WoW.addonSent = {}
 WoW.click(ar.invite)
 eq(WoW.partyInvites[1], "Carl Martin", "Inviter: the game's invite, by \"First Surname\"")
@@ -549,6 +616,17 @@ check(row("H:players").el.folded, "Joueurs disponibles folded")
 WoW.click(T().panel().counters.players)
 check(not row("H:players").el.folded, "  a click on 2 joueurs unfolds it")
 local ek = keyOf("player", function(el) return not el.me end)
+do
+    -- An available player's row: the name and level whole in their column,
+    -- the roles lined up after it, then what they look for, inside the row.
+    local P, pr = PP.GroupesPanel, row(ek)
+    local S = P.STYLE
+    eq(pr.name:GetWidth(), 0, "an available player's name its own width, not cut")
+    local _, _, _, rx = pr.roles[1].icon:GetPoint(1)
+    eq(rx, P.PLAYER_X + S.playerName + 6, "  the roles lined up after the name's column")
+    local _, _, _, wx = pr.what:GetPoint(1)
+    check(wx + pr.what:GetWidth() <= P.Columns(pr:GetWidth()).age, "  what they look for before the age")
+end
 local menus = {}
 local realMenu = PP.API.MemberMenu
 PP.API.MemberMenu = function(name) menus[#menus + 1] = name; return true end

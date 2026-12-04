@@ -322,14 +322,22 @@ Blizzard's frame is ever written.
   overflow (`ScrollBar:SetHideIfUnscrollable`). When filters hide every group: "Aucun groupe ne
   correspond à vos filtres.", why, and **Réinitialiser les filtres** (every activity, no role
   narrowing, Groupes compatibles' hidden ones shown for the visit, as Tout afficher).
-- **Rows** (46 px, about 7 in view): the thumbnail (54×34); the instance name first, white, 15 pt,
-  a step smaller (14, 13) while too long, then cut; under it the leader in class colour, the
-  level (neutral) and the note (soft), the note cut first and dropped when under 30 px. The
-  leader's main moved to the tooltip. Columns **Taille**, **Min.**, **Rôles** (role icons, 16 px,
-  with their counts) and **Depuis** (en: Size, Min., Needed, Age), centred on the two lines. Each
-  column is as wide as its label (with the sort arrow's room) and its widest value, measured in
-  their own fonts once per language: 38/40, 60+, three roles with two-digit counts, the longest
-  age. The text stops before the first column, so nothing overlaps. Alternate rows a faint
+- **Rows** (46 px, about 7 in view): the thumbnail (54×34), then two lines, each with its own
+  width (the first build bound both to the instance's, and cut most names).
+  - **Line 1**: the instance name, white, 15 pt, a step smaller (14, 13) while too long, then cut;
+    the columns **Taille**, **Min.** and **Rôles** (role icons, 19 px, with their counts) on its
+    middle, Rôles ending at the row's right edge. The name has everything up to Taille.
+  - **Line 2**, from the text's start to **Depuis** at the row's right end (under Rôles): the
+    leader in class colour · the level (neutral) · the note (soft), "·" muted between them. The
+    name and the level are whole: the name takes its own width (never a measured one, which the
+    client's rendering can exceed by a pixel) and is cut only when the line can't hold it with
+    its level. The note takes what is left, cut by the client with an ellipsis, and goes under
+    30 px. The leader's main and the full note are in the tooltip.
+  - The header: Taille, Min. and Rôles over their columns, Depuis at the right end (sortable as
+    before). Each column is as wide as its label (with the sort arrow's room) and its widest
+    value, measured in their own fonts once per language: 38/40, 60+, three roles with two-digit
+    counts, the longest age; Rôles also holds its label and Depuis'. Nothing overlaps, and no
+    font is made smaller to fit. Alternate rows a faint
   stripe over a dark backing, a hairline between rows. Native font objects (`GameFontNormalMed2`
   sections, `GameFontHighlightMed2` instances, `GameFontHighlight` names and numbers,
   `GameFontHighlightSmall2` supporting text); a size between two objects is the object's own face
@@ -353,7 +361,9 @@ Blizzard's frame is ever written.
 - **Applying** opens inline under the row, one at a time: the role preselected, only needed
   roles the class can take (a class with one role sees it, with nothing to tick), a 40-letter
   note with a placeholder. Then the row itself grows a third line: an hourglass, the state in
-  gold ("En attente · Soigneur"; "Pending · Healer") and Retirer at the right, over a warm gold
+  gold ("En attente · Soigneur"; "Pending · Healer") and Retirer at the right (a secondary
+  button: the dark silver `UIMenuButtonStretchTemplate` the finder's own Delist uses, gold text,
+  its native highlight; the footer's actions stay red), over a warm gold
   background and a gold edge. Invited: a green tick, "Invitation reçue", a green tint. Ended:
   grey, "Groupe complet · Candidature fermée" (a `GX f`), "Annonce retirée · Candidature
   fermée", "Candidature refusée", ..., with OK to dismiss it. When it was sent and what to do are
@@ -392,14 +402,24 @@ Blizzard's frame is ever written.
   The tables resolve 47 of the 56 dungeon and raid activities (Deadmines 131833, Zul'Farrak
   131885, Molten Core 131851, …), but P9 showed 7 of them as the missing-texture green: their
   files (ids over 6,000,000, all Forever's own instances, Demon Fall Canyon and Krol'dok
-  Stronghold among them) aren't in the client. So 40 have art; the other 16 show their kind's
-  banner (the finder's own category art). Drawn with `SetTexture(fileID)` and `SetTexCoord` to a
-  54×34 thumbnail: one shared crop, centred, at the thumbnail's aspect, y 0.20-0.80 (under the
-  game's logo at the top of every loading screen; no per-instance override, P9). The banner is
-  one region of a larger atlas file: its crop is taken inside that region (`GetAtlasInfo`'s
-  coordinates), since `SetTexCoord` after `SetAtlas` counts in the whole file (the first build
-  cropped the whole sheet: the wooden thumbnail). Full brightness, a one-pixel bronze border, the
-  same component in the list, the card, the form and its preview. Nothing is shipped:
+  Stronghold among them) aren't in the client. The client table `ManifestInterfaceData` lists
+  the interface files the client ships and matches P9 exactly, so the generator keeps a loading
+  screen only when it is there: 40 have art. Drawn with `SetTexture(fileID)` and `SetTexCoord`
+  to a 54×34 thumbnail: one shared crop, centred, at the thumbnail's aspect, y 0.20-0.80 (under
+  the game's logo at the top of every loading screen; no per-instance override, P9).
+- **Without art, an icon, never an empty frame**, in this order (`GroupesPanel.ArtFor`,
+  `GroupesData`): the icon of the instance's zone or of a related instance (Forever's own: Demon
+  Fall Canyon Ashenvale's, Storm Cliffs Azshara's, The Tainted Scar Blasted Lands', The Crystal
+  Vale Silithus', Scarlet Enclave Eastern Plaguelands', Nightmare Grove the Emerald Dream's LFG
+  icon, Karazhan Crypts Karazhan's); else its category's (Blizzard's own LFG icons: dungeon,
+  raid, quest, battleground); an activity with no instance (Autre) the map; nothing known the
+  question mark. Each is checked in the manifest by the generator, which stops on a missing one.
+  An icon is square (34×34, its own edge trimmed), centred on the thumbnail's dark ground, never
+  stretched nor cropped as a loading screen. Krol'dok Stronghold's place isn't known: the
+  dungeons' icon. (The first build cropped the category banner, an empty dark strip in the
+  middle: the empty frames.) Every draw sets the size, file, coordinates and tint, so a pooled
+  row keeps nothing of its last use. Full brightness, a one-pixel bronze border, the same
+  component in the list, the card, the form and its preview. Nothing is shipped:
   the client draws its own art. The Encounter Journal doesn't load on Forever (game type
   `camelot`).
 - **Names in both languages**: the shown name is the client's own; `GroupesData.lua` adds the
@@ -526,11 +546,15 @@ Parcourir there, so our page hides (a native selection, as designed).
 - `test_groupes_live.lua`: the core on the client (group by GUID, the class's roles, the
   activity's kind, the invite, the saved serial), the catch-up on showing the page, the switch
   and its drain.
-- `test_groupes_data.lua`: `GroupesData.lua` loads alone, valid UTF-8, ids and art in range.
+- `test_groupes_data.lua`: `GroupesData.lua` loads alone, valid UTF-8, ids and art in range, an
+  icon only where there is no art, the fallback icons.
 - `test_groupes_ui.lua`: rows from a live core fed as Comm feeds it (the client's names, "Autre",
   the other language), the welcome on an empty board, the counters (and their section revealed),
-  the columns measured and never overlapping, the thumbnails' crops (inside the atlas, at the
-  thumbnail's aspect), Postuler and the third line (its height, the hourglass, the tooltip's sent
+  the two lines' own widths (the columns on the first, the age on the second, names whole, the
+  note in what is left; a name longer than its line cut, its level kept), the available players'
+  and applicants' names whole, the thumbnails (a loading screen at the thumbnail's aspect, a
+  square icon for Forever's own instances and Autre, a pooled texture reset, never an empty one
+  for any activity or kind), Postuler and the third line (its height, the hourglass, the tooltip's sent
   time), Retirer, a group filled (`GX f`) as its own state, one role shown not offered (the
   application, the band, the availability), Groupes compatibles and the hidden line, the filtered
   state and its reset, the leader's section order, the demo at the character's level, the filters saved, a group one applied to never hidden, the sort, held rows, two leaders
@@ -564,10 +588,16 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
   button gives its line; after combat, the finder's key opens the finder on our page.
 - [ ] The band: "DÉMO" after the title; the counters (a click reveals its section); the filters
   (a mage's one role lit and fixed); Groupes compatibles and its tooltip.
-- [ ] Rows: about 7 in view; thumbnails (recognisable, bordered; Demon Fall Canyon shows the
-  dungeon banner, not wood), names, columns never overlapping (the long name, a raid's 38/40);
-  the sort on each column and back; hovering the list while a demo arrival comes in: nothing
-  moves until the pointer leaves.
+- [ ] Rows: about 7 in view; thumbnails (recognisable, bordered; Demon Fall Canyon shows
+  Ashenvale's icon, Autre the map, square on the dark ground, no empty frame); in English
+  Scarlet Graveyard, Demon Fall Canyon, Krol'dok Stronghold, Blackrock Depths, Gnomeregan and
+  Zul'Farrak whole on line 1; the leaders' names whole on line 2 (the long one too), then the
+  level and the note cut with "…"; the age at line 2's right; nothing overlapping between the
+  lines or with a column (a raid's 38/40, three roles); the sort on each column and back;
+  scrolling down and up (pooled rows redrawn right); hovering the list while a demo arrival comes
+  in: nothing moves until the pointer leaves.
+- [ ] Retirer: dark silver with gold text, lit under the pointer; Publier une annonce and Me
+  rendre disponible stay red.
 - [ ] A level under 55: no group for 55, 56 or 58 among Groupes compatibles.
 - [ ] Applying inline, the third line (hourglass, gold, Retirer), the invited row (green), the
   refused one (grey, OK); publishing (chips, the three role lines, the note, the preview in its

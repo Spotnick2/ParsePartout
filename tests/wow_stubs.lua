@@ -587,10 +587,6 @@ WoW.atlases = {
     ["common-insideframe"] = { file = 1000003, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 },
 }
 C_Texture = { GetAtlasInfo = function(name) return WoW.atlases[name] end }
--- A category banner: one region of a larger sheet, as the client's are (the
--- thumbnail's crop must stay inside it).
-WoW.atlases["groupfinder-button-dungeons"] = { file = 1000010, width = 277, height = 34,
-    leftTexCoord = 0.0009765625, rightTexCoord = 0.5419921875, topTexCoord = 0.25, bottomTexCoord = 0.3828125 }
 -- Client files by path (GetFileIDFromPath): the application's icons.
 WoW.fileIds = { ["Interface\\Common\\mini-hourglass"] = 136247, ["Interface\\RaidFrame\\ReadyCheck-Ready"] = 136814 }
 function GetFileIDFromPath(path) return WoW.fileIds[path] end

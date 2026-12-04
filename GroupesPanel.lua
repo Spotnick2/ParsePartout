@@ -27,13 +27,11 @@ GroupesPanel.ROLE_ATLAS = { t = "groupfinder-icon-role-large-tank", h = "groupfi
 -- the client can't say).
 GroupesPanel.CLASS_ROLES = { WARRIOR = "td", PALADIN = "thd", HUNTER = "d", ROGUE = "d", PRIEST = "hd",
                              SHAMAN = "hd", MAGE = "d", WARLOCK = "d", DRUID = "thd" }
--- The finder's own category art (LFGVanilla_Constants.lua), for an activity
--- without a loading screen.
+-- A kind's group finder category, for its icon when the activity says none.
 GroupesPanel.KIND_CATEGORY = { d = 2, r = 114, a = 116 }
-GroupesPanel.KIND_ATLAS = { d = "groupfinder-button-dungeons", r = "groupfinder-button-raids-warlords",
-                            a = "groupfinder-button-questing" }
 GroupesPanel.LOADING_ASPECT = 4 / 3              -- a loading screen's narrow (4:3) file
 GroupesPanel.BORDER = { 0.60, 0.48, 0.26 }        -- the thumbnails' bronze
+GroupesPanel.GROUND = { 0.07, 0.06, 0.05, 1 }     -- under a thumbnail's square icon
 -- An application's icons, the client's own files (checked with
 -- GetFileIDFromPath; none when missing).
 GroupesPanel.ICON_PENDING = "Interface\\Common\\mini-hourglass"
@@ -52,6 +50,7 @@ GroupesPanel.STYLE = {
         who      = { "GameFontHighlight" },                            -- a guildmate (12, class colour)
         level    = { "GameFontHighlight", nil, { 0.80, 0.80, 0.80 } },
         note     = { "GameFontHighlightSmall2", nil, { 0.76, 0.72, 0.62 } },   -- (11)
+        sep      = { "GameFontHighlight", nil, { 0.50, 0.50, 0.50 } },         -- a line's "·"
         number   = { "GameFontHighlight", 13 },                        -- size, minimum level
         count    = { "GameFontHighlight" },                            -- a role's count (12)
         age      = { "GameFontHighlightSmall2", nil, { 0.66, 0.66, 0.66 } },
@@ -63,15 +62,17 @@ GroupesPanel.STYLE = {
     },
     instanceSizes = { 15, 14, 13 },
     thumb = { w = 54, h = 34, x = 6, top = 6, zoom = 0.71 },  -- zoom: y 0.20-0.80, under the logo (P9)
-    role = 16,           -- role icons (13 before: +25 %)
+    role = 19,           -- role icons (16 before: +19 %)
     roleBand = 22,       -- the band's role toggles
-    pairGap = 4,         -- between two role/count pairs
+    pairGap = 3,         -- between two role/count pairs
+    sepGap = 4,          -- around a line's "·"
     textGap = 8,         -- between the thumbnail and the text
     colGap = 4,          -- between two columns
     colPad = 4,          -- inside a column, around its widest value
     rightPad = 4,
     rowGap = 2,          -- between two rows
     minNote = 30,        -- a note narrower than this goes (the tooltip has it)
+    playerName = 140,    -- an available player's name and level, before the roles
     button = 24,         -- the footer's buttons
     rowButton = 22,      -- a row's buttons
     -- Backgrounds: { r, g, b, a }.
@@ -98,6 +99,11 @@ GroupesPanel.H = { header = 24, sub = 24, listing = 46, appLine = 22, apply = 64
 -- their texts (MeasureColumns), these are the floors.
 GroupesPanel.COLS = { age = { w = 36 }, need = { w = 60 }, min = { w = 28 }, size = { w = 32 } }
 GroupesPanel.TEXT_X = S.thumb.x + S.thumb.w + 2 + S.textGap
+-- A listing's two lines, each with its own constraints: the instance (top)
+-- and the columns centred on it (mid); the leader, the level and the note,
+-- and the age at its right end.
+GroupesPanel.LINE1 = { top = -6, mid = -14 }
+GroupesPanel.LINE2 = { top = -27, mid = -33 }
 GroupesPanel.ARROW_ROOM = 10   -- a sorted column's arrow and its gap
 GroupesPanel.LIST_TOP = 60      -- the band's height on the page
 GroupesPanel.FOOTER_H = 34
@@ -164,35 +170,41 @@ function GroupesPanel.Crop(l, r, t, b, sw, sh, w, h, zoom)
     return cu - du, cu + du, cv - dv, cv + dv
 end
 
--- The thumbnail: the instance's loading screen, else the finder's own art for
--- its kind (a category banner), else a flat colour. Both cropped to the
--- thumbnail's aspect. An atlas is one region of a larger file: its crop is
--- taken inside that region (GetAtlasInfo's coordinates), since SetTexCoord
--- after SetAtlas counts in the whole file. Forever's own instances have no
--- loading screen the client draws (P9), so they show their kind's banner.
+-- The thumbnail, never empty: the instance's loading screen, cropped to the
+-- thumbnail's aspect; else an icon (GroupesData: the instance's zone or a
+-- related instance, else its category's, else a generic one), square,
+-- centred on the thumbnail's dark ground, never stretched. Every call sets
+-- the size, file, coordinates and colour, so a pooled texture keeps nothing
+-- of its last use. Returns "art" or "icon".
+GroupesPanel.ICON_TRIM = 0.07           -- an icon's own border, cut
+function GroupesPanel.ArtFor(activity, kind)
+    local a = GroupesPanel.Activity(activity)
+    local D = PP.GroupesData or {}
+    if a and a.art then return a.art, "art" end
+    local data = a and D.ACTIVITIES and D.ACTIVITIES[a.id]
+    if data and data.icon then return data.icon, "icon" end
+    local icons = D.ICONS or {}
+    if a then return icons[a.category] or icons[GroupesPanel.KIND_CATEGORY[a.kind]] or D.GENERIC, "icon" end
+    if (not activity or activity == 0) and (kind == "a" or kind == nil) and D.OTHER then return D.OTHER, "icon" end
+    return icons[GroupesPanel.KIND_CATEGORY[kind or "a"]] or D.GENERIC, "icon"
+end
 function GroupesPanel.SetArt(tex, activity, kind, w, h)
     w, h = w or S.thumb.w, h or S.thumb.h
-    local a = GroupesPanel.Activity(activity)
-    if a and a.art then
-        tex:SetTexture(a.art)
+    local file, how = GroupesPanel.ArtFor(activity, kind)
+    tex:SetVertexColor(1, 1, 1)
+    tex:SetAlpha(1)
+    if how == "art" then
+        tex:SetSize(w, h)
+        tex:SetTexture(file)
         tex:SetTexCoord(GroupesPanel.Crop(0, 1, 0, 1, GroupesPanel.LOADING_ASPECT, 1, w, h, S.thumb.zoom))
-        return
-    end
-    local k = a and a.kind or kind or "a"
-    local textures = rawget(_G, "LFGLISTING_CATEGORY_TEXTURES")
-    local atlas = (type(textures) == "table" and textures[GroupesPanel.KIND_CATEGORY[k]]) or GroupesPanel.KIND_ATLAS[k]
-    local get = C_Texture and C_Texture.GetAtlasInfo
-    local info = atlas and get and get(atlas)
-    if info then
-        tex:SetAtlas(atlas)
-        local l, r = info.leftTexCoord or 0, info.rightTexCoord or 1
-        local t, b = info.topTexCoord or 0, info.bottomTexCoord or 1
-        local aw, ah = info.width or 0, info.height or 0
-        if aw > 0 and ah > 0 then tex:SetTexCoord(GroupesPanel.Crop(l, r, t, b, aw, ah, w, h)) end
     else
-        tex:SetTexCoord(0, 1, 0, 1)
-        tex:SetColorTexture(0.18, 0.15, 0.11, 1)
+        local t = GroupesPanel.ICON_TRIM
+        tex:SetSize(h, h)
+        tex:SetTexture(file)
+        tex:SetTexCoord(t, 1 - t, t, 1 - t)
     end
+    tex:Show()
+    return how
 end
 
 -- A client file's id, or nil when the client lacks it.
@@ -588,6 +600,24 @@ function GroupesPanel.Button(parent, w, h, onClick)
     return b
 end
 local button = GroupesPanel.Button
+-- A secondary action (Retirer on a row): the native dark silver button the
+-- group finder's own Delist uses, gold text going white under the pointer,
+-- its own highlight; the red one when the client lacks the template.
+GroupesPanel.SECONDARY = "UIMenuButtonStretchTemplate"
+function GroupesPanel.SecondaryButton(parent, w, h, onClick)
+    local template = PP.Annuaire.Template(GroupesPanel.SECONDARY, "UIPanelButtonTemplate")
+    local b = CreateFrame("Button", nil, parent, template)
+    b:SetSize(w, h or S.rowButton)
+    local gold, white, grey = rawget(_G, "GameFontNormal"), rawget(_G, "GameFontHighlight"), rawget(_G, "GameFontDisable")
+    if template == GroupesPanel.SECONDARY and gold and white and grey then
+        b:SetNormalFontObject(gold)
+        b:SetHighlightFontObject(white)
+        b:SetDisabledFontObject(grey)
+    end
+    b.secondary = template == GroupesPanel.SECONDARY
+    b:SetScript("OnClick", onClick)
+    return b
+end
 
 -- A gold text link with the rows' native highlight.
 local function link(parent, onClick)
@@ -688,17 +718,20 @@ local function drawRoles(icons, roles, x, anchor)
     for j = i + 1, #icons do icons[j].icon:Hide(); icons[j].count:Hide() end
 end
 
--- The columns' x, from the row's left, for a row `w` wide; textW is what the
--- instance and the leader's line may take, so nothing reaches a column.
+-- The columns' x, from the row's left, for a row `w` wide. Taille, Min. and
+-- Rôles are on the first line, the instance's: textW is the instance's room,
+-- up to Taille. Depuis is on the second line, at its right end under Rôles:
+-- lineW is that line's room (the leader, the level, the note), up to it.
 function GroupesPanel.Columns(w)
     local C = GroupesPanel.COLS
     local right = (w or GroupesPanel.WIDTH) - S.rightPad
     local age = right - C.age.w
-    local need = age - S.colGap - C.need.w
+    local need = right - C.need.w
     local min = need - S.colGap - C.min.w
     local size = min - S.colGap - C.size.w
     return { age = age, need = need, min = min, size = size, right = right,
-             textW = size - S.colGap - GroupesPanel.TEXT_X }
+             textW = size - S.colGap - GroupesPanel.TEXT_X,
+             lineW = age - S.colGap - GroupesPanel.TEXT_X }
 end
 
 -- Each column as wide as its label (with the sort arrow's room) and its
@@ -716,8 +749,9 @@ function GroupesPanel.MeasureColumns(fs, force)
     local pair = S.role + 1 + w("count", "10")
     C.size.w = math.max(F.size, head("size"), w("number", "38/40") + pad)
     C.min.w = math.max(F.min, head("min"), w("number", "60+") + pad)
-    C.need.w = math.max(F.need, head("need"), 3 * pair + 2 * S.pairGap)
     C.age.w = math.max(F.age, head("age"), w("age", L("GROUPS_NOW")) + pad, w("age", L("GROUPS_MIN", 59)) + pad)
+    -- Rôles' label and Depuis' share the header over the roles.
+    C.need.w = math.max(F.need, head("need") + S.colGap + C.age.w, 3 * pair + 2 * S.pairGap)
     fs:SetText("")
     measuredFor = lang
 end
@@ -733,32 +767,49 @@ function GroupesPanel.FitName(fs, text, w)
     fs:SetWidth(math.max(1, w))
 end
 
--- A guildmate's line: the name (class colour), the level, then the note. The
--- note is cut first, and goes when too little is left; the name is whole
--- whenever the line can hold it with the level.
+-- A guildmate's line, `w` wide from x: the name (class colour), "·", the
+-- level, "·", the note. Each font string has its own anchor and width. The
+-- name takes its own width (never a measured one: the client's rendering can
+-- run a pixel wider) and is cut only when the line can't hold it with its
+-- level; the note takes what is left, cut by the client with an ellipsis,
+-- and goes under minNote (the tooltip has it). Returns the note's width.
 function GroupesPanel.FitPerson(row, name, level, note, x, y, w)
+    local gap = S.sepGap
     row.leader:SetText(name)
-    row.level:SetText(level and tostring(level) or "")
-    local lw = level and (width(row.level) + 4) or 0
-    local nameW = math.max(1, math.min(width(row.leader) + 1, w - lw))
-    row.leader:SetWidth(nameW)
     row.leader:ClearAllPoints()
     row.leader:SetPoint("TOPLEFT", row, "TOPLEFT", x, y)
-    row.level:ClearAllPoints()
-    row.level:SetPoint("LEFT", row.leader, "RIGHT", 4, 0)
+    row.level:SetText(level and tostring(level) or "")
+    local sepW = width(row.dot1) + 2 * gap
+    local lw = level and (sepW + width(row.level)) or 0
+    local nw = width(row.leader)
+    if nw + lw > w then
+        nw = math.max(1, w - lw)
+        row.leader:SetWidth(nw)
+    else
+        row.leader:SetWidth(0)
+    end
+    row.dot1:SetShown(level ~= nil)
+    row.level:SetShown(level ~= nil)
+    local last = row.leader
+    if level then
+        row.dot1:ClearAllPoints()
+        row.dot1:SetPoint("LEFT", row.leader, "RIGHT", gap, 0)
+        row.level:ClearAllPoints()
+        row.level:SetPoint("LEFT", row.dot1, "RIGHT", gap, 0)
+        last = row.level
+    end
     row.note:SetText(note or "")
-    local dotW = width(row.dot) + 8
-    local rest = w - nameW - lw - dotW
+    local rest = math.floor(w - nw - lw - sepW)
     local showNote = note ~= nil and note ~= "" and rest >= S.minNote
     row.dot:SetShown(showNote)
     row.note:SetShown(showNote)
-    if showNote then
-        row.dot:ClearAllPoints()
-        row.dot:SetPoint("LEFT", level and row.level or row.leader, "RIGHT", 4, 0)
-        row.note:ClearAllPoints()
-        row.note:SetPoint("LEFT", row.dot, "RIGHT", 4, 0)
-        row.note:SetWidth(rest)
-    end
+    if not showNote then return 0 end
+    row.dot:ClearAllPoints()
+    row.dot:SetPoint("LEFT", last, "RIGHT", gap, 0)
+    row.note:ClearAllPoints()
+    row.note:SetPoint("LEFT", row.dot, "RIGHT", gap, 0)
+    row.note:SetWidth(rest)
+    return rest
 end
 
 local BUILD = {}
@@ -856,6 +907,11 @@ local function thumb(parent, w, h)
     local border = tex(parent, "BORDER")
     border:SetColorTexture(unpack(GroupesPanel.BORDER))
     border:SetSize(w + 2, h + 2)
+    -- The ground a square icon sits on, never the border's bronze.
+    local ground = tex(parent, "BORDER", 1)
+    ground:SetColorTexture(unpack(GroupesPanel.GROUND))
+    ground:SetSize(w, h)
+    ground:SetPoint("CENTER", border, "CENTER", 0, 0)
     local art = tex(parent, "ARTWORK")
     art:SetSize(w, h)
     art:SetPoint("CENTER", border, "CENTER", 0, 0)
@@ -864,11 +920,13 @@ local function thumb(parent, w, h)
 end
 GroupesPanel.Thumb = thumb
 
--- A guildmate's line's font strings: name, level, the dot, the note.
+-- A guildmate's line's font strings: the name, "·", the level, "·", the note.
 local function personLine(row)
     row.leader = styled(row, "who", "LEFT")
+    row.dot1 = styled(row, "sep", "LEFT")
+    row.dot1:SetText("·")
     row.level = styled(row, "level", "LEFT")
-    row.dot = styled(row, "note", "LEFT")
+    row.dot = styled(row, "sep", "LEFT")
     row.dot:SetText("·")
     row.note = styled(row, "note", "LEFT")
 end
@@ -888,7 +946,7 @@ function BUILD.listing(row)
     row.stIcon = tex(row, "ARTWORK")
     row.stIcon:SetSize(14, 14)
     row.stIcon:SetPoint("LEFT", row, "TOPLEFT", GroupesPanel.TEXT_X, -(GroupesPanel.H.listing + GroupesPanel.H.appLine / 2 - 3))
-    row.withdraw = button(row, 96, S.rowButton, function(self) GroupesPanel.Withdraw(self:GetParent().el) end)
+    row.withdraw = GroupesPanel.SecondaryButton(row, 96, S.rowButton, function(self) GroupesPanel.Withdraw(self:GetParent().el) end)
     row.withdraw:SetPoint("RIGHT", row, "TOPRIGHT", -S.rightPad, -(GroupesPanel.H.listing + GroupesPanel.H.appLine / 2 - 3))
     row.st = styled(row, "status", "LEFT")
     row.st:SetPoint("LEFT", row.stIcon, "RIGHT", 4, 0)
@@ -952,19 +1010,17 @@ function BUILD.apply(row)
     row.error:SetPoint("TOPRIGHT", row, "TOPRIGHT", -S.rightPad, -9)
 end
 
+GroupesPanel.PLAYER_X = 32
 function BUILD.player(row)
     backing(row)
     row.icon = tex(row); row.icon:SetTexture(PP.Annuaire.ART.classes); row.icon:SetSize(18, 18)
     row.icon:SetPoint("LEFT", row, "LEFT", 8, 0)
     row.name = styled(row, "who", "LEFT")
-    row.name:SetPoint("LEFT", row, "LEFT", 32, 0)
-    row.name:SetWidth(104)
+    row.name:SetPoint("LEFT", row, "LEFT", GroupesPanel.PLAYER_X, 0)
     row.level = styled(row, "level", "LEFT")
-    row.level:SetPoint("LEFT", row, "LEFT", 140, 0)
+    row.level:SetPoint("LEFT", row.name, "RIGHT", 4, 0)
     needIcons(row, "roles", 3)
     row.what = styled(row, "text", "LEFT")
-    row.what:SetPoint("LEFT", row, "LEFT", 220, 0)
-    row.what:SetWidth(84)
     row.note = styled(row, "note", "LEFT")
     row.age = styled(row, "age", "RIGHT")
     row.invite = button(row, 64, S.rowButton, function(self) GroupesPanel.InviteFlag(self:GetParent().el) end)
@@ -1010,6 +1066,7 @@ end
 -- Mon groupe: the listing as the others see it, a hairline, then its time
 -- left and its actions on one line.
 GroupesPanel.MINE_TOP = 52       -- the card's listing part, above the hairline
+GroupesPanel.MINE_LINE1 = -16    -- its first line's middle (the instance at -8)
 function BUILD.mine(row)
     row.bg = tex(row, "BACKGROUND")
     row.bg:SetAllPoints(row)
@@ -1119,17 +1176,22 @@ function INIT.header(row, el)
     for k, b in pairs(row.cols) do
         b:SetShown(el.cols == true)
         if el.cols then
+            -- Rôles over the roles' start, left of Depuis (both share the
+            -- roles' width: the age is on the second line).
+            local w = k == "need" and (cols.age - S.colGap - cols.need) or GroupesPanel.COLS[k].w
             b:ClearAllPoints()
             b:SetPoint("LEFT", row, "LEFT", cols[k], 0)
-            b:SetWidth(GroupesPanel.COLS[k].w)
+            b:SetWidth(w)
             b.text:SetText(L("GROUPS_COL_" .. k))
             local on = sort.by == GroupesPanel.SORTABLE[k]
             b.arrow:SetShown(on)
             -- The arrow after its centred label, never on it: a label too
             -- wide for both moves left by what the arrow needs.
-            local w, tw = GroupesPanel.COLS[k].w, on and width(b.text) or 0
+            local tw = on and width(b.text) or 0
             local shift = on and math.max(0, w / 2 + tw / 2 + GroupesPanel.ARROW_ROOM - w) or 0
-            b.text:SetPoint("CENTER", b, "CENTER", -shift, 0)
+            b.text:ClearAllPoints()
+            if k == "need" then b.text:SetPoint("LEFT", b, "LEFT", 0, 0)
+            else b.text:SetPoint("CENTER", b, "CENTER", -shift, 0) end
             if on then
                 arrowOn(b.arrow, sort.desc)
                 b.arrow:ClearAllPoints()
@@ -1190,20 +1252,20 @@ function INIT.listing(row, el)
     local H = GroupesPanel.H
     GroupesPanel.SetArt(row.thumb, l.activity, l.kind)
     local who = GroupesPanel.Person(src, l.guid, l.name)
-    local x, w = GroupesPanel.TEXT_X, cols.textW
-    -- The instance first, then the leader, the level, the note.
+    local x, L1, L2 = GroupesPanel.TEXT_X, GroupesPanel.LINE1, GroupesPanel.LINE2
+    -- Line 1: the instance, then the columns on its middle.
     row.name:ClearAllPoints()
-    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", x, -6)
-    GroupesPanel.FitName(row.name, GroupesPanel.ActivityName(l.activity, l.kind), w)
-    GroupesPanel.FitPerson(row, who.name, who.level, esc(l.note or ""), x, -27, w)
-    -- The columns, centred on those two lines.
-    local cy = -H.listing / 2
-    row.size:ClearAllPoints(); row.size:SetPoint("LEFT", row, "TOPLEFT", cols.size, cy); row.size:SetWidth(GroupesPanel.COLS.size.w)
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", x, L1.top)
+    GroupesPanel.FitName(row.name, GroupesPanel.ActivityName(l.activity, l.kind), cols.textW)
+    row.size:ClearAllPoints(); row.size:SetPoint("LEFT", row, "TOPLEFT", cols.size, L1.mid); row.size:SetWidth(GroupesPanel.COLS.size.w)
     row.size:SetText(GroupesPanel.SizeText(l.size, l.capacity))
-    row.min:ClearAllPoints(); row.min:SetPoint("LEFT", row, "TOPLEFT", cols.min, cy); row.min:SetWidth(GroupesPanel.COLS.min.w)
+    row.min:ClearAllPoints(); row.min:SetPoint("LEFT", row, "TOPLEFT", cols.min, L1.mid); row.min:SetWidth(GroupesPanel.COLS.min.w)
     row.min:SetText((l.minLevel or 0) > 0 and L("GROUPS_LVL_SHORT", l.minLevel) or "")
-    drawNeed(row.chips, l.need, cols.need, cy, row)
-    row.age:ClearAllPoints(); row.age:SetPoint("RIGHT", row, "TOPLEFT", cols.right, cy)
+    drawNeed(row.chips, l.need, cols.need, L1.mid, row)
+    -- Line 2, its own width: the leader, the level, the note, then the age
+    -- at its right end.
+    GroupesPanel.FitPerson(row, who.name, who.level, esc(l.note or ""), x, L2.top, cols.lineW)
+    row.age:ClearAllPoints(); row.age:SetPoint("RIGHT", row, "TOPLEFT", cols.right, L2.mid)
     row.age:SetText(GroupesPanel.Age(l.start, t))
     -- The application's line, when the row has its room (a row held under
     -- the pointer keeps its height until the rebuild).
@@ -1289,11 +1351,15 @@ function INIT.player(row, el)
     PP.Annuaire.ClassIcon(row.icon, who.classToken or (el.me and me.classToken))
     local name = who.name
     if el.me then name = "|cffffd100" .. esc(who.plain) .. " " .. L("GROUPS_YOU") .. "|r" end
+    -- The name and its level whole in their column (the name its own width,
+    -- cut only past it), so the roles line up from row to row.
     row.name:SetText(name)
     local level = el.me and me.level or who.level
     row.level:SetText(level and tostring(level) or "")
-    drawRoles(row.roles, f.roles, 162, row)
-    row.what:SetText(playerWhat(f))
+    local lw = level and (width(row.level) + 4) or 0
+    row.name:SetWidth(width(row.name) + lw > S.playerName and math.max(1, S.playerName - lw) or 0)
+    local rolesX = GroupesPanel.PLAYER_X + S.playerName + 6
+    drawRoles(row.roles, f.roles, rolesX, row)
     local canInvite = el.leading and not el.me
     row.invite:SetShown(canInvite)
     if canInvite then
@@ -1304,12 +1370,22 @@ function INIT.player(row, el)
     end
     row.age:ClearAllPoints(); row.age:SetPoint("RIGHT", row, "RIGHT", -S.rightPad, 0)
     row.age:SetText(el.me and "" or GroupesPanel.Age(f.start, t))
-    -- The note while there is room for it (with Inviter, the tooltip has it).
+    -- Then what they look for, and the note in what is left (with Inviter,
+    -- the tooltip has it), each cut by the client.
+    local cols = GroupesPanel.Columns(row:GetWidth())
+    local whatX = rolesX + 3 * (S.role + 1) + 6
+    local endX = canInvite and (cols.right + S.rightPad - 42 - row.invite:GetWidth() - 6) or (cols.age - S.colGap)
+    row.what:SetText(playerWhat(f))
+    local ww = math.max(1, math.min(width(row.what), endX - whatX))
+    row.what:ClearAllPoints()
+    row.what:SetPoint("LEFT", row, "LEFT", whatX, 0)
+    row.what:SetWidth(ww)
+    local rest = math.floor(endX - whatX - ww - 6)
+    row.note:SetText(esc(f.note or ""))
+    row.note:SetShown(not canInvite and rest >= S.minNote and (f.note or "") ~= "")
     row.note:ClearAllPoints()
     row.note:SetPoint("LEFT", row.what, "RIGHT", 6, 0)
-    row.note:SetPoint("RIGHT", row.age, "LEFT", -6, 0)
-    row.note:SetText(esc(f.note or ""))
-    row.note:SetShown(not canInvite)
+    row.note:SetWidth(math.max(1, rest))
     if el.me then paint(row, S.pending, S.accent) else paint(row, nil) end
 end
 
@@ -1318,7 +1394,7 @@ function INIT.applicant(row, el)
     local who = GroupesPanel.Person(src, a.guid, a.name)
     PP.Annuaire.ClassIcon(row.icon, who.classToken)
     row.name:SetText(who.name)
-    row.name:SetWidth(math.min(width(row.name) + 1, 130))
+    row.name:SetWidth(width(row.name) > 130 and 130 or 0)
     row.level:SetText(who.level and tostring(who.level) or "")
     GroupesPanel.SetRole(row.roleIcon, a.role)
     row.role:SetText(GroupesPanel.RoleWord(a.role))
@@ -1363,9 +1439,10 @@ function INIT.mine(row, el)
     local ago = mine.postedAt and (t - mine.postedAt) or 0
     local posted = ago < 60 and L("GROUPS_POSTED_NOW") or L("GROUPS_POSTED", math.floor(ago / 60))
     local note = mine.note and mine.note ~= "" and (esc(mine.note) .. " · ") or ""
-    row.line2:SetWidth(cols.textW)
+    -- The second line has the whole width (the card has no age column).
+    row.line2:SetWidth(cols.right - GroupesPanel.TEXT_X)
     row.line2:SetText(note .. posted)
-    local cy = -(GroupesPanel.MINE_TOP / 2)
+    local cy = GroupesPanel.MINE_LINE1
     row.size:ClearAllPoints(); row.size:SetPoint("LEFT", row, "TOPLEFT", cols.size, cy); row.size:SetWidth(GroupesPanel.COLS.size.w)
     row.size:SetText(GroupesPanel.SizeText(mine.size, mine.capacity))
     row.min:ClearAllPoints(); row.min:SetPoint("LEFT", row, "TOPLEFT", cols.min, cy); row.min:SetWidth(GroupesPanel.COLS.min.w)
