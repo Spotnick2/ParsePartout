@@ -85,7 +85,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures), `Fail(key, err)` (the
   **one** failure recorder, read by `/pp erreurs`; a reason the addon writes is `Text(<Locale
   key>)`, translated when shown by `Reason`; any other error is kept as text when recorded), `SafeFrame`, `AddOnMeta`, `AddOnVersion`,
-  `PlayerFullName`, `LevelCap`, `GuildKey`, `RequestRoster`, `LoadAddOn` (loaded and the client's reason, nil on a raise), `SkillLineName`, `InCombat`, `GuildInfoTextFromClick` (only from
+  `PlayerFullName`, `LevelCap`, `GuildKey`, `RequestRoster`, `LoadAddOn` (loaded and the client's reason, nil on a raise), `SkillLineName`, `RaceName` (#73), `InCombat`, `GuildInfoTextFromClick` (only from
   a click: `HasRestrictions`). A subset of GlassMail's and GuildSpy's.
 - **`Locale.lua`**: the strings (`STRINGS.fr`, `STRINGS.en`), `Locale.Current()`, `PP.L`.
 - **`Glass.lua`**: `ParsePartout.Glass = LibStub("LibGlass-1.0"):New({ preset = "pearl" })`

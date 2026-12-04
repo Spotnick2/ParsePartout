@@ -323,7 +323,7 @@ end
 --------------------------------------------------------------------------------
 
 local FIELDS = { "name", "guid", "rank", "rankIndex", "level", "class", "classToken", "zone", "note", "online",
-                 "profs" }
+                 "profs", "race" }
 
 local function byName(a, b) return a.key < b.key end
 
@@ -339,7 +339,8 @@ local function profOrder(a, b)
 end
 
 -- rows: { name, guid, rank (rank name), rankIndex, level, class (display, the
--- client's language), classToken, zone, note, online }, one per member, from a
+-- client's language), classToken, zone, note, online, profs, race (the
+-- client's race name, or nil, #73) }, one per member, from a
 -- COMPLETE roster (Roster.lua refuses an incomplete one).
 --
 -- A person is a main and its linked alts; everything about a person (its

@@ -277,9 +277,13 @@ WoW.fire("PLAYER_ENTERING_WORLD", false, false)
 WoW.advance(W.DELAY)
 check(W.IsShown(), "a numbered dev build: the notes open")
 eq(ParsePartoutDB.notesSeen, "1.0.1", "  notesSeen untouched")
-again("1.2.0", "1.2.5")
-check(T.pending() == nil, "  (no notes between 1.2.0 and 1.2.5)")
-eq(ParsePartoutDB.notesSeen, "1.2.0", "  nor moved when there are no notes")
+-- From the newest release's notes to a later version: none in between, at
+-- every release (a fixed pair stops holding once a release falls between).
+local newest = PP.RELEASES[1].version
+local later = newest:gsub("(%d+)$", function(d) return tostring(tonumber(d) + 5) end)
+again(newest, later)
+check(T.pending() == nil, "  (no notes between " .. newest .. " and " .. later .. ")")
+eq(ParsePartoutDB.notesSeen, newest, "  nor moved when there are no notes")
 PP.Settings.SetWhatsNew(false)
 again("1.0.1")
 eq(ParsePartoutDB.notesSeen, "1.0.1", "  nor with the setting off")

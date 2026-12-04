@@ -25,6 +25,7 @@ local complete            -- { rows, at, model }: the last complete read of this
 local lastRequest, pending
 local profs               -- the last professions read, kept while the club is secret (#46)
 local profsDeferred       -- the newest read found the club secret: read again once it lifts
+local races               -- the last race ids read, by GUID, kept as profs are (#73)
 local listeners = {}
 
 -- fn(what): "guild" (the guild changed: drop everything about the old one),
@@ -83,10 +84,14 @@ function Roster.ReadClient()
     if reason and offlineHidden() then reason = "offline" end
     -- Unreadable in combat in an instance (#46): the last read's professions,
     -- so the icons don't vanish for the fight, and a read again once it lifts.
-    local read = API.ClubProfessions()
+    local read, readRaces = API.ClubProfessions()
     profsDeferred = read == nil
     profs = read or profs or {}
-    for _, r in ipairs(out) do r.profs = profs[r.guid] end
+    races = readRaces or races or {}                 -- the same rule for the races (#73)
+    for _, r in ipairs(out) do
+        r.profs = profs[r.guid]
+        r.race = API.RaceName(races[r.guid])
+    end
     return out, reason
 end
 
@@ -102,7 +107,7 @@ function Roster.Update()
     local g = API.GuildKey()
     if g ~= guild then
         guild, complete, lastRequest = g, nil, nil   -- a new guild's roster isn't held back by the gap
-        profs = nil                                   -- nor its professions the old guild's
+        profs, races = nil, nil                       -- nor its professions and races the old guild's
         notify("guild")
         if Roster.Home() then Roster.Request() end
     end
@@ -216,6 +221,6 @@ API.RegisterEvents(frame, { "PLAYER_LOGIN", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD
 Roster._test = {
     reset = function()
         guild, rows, byKey, byGuid, why, complete, lastRequest, pending = nil, {}, {}, {}, "notread", nil, nil, nil
-        profs, profsDeferred = nil, nil
+        profs, profsDeferred, races = nil, nil, nil
     end,
 }
