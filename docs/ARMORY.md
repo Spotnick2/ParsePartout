@@ -20,6 +20,15 @@ here wins: the rule changes in the same PR, and the plan goes back to review.
 - **v1 is professions (with their recipes) and portraits** (2026-12-03). Gear, item level and
   spec wait for v2.
 - **A portrait for every character the Armory renders**, so level 10 and up (2026-12-03).
+- **The end goal is a guildmate's character sheet** (2026-12-04): the game's character window
+  rebuilt in 2D from the Armory's data, with the full render (`/character-media`'s `main-raw`),
+  the equipment and the stats. Not v1, but v1 leaves room for it. **64x64 is the first portrait
+  size, not the only one:** each size has its own folder (`Portraits\64\` today), so a larger
+  render is added beside it in a later format, not in place of it. The render will drive the
+  pack's size, so its encoding (a compressed BLP, under its own base name: the client ignores a
+  path's extension) is measured when it comes. **If it is too big for everyone, the render may be
+  kept for some guild ranks** (the owner, 2026-12-04; the roster's `rank` index says which),
+  while every 10+ character keeps the 64x64.
 - **Published through CurseForge's upload API**, with a token in `~\.secrets` (2026-12-03). No
   guild data in any git repo.
 - **The tools are split** (2026-12-03): a shared, cached Battle.net fetcher in
@@ -156,7 +165,7 @@ by CI.
 5. **The avatar** becomes a texture ("Portraits", below). It is redone only when its URL or the
    conversion settings changed.
 6. **The pack:** the skeleton from `Pack\` (the TOC's `## Interface:` from `ParsePartout.toc`,
-   read at install), `Data.lua`, and `Portraits\`.
+   read at install), `Data.lua`, and `Portraits\64\`.
 
 **The pack's data** (`Data.lua`), keyed by the Armory id, **with no names**:
 
@@ -171,7 +180,7 @@ ParsePartoutArmoryData = {
                 { 171, 300, 300, { 2330, 2332, ... } },   -- skill line, skill, max, recipe spells
                 { 185, 300, 300, { ... } },
             },
-            a = 1,          -- 1 when Portraits\678282.<ext> is in the pack
+            a = 1,          -- 1 when Portraits\64\678282.tga is in the pack
         },
     },
 }
@@ -204,7 +213,7 @@ in `run`. A bad answer must not ship unattended:
 - **Against the last published pack:** the characters with data are at least 90 % of the last
   pack's, after its exclusions and its departures (ids no longer in the roster) are taken out.
 - **The pack loads:** `Data.lua` runs in Lua 5.1, has `format`, `built` and `guild`, and its
-  `a = 1` entries are exactly the zip's `Portraits\` files.
+  `a = 1` entries are exactly the zip's `Portraits\64\` files.
 - **Something changed, or the pack needs renewing:** a hash of the pack's content (the data
   without `built`, the portraits, the TOC without `## Version`) differs from the last published
   one, **or the last upload is 14 days old**. Parse Partout refuses a pack after 30 days, so an
