@@ -20,7 +20,8 @@ tab in the game's group finder) is in progress (PR D: the alerts and the count):
 (its probe: `docs/FOREVER-PROBE.md`).
 The Armory data pack (#36: professions, recipes and portraits from Battle.net's API, as its own
 CurseForge addon, rebuilt daily on the owner's machine) is in progress: `docs/ARMORY.md` (the
-probe, the shared fetcher, the builder and the reader are done; publishing and the release next).
+probe, the shared fetcher, the builder, the reader and publishing are done; the first upload's
+steps and the release next).
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 
@@ -176,7 +177,11 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   inside Parse Partout's zip (`.pkgmeta` ignores `Pack`). **`Tools\armory_pack.py`** (Python,
   Pillow) builds it from Battle.net's API through the shared fetcher (`References\Tools\Armory`,
   the `armory` skill), with **`Tools\armory_pack.json`** (the pinned guild id, the recipe table's
-  build) and **`Pack\`** (its TOC template and README, the CurseForge page). Its work folder,
+  build, the CurseForge project 1851901 and Forever's game version 17053) and **`Pack\`** (its
+  TOC template and README, the CurseForge page). `run` uploads it to CurseForge when it changed
+  (or every 14 days); the daily task "Parse Partout Armory" runs the installed copy
+  (`install`, `Tools\armory_run.ps1`); **the `armory-pack` skill** (`.claude\skills`) is the
+  routine: status, removals, the files to delete by hand, the first upload. Its work folder,
   `%LOCALAPPDATA%\ParsePartoutArmory`, holds the guild's data: none of it ever goes into the
   repo, an issue, a PR or a fixture. Parse Partout reads it with **`Armory.lua`**: loaded on
   the Annuaire's first show (after combat), its switch `armory`; joined by the GUID's hex id,
@@ -254,6 +259,7 @@ pwsh Tools\deploy.ps1 -Probe                                        # ...and Par
 pwsh Tools\deploy.ps1 -Version 0.2.0                                # a test version instead of dev (the version check)
 python Tools\armory_pack.py build                                   # the Armory pack (#36), in %LOCALAPPDATA%\ParsePartoutArmory\staging; no upload
 pwsh Tools\deploy.ps1 -Pack <staging>\ParsePartout_Armory           # ...to look at it in game (-RemovePack takes it out)
+python Tools\armory_pack.py status                                  # the pack's runs, uploads, files to delete, task (the armory-pack skill)
 ```
 
 - In game: `/console scriptErrors 1` first, then `/reload`.
@@ -274,8 +280,9 @@ runs against the `..\WowTestKit` working copy instead of the pin.
 `WoW.locale = "frFR"`); `tests\harness.lua` has `loadAddon`, `newChat`, `chatHas`;
 `test_methods.lua` checks every `Type:Method` called exists on that widget type in the pinned
 build (`Kit.checkMethods`); `test_locale.lua` checks both languages have every key.
-The pack builder's tests are Python, `Tools\tests\test_armory_pack.py` (unittest, a fake
-fetcher, invented data): `tests\run.ps1` runs them when Python is here, CI always.
+The pack builder's tests are Python, `Tools\tests\test_armory_pack.py` and
+`test_armory_publish.py` (unittest, a fake fetcher, a fake CurseForge and scheduled task,
+invented data): `tests\run.ps1` runs them when Python is here, CI always.
 **Mutation-test every new test**: break the behaviour, confirm it goes red.
 
 ## Workflow and releasing

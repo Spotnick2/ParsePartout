@@ -540,7 +540,7 @@ class TestCommand(Base):
                 mock.patch.object(ap, "sla_csv", return_value=csv), mock.patch("sys.stderr", err):
             code = ap.main(["build"], armory=self.net)
         self.assertEqual(code, 0, err.getvalue())
-        self.assertIn("upload due: no published pack yet", err.getvalue())
+        self.assertIn("upload due: no pack hosted", err.getvalue())
         self.assertTrue((self.work / "staging" / "ParsePartout_Armory" / "Data.lua").is_file())
 
     def test_a_stopped_build_exits_2(self):
