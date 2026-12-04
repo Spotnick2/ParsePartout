@@ -185,7 +185,8 @@ Quand un membre a une version plus récente que la vôtre, une ligne dans votre 
 dit, une fois par session. Si vous vous connectez avec une ancienne version, un seul membre à
 jour vous répond, pour que vous le sachiez tout de suite. **Prévenir quand une version plus
 récente de l'addon est sortie** coupe la ligne ; **Partager la version de l'addon avec la
-guilde** arrête tout : rien n'est envoyé ni reçu.
+guilde** arrête ces annonces : l'addon ne dit plus sa version à la connexion et n'écoute plus
+celle des autres. Il répond encore quand la direction clique sur **Vérifier**.
 
 **Les nouveautés.** Après une mise à jour, une fenêtre montre ce qui change : une fois, à la
 première connexion avec la nouvelle version, hors combat, et jamais après une première
@@ -460,7 +461,8 @@ twice.
 has a newer version than yours, a line in your chat tells you, once a session. Log in with an old
 version and a single up-to-date guildmate answers, so you know right away. **Tell me when a newer
 version of the addon is out** turns the line off; **Share the addon's version with the guild**
-turns it all off: nothing is sent or received.
+stops these announcements: the addon no longer tells its version at login or listens to others'.
+It still answers when the leadership clicks **Check**.
 
 **What's new.** After an update, a window shows what changed: once, at the first login with the
 new version, out of combat, and never after a first install. If you skipped several versions, it
