@@ -1106,11 +1106,6 @@ do
     local found = hintsFound()
     check(not (found.lit or found.guess or found.click or found.est), "  no member lit, no click hint in any tooltip")
 end
-pf().editing = true
-PP.GroupesForm.Draw()
-check(pform.foot.remove:IsShown() and not pform.foot.remove:IsEnabled(), "  editing: Retirer l'annonce off too")
-pf().editing = false
-PP.GroupesForm.Draw()
 demoDo("chef")
 check(pform.problem:GetText() == "" and pform.foot.go:IsEnabled(), "the lead taken back: the form as it was")
 check(anyEditable() and pform.note:IsEnabled() and pform.kinds[2]:IsEnabled(), "  editable again")
@@ -1199,6 +1194,50 @@ demoDo("+")
 PP.GroupesForm.Close()
 WoW.click(footer().left)
 eq(pf().kind .. " " .. tostring(pf().activity), "r nil", "the form opened again with six (a raid now): Raid, none chosen")
+PP.GroupesForm.Close()
+
+-- Editing a listing that ends meanwhile (the lead passed, then taken back):
+-- the draft kept as a new listing's, posted as one (Codex on 6c11c35).
+fresh({ dev = true })
+SlashCmdList.PARSEPARTOUT("demo groupe")
+WoW.advance(1)
+WoW.click(footer().left)
+do
+    local ef = PP.GroupesForm._test.ui().publish
+    local core = function() return PP.GroupesLive.Source().core() end
+    typeInto(ef.note, "première note")
+    PP.GroupesForm.Submit()
+    local first = core().Model().mine
+    check(first ~= nil and not first.ended, "a listing posted")
+    PP.GroupesForm.OpenPublish(true)
+    WoW.advance(1)
+    eq(ef.foot.go:GetText(), PP.L("GROUPS_UPDATE"), "Modifier: Mettre à jour")
+    typeInto(ef.note, "note modifiée")
+    demoDo("chef")
+    check(core().Model().mine.ended, "the lead passed: the listing ended")
+    eq(ef.foot.go:GetText(), PP.L("GROUPS_PUBLISH_BTN"), "  the form now posts a new listing")
+    eq(PP.FinderTab.Page().title:GetText(), PP.L("GROUPS_PUBLISH_TITLE"), "  under its title")
+    eq(ef.restored:GetText(), PP.L("GROUPS_RESTORED"), "  the draft said to come from the previous listing")
+    check(not ef.foot.remove:IsShown(), "  no Retirer l'annonce")
+    eq(pf().note, "note modifiée", "  the edit kept")
+    demoDo("chef")
+    check(ef.foot.go:IsEnabled() and ef.kinds[2]:IsEnabled(), "the lead taken back: Publier offered, the type changeable")
+    PP.GroupesForm.Submit()
+    local second = core().Model().mine
+    check(second ~= nil and not second.ended and second.id ~= first.id, "  posted as a new listing")
+    eq(second.note, "note modifiée", "  with the edited note")
+    -- Mettre à jour clicked after the listing ended, before the form is
+    -- redrawn (redraws wait a moment): nothing posted from that click.
+    PP.GroupesForm.OpenPublish(true)
+    WoW.advance(1)
+    core().TakeDown()
+    check(pf().editing, "taken down, not redrawn yet: still Mettre à jour")
+    PP.GroupesForm.Submit()
+    check(core().Model().mine.ended and core().Model().mine.id == second.id, "  that click posts nothing")
+    eq(ef.foot.go:GetText(), PP.L("GROUPS_PUBLISH_BTN"), "  the form shows the new listing it now is")
+    PP.GroupesForm.Submit()
+    check(not core().Model().mine.ended and core().Model().mine.id ~= second.id, "  the next click posts it")
+end
 PP.GroupesForm.Close()
 
 -- A raid group: Raid, none chosen; a summary line with icons; a dungeon
@@ -1372,6 +1411,24 @@ WoW.advance(1)
 WoW.click(footer().left)
 check(choose(PP.GroupesForm._test.ui().publish.inst, "Cœur du Magma"), "the demo at 47: Molten Core offered")
 PP.GroupesForm.Close()
+-- ...but only where Blizzard's filter leaves a category empty: dungeons keep
+-- it, so the demo's full party at 47 opens where a real one would.
+WoW.activities[837] = { fullName = "Sommet du pic Rochenoire", shortName = "", categoryID = 2, maxNumPlayers = 10,
+                        minLevel = 0, minLevelSuggestion = 55, orderIndex = 4 }
+SlashCmdList.PARSEPARTOUT("demo plein")
+WoW.advance(1)
+WoW.click(footer().left)
+do
+    local df = PP.GroupesForm._test.ui().publish
+    eq(pf().activity, 799, "the demo's full party at 47: a dungeon of five (no Upper Blackrock Spire under 55)")
+    eq(df.secNeed.right:GetText(), "Groupe complet", "  full")
+    SlashCmdList.PARSEPARTOUT("demo +")
+    SlashCmdList.PARSEPARTOUT("demo +")
+    WoW.advance(1)
+    eq(df.secNeed.right:GetText(), "Trop de membres", "  two joins: too many")
+end
+PP.GroupesForm.Close()
+WoW.activities[837] = nil
 fresh()
 WoW.level = 47
 WoW.click(footer().left)

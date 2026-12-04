@@ -482,8 +482,7 @@ Blizzard's frame is ever written.
        annonce." (amber: a permission, not a mistake; "Seul le chef de groupe peut publier une
        annonce." when the leader can't be named). **The draft is read-only**, kept as it is:
        type, instance, minimum level and its reset, note, the members' roles (no highlight, no
-       click hint in any tooltip), the roles wanted and Retirer l'annonce are off; Annuler
-       stays. The lead back: everything editable again, nothing lost. The board itself offers no
+       click hint in any tooltip) and the roles wanted are off; Annuler stays. The lead back: everything editable again, nothing lost. The board itself offers no
        Publier to a member: its footer gives way to the same sentence (its "ou modifier" form);
     2. no activity chosen: no message; the preview's frame says "Choisissez un raid dans la
        liste…", roles locked, no counter;
@@ -506,7 +505,11 @@ Blizzard's frame is ever written.
     activity without a capacity (Autre) is never full. A group that changes while the form is
     open (a join, a leave, a party becoming a raid, the lead passed or taken back, a role
     confirmed) redraws it at once: nothing typed or set is lost, and nothing is posted or
-    invited.
+    invited. **Editing a listing that ends meanwhile** (the lead passed, which ends it; its hour
+    over; taken down): the form becomes the draft of a new listing, its values kept, under
+    "Réglages repris de votre annonce précédente", with Publier in place of Mettre à jour; a
+    Mettre à jour clicked before the redraw posts nothing and shows that state (Codex on
+    6c11c35).
   - **Note**: its heading and its letters (0/80) on one line, the box under it at full width,
     with its placeholder.
   - **Aperçu de l'annonce**: a gold heading, the browsing row's own code in a warm frame.
@@ -632,10 +635,12 @@ are played back so every state can be seen:
 - **plein**: the player leads a full party of 5, one with a long name (two lines; the full state).
 - **raid**: the player leads a raid of 24 (`raid 6` to `raid 40` for another size), two members'
   classes unreadable (six with `inconnus`, in either order: `raid 40 inconnus`); publishing
-  brings 5 applicants. More than 5 members is a raid, also after `+`. The publishing form's
-  instance menu lists every activity the client describes, whatever the character's level
-  (below 60 the client offers no Raid category, P9), so a raid of 10, 20 or 40 can be tried on
-  Zul'Gurub or Molten Core at 47; a real form keeps Blizzard's level filter.
+  brings 5 applicants. More than 5 members is a raid, also after `+`. Where Blizzard's level
+  filter leaves a category empty (below 60, the raids: P9), the demo's instance menu lists
+  every activity of it the client describes, so a raid of 10, 20 or 40 can be tried on
+  Zul'Gurub or Molten Core at 47. The other categories keep the filter, so the demo opens where
+  a real group would: `plein` at 47 starts on a dungeon of five (full), not Upper Blackrock
+  Spire (10, from 55).
 - **membre**: the player is in a party whose leader has a listing.
 
 It goes through the real opener (`FinderTab.Open`), and the panel draws `GroupesLive.Source()`:

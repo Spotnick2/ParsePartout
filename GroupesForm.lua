@@ -42,9 +42,11 @@ function GroupesForm.LimitLetters(box, max) box:SetMaxLetters(max) end
 -- Activities to choose from
 --------------------------------------------------------------------------------
 
--- The demo's (dev builds): every activity of the category the client can
--- describe, whatever the character's level. Below 60 the client offers no
--- Raid category at all (P9), and the demo's raids need one to pick.
+-- The demo's (dev builds), for a category Blizzard's level filter leaves
+-- empty: every activity of it the client can describe. Below 60 the client
+-- offers no raid at all (P9), and the demo's raids need one to pick; the
+-- other categories keep the filter, so the demo opens where a real group
+-- would (a full party of 47 on a dungeon of five, not a 10-player one).
 local function demoIds(cat)
     local out = {}
     local lfg = rawget(_G, "C_LFGList")
@@ -66,11 +68,11 @@ function GroupesForm.Activities(kind)
     local demo = PP.GroupesDemo and PP.GroupesDemo.Active()
     for _, cat in ipairs(GroupesForm.CATEGORIES[kind] or {}) do
         local ok, list = false, nil
-        if demo then ok, list = true, demoIds(cat)
-        elseif type(filtered) == "function" then ok, list = pcall(filtered, cat) end
+        if type(filtered) == "function" then ok, list = pcall(filtered, cat) end
         if (not ok or type(list) ~= "table") and type(lfg) == "table" and type(lfg.GetAvailableActivities) == "function" then
             ok, list = pcall(lfg.GetAvailableActivities, cat)
         end
+        if demo and (not ok or type(list) ~= "table" or #list == 0) then ok, list = true, demoIds(cat) end
         if ok and type(list) == "table" then
             for _, id in ipairs(list) do
                 local a = not seen[id] and P().Activity(id)
@@ -211,6 +213,7 @@ function GroupesForm.OpenPublish(editing, draft)
         local mine = m.mine
         form.kind, form.activity, form.minLevel, form.note = mine.kind, mine.activity, mine.minLevel, mine.note or ""
         form.manual = { t = mine.need.t, h = mine.need.h, d = mine.need.d }
+        form.editId = mine.id
     elseif draft then
         form.kind, form.activity, form.minLevel, form.note = draft.kind, draft.activity, draft.minLevel, draft.note or ""
         form.restored = true
@@ -1107,7 +1110,20 @@ function GroupesForm.HaveCell(s, have, est, click)
     end
 end
 
+-- Editing a listing that has ended since (the lead passed, its hour over,
+-- taken down): the draft stays, as a new listing's, under "Réglages repris
+-- de votre annonce précédente"; Publier posts it (Codex on 6c11c35). True
+-- when it switched.
+local function syncEditing(m)
+    if not form.editing then return false end
+    local mine = m and m.mine
+    if mine and not mine.ended and mine.id == form.editId then return false end
+    form.editing, form.editId, form.restored = false, nil, true
+    return true
+end
+
 local function drawPublish(src, m, me)
+    syncEditing(m)
     local f = ui.publish
     f:Show(); f.foot:Show()
     ui.avail:Hide(); ui.avail.foot:Hide()
@@ -1307,7 +1323,6 @@ local function drawPublish(src, m, me)
     f.foot.go:SetEnabled(v.key == nil)
     f.foot.go.tip = v.tip
     f.foot.remove:SetShown(form.editing == true)
-    f.foot.remove:SetEnabled(not ro)
     f.foot.remove:SetText(L("GROUPS_REMOVE_LISTING"))
 end
 
@@ -1317,7 +1332,16 @@ function GroupesForm.Submit()
     if not c then return end
     -- Checked again now, from the group as it is: a form drawn before a
     -- change never posts what it no longer allows (the core checks too).
-    local me = P().MeFor(cur.src, c.Model())
+    local m = c.Model()
+    -- Mettre à jour clicked on a listing that ended before the form was
+    -- redrawn: shown as the new listing it now is, never posted from that
+    -- click.
+    if syncEditing(m) then
+        form.error = nil
+        GroupesForm.Draw()
+        return
+    end
+    local me = P().MeFor(cur.src, m)
     local n = GroupesForm.Numbers(cur.src, me)
     if GroupesForm.Validate(n, me).key then
         form.error = nil
