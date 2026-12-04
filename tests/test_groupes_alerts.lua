@@ -340,6 +340,32 @@ setHeight(r.top + H.listing + H.appLine)
 PP.GroupesPanel.Redraw(false)
 eq(count(), 0, "  the answer's line whole: seen")
 finder:Hide()
+-- An answer on a row of its own (the listing taken down): the row is the
+-- answer, seen only whole in view (Codex on 1ebeeaa).
+fresh()
+from("Denise Roy", "GL", gl(100, 799))
+check(core().Apply(DENISE .. "/L", "d", ""), "the player applies")
+from("Denise Roy", "GX", { id = 100, reason = "x" })
+eq(PP.GroupesLive.Count().answers, 1, "the listing taken down: one answer counted")
+PP.FinderTab.Open()
+WoW.advance(1)
+setHeight(400)
+local rr
+for _, row in pairs(T().rows()) do if row.el and row.el.kind == "result" and row:IsShown() then rr = row end end
+check(rr ~= nil and rr.top ~= nil, "  its result on a row of its own")
+setHeight(rr.top + rr.el.h - 4)
+PP.GroupesPanel.Redraw(false)
+eq(PP.GroupesLive.Count().answers, 1, "  its status cut at the viewport's edge: the answer still new")
+T().panel().scroll:SetVerticalScroll(rr.top + 6)
+setHeight(400)
+PP.GroupesPanel.Redraw(false)
+eq(PP.GroupesLive.Count().answers, 1, "  scrolled past its top: still new")
+T().panel().scroll:SetVerticalScroll(0)
+setHeight(rr.top + rr.el.h)
+PP.GroupesPanel.Redraw(false)
+eq(count(), 0, "  the row whole: seen")
+setHeight(400)
+finder:Hide()
 -- A row held under the pointer keeps its height: an answer that came then
 -- isn't drawn, so isn't seen.
 fresh()

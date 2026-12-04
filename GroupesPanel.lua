@@ -2347,6 +2347,11 @@ function GroupesPanel.Visible()
             if el.kind == "listing" and el.withApp and el.h >= H.listing + H.appLine then
                 local lineTop = r.top + H.listing
                 answer[el] = lineTop >= top and lineTop + H.appLine <= top + h
+            elseif el.kind == "result" then
+                -- A result row is its answer (its group's name, the status
+                -- above its bottom edge): seen only whole in view, as an
+                -- answer's line is (Codex on 1ebeeaa).
+                answer[el] = r.top >= top and r.top + el.h <= top + h
             end
         end
     end
@@ -2363,7 +2368,7 @@ local function markSeen(c)
         elseif el.kind == "applicant" then
             add(Groupes.ApplicantToken(el.a))
         elseif el.kind == "result" then
-            add(Groupes.AnswerToken(el.app.key, el.app))
+            if answer[el] then add(Groupes.AnswerToken(el.app.key, el.app)) end
         end
     end
     c.Seen(toks)

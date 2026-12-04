@@ -593,8 +593,9 @@ Blizzard's frame is ever written.
 - **Seen**: what the list's viewport shows while our page is visible (`GroupesPanel.Visible`):
   rows held under the pointer, folded away or scrolled off aren't. An answer sits on its own
   line, the listing row's third: it is seen only when that line is drawn (a row held under the
-  pointer keeps its height, so a line that came meanwhile isn't) and whole in the viewport. The
-  live count only: the demo's rows count for nothing.
+  pointer keeps its height, so a line that came meanwhile isn't) and whole in the viewport. An
+  answer on a row of its own (its listing gone) is that whole row: seen only whole in the
+  viewport. The live count only: the demo's rows count for nothing.
 - **Where**: a number at the corner of our tab and of the minimap button (font strings of ours;
   none at 0, "99+" past 99), and one tooltip line on the button, "Groupes de la guilde :
   2 nouveautés". The count is recomputed after each redraw of the board (at most twice a
