@@ -487,6 +487,27 @@ check(listingOf(B, "Recrue 01") ~= nil, "  at the cap, the listing applied to st
 check(listingOf(B, "Recrue 02") == nil, "  the oldest without an application goes")
 check(B.core.Withdraw(keyOf("Recrue 01")), "  it can be withdrawn")
 eq(#sentOf("GW", "Théo Mousse", "Recrue 01"), 1, "  its GW leaves")
+-- A withdrawal still queued keeps its listing pinned until its GW leaves.
+guild({ noPost = true })
+member("Recrue 01")
+inj(B, "Recrue 01", "GL", glFrom(1001))
+B.core.Apply(keyOf("Recrue 01"), "h")
+W.holdSend["Théo Mousse"] = true
+B.core.Withdraw(keyOf("Recrue 01"))
+for i = 2, 51 do
+    member(string.format("Recrue %02d", i))
+    advance(0.1)
+    inj(B, string.format("Recrue %02d", i), "GL", glFrom(1000 + i))
+end
+eq(#B.core.Model().listings, 50, "a withdrawal still queued: the cache holds 50")
+check(listingOf(B, "Recrue 01") ~= nil and listingOf(B, "Recrue 02") == nil, "  its listing pinned, the next oldest gone")
+W.holdSend["Théo Mousse"] = nil
+release()
+eq(#sentOf("GW", "Théo Mousse", "Recrue 01"), 1, "a GW held while the cache filled: it still leaves")
+member("Recrue 52")
+advance(0.1)
+inj(B, "Recrue 52", "GL", glFrom(1052))
+check(listingOf(B, "Recrue 01") == nil, "  once it left, the listing is no longer pinned")
 
 --------------------------------------------------------------------------------
 -- What leaves the queue (still())

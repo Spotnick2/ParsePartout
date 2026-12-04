@@ -220,7 +220,8 @@ the others would drop.
   - `GX` / `LX` with an `id` at least the highest: removed, that `id` kept as the highest.
 
   Records are dropped 10 min after the entry ends or expires. Caps: 50 listings, 100
-  availabilities (the oldest heard goes first, never a listing with an open application).
+  availabilities (the oldest heard goes first, never a listing with an open application or a
+  withdrawal still to send).
 
 ### Catching up: one query
 

@@ -321,8 +321,9 @@ function Groupes.NewCore(d, carry)
             if rec.alive and (ok or rec.tries >= 2) then drop(outbox, rec) end
         end, function() return rec.alive and rec.gen == gen and rec.still() end)
     end
-    local function addOutbox(kind, target, m, still, removal)
-        local rec = { kind = kind, target = target, m = m, still = still, removal = removal, tries = 0,
+    -- key: for a GW, its listing's entry key (pinned in the cache while it waits).
+    local function addOutbox(kind, target, m, still, removal, key)
+        local rec = { kind = kind, target = target, m = m, still = still, removal = removal, key = key, tries = 0,
                       gen = gen, alive = true }
         outbox[#outbox + 1] = rec
         sendOutbox(rec)
@@ -549,14 +550,21 @@ function Groupes.NewCore(d, carry)
     -- Receiving entries
     ----------------------------------------------------------------------------
 
-    -- A listing with an open application is never evicted (it stays pinned,
-    -- its GW can still leave, and a newer id from its leader still closes it).
+    -- A listing with an open application, or a withdrawal still to send, is
+    -- never evicted: it stays pinned, its GW can still leave, and a GX or a
+    -- newer id from its leader still closes it.
+    local function withdrawing(k)
+        for _, rec in ipairs(outbox) do
+            if rec.key == k then return true end              -- drop() takes sent ones out
+        end
+        return false
+    end
     local function evict(t)
         local n, oldest = 0, nil
         for _, rec in pairs(entries) do
             if rec.t == t then
                 n = n + 1
-                local pinned = t == "L" and open(apps[rec.key])
+                local pinned = t == "L" and (open(apps[rec.key]) or withdrawing(rec.key))
                 if not pinned and (not oldest or (rec.touched or 0) < (oldest.touched or 0)) then oldest = rec end
             end
         end
@@ -971,7 +979,7 @@ function Groupes.NewCore(d, carry)
         addOutbox("GW", app.leaderName, { id = id, op = app.op }, function()
             local rec = entries[k]
             return g0 == gen and rec ~= nil and rec.id == id and not rec.removed
-        end, true)
+        end, true, k)
         changed()
         return true
     end
