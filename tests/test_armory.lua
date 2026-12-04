@@ -106,7 +106,9 @@ check(t:find("6 recettes", 1, true), "  and the recipes counted")
 check(portrait(), "  the portrait shows")
 eq(T.texture()._file, "Interface\\AddOns\\ParsePartout_Armory\\Portraits\\64\\900001.tga", "  her file")
 eq(T.texture()._mask, "Interface\\CharacterFrame\\TempPortraitAlphaMask", "  round")
-eq(GameTooltip._padding and GameTooltip._padding[1], 72, "  the lines kept clear of it")
+eq(T.texture()._width, 40, "  drawn at 40, as the probe showed it")
+eq(GameTooltip._padding and GameTooltip._padding[1], 48, "  the lines kept clear of it")
+eq(GameTooltip._padding[2], 0, "  a long tooltip: no room added below")
 
 t = tip("Bram Tilleul")
 check(t:find("Métiers : Alchimie 150/225", 1, true) and not t:find("202", 1, true) and not t:find("Ingénierie", 1, true),
@@ -118,9 +120,17 @@ eq(GameTooltip._padding and GameTooltip._padding[1], 0, "  and its padding")
 t = tip("Cora Vallon")
 check(not t:find("Métiers", 1, true), "no professions anywhere: no line")
 check(portrait(), "  her portrait still shows")
+-- A tooltip shorter than the portrait grows to hold it, and the room it
+-- gained goes with the next tooltip.
+WoW.tipLine = 8                       -- her 4 lines: 42 high, the portrait needs 56
+tip("Cora Vallon")
+eq(GameTooltip._padding[2], 14, "a short tooltip: the room it lacks added below")
+eq(GameTooltip:GetHeight(), 56, "  so it holds the portrait and its margins")
 t = tip("Dino Pré")
 check(t:find("Métiers : Herboristerie", 1, true) and not t:find("/", 1, true), "not in the pack: the club's names")
 check(not portrait(), "  no portrait")
+eq(GameTooltip._padding[2], 0, "  and the room added for Cora went with her tooltip")
+WoW.tipLine = 14
 
 -- The portrait goes whenever the tooltip clears (measured: A3).
 for _, how in ipairs({ "SetOwner", "ClearLines", "Hide" }) do

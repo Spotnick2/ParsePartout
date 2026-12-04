@@ -27,7 +27,10 @@ Armory.STALE = 15 * 86400        -- a pack is renewed every 14 days at the lates
 Armory.SECONDARIES = { 185, 129, 356 }
 local PORTRAITS = "Interface\\AddOns\\ParsePartout_Armory\\Portraits\\64\\"
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-local PORTRAIT = 64              -- drawn right square and round only at 64 (probe run #855)
+-- The files are 64x64 (round, only 64 draws right: probe run #855, A2); in the
+-- tooltip they are drawn at 40, the size the probe showed there (A3).
+local PORTRAIT = 40
+local INSET = 8                  -- from the tooltip's top right corner, and kept below it
 
 local status = "idle"            -- idle, waiting (for the end of combat), loaded, refused
 local data                       -- the pack's table, once accepted
@@ -172,18 +175,31 @@ local function texture()
     return tex
 end
 
--- Puts c's portrait in the tooltip, top right, its lines kept clear of it
--- (SetPadding), when the pack lists one (`a`: a missing file can't be told by
--- SetTexture, measured). Call before the tooltip's Show. True when shown.
+local function height()
+    local ok, h = pcall(GameTooltip.GetHeight, GameTooltip)
+    if ok and not API.IsSecret(h) and type(h) == "number" then return h end
+end
+
+-- Puts c's portrait in the shown tooltip, top right, when the pack lists one
+-- (`a`: a missing file can't be told by SetTexture, measured). Its lines keep
+-- clear of it (right padding), and a tooltip of a few lines grows to hold it
+-- (bottom padding for what it lacks): each SetPadding is followed by a Show,
+-- which sizes the tooltip again. Call after the tooltip's Show. True when shown.
 function Armory.Portrait(c, now)
     local e = c and Armory.ForGuid(c.guid, now)
     if not (e and e.a == 1) then return false end
     local t = texture()
     t:SetTexture(PORTRAITS .. Armory.IdOf(c.guid) .. ".tga")
     t:ClearAllPoints()
-    t:SetPoint("TOPRIGHT", GameTooltip, "TOPRIGHT", -8, -8)
-    padded = pcall(GameTooltip.SetPadding, GameTooltip, PORTRAIT + 8, 0)
+    t:SetPoint("TOPRIGHT", GameTooltip, "TOPRIGHT", -INSET, -INSET)
+    padded = pcall(GameTooltip.SetPadding, GameTooltip, PORTRAIT + INSET, 0)
     t:Show()
+    GameTooltip:Show()
+    local h, need = height(), PORTRAIT + 2 * INSET
+    if padded and h and h < need then
+        pcall(GameTooltip.SetPadding, GameTooltip, PORTRAIT + INSET, need - h)
+        GameTooltip:Show()
+    end
     return true
 end
 

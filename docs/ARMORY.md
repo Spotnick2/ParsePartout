@@ -393,7 +393,7 @@ installs it as a Forever update.
 - The tooltip line reads "Métiers : Alchimie 300/300, Herboristerie 300/300".
 
 **Portrait:** in the member's tooltip. It is removed when the tooltip is cleared or changes owner
-(`OnTooltipCleared`), not only on hide. The probe's recipe (A2, A3): a 64x64 texture on `GameTooltip`, `TOPRIGHT` at -8,-8, with the round mask, and `SetPadding(72, 0)` so the lines keep clear of it; the hook resets the padding we set, since Blizzard resets it only on hide. Only a character the pack lists with `a = 1` gets one.
+(`OnTooltipCleared`), not only on hide. The probe's recipe (A2, A3): the 64x64 file drawn at 40 on `GameTooltip`, `TOPRIGHT` at -8,-8, with the round mask, and `SetPadding(48, 0)` so the lines keep clear of it. A tooltip of a few lines, shorter than the portrait and its margins (56), gets the missing height as bottom padding and is shown again to resize (#59's review). The hook resets the padding we set, since Blizzard resets it only on hide. Only a character the pack lists with `a = 1` gets one.
 
 **Freshness:**
 - The Annuaire's footer gains "Armurerie : 3 déc." (the pack's build date) when the pack is

@@ -331,8 +331,8 @@ function Annuaire.Tooltip(owner, c, p)
         for _, pr in ipairs(c.profs) do names[#names + 1] = esc(pr.name) end
         GameTooltip:AddLine(L("TIP_PROFS", table.concat(names, ", ")), 0.8, 0.8, 0.8, true)
     end
-    PP.Armory.Portrait(c)
     GameTooltip:Show()
+    PP.Armory.Portrait(c)   -- after Show: it sizes the tooltip to hold the portrait
 end
 local function hideTip()
     tipOwner = nil

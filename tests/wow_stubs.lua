@@ -650,5 +650,13 @@ do
     function GameTooltip:ClearLines(...) cleared(self); return clearLines(self, ...) end
     function GameTooltip:Hide(...) cleared(self); self._padding = nil; return hide(self, ...) end
     function GameTooltip:SetPadding(r, b) self._padding = { r, b } end
+    -- Show sizes it as the client does, roughly: WoW.tipLine (14) a line, 10 of
+    -- border, plus the bottom padding.
+    WoW.tipLine = 14
+    local show = GameTooltip.Show
+    function GameTooltip:Show(...)
+        self._height = 10 + WoW.tipLine * #(self._lines or {}) + (self._padding and self._padding[2] or 0)
+        return show(self, ...)
+    end
 end
 WoW.Methods.SetMask = function(t, mask) t._mask = mask end
