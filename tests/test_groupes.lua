@@ -2,7 +2,8 @@
 -- simulated guild (test_versions.lua's pattern, docs/GROUPES.md's rules).
 -- GUILD reaches every other online client, WHISPER the one named. A client's
 -- sends can be held (ChatThrottleLib busy: still() asked on release, a
--- timeout after 10 s), refused (a scripted result) or delivered later.
+-- timeout after 10 s, after which Comm never sends it), refused (a scripted
+-- result) or delivered later.
 -- Names are invented, with the accents a French Canadian guild types.
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
@@ -96,7 +97,7 @@ local function netSend(c, text, channel, target, done, still)
     local called = false
     function m.finish(ok, code)
         if called then return end
-        called = true
+        called, m.over = true, true
         if done then done(ok, code) end
     end
     m.still = still
@@ -115,7 +116,8 @@ local function release()
     local held = W.held
     W.held = {}
     for _, m in ipairs(held) do
-        if m.still and not m.still() then m.finish(false, "stale") else leave(m) end
+        if m.over then                                    -- reported (its timeout): Comm drops it
+        elseif m.still and not m.still() then m.finish(false, "stale") else leave(m) end
     end
 end
 local function online(name) local r = lookup(name); return r and not r.offline end
@@ -240,6 +242,13 @@ local function guild(opts)
     if not (opts and opts.noPost) then check(post(A), "the leader posts") end
 end
 local function lid() return mine(A).id end
+-- An availability from `name` as A hears it; its id.
+local flagSerial = 5000
+local function flagUp(name)
+    flagSerial = flagSerial + 1
+    inj(A, name, "LF", { id = flagSerial, rev = flagSerial, kind = "a", activity = 0, roles = "thd", age = 0, note = "" })
+    return flagSerial
+end
 
 --------------------------------------------------------------------------------
 -- Encoding
@@ -388,6 +397,34 @@ inj(B, "Hugo Sapin", "GL", { id = lid(), rev = lid(), kind = "d", activity = 799
                              minLevel = 15, age = 1, note = "ancienne" }, "WHISPER")
 eq(listingOf(B, "Hugo Sapin").note, "deuxième", "a late copy with a lower rev is ignored")
 
+-- An edit the others' decoder would drop is refused, and nothing is sent.
+guild()
+local glCount = #sentOf("GL", "Hugo Sapin")
+local okE, whyE = A.core.Edit({ minLevel = 100 })
+check(not okE and whyE == "level", "an edit to minimum level 100: refused")
+okE, whyE = A.core.Edit({ minLevel = 15.5 })
+check(not okE and whyE == "level", "  a fractional level: refused")
+okE, whyE = A.core.Edit({ need = { t = 41, h = 0, d = 0 } })
+check(not okE and whyE == "need", "  a need past 40: refused")
+okE, whyE = A.core.Edit({ activity = 1000000 })
+check(not okE and whyE == "activity", "  an activity past 999999: refused")
+advance(10)
+tick(A)
+eq(#sentOf("GL", "Hugo Sapin"), glCount, "  nothing sent")
+eq(mine(A).minLevel, 15, "  the listing unchanged")
+check(A.core.Edit({ minLevel = 99 }), "  minimum level 99: accepted")
+
+-- A GL held past its timeout never leaves; the entry stays due and leaves at the next tick.
+guild({ noPost = true })
+W.holdSend["Hugo Sapin"] = true
+post(A)
+advance(10)
+W.holdSend["Hugo Sapin"] = nil
+release()
+eq(#sentOf("GL", "Hugo Sapin"), 0, "a GL past its timeout never leaves")
+tick(A)
+eq(#sentOf("GL", "Hugo Sapin"), 1, "  the next tick sends it")
+
 --------------------------------------------------------------------------------
 -- Ownership and order: entries are keyed by sender GUID
 --------------------------------------------------------------------------------
@@ -436,6 +473,20 @@ for i = 1, 51 do
 end
 eq(#B.core.Model().listings, 50, "at most 50 listings")
 check(listingOf(B, "Recrue 01") == nil and listingOf(B, "Recrue 51") ~= nil, "  the oldest heard went")
+-- ...but never one with an open application.
+guild({ noPost = true })
+member("Recrue 01")
+inj(B, "Recrue 01", "GL", glFrom(1001))
+check(B.core.Apply(keyOf("Recrue 01"), "h"), "an application to the oldest listing")
+for i = 2, 51 do
+    member(string.format("Recrue %02d", i))
+    advance(1)
+    inj(B, string.format("Recrue %02d", i), "GL", glFrom(1000 + i))
+end
+check(listingOf(B, "Recrue 01") ~= nil, "  at the cap, the listing applied to stays")
+check(listingOf(B, "Recrue 02") == nil, "  the oldest without an application goes")
+check(B.core.Withdraw(keyOf("Recrue 01")), "  it can be withdrawn")
+eq(#sentOf("GW", "Théo Mousse", "Recrue 01"), 1, "  its GW leaves")
 
 --------------------------------------------------------------------------------
 -- What leaves the queue (still())
@@ -476,6 +527,15 @@ eq(#sentOf("GQ"), 0, "  no second one before 60 s")
 advance(60)
 tick(B)
 eq(#sentOf("GQ"), 1, "  then the query, still wanted, leaves")
+-- A reset (a guild change) while a GQ waits in the queue: only the new core's query leaves.
+guild()
+W.holdSend["Théo Mousse"] = true
+B.core.Query("page")
+B.core.Reset()
+B.core.Query("page")
+release()
+W.holdSend["Théo Mousse"] = nil
+eq(#sentOf("GQ"), 1, "a GQ queued before a reset never leaves; the new one does")
 -- A known failure keeps it wanted, with no gap.
 guild()
 W.results["Théo Mousse"] = 11
@@ -677,7 +737,7 @@ end), "1/1/2", "invites for two roles (ambiguous): unchanged")
 eq(joinedNeed(function()
     inj(A, "Théo Mousse", "GA", ga(10, "h"))
     A.core.Invite(guidOf("Théo Mousse"))
-    A.core.InviteFlag(guidOf("Théo Mousse"))
+    check(A.core.InviteFlag(guidOf("Théo Mousse"), flagUp("Théo Mousse")), "  the availability's Inviter")
 end), "1/1/2", "a healer invite, then a plain invite from the availability: unchanged")
 eq(joinedNeed(function()
     inj(A, "Théo Mousse", "GA", ga(10, "h"))
@@ -742,7 +802,7 @@ eq(codes("Hugo Sapin"), "f", "a member there at posting, who left and applies: r
 guild({ noPost = true })
 B.core.RaiseFlag({ kind = "a", activity = 0, roles = "thd", note = "dispo" })
 post(A)
-A.core.InviteFlag(guidOf("Théo Mousse"))
+check(A.core.InviteFlag(guidOf("Théo Mousse"), flagOf(A, "Théo Mousse").id), "the availability's Inviter")
 party("Hugo Sapin", "Théo Mousse")
 A.core.GroupChanged()
 A.core.GroupChanged()
@@ -766,7 +826,7 @@ eq(nt(mine(A).need), "1/0/2", "  credited once")
 
 -- The availability's Inviter before any application makes it ambiguous.
 guild()
-A.core.InviteFlag(guidOf("Théo Mousse"))
+A.core.InviteFlag(guidOf("Théo Mousse"), flagUp("Théo Mousse"))
 inj(A, "Théo Mousse", "GA", ga(10, "h"))
 A.core.Invite(guidOf("Théo Mousse"))
 party("Hugo Sapin", "Théo Mousse")
@@ -959,10 +1019,29 @@ advance(10)
 W.holdSend["Théo Mousse"] = true
 B.core.Apply(keyOf("Hugo Sapin"), "h")
 advance(10)
-eq(appTo(B, "Hugo Sapin").state, "sent", "a GA timing out stays sent (it may still leave)")
+eq(appTo(B, "Hugo Sapin").state, "failed", "a GA past its timeout: failed (Comm never sends it after)")
+eq(appTo(B, "Hugo Sapin").reason, "throttle", "  as the throttle")
 release()
-eq(reg(A, "Théo Mousse").outcome, "pending", "  and when it leaves, the leader has a pending row")
+eq(reg(A, "Théo Mousse"), nil, "  and it never leaves")
 W.holdSend["Théo Mousse"] = nil
+-- A held GA withdrawn, or overtaken by a join, never leaves; the GW does.
+guild()
+W.holdSend["Théo Mousse"] = true
+B.core.Apply(keyOf("Hugo Sapin"), "h")
+B.core.Withdraw(keyOf("Hugo Sapin"))
+release()
+W.holdSend["Théo Mousse"] = nil
+eq(#sentOf("GA", "Théo Mousse"), 0, "a held GA withdrawn before it left: it never leaves")
+eq(#sentOf("GW", "Théo Mousse"), 1, "  the GW does")
+eq(#A.alerts, 0, "  the leader is never alerted")
+guild()
+W.holdSend["Théo Mousse"] = true
+B.core.Apply(keyOf("Hugo Sapin"), "h")
+party("Hugo Sapin", "Théo Mousse")
+B.core.GroupChanged()
+release()
+W.holdSend["Théo Mousse"] = nil
+eq(#sentOf("GA", "Théo Mousse"), 0, "a held GA overtaken by joining the group: it never leaves")
 -- A held GA superseded by a new application never leaves.
 guild()
 W.holdSend["Théo Mousse"] = true
@@ -1054,13 +1133,28 @@ eq(listingOf(B, "Hugo Sapin").id, lid(), "  the new listing shows")
 
 -- The leader /reloads: an application to the ghost gets GR c.
 guild()
+local ghostId = lid()
 A = client("Hugo Sapin", { last = A.last })
 B.core.Apply(keyOf("Hugo Sapin"), "h")
 eq(codes("Hugo Sapin"), "c", "an application to a listing the leader no longer has: GR c")
-eq(appTo(B, "Hugo Sapin").state, "closed", "  the applicant drops the ghost")
+eq(appTo(B, "Hugo Sapin").state, "closed", "  the application closes")
+eq(listingOf(B, "Hugo Sapin"), nil, "  the ghost listing is retired")
 advance(10)
-B.core.Apply(keyOf("Hugo Sapin"), "d")
+local okG, whyG = B.core.Apply(keyOf("Hugo Sapin"), "d")
+check(not okG and whyG == "gone", "  and can't be applied to again")
+inj(A, "Théo Mousse", "GA", { id = ghostId, op = 176500000000, role = "d", note = "" })
 eq(codes("Hugo Sapin"), "c", "  GR c once per applicant per 60 s")
+post(A)
+check(listingOf(B, "Hugo Sapin") ~= nil, "  the leader's new listing shows")
+check(B.core.Apply(keyOf("Hugo Sapin"), "h"), "  and can be applied to")
+-- A GR c for an older id leaves a newer listing alone.
+guild()
+B.core.Apply(keyOf("Hugo Sapin"), "h")
+local oldOp, oldL = appTo(B, "Hugo Sapin").op, lid()
+inj(B, "Hugo Sapin", "GL", { id = oldL + 50, rev = oldL + 50, kind = "d", activity = 799, need = { t = 1, h = 1, d = 2 },
+                             size = 1, minLevel = 15, age = 0, note = "" })
+inj(B, "Hugo Sapin", "GR", { id = oldL, op = oldOp, code = "c" })
+eq(listingOf(B, "Hugo Sapin").id, oldL + 50, "a GR c for an older id leaves the newer listing")
 
 --------------------------------------------------------------------------------
 -- Lifecycle
@@ -1180,6 +1274,41 @@ B.core.RaiseFlag({ kind = "a", activity = 0, roles = "t", note = "" })
 advance(3600)
 tick(B)
 eq(#sentOf("LX", "Théo Mousse"), 1, "an availability lowers itself after an hour")
+
+-- The availability's Inviter: only the one the row showed, current and visible.
+guild()
+local invitesBefore = #W.invites
+local okI, whyI = A.core.InviteFlag(guidOf("Théo Mousse"), 1234)
+check(not okI and whyI == "gone", "Inviter on an availability never heard: refused")
+B.core.RaiseFlag({ kind = "a", activity = 0, roles = "thd", note = "" })
+local fid = flagOf(A, "Théo Mousse").id
+B.core.LowerFlag()
+okI, whyI = A.core.InviteFlag(guidOf("Théo Mousse"), fid)
+check(not okI and whyI == "gone", "  lowered (LX): refused")
+guild()
+B.core.RaiseFlag({ kind = "a", activity = 0, roles = "thd", note = "" })
+fid = flagOf(A, "Théo Mousse").id
+advance(420)
+okI, whyI = A.core.InviteFlag(guidOf("Théo Mousse"), fid)
+check(not okI and whyI == "gone", "  expired: refused")
+guild()
+B.core.RaiseFlag({ kind = "a", activity = 0, roles = "thd", note = "" })
+fid = flagOf(A, "Théo Mousse").id
+advance(5)
+lookup("Théo Mousse").offline = true
+A.core.RosterChanged(W.clock)
+okI, whyI = A.core.InviteFlag(guidOf("Théo Mousse"), fid)
+check(not okI and whyI == "gone", "  hidden as offline: refused")
+lookup("Théo Mousse").offline = false
+guild()
+B.core.RaiseFlag({ kind = "a", activity = 0, roles = "thd", note = "" })
+fid = flagOf(A, "Théo Mousse").id
+inj(A, "Théo Mousse", "LF", { id = fid + 10, rev = fid + 10, kind = "a", activity = 0, roles = "t", age = 0, note = "" })
+okI, whyI = A.core.InviteFlag(guidOf("Théo Mousse"), fid)
+check(not okI and whyI == "gone", "  a row showing a replaced availability: refused")
+eq(#W.invites, 0, "  none of these invited anyone")
+check(A.core.InviteFlag(guidOf("Théo Mousse"), fid + 10), "  the current one: invited")
+eq(#W.invites, 1, "  one invite")
 
 --------------------------------------------------------------------------------
 -- Eligibility

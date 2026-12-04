@@ -270,7 +270,7 @@ function Groupes.NewCore(d, carry)
     local function open(app) return app ~= nil and (app.state == "sent" or app.state == "invited") end
     local function reasonOf(code)
         if code == 11 then return "lockdown" end
-        if code == 3 then return "throttle" end
+        if code == 3 or code == "timeout" then return "throttle" end    -- the client's, or ChatThrottleLib's queue
         return tostring(code)
     end
 
@@ -295,7 +295,7 @@ function Groupes.NewCore(d, carry)
     end
 
     -- A GX / LX: retried each tick until it leaves or REMOVAL_DEADLINE. A
-    -- timeout may have sent it: it is sent again (receivers ignore a repeat).
+    -- timeout is a failure: Comm never sends a line after reporting it.
     local function sendRemoval(r)
         if not r.alive or r.sending or lockdown() then return end
         r.sending = true
@@ -343,8 +343,8 @@ function Groupes.NewCore(d, carry)
     end
 
     -- One copy on GUILD, only while its id and rev are the entry's current
-    -- ones and it isn't ended (still()). A refused send leaves it dirty for
-    -- the next tick; a timeout counts as sent (it may have left).
+    -- ones and it isn't ended (still()). A refused or timed-out send leaves it
+    -- dirty for the next tick (Comm never sends a line after its timeout).
     local function sendOwn(e)
         if not live(e) or e.sending or not enabled or lockdown() then return end
         local rev, g0 = e.rev, gen
@@ -353,7 +353,7 @@ function Groupes.NewCore(d, carry)
         send(kind, "GUILD", nil, m, function(ok, code)
             if g0 ~= gen or own[e.t] ~= e then return end
             e.sending = false
-            if ok or code == "timeout" then
+            if ok then
                 e.lastSentAt = now()
                 if e.rev == rev then e.dirty = false end
             end
@@ -532,7 +532,16 @@ function Groupes.NewCore(d, carry)
             app.gotInvite, app.state, app.invitedAt = true, "invited", now()
         elseif m.code == "d" then endApp(app, "declined")
         elseif m.code == "f" then endApp(app, "refused")
-        else endApp(app, "closed") end
+        else
+            -- GR c: the leader has no such listing (a /reload's ghost). Its id
+            -- is retired like a GX's, so it can't be applied to again; a newer
+            -- id of that leader's is left alone.
+            endApp(app, "closed")
+            local rec = entries[k]
+            if rec and rec.id == m.id and not rec.removed then
+                rec.removed, rec.removedAt, rec.reason, rec.touched = true, now(), "x", now()
+            end
+        end
         changed()
     end
 
@@ -540,12 +549,15 @@ function Groupes.NewCore(d, carry)
     -- Receiving entries
     ----------------------------------------------------------------------------
 
+    -- A listing with an open application is never evicted (it stays pinned,
+    -- its GW can still leave, and a newer id from its leader still closes it).
     local function evict(t)
         local n, oldest = 0, nil
         for _, rec in pairs(entries) do
             if rec.t == t then
                 n = n + 1
-                if not oldest or (rec.touched or 0) < (oldest.touched or 0) then oldest = rec end
+                local pinned = t == "L" and open(apps[rec.key])
+                if not pinned and (not oldest or (rec.touched or 0) < (oldest.touched or 0)) then oldest = rec end
             end
         end
         if n >= (t == "L" and G.MAX_LISTINGS or G.MAX_FLAGS) and oldest then entries[oldest.key] = nil end
@@ -559,6 +571,10 @@ function Groupes.NewCore(d, carry)
             entries[k] = rec
         end
         return rec
+    end
+
+    local function current(rec)
+        return rec ~= nil and rec.kind ~= nil and not rec.removed and now() - rec.heardAt < G.EXPIRY
     end
 
     local function onEntry(row, m, channel, t)
@@ -722,6 +738,30 @@ function Groupes.NewCore(d, carry)
         return Groupes.CleanNote(spec.note or "", noteMax)
     end
 
+    local function int(v, lo, hi) return type(v) == "number" and v >= lo and v <= hi and v % 1 == 0 end
+
+    -- A listing's fields, checked as the receivers' Parse checks them, so
+    -- nothing is posted or edited that the others would drop: the fields, or
+    -- nil and why. size: the group's, for the capacity check.
+    local function listingFields(spec, size)
+        local note, why = checkSpec(spec, G.NOTE_LISTING)
+        if not note then return nil, why end
+        local activity = spec.activity or 0
+        if activity == 0 and (spec.kind ~= "a" or note == "") then return nil, "note" end
+        local need = spec.need or {}
+        for _, r in ipairs(ROLES) do
+            if not int(need[r], 0, 40) then return nil, "need" end
+        end
+        need = copyNeed(need)
+        if needTotal(need) == 0 then return nil, "need" end
+        local minLevel = spec.minLevel or 0
+        if not int(minLevel, 0, 99) then return nil, "level" end
+        local info = activity ~= 0 and d.activity(activity) or nil
+        local cap = G.Capacity(spec.kind, info and info.max)
+        if cap and size + needTotal(need) > cap then return nil, "count" end
+        return { kind = spec.kind, activity = activity, need = need, minLevel = minLevel, note = note, capacity = cap }
+    end
+
     -- spec: { kind, activity, need = {t,h,d}, minLevel, note }. true, or false and why.
     function core.List(spec)
         if not enabled then return false, "off" end
@@ -729,27 +769,13 @@ function Groupes.NewCore(d, carry)
         if live(own.L) then return false, "listed" end
         local g = group()
         if g.inGroup and not g.isLeader then return false, "leader" end
-        local note, why = checkSpec(spec, G.NOTE_LISTING)
-        if not note then return false, why end
-        local activity = spec.activity or 0
-        if activity == 0 and (spec.kind ~= "a" or note == "") then return false, "note" end
-        local need = spec.need or {}
-        for _, r in ipairs(ROLES) do
-            local v = need[r]
-            if type(v) ~= "number" or v < 0 or v > 40 or v % 1 ~= 0 then return false, "need" end
-        end
-        need = copyNeed(need)
-        local minLevel = spec.minLevel or 0
-        if type(minLevel) ~= "number" or minLevel < 0 or minLevel > 99 then return false, "level" end
-        local info = activity ~= 0 and d.activity(activity) or nil
-        local cap = G.Capacity(spec.kind, info and info.max)
         local size = g.inGroup and g.size or 1
-        if needTotal(need) == 0 then return false, "need" end
-        if cap and size + needTotal(need) > cap then return false, "count" end
+        local f, why = listingFields(spec, size)
+        if not f then return false, why end
         if live(own.F) then endOwn("F") end                                 -- posting lowers it
         local id = d.serial()
-        local L = { t = "L", id = id, rev = id, kind = spec.kind, activity = activity, need = need, size = size,
-                    minLevel = minLevel, note = note, capacity = cap, postedAt = now(),
+        local L = { t = "L", id = id, rev = id, kind = f.kind, activity = f.activity, need = f.need, size = size,
+                    minLevel = f.minLevel, note = f.note, capacity = f.capacity, postedAt = now(),
                     endsAt = now() + G.LIFETIME, dirty = true, regs = {}, alerted = {}, declined = {} }
         own.L, draft = L, nil
         for guid in pairs(g.guids) do join(L, regFor(L, guid)) end           -- there at posting: nothing credited
@@ -762,19 +788,10 @@ function Groupes.NewCore(d, carry)
     function core.Edit(spec)
         local L = own.L
         if not enabled or not live(L) then return false, "none" end
-        local need = spec.need and copyNeed(spec.need) or copyNeed(L.need)
-        for _, r in ipairs(ROLES) do
-            if type(need[r]) ~= "number" or need[r] < 0 or need[r] > 40 or need[r] % 1 ~= 0 then return false, "need" end
-        end
-        if needTotal(need) == 0 then return false, "need" end
-        local activity = spec.activity or L.activity
-        local note = spec.note and Groupes.CleanNote(spec.note, G.NOTE_LISTING) or L.note
-        if activity == 0 and (L.kind ~= "a" or note == "") then return false, "note" end
-        local info = activity ~= 0 and d.activity(activity) or nil
-        local cap = G.Capacity(L.kind, info and info.max)
-        if cap and L.size + needTotal(need) > cap then return false, "count" end
-        L.need, L.activity, L.note, L.capacity = need, activity, note, cap
-        L.minLevel = spec.minLevel or L.minLevel
+        local f, why = listingFields({ kind = L.kind, activity = spec.activity or L.activity, need = spec.need or L.need,
+                                       minLevel = spec.minLevel or L.minLevel, note = spec.note or L.note }, L.size)
+        if not f then return false, why end
+        L.need, L.activity, L.note, L.capacity, L.minLevel = f.need, f.activity, f.note, f.capacity, f.minLevel
         bump(L)
         flushOwn(L)
         changed()
@@ -829,17 +846,21 @@ function Groupes.NewCore(d, carry)
     end
 
     -- Inviter on an availability: a plain invite (no role, the need unchanged),
-    -- which makes any later credit for that GUID ambiguous.
-    function core.InviteFlag(guid)
+    -- which makes any later credit for that GUID ambiguous. id: the
+    -- availability the row showed; only that one, still current and not
+    -- hidden, is invited (a held row can't invite after an LX, an expiry, a
+    -- logoff or a replacement).
+    function core.InviteFlag(guid, id)
         local L = own.L
         if not enabled or not live(L) then return false, "none" end
         local g = group()
-        local reg = regFor(L, guid)
-        if g.guids[guid] then join(L, reg); settle(L); return false, "member" end
-        if g.inGroup and not g.isLeader then return false, "leader" end
-        local row = d.byGuid(guid)
+        if g.guids[guid] then join(L, regFor(L, guid)); settle(L); return false, "member" end
         local rec = entries[guid .. "/F"]
-        local ok, why = d.invite(row and row.name or (rec and rec.name))
+        if not current(rec) or rec.hidden or rec.id ~= id then return false, "gone" end
+        if g.inGroup and not g.isLeader then return false, "leader" end
+        local reg = regFor(L, guid)
+        local row = d.byGuid(guid)
+        local ok, why = d.invite(row and row.name or rec.name)
         if not ok then return false, why or "invite" end
         reg.invitedRole = "ambiguous"
         changed()
@@ -897,10 +918,6 @@ function Groupes.NewCore(d, carry)
                  note = rec.note, capacity = rec.capacity, start = rec.start, heardAt = rec.heardAt,
                  hidden = rec.hidden, expired = now() - rec.heardAt >= G.EXPIRY }
     end
-    local function current(rec)
-        return rec ~= nil and rec.kind ~= nil and not rec.removed and now() - rec.heardAt < G.EXPIRY
-    end
-
     -- Postuler: true, or false and why (Eligible's reasons, "gone", "slots",
     -- "wait", "lockdown").
     function core.Apply(k, role, note)
@@ -928,13 +945,15 @@ function Groupes.NewCore(d, carry)
         lastApplyTo[rec.guid] = t
         local g0, op = gen, app.op
         send("GA", "WHISPER", rec.name, { id = rec.id, op = op, role = role, note = note }, function(sent, code)
-            -- Only a known failure fails it: a timeout may still leave.
+            -- A failure fails it, a timeout included (Comm never sends a line
+            -- after reporting its timeout); "stale" means it was withdrawn,
+            -- replaced or ended before it could leave.
             if g0 ~= gen or apps[k] ~= app or app.state ~= "sent" then return end
-            if not sent and code ~= "timeout" and code ~= "stale" then
+            if not sent and code ~= "stale" then
                 app.state, app.reason = "failed", reasonOf(code)
                 changed()
             end
-        end, function() return enabled and g0 == gen and apps[k] == app and app.op == op end)
+        end, function() return enabled and g0 == gen and apps[k] == app and app.op == op and app.state == "sent" end)
         changed()
         return true
     end
