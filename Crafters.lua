@@ -57,7 +57,8 @@ end
 -- row per enchantment, by its spell. A recipe that makes nothing and isn't an
 -- enchantment (Disenchant, campfires) isn't listed. A row:
 --   { key, item or nil, enchant = spell or nil, spells = { sorted },
---     level = the item's required level or nil, lines = { [skill line] = true } }
+--     level = the item's required level or nil, learn = the lowest skill its
+--     recipes are learned at or nil, lines = { [skill line] = true } }
 function Crafters.Catalogue(recipes)
     local rows, byKey = {}, {}
     for spell, r in recipes do
@@ -69,13 +70,14 @@ function Crafters.Catalogue(recipes)
                 local row = byKey[key]
                 if not row then
                     row = { key = key, item = r.makes, enchant = (not r.makes) and spell or nil, spells = {}, lines = {},
-                            level = r.level }
+                            level = r.level, learn = r.learn }
                     byKey[key] = row
                     rows[#rows + 1] = row
                 end
                 row.spells[#row.spells + 1] = spell
                 if r.line then row.lines[r.line] = true end
                 if row.level == nil then row.level = r.level end
+                if r.learn and (row.learn == nil or r.learn < row.learn) then row.learn = r.learn end
             end
         end
     end
@@ -238,7 +240,7 @@ end
 --------------------------------------------------------------------------------
 
 -- The columns a header sorts by; ties go by name, then by key.
-Crafters.SORTS = { name = true, level = true, online = true, crafters = true }
+Crafters.SORTS = { name = true, level = true, skill = true, online = true, crafters = true }
 Crafters.DEFAULT_SORT = "name"
 
 -- The rows the options keep, sorted. opts:
@@ -290,6 +292,7 @@ function Crafters.List(cat, opts, d)
     end
     local function value(row)
         if by == "level" then return row.level end
+        if by == "skill" then return row.learn end
         if by == "online" or by == "crafters" then
             local c = d.counts(row)
             return c and (by == "online" and c.online or c.total) or nil

@@ -670,10 +670,12 @@ eq(drawn_()[#drawn_()].text:GetText(), "Aucun autre artisan connu dans la guilde
 local mineRows = {}
 for _, f in ipairs(drawn_()) do if f.kind == "mine" then mineRows[#mineRows + 1] = f end end
 eq(drawn_()[5].text:GetText(), "Vos personnages", "  its section")
-eq(mineRows[1].name:GetText() .. " " .. mineRows[1].skill:GetText() .. " / " .. mineRows[1].sub:GetText(),
-    "|cffc69b6dFabien Roux|r 250 / Connue de votre autre perso", "  my alt, its skill, which of mine")
-eq(mineRows[2].sub:GetText(), "Connue de ce perso", "  the one I'm playing")
-eq(drawn_()[8].text:GetText(), "Artisans de la guilde (1)", "  the guild's count without mine")
+eq(mineRows[1].name:GetText() .. " " .. mineRows[1].skill:GetText() .. " / " .. mineRows[1].label:GetText(),
+    "|cffc69b6dFabien Roux|r 250 / Votre alt", "  my alt on one line: its skill, which of mine where Chuchoter would be")
+eq(mineRows[2].label:GetText(), "Vous", "  the one I'm playing")
+eq(mineRows[1].bg._atlas, "auctionhouse-ui-row-select", "  highlighted")
+check(not mineRows[1].whisper, "  never a Chuchoter")
+eq(drawn_()[8].text:GetText(), "Autres artisans de la guilde (1)", "  then the other crafters, without mine")
 eq(drawn_()[9].text:GetText(), "1 en ligne", "  nor the summary")
 WoW.playerName, WoW.playerSurname = "Aline", "Dubois"
 
@@ -733,14 +735,31 @@ for _, f in ipairs(Panel._used()) do if before[f] then reused = reused + 1 end e
 eq(reused, #used, "  a redraw makes no new frame")
 Live.Detail = realDetail
 
--- The Enchantments have no level: the column goes, the names take its room.
+-- The third column: Niveau while a row has a level, Compétence (the skill
+-- it's learned at) for the enchantments, none when neither.
+eq(Panel.LevelColumn({ { learn = 100 }, { level = 5 } }), "level", "the third column: Niveau while a row has a level")
+eq(Panel.LevelColumn({ { learn = 100 }, {} }), "skill", "  else the skill it's learned at")
+eq(Panel.LevelColumn({ {} }), nil, "  else none")
 Panel.SelectNode("ench")
-check(not ui.cols.level:IsShown() and not Panel.levelShown, "the enchantments: no Level column")
+check(not ui.cols.level:IsShown() and Panel.levelCol == nil, "an enchantment without a known skill: no third column")
 _, rowsDrawn = WoW.drawList(ui.list)
-check(rowsDrawn[1] and not rowsDrawn[1].level:IsShown(), "  nor in their rows")
+check(rowsDrawn[1] and not rowsDrawn[1].level:IsShown(), "  nor in its row")
+RECIPES[5003].learn = 90
+lib.rev = lib.rev + 1                    -- the catalogue rebuilt
+Panel.SortBy("level")
+Panel.SelectNode("ench")
+eq(ui.cols.level.text:GetText(), "Compétence", "the enchantments: Compétence in its place")
+_, rowsDrawn = WoW.drawList(ui.list)
+eq(rowsDrawn[1].level:GetText(), "90", "  the skill it's learned at")
+eq(Panel._view.by, "skill", "  a sort by level moves to the skill")
+check(ui.cols.level.arrow:IsShown(), "  its arrow on it")
 Panel.SelectNode("all")
-check(ui.cols.level:IsShown(), "  back with the items")
-Panel.Select(potion2)
+eq(ui.cols.level.text:GetText(), "Niveau", "  Niveau back with the items")
+eq(Panel._view.by, "level", "  and the sort with it")
+Panel.SortBy("name")
+RECIPES[5003].learn = nil
+lib.rev = lib.rev + 1
+Panel.Select(Live.Catalogue().byKey.i7001)
 
 -- The bags change with the page open: Sacs / Requis and the reagents filter follow.
 local function reagentCount(item)

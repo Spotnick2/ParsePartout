@@ -34,11 +34,11 @@ eq(index[99], nil, "a recipe nobody knows has no list")
 
 -- Invented recipes, as lib:Recipes() gives them (spell, record).
 local RECIPES = {
-    { 11, { line = 171, makes = 5001, level = 40 } },           -- an item
-    { 12, { line = 186, makes = 5001, level = 40 } },           -- the same item, another profession (Gold Bar's case)
-    { 30, { line = 186, makes = 5002, level = 20 } },
+    { 11, { line = 171, makes = 5001, level = 40, learn = 150 } },  -- an item
+    { 12, { line = 186, makes = 5001, level = 40, learn = 125 } },  -- the same item, another profession (Gold Bar's case)
+    { 30, { line = 186, makes = 5002, level = 20, learn = 100 } },
     { 31, { line = 186, makes = 5003 } },                       -- no required level
-    { 40, { line = 333, enchant = true } },                     -- an enchantment
+    { 40, { line = 333, enchant = true, learn = 110 } },        -- an enchantment
     { 41, { line = 333 } },                                     -- makes nothing, not an enchantment: not listed
 }
 local function iter(list)
@@ -51,6 +51,7 @@ local gold = cat.byKey["i5001"]
 eq(#gold.spells, 2, "an item two recipes make is one row with both")
 check(gold.lines[171] and gold.lines[186], "  of both professions")
 eq(gold.level, 40, "  its required level")
+eq(gold.learn, 125, "  the lowest skill its recipes are learned at")
 local ench = cat.byKey["e40"]
 check(ench and ench.enchant == 40 and ench.item == nil, "an enchantment is a row of its own, by its spell")
 eq(cat.byKey["e41"], nil, "  and a recipe that makes nothing else isn't one")
@@ -188,6 +189,7 @@ eq(keys(C.List(cat, { known = true }, ld)), "i5001,i5002,e40", "known in the gui
 eq(keys(C.List(cat, { online = true }, ld)), "i5001,e40", "a crafter online")
 eq(keys(C.List(cat, { by = "level" }, ld)), "i5002,i5001,e40,i5003", "by level, no level last")
 eq(keys(C.List(cat, { by = "level", desc = true }, ld)), "i5001,i5002,e40,i5003", "  descending, no level still last")
+eq(keys(C.List(cat, { by = "skill" }, ld)), "i5002,e40,i5001,i5003", "by the skill it's learned at, none last")
 eq(keys(C.List(cat, { by = "crafters", desc = true }, ld)), "e40,i5001,i5002,i5003", "by crafters, most first")
 eq(keys(C.List(cat, { by = "online", desc = true }, ld)), "e40,i5001,i5002,i5003", "by online, ties by name")
 eq(keys(C.List(cat, { desc = true }, ld)), "e40,i5002,i5001,i5003", "by name descending, a name still loading still last")

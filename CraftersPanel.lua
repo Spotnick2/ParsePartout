@@ -26,10 +26,10 @@ Panel.NODE_H = 24          -- a category
 Panel.ICON = 20
 Panel.CATS_W = 172         -- the categories' inset
 Panel.TOP = 80             -- the insets' top, under the header and the bar
-Panel.COLS = { level = 52, online = 76, crafters = 64 }   -- from the right; the item takes the rest
+Panel.COLS = { level = 52, skill = 80, online = 76, crafters = 64 }   -- from the right; the item takes the rest
 Panel.MUTED = { 0.78, 0.78, 0.78 }      -- secondary text (the date, the count, a recipe's details)
 Panel.GUESS = "|cffffb833?|r"           -- a character link the Annuaire guessed
-Panel.levelShown = true                 -- the list's Level column (Redraw: while a row has one)
+Panel.levelCol = "level"                -- the list's third column: level, skill or none (Panel.LevelColumn)
 Panel.NO_VALUE = "—"
 Panel.GREEN = "|cff1eff00"
 Panel.RED = "|cffff2020"
@@ -53,7 +53,7 @@ Panel.ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
 Panel.DOTS = { online = "Interface\\COMMON\\Indicator-Green", alt = "Interface\\COMMON\\Indicator-Yellow",
                unknown = "Interface\\COMMON\\Indicator-Gray", offline = "Interface\\COMMON\\Indicator-Gray" }
 -- The first click on a column sorts it this way: the item A to Z, numbers highest first.
-Panel.FIRST_DESC = { name = false, level = false, online = true, crafters = true }
+Panel.FIRST_DESC = { name = false, level = false, skill = false, online = true, crafters = true }
 
 -- What the player picked, for the session.
 local view = { node = "all", open = {}, text = "", line = nil, known = false, online = false, reagents = false,
@@ -326,9 +326,11 @@ local function initRow(b, el)
     b.star:SetShown(Live.Favorite(row.key))
     b.name:SetText(Live.Label(row))
     b.name:SetTextColor(qualityColor(row.item))
-    b.level:SetText(row.level and tostring(row.level) or "")
-    b.level:SetWidth(Panel.levelShown and Panel.COLS.level or 1)
-    b.level:SetShown(Panel.levelShown)
+    local mode = Panel.levelCol
+    local v = mode == "level" and row.level or mode == "skill" and row.learn or nil
+    b.level:SetText(v and tostring(v) or "")
+    b.level:SetWidth(mode and Panel.COLS[mode] or 1)
+    b.level:SetShown(mode ~= nil)
     local c = Live.Counts(row)
     b.online:SetText(countText(c and c.online, true))
     b.crafters:SetText(countText(c and c.total, false))
@@ -365,7 +367,7 @@ local function scrollList(parent, extent, init)
     return box, bar
 end
 
-Panel.COL_TIPS = { name = "CRAFTERS_COL_ITEM_TIP", level = "CRAFTERS_COL_LEVEL_TIP",
+Panel.COL_TIPS = { name = "CRAFTERS_COL_ITEM_TIP", level = "CRAFTERS_COL_LEVEL_TIP", skill = "CRAFTERS_COL_SKILL_TIP",
                    online = "CRAFTERS_COL_ONLINE_TIP", crafters = "CRAFTERS_COL_CRAFTERS_TIP" }
 
 -- A column header: its text gold, the sort arrow on the column sorted by,
@@ -602,7 +604,7 @@ end
 -- The drawer: Détails de la recette
 --------------------------------------------------------------------------------
 
-Panel.H = { section = 26, recipe = 20, info = 18, reagent = 22, summary = 26, person = 24, alt = 38, mine = 38,
+Panel.H = { section = 26, recipe = 20, info = 18, reagent = 22, summary = 26, person = 24, alt = 38, mine = 26,
             offline = 20, note = 48 }
 Panel.WHISPER_W = 74       -- Chuchoter, right of each crafter playing
 Panel.SKILL_W = 32         -- the skill column, left of it
@@ -696,21 +698,25 @@ local function person(f)
     f:SetScript("OnLeave", hideTip)
 end
 BUILD.person, BUILD.alt = person, person
--- One of the player's own crafter characters: its name, its skill, which
--- of theirs it is; no dot, no button.
+-- One of the player's own crafter characters, on one highlighted line (the
+-- owner's mockup): its name, its skill, and which of theirs it is where
+-- Chuchoter would be; no dot, no button.
 function BUILD.mine(f)
+    f.bg = f:CreateTexture(nil, "BACKGROUND")
+    f.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -1)
+    f.bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 1)
+    f.bg:SetBlendMode("ADD")
+    atlas(f.bg, "auctionhouse-ui-row-select")
+    f.label = font(f, "GameFontNormal", "CENTER")
+    f.label:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+    f.label:SetWidth(Panel.WHISPER_W)
     f.skill = font(f, "GameFontHighlight", "RIGHT")
-    f.skill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -Panel.SKILL_X, -5)
+    f.skill:SetPoint("RIGHT", f, "RIGHT", -Panel.SKILL_X, 0)
     f.skill:SetWidth(Panel.SKILL_W)
     f.name = font(f, "GameFontHighlight", "LEFT")
-    f.name:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -5)
+    f.name:SetPoint("LEFT", f, "LEFT", 20, 0)
     f.name:SetPoint("RIGHT", f.skill, "LEFT", -4, 0)
     f.name:SetWordWrap(false)
-    f.sub = font(f, "GameFontHighlight", "LEFT")
-    f.sub:SetTextColor(unpack(Panel.MUTED))
-    f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -2)
-    f.sub:SetPoint("RIGHT", f, "RIGHT", 0, 0)
-    f.sub:SetWordWrap(false)
 end
 function BUILD.offline(f)
     f.dot = f:CreateTexture(nil, "ARTWORK")
@@ -930,7 +936,7 @@ function Panel.DetailElements(row, detail)
                 if e.state == "online" then online = online + 1 elseif e.state == "alt" then alt = alt + 1 end
             end
             local some = #others > 0
-            add({ kind = "section", text = L("CRAFTERS_GUILD", #others),
+            add({ kind = "section", text = L(#mine > 0 and "CRAFTERS_GUILD_OTHERS" or "CRAFTERS_GUILD", #others),
                   right = some and L("CRAFTERS_SKILL") or nil, rightX = Panel.SKILL_X })
             if some then add({ kind = "summary", text = Panel.SummaryText(online, alt) }) end
             if stale then add({ kind = "note", text = Panel.ORANGE .. stale .. "|r" }) end
@@ -1092,7 +1098,7 @@ local function drawElement(f, el)
     elseif el.kind == "mine" then
         f.name:SetText(crafterName(el.char))
         f.skill:SetText(tostring(skillOf(el.e, el.char)))
-        f.sub:SetText(L(el.here and "CRAFTERS_MINE_HERE" or "CRAFTERS_MINE_ALT"))
+        f.label:SetText(L(el.here and "CRAFTERS_MINE_HERE" or "CRAFTERS_MINE_ALT"))
     end
 end
 
@@ -1150,6 +1156,17 @@ end
 -- Drawing
 --------------------------------------------------------------------------------
 
+-- The list's third column for these rows: "level" while one has a level,
+-- else "skill" while one has the skill it's learned at, else nil.
+function Panel.LevelColumn(rows)
+    local skill = false
+    for _, row in ipairs(rows) do
+        if row.level then return "level" end
+        if row.learn then skill = true end
+    end
+    return skill and "skill" or nil
+end
+
 local function packText()
     local d = PP.Armory.Data()
     if d then return L("CRAFTERS_PACK", PP.Armory.DateText(d.built)) end
@@ -1185,11 +1202,28 @@ function Panel.Redraw()
     if ui.filters.ValidateResetState then ui.filters:ValidateResetState() end
     if ui.prof.SetDefaultText then ui.prof:SetDefaultText(L("CRAFTERS_ALL_PROFS")) end
     if ui.prof.GenerateMenu then ui.prof:GenerateMenu() end
+    setItems(ui.nodes, Panel.Nodes())
+    local rows = Live.Rows(view)
+    -- The third column: Niveau while a row has a level; else Compétence (the
+    -- enchantments: the skill each is learned at); else none, the names
+    -- taking its room. A sort by the one gone moves to the one shown.
+    local mode = Panel.LevelColumn(rows)
+    local swap = (view.by == "level" or view.by == "skill") and view.by ~= mode and mode
+    if swap then
+        view.by = swap
+        rows = Live.Rows(view)
+    end
+    Panel.levelCol = mode
+    local lh = ui.cols.level
+    lh.by = mode or "level"
+    lh:SetWidth(mode and Panel.COLS[mode] or 1)
+    lh:SetShown(mode ~= nil)
     ui.cols.name.text:SetText(L("CRAFTERS_COL_ITEM"))
-    ui.cols.level.text:SetText(L("CRAFTERS_COL_LEVEL"))
+    lh.text:SetText(L(mode == "skill" and "CRAFTERS_COL_SKILL" or "CRAFTERS_COL_LEVEL"))
     ui.cols.online.text:SetText(L("CRAFTERS_COL_ONLINE"))
     ui.cols.crafters.text:SetText(L("CRAFTERS_COL_CRAFTERS"))
-    for by, h in pairs(ui.cols) do
+    for _, h in pairs(ui.cols) do
+        local by = h.by
         h.arrow:ClearAllPoints()
         h.arrow:SetShown(view.by == by)
         if view.by == by then
@@ -1198,17 +1232,6 @@ function Panel.Redraw()
             h.arrow:SetTexCoord(0, 1, view.desc and 0 or 1, view.desc and 1 or 0)
         end
     end
-
-    setItems(ui.nodes, Panel.Nodes())
-    local rows = Live.Rows(view)
-    -- The Level column only while a row has one (not the enchantments):
-    -- its room goes to the names.
-    Panel.levelShown = false
-    for _, row in ipairs(rows) do
-        if row.level then Panel.levelShown = true; break end
-    end
-    ui.cols.level:SetWidth(Panel.levelShown and Panel.COLS.level or 1)
-    ui.cols.level:SetShown(Panel.levelShown)
     local items = {}
     for i, row in ipairs(rows) do items[i] = { row = row, odd = i % 2 == 1 } end
     setItems(ui.list, items)

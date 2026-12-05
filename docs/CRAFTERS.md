@@ -169,10 +169,11 @@ is from 2026-10-24), so each move compares its old table with the library's.
 
 - **Columns:**
   - **Objet** (Item): the icon and the name in its quality colour;
-  - **Niveau** (Level): the item's required level (the library's `level`, §3). The column is
-    there only while a listed row has a level: the Enchantements have none, so it goes and the
-    names take its room (#82's second review; a Skill column in its place would change what a
-    sort by that column means, and the recipe's skill is in the drawer);
+  - **Niveau** (Level): the item's required level (the library's `level`, §3), while a listed
+    row has one. Otherwise (the Enchantements) the column is **Compétence** (Skill): the lowest
+    skill the row's recipes are learned at (the library's `learn`, the catalogue's `row.learn`),
+    sortable; a sort by the one gone moves to the one shown. With neither, the column goes and
+    the names take its room (the owner's mockup, #82's second review);
   - **Disponibles** (Available): the number of crafters reachable now, playing the crafter or
     another of their characters (the drawer's summary breaks it down);
   - **Artisans** (Crafters): the number in the guild.
@@ -236,11 +237,13 @@ its details in the list's inset:
   The counts follow `BAG_UPDATE_DELAYED`, redrawing the drawer alone unless the list is
   filtered by them.
 - **Vos personnages** (Your characters), first, when the player is a crafter: the character
-  they play, or another of their person's for sure (a guessed link isn't enough). Each crafter
-  character with its skill and "Connue de ce perso" or "Connue de votre autre perso"; no dot,
-  no Chuchoter. It answers "can I make it myself, on another character?" (#82's second review).
-- **Artisans de la guilde (N):** the others, mine left out of the count and the summary; a
-  recipe only mine says "Aucun autre artisan connu dans la guilde."
+  they play, or another of their person's for sure (a guessed link isn't enough). One
+  highlighted line per crafter character: its name, its skill, and "Vous" or "Votre alt" where
+  Chuchoter would be; no dot, no button (the owner's mockup). It answers "can I make it myself,
+  on another character?" (#82's second review).
+- **Artisans de la guilde (N)**, or **Autres artisans de la guilde (N)** under Vos personnages:
+  mine left out of the count and the summary; a recipe only mine says "Aucun autre artisan
+  connu dans la guilde."
   - a summary without its zeros: "3 en ligne · 1 sur un autre perso", "1 en ligne", or nothing;
     with no crafter at all, "Aucun artisan connu dans la guilde." and no summary;
   - a **Masquer hors ligne** checkbox (hide offline), saved;
