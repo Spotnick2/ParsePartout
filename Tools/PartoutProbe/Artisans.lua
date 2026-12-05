@@ -344,10 +344,14 @@ local function hookNative(f)
             Probe:Try("HookScript OnShow " .. key, p.HookScript, p, "OnShow", function() signal("show " .. key, true) end)
         end
     end
-    -- A tradeskill link's own click, told apart from what it causes.
+    -- A tradeskill link's own click, told apart from what it causes. A chat
+    -- link's click fires "ChatFrame.OnHyperlinkClick" (chatFrame, link, text,
+    -- button) for every link type (ChatFrame.lua:20, 71139); "SetItemRef" is
+    -- fired for addon: links only (ItemRefHandlersShared.lua:281, Codex #80).
     local registry = get("EventRegistry")
     if registry and registry.RegisterCallback then
-        Probe:Try("EventRegistry SetItemRef", registry.RegisterCallback, registry, "SetItemRef", function(_, link)
+        Probe:Try("EventRegistry ChatFrame.OnHyperlinkClick", registry.RegisterCallback, registry,
+            "ChatFrame.OnHyperlinkClick", function(_, _, link)
             if type(link) == "string" and link:sub(1, 6) == "trade:" then A.link = true; signal("link clicked", false) end
         end, A)
     end

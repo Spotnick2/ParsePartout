@@ -303,6 +303,7 @@ local function resetGuild()
     WoW.invites, WoW.notesSet = {}, {}
     WoW.lockdown = false
     WoW.itemRefCallbacks = {}
+    WoW.hyperlinkCallbacks = {}
     WoW.addonMeta, WoW.loadedAddOns = {}, {}
     WoW.ctlHeld, WoW.ctlHold, WoW.ctlNoCallback = {}, false, false
     ChatThrottleLib = WoW.newCTL()
@@ -466,16 +467,28 @@ C_ChatInfo = {
     InChatMessagingLockdown = function() return WoW.lockdown == true end,
 }
 
--- EventRegistry: only the SetItemRef callback (a chat link's click, measured
--- route, porting guide). WoW.clickLink(link) delivers a click as the client does:
--- (owner, link, text, button, frame).
+-- EventRegistry: a chat link's click, dispatched as build 71139's FrameXML
+-- does. ChatFrameMixin:OnHyperlinkClick fires "ChatFrame.OnHyperlinkClick"
+-- (chatFrame, link, text, button) for every link (ChatFrame.lua:20), then
+-- SetItemRef; only the addon: link handler fires "SetItemRef" (link, text,
+-- button, frame) (ItemRefHandlersShared.lua:281). Each callback gets its
+-- owner first.
 EventRegistry = {
     RegisterCallback = function(self, event, fn, owner)
         if event == "SetItemRef" then table.insert(WoW.itemRefCallbacks, { fn = fn, owner = owner }) end
+        if event == "ChatFrame.OnHyperlinkClick" then
+            WoW.hyperlinkCallbacks = WoW.hyperlinkCallbacks or {}
+            table.insert(WoW.hyperlinkCallbacks, { fn = fn, owner = owner })
+        end
     end,
 }
 function WoW.clickLink(link, button)
-    for _, c in ipairs(WoW.itemRefCallbacks) do c.fn(c.owner, link, "[link]", button or "LeftButton", nil) end
+    button = button or "LeftButton"
+    local chatFrame = rawget(_G, "ChatFrame1")
+    for _, c in ipairs(WoW.hyperlinkCallbacks or {}) do c.fn(c.owner, chatFrame, link, "[link]", button) end
+    if type(link) == "string" and link:sub(1, 6) == "addon:" then
+        for _, c in ipairs(WoW.itemRefCallbacks) do c.fn(c.owner, link, "[link]", button, chatFrame) end
+    end
 end
 
 --------------------------------------------------------------------------------
