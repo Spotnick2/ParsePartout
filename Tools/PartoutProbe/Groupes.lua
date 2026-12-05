@@ -1279,7 +1279,7 @@ Probe:RegisterEvents(events, { "ADDON_LOADED", "PLAYER_LOGIN", "GROUP_ROSTER_UPD
     "PARTY_INVITE_REQUEST", "LFG_LIST_ACTIVE_ENTRY_UPDATE", "GUILD_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD",
     "CHAT_MSG_ADDON", "WHO_LIST_UPDATE", "CHAT_MSG_WHISPER_INFORM" })
 
-Probe:OnBlocked(function(event, addon, func)
+L.onBlocked(function(event, addon, func)
     G.blocked = G.blocked + 1
     say(show(event) .. " #" .. G.blocked .. ": " .. show(addon) .. " " .. show(func))
 end)

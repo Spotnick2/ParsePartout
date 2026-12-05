@@ -985,11 +985,27 @@ Probe:Steps("annuaire", {
     { text = "Type /reload on BOTH clients to save the results.", reload = true },
 })
 
+-- Blocked actions: ForeverProbe keeps one OnBlocked listener per module, and
+-- every file here is PartoutProbe, so one listener hands each event to every
+-- file that asked (a second Probe:OnBlocked would replace the first's).
+local blockedListeners = {}
+local function onBlocked(fn)
+    blockedListeners[#blockedListeners + 1] = fn
+    if #blockedListeners == 1 then
+        Probe:OnBlocked(function(...)
+            for _, f in ipairs(blockedListeners) do
+                local ok, err = pcall(f, ...)
+                if not ok then say("|cffff6060ERROR|r a blocked-action listener: " .. show(err)) end
+            end
+        end)
+    end
+end
+
 -- What Groupes.lua (the group board's procedures, #6) shares with this file:
 -- the helpers, the test prefix and the pings' state (its peer is a pong's sender).
 NS.lib = { get = get, secret = secret, plainString = plainString, stimulus = stimulus, nameShape = nameShape,
     playerName = playerName, rosterRow = rosterRow, sendAddon = sendAddon, ping = ping, state = state,
-    PREFIX = PREFIX }
+    PREFIX = PREFIX, onBlocked = onBlocked }
 
 NS._test = { Probe = Probe, state = state, toPattern = toPattern, whichGlobal = whichGlobal, whichAny = whichAny,
     PREFIX = PREFIX, invite = invite, whisper = whisper, readNotes = readNotes, writeNote = writeNote,

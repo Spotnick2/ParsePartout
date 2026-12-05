@@ -26,6 +26,10 @@ The Armory data pack (#36: professions, recipes and portraits from Battle.net's 
 CurseForge addon, rebuilt daily on the owner's machine) is in progress: `docs/ARMORY.md` (the
 probe, the shared fetcher, the builder, the reader and publishing are done, the reader checked in
 game for v1.2.0; the first upload's steps and the pack's release next).
+The guild crafters (#8: who in the guild can make an item, our own tab in the profession window,
+the Armory pack's recipes) are planned, reviewed with Codex to consensus: `docs/CRAFTERS.md`. Its
+recipe data is the shared library **LibForeverRecipes-1.0** (`..\LibForeverRecipes`, public, r1);
+the probe's `artisans` procedure comes before any UI code.
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 
