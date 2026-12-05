@@ -729,7 +729,12 @@ function Panel.DetailElements(row, detail)
     return out
 end
 
-local function skillText(e) return Panel.GREY .. " (" .. e.skill .. ")|r" end
+-- The skill of the character a row names (Codex on #82): the person's
+-- best, e.skill, only when the core has none for it.
+local function skillText(e, c)
+    local s = c and e.skills and e.skills[c.guid] or e.skill
+    return Panel.GREY .. " (" .. tostring(s) .. ")|r"
+end
 
 local function drawElement(f, el)
     if el.kind == "section" then
@@ -756,7 +761,7 @@ local function drawElement(f, el)
                 if c.guid == e.target.guid then shown = c end
             end
         end
-        f.name:SetText(classColored(shown) .. skillText(e))
+        f.name:SetText(classColored(shown) .. skillText(e, shown))
         if e.state == "alt" then
             local key = e.guess and "CRAFTERS_ON_ALT_GUESS" or "CRAFTERS_ON_ALT"
             f.sub:SetText(Panel.ORANGE .. L(key, PP.Annuaire.Esc(e.target.name)) .. "|r")
@@ -772,13 +777,13 @@ local function drawElement(f, el)
         f.whisper:SetShown(e.target ~= nil)
     elseif el.kind == "offline" then
         f.dot:SetTexture(Panel.DOTS.offline)
-        f.name:SetText(PP.Annuaire.Esc(el.e.chars[1].name) .. skillText(el.e))
+        f.name:SetText(PP.Annuaire.Esc(el.e.chars[1].name) .. skillText(el.e, el.e.chars[1]))
     end
 end
 
 function Panel.DrawDrawer()
     local drawer = PP.CraftersTab.Drawer()
-    if not (drawer and drawer:IsShown()) then return end
+    if not (drawer and PP.CraftersTab.DrawerShown()) then return end
     if not du then buildDrawer(drawer) end
     du.title:SetText(L("CRAFTERS_DETAILS"))
     releaseAll()
@@ -877,6 +882,8 @@ PP.CraftersTab.OnChange(function(what)
     elseif what == "drawer" then
         Panel.DrawDrawer()
     elseif what == "hidden" then
+        -- The drawer comes with a pick: the next show starts with none.
+        view.selected = nil
         hideTip()
     end
 end)

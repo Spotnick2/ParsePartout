@@ -166,8 +166,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   drawer on `ProfessionsFrame`, FinderTab's rule: no field of Blizzard's frame written; the page
   one level above Blizzard's pages and another addon's (WhatsTraining's), under the
   `PortraitContainer`; covers over the HIGH rank bars, the page's content a HIGH frame above them; every native path closes it; the drawer
-  moves `ProfessionsOverviewTab` out only when neither Skilled nor AltStable is loaded,
-  `ANCHOR_OWNERS`), **`CraftersPanel.lua`** (the page and the drawer, on the owner's mockup in
+  opens on a pick and slides out of the window's edge, the side tabs riding its outer edge
+  (AltStable's Carry), unless another addon's drawer holds them; the background leaves the
+  portrait's corner alone), **`CraftersPanel.lua`** (the page and the drawer, on the owner's mockup in
   the auction house's own atlases: categories, search, profession and filter menus, sortable
   columns, the drawer's materials and people with Chuchoter and Masquer hors ligne; favourites
   by right-click, `craftersFavorites`).

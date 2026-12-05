@@ -4,7 +4,7 @@
 --   - the tab is our own LargeSideTabButtonTemplate, 2 px under the lowest
 --     shown side tab OF THE CHAIN (whose anchors lead to the overview tab:
 --     AltStable's hangs under the last profession tab; WhatsTraining's "?"
---     hangs from the window and stays behind when a drawer moves the chain);
+--     hangs from the window's edge, so our drawer carries it on its own);
 --   - the page covers Blizzard's pages and never hides them: a child of the
 --     window, one level above the highest frame under its pages, under the
 --     window's PortraitContainer, mouse and wheel on; the rank bars are HIGH,
@@ -13,10 +13,14 @@
 --     OnShow, TRADE_SKILL_SHOW / CLOSE (a profession opened by a spell, a
 --     link, Esc), SKILL_LINES_CHANGED and WhatsTraining's page's OnShow each
 --     close our page;
---   - the drawer hangs on the window's right edge and moves the overview tab
---     out (Skilled's docking), unless Skilled or AltStable is loaded: those
---     move the same anchor, so we never do, and the drawer hangs on the tab
---     column's outer edge instead (Codex F3).
+--   - the drawer opens when a row is picked and slides out of the window's
+--     right edge, the side tabs riding its outer edge (the window, the
+--     drawer, the tabs: Skilled's docking, the owner's ask on #82): each side
+--     tab hung beside the window's right edge is hung beside the drawer's,
+--     its points' shape and offsets kept (AltStable's Carry, #607), and put
+--     back when it shuts. When another addon's drawer holds them (AltStable's
+--     or Skilled's: the overview tab no longer hangs on the window), they stay,
+--     and ours hangs on the tab column's outer edge (Codex F3).
 -- Never a field of Blizzard's frames, never a hook on their methods (the
 -- taint log): HookScript, events and method calls only.
 
@@ -42,15 +46,23 @@ CraftersTab.MAX_LEVEL = 9000
 CraftersTab.WALK_DEPTH = 8
 CraftersTab.TAB_EDGE = 8         -- px: a side tab's left edge this close to the column's
 CraftersTab.DRAWER_W = 300
--- Addons that move ProfessionsOverviewTab for a drawer of their own (Codex F3).
-CraftersTab.ANCHOR_OWNERS = { "Skilled", "AltStable" }
+CraftersTab.SLIDE = 0.2          -- s: the drawer's slide (AltStable's dock.TIME, the windows' own)
 CraftersTab.BG = { 0.07, 0.06, 0.05, 1 }       -- the page and the covers, under the art
+-- The window's portrait corner our background leaves alone: the
+-- PortraitContainer is 62x62 at (-5, 7) of the window
+-- (SharedUIPanelTemplates.xml:581), the page at (2, -21), so the portrait
+-- reaches 55 px right and 34 px down into the page; 2 px to spare. Blizzard's
+-- pages are above the portrait's level too (no gap to slip ours under:
+-- Codex on #82), but paint nothing there.
+CraftersTab.PORTRAIT = { w = 57, h = 36 }
 
-local tab, page, drawer
+local tab, page, drawer, clip
 local covers = {}
 local hooked = false
 local hookedOther = setmetatable({}, { __mode = "k" })
-local savedAnchor               -- the overview tab's points while our drawer holds them
+local carried                   -- region -> its points, the side tabs hung on our drawer
+local slideX, closing           -- the drawer's offset in its clip frame; sliding in
+local runner = CreateFrame("Frame")
 local listeners = {}
 local events = CreateFrame("Frame")
 
@@ -75,7 +87,7 @@ local function available() return PP.CraftersLive.On() and PP.Roster.Home() end
 function CraftersTab.IsShown() return page ~= nil and page:IsVisible() end
 function CraftersTab.Page() return page end
 function CraftersTab.Drawer() return drawer end
-function CraftersTab.DrawerShown() return drawer ~= nil and drawer:IsShown() end
+function CraftersTab.DrawerShown() return clip ~= nil and clip:IsShown() and not closing end
 
 --------------------------------------------------------------------------------
 -- The page's level and the covers
@@ -219,79 +231,174 @@ end
 -- The drawer and the tab anchor (one owner: Codex F3)
 --------------------------------------------------------------------------------
 
--- Whether we may move ProfessionsOverviewTab: neither Skilled nor AltStable loaded.
-function CraftersTab.OwnsAnchor()
-    for _, name in ipairs(CraftersTab.ANCHOR_OWNERS) do
-        if API.AddOnLoaded(name) then return false end
-    end
-    return true
-end
-
 local function points(fr)
     local out = {}
     for i = 1, tonumber(fr:GetNumPoints()) or 0 do out[i] = { fr:GetPoint(i) } end
     return out
 end
 
--- The overview tab's anchor put back as found (the drawer shut, the window
--- closed, the switch off).
-local function giveAnchorBack()
-    if not savedAnchor then return end
-    local f = window()
-    local ov = f and f.ProfessionsOverviewTab
-    if ov then
-        ov:ClearAllPoints()
-        for _, p in ipairs(savedAnchor) do ov:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+-- A point beside a right edge, not under its corner: its own side LEFT, on
+-- the RIGHT, at the same height (TOPLEFT on TOPRIGHT, LEFT on RIGHT,
+-- BOTTOMLEFT on BOTTOMRIGHT). AltStable's Beside (Codex on AltStable #608).
+local function beside(p, rp)
+    if type(p) ~= "string" or type(rp) ~= "string" then return false end
+    local side, onto = p:match("^(%u-)LEFT$"), rp:match("^(%u-)RIGHT$")
+    return side ~= nil and side == onto
+end
+CraftersTab.Beside = beside
+
+local function onEdge(region, of)
+    for _, p in ipairs(points(region)) do
+        if p[2] == of and beside(p[1], p[3]) then return true end
     end
-    savedAnchor = nil
+    return false
 end
 
-local function placeDrawer(f)
+-- The side tabs as found, on the window's edge: none is held by another
+-- addon's drawer (AltStable's or Skilled's hangs the overview tab on its own).
+local function tabsOnWindow(f)
     local ov = f.ProfessionsOverviewTab
-    drawer:ClearAllPoints()
-    drawer:SetWidth(CraftersTab.DRAWER_W)
-    if CraftersTab.OwnsAnchor() or not ov then
-        drawer:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, 0)
-        drawer:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", 0, 0)
-        if ov and not savedAnchor then
-            -- The tabs move out to the drawer's edge: only the overview tab
-            -- is re-anchored, the others hang from it (Skilled's docking).
-            savedAnchor = points(ov)
-            ov:ClearAllPoints()
-            for _, p in ipairs(savedAnchor) do
-                ov:SetPoint(p[1], p[2] == f and drawer or p[2], p[3], p[4], p[5])
+    return ov == nil or onEdge(ov, f)
+end
+
+-- Each of the window's children hung beside its right edge (the overview
+-- tab, the profession tabs hanging from it follow; WhatsTraining's "?"; any
+-- addon's tab hung there) hung beside the drawer's instead: only the frame
+-- each such point hangs from changes (AltStable's Carry). Ours and one laid
+-- out elsewhere stay.
+local function carry(f)
+    carried = {}
+    for _, c in ipairs({ f:GetChildren() }) do
+        if c ~= tab and c ~= page and c ~= clip and onEdge(c, f) then
+            local pts = points(c)
+            carried[c] = pts
+            c:ClearAllPoints()
+            for _, p in ipairs(pts) do
+                c:SetPoint(p[1], (p[2] == f and beside(p[1], p[3])) and drawer or p[2], p[3], p[4], p[5])
             end
         end
-    else
-        -- Another addon owns the anchor: our drawer follows the tab column.
-        local ft, ot = f:GetTop(), ov:GetTop()
-        local dy = (type(ft) == "number" and type(ot) == "number") and (ft - ot) or 60
-        drawer:SetPoint("TOPLEFT", ov, "TOPRIGHT", 2, dy)
-        local h = f:GetHeight()
-        drawer:SetHeight(type(h) == "number" and h > 0 and h or 594)
     end
 end
 
--- The drawer opens with our page (a row picked or not: it then says so).
+-- Each put back as found (the drawer shut, the window closed, the switch
+-- off), unless its owner has placed it since: then it no longer hangs on ours.
+local function giveBack()
+    if not carried then return end
+    for region, pts in pairs(carried) do
+        local ours = false
+        for _, p in ipairs(points(region)) do if p[2] == drawer then ours = true end end
+        if ours then
+            region:ClearAllPoints()
+            for _, p in ipairs(pts) do region:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+        end
+    end
+    carried = nil
+end
+
+-- The clip frame: where the drawer comes out from, as wide as it, as tall as
+-- the window; nothing of the drawer shows left of its edge while it slides.
+local function placeClip(f)
+    local ov = f.ProfessionsOverviewTab
+    clip:ClearAllPoints()
+    clip:SetWidth(CraftersTab.DRAWER_W)
+    if carried or tabsOnWindow(f) then
+        clip:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, 0)
+        clip:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", 0, 0)
+        if not carried then carry(f) end
+    else
+        -- Another addon's drawer holds the tabs: ours on the column's outer edge.
+        local ft, ot = f:GetTop(), ov:GetTop()
+        local dy = (type(ft) == "number" and type(ot) == "number") and (ft - ot) or 60
+        clip:SetPoint("TOPLEFT", ov, "TOPRIGHT", 2, dy)
+        local h = f:GetHeight()
+        clip:SetHeight(type(h) == "number" and h > 0 and h or 594)
+    end
+end
+
+local function setX(x)
+    slideX = x
+    drawer:ClearAllPoints()
+    drawer:SetPoint("TOPLEFT", clip, "TOPLEFT", x, 0)
+    drawer:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT", x, 0)
+end
+
+local function stopSlide() runner:SetScript("OnUpdate", nil) end
+
+-- To `target` (0 out, minus its width in), easing out, from wherever it is:
+-- a click mid-way turns it round (AltStable's dock.Slide). `done` at the end.
+local function slide(target, done)
+    stopSlide()
+    local from, elapsed = slideX or target, 0
+    if from == target then
+        setX(target)
+        if done then done() end
+        return
+    end
+    runner:SetScript("OnUpdate", function(_, dt)
+        elapsed = elapsed + (tonumber(dt) or 0)
+        local p = math.min(1, elapsed / CraftersTab.SLIDE)
+        setX(from + (target - from) * (1 - (1 - p) * (1 - p)))
+        if p >= 1 then
+            stopSlide()
+            if done then done() end
+        end
+    end)
+end
+
+-- Out, sliding, for the row picked (CraftersPanel.Select).
 function CraftersTab.OpenDrawer()
     local f = window()
-    if not (drawer and f and CraftersTab.IsShown()) then return false end
-    placeDrawer(f)
-    drawer:Show()
+    if not (clip and f and CraftersTab.IsShown()) then return false end
+    local out = clip:IsShown()
+    placeClip(f)
+    if not out then setX(-CraftersTab.DRAWER_W) end
+    clip:Show()
+    closing = false
+    slide(0)
     CraftersTab.Place()
     notify("drawer")
     return true
 end
 
-function CraftersTab.ShutDrawer()
-    if not drawer then return end
-    local was = drawer:IsShown()
-    drawer:Hide()
-    giveAnchorBack()
-    if was then
-        CraftersTab.Place()
-        notify("drawer")
+-- In: sliding back behind the window (its close button), or at once (the
+-- page or the window going). The tabs go back when it is in.
+function CraftersTab.ShutDrawer(animated)
+    if not clip then return end
+    local function finish()
+        stopSlide()
+        closing = false
+        local was = clip:IsShown()
+        clip:Hide()
+        slideX = nil
+        giveBack()
+        if was then
+            CraftersTab.Place()
+            notify("drawer")
+        end
     end
+    if animated and clip:IsShown() and not closing then
+        closing = true
+        slide(-CraftersTab.DRAWER_W, finish)
+    elseif not animated then
+        finish()
+    end
+end
+
+-- AltStable's own drawer (its Skills sheet) docking on this window while ours
+-- is out: one drawer there at a time. Ours goes at once, the tabs back on the
+-- window, and AltStable lays them out on its sheet's edge again. Its Open is
+-- AltStable's (the owner's addon), not Blizzard's.
+local function hookAltStable()
+    local as = rawget(_G, "AltStable")
+    local d = type(as) == "table" and rawget(as, "Drawers")
+    if type(d) ~= "table" or type(d.Open) ~= "function" or type(d.Place) ~= "function" or hookedOther[d] then return end
+    hookedOther[d] = true
+    hooksecurefunc(d, "Open", function(key)
+        if key ~= "profession" or not CraftersTab.DrawerShown() then return end
+        if type(d.Docked) == "function" and not d.Docked(key) then return end
+        CraftersTab.ShutDrawer()
+        pcall(d.Place, key)
+    end)
 end
 
 --------------------------------------------------------------------------------
@@ -310,7 +417,6 @@ function CraftersTab.Show()
     clearCoveredFocus(f)
     PP.CraftersLive.Shown()
     notify("shown")
-    CraftersTab.OpenDrawer()
     return true
 end
 
@@ -349,7 +455,7 @@ local function lowestTab(f)
     if type(edge) ~= "number" then return nil end
     local low, bottom
     for _, c in ipairs({ f:GetChildren() }) do
-        if c ~= tab and c ~= page and c ~= drawer and c:IsShown() and not reaches(c, tab, 0)
+        if c ~= tab and c ~= page and c ~= clip and c:IsShown() and not reaches(c, tab, 0)
            and (overview == nil or reaches(c, overview, 0)) then
             local l, b = c:GetLeft(), c:GetBottom()
             if type(l) == "number" and type(b) == "number" and math.abs(l - edge) <= CraftersTab.TAB_EDGE
@@ -419,26 +525,39 @@ local function build(f)
     page:EnableMouseWheel(true)
     page:SetScript("OnMouseWheel", function() end)     -- the wheel stays on our page
     page:Hide()
-    page.bg = page:CreateTexture(nil, "BACKGROUND", nil, -8)
-    page.bg:SetAllPoints(page)
-    page.bg:SetColorTexture(unpack(CraftersTab.BG))
+    -- The background in two pieces around the portrait's corner: right of it,
+    -- and under it (CraftersTab.PORTRAIT).
+    local P = CraftersTab.PORTRAIT
+    page.bg = {}
+    for i = 1, 2 do
+        local t = page:CreateTexture(nil, "BACKGROUND", nil, -8)
+        t:SetColorTexture(unpack(CraftersTab.BG))
+        page.bg[i] = t
+    end
+    page.bg[1]:SetPoint("TOPLEFT", page, "TOPLEFT", P.w, 0)
+    page.bg[1]:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+    page.bg[2]:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -P.h)
+    page.bg[2]:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", P.w, 0)
     page.content = CreateFrame("Frame", nil, page)
     page.content:SetAllPoints(page)
     makeCovers(f)
 
     -- The drawer: a panel of the game's own kind (DefaultPanelTemplate), its
-    -- close button; CraftersPanel fills it.
-    local d, panelled = API.SafeFrame("Frame", f, "DefaultPanelTemplate", "NineSlice")
+    -- close button, in its clip frame; CraftersPanel fills it.
+    clip = CreateFrame("Frame", nil, f)
+    clip:SetClipsChildren(true)
+    clip:Hide()
+    local d, panelled = API.SafeFrame("Frame", clip, "DefaultPanelTemplate", "NineSlice")
     drawer = d
+    drawer:SetWidth(CraftersTab.DRAWER_W)
     if not panelled then
         drawer.bg = drawer:CreateTexture(nil, "BACKGROUND")
         drawer.bg:SetAllPoints(drawer)
         drawer.bg:SetColorTexture(unpack(CraftersTab.BG))
     end
     drawer:EnableMouse(true)
-    drawer:Hide()
     local close = API.SafeFrame("Button", drawer, "UIPanelCloseButtonDefaultAnchors")
-    close:SetScript("OnClick", function() CraftersTab.ShutDrawer() end)
+    close:SetScript("OnClick", function() CraftersTab.ShutDrawer(true) end)
     drawer.close = close
     CraftersTab.Refresh()
     return true
@@ -485,7 +604,7 @@ local function hookNative(f)
     f:HookScript("OnHide", function()
         if not PP.CraftersLive.On() then return end
         CraftersTab.Hide()
-        giveAnchorBack()
+        giveBack()
     end)
 end
 
@@ -508,6 +627,7 @@ function CraftersTab.Attach()
         hookNative(f)
     end
     hookOthers()
+    hookAltStable()
     listen(true)
     placeSoon()
     return true
@@ -521,7 +641,7 @@ function CraftersTab.Toggled()
     else
         listen(false)
         CraftersTab.Hide(true)
-        giveAnchorBack()
+        giveBack()
         if tab then tab:Hide() end
     end
 end
@@ -552,11 +672,13 @@ CraftersTab._test = {
     page = function() return page end,
     drawer = function() return drawer end,
     covers = function() return covers end,
-    savedAnchor = function() return savedAnchor end,
+    carried = function() return carried end,
+    clip = function() return clip end,
+    slideX = function() return slideX end,
     events = events,
     lowestTab = lowestTab,
     reset = function()
-        tab, page, drawer, covers, hooked, savedAnchor = nil, nil, nil, {}, false, nil
+        tab, page, drawer, clip, covers, hooked, carried = nil, nil, nil, nil, {}, false, nil
         hookedOther = setmetatable({}, { __mode = "k" })
         events:UnregisterAllEvents()
     end,

@@ -106,6 +106,15 @@ local T = Tab._test
 -- Nothing before the window: Blizzard_Professions is load on demand.
 eq(T.tab(), nil, "no tab before the profession window loads")
 
+-- AltStable's drawers, as the owner's AltStable has them (Drawers.lua): its
+-- Open docks its sheet on the window, Place lays the side tabs out on it.
+local asDocked, asPlaced = false, 0
+rawset(_G, "AltStable", { Drawers = {
+    Open = function() asDocked = true end,
+    Docked = function() return asDocked and {} or nil end,
+    Place = function() asPlaced = asPlaced + 1 end,
+} })
+
 local prof, fx = newProfessionsFrame()
 WoW.fire("ADDON_LOADED", "Blizzard_Professions")
 local tab, page, drawer = T.tab(), T.page(), T.drawer()
@@ -144,13 +153,41 @@ for i, c in ipairs(covers) do
 end
 eq(WoW.packLoads, 1, "the page loads the Armory pack")
 
--- The drawer: open with the page, the overview tab moved to its edge.
-check(drawer:IsShown(), "the drawer opens with the page")
-p, rel, rp = drawer:GetPoint(1)
-check(rel == prof and rp == "TOPRIGHT", "  on the window's right edge")
+-- The window's portrait: our background leaves its corner alone (the
+-- portrait is under Blizzard's pages' level, so under ours too).
+local bg = page.bg
+p, rel, rp, x, y = bg[1]:GetPoint(1)
+check(#bg == 2 and rel == page and p == "TOPLEFT" and x == Tab.PORTRAIT.w and y == 0, "the background starts right of the portrait")
+p, rel, rp, x, y = bg[2]:GetPoint(1)
+check(p == "TOPLEFT" and x == 0 and y == -Tab.PORTRAIT.h, "  and under it")
+p, rel, rp, x, y = bg[2]:GetPoint(2)
+check(p == "BOTTOMRIGHT" and rp == "BOTTOMLEFT" and x == Tab.PORTRAIT.w, "  only as wide as the corner")
+
+-- The drawer: shut until a row is picked.
+check(not Tab.DrawerShown(), "the drawer waits for a pick")
+-- Another addon's tab hung beside the window's edge (WhatsTraining's "?"),
+-- and one laid out along its bottom.
+local sideTab = CreateFrame("Frame", nil, prof)
+sideTab:SetPoint("BOTTOMLEFT", prof, "BOTTOMRIGHT", 0, 10)
+local bottomTab = CreateFrame("Frame", nil, prof)
+bottomTab:SetPoint("TOPRIGHT", prof, "BOTTOMRIGHT", -10, 0)
+Panel.Select(Live.Catalogue().byKey.i7001)
+local clip = T.clip()
+check(Tab.DrawerShown() and clip:IsShown(), "a pick opens it")
+p, rel, rp = clip:GetPoint(1)
+check(rel == prof and rp == "TOPRIGHT", "  out of the window's right edge")
+eq(T.slideX(), -Tab.DRAWER_W, "  from behind the window")
+WoW.tick(Tab.SLIDE / 2)
+check(T.slideX() > -Tab.DRAWER_W and T.slideX() < 0, "  sliding out (" .. T.slideX() .. ")")
+WoW.tick(Tab.SLIDE)
+eq(T.slideX(), 0, "  out")
 p, rel = prof.ProfessionsOverviewTab:GetPoint(1)
-eq(rel, drawer, "  the overview tab moved out to the drawer's edge (no other addon owns it)")
-check(T.savedAnchor() ~= nil, "  its anchor kept to give back")
+eq(rel, drawer, "the tabs ride the drawer's outer edge (the window, the drawer, the tabs)")
+p, rel, rp, x, y = sideTab:GetPoint(1)
+check(rel == drawer and p == "BOTTOMLEFT" and rp == "BOTTOMRIGHT" and y == 10, "  another addon's side tab too, its offsets kept")
+p, rel = bottomTab:GetPoint(1)
+check(rel == prof and T.carried()[bottomTab] == nil, "  one along the window's bottom stays, untouched")
+check(T.carried()[sideTab] ~= nil and T.carried()[prof.ProfessionsOverviewTab] ~= nil, "  their points kept to give back")
 
 -- The list.
 local ui = Panel._ui()
@@ -357,13 +394,31 @@ notes = {}
 for _, f in ipairs(Panel._used()) do if f.kind == "note" then notes[#notes + 1] = f.text:GetText() end end
 eq(#notes, 0, "  complete again: no notice")
 
+-- The drawer's close: it slides back in, the tabs with it; the page stays.
+local ov = prof.ProfessionsOverviewTab
+drawer.close:GetScript("OnClick")(drawer.close)
+check(not Tab.DrawerShown() and clip:IsShown(), "the drawer's close: it slides back in")
+WoW.tick(Tab.SLIDE / 2)
+check(T.slideX() < 0 and T.slideX() > -Tab.DRAWER_W, "  sliding (" .. T.slideX() .. ")")
+WoW.tick(Tab.SLIDE)
+check(not clip:IsShown() and page:IsShown(), "  in, the page stays")
+p, rel, rp, x, y = ov:GetPoint(1)
+check(rel == prof and rp == "TOPRIGHT" and y == -60, "  the overview tab back as found")
+p, rel, rp, x, y = sideTab:GetPoint(1)
+check(rel == prof and p == "BOTTOMLEFT" and y == 10, "  the other side tab too")
+eq(T.carried(), nil, "  nothing kept")
+Panel.Select(enchant)
+WoW.tick(Tab.SLIDE * 2)
+check(Tab.DrawerShown() and T.slideX() == 0, "a pick opens it again")
+
 -- A native tab's click closes the page; the anchor goes back.
 fx.click(2)
 check(not page:IsShown(), "a native tab's click closes the page")
-check(not drawer:IsShown(), "  and the drawer")
-p, rel, rp, x, y = prof.ProfessionsOverviewTab:GetPoint(1)
+check(not Tab.DrawerShown() and not clip:IsShown(), "  and the drawer, at once")
+p, rel, rp, x, y = ov:GetPoint(1)
 check(rel == prof and rp == "TOPRIGHT" and y == -60, "  the overview tab back as found")
-eq(T.savedAnchor(), nil, "  nothing kept")
+eq(T.carried(), nil, "  nothing kept")
+eq(Panel.SelectedRow(), nil, "  the pick goes with the page")
 check(not tab.SelectedTexture:IsShown(), "  our tab unchecked")
 check(fx.tabs[2].SelectedTexture:IsShown(), "  Blizzard's checked its own")
 
@@ -373,18 +428,36 @@ check(page:IsShown(), "shown again")
 WoW.fire("TRADE_SKILL_SHOW")
 check(not page:IsShown(), "TRADE_SKILL_SHOW closes it")
 
--- Another addon owns the tabs' anchor (AltStable, Skilled): never moved.
-WoW.loadedAddOns["AltStable"] = true
+-- Another addon's drawer holds the tabs (AltStable's or Skilled's, out on
+-- this window): they stay, ours hangs on the column's outer edge.
 WoW.tabUp(tab, "LeftButton", true)
-check(drawer:IsShown(), "with AltStable loaded the drawer still opens")
-p, rel = prof.ProfessionsOverviewTab:GetPoint(1)
-eq(rel, prof, "  the overview tab isn't moved")
-p, rel, rp = drawer:GetPoint(1)
-check(rel == prof.ProfessionsOverviewTab and rp == "TOPRIGHT", "  the drawer hangs on the tab column's outer edge")
-eq(T.savedAnchor(), nil, "  no anchor held")
+check(not Tab.DrawerShown(), "shown again: no drawer before a pick")
+local sheet = CreateFrame("Frame", nil, UIParent)
+ov:ClearAllPoints()
+ov:SetPoint("TOPLEFT", sheet, "TOPRIGHT", 0, -60)
+Panel.Select(potion)
+check(Tab.DrawerShown(), "another addon's drawer out: ours still opens")
+p, rel = ov:GetPoint(1)
+eq(rel, sheet, "  the overview tab stays on that drawer")
+p, rel, rp = clip:GetPoint(1)
+check(rel == ov and rp == "TOPRIGHT", "  ours hangs on the tab column's outer edge")
+eq(T.carried(), nil, "  nothing moved")
 Tab.ShutDrawer()
-check(page:IsShown() and not drawer:IsShown(), "the drawer's close keeps the page")
-WoW.loadedAddOns["AltStable"] = nil
+check(page:IsShown() and not Tab.DrawerShown(), "the drawer shut keeps the page")
+ov:ClearAllPoints()
+ov:SetPoint("TOPLEFT", prof, "TOPRIGHT", 0, -60)
+
+-- AltStable's drawer docking while ours is out: ours goes at once, the tabs
+-- back on the window for AltStable to lay out on its sheet.
+Panel.Select(potion)
+WoW.tick(Tab.SLIDE * 2)
+check(T.carried() ~= nil, "ours out, the tabs on it")
+AltStable.Drawers.Open("profession")
+check(not Tab.DrawerShown() and not clip:IsShown(), "AltStable's drawer docking: ours goes")
+p, rel = ov:GetPoint(1)
+eq(rel, prof, "  the tabs back on the window")
+eq(asPlaced, 1, "  AltStable lays them out again")
+asDocked = false
 
 -- Another addon's page over Blizzard's (WhatsTraining's): ours above it,
 -- under the portrait; its show closes ours.
@@ -468,7 +541,7 @@ eq(tab.tooltipText, frTip, "  and back")
 Tab.Hide()
 PP.Armory._test.reset()
 local twin = pack()
-twin.chars[910003] = { p = { { 171, 280, 300, { 5001 } } } }
+twin.chars[910003] = { p = { { 171, 240, 300, { 5001 } } } }   -- below Fabien's 250
 WoW.pack = twin
 WoW.tabUp(tab, "LeftButton", true)
 local potion2 = Live.Catalogue().byKey.i7001
@@ -480,6 +553,7 @@ end
 check(roux ~= nil, "two crafters of one person, one online: online, Chuchoter on him")
 check(roux and roux.name:GetText():find("Gaspard Roux", 1, true) and not roux.name:GetText():find("Fabien", 1, true),
     "  the row names him, not the first by name (" .. tostring(roux and roux.name:GetText()) .. ")")
+check(roux and roux.name:GetText():find("(240)", 1, true), "  with his own skill, not the person's best")
 
 -- The bags change with the page open: Sacs / Requis and the reagents filter follow.
 local function reagentCount(item)
@@ -522,7 +596,7 @@ check(ui.pack:GetText():find("trop ancien", 1, true), "  the header says why: " 
 
 -- The kill switch: off is inert.
 PP.Settings.SetCrafters(false)
-check(not tab:IsShown() and not page:IsShown() and not drawer:IsShown(), "off: the tab, the page and the drawer go")
+check(not tab:IsShown() and not page:IsShown() and not Tab.DrawerShown(), "off: the tab, the page and the drawer go")
 check(not T.events:IsEventRegistered("TRADE_SKILL_SHOW"), "  no event")
 check(not Live._test.events:IsEventRegistered("ITEM_DATA_LOAD_RESULT"), "  no name asked for")
 eq(#Live.Rows({}), 0, "  nothing listed")

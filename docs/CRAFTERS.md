@@ -328,34 +328,35 @@ methods: the taint log):
 
 **The drawer, on Skilled's model** (`Skilled/UI/Window.lua`, "docking", from line 607; the
 owner's own code, reused):
-- it hangs on the window's right edge, opens with our page and closes with it, and never moves;
-- **the column of side tabs moves out** to the drawer's outer edge. Only `ProfessionsOverviewTab`
-  is re-anchored, since the others hang from it. Its own anchor is saved and put back when the
-  drawer shuts or the window closes;
-- its close button shuts it (the page stays); picking a row opens it again. Not remembered: it
-  opens with the page each time (the plan's handle, remembered per character, left out as more
-  than the drawer needs);
+- **it opens when a row is picked** (the owner, on #82: not with the page), and closes with the
+  page; the pick goes with the page, so the next show starts with none;
+- **it slides out of the window's right edge** over 0.2 s, easing out (AltStable's dock: a clip
+  frame whose left edge is the window's, so nothing shows left of it), and its close button
+  slides it back in; the page or the window going shuts it at once;
+- **the side tabs ride its outer edge: the window, the drawer, the tabs** (the owner, on #82, "like
+  Skilled"). Each of the window's children hung beside its right edge (a point whose own side is
+  LEFT, on the window's RIGHT at the same height: AltStable's `Beside`) is hung beside the
+  drawer's instead, its points' shape and offsets kept (AltStable's `Carry`, #607): the overview
+  tab (the profession tabs hang from it, and AltStable's tab and ours under the last), and an
+  addon's tab hung on the window's edge (WhatsTraining's "?"). One laid out elsewhere (a row
+  along the window's bottom) stays. Each goes back as found when the drawer is in, unless its
+  owner has placed it since;
+- its close button shuts it (the page stays); picking a row opens it again. The plan's handle,
+  remembered per character, is left out as more than the drawer needs;
 - **it shows only while our tab is selected.** The other tabs keep the window as Blizzard drew it.
 
-**Living with the other drawers: one owner for the tab anchor** (Codex F3). Two of the owner's
-addons already move `ProfessionsOverviewTab` for a drawer of their own:
-- Skilled's drawer shows whenever the window does and its drawer is pulled out, whatever the
-  page;
-- AltStable's Skills drawer docks on the window when its tab is clicked, and moves the overview
-  tab while docked (`AltStable/Drawers.lua`, the `profession` host).
-
-So both can show on our page. Two addons each saving and restoring the same anchor would put a
-stale point back, depending on the order they close. So:
-- **Skilled or AltStable loaded** (`C_AddOns.IsAddOnLoaded`, the list `ANCHOR_OWNERS`): Parse
-  Partout **never moves the anchor.** Our drawer hangs on the tab column's outer edge (anchored
-  to `ProfessionsOverviewTab`'s right), so it follows wherever another drawer puts the tabs: the
-  window, then the other drawer, then the tabs, then ours.
-- **Neither loaded:** Parse Partout owns the anchor exactly as Skilled does (saved, moved while
-  our drawer shows, put back when it shuts or the window closes), and the tabs sit outside our
-  drawer, as in the mockup.
-- No change to Skilled or AltStable is needed. A shared rule can come later, in their own issues,
-  if the owner wants the tabs outside every drawer. A new addon that moves the anchor joins
-  `ANCHOR_OWNERS`.
+**Living with the other drawers** (Codex F3). Two of the owner's addons move
+`ProfessionsOverviewTab` for a drawer of their own: Skilled's, whenever its drawer is pulled out;
+AltStable's Skills drawer, while it is docked (`AltStable/Drawers.lua`, the `profession` host).
+Two addons saving and restoring the same anchor would put a stale point back, so:
+- **another drawer out** (the overview tab no longer hangs on the window): Parse Partout moves
+  nothing, and its drawer hangs on the tab column's outer edge (the window, the other drawer, the
+  tabs, ours);
+- **AltStable's drawer docking while ours is out** (a post-hook on `AltStable.Drawers.Open`, the
+  owner's addon, not Blizzard's): ours shuts at once, the tabs go back on the window, and
+  `AltStable.Drawers.Place` lays them out on its sheet. One drawer on the window at a time;
+- Skilled's drawer coming out while ours is out isn't handled (the owner, 2026-12-04: Skilled
+  "don't care until we pick Skilled back up").
 
 ## 7. The module
 
@@ -471,13 +472,15 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
    checked again when the switch turns it off.
 4. **WhatsTraining:** its page shown, ours above it and under the portrait; its tab's click closes
    ours. Its list (level +1000) may still draw over ours: fusionpit/WhatsTraining#81.
-5. **The drawer:** with AltStable loaded (the owner's client), it hangs outside the tab column,
-   the tabs between the window and it (unlike the mockup); without Skilled and AltStable, the
-   tabs move out to its edge and come back when it shuts and when the window closes.
+5. **The drawer:** shut until a row is picked, then sliding out of the window's right edge, the
+   side tabs (AltStable's, ours, WhatsTraining's "?") riding its outer edge; its close slides it
+   back in and the tabs return. With AltStable's Skills drawer out, ours hangs outside the tab
+   column; AltStable's opening while ours is out takes ours away and lays the tabs on its sheet.
+   The portrait whole above our page, the corner under it Blizzard's.
 6. **The look against the mockup:** the categories' buttons, the stripes, the sort arrow, the
    counts, the drawer's sections and dots, at the owner's UI scale (0.64).
 7. **The data:** the counts against the Annuaire (a crafter on an alt, a guessed link, one
-   offline), Chuchoter on the character playing and that one named, Sacs / Requis against the
+   offline), Chuchoter on the character playing and that one named with its own skill, Sacs / Requis against the
    bags and again after moving a reagent out (the reagents filter too), the search with
    accents, the profession and the three filters, a favourite kept after `/reload`.
 8. **The switch:** off in Options > Artisans, the tab, the page and the drawer go at once; on, the

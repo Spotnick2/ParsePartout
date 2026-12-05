@@ -163,8 +163,9 @@ Crafters.STATE_ORDER = STATE_ORDER
 --                    the newest read) is unknown
 --   key(name)        the name's sorting key (Directory.Key)
 -- One entry per person, two alts who both craft it are one:
---   { person, chars = { crafter rows }, skill, state, target (the row to
---     whisper), guess (the alt link is a guess) }
+--   { person, chars = { crafter rows }, skill (the best), skills (by guid:
+--     each crafter character's own), state, target (the row to whisper),
+--     guess (the alt link is a guess) }
 -- state: online (a crafter character is), alt (another of the person's
 -- characters is: "En ligne sur <alt>"), unknown, offline.
 -- Order: online, on an alt, unknown, offline; then skill, highest first;
@@ -178,13 +179,14 @@ function Crafters.People(crafters, d)
             local pkey = person or row
             local e = byPerson[pkey]
             if not e then
-                e = { person = person, chars = {}, skill = c.skill }
+                e = { person = person, chars = {}, skill = c.skill, skills = {} }
                 byPerson[pkey] = e
                 entries[#entries + 1] = e
             elseif c.skill > e.skill then
                 e.skill = c.skill
             end
             e.chars[#e.chars + 1] = row
+            if not e.skills[row.guid] or c.skill > e.skills[row.guid] then e.skills[row.guid] = c.skill end
         end
     end
     local counts = { online = 0, total = #entries }
