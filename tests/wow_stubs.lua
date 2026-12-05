@@ -51,6 +51,14 @@ function Methods.GenerateMenu(w) w._generated = (w._generated or 0) + 1 end
 -- Its text when nothing is selected (DropdownSelectionTextMixin:SetDefaultText,
 -- Blizzard_Menu/MenuTemplates.lua:791, in WowStyle1DropdownMixin).
 function Methods.SetDefaultText(w, text) w._defaultText = text end
+-- A WowStyle1FilterDropdownTemplate's reset button (WowDropdownFilterBehaviorMixin,
+-- Blizzard_Menu/MenuTemplates.lua:929-957): the reset callback, the "all
+-- defaults" test, and the button shown unless that test says so.
+function Methods.SetDefaultCallback(w, fn) w._default = fn end
+function Methods.SetIsDefaultCallback(w, fn) w._isDefault = fn end
+function Methods.ValidateResetState(w)
+    if w._isDefault then w._resetShown = not w._isDefault() end
+end
 -- PortraitFrameMixin:SetPortraitToAsset and TitledPanelMixin:SetTitle
 -- (Blizzard_SharedXML/PortraitFrame.lua:47 and :11).
 function Methods.SetPortraitToAsset(w, tex) w._portrait = tex end
@@ -111,6 +119,8 @@ function WoW.newGameTooltip()
     function GameTooltip:SetOwner(owner) self._owner, self._lines = owner, {} end
     function GameTooltip:SetText(text) self._lines = { text } end
     function GameTooltip:AddLine(text) table.insert(self._lines, text) end
+    -- A two-column line: its left and right texts, a tab between.
+    function GameTooltip:AddDoubleLine(l, r) table.insert(self._lines, tostring(l) .. "\t" .. tostring(r)) end
     function GameTooltip:Show() self._shown = true end
     function GameTooltip:Hide() self._shown, self._owner = false, nil end
     -- No script fires here: which calls fire OnTooltipCleared is what the probe's
@@ -851,5 +861,7 @@ function WoW.menuRoot()
     end
     function root:CreateRadio(text, isSelected, select) return add("radio", text, isSelected, select) end
     function root:CreateCheckbox(text, isSelected, select) return add("checkbox", text, isSelected, select) end
+    function root:CreateTitle(text) return add("title", text) end
+    function root:CreateDivider() return add("divider") end
     return root
 end

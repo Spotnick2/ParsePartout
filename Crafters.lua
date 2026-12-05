@@ -168,8 +168,9 @@ Crafters.STATE_ORDER = STATE_ORDER
 --     guess (the alt link is a guess) }
 -- state: online (a crafter character is), alt (another of the person's
 -- characters is: "En ligne sur <alt>"), unknown, offline.
--- Order: online, on an alt, unknown, offline; then skill, highest first;
--- then name. Also returns the counts: { online (online or on an alt), total }.
+-- Order: online, on an alt, unknown, offline; then name (all of them know
+-- the recipe; the drawer shows each one's skill in its own column). Also
+-- returns the counts: { online (online or on an alt), total }.
 function Crafters.People(crafters, d)
     local entries, byPerson = {}, {}
     for _, c in ipairs(crafters) do
@@ -227,7 +228,6 @@ function Crafters.People(crafters, d)
     end
     table.sort(entries, function(a, b)
         if a.state ~= b.state then return STATE_ORDER[a.state] < STATE_ORDER[b.state] end
-        if a.skill ~= b.skill then return a.skill > b.skill end
         return d.key(a.chars[1].name) < d.key(b.chars[1].name)
     end)
     return entries, counts

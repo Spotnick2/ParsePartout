@@ -188,18 +188,31 @@ for _, b in ipairs(craftRows) do
     end
 end
 for _, b in ipairs(drawAll(cui.nodes)) do b._scripts.OnClick(b) end
-for _, h in pairs(cui.cols) do click(h) end
+for _, h in pairs(cui.cols) do
+    click(h)
+    h._scripts.OnEnter(h)
+    h._scripts.OnLeave(h)
+end
+cui.packTip._scripts.OnEnter(cui.packTip)
+cui.packTip._scripts.OnLeave(cui.packTip)
 for _, dd in ipairs({ cui.prof, cui.filters }) do
     local root = WoW.menuRoot()
     dd._menu(dd, root)
-    for _, it in ipairs(root.items) do it.select() end
+    for _, it in ipairs(root.items) do
+        if it.select then it.select() end      -- a group's title and its divider have none
+    end
 end
+if cui.filters._default then cui.filters._default() end
 CP.Select(PP.CraftersLive.Catalogue().byKey["i" .. made])
 CP._du().iconButton._scripts.OnEnter(CP._du().iconButton)
 CP._du().iconButton._scripts.OnLeave(CP._du().iconButton)
 for _, f in ipairs(CP._used()) do
     if f.whisper then click(f.whisper) end
     if f.box then click(f.box) end
+    if f._scripts.OnEnter then
+        f._scripts.OnEnter(f)
+        f._scripts.OnLeave(f)
+    end
 end
 cui.search:SetText("objet")
 cui.search._scripts.OnTextChanged(cui.search)
@@ -220,6 +233,9 @@ local recorded = Kit.checkMethods({ allow = {
     ["Button:SetupMenu"] = "DropdownButtonMixin:SetupMenu, a WowStyle1DropdownTemplate's (Blizzard_Menu/DropdownButton.lua:237)",
     ["Button:GenerateMenu"] = "DropdownButtonMixin:GenerateMenu (Blizzard_Menu/DropdownButton.lua:255)",
     ["Button:SetDefaultText"] = "DropdownSelectionTextMixin:SetDefaultText, in WowStyle1DropdownMixin (Blizzard_Menu/MenuTemplates.lua:791, :982)",
+    ["Button:SetDefaultCallback"] = "WowDropdownFilterBehaviorMixin:SetDefaultCallback, a WowStyle1FilterDropdownTemplate's (Blizzard_Menu/MenuTemplates.lua:929, :970, :1005)",
+    ["Button:SetIsDefaultCallback"] = "WowDropdownFilterBehaviorMixin:SetIsDefaultCallback (Blizzard_Menu/MenuTemplates.lua:934)",
+    ["Button:ValidateResetState"] = "WowDropdownFilterBehaviorMixin:ValidateResetState (Blizzard_Menu/MenuTemplates.lua:953)",
     ["Frame:SetHideIfUnscrollable"] = "ScrollBarMixin:SetHideIfUnscrollable, a ScrollFrameTemplate's ScrollBar (Blizzard_SharedXML/Shared/Scroll/ScrollBar.lua:209, SecureUIPanelTemplates.lua:23)",
 } })
 -- What loading plus the exercise records today, rounded down: the exercise

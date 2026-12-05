@@ -391,6 +391,7 @@ local function lineOf(spell)
     return r and r.line
 end
 Live.LineOf = lineOf
+Live.Recipe = recipe
 
 -- A row's detail, for the drawer: each recipe with its profession, its
 -- reagents and its crafters as people (Codex F5, F8):

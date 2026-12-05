@@ -6,9 +6,11 @@
 --     left in the auction house's navigation buttons (its atlases, three
 --     levels); the items on the right, Objet / Niveau / En ligne / Artisans,
 --     sortable, in the auction house's striped rows;
---   - the drawer, "Détails de la recette": the item, its materials (Sacs /
---     Requis), the guild's crafters (online, on an alt, unknown, offline),
---     Chuchoter on the ones playing, Masquer hors ligne.
+--   - the drawer, "Détails de la recette": the item (its name on two lines
+--     at most), its profession and where the recipe is learned, its
+--     materials (Possédé / Requis), the guild's crafters (online, on an alt,
+--     unknown, offline) with their skill, Chuchoter on the ones playing,
+--     Masquer hors ligne.
 -- CraftersLive answers every question; this file only draws.
 
 ParsePartout = ParsePartout or {}
@@ -30,6 +32,11 @@ Panel.GREEN = "|cff1eff00"
 Panel.RED = "|cffff2020"
 Panel.ORANGE = "|cffff9933"
 Panel.GREY = "|cff808080"
+-- A material's count: enough, some, none (muted: bright red is the game's error).
+Panel.HAVE = { enough = "|cff1eff00", some = "|cffffb833", none = "|cffc85a50" }
+Panel.OFFLINE = { 0.62, 0.62, 0.62 }   -- offline names: dimmer than white, brighter than disabled
+Panel.DIM = 0.75                        -- an offline name's class colour, dimmed
+Panel.STAR = "auctionhouse-icon-favorite"
 -- The categories' art (Blizzard_AuctionHouseCategoriesList.lua, AuctionHouseFilterButton_SetUp).
 Panel.NAV = {
     { normal = "auctionhouse-nav-button", select = "auctionhouse-nav-button-select",
@@ -112,14 +119,6 @@ local function itemName(item)
     if type(ci) ~= "table" or not ci.GetItemNameByID then return nil end
     local ok, n = pcall(ci.GetItemNameByID, item)
     return ok and not API.IsSecret(n) and type(n) == "string" and n or nil
-end
-
-local function classColored(c)
-    local colors = rawget(_G, "RAID_CLASS_COLORS")
-    local col = type(colors) == "table" and c.classToken and colors[c.classToken]
-    local name = PP.Annuaire.Esc(c.name or "?")
-    if col and col.colorStr then return "|c" .. col.colorStr .. name .. "|r" end
-    return name
 end
 
 --------------------------------------------------------------------------------
@@ -239,12 +238,15 @@ Panel.InitNode = initNode
 -- The items
 --------------------------------------------------------------------------------
 
--- A count as the list shows it: "—" without the pack, green when someone is.
+-- A count as the list shows it: "—" without the pack, zero dimmed, the
+-- online one green when someone is, the crafters' neutral.
 local function countText(n, green)
     if n == nil then return Panel.NO_VALUE end
-    if green and n > 0 then return Panel.GREEN .. n .. "|r" end
+    if n == 0 then return Panel.GREY .. "0|r" end
+    if green then return Panel.GREEN .. n .. "|r" end
     return tostring(n)
 end
+Panel.CountText = countText
 
 local function rowTip(b)
     local row = b.el.row
@@ -285,6 +287,10 @@ local function initRow(b, el)
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetSize(Panel.ICON, Panel.ICON)
         b.icon:SetPoint("LEFT", b, "LEFT", 4, 0)
+        b.star = b:CreateTexture(nil, "OVERLAY")
+        b.star:SetSize(12, 12)
+        b.star:SetPoint("CENTER", b.icon, "TOPLEFT", 1, -1)
+        atlas(b.star, Panel.STAR)
         b.name = font(b, "GameFontHighlight", "LEFT")
         b.name:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
         b.name:SetWordWrap(false)
@@ -314,6 +320,7 @@ local function initRow(b, el)
     atlas(b.stripe, el.odd and "auctionhouse-rowstripe-1" or "auctionhouse-rowstripe-2")
     b.sel:SetShown(view.selected == row.key)
     b.icon:SetTexture(iconOf(row) or 134400)
+    b.star:SetShown(Live.Favorite(row.key))
     b.name:SetText(Live.Label(row))
     b.name:SetTextColor(qualityColor(row.item))
     b.level:SetText(row.level and tostring(row.level) or "")
@@ -328,6 +335,19 @@ local function setItems(box, items)
     box:SetDataProvider(CreateDataProvider(items), constants and constants.RetainScrollPosition)
 end
 
+-- A list's box keeps a whole number of rows: the wheel moves it a row at a
+-- time (the view's pan extent), so at either end no row shows cut in half.
+-- top and bottom: the box's margins in its container.
+function Panel.Snap(box, container, top, bottom, extent)
+    local function apply()
+        local h = container:GetHeight() or 0
+        local rows = math.floor((h - top - bottom) / extent)
+        if rows > 0 then box:SetHeight(rows * extent) end
+    end
+    container:HookScript("OnSizeChanged", apply)
+    apply()
+end
+
 local function scrollList(parent, extent, init)
     local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
     local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
@@ -340,7 +360,11 @@ local function scrollList(parent, extent, init)
     return box, bar
 end
 
--- A column header: its text gold, the sort arrow on the column sorted by.
+Panel.COL_TIPS = { name = "CRAFTERS_COL_ITEM_TIP", level = "CRAFTERS_COL_LEVEL_TIP",
+                   online = "CRAFTERS_COL_ONLINE_TIP", crafters = "CRAFTERS_COL_CRAFTERS_TIP" }
+
+-- A column header: its text gold, the sort arrow on the column sorted by,
+-- what the column holds and how to sort in its tooltip.
 local function header(parent, by, justify)
     local h = CreateFrame("Button", nil, parent)
     h:SetHeight(20)
@@ -351,6 +375,14 @@ local function header(parent, by, justify)
     atlas(h.arrow, "auctionhouse-ui-sortarrow")
     h.by = by
     h:SetScript("OnClick", function(self) Panel.SortBy(self.by) end)
+    h:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.text:GetText() or "", 1, 0.82, 0)
+        GameTooltip:AddLine(L(Panel.COL_TIPS[self.by]), 1, 1, 1, true)
+        GameTooltip:AddLine(L("SORT_HINT"), 0.5, 0.5, 0.5, true)
+        GameTooltip:Show()
+    end)
+    h:SetScript("OnLeave", hideTip)
     return h
 end
 
@@ -363,6 +395,24 @@ end
 -- The top bar
 --------------------------------------------------------------------------------
 
+-- A profession's icon (the guild roster's own call,
+-- CommunitiesMemberList.lua), or nil.
+function Panel.LineIcon(line)
+    local ts = rawget(_G, "C_TradeSkillUI")
+    if type(ts) ~= "table" or type(ts.GetTradeSkillTexture) ~= "function" then return nil end
+    local ok, icon = pcall(ts.GetTradeSkillTexture, line)
+    if not ok or API.IsSecret(icon) or (type(icon) ~= "number" and type(icon) ~= "string") or icon == 0 or icon == "" then
+        return nil
+    end
+    return icon
+end
+
+-- A profession's name with its icon in front, for the menu and its button.
+function Panel.LineLabel(line)
+    local icon = Panel.LineIcon(line.id)
+    return icon and ("|T" .. icon .. ":16:16:0:0|t " .. line.name) or line.name
+end
+
 local function professionMenu(parent)
     local tpl = PP.Annuaire.Template("WowStyle1DropdownTemplate", "UIPanelButtonTemplate")
     local dd = CreateFrame(tpl == "UIPanelButtonTemplate" and "Button" or "DropdownButton", nil, parent, tpl)
@@ -372,7 +422,7 @@ local function professionMenu(parent)
             root:CreateRadio(L("CRAFTERS_ALL_PROFS"), function() return view.line == nil end,
                              function() view.line = nil; Panel.Redraw() end)
             for _, line in ipairs(Live.Lines()) do
-                root:CreateRadio(line.name, function() return view.line == line.id end,
+                root:CreateRadio(Panel.LineLabel(line), function() return view.line == line.id end,
                                  function() view.line = line.id; Panel.Redraw() end)
             end
         end)
@@ -392,6 +442,21 @@ end
 
 Panel.FILTERS = { "known", "online", "reagents" }
 local FILTER_KEYS = { known = "CRAFTERS_FILTER_KNOWN", online = "CRAFTERS_FILTER_ONLINE", reagents = "CRAFTERS_FILTER_REAGENTS" }
+-- The menu's groups: the guild's side, then the player's.
+Panel.FILTER_GROUPS = { { title = "CRAFTERS_FILTER_GUILD", "known", "online" },
+                        { title = "CRAFTERS_FILTER_ME", "reagents" } }
+
+-- How many filters are on.
+function Panel.FilterCount()
+    local n = 0
+    for _, k in ipairs(Panel.FILTERS) do if view[k] then n = n + 1 end end
+    return n
+end
+
+function Panel.ResetFilters()
+    for _, k in ipairs(Panel.FILTERS) do view[k] = false end
+    Panel.Redraw()
+end
 
 local function filterMenu(parent)
     local tpl = PP.Annuaire.Template("WowStyle1FilterDropdownTemplate", "UIPanelButtonTemplate")
@@ -399,11 +464,21 @@ local function filterMenu(parent)
     dd:SetSize(110, 22)
     if tpl == "WowStyle1FilterDropdownTemplate" then
         dd:SetupMenu(function(_, root)
-            for _, k in ipairs(Panel.FILTERS) do
-                root:CreateCheckbox(L(FILTER_KEYS[k]), function() return view[k] == true end,
-                                    function() view[k] = not view[k]; Panel.Redraw() end)
+            for i, group in ipairs(Panel.FILTER_GROUPS) do
+                if i > 1 and root.CreateDivider then root:CreateDivider() end
+                if root.CreateTitle then root:CreateTitle(L(group.title)) end
+                for _, k in ipairs(group) do
+                    root:CreateCheckbox(L(FILTER_KEYS[k]), function() return view[k] == true end,
+                                        function() view[k] = not view[k]; Panel.Redraw() end)
+                end
             end
         end)
+        -- Blizzard's reset button on its corner while a filter is on
+        -- (WowDropdownFilterBehaviorMixin, Blizzard_Menu/MenuTemplates.lua).
+        if dd.SetDefaultCallback and dd.SetIsDefaultCallback then
+            dd:SetDefaultCallback(Panel.ResetFilters)
+            dd:SetIsDefaultCallback(function() return Panel.FilterCount() == 0 end)
+        end
     else
         -- Without the menu: each click turns "Connu dans la guilde" on or off.
         dd:SetScript("OnClick", function() view.known = not view.known; Panel.Redraw() end)
@@ -441,6 +516,13 @@ local function build(page)
     ui.pack:SetPoint("TOPRIGHT", ui.brand, "BOTTOMRIGHT", 0, -3)
     ui.pack:SetWidth(300)
     ui.pack:SetWordWrap(false)
+    -- The date's tooltip: where the data comes from and what it can't know.
+    ui.packTip = CreateFrame("Frame", nil, page)
+    ui.packTip:SetPoint("TOPRIGHT", ui.pack, "TOPRIGHT", 0, 2)
+    ui.packTip:SetSize(1, 16)
+    ui.packTip:EnableMouse(true)
+    ui.packTip:SetScript("OnEnter", function(self) Panel.PackTip(self) end)
+    ui.packTip:SetScript("OnLeave", hideTip)
 
     local search = API.SafeFrame("EditBox", page, "SearchBoxTemplate", "Instructions")
     search:SetSize(250, 20)
@@ -466,7 +548,8 @@ local function build(page)
     ui.catsTitle:SetPoint("TOPLEFT", cats, "TOPLEFT", 10, -9)
     ui.nodes = scrollList(cats, Panel.NODE_H, initNode)
     ui.nodes:SetPoint("TOPLEFT", cats, "TOPLEFT", 4, -32)
-    ui.nodes:SetPoint("BOTTOMRIGHT", cats, "BOTTOMRIGHT", -18, 4)
+    ui.nodes:SetPoint("TOPRIGHT", cats, "TOPRIGHT", -18, -32)
+    Panel.Snap(ui.nodes, cats, 32, 4, Panel.NODE_H)
 
     -- The items.
     local items = inset(page)
@@ -497,26 +580,41 @@ local function build(page)
     line:SetColorTexture(0.6, 0.5, 0.25, 0.6)
     ui.list = scrollList(items, Panel.ROW_H, initRow)
     ui.list:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -4)
-    ui.list:SetPoint("BOTTOMRIGHT", items, "BOTTOMRIGHT", -22, 18)
+    ui.list:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -4)
+    Panel.Snap(ui.list, items, 30, 18, Panel.ROW_H)
     ui.empty = font(items, "GameFontDisable", "CENTER")
     ui.empty:SetPoint("LEFT", items, "LEFT", 20, 0)
     ui.empty:SetPoint("RIGHT", items, "RIGHT", -20, 0)
     ui.waiting = font(items, "GameFontDisableSmall", "RIGHT")
     ui.waiting:SetPoint("BOTTOMRIGHT", items, "BOTTOMRIGHT", -24, 4)
+    ui.count = font(items, "GameFontDisableSmall", "LEFT")
+    ui.count:SetPoint("BOTTOMLEFT", items, "BOTTOMLEFT", 10, 4)
 end
 
 --------------------------------------------------------------------------------
 -- The drawer: Détails de la recette
 --------------------------------------------------------------------------------
 
-Panel.H = { section = 26, recipe = 20, reagent = 22, summary = 26, person = 24, alt = 36, offline = 20, note = 48 }
+Panel.H = { section = 26, recipe = 20, info = 16, reagent = 22, summary = 26, person = 24, alt = 36, offline = 20, note = 48 }
+Panel.WHISPER_W = 84       -- Chuchoter, right of each crafter playing
+Panel.SKILL_W = 36         -- the skill column, left of it
+Panel.SKILL_X = Panel.WHISPER_W + 6
 
 local BUILD = {}
+-- A tooltip of text alone (a section's), from the element's tip key.
+local function textTip(f)
+    if not (f.el and f.el.tip) then return end
+    GameTooltip:SetOwner(f, "ANCHOR_RIGHT")
+    GameTooltip:SetText(L(f.el.tip), 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
 function BUILD.section(f)
     f.text = font(f, "GameFontNormal", "LEFT")
     f.text:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 6)
     f.right = font(f, "GameFontNormal", "RIGHT")
-    f.right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 6)
+    f:SetScript("OnEnter", textTip)
+    f:SetScript("OnLeave", hideTip)
     f.line = f:CreateTexture(nil, "ARTWORK")
     f.line:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 2)
     f.line:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 2)
@@ -525,6 +623,12 @@ function BUILD.section(f)
 end
 function BUILD.recipe(f)
     f.text = font(f, "GameFontHighlight", "LEFT")
+    f.text:SetPoint("LEFT", f, "LEFT", 0, 0)
+    f.text:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+    f.text:SetWordWrap(false)
+end
+function BUILD.info(f)
+    f.text = font(f, "GameFontDisableSmall", "LEFT")
     f.text:SetPoint("LEFT", f, "LEFT", 0, 0)
     f.text:SetPoint("RIGHT", f, "RIGHT", 0, 0)
     f.text:SetWordWrap(false)
@@ -539,6 +643,14 @@ function BUILD.reagent(f)
     f.text:SetPoint("LEFT", f.icon, "RIGHT", 8, 0)
     f.text:SetPoint("RIGHT", f.count, "LEFT", -6, 0)
     f.text:SetWordWrap(false)
+    -- The material's own tooltip.
+    f:EnableMouse(true)
+    f:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetItemByID(self.el.item)
+        GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", hideTip)
 end
 function BUILD.summary(f)
     f.text = font(f, "GameFontHighlightSmall", "LEFT")
@@ -556,27 +668,41 @@ local function person(f)
     f.dot = f:CreateTexture(nil, "ARTWORK")
     f.dot:SetSize(12, 12)
     f.dot:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -6)
+    -- Chuchoter: the Groupes board's secondary button, dark with gold text.
+    f.whisper = PP.GroupesPanel.SecondaryButton(f, Panel.WHISPER_W, 20, function(self) Panel.Whisper(self.target) end)
+    f.whisper:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -2)
+    f.skill = font(f, "GameFontHighlight", "RIGHT")
+    f.skill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -Panel.SKILL_X, -5)
+    f.skill:SetWidth(Panel.SKILL_W)
     f.name = font(f, "GameFontHighlight", "LEFT")
     f.name:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -5)
+    f.name:SetPoint("RIGHT", f.skill, "LEFT", -4, 0)
     f.name:SetWordWrap(false)
     f.sub = font(f, "GameFontNormalSmall", "LEFT")
     f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -2)
+    f.sub:SetPoint("RIGHT", f, "RIGHT", 0, 0)
     f.sub:SetWordWrap(false)
-    f.whisper = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.whisper:SetSize(78, 20)
-    f.whisper:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -2)
-    f.whisper:SetScript("OnClick", function(self) Panel.Whisper(self.target) end)
-    f.name:SetPoint("RIGHT", f.whisper, "LEFT", -4, 0)
+    f:EnableMouse(true)
+    f:SetScript("OnEnter", function(self) Panel.PersonTip(self) end)
+    f:SetScript("OnLeave", hideTip)
 end
 BUILD.person, BUILD.alt = person, person
 function BUILD.offline(f)
     f.dot = f:CreateTexture(nil, "ARTWORK")
     f.dot:SetSize(12, 12)
     f.dot:SetPoint("LEFT", f, "LEFT", 2, 0)
-    f.name = font(f, "GameFontDisable", "LEFT")
+    f.skill = font(f, "GameFontHighlight", "RIGHT")
+    f.skill:SetPoint("RIGHT", f, "RIGHT", -Panel.SKILL_X, 0)
+    f.skill:SetWidth(Panel.SKILL_W)
+    f.skill:SetTextColor(unpack(Panel.OFFLINE))
+    f.name = font(f, "GameFontHighlight", "LEFT")
+    f.name:SetTextColor(unpack(Panel.OFFLINE))
     f.name:SetPoint("LEFT", f, "LEFT", 20, 0)
-    f.name:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+    f.name:SetPoint("RIGHT", f.skill, "LEFT", -4, 0)
     f.name:SetWordWrap(false)
+    f:EnableMouse(true)
+    f:SetScript("OnEnter", function(self) Panel.PersonTip(self) end)
+    f:SetScript("OnLeave", hideTip)
 end
 function BUILD.note(f)
     f.text = font(f, "GameFontDisableSmall", "LEFT")
@@ -630,11 +756,6 @@ local function buildDrawer(drawer)
     du.icon = drawer:CreateTexture(nil, "ARTWORK")
     du.icon:SetSize(40, 40)
     du.icon:SetPoint("TOPLEFT", drawer, "TOPLEFT", 16, -32)
-    local rule = drawer:CreateTexture(nil, "ARTWORK")
-    rule:SetPoint("TOPLEFT", drawer, "TOPLEFT", 14, -80)
-    rule:SetPoint("TOPRIGHT", drawer, "TOPRIGHT", -14, -80)
-    rule:SetHeight(1)
-    rule:SetColorTexture(0.6, 0.5, 0.25, 0.6)
     du.iconButton = CreateFrame("Frame", nil, drawer)
     du.iconButton:SetAllPoints(du.icon)
     du.iconButton:SetScript("OnEnter", function(self)
@@ -645,25 +766,87 @@ local function buildDrawer(drawer)
         GameTooltip:Show()
     end)
     du.iconButton:SetScript("OnLeave", hideTip)
+    -- The name on two lines at most, the profession and the recipe's
+    -- details under it, wherever the name ends (Panel.LayoutHeader).
     du.name = font(drawer, "GameFontHighlightLarge", "LEFT")
     du.name:SetPoint("TOPLEFT", du.icon, "TOPRIGHT", 10, -2)
     du.name:SetPoint("RIGHT", drawer, "RIGHT", -14, 0)
-    du.name:SetWordWrap(false)
+    du.name:SetWordWrap(true)
+    du.name:SetMaxLines(Panel.NAME_LINES)
     du.prof = font(drawer, "GameFontNormal", "LEFT")
     du.prof:SetPoint("TOPLEFT", du.name, "BOTTOMLEFT", 0, -4)
     du.prof:SetPoint("RIGHT", drawer, "RIGHT", -14, 0)
     du.prof:SetWordWrap(false)
+    du.info = font(drawer, "GameFontDisableSmall", "LEFT")
+    du.info:SetPoint("TOPLEFT", du.prof, "BOTTOMLEFT", 0, -3)
+    du.info:SetPoint("RIGHT", drawer, "RIGHT", -14, 0)
+    du.info:SetWordWrap(false)
     du.pick = font(drawer, "GameFontDisable", "CENTER")
     du.pick:SetPoint("LEFT", drawer, "LEFT", 20, 0)
     du.pick:SetPoint("RIGHT", drawer, "RIGHT", -20, 0)
-    local scroll = CreateFrame("ScrollFrame", nil, drawer, "ScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", drawer, "TOPLEFT", 14, -86)
-    scroll:SetPoint("BOTTOMRIGHT", drawer, "BOTTOMRIGHT", -28, 10)
+    -- The details in the browser's own inset.
+    du.inset = inset(drawer)
+    local scroll = CreateFrame("ScrollFrame", nil, du.inset, "ScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", du.inset, "TOPLEFT", 8, -4)
+    scroll:SetPoint("BOTTOMRIGHT", du.inset, "BOTTOMRIGHT", -26, 6)
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(PP.CraftersTab.DRAWER_W - 42, 1)
+    content:SetSize(PP.CraftersTab.DRAWER_W - 16 - 34, 1)
     scroll:SetScrollChild(content)
     if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
     du.scroll, du.content = scroll, content
+    du.drawer = drawer
+    Panel.LayoutHeader()
+end
+
+Panel.NAME_LINES = 2
+Panel.HEADER_MIN = 72      -- the icon's bottom (32 down, 40 tall)
+
+-- The inset starts under the header's lowest line: the icon, or the name
+-- (one or two lines), the profession and the recipe's details.
+function Panel.LayoutHeader()
+    local h = 0
+    if du.name:IsShown() then
+        h = 34 + (du.name:GetStringHeight() or 0) + 4 + (du.prof:GetStringHeight() or 0)
+        if du.info:IsShown() then h = h + 3 + (du.info:GetStringHeight() or 0) end
+    end
+    local top = math.max(Panel.HEADER_MIN, h) + 8
+    du.inset:ClearAllPoints()
+    du.inset:SetPoint("TOPLEFT", du.drawer, "TOPLEFT", 8, -top)
+    du.inset:SetPoint("BOTTOMRIGHT", du.drawer, "BOTTOMRIGHT", -8, 8)
+    return top
+end
+
+-- A recipe's details from the library: the skill it's learned at and
+-- where (trainer, vendor...), or nil.
+Panel.SOURCES = { "t", "v", "d", "q", "f", "p", "c" }
+function Panel.RecipeInfo(spell)
+    local r = Live.Recipe(spell)
+    if type(r) ~= "table" then return nil end
+    local parts = {}
+    if type(r.learn) == "number" then parts[#parts + 1] = L("CRAFTERS_LEARN", r.learn) end
+    local src = {}
+    if type(r.src) == "string" then
+        for _, k in ipairs(Panel.SOURCES) do
+            if r.src:find(k, 1, true) then src[#src + 1] = L("CRAFTERS_SRC_" .. k) end
+        end
+    end
+    if #src > 0 then parts[#parts + 1] = table.concat(src, ", ") end
+    return #parts > 0 and table.concat(parts, " · ") or nil
+end
+
+-- The crafters' summary without its zeros: "2 en ligne · 1 sur un autre perso".
+function Panel.SummaryText(online, alt)
+    local parts = {}
+    if online > 0 then parts[#parts + 1] = L("CRAFTERS_SUMMARY_ONLINE", online) end
+    if alt > 0 then parts[#parts + 1] = L("CRAFTERS_SUMMARY_ALT", alt) end
+    return table.concat(parts, " · ")
+end
+
+-- A material's count: what the bags hold, coloured (enough, some, none),
+-- over the need, neutral.
+function Panel.HaveText(have, need)
+    local c = have >= need and Panel.HAVE.enough or have > 0 and Panel.HAVE.some or Panel.HAVE.none
+    return c .. have .. "|r / " .. need
 end
 
 function Panel.SelectedRow()
@@ -692,20 +875,23 @@ function Panel.DetailElements(row, detail)
         if many then
             local prof = r.line and API.SkillLineName(r.line) or ""
             add({ kind = "recipe", text = L("CRAFTERS_RECIPE", (spellName(r.spell) or "#" .. r.spell) .. " — " .. prof) })
+            local info = Panel.RecipeInfo(r.spell)
+            if info then add({ kind = "info", text = info }) end
         end
-        add({ kind = "section", text = L("CRAFTERS_MATERIALS"), right = L("CRAFTERS_BAGS_NEED") })
+        add({ kind = "section", text = L("CRAFTERS_MATERIALS"), right = L("CRAFTERS_BAGS_NEED"), tip = "CRAFTERS_HAVE_TIP" })
         for _, rg in ipairs(r.reagents) do
-            local enough = rg.have >= rg.need
-            add({ kind = "reagent", item = rg.item, count = (enough and Panel.GREEN or Panel.RED) .. rg.have .. "/" .. rg.need .. "|r" })
+            add({ kind = "reagent", item = rg.item, count = Panel.HaveText(rg.have, rg.need) })
         end
         if not detail.pack then
             add({ kind = "section", text = L("CRAFTERS_GUILD_NONE") })
             add({ kind = "note", text = L("CRAFTERS_NO_PACK", Panel.PackWhy()) })
         else
-            add({ kind = "section", text = L("CRAFTERS_GUILD", r.counts.total) })
-            add({ kind = "summary", text = L("CRAFTERS_SUMMARY", r.counts.online - r.alt, r.alt) })
+            local some = r.counts.total > 0
+            add({ kind = "section", text = L("CRAFTERS_GUILD", r.counts.total),
+                  right = some and L("CRAFTERS_SKILL") or nil, rightX = Panel.SKILL_X })
+            if some then add({ kind = "summary", text = Panel.SummaryText(r.counts.online - r.alt, r.alt) }) end
             if stale then add({ kind = "note", text = Panel.ORANGE .. stale .. "|r" }) end
-            if r.counts.total == 0 then add({ kind = "note", text = L("CRAFTERS_NONE") }) end
+            if not some then add({ kind = "note", text = L("CRAFTERS_NONE") }) end
             local offline = {}
             for _, e in ipairs(r.people) do
                 if e.state == "online" then
@@ -731,16 +917,70 @@ end
 
 -- The skill of the character a row names (Codex on #82): the person's
 -- best, e.skill, only when the core has none for it.
-local function skillText(e, c)
-    local s = c and e.skills and e.skills[c.guid] or e.skill
-    return Panel.GREY .. " (" .. tostring(s) .. ")|r"
+local function skillOf(e, c)
+    return c and e.skills and e.skills[c.guid] or e.skill
 end
+
+-- A crafter's name in their class colour; offline, the colour dimmed.
+local function crafterName(c, dim)
+    local colors = rawget(_G, "RAID_CLASS_COLORS")
+    local col = type(colors) == "table" and c.classToken and colors[c.classToken]
+    local name = PP.Annuaire.Esc(c.name or "?")
+    if not col then return name end
+    if not dim and col.colorStr then return "|c" .. col.colorStr .. name .. "|r" end
+    if type(col.r) ~= "number" then return name end
+    local k = dim and Panel.DIM or 1
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(col.r * k * 255 + 0.5),
+                         math.floor(col.g * k * 255 + 0.5), math.floor(col.b * k * 255 + 0.5), name)
+end
+
+-- The character a crafter row shows: online, the crafter character playing,
+-- the one Chuchoter whispers, not the first by name (Codex, #82).
+local function shownChar(e)
+    if e.state == "online" and e.target then
+        for _, c in ipairs(e.chars) do
+            if c.guid == e.target.guid then return c end
+        end
+    end
+    return e.chars[1]
+end
+
+-- A crafter's tooltip: each of the person's crafter characters with its
+-- skill, where they play now, who Chuchoter reaches.
+function Panel.PersonTip(f)
+    local e = f.el and f.el.e
+    if not e then return end
+    GameTooltip:SetOwner(f, "ANCHOR_RIGHT")
+    local shown = shownChar(e)
+    GameTooltip:SetText(crafterName(shown))
+    for _, c in ipairs(e.chars) do
+        if #e.chars > 1 then
+            GameTooltip:AddDoubleLine(crafterName(c), L("CRAFTERS_TIP_SKILL", skillOf(e, c)), 1, 1, 1, 1, 1, 1)
+        else
+            GameTooltip:AddLine(L("CRAFTERS_TIP_SKILL", skillOf(e, c)), 1, 1, 1)
+        end
+    end
+    if e.state == "alt" and e.target then
+        local key = e.guess and "CRAFTERS_ON_ALT_GUESS" or "CRAFTERS_ON_ALT"
+        GameTooltip:AddLine(L(key, PP.Annuaire.Esc(e.target.name)), 1, 0.6, 0.2)
+    elseif e.state == "unknown" then
+        GameTooltip:AddLine(L("CRAFTERS_UNKNOWN"), 0.5, 0.5, 0.5)
+    end
+    if e.target then
+        GameTooltip:AddLine(L("CRAFTERS_TIP_WHISPER", PP.Annuaire.Esc(e.target.name)), 0.5, 0.5, 0.5, true)
+    end
+    GameTooltip:Show()
+end
+Panel.CrafterName = crafterName
 
 local function drawElement(f, el)
     if el.kind == "section" then
         f.text:SetText(el.text)
         f.right:SetText(el.right or "")
-    elseif el.kind == "recipe" or el.kind == "note" then
+        f.right:ClearAllPoints()
+        f.right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -(el.rightX or 0), 6)
+        f:EnableMouse(el.tip ~= nil)
+    elseif el.kind == "recipe" or el.kind == "note" or el.kind == "info" then
         f.text:SetText(el.text)
     elseif el.kind == "reagent" then
         f.icon:SetTexture(itemIcon(el.item) or 134400)
@@ -753,15 +993,9 @@ local function drawElement(f, el)
     elseif el.kind == "person" or el.kind == "alt" then
         local e = el.e
         f.dot:SetTexture(Panel.DOTS[e.state])
-        -- Online: the crafter character playing, the one Chuchoter whispers,
-        -- not the first by name (Codex, #82).
-        local shown = e.chars[1]
-        if e.state == "online" and e.target then
-            for _, c in ipairs(e.chars) do
-                if c.guid == e.target.guid then shown = c end
-            end
-        end
-        f.name:SetText(classColored(shown) .. skillText(e, shown))
+        local shown = shownChar(e)
+        f.name:SetText(crafterName(shown))
+        f.skill:SetText(tostring(skillOf(e, shown)))
         if e.state == "alt" then
             local key = e.guess and "CRAFTERS_ON_ALT_GUESS" or "CRAFTERS_ON_ALT"
             f.sub:SetText(Panel.ORANGE .. L(key, PP.Annuaire.Esc(e.target.name)) .. "|r")
@@ -777,7 +1011,8 @@ local function drawElement(f, el)
         f.whisper:SetShown(e.target ~= nil)
     elseif el.kind == "offline" then
         f.dot:SetTexture(Panel.DOTS.offline)
-        f.name:SetText(PP.Annuaire.Esc(el.e.chars[1].name) .. skillText(el.e, el.e.chars[1]))
+        f.name:SetText(crafterName(el.e.chars[1], true))
+        f.skill:SetText(tostring(skillOf(el.e, el.e.chars[1])))
     end
 end
 
@@ -791,6 +1026,8 @@ function Panel.DrawDrawer()
     du.icon:SetShown(row ~= nil)
     du.name:SetShown(row ~= nil)
     du.prof:SetShown(row ~= nil)
+    du.info:SetShown(false)
+    du.inset:SetShown(row ~= nil)
     du.pick:SetShown(row == nil)
     if not row then
         du.pick:SetText(L("CRAFTERS_PICK"))
@@ -805,10 +1042,15 @@ function Panel.DrawDrawer()
         local line = Live.LineOf(spell)
         if line and not seen[line] then
             seen[line] = true
-            profs[#profs + 1] = API.SkillLineName(line) or tostring(line)
+            profs[#profs + 1] = Panel.LineLabel({ id = line, name = API.SkillLineName(line) or tostring(line) })
         end
     end
     du.prof:SetText(table.concat(profs, " / "))
+    -- One recipe: its details in the header; several: under each one's title.
+    local info = #row.spells == 1 and Panel.RecipeInfo(row.spells[1]) or nil
+    du.info:SetText(info or "")
+    du.info:SetShown(info ~= nil)
+    Panel.LayoutHeader()
     local y = 0
     for _, el in ipairs(Panel.DetailElements(row, Live.Detail(row))) do
         local f = take(el.kind)
@@ -834,6 +1076,18 @@ local function packText()
     return L("CRAFTERS_PACK_NONE", Panel.PackWhy())
 end
 
+-- The date's tooltip: the pack's source and date, presence read live, and
+-- what the data can't know.
+function Panel.PackTip(owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:SetText(L("CRAFTERS_PACK_TIP_TITLE"), 1, 0.82, 0)
+    GameTooltip:AddLine(packText(), 1, 1, 1, true)
+    GameTooltip:AddLine(L("CRAFTERS_PACK_TIP_SOURCE"), 1, 1, 1, true)
+    GameTooltip:AddLine(L("CRAFTERS_PACK_TIP_LIVE"), 1, 1, 1, true)
+    GameTooltip:AddLine(L("CRAFTERS_PACK_TIP_LIMITS"), 0.5, 0.5, 0.5, true)
+    GameTooltip:Show()
+end
+
 -- The page's texts (the language can change) and lists, as `view` says.
 function Panel.Redraw()
     local page = PP.CraftersTab.Page()
@@ -841,10 +1095,14 @@ function Panel.Redraw()
     if not ui then build(page) end
     ui.title:SetText(L("CRAFTERS_TITLE"))
     ui.pack:SetText(packText())
+    ui.packTip:SetWidth(math.min(300, (ui.pack:GetUnboundedStringWidth() or 0) + 4))
     ui.catsTitle:SetText(L("CRAFTERS_CATEGORIES"))
     if ui.search.Instructions then ui.search.Instructions:SetText(L("CRAFTERS_SEARCH")) end
-    if ui.filters.SetDefaultText then ui.filters:SetDefaultText(L("CRAFTERS_FILTERS")) end
-    if ui.filters.Text and not ui.filters.SetupMenu then ui.filters.Text:SetText(L("CRAFTERS_FILTERS")) end
+    local nf = Panel.FilterCount()
+    local ftext = nf > 0 and L("CRAFTERS_FILTERS_N", nf) or L("CRAFTERS_FILTERS")
+    if ui.filters.SetText then ui.filters:SetText(ftext)
+    elseif ui.filters.Text then ui.filters.Text:SetText(ftext) end
+    if ui.filters.ValidateResetState then ui.filters:ValidateResetState() end
     if ui.prof.SetDefaultText then ui.prof:SetDefaultText(L("CRAFTERS_ALL_PROFS")) end
     if ui.prof.GenerateMenu then ui.prof:GenerateMenu() end
     ui.cols.name.text:SetText(L("CRAFTERS_COL_ITEM"))
@@ -867,6 +1125,7 @@ function Panel.Redraw()
     for i, row in ipairs(rows) do items[i] = { row = row, odd = i % 2 == 1 } end
     setItems(ui.list, items)
     ui.empty:SetText(#rows == 0 and L("CRAFTERS_EMPTY") or "")
+    ui.count:SetText(#rows == 0 and "" or #rows == 1 and L("CRAFTERS_COUNT_ONE") or L("CRAFTERS_COUNT", #rows))
     local waiting = Live.Waiting()
     ui.waiting:SetText(waiting > 0 and L("CRAFTERS_WAITING", waiting) or "")
     Panel.DrawDrawer()
@@ -891,6 +1150,13 @@ end)
 Live.OnChange(function(what)
     if what == "toggle" then
         if not Live.On() then view.selected = nil end
+        return
+    end
+    -- The bags change the materials' counts: the drawer alone, unless the
+    -- list is filtered by them.
+    if what == "bags" and not view.reagents then
+        local page = PP.CraftersTab.Page()
+        if page and page:IsVisible() and ui then Panel.DrawDrawer() end
         return
     end
     Panel.Redraw()

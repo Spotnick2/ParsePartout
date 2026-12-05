@@ -175,7 +175,14 @@ is from 2026-10-24), so each move compares its old table with the library's.
   - **Artisans** (Crafters): the number in the guild.
 
   Columns sort. The default is by name, A to Z (the owner, 2026-12-05); a column's first click
-  puts the highest number first, the second the lowest.
+  puts the highest number first, the second the lowest. Each header's tooltip says what its
+  column holds. A zero is dimmed, an online count above zero green, the crafters' count
+  neutral; a favourite has the auction house's gold star on its icon's corner. Under the list,
+  the number of items matching ("12 objets").
+- **Whole rows** (#82, the owner's review): each list's box is as tall as a whole number of
+  rows (`Panel.Snap`, again when its inset's size changes). The wheel moves a list one row at a
+  time (the view's pan extent is the row's), so at either end no row shows cut in half; only a
+  dragged scroll thumb can stop between two.
 - **Item names are there at once, mostly** (run #645: all 24 high-level crafted items named by
   `GetItemNameByID` without a request, seven minutes into a session; enchantment spell names
   too). So the rows have their names from the first draw. What follows is the fallback for an
@@ -195,19 +202,39 @@ is from 2026-10-24), so each move compares its old table with the library's.
   global hook on every item tooltip.
 - **The top bar:**
   - **Recherche** (a search box), folded: no case, no accents, as the Annuaire's search;
-  - **the profession dropdown:** Toutes les professions, or one, named by the client;
-  - **Filtres:** Connu dans la guilde; En ligne seulement; J'ai les composants. This last one
-    compares the reagents with `GetItemCount` (bags only), so it's cheap and needs no cache.
+  - **the profession dropdown:** Toutes les professions, or one, named by the client, each with
+    its icon (`C_TradeSkillUI.GetTradeSkillTexture`, the guild roster's own call; none when the
+    client has none). The list is the catalogue's professions, never a fixed one: Forever's
+    library has a few Herbalism, Skinning and Fishing recipes, so they're there;
+  - **Filtres:** two groups, each titled: *Dans la guilde* (Connu dans la guilde; Disponible
+    maintenant, a crafter online or on an alt) and *Pour moi* (J'ai les composants, which
+    compares the reagents with `GetItemCount`, bags only, so it's cheap and needs no cache). The
+    button counts them ("Filtres (2)"), and Blizzard's own reset button sits on its corner while
+    one is on (`WowDropdownFilterBehaviorMixin`).
+  - **The menus' look is Blizzard's** (#82): the profession and filter menus are the client's
+    own menu frames, translucent as every dropdown in Forever. Making them opaque would mean
+    writing Blizzard's pooled menu frame, which the module never does.
+  - **The date** reads "Armurerie mise à jour le 4 déc." and its tooltip says where the data
+    comes from (Battle.net's Armory, once a day), that presence is read live, and what it
+    can't know (a recipe learned since, a character the Armory doesn't show).
 
 ### The detail drawer
 
-The drawer is the "Recipe details" panel of the mockup:
-- **The item:** its icon, name and profession. Its tooltip is the game's own (the item's, or the
-  spell's for an enchantment).
-- **Composants** (Materials): one row per reagent, **Sacs / Requis** (Bags / Need): green when
-  the bags hold enough, red otherwise. The bag count is the player's own.
+The drawer is the "Recipe details" panel of the mockup, on the page's own dark background,
+its details in the list's inset:
+- **The item:** its icon, name and profession (with its icon). The name wraps on two lines at
+  most, and what follows moves down with it (`Panel.LayoutHeader`). With one recipe, its
+  details from the library come under the profession: the skill it's learned at and where
+  (trainer, vendor, drop, quest...); with several, under each one's title. Its tooltip is the
+  game's own (the item's, or the spell's for an enchantment).
+- **Composants** (Materials): one row per reagent with the game's own item tooltip,
+  **Possédé / Requis** (Have / Need): what the bags hold green when enough, amber when some,
+  a muted red when none, the need neutral. The header's tooltip says the bank doesn't count.
+  The counts follow `BAG_UPDATE_DELAYED`, redrawing the drawer alone unless the list is
+  filtered by them.
 - **Artisans de la guilde (N):**
-  - a summary: "3 en ligne · 1 sur un alt";
+  - a summary without its zeros: "3 en ligne · 1 sur un autre perso", "1 en ligne", or nothing;
+    with no crafter at all, "Aucun artisan connu dans la guilde." and no summary;
   - a **Masquer hors ligne** checkbox (hide offline), saved;
   - **the online crafters:** a green dot, the name in class colour, and **Chuchoter**, which opens
     the chat box prefilled with `/w Name`. Nothing is sent by itself. Counts and lists are of
@@ -221,10 +248,15 @@ The drawer is the "Recipe details" panel of the mockup:
     guess, as in the Annuaire. Chuchoter goes to the character online;
   - **unknown presence** (a secret flag: both `online` and `offline` false) is shown as unknown,
     neither online nor offline;
-  - **Hors ligne (N)**, in grey, with no button. A crafter's skill in that profession sits beside
-    the name, from the pack.
+  - **Hors ligne (N)**, their names in their class colour dimmed, with no button.
+  - **The skill** in its own column (headed Compétence), the character's own in that
+    profession, from the pack. **Chuchoter** is the Groupes board's secondary button (dark,
+    gold text), not the red one.
+  - **A crafter's tooltip:** each of the person's crafter characters with its skill, where
+    they play now ("En ligne sur …"), and who Chuchoter reaches.
 
-The order: online first, then on an alt, then by skill (highest first), then by name.
+The order: online first, then on an alt, then unknown, then offline; by name within each (the
+owner's review, #82: every one of them knows the recipe, and the skill has its column).
 
 ## 5. Joining the data
 
@@ -480,7 +512,7 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
 6. **The look against the mockup:** the categories' buttons, the stripes, the sort arrow, the
    counts, the drawer's sections and dots, at the owner's UI scale (0.64).
 7. **The data:** the counts against the Annuaire (a crafter on an alt, a guessed link, one
-   offline), Chuchoter on the character playing and that one named with its own skill, Sacs / Requis against the
+   offline), Chuchoter on the character playing and that one named with its own skill, Possédé / Requis against the
    bags and again after moving a reagent out (the reagents filter too), the search with
    accents, the profession and the three filters, a favourite kept after `/reload`.
 8. **The switch:** off in Options > Artisans, the tab, the page and the drawer go at once; on, the
@@ -488,3 +520,10 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
    changed with the page open: the tab's tooltip, the page and the drawer follow.
 9. **Combat:** the window open when combat starts, our page shown; the pack loaded after combat
    when the page first showed in combat.
+10. **The polish (#82, the owner's review):** a long name (Flask of Chromatic Resistance) on two
+   lines and the details under it; the drawer as dark as the list; the professions' icons in
+   the menu and on its button (an icon missing means `GetTradeSkillTexture` gave none for that
+   line); "Filtres (2)" and the reset button on its corner; no category cut in half at the top
+   or bottom after scrolling with the wheel; the tooltips on the column headers, the date, a
+   reagent, a crafter; an item most of the guild can make (a First Aid
+   bandage) scrolls smoothly with Masquer hors ligne off.

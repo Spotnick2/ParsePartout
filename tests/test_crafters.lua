@@ -153,12 +153,13 @@ byId[102], byGuid[rows[2].guid] = rows[2], rows[2]
 local lost = C.People({ { id = 999, skill = 300, spells = { 11 } } }, d)
 eq(#lost, 0, "a pack character missing from the roster isn't added")
 
--- Order: same state by skill, highest first, then by name.
-byGuid[rows[3].guid] = { name = "Tamsa Oruel", guid = rows[3].guid, online = true, offline = false }
+-- Order: same state by name, whatever the skill (every one of them knows
+-- the recipe; the skill has its own column).
+byGuid[rows[3].guid] = { name = "Aldo Fenwick", guid = rows[3].guid, online = true, offline = false }
 byId[103] = byGuid[rows[3].guid]
 people = C.People(C.CraftersOf({ spells = { 11, 30, 31 } }, index), d)
-eq(people[1].chars[1].name, "Lorn Vessik", "two online: the higher skill first (280)")
-eq(people[2].chars[1].name, "Tamsa Oruel", "  then the lower (120)")
+eq(people[1].chars[1].name, "Aldo Fenwick", "two online: by name, the lower skill (120) first")
+eq(people[2].chars[1].name, "Lorn Vessik", "  then the higher (280)")
 
 --------------------------------------------------------------------------------
 -- The list: search, profession, filters, sort

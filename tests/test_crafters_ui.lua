@@ -10,7 +10,11 @@
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
-RAID_CLASS_COLORS = { WARRIOR = { colorStr = "ffc69b6d" }, MAGE = { colorStr = "ff3fc7eb" } }
+RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43, colorStr = "ffc69b6d" },
+                      MAGE = { r = 0.25, g = 0.78, b = 0.92, colorStr = "ff3fc7eb" } }
+-- Alchemy's icon, as the client gives a profession's; none for the others.
+C_TradeSkillUI.GetTradeSkillTexture = function(line) return line == 171 and 136240 or nil end
+local ALCHEMY = "|T136240:16:16:0:0|t Alchimie"
 
 local function guidOf(id) return string.format("Player-4395-%08X", id) end
 local function member(name, id, extra)
@@ -35,9 +39,9 @@ WoW.guild = {
 -- and 5002 both make the potion (an item made two ways, Codex F5).
 local RECIPES = {
     [5001] = { spell = 5001, line = 171, makes = 7001, level = 20, reagents = { 7101, 2, 7102, 1 } },
-    [5002] = { spell = 5002, line = 171, makes = 7001, level = 20, reagents = { 7103, 1 } },
+    [5002] = { spell = 5002, line = 171, makes = 7001, level = 20, reagents = { 7103, 1 }, learn = 125, src = "v" },
     [5003] = { spell = 5003, line = 333, enchant = true, reagents = { 7104, 3 } },
-    [5004] = { spell = 5004, line = 164, makes = 7002, level = 45, reagents = { 7105, 12 } },
+    [5004] = { spell = 5004, line = 164, makes = 7002, level = 45, reagents = { 7105, 12 }, learn = 210, src = "td" },
     [5005] = { spell = 5005, line = 171, makes = 7003, reagents = {} },
     [5006] = { spell = 5006, line = 171, makes = 7004, level = 30, reagents = { 7101, 1 } },
 }
@@ -297,22 +301,37 @@ ui.prof._menu(ui.prof, root)
 eq(root.items[1].text, "Tous les métiers", "the profession menu: all first")
 local labels = {}
 for _, it in ipairs(root.items) do labels[#labels + 1] = it.text end
-eq(table.concat(labels, ", "), "Tous les métiers, 164, 333, Alchimie", "  then each, by the client's name")
+eq(table.concat(labels, ", "), "Tous les métiers, 164, 333, " .. ALCHEMY,
+    "  then each, by the client's name, with its icon when the client has one")
 root.items[2].select()
 eq(names(), "Cuirasse d'ardoise", "  one profession's items")
 root.items[1].select()
 local froot = WoW.menuRoot()
 ui.filters._menu(ui.filters, froot)
-eq(#froot.items, 3, "the filters: three checkboxes")
-froot.items[2].select()
+local fkinds = {}
+for _, it in ipairs(froot.items) do fkinds[#fkinds + 1] = it.kind end
+eq(table.concat(fkinds, " "), "title checkbox checkbox divider title checkbox",
+    "the filters: the guild's two, then mine, each group titled")
+eq(froot.items[1].text .. " / " .. froot.items[5].text, "Dans la guilde / Pour moi", "  the groups")
+eq(froot.items[3].text, "Disponible maintenant", "  online or on an alt: available now")
+eq(ui.filters:GetText(), "Filtres", "  none on: the button says Filtres")
+froot.items[3].select()
 eq(names(), "Potion de vigueur", "  a crafter online")
-froot.items[2].select()
+eq(ui.filters:GetText(), "Filtres (1)", "  one on: counted on the button")
+check(ui.filters._resetShown == true, "  and Blizzard's reset button shown")
 froot.items[3].select()
+check(ui.filters._resetShown == false, "  none on: the reset button hidden")
+froot.items[6].select()
 eq(names(), "Élixir tardif, Potion de vigueur", "  the reagents in my bags")
-froot.items[3].select()
-froot.items[1].select()
+froot.items[2].select()
+eq(ui.filters:GetText(), "Filtres (2)", "  two on: two")
+ui.filters._default()
+eq(ui.filters:GetText(), "Filtres", "  the reset turns every filter off")
+eq(Panel.FilterCount(), 0, "  none left on")
+froot.items[2].select()
 eq(names(), "Cuirasse d'ardoise, Enchantement de bracelets : rêve, Potion de vigueur", "  known in the guild")
-froot.items[1].select()
+eq(ui.count:GetText(), "3 objets", "  the matching items counted")
+froot.items[2].select()
 
 -- The drawer: the potion's two recipes, each with its materials and people.
 Panel.Select(potion)
@@ -323,21 +342,38 @@ local function drawn_()
 end
 local du = Panel._du()
 eq(drawer.TitleContainer.TitleText:GetText(), "Détails de la recette", "the drawer's title in its own title bar")
+local bgPoint, _, _, bgX, bgY = drawer.bg:GetPoint(1)
+eq(bgPoint .. " " .. bgX .. " " .. bgY, "TOPLEFT 2 -21", "  the page's dark background, under its title bar")
+eq(table.concat(drawer.bg._color, ","), table.concat(Tab.BG, ","), "  in the page's colour")
 eq(du.name:GetText(), "Potion de vigueur", "the drawer: the item")
-eq(du.prof:GetText(), "Alchimie", "  its profession")
+eq(du.prof:GetText(), ALCHEMY, "  its profession, with its icon")
+check(not du.info:IsShown(), "  two recipes: no recipe details in the header")
+eq(du.name._maxLines, 2, "  the name wraps, on two lines at most")
 local kinds = {}
 for _, f in ipairs(drawn_()) do kinds[#kinds + 1] = f.kind end
-eq(table.concat(kinds, " "), "recipe section reagent reagent section summary person alt recipe section reagent section summary alt",
-    "  each recipe: its materials, its crafters (Codex F5)")
+eq(table.concat(kinds, " "), "recipe section reagent reagent section summary person alt recipe info section reagent section summary alt",
+    "  each recipe: its details, materials and crafters (Codex F5)")
 local els = drawn_()
 eq(els[1].text:GetText(), "Recette : Potion de vigueur — Alchimie", "  a recipe's header: its spell and profession")
-eq(els[3].count:GetText(), "|cff1eff002/2|r", "  a reagent I have enough of, green")
+eq(els[2].right:GetText(), "Possédé / Requis", "  the materials: Possédé / Requis")
+check(els[2]:IsMouseEnabled(), "  its header has a tooltip")
+els[2]:GetScript("OnEnter")(els[2])
+check(GameTooltip._lines[1]:find("La banque ne compte pas", 1, true), "  saying the bags count, not the bank")
+eq(els[3].count:GetText(), "|cff1eff002|r / 2", "  a reagent I have enough of: green, the need neutral")
 eq(els[4].text:GetText(), "Fiole vide", "  by the client's name")
+els[4]:GetScript("OnEnter")(els[4])
+eq(GameTooltip._item, 7102, "  the reagent's own tooltip")
 eq(els[5].text:GetText(), "Artisans de la guilde (2)", "  the crafters counted")
+eq(els[5].right:GetText(), "Compétence", "  the skill column's header")
+check(not els[5]:IsMouseEnabled(), "  no tooltip on it")
 eq(els[6].text:GetText(), "1 en ligne · 1 sur un autre perso", "  online and on an alt")
-eq(els[11].count:GetText(), "|cffff20200/1|r", "  one I lack, red")
+eq(els[10].text:GetText(), "Apprise à 125 · marchand", "  the second recipe's details from the library")
+eq(els[12].count:GetText(), "|cffc85a500|r / 1", "  one I lack: a muted red")
 check(els[7].name:GetText():find("|cff3fc7ebÉlodie Marchand|r", 1, true), "an online crafter in her class colour")
+eq(els[7].skill:GetText(), "300", "  her skill in its own column")
 check(els[7].whisper:IsShown() and els[7].whisper.target == "Élodie Marchand", "  Chuchoter on her")
+check(els[7].whisper.secondary, "  the board's secondary button, not the red one")
+eq(els[7].whisper:GetText(), "Chuchoter", "  its text")
 check(els[8].sub:GetText():find("En ligne sur Gaspard Roux", 1, true), "one on an alt: the alt named")
 els[8].whisper:GetScript("OnClick")(els[8].whisper)
 eq(WoW.tells[#WoW.tells], "Gaspard Roux", "  Chuchoter opens a whisper to the alt playing")
@@ -347,7 +383,13 @@ Panel.Select(enchant)
 kinds = {}
 for _, f in ipairs(drawn_()) do kinds[#kinds + 1] = f.kind end
 eq(table.concat(kinds, " "), "section reagent section summary section offline", "the enchantment's one crafter offline")
+eq(drawn_()[4].text:GetText(), "", "  nobody reachable: the summary says no zero")
 eq(drawn_()[5].text:GetText(), "Hors ligne (1)", "  under Hors ligne (1)")
+eq(drawn_()[6].name:GetText(), "|cff3095b0Hélène Brun|r", "  in her class colour, dimmed")
+eq(drawn_()[6].skill:GetText(), "290", "  her skill in the same column")
+drawn_()[6]:GetScript("OnEnter")(drawn_()[6])
+eq(GameTooltip._lines[2], "Compétence : 290", "  her tooltip: her skill")
+eq(#GameTooltip._lines, 2, "  and no whisper line: she can't be reached")
 drawn_()[4].box:SetChecked(true)
 drawn_()[4].box:GetScript("OnClick")(drawn_()[4].box)
 check(PP.db.craftersHideOffline, "Masquer hors ligne is saved")
@@ -564,7 +606,7 @@ eq(last.kind, "note", "  the drawer explains")
 check(last.text:GetText():find("Sans le pack Armurerie", 1, true), "  " .. last.text:GetText())
 PP.Settings.SetArmory(true)
 check(Live.Counts(potion) ~= nil, "on again: the counts are back")
-check(ui.pack:GetText():find("Armurerie du ", 1, true), "  and the header its date")
+check(ui.pack:GetText():find("Armurerie mise à jour le ", 1, true), "  and the header its date")
 
 -- The 30-day limit: refused at built + TTL + 1, redrawn by its timer.
 Tab.Hide()
@@ -584,6 +626,8 @@ local frTip = tab.tooltipText
 PP.Settings.SetLanguage("en")
 check(tab.tooltipText ~= frTip and tab.tooltipText == PP.L("CRAFTERS_TAB_TOOLTIP"), "a language change: the tab's tooltip")
 eq(ui.title:GetText(), "Guild Crafts", "  the open page redrawn")
+eq(ui.filters:GetText(), "Filters", "  the filter button")
+check(ui.count:GetText():find("^%d+ items$"), "  the item count: " .. ui.count:GetText())
 PP.Settings.SetLanguage("auto")
 eq(tab.tooltipText, frTip, "  and back")
 
@@ -604,7 +648,13 @@ end
 check(roux ~= nil, "two crafters of one person, one online: online, Chuchoter on him")
 check(roux and roux.name:GetText():find("Gaspard Roux", 1, true) and not roux.name:GetText():find("Fabien", 1, true),
     "  the row names him, not the first by name (" .. tostring(roux and roux.name:GetText()) .. ")")
-check(roux and roux.name:GetText():find("(240)", 1, true), "  with his own skill, not the person's best")
+eq(roux and roux.skill:GetText(), "240", "  with his own skill, not the person's best")
+roux:GetScript("OnEnter")(roux)
+eq(GameTooltip._lines[1], "|cff3fc7ebGaspard Roux|r", "  his tooltip: his name")
+eq(GameTooltip._lines[2] .. " | " .. GameTooltip._lines[3],
+    "|cffc69b6dFabien Roux|r\tCompétence : 250 | |cff3fc7ebGaspard Roux|r\tCompétence : 240",
+    "  each of the person's crafters with their own skill")
+eq(GameTooltip._lines[#GameTooltip._lines], "Chuchoter s'adresse à Gaspard Roux.", "  and who Chuchoter reaches")
 
 -- The bags change with the page open: Sacs / Requis and the reagents filter follow.
 local function reagentCount(item)
@@ -612,18 +662,74 @@ local function reagentCount(item)
         if f.kind == "reagent" and f.el.item == item then return f.count:GetText() end
     end
 end
-eq(reagentCount(7101), "|cff1eff002/2|r", "the bags: enough")
+eq(reagentCount(7101), "|cff1eff002|r / 2", "the bags: enough")
+-- Without the reagents filter, the bags redraw the drawer, not the list.
+local redraws, realRedraw = 0, Panel.Redraw
+Panel.Redraw = function(...) redraws = redraws + 1; return realRedraw(...) end
+WoW.bags[7101] = 1
+WoW.fire("BAG_UPDATE_DELAYED")
+Panel.Redraw = realRedraw
+eq(redraws, 0, "  no reagents filter: the list isn't redrawn")
+eq(reagentCount(7101), "|cffffb8331|r / 2", "  the drawer's count follows: some, amber")
+WoW.bags[7101] = 2
+WoW.fire("BAG_UPDATE_DELAYED")
 local fr2 = WoW.menuRoot()
 ui.filters._menu(ui.filters, fr2)
-fr2.items[3].select()
+fr2.items[6].select()
 eq(names(), "Élixir tardif, Potion de vigueur", "  the reagents filter on")
 WoW.bags[7101] = 1
 WoW.fire("BAG_UPDATE_DELAYED")
-eq(reagentCount(7101), "|cffff20201/2|r", "  one moved out of the bags: red at once")
+eq(reagentCount(7101), "|cffffb8331|r / 2", "  one moved out of the bags: amber at once")
 eq(names(), "Élixir tardif", "  and the filter drops what I can't make now")
 WoW.bags[7101] = 2
 WoW.fire("BAG_UPDATE_DELAYED")
-fr2.items[3].select()
+fr2.items[6].select()
+
+-- One recipe: its details in the header; the inset starts under the
+-- header's lowest line.
+local cuirass2 = Live.Catalogue().byKey.i7002
+Panel.Select(cuirass2)
+check(du.info:IsShown(), "one recipe: its details in the header")
+eq(du.info:GetText(), "Apprise à 210 · entraîneur, butin", "  the skill it's learned at and where")
+local shortTop = Panel.LayoutHeader()
+local realHeight = du.name.GetStringHeight
+du.name.GetStringHeight = function() return 36 end        -- a name on two lines
+local longTop = Panel.LayoutHeader()
+du.name.GetStringHeight = realHeight
+check(longTop > shortTop, "  a name on two lines moves the details down (" .. shortTop .. " -> " .. longTop .. ")")
+local _, _, _, _, insetY = du.inset:GetPoint(1)
+eq(insetY, -longTop, "  the inset under it")
+Panel.LayoutHeader()
+
+-- The list: zeros dimmed, online green, crafters neutral; a favourite's star.
+eq(Panel.CountText(0, true), "|cff8080800|r", "the list: a zero dimmed")
+eq(Panel.CountText(2, true), "|cff1eff002|r", "  someone online, green")
+eq(Panel.CountText(3, false), "3", "  the crafters, neutral")
+eq(Panel.CountText(nil, true), "—", "  without the pack, a dash")
+PP.Settings.ToggleCraftersFavorite(cuirass2.key)
+local starred
+_, rowsDrawn = WoW.drawList(ui.list)
+for _, b in ipairs(rowsDrawn) do
+    if b.el.row.key == cuirass2.key then starred = b.star:IsShown() end
+end
+check(starred, "  a favourite shows its star")
+PP.Settings.ToggleCraftersFavorite(cuirass2.key)
+
+-- The headers' tooltips, the date's.
+ui.cols.online:GetScript("OnEnter")(ui.cols.online)
+check(GameTooltip._lines[2]:find("joignables maintenant", 1, true), "a column's tooltip says what it counts")
+Panel.PackTip(ui.packTip)
+check(table.concat(GameTooltip._lines, " "):find("Battle.net", 1, true), "the date's tooltip: where the data comes from")
+check(table.concat(GameTooltip._lines, " "):find("en direct", 1, true), "  and that presence is live")
+
+-- A list box keeps whole rows.
+local holder, box = CreateFrame("Frame"), CreateFrame("Frame")
+holder:SetHeight(200)
+Panel.Snap(box, holder, 32, 4, 24)
+eq(box:GetHeight(), 144, "a list's box: whole rows (6 of 24 in 164)")
+holder:SetHeight(300)
+holder:GetScript("OnSizeChanged")(holder)
+eq(box:GetHeight(), 264, "  again when its container's size changes")
 Tab.Hide()
 WoW.bags[7101] = 1
 WoW.fire("BAG_UPDATE_DELAYED")

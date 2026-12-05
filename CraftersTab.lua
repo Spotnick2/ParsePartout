@@ -553,10 +553,17 @@ local function build(f)
     local d, panelled = API.SafeFrame("Frame", clip, "DefaultPanelTemplate", "NineSlice")
     drawer = d
     drawer:SetWidth(CraftersTab.DRAWER_W)
-    if not panelled then
-        drawer.bg = drawer:CreateTexture(nil, "BACKGROUND")
+    -- The page's own dark background inside the panel's frame (under its
+    -- title bar, as the page sits in the window), so the drawer and the
+    -- browser are one surface.
+    drawer.bg = drawer:CreateTexture(nil, "BACKGROUND", nil, 1)
+    drawer.bg:SetColorTexture(unpack(CraftersTab.BG))
+    if panelled then
+        local P = CraftersTab.PAGE
+        drawer.bg:SetPoint("TOPLEFT", drawer, "TOPLEFT", P.left, P.top)
+        drawer.bg:SetPoint("BOTTOMRIGHT", drawer, "BOTTOMRIGHT", P.right, P.bottom)
+    else
         drawer.bg:SetAllPoints(drawer)
-        drawer.bg:SetColorTexture(unpack(CraftersTab.BG))
     end
     drawer:EnableMouse(true)
     local close = API.SafeFrame("Button", drawer, "UIPanelCloseButtonDefaultAnchors")
