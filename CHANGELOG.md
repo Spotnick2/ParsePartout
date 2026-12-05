@@ -21,6 +21,16 @@ Release notes are in French first, then English.
   groupes »). Vous choisissez de quels rangs de la guilde. Les deux options sont désactivées par
   défaut : page Groupes des options.
 
+- **Artisans de la guilde** : un nouvel onglet dans la fenêtre des métiers montre qui, dans la
+  guilde, sait fabriquer un objet. Les objets sont rangés par catégories, comme à l'hôtel des
+  ventes, avec une recherche, un choix de métier et des filtres (connu dans la guilde, un artisan
+  en ligne, j'ai les composants). Cliquez sur un objet pour voir ses composants, avec ce que vos
+  sacs en contiennent, et ses artisans : ceux en ligne d'abord, ceux qui jouent un autre de leurs
+  personnages (« En ligne sur … »), puis ceux hors ligne, avec un bouton **Chuchoter**. Un clic
+  droit ajoute un objet aux favoris. Les artisans viennent du pack Parse Partout Armurerie ; sans
+  lui, la liste montre quand même les objets et leurs composants. Pour le désactiver : page
+  Artisans des options.
+
 ---
 
 - **The race in the directory**: a character's tooltip now gives their race with their level and
@@ -36,6 +46,15 @@ Release notes are in French first, then English.
   (an option), never a sound, and at most one notice a minute: later ones are merged ("And 2
   more groups"). You choose which guild ranks. Both options are off by default: the options'
   Groups page.
+
+- **Guild crafters**: a new tab in the profession window shows who in the guild can make an item.
+  Items are sorted into categories, as at the auction house, with a search, a profession choice
+  and filters (known in the guild, a crafter online, I have the reagents). Click an item to see
+  its reagents, with how many your bags hold, and its crafters: those online first, those playing
+  another of their characters ("Online as …"), then those offline, with a **Whisper** button. A
+  right-click adds an item to your favorites. The crafters come from the Parse Partout Armory
+  pack; without it, the list still shows the items and their reagents. To turn it off: the
+  Crafters page of the options.
 
 ## v1.2.0
 

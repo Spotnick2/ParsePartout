@@ -1,0 +1,483 @@
+-- CraftersLive.lua: the guild crafters' core on the client (#8,
+-- docs/CRAFTERS.md sections 4, 5 and 7), as GroupesLive is the board's: the
+-- library, the Armory pack and the roster fed to Crafters.lua's pure core,
+-- the item names, the categories, the kill switch. CraftersTab.lua and
+-- CraftersPanel.lua draw what it answers.
+--
+-- Every read of the pack goes through Armory.Data (Codex F7): the switch off,
+-- the pack refused or past 30 days, and the index goes with it. Presence
+-- comes from the newest roster read, the alt links from the model (Codex F8).
+
+ParsePartout = ParsePartout or {}
+local PP = ParsePartout
+local API = PP.API
+local C, CD = PP.Crafters, PP.CraftersData
+local Live = {}
+PP.CraftersLive = Live
+
+Live.LIB = "LibForeverRecipes-1.0"
+Live.MAX_PENDING = 20       -- names asked of the server at once (Codex F10)
+Live.NAME_TIMEOUT = 10      -- s: a name not answered by then is given up for the session
+Live.TIP_NAMES = 3          -- the online crafters a row's tooltip names
+
+local cache = C.NewCache()
+local listeners = {}
+local generation = 0        -- the roster or the pack changed: counts and people are read again
+local placed                -- the catalogue's categories: { cat, roots, nodes }
+local names, retired = {}, {}
+local pending, queue, queued, nPending = {}, {}, {}, 0
+local counts, countsFor = {}, nil
+local people                -- { gen, byId, model }
+local redrawToken, redrawQueued = 0, false
+local expiryToken = 0
+local events = CreateFrame("Frame")
+
+local function plain(v) if not API.IsSecret(v) then return v end end
+
+function Live.On() return PP.db ~= nil and PP.db.crafters ~= false end
+function Live.HideOffline() return PP.db ~= nil and PP.db.craftersHideOffline == true end
+function Live.Favorite(key)
+    local favs = PP.db and rawget(PP.db, "craftersFavorites")
+    return type(favs) == "table" and favs[key] == true
+end
+
+-- fn(what): "roster", "pack", "names", "favorites", "setting", "toggle".
+function Live.OnChange(fn) listeners[#listeners + 1] = fn end
+local function notify(what)
+    for _, fn in ipairs(listeners) do
+        local ok, err = pcall(fn, what)
+        if not ok then API.Fail("crafters " .. what, err) end
+    end
+end
+
+-- Something the lists depend on changed: the roster and the pack invalidate
+-- the counts and the people.
+function Live.Changed(what)
+    if what == "roster" or what == "pack" then generation = generation + 1 end
+    -- The Armory switch turned on with the page open: the pack is read now
+    -- (or after combat), as on the page's show.
+    if what == "pack" and Live.On() and PP.CraftersTab.IsShown() then PP.Armory.Shown(Live._surface) end
+    notify(what)
+end
+
+--------------------------------------------------------------------------------
+-- The library and the catalogue
+--------------------------------------------------------------------------------
+
+function Live.Lib()
+    local stub = rawget(_G, "LibStub")
+    if type(stub) ~= "table" or type(stub.GetLibrary) ~= "function" then return nil end
+    local ok, lib = pcall(stub.GetLibrary, stub, Live.LIB, true)
+    return ok and lib or nil
+end
+
+local function recipe(spell)
+    local lib = Live.Lib()
+    if not lib then return nil end
+    local ok, r = pcall(lib.Recipe, lib, spell)
+    return ok and r or nil
+end
+
+-- An item's class, subclass, slot (equip location) and icon, or nil.
+local function itemInfo(id)
+    local ci = rawget(_G, "C_Item")
+    if type(ci) ~= "table" or type(ci.GetItemInfoInstant) ~= "function" then return nil end
+    local ok, _, _, _, equip, icon, class, sub = pcall(ci.GetItemInfoInstant, id)
+    if not ok then return nil end
+    class, sub, equip, icon = plain(class), plain(sub), plain(equip), plain(icon)
+    if type(class) ~= "number" then return nil end
+    return class, sub, equip, icon
+end
+
+-- The categories: the auction house's tree (CraftersData), each item placed
+-- once per catalogue build, the empty nodes kept out by their counts. An item
+-- the tree can't place goes to Miscellaneous (section 4).
+local function place(cat)
+    local enum = rawget(_G, "Enum")
+    local roots, missing = nil, nil
+    if type(enum) == "table" then roots, missing = CD.Resolve(enum) end
+    if not roots then
+        API.Fail("crafters tree", tostring(missing or "Enum"))
+        roots = {}
+    end
+    local nodes = {}
+    local function number(list, prefix, depth, parent)
+        for i, n in ipairs(list) do
+            n.id, n.depth, n.parent, n.count = prefix .. i, depth, parent, 0
+            nodes[n.id] = n
+            number(n.kids, n.id .. ".", depth + 1, n)
+        end
+    end
+    number(roots, "n", 1, nil)
+    local misc
+    for _, n in ipairs(roots) do
+        if n.label.global == "AUCTION_CATEGORY_MISCELLANEOUS" then misc = n end
+    end
+    local inv = type(enum) == "table" and enum.InventoryType or {}
+    for _, row in ipairs(cat.rows) do
+        row.nodes = {}
+        if row.item then
+            local class, sub, equip, icon = itemInfo(row.item)
+            row.icon = icon
+            local slot = equip and CD.EQUIP[equip] and inv[CD.EQUIP[equip]]
+            local node, path
+            if class then node, path = CD.Place(roots, class, sub, slot) end
+            if not node then path = misc and { misc } or {} end
+            for _, n in ipairs(path) do
+                row.nodes[n.id] = true
+                n.count = n.count + 1
+            end
+        end
+    end
+    return { cat = cat, roots = roots, nodes = nodes }
+end
+
+-- The catalogue of the library's active revision, its rows placed; nil
+-- without the library or with the switch off.
+function Live.Catalogue()
+    if not Live.On() then return nil end
+    local lib = Live.Lib()
+    if not lib then return nil end
+    local ok, cat = pcall(cache.catalogue, lib)
+    if not ok then
+        API.Fail("crafters catalogue", cat)
+        return nil
+    end
+    if not placed or placed.cat ~= cat then placed = place(cat) end
+    return cat
+end
+
+-- The categories of the catalogue: { roots, nodes }, or nil.
+function Live.Tree()
+    if not Live.Catalogue() then return nil end
+    return placed
+end
+
+-- The skill lines the catalogue's recipes are of, by the client's name.
+function Live.Lines()
+    local cat = Live.Catalogue()
+    local seen, out = {}, {}
+    for _, row in ipairs(cat and cat.rows or {}) do
+        for line in pairs(row.lines) do
+            if not seen[line] then
+                seen[line] = true
+                out[#out + 1] = { id = line, name = API.SkillLineName(line) or tostring(line) }
+            end
+        end
+    end
+    table.sort(out, function(a, b) return PP.Directory.Fold(a.name) < PP.Directory.Fold(b.name) end)
+    return out
+end
+
+--------------------------------------------------------------------------------
+-- Names: there at once, mostly (run #645); the rest asked for (Codex F10)
+--------------------------------------------------------------------------------
+
+local function nameNow(row)
+    local ok, n
+    if row.item then
+        local ci = rawget(_G, "C_Item")
+        if type(ci) ~= "table" or type(ci.GetItemNameByID) ~= "function" then return nil end
+        ok, n = pcall(ci.GetItemNameByID, row.item)
+    else
+        local cs = rawget(_G, "C_Spell")
+        if type(cs) ~= "table" or type(cs.GetSpellName) ~= "function" then return nil end
+        ok, n = pcall(cs.GetSpellName, row.enchant)
+    end
+    n = ok and plain(n) or nil
+    return type(n) == "string" and n ~= "" and n or nil
+end
+
+local function redrawSoon()
+    if redrawQueued then return end
+    redrawQueued = true
+    local token = redrawToken
+    C_Timer.After(0, function()
+        if token ~= redrawToken then return end
+        redrawQueued = false
+        notify("names")
+    end)
+end
+
+local start
+local function finish(key, ok)
+    local entry = pending[key]
+    if not entry then return end
+    pending[key], nPending = nil, nPending - 1
+    local n = ok and nameNow(entry.row) or nil
+    if n then names[key] = n else retired[key] = true end
+    while nPending < Live.MAX_PENDING and #queue > 0 do
+        local nextRow = table.remove(queue, 1)
+        queued[nextRow.key] = nil
+        start(nextRow)
+    end
+    redrawSoon()
+end
+
+-- Marked pending BEFORE it is asked for: the answer can come at once.
+start = function(row)
+    local key = row.key
+    local entry = { row = row }
+    pending[key], nPending = entry, nPending + 1
+    local ok
+    if row.item then
+        ok = pcall(C_Item.RequestLoadItemDataByID, row.item)
+    else
+        ok = pcall(C_Spell.RequestLoadSpellData, row.enchant)
+    end
+    if not ok then return finish(key, false) end
+    C_Timer.After(Live.NAME_TIMEOUT, function()
+        if pending[key] == entry then finish(key, false) end
+    end)
+end
+
+local function request(row)
+    local key = row.key
+    if pending[key] or retired[key] or queued[key] then return end
+    if nPending < Live.MAX_PENDING then
+        start(row)
+    else
+        queue[#queue + 1], queued[key] = row, true
+    end
+end
+
+-- A row's name, or nil while it loads (or after it failed): such a row matches
+-- no search and sorts last.
+function Live.Name(row)
+    local n = names[row.key]
+    if n then return n end
+    if retired[row.key] or not Live.On() then return nil end
+    n = nameNow(row)
+    if n then
+        names[row.key] = n
+        return n
+    end
+    request(row)
+    return nil
+end
+
+-- What a row shows: its name, else its id.
+function Live.Label(row)
+    return Live.Name(row) or ("#" .. tostring(row.item or row.enchant))
+end
+
+-- The names still being asked for.
+function Live.Waiting() return nPending + #queue end
+
+events:SetScript("OnEvent", function(_, event, id, ok)
+    if API.IsSecret(id) then return end
+    if event == "ITEM_DATA_LOAD_RESULT" then
+        finish("i" .. tostring(id), not API.IsSecret(ok) and ok == true)
+    elseif event == "SPELL_DATA_LOAD_RESULT" then
+        finish("e" .. tostring(id), not API.IsSecret(ok) and ok == true)
+    end
+end)
+
+--------------------------------------------------------------------------------
+-- The pack, the roster, the people
+--------------------------------------------------------------------------------
+
+local surface = { on = Live.On, refresh = function() Live.Changed("pack") end }
+Live._surface = surface
+
+-- The index of the pack that may be shown now, or nil (section 5).
+function Live.Index()
+    if not Live.On() then return nil end
+    return cache.index(PP.Armory.Data())
+end
+
+-- The core's people dependencies, built once per generation: a character by
+-- Armory id from the last complete model (never added: a pack character not
+-- in it isn't shown), its person, the newest roster row for presence.
+local function peopleDeps()
+    if people and people.gen == generation then return people.d end
+    local model = PP.Roster.Model()
+    local byId = {}
+    if model then
+        for guid, p in pairs(model.personOf) do
+            local c = p.main.guid == guid and p.main or nil
+            if not c then
+                for _, a in ipairs(p.alts) do if a.guid == guid then c = a end end
+            end
+            local id = PP.Armory.IdOf(guid)
+            if id and c then byId[id] = c end
+        end
+    end
+    local d = {
+        rowOf = function(id) return byId[id] end,
+        personOf = function(guid) return model and model.personOf[guid] or nil end,
+        latest = function(guid) return PP.Roster.ByGuid(guid) end,
+        key = PP.Directory.Key,
+    }
+    people = { gen = generation, d = d }
+    return d
+end
+
+-- A row's crafters in numbers, { online (one on an alt counts), total }, or
+-- nil without the pack.
+function Live.Counts(row)
+    local index = Live.Index()
+    if not index then return nil end
+    if countsFor ~= index or counts.gen ~= generation then counts, countsFor = { gen = generation }, index end
+    local c = counts[row.key]
+    if c then return c end
+    local _, n = C.People(C.CraftersOf(row, index), peopleDeps())
+    counts[row.key] = n
+    return n
+end
+
+-- The first few crafters online for a row's tooltip, by name.
+function Live.OnlineNames(row)
+    local index = Live.Index()
+    if not index then return {} end
+    local list = C.People(C.CraftersOf(row, index), peopleDeps())
+    local out = {}
+    for _, e in ipairs(list) do
+        if (e.state == "online" or e.state == "alt") and #out < Live.TIP_NAMES then
+            out[#out + 1] = e.target and e.target.name or e.chars[1].name
+        end
+    end
+    return out
+end
+
+-- The reagents of a recipe, { { item, need, have } }, the bags only.
+local function bagCount(item)
+    local ci = rawget(_G, "C_Item")
+    if type(ci) ~= "table" or type(ci.GetItemCount) ~= "function" then return 0 end
+    local ok, n = pcall(ci.GetItemCount, item)
+    n = ok and plain(n) or nil
+    return type(n) == "number" and n or 0
+end
+function Live.Reagents(spell)
+    local r = recipe(spell)
+    local out = {}
+    local list = r and r.reagents or {}
+    for i = 1, #list, 2 do
+        local item, need = list[i], list[i + 1] or 1
+        out[#out + 1] = { item = item, need = need, have = bagCount(item) }
+    end
+    return out
+end
+
+local function canMake(spell)
+    local list = Live.Reagents(spell)
+    if #list == 0 then return false end
+    for _, rg in ipairs(list) do
+        if rg.have < rg.need then return false end
+    end
+    return true
+end
+
+local function lineOf(spell)
+    local r = recipe(spell)
+    return r and r.line
+end
+Live.LineOf = lineOf
+
+-- A row's detail, for the drawer: each recipe with its profession, its
+-- reagents and its crafters as people (Codex F5, F8):
+-- { pack = whether the pack may be shown, recipes = { { spell, line,
+--   reagents, people, counts, alt } } }.
+function Live.Detail(row)
+    local index = Live.Index()
+    local d = peopleDeps()
+    local out = { pack = index ~= nil, recipes = {} }
+    for _, spell in ipairs(row.spells) do
+        local list, n = {}, { online = 0, total = 0 }
+        if index then list, n = C.People(C.CraftersOf({ spells = { spell } }, index), d) end
+        local alt = 0
+        for _, e in ipairs(list) do if e.state == "alt" then alt = alt + 1 end end
+        out.recipes[#out.recipes + 1] = { spell = spell, line = lineOf(spell), reagents = Live.Reagents(spell),
+                                          people = list, counts = n, alt = alt }
+    end
+    return out
+end
+
+-- The rows a node, a search, a profession and the filters keep, sorted.
+-- opts: node ("all", "fav", "ench" or a node id), text (as typed), line,
+-- known, online, reagents, by, desc.
+function Live.Rows(opts)
+    local cat = Live.Catalogue()
+    if not cat then return {} end
+    local node = opts.node or "all"
+    local sub = { rows = {} }
+    for _, row in ipairs(cat.rows) do
+        local keep
+        if node == "all" then keep = true
+        elseif node == "fav" then keep = Live.Favorite(row.key)
+        elseif node == "ench" then keep = row.enchant ~= nil
+        else keep = row.nodes and row.nodes[node] == true end
+        if keep then sub.rows[#sub.rows + 1] = row end
+    end
+    local text = opts.text and PP.Directory.Fold(opts.text) or nil
+    return C.List(sub, { text = text, line = opts.line, known = opts.known, online = opts.online,
+                         reagents = opts.reagents, by = opts.by, desc = opts.desc }, {
+        name = Live.Name, fold = PP.Directory.Fold, counts = Live.Counts, canMake = canMake, lineOf = lineOf,
+    })
+end
+
+--------------------------------------------------------------------------------
+-- Showing, the 30-day limit, the switch
+--------------------------------------------------------------------------------
+
+-- The tab showing: the pack loaded (or waited for, after combat), the names
+-- asked for, and a timer that redraws at the pack's first refused second
+-- (Armory.Data accepts built + TTL, so built + TTL + 1: section 5).
+function Live.Shown()
+    if not Live.On() then return end
+    API.RegisterEvents(events, { "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT" })
+    PP.Armory.Shown(surface)
+    expiryToken = expiryToken + 1
+    local token = expiryToken
+    local d = PP.Armory.Data()
+    if d then
+        local wait = d.built + PP.Armory.TTL + 1 - time()
+        if wait > 0 then
+            C_Timer.After(wait, function()
+                if token == expiryToken and Live.On() then Live.Changed("pack") end
+            end)
+        end
+    end
+end
+
+-- The tab hidden: the expiry timer dropped (the next show sets it again).
+function Live.Hidden() expiryToken = expiryToken + 1 end
+
+-- The switch turned. Off is inert: the tab, page and drawer go (CraftersTab),
+-- the events are unregistered, a wait for the pack dropped, the names and
+-- any queued redraw stopped, the index and the catalogue released.
+function Live.Toggled()
+    if not Live.On() then
+        events:UnregisterAllEvents()
+        PP.Armory.Drop(surface)
+        cache.release()
+        placed, people, counts, countsFor = nil, nil, {}, nil
+        names, retired, pending, queue, queued, nPending = {}, {}, {}, {}, {}, 0
+        redrawToken, redrawQueued = redrawToken + 1, false
+        expiryToken = expiryToken + 1
+        generation = generation + 1
+    end
+    PP.CraftersTab.Toggled()
+    notify("toggle")
+end
+
+-- A new roster read redraws the counts and the drawer (presence is live).
+PP.Roster.OnChange(function()
+    if Live.On() then Live.Changed("roster") end
+end)
+
+Live._test = {
+    reset = function()
+        events:UnregisterAllEvents()
+        cache.release()
+        placed, people, counts, countsFor = nil, nil, {}, nil
+        names, retired, pending, queue, queued, nPending = {}, {}, {}, {}, {}, 0
+        redrawToken, redrawQueued = redrawToken + 1, false
+        expiryToken, generation = expiryToken + 1, generation + 1
+    end,
+    pending = function() return pending end,
+    queue = function() return queue end,
+    retired = function() return retired end,
+    events = events,
+    canMake = canMake,
+}

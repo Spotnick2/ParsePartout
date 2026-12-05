@@ -112,6 +112,29 @@ local real, lacking = CD.Resolve(enum)
 check(real ~= nil, "every name in the tree is the client's [" .. tostring(lacking) .. "]")
 if real then placement(enum, real) end
 
+-- The equip locations GetItemInfoInstant gives, each to a documented slot,
+-- and every slot the tree names reachable from one (#8: placing an item).
+for equip, member in pairs(CD.EQUIP) do
+    check(enum.InventoryType[member] ~= nil, equip .. " maps to a documented slot (" .. member .. ")")
+end
+local function slots(nodes)
+    for _, n in ipairs(nodes) do
+        for _, f in ipairs(n.filters) do
+            if f[3] then check(CD.SLOT_GLOBAL[f[3]] ~= nil, "  the tree's slot " .. f[3] .. " has an equip location") end
+        end
+        slots(n.kids)
+    end
+end
+slots(CD.TREE)
+-- The stub client's item enums (wow_stubs.lua) are the documentation's.
+for _, name in ipairs({ "ItemClass", "ItemWeaponSubclass", "ItemArmorSubclass", "ItemContainerSubclass",
+                        "ItemQuiverSubclass", "ItemConsumableSubclass", "InventoryType" }) do
+    local same = true
+    for k, v in pairs(enum[name]) do if Enum[name][k] ~= v then same = false end end
+    for k, v in pairs(Enum[name]) do if enum[name][k] ~= v then same = false end end
+    check(same, "the stub's Enum." .. name .. " is the documentation's")
+end
+
 -- Every filter in Blizzard's Weapons, Armor and Containers branches is ours
 -- and the other way round, by name (the Consumables and generated branches
 -- come from an auction API at run time: section 4).

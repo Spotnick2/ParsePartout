@@ -30,7 +30,9 @@ The guild crafters (#8: who in the guild can make an item, our own tab in the pr
 the Armory pack's recipes) are planned, reviewed with Codex to consensus: `docs/CRAFTERS.md`. Its
 recipe data is the shared library **LibForeverRecipes-1.0** (`..\LibForeverRecipes`, public, r1);
 the probe's `artisans` procedures are run and written up (`docs/FOREVER-PROBE.md`); the core
-(`Crafters.lua`, `CraftersData.lua`, the library embedded) comes before the UI PR.
+(`Crafters.lua`, `CraftersData.lua`, the library embedded) is merged (#81); the UI (the tab, the
+page and the drawer, on the owner's mockup) is the next PR, its in-game checklist
+`docs/CRAFTERS.md` section 11.
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 
@@ -86,7 +88,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 `Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `CraftersData.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
-`Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
+`CraftersLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures), `Fail(key, err)` (the
@@ -155,8 +157,20 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   house's tree as data, in the source's Enum member names; `test_crafters_data` compares it with
   `Blizzard_AuctionData.lua` when the `wow-ui-source` clone is there). The recipes are the embedded
   **`Libs\LibForeverRecipes-1.0`** (gitignored, `.pkgmeta` `tag: r1`; tests and deploy read
-  `$env:LIBFOREVERRECIPES`, else `..\LibForeverRecipes`). Nothing calls the core yet: the UI PR
-  adds the tab, the page, the drawer and the module's Options page with its kill switch.
+  `$env:LIBFOREVERRECIPES`, else `..\LibForeverRecipes`). On the client:
+  **`CraftersLive.lua`** (the core fed: the library as `Live.LIB`, each item placed in the tree by
+  `GetItemInfoInstant` and `CraftersData.EQUIP`, names asked for in batches of `MAX_PENDING`, a
+  timeout retiring one; every pack read through `Armory.Data`, an expiry timer at built + TTL + 1;
+  presence from `Roster.ByGuid`, links from the model; counts per roster/pack generation; the kill
+  switch `crafters`, which releases everything), **`CraftersTab.lua`** (our side tab, page and
+  drawer on `ProfessionsFrame`, FinderTab's rule: no field of Blizzard's frame written; the page
+  one level above Blizzard's pages and another addon's (WhatsTraining's), under the
+  `PortraitContainer`; covers over the HIGH rank bars; every native path closes it; the drawer
+  moves `ProfessionsOverviewTab` out only when neither Skilled nor AltStable is loaded,
+  `ANCHOR_OWNERS`), **`CraftersPanel.lua`** (the page and the drawer, on the owner's mockup in
+  the auction house's own atlases: categories, search, profession and filter menus, sortable
+  columns, the drawer's materials and people with Chuchoter and Masquer hors ligne; favourites
+  by right-click, `craftersFavorites`).
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the
@@ -179,7 +193,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Groupes, Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Groupes, Artisans, Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
   Choices are radio groups (`radios`), not dropdowns.
 - **`Minimap.lua`** (#22): the minimap button and the addon compartment's entry, GuildSpy's

@@ -49,6 +49,9 @@ GroupesForm.lua
 GroupesDemo.lua
 GroupesNotify.lua
 GroupesToast.lua
+CraftersLive.lua
+CraftersTab.lua
+CraftersPanel.lua
 Options.lua
 Minimap.lua
 ParsePartout.lua

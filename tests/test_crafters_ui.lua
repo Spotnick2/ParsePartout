@@ -1,0 +1,484 @@
+-- The guild crafters' tab, page and drawer (#8, docs/CRAFTERS.md sections
+-- 4-7): the tab in the profession window under the lowest native tab; the
+-- page over Blizzard's, under the portrait, the rank bars covered; a native
+-- selection closing it; the drawer docked with the anchor rule (Codex F3);
+-- the categories, the search, the profession and the filters, the counts and
+-- "—" without the pack; the item names asked for in bounded batches; the
+-- drawer's materials and people, Chuchoter, Masquer hors ligne; the
+-- favourites; the 30-day limit; the kill switch, inert. Every name and id is
+-- invented, the recipe library's included.
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+RAID_CLASS_COLORS = { WARRIOR = { colorStr = "ffc69b6d" }, MAGE = { colorStr = "ff3fc7eb" } }
+
+local function guidOf(id) return string.format("Player-4395-%08X", id) end
+local function member(name, id, extra)
+    local m = { name = name, rank = 4, level = 60, class = "MAGE", className = "Mage", zone = "Orgrimmar",
+                note = "", online = false, guid = guidOf(id) }
+    for k, v in pairs(extra or {}) do m[k] = v end
+    return m
+end
+WoW.guild = {
+    name = "Parse Partout", myRank = 5,
+    ranks = { "Guild Master", "Conclave", "Officier", "Core Lead", "Raider", "Member", "Initiate" },
+    members = {
+        member("Élodie Marchand", 910001, { online = true }),
+        member("Fabien Roux", 910002, { class = "WARRIOR" }),
+        member("Gaspard Roux", 910003, { online = true, note = "Main: Fabien Roux" }),
+        member("Hélène Brun", 910004),
+        member("Ivo Sarrazin", 910005),
+    },
+}
+
+-- The recipe library, as LibForeverRecipes-1.0 answers (r1's record): 5001
+-- and 5002 both make the potion (an item made two ways, Codex F5).
+local RECIPES = {
+    [5001] = { spell = 5001, line = 171, makes = 7001, level = 20, reagents = { 7101, 2, 7102, 1 } },
+    [5002] = { spell = 5002, line = 171, makes = 7001, level = 20, reagents = { 7103, 1 } },
+    [5003] = { spell = 5003, line = 333, enchant = true, reagents = { 7104, 3 } },
+    [5004] = { spell = 5004, line = 164, makes = 7002, level = 45, reagents = { 7105, 12 } },
+    [5005] = { spell = 5005, line = 171, makes = 7003, reagents = {} },
+    [5006] = { spell = 5006, line = 171, makes = 7004, level = 30, reagents = { 7101, 1 } },
+}
+-- What the client holds: 7003 it doesn't know, 7004's name comes later.
+WoW.items = {
+    [7001] = { name = "Potion de vigueur", class = 0, sub = 1, quality = 1 },
+    [7002] = { name = "Cuirasse d'ardoise", class = 4, sub = 4, equip = "INVTYPE_CHEST", quality = 2 },
+    [7004] = { name = "Élixir tardif", class = 0, sub = 2, quality = 1, cold = true },
+    [7101] = { name = "Racine pâle", class = 7, sub = 9 }, [7102] = { name = "Fiole vide", class = 7, sub = 11 },
+    [7103] = { name = "Pétale noir", class = 7, sub = 9 }, [7104] = { name = "Poussière d'étoile", class = 7, sub = 12 },
+    [7105] = { name = "Barre d'ardoise", class = 7, sub = 7 },
+}
+WoW.spells = { [5001] = { name = "Potion de vigueur" }, [5002] = { name = "Potion de vigueur (variante)" },
+               [5003] = { name = "Enchantement de bracelets : rêve" } }
+WoW.subclasses = { ["0.1"] = "Potion", ["0.2"] = "Élixir", ["4.4"] = "Plaques" }
+WoW.bags = { [7101] = 2, [7102] = 1 }
+-- The auction house's atlases, which Forever's client has (Blizzard_AuctionHouseUI).
+for _, name in ipairs({ "auctionhouse-nav-button", "auctionhouse-nav-button-select", "auctionhouse-nav-button-highlight",
+                        "auctionhouse-nav-button-secondary", "auctionhouse-nav-button-secondary-select",
+                        "auctionhouse-nav-button-secondary-highlight", "auctionhouse-nav-button-tertiary-filterline",
+                        "auctionhouse-ui-row-select", "auctionhouse-ui-row-highlight", "auctionhouse-rowstripe-1",
+                        "auctionhouse-rowstripe-2", "auctionhouse-ui-sortarrow", "auctionhouse-icon-favorite" }) do
+    WoW.atlases[name] = { file = 1000100, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
+end
+
+local DAY = 86400
+local BUILT = WoW.epoch - 3 * DAY
+local function pack(over)
+    local p = { format = 1, built = BUILT, guild = 212003, chars = {
+        [910001] = { p = { { 171, 300, 300, { 5001 } } } },
+        [910002] = { p = { { 171, 250, 300, { 5001, 5002 } } } },
+        [910004] = { p = { { 333, 290, 300, { 5003 } } } },
+        [910005] = { p = { { 164, 270, 300, { 5004 } } } },
+        [910900] = { p = { { 171, 300, 300, { 5001 } } } },      -- not in the roster
+    } }
+    for k, v in pairs(over or {}) do p[k] = v end
+    return p
+end
+WoW.pack = pack()
+
+local PP = loadAddon()
+-- LibStub is LibGlass's, there once the addon has loaded.
+local lib = LibStub:NewLibrary("LibForeverRecipes-Test", 1)
+lib.rev = 1
+function lib:Revision() return self.rev end
+function lib:Recipe(spell)
+    local r = RECIPES[spell]
+    if not r then return nil end
+    local copy = {}
+    for k, v in pairs(r) do copy[k] = v end
+    return copy
+end
+function lib:Recipes()
+    local k
+    return function()
+        local r
+        k, r = next(RECIPES, k)
+        return k, r
+    end
+end
+
+local Live, Tab, Panel = PP.CraftersLive, PP.CraftersTab, PP.CraftersPanel
+Live.LIB = "LibForeverRecipes-Test"
+local T = Tab._test
+
+-- Nothing before the window: Blizzard_Professions is load on demand.
+eq(T.tab(), nil, "no tab before the profession window loads")
+
+local prof, fx = newProfessionsFrame()
+WoW.fire("ADDON_LOADED", "Blizzard_Professions")
+local tab, page, drawer = T.tab(), T.page(), T.drawer()
+check(tab ~= nil and page ~= nil and drawer ~= nil, "the tab, the page and the drawer are built when it loads")
+eq(tab._template, "LargeSideTabButtonTemplate", "  our own side tab, the game's template")
+eq(tab:GetParent(), prof, "  a child of the window")
+check(not page:IsShown(), "  the page hidden")
+
+-- The tab: under the lowest native tab, a frame after the window shows.
+fx.open(171)
+WoW.advance(0)
+check(tab:IsShown(), "the tab shows with the window")
+local p, rel, rp, x, y = tab:GetPoint(1)
+check(p == "TOPLEFT" and rel == fx.tabs[4] and rp == "BOTTOMLEFT" and x == 0 and y == -2,
+    "  2 px under the lowest profession tab")
+check(not page:IsShown(), "  the page waits for a click")
+
+-- Showing the page.
+WoW.tabUp(tab, "LeftButton", true)
+check(page:IsShown(), "a click on the tab shows the page")
+check(fx.crafting:IsShown(), "  Blizzard's page stays (covered, never hidden)")
+eq(page:GetFrameLevel(), 609, "  one level above the highest frame under Blizzard's pages")
+eq(page:GetFrameStrata(), "MEDIUM", "  in the window's strata")
+check(tab.SelectedTexture:IsShown(), "  our tab checked")
+for i, t in ipairs(fx.tabs) do check(not t.SelectedTexture:IsShown(), "  native tab " .. i .. " unchecked") end
+local covers = T.covers()
+eq(#covers, 6, "a cover over each rank bar")
+for i, c in ipairs(covers) do
+    check(c.frame:GetFrameStrata() == "HIGH" and c.frame:GetFrameLevel() == c.bar:GetFrameLevel() + 10,
+        "  cover " .. i .. ": HIGH, the bar's level + 10")
+end
+eq(WoW.packLoads, 1, "the page loads the Armory pack")
+
+-- The drawer: open with the page, the overview tab moved to its edge.
+check(drawer:IsShown(), "the drawer opens with the page")
+p, rel, rp = drawer:GetPoint(1)
+check(rel == prof and rp == "TOPRIGHT", "  on the window's right edge")
+p, rel = prof.ProfessionsOverviewTab:GetPoint(1)
+eq(rel, drawer, "  the overview tab moved out to the drawer's edge (no other addon owns it)")
+check(T.savedAnchor() ~= nil, "  its anchor kept to give back")
+
+-- The list.
+local ui = Panel._ui()
+local function rows() return ui.list._dataProvider.list end
+local function names()
+    local out = {}
+    for i, el in ipairs(rows()) do out[i] = Live.Label(el.row) end
+    return table.concat(out, ", ")
+end
+-- Names: 7004 is asked for, 7003 is unknown to the client.
+eq(#rows(), 5, "five rows: an item made two ways is one row, the enchantment its own")
+WoW.answerItems()
+WoW.advance(0)
+eq(names(), "Cuirasse d'ardoise, Élixir tardif, Enchantement de bracelets : rêve, Potion de vigueur, #7003",
+    "by name, accents folded; a name the client never gave last, as its id")
+eq(Live.Waiting(), 0, "  nothing left to ask for")
+local function rowOf(label)
+    for _, el in ipairs(rows()) do if Live.Label(el.row) == label then return el.row end end
+end
+local potion, cuirass, enchant = rowOf("Potion de vigueur"), rowOf("Cuirasse d'ardoise"),
+                                 rowOf("Enchantement de bracelets : rêve")
+eq(Live.Counts(potion).total, 2, "the potion's crafters: two of the roster (the one not in it never added)")
+eq(Live.Counts(potion).online, 2, "  both online, one on an alt")
+eq(Live.Counts(enchant).online, 0, "the enchantment's one crafter is offline")
+
+-- A drawn row: the icon, the quality colour, green online counts.
+local n, drawn = WoW.drawList(ui.list)
+local potionRow
+for _, b in ipairs(drawn) do if b.el.row == potion then potionRow = b end end
+eq(potionRow.name:GetText(), "Potion de vigueur", "a row: its name")
+eq(potionRow.level:GetText(), "20", "  its level")
+eq(potionRow.online:GetText(), "|cff1eff002|r", "  the online count in green")
+eq(potionRow.crafters:GetText(), "2", "  the crafters")
+for _, b in ipairs(drawn) do
+    if b.el.row == cuirass then
+        local r, g = b.name:GetTextColor()
+        check(r == 0.12 and g == 1, "  the cuirass in its quality's colour")
+    end
+end
+check(n == 5 and drawn[1].stripe._atlas == "auctionhouse-rowstripe-1" and drawn[2].stripe._atlas == "auctionhouse-rowstripe-2",
+    "  the auction house's stripes, alternating")
+
+-- The row's tooltip: the game's item, then the crafters.
+potionRow:GetScript("OnEnter")(potionRow)
+eq(GameTooltip._item, 7001, "the row's tooltip is the item's")
+check(table.concat(GameTooltip._lines, " | "):find("2 en ligne sur 2", 1, true), "  then the crafters counted")
+check(table.concat(GameTooltip._lines, " | "):find("Élodie Marchand, Gaspard Roux", 1, true),
+    "  and who is online, the alt by its own name")
+potionRow:GetScript("OnLeave")(potionRow)
+
+-- Sorting by a column: the first click puts the most online first.
+Panel.SortBy("online")
+eq(Live.Label(rows()[1].row), "Potion de vigueur", "sorting by En ligne: the most first")
+Panel.SortBy("online")
+eq(Live.Label(rows()[#rows()].row), "Potion de vigueur", "  again: the fewest first")
+Panel.SortBy("name")
+
+-- The categories: the auction house's, the empty ones left out.
+local function nodeLabels()
+    local out = {}
+    for _, el in ipairs(Panel.Nodes()) do out[#out + 1] = el.label end
+    return table.concat(out, ", ")
+end
+eq(nodeLabels(), "Tous les objets, Favoris, AUCTION_CATEGORY_ARMOR, AUCTION_CATEGORY_CONSUMABLES, "
+    .. "AUCTION_CATEGORY_MISCELLANEOUS, Enchantements", "the categories with an item, folded")
+local consumables
+for _, el in ipairs(Panel.Nodes()) do if el.label == "AUCTION_CATEGORY_CONSUMABLES" then consumables = el end end
+check(consumables.fold and not consumables.open, "  Consumables folds")
+Panel.SelectNode(consumables.id)
+eq(nodeLabels(), "Tous les objets, Favoris, AUCTION_CATEGORY_ARMOR, AUCTION_CATEGORY_CONSUMABLES, Potion, Élixir, "
+    .. "AUCTION_CATEGORY_MISCELLANEOUS, Enchantements", "  a click opens it: its subcategories by the client's names")
+eq(names(), "Élixir tardif, Potion de vigueur", "  and lists its items")
+local potionNode
+for _, el in ipairs(Panel.Nodes()) do if el.label == "Potion" then potionNode = el end end
+eq(potionNode.depth, 2, "  a subcategory is the second level")
+Panel.SelectNode(potionNode.id)
+eq(names(), "Potion de vigueur", "a subcategory lists only its own")
+local nodes, nodeButtons = WoW.drawList(ui.nodes)
+local sel = 0
+for _, b in ipairs(nodeButtons) do if b.sel:IsShown() then sel = sel + 1; eq(b.el.label, "Potion", "  the selected one lit") end end
+eq(sel, 1, "  only it")
+for _, b in ipairs(nodeButtons) do
+    if b.el.label == "Tous les objets" then eq(b.normal._atlas, "auctionhouse-nav-button", "  the auction house's buttons") end
+    if b.el.label == "Potion" then eq(b.normal._atlas, "auctionhouse-nav-button-secondary", "  its secondary ones") end
+end
+Panel.SelectNode("ench")
+eq(names(), "Enchantement de bracelets : rêve", "Enchantements: the enchantments")
+local misc
+for _, el in ipairs(Panel.Nodes()) do if el.label == "AUCTION_CATEGORY_MISCELLANEOUS" then misc = el end end
+Panel.SelectNode(misc.id)
+eq(names(), "#7003", "an item the client doesn't know goes to Miscellaneous")
+Panel.SelectNode("all")
+
+-- The search, the profession, the filters.
+ui.search:SetText("elixir")
+ui.search:GetScript("OnTextChanged")(ui.search)
+eq(names(), "Élixir tardif", "the search ignores accents")
+ui.search:SetText("")
+ui.search:GetScript("OnTextChanged")(ui.search)
+local root = WoW.menuRoot()
+ui.prof._menu(ui.prof, root)
+eq(root.items[1].text, "Tous les métiers", "the profession menu: all first")
+local labels = {}
+for _, it in ipairs(root.items) do labels[#labels + 1] = it.text end
+eq(table.concat(labels, ", "), "Tous les métiers, 164, 333, Alchimie", "  then each, by the client's name")
+root.items[2].select()
+eq(names(), "Cuirasse d'ardoise", "  one profession's items")
+root.items[1].select()
+local froot = WoW.menuRoot()
+ui.filters._menu(ui.filters, froot)
+eq(#froot.items, 3, "the filters: three checkboxes")
+froot.items[2].select()
+eq(names(), "Potion de vigueur", "  a crafter online")
+froot.items[2].select()
+froot.items[3].select()
+eq(names(), "Élixir tardif, Potion de vigueur", "  the reagents in my bags")
+froot.items[3].select()
+froot.items[1].select()
+eq(names(), "Cuirasse d'ardoise, Enchantement de bracelets : rêve, Potion de vigueur", "  known in the guild")
+froot.items[1].select()
+
+-- The drawer: the potion's two recipes, each with its materials and people.
+Panel.Select(potion)
+local function drawn_()
+    local out = {}
+    for _, f in ipairs(Panel._used()) do out[#out + 1] = f end
+    return out
+end
+local du = Panel._du()
+eq(drawer.TitleContainer.TitleText:GetText(), "Détails de la recette", "the drawer's title in its own title bar")
+eq(du.name:GetText(), "Potion de vigueur", "the drawer: the item")
+eq(du.prof:GetText(), "Alchimie", "  its profession")
+local kinds = {}
+for _, f in ipairs(drawn_()) do kinds[#kinds + 1] = f.kind end
+eq(table.concat(kinds, " "), "recipe section reagent reagent section summary person alt recipe section reagent section summary alt",
+    "  each recipe: its materials, its crafters (Codex F5)")
+local els = drawn_()
+eq(els[1].text:GetText(), "Recette : Potion de vigueur — Alchimie", "  a recipe's header: its spell and profession")
+eq(els[3].count:GetText(), "|cff1eff002/2|r", "  a reagent I have enough of, green")
+eq(els[4].text:GetText(), "Fiole vide", "  by the client's name")
+eq(els[5].text:GetText(), "Artisans de la guilde (2)", "  the crafters counted")
+eq(els[6].text:GetText(), "1 en ligne · 1 sur un autre perso", "  online and on an alt")
+eq(els[11].count:GetText(), "|cffff20200/1|r", "  one I lack, red")
+check(els[7].name:GetText():find("|cff3fc7ebÉlodie Marchand|r", 1, true), "an online crafter in her class colour")
+check(els[7].whisper:IsShown() and els[7].whisper.target == "Élodie Marchand", "  Chuchoter on her")
+check(els[8].sub:GetText():find("En ligne sur Gaspard Roux", 1, true), "one on an alt: the alt named")
+els[8].whisper:GetScript("OnClick")(els[8].whisper)
+eq(WoW.tells[#WoW.tells], "Gaspard Roux", "  Chuchoter opens a whisper to the alt playing")
+
+-- Offline: listed under their count, or only counted.
+Panel.Select(enchant)
+kinds = {}
+for _, f in ipairs(drawn_()) do kinds[#kinds + 1] = f.kind end
+eq(table.concat(kinds, " "), "section reagent section summary section offline", "the enchantment's one crafter offline")
+eq(drawn_()[5].text:GetText(), "Hors ligne (1)", "  under Hors ligne (1)")
+drawn_()[4].box:SetChecked(true)
+drawn_()[4].box:GetScript("OnClick")(drawn_()[4].box)
+check(PP.db.craftersHideOffline, "Masquer hors ligne is saved")
+kinds = {}
+for _, f in ipairs(drawn_()) do kinds[#kinds + 1] = f.kind end
+eq(table.concat(kinds, " "), "section reagent section summary section", "  the offline go, their count stays")
+PP.Settings.SetCraftersHideOffline(false)
+
+-- Favourites: a right-click.
+local rowsDrawn
+_, rowsDrawn = WoW.drawList(ui.list)
+for _, b in ipairs(rowsDrawn) do
+    if b.el.row == cuirass then b:GetScript("OnClick")(b, "RightButton") end
+end
+check(Live.Favorite(cuirass.key), "a right-click makes a favourite")
+check(PP.db.craftersFavorites[cuirass.key], "  saved")
+Panel.SelectNode("fav")
+eq(names(), "Cuirasse d'ardoise", "  listed under Favoris")
+PP.Settings.ToggleCraftersFavorite(cuirass.key)
+eq(names(), "", "  and gone again")
+eq(ui.empty:GetText(), "Aucun objet ne correspond.", "  the list says so")
+Panel.SelectNode("all")
+
+-- The roster changes: presence redrawn.
+WoW.guild.members[3].online = false
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+eq(Live.Counts(potion).online, 1, "a roster read redraws the counts (the alt logged off)")
+WoW.guild.members[3].online = true
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+
+-- An incomplete read: the drawer says presence may be off.
+table.insert(WoW.guild.members, member("", 910099))
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+Panel.Select(enchant)
+local notes = {}
+for _, f in ipairs(Panel._used()) do if f.kind == "note" then notes[#notes + 1] = f.text:GetText() end end
+check(notes[1] and notes[1]:find("Liste incomplète : la liste de guilde se charge encore.", 1, true),
+    "an incomplete roster read: the drawer says so (" .. tostring(notes[1]) .. ")")
+table.remove(WoW.guild.members)
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+Panel.Select(enchant)
+notes = {}
+for _, f in ipairs(Panel._used()) do if f.kind == "note" then notes[#notes + 1] = f.text:GetText() end end
+eq(#notes, 0, "  complete again: no notice")
+
+-- A native tab's click closes the page; the anchor goes back.
+fx.click(2)
+check(not page:IsShown(), "a native tab's click closes the page")
+check(not drawer:IsShown(), "  and the drawer")
+p, rel, rp, x, y = prof.ProfessionsOverviewTab:GetPoint(1)
+check(rel == prof and rp == "TOPRIGHT" and y == -60, "  the overview tab back as found")
+eq(T.savedAnchor(), nil, "  nothing kept")
+check(not tab.SelectedTexture:IsShown(), "  our tab unchecked")
+check(fx.tabs[2].SelectedTexture:IsShown(), "  Blizzard's checked its own")
+
+-- Profession opened by a spell or a link: the page closes too.
+WoW.tabUp(tab, "LeftButton", true)
+check(page:IsShown(), "shown again")
+WoW.fire("TRADE_SKILL_SHOW")
+check(not page:IsShown(), "TRADE_SKILL_SHOW closes it")
+
+-- Another addon owns the tabs' anchor (AltStable, Skilled): never moved.
+WoW.loadedAddOns["AltStable"] = true
+WoW.tabUp(tab, "LeftButton", true)
+check(drawer:IsShown(), "with AltStable loaded the drawer still opens")
+p, rel = prof.ProfessionsOverviewTab:GetPoint(1)
+eq(rel, prof, "  the overview tab isn't moved")
+p, rel, rp = drawer:GetPoint(1)
+check(rel == prof.ProfessionsOverviewTab and rp == "TOPRIGHT", "  the drawer hangs on the tab column's outer edge")
+eq(T.savedAnchor(), nil, "  no anchor held")
+Tab.ShutDrawer()
+check(page:IsShown() and not drawer:IsShown(), "the drawer's close keeps the page")
+WoW.loadedAddOns["AltStable"] = nil
+
+-- Another addon's page over Blizzard's (WhatsTraining's): ours above it,
+-- under the portrait; its show closes ours.
+fx.close()
+check(not page:IsShown(), "the window's close takes the page")
+fx.open(171)
+WoW.advance(0)
+local wt = CreateFrame("Frame", "WhatsTrainingCraftingPage", prof)
+wt:SetFrameLevel(615)
+WoW.advance(0)
+fx.close()
+fx.open(171)
+WoW.advance(0)
+WoW.tabUp(tab, "LeftButton", true)
+eq(page:GetFrameLevel(), 616, "WhatsTraining's page shown: ours one above it")
+wt:SetFrameLevel(630)
+Tab.Hide()
+WoW.tabUp(tab, "LeftButton", true)
+eq(page:GetFrameLevel(), 619, "  never up to the portrait")
+wt:Hide()
+wt:Show()
+check(not page:IsShown(), "  its show closes ours")
+wt:Hide()
+
+-- Names in bounded batches; one never answered is given up on.
+Live._test.reset()
+Live.MAX_PENDING = 1
+WoW.items[7004].cold = true
+WoW.itemRequests = {}
+WoW.tabUp(tab, "LeftButton", true)
+local cat = Live.Catalogue()
+local elixir, unknown = cat.byKey.i7004, cat.byKey.i7003
+eq(Live.Waiting(), 2, "two names asked for")
+eq(#WoW.itemRequests, 1, "  one at a time (the batch)")
+local first = WoW.itemRequests[1]
+WoW.answerItems()
+eq(#WoW.itemRequests, 1, "  an answer starts the next")
+check(WoW.itemRequests[1] ~= first, "  the other")
+WoW.advance(Live.NAME_TIMEOUT + 1)
+eq(Live.Waiting(), 0, "  not answered in 10 s: given up")
+check(Live.Label(elixir) ~= nil and Live.Label(unknown) == "#7003", "  shown by its id")
+Live.MAX_PENDING = 20
+
+-- Without the pack: "—", and the drawer says why.
+PP.Settings.SetArmory(false)
+eq(Live.Index(), nil, "the Armory switch off: no index")
+eq(ui.pack:GetText(), "Armurerie : désactivée dans les options (page Annuaire)", "  the page redraws by itself and says why")
+_, rowsDrawn = WoW.drawList(ui.list)
+eq(rowsDrawn[1].online:GetText(), "—", "  the counts read —")
+Panel.Select(potion)
+local last = drawn_()[#drawn_()]
+eq(last.kind, "note", "  the drawer explains")
+check(last.text:GetText():find("Sans le pack Armurerie", 1, true), "  " .. last.text:GetText())
+PP.Settings.SetArmory(true)
+check(Live.Counts(potion) ~= nil, "on again: the counts are back")
+check(ui.pack:GetText():find("Armurerie du ", 1, true), "  and the header its date")
+
+-- The 30-day limit: refused at built + TTL + 1, redrawn by its timer.
+Tab.Hide()
+PP.Armory._test.reset()
+WoW.pack = pack({ built = WoW.epoch - PP.Armory.TTL + 5 })
+WoW.tabUp(tab, "LeftButton", true)
+check(Live.Counts(potion) ~= nil, "a pack 30 days old less 5 s is read")
+local redraws = 0
+Live.OnChange(function(what) if what == "pack" then redraws = redraws + 1 end end)
+WoW.advance(6)
+eq(redraws, 1, "  its timer redraws at the first refused second")
+eq(Live.Counts(potion), nil, "  then no counts")
+check(ui.pack:GetText():find("trop ancien", 1, true), "  the header says why: " .. ui.pack:GetText())
+
+-- The kill switch: off is inert.
+PP.Settings.SetCrafters(false)
+check(not tab:IsShown() and not page:IsShown() and not drawer:IsShown(), "off: the tab, the page and the drawer go")
+check(not T.events:IsEventRegistered("TRADE_SKILL_SHOW"), "  no event")
+check(not Live._test.events:IsEventRegistered("ITEM_DATA_LOAD_RESULT"), "  no name asked for")
+eq(#Live.Rows({}), 0, "  nothing listed")
+eq(Live.Catalogue(), nil, "  the catalogue released")
+fx.close()
+fx.open(171)
+WoW.advance(0)
+check(not tab:IsShown(), "  the window's show brings nothing back")
+PP.Settings.SetCrafters(true)
+WoW.advance(0)
+check(tab:IsShown(), "on: the tab is back")
+
+-- Outside Parse Partout: no tab.
+WoW.guild.name = "Autre Guilde"
+WoW.fire("PLAYER_GUILD_UPDATE")
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+check(not tab:IsShown(), "outside Parse Partout: no tab")
+
+-- The real library: every item placed somewhere.
+Live.LIB = "LibForeverRecipes-1.0"
+Live._test.reset()
+local real = Live.Catalogue()
+check(real and #real.rows > 1000, "the real library's catalogue: " .. (real and #real.rows or 0) .. " rows")
+local unplaced = 0
+for _, row in ipairs(real.rows) do
+    if row.item and next(row.nodes) == nil then unplaced = unplaced + 1 end
+end
+eq(unplaced, 0, "  each item in a category (unknown ones under Miscellaneous)")
+
+done("test_crafters_ui")

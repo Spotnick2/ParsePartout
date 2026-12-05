@@ -158,8 +158,9 @@ is from 2026-10-24), so each move compares its old table with the library's.
   `Enum.InventoryType`. An explicit string-to-enum table converts it (Codex F4). It may return
   nothing: the probe checks cold items, and `C_Item.GetItemInventoryTypeByID` too. An item it
   can't place goes in Miscellaneous. Each item is placed once per catalogue build.
-- **Added on top:** Tout (all items), Favoris, Enchantements (Locale keys). An item that fits no
-  node goes in Miscellaneous.
+- **Added on top:** Tous les objets (all items) and Favoris first, Enchantements last (Locale
+  keys). An item that fits no node goes in Miscellaneous. Favourites are a right-click on a row,
+  saved per account (`craftersFavorites`).
 - **In the mockup**, Consumables opens on Potions, Elixirs, Flasks, Food & Drink and Bandages: the
   client's consumable subclasses, read by `GetItemSubClassInfo`. The plan follows the auction
   house where it nests, and otherwise the client's subclasses.
@@ -173,7 +174,8 @@ is from 2026-10-24), so each move compares its old table with the library's.
   - **En ligne** (Online): the number of crafters playing now, counting one playing an alt;
   - **Artisans** (Crafters): the number in the guild.
 
-  Columns sort. The default is the list's own order (§9).
+  Columns sort. The default is by name, A to Z (the owner, 2026-12-05); a column's first click
+  puts the highest number first, the second the lowest.
 - **Item names are there at once, mostly** (run #645: all 24 high-level crafted items named by
   `GetItemNameByID` without a request, seven minutes into a session; enchantment spell names
   too). So the rows have their names from the first draw. What follows is the fallback for an
@@ -322,11 +324,13 @@ methods: the taint log):
 
 **The drawer, on Skilled's model** (`Skilled/UI/Window.lua`, "docking", from line 607; the
 owner's own code, reused):
-- it hangs on the window's right edge, opens and closes with it, and never moves;
+- it hangs on the window's right edge, opens with our page and closes with it, and never moves;
 - **the column of side tabs moves out** to the drawer's outer edge. Only `ProfessionsOverviewTab`
   is re-anchored, since the others hang from it. Its own anchor is saved and put back when the
   drawer shuts or the window closes;
-- the close button slides it shut, and a handle pulls it out again (remembered per character);
+- its close button shuts it (the page stays); picking a row opens it again. Not remembered: it
+  opens with the page each time (the plan's handle, remembered per character, left out as more
+  than the drawer needs);
 - **it shows only while our tab is selected.** The other tabs keep the window as Blizzard drew it.
 
 **Living with the other drawers: one owner for the tab anchor** (Codex F3). Two of the owner's
@@ -354,8 +358,19 @@ stale point back, depending on the order they close. So:
 - **`Crafters.lua`**, a pure core: the index, the catalogue model, the search and sort, the
   crafters for an item. Every client dependency is injected, as in `Groupes.lua` and
   `Versions.lua`, so it's testable alone.
+- **`CraftersLive.lua`:** the core on the client: the library (`Live.LIB`), the catalogue placed
+  in the tree (`GetItemInfoInstant`, `CraftersData.EQUIP`), the names in bounded batches, the
+  pack's index through `Armory.Data`, the people from the roster, the counts per generation, the
+  rows for a category, a search, a profession and the filters, the kill switch.
 - **`CraftersTab.lua`:** the tab, the page and the drawer in `ProfessionsFrame`, after
   `Blizzard_Professions` loads (`ADDON_LOADED`, or already loaded at login).
+- **`CraftersPanel.lua`:** what the page and the drawer draw, on the owner's mockup (2026-12-05)
+  in the game's own art: the auction house's navigation buttons for the categories
+  (`auctionhouse-nav-button`, `-secondary`, `-tertiary-filterline`, their select and highlight
+  atlases, `Blizzard_AuctionHouseCategoriesList.lua`'s recipe), its striped rows
+  (`auctionhouse-rowstripe-1`/`-2`) and sort arrow; `InsetFrameTemplate` for the two lists,
+  `DefaultPanelTemplate` for the drawer, `SearchBoxTemplate`, `WowStyle1DropdownTemplate` for the
+  professions and `WowStyle1FilterDropdownTemplate` for the filters.
 - **`CraftersData.lua`:** the auction house tree's shape (§4).
 - **The kill switch, `crafters`,** is first on its own Options page, "Artisans". Its finer
   setting sits under it: Masquer hors ligne (also in the drawer). **Off is inert** (Codex F11).
@@ -419,8 +434,8 @@ Results go in `docs/FOREVER-PROBE.md`, and addon-agnostic ones in the porting gu
 4. **Skilled: not now.** "I wouldn't care about it until we pick up Skilled's development." The
    simple rule of §6 stands (Skilled or AltStable loaded: we never move the anchor), and nothing
    changes in Skilled.
-5. **Still open:** the default sort, by name (recommended, as the auction house does) or by
-   crafters online; and a crafters line on every item tooltip (§7), its own issue later or never.
+5. **The default sort is by name** (the owner, 2026-12-05: "sort by name is fine").
+6. **Still open:** a crafters line on every item tooltip (§7), its own issue later or never.
 
 ## 10. The PRs
 
@@ -436,3 +451,30 @@ Results go in `docs/FOREVER-PROBE.md`, and addon-agnostic ones in the porting gu
    table with the library's. A shared drawer rule in Skilled only if the owner wants it (§9).
 
 Each Parse Partout PR has `Part of #8`, and the last one `Closes #8`.
+
+## 11. In game: the checklist (the UI PR)
+
+Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`:
+
+1. **The tab:** under the lowest side tab, with no profession, one, and two primaries plus
+   secondaries; with AltStable, under its Skills tab; WhatsTraining's "?" never in the way.
+2. **The page:** over Blizzard's, the portrait and title above it, the rank bars covered (the
+   crafting page's and the overview's five). Blizzard's actions work after it closes (craft,
+   search, the overview's buttons). No taint in the log.
+3. **Every native path closes it:** each side tab, the selected one again; a profession spell, a
+   tradeskill link, the micro button; Esc and the window's close. The native tab underneath is
+   checked again when the switch turns it off.
+4. **WhatsTraining:** its page shown, ours above it and under the portrait; its tab's click closes
+   ours. Its list (level +1000) may still draw over ours: fusionpit/WhatsTraining#81.
+5. **The drawer:** with AltStable loaded (the owner's client), it hangs outside the tab column,
+   the tabs between the window and it (unlike the mockup); without Skilled and AltStable, the
+   tabs move out to its edge and come back when it shuts and when the window closes.
+6. **The look against the mockup:** the categories' buttons, the stripes, the sort arrow, the
+   counts, the drawer's sections and dots, at the owner's UI scale (0.64).
+7. **The data:** the counts against the Annuaire (a crafter on an alt, a guessed link, one
+   offline), Chuchoter on the character playing, Sacs / Requis against the bags, the search with
+   accents, the profession and the three filters, a favourite kept after `/reload`.
+8. **The switch:** off in Options > Artisans, the tab, the page and the drawer go at once; on, the
+   tab is back. The Armory switch off: the page says why, the counts read "—".
+9. **Combat:** the window open when combat starts, our page shown; the pack loaded after combat
+   when the page first showed in combat.

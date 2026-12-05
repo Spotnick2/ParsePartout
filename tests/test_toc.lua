@@ -48,7 +48,10 @@ for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.l
                         { "GroupesLive.lua", "FinderTab.lua" },
                         { "FinderTab.lua", "GroupesPanel.lua" }, { "GroupesData.lua", "GroupesPanel.lua" }, { "GroupesPanel.lua", "GroupesForm.lua" },
                         { "GroupesForm.lua", "GroupesDemo.lua" }, { "GroupesLive.lua", "GroupesNotify.lua" },
-                        { "GroupesNotify.lua", "GroupesToast.lua" }, { "GroupesToast.lua", "Options.lua" } }) do
+                        { "GroupesNotify.lua", "GroupesToast.lua" }, { "GroupesToast.lua", "Options.lua" },
+                        { "Crafters.lua", "CraftersLive.lua" }, { "CraftersData.lua", "CraftersLive.lua" }, { "Roster.lua", "CraftersLive.lua" },
+                        { "Armory.lua", "CraftersLive.lua" }, { "CraftersLive.lua", "CraftersTab.lua" }, { "CraftersTab.lua", "CraftersPanel.lua" },
+                        { "Annuaire.lua", "CraftersPanel.lua" }, { "CraftersPanel.lua", "Options.lua" } }) do
     check(at[pair[1]] and at[pair[2]] and at[pair[1]] < at[pair[2]], pair[1] .. " loads before " .. pair[2])
 end
 

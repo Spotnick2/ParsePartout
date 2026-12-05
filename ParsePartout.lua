@@ -26,6 +26,8 @@ local DEFAULTS = {
     groupListedChat = false,   -- ...a group listed (GroupesNotify.lua, #75): a chat line, opt-in
     groupListedToast = false,  -- ...and a toast (GroupesToast.lua), opt-in, its own setting
     groupListedCombat = true,  -- ...both held until combat ends
+    crafters = true,     -- the guild crafters (CraftersLive.lua, #8): its switch; off, no tab, nothing computed
+    craftersHideOffline = false,  -- ...and under it, the drawer's "Masquer hors ligne"
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -44,6 +46,8 @@ local function ensureDefaults()
     -- LibDBIcon's own table (Minimap.lua): the button's place and `hide`. Made
     -- once and never replaced, as LibDBIcon keeps a reference to it.
     if type(rawget(db, "minimap")) ~= "table" then rawset(db, "minimap", {}) end
+    -- The guild crafters' favourites (#8): { [row key] = true }, "i<item>" or "e<spell>".
+    if type(rawget(db, "craftersFavorites")) ~= "table" then rawset(db, "craftersFavorites", {}) end
     setmetatable(db, { __index = DEFAULTS })
     return db
 end
@@ -137,6 +141,32 @@ function Settings.SetArmory(on)
     if on == DEFAULTS.armory then PP.db.armory = nil else PP.db.armory = on end
     PP.Armory.Toggled()
     PP.Options.Refresh()
+end
+
+-- "Artisans de la guilde": the guild crafters' switch (#8, docs/CRAFTERS.md
+-- section 7). Off is inert: the tab, the page and the drawer go, the tab
+-- anchor is put back, nothing is computed or loaded.
+function Settings.SetCrafters(on)
+    on = on == true
+    if on == DEFAULTS.crafters then PP.db.crafters = nil else PP.db.crafters = on end
+    PP.CraftersLive.Toggled()
+    PP.Options.Refresh()
+end
+
+-- "Masquer hors ligne", in the drawer and on the options page.
+function Settings.SetCraftersHideOffline(on)
+    on = on == true
+    if on == DEFAULTS.craftersHideOffline then PP.db.craftersHideOffline = nil else PP.db.craftersHideOffline = on end
+    PP.CraftersLive.Changed("setting")
+    PP.Options.Refresh()
+end
+
+-- A favourite added or taken away (a right-click on a row).
+function Settings.ToggleCraftersFavorite(key)
+    if type(key) ~= "string" then return end
+    local favs = PP.db.craftersFavorites
+    if favs[key] then favs[key] = nil else favs[key] = true end
+    PP.CraftersLive.Changed("favorites")
 end
 
 -- The minimap button, shown by default. Its `hide` is LibDBIcon's, in its own

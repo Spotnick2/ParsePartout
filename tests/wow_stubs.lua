@@ -712,3 +712,127 @@ do
     end
 end
 WoW.Methods.SetMask = function(t, mask) t._mask = mask end
+
+--------------------------------------------------------------------------------
+-- The guild crafters (#8)
+--------------------------------------------------------------------------------
+
+-- The item enums CraftersData.Resolve reads, as the client documents them
+-- (wow-ui-source forever, Blizzard_APIDocumentationGenerated/
+-- ItemConstantsDocumentation.lua; build 71139).
+Enum.ItemClass = { Consumable = 0, Container = 1, Weapon = 2, Gem = 3, Armor = 4, Reagent = 5, Projectile = 6,
+    Tradegoods = 7, ItemEnhancement = 8, Recipe = 9, CurrencyTokenObsolete = 10, Quiver = 11, Questitem = 12, Key = 13,
+    PermanentObsolete = 14, Miscellaneous = 15, Glyph = 16, Battlepet = 17, WoWToken = 18, Profession = 19, Housing = 20 }
+Enum.ItemWeaponSubclass = { Axe1H = 0, Axe2H = 1, Bows = 2, Guns = 3, Mace1H = 4, Mace2H = 5, Polearm = 6, Sword1H = 7,
+    Sword2H = 8, Warglaive = 9, Staff = 10, Bearclaw = 11, Catclaw = 12, Unarmed = 13, Generic = 14, Dagger = 15,
+    Thrown = 16, Obsolete3 = 17, Crossbow = 18, Wand = 19, Fishingpole = 20 }
+Enum.ItemArmorSubclass = { Generic = 0, Cloth = 1, Leather = 2, Mail = 3, Plate = 4, Cosmetic = 5, Shield = 6,
+    Libram = 7, Idol = 8, Totem = 9, Sigil = 10, Relic = 11 }
+Enum.ItemContainerSubclass = { Bag = 0, Soul = 1, Herb = 2, Enchanting = 3, Engineering = 4, Gem = 5, Mining = 6,
+    Leatherworking = 7, Inscription = 8, Tacklebox = 9, Cooking = 10, Reagent = 11 }
+Enum.ItemQuiverSubclass = { ObsoleteQuiver = 0, ObsoleteBolts = 1, Quiver = 2, Ammopouch = 3 }
+Enum.ItemConsumableSubclass = { Generic = 0, Potion = 1, Elixir = 2, Flasksphials = 3, Scroll = 4, Fooddrink = 5,
+    Itemenhancement = 6, Bandage = 7, Other = 8, VantusRune = 9, UtilityCurio = 10, CombatCurio = 11, Relic = 12,
+    Draught = 13, Device = 14, ItemenhancementTemporary = 15 }
+Enum.InventoryType = { IndexNonEquipType = 0, IndexHeadType = 1, IndexNeckType = 2, IndexShoulderType = 3,
+    IndexBodyType = 4, IndexChestType = 5, IndexWaistType = 6, IndexLegsType = 7, IndexFeetType = 8, IndexWristType = 9,
+    IndexHandType = 10, IndexFingerType = 11, IndexTrinketType = 12, IndexWeaponType = 13, IndexShieldType = 14,
+    IndexRangedType = 15, IndexCloakType = 16, Index2HweaponType = 17, IndexBagType = 18, IndexTabardType = 19,
+    IndexRobeType = 20, IndexWeaponmainhandType = 21, IndexWeaponoffhandType = 22, IndexHoldableType = 23,
+    IndexAmmoType = 24, IndexThrownType = 25, IndexRangedrightType = 26, IndexQuiverType = 27, IndexRelicType = 28,
+    IndexProfessionToolType = 29, IndexProfessionGearType = 30, IndexEquipablespellOffensiveType = 31,
+    IndexEquipablespellUtilityType = 32, IndexEquipablespellDefensiveType = 33, IndexEquipablespellWeaponType = 34 }
+
+-- Items and spells as the client holds them. WoW.items[id] = { name, class,
+-- sub, equip (the INVTYPE_ string), icon, quality, cold }: a cold item's name
+-- comes only after RequestLoadItemDataByID, with ITEM_DATA_LOAD_RESULT
+-- (WoW.answerItems(); WoW.items[id].fails answers false). An item not in
+-- WoW.items is unknown to the client. WoW.spells[id] = { name, icon, cold,
+-- fails } the same way. WoW.bags[id]: the count in the bags. WoW.subclasses
+-- ["class.sub"]: GetItemSubClassInfo's name. Requests are recorded.
+WoW.items, WoW.spells, WoW.bags, WoW.subclasses = {}, {}, {}, {}
+WoW.itemRequests, WoW.spellRequests = {}, {}
+local QUALITY = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
+                  [4] = { 0.64, 0.21, 0.93 } }
+C_Item = {
+    GetItemInfoInstant = function(id)
+        local it = WoW.items[id]
+        if not it then return nil end
+        return id, "", "", it.equip or "", it.icon or 134400, it.class, it.sub
+    end,
+    GetItemNameByID = function(id)
+        local it = WoW.items[id]
+        if it and not it.cold then return it.name end
+    end,
+    RequestLoadItemDataByID = function(id) table.insert(WoW.itemRequests, id) end,
+    GetItemQualityByID = function(id) local it = WoW.items[id]; return it and it.quality end,
+    GetItemQualityColor = function(q) local c = QUALITY[q]; if c then return c[1], c[2], c[3], "" end end,
+    GetItemIconByID = function(id) local it = WoW.items[id]; return it and (it.icon or 134400) end,
+    GetItemCount = function(id) return WoW.bags[id] or 0 end,
+    GetItemSubClassInfo = function(class, sub) return WoW.subclasses[class .. "." .. sub] end,
+}
+C_Spell = {
+    GetSpellName = function(id)
+        local s = WoW.spells[id]
+        if s and not s.cold then return s.name end
+    end,
+    GetSpellTexture = function(id) local s = WoW.spells[id]; return s and (s.icon or 136243) end,
+    RequestLoadSpellData = function(id) table.insert(WoW.spellRequests, id) end,
+}
+-- Answers every request made so far, as the server does a moment later.
+function WoW.answerItems()
+    local items, spells = WoW.itemRequests, WoW.spellRequests
+    WoW.itemRequests, WoW.spellRequests = {}, {}
+    for _, id in ipairs(items) do
+        local it = WoW.items[id]
+        local ok = it ~= nil and not it.fails
+        if ok then it.cold = nil end
+        WoW.fire("ITEM_DATA_LOAD_RESULT", id, ok)
+    end
+    for _, id in ipairs(spells) do
+        local s = WoW.spells[id]
+        local ok = s ~= nil and not s.fails
+        if ok then s.cold = nil end
+        WoW.fire("SPELL_DATA_LOAD_RESULT", id, ok)
+    end
+end
+-- The tooltip's item and spell: its first line is the name (as the client's).
+function GameTooltip:SetItemByID(id)
+    self._lines, self._item, self._spell = { C_Item.GetItemNameByID(id) or "" }, id, nil
+end
+function GameTooltip:SetSpellByID(id)
+    self._lines, self._item, self._spell = { C_Spell.GetSpellName(id) or "" }, nil, id
+end
+
+-- The templates the crafters' page and drawer use (what each makes that the
+-- addon reaches): DefaultPanelTemplate and InsetFrameTemplate's NineSlice
+-- (Blizzard_SharedXML/Mainline/SharedBasicControls.xml, SharedUIPanelTemplates.xml),
+-- SearchBoxTemplate's Instructions (SharedUIPanelTemplates.xml), a
+-- ScrollFrameTemplate's ScrollBar (its OnLoad, ScrollFrame_OnLoad, makes it:
+-- Blizzard_SharedXML/SecureUIPanelTemplates.xml:24, SecureUIPanelTemplates.lua:23).
+WoW.templates.DefaultPanelTemplate = unlessMissing(function(w)
+    w.NineSlice = CreateFrame("Frame", nil, w)
+    w.TitleContainer = CreateFrame("Frame", nil, w)
+    w.TitleContainer.TitleText = templateFontString(w.TitleContainer, "GameFontNormal")
+end)
+WoW.templates.InsetFrameTemplate = unlessMissing(function(w)
+    w.NineSlice = CreateFrame("Frame", nil, w)
+    w.Bg = WoW.newWidget("Texture", w)
+end)
+WoW.templates.SearchBoxTemplate = unlessMissing(function(w) w.Instructions = templateFontString(w, "GameFontDisable") end)
+WoW.templates.ScrollFrameTemplate = unlessMissing(function(w) w.ScrollBar = CreateFrame("EventFrame", nil, w) end)
+-- A ScrollBar's SetHideIfUnscrollable (ScrollBarMixin, Blizzard_SharedXML/Shared/Scroll/ScrollBar.lua:209).
+function Methods.SetHideIfUnscrollable(w, on) w._hideIfUnscrollable = on == true end
+-- A filter dropdown's menu root, for a test to run SetupMenu's generator:
+-- each radio and checkbox kept with its text, its test and its action.
+function WoW.menuRoot()
+    local root = { items = {} }
+    local function add(kind, text, isSelected, select)
+        local item = { kind = kind, text = text, isSelected = isSelected, select = select }
+        table.insert(root.items, item)
+        return item
+    end
+    function root:CreateRadio(text, isSelected, select) return add("radio", text, isSelected, select) end
+    function root:CreateCheckbox(text, isSelected, select) return add("checkbox", text, isSelected, select) end
+    return root
+end

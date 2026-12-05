@@ -158,6 +158,61 @@ WoW.advance(10)
 HideUIPanel(lfg)
 WoW.addonMeta["X-Dev"] = nil
 
+-- The guild crafters (#8): the profession window's tab, page and drawer; a
+-- real recipe of the library, known by an online crafter, a main playing an
+-- alt and an offline one; the categories, the headers, the menus, the drawer's
+-- buttons, the anchor rule both ways, the switch.
+local recipes = LibStub("LibForeverRecipes-1.0")
+local spell, made, reagent
+for s, r in recipes:Recipes() do
+    if not spell and r.makes and r.reagents and #r.reagents > 0 then spell, made, reagent = s, r.makes, r.reagents[1] end
+end
+WoW.items[made] = { name = "Objet fabriqué", class = 0, sub = 1, quality = 2 }
+WoW.items[reagent] = { name = "Composant", class = 7, sub = 9 }
+WoW.pack = { format = 1, built = WoW.epoch - 86400, guild = 212003, chars = {
+    [1] = { p = { { 171, 300, 300, { spell } } } }, [3] = { p = { { 171, 280, 300, { spell } } } },
+    [6] = { p = { { 171, 250, 300, { spell } } } } } }
+PP.Armory._test.reset()
+local prof, pfx = newProfessionsFrame()
+WoW.fire("ADDON_LOADED", "Blizzard_Professions")
+pfx.open(171)
+WoW.advance(0)
+local CT, CP = PP.CraftersTab, PP.CraftersPanel
+WoW.tabUp(CT._test.tab(), "LeftButton", true)
+local cui = CP._ui()
+local craftRows = drawAll(cui.list)
+for _, b in ipairs(craftRows) do
+    if b.el.row.item == made then
+        b._scripts.OnClick(b, "RightButton")
+        click(b)
+    end
+end
+for _, b in ipairs(drawAll(cui.nodes)) do b._scripts.OnClick(b) end
+for _, h in pairs(cui.cols) do click(h) end
+for _, dd in ipairs({ cui.prof, cui.filters }) do
+    local root = WoW.menuRoot()
+    dd._menu(dd, root)
+    for _, it in ipairs(root.items) do it.select() end
+end
+CP.Select(PP.CraftersLive.Catalogue().byKey["i" .. made])
+CP._du().iconButton._scripts.OnEnter(CP._du().iconButton)
+CP._du().iconButton._scripts.OnLeave(CP._du().iconButton)
+for _, f in ipairs(CP._used()) do
+    if f.whisper then click(f.whisper) end
+    if f.box then click(f.box) end
+end
+cui.search:SetText("objet")
+cui.search._scripts.OnTextChanged(cui.search)
+CT.ShutDrawer()
+WoW.loadedAddOns["AltStable"] = true
+CT.OpenDrawer()
+WoW.loadedAddOns["AltStable"] = nil
+pfx.click(2)
+WoW.fire("TRADE_SKILL_CLOSE")
+pfx.close()
+PP.Settings.SetCrafters(false)
+PP.Settings.SetCrafters(true)
+
 local recorded = Kit.checkMethods({ allow = {
     ["Frame:SetDataProvider"] = "ScrollBoxListMixin:SetDataProvider, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:703, ScrollTemplates.xml:4)",
     ["Frame:SetPortraitToAsset"] = "PortraitFrameMixin:SetPortraitToAsset (Blizzard_SharedXML/PortraitFrame.lua:47)",
@@ -165,6 +220,7 @@ local recorded = Kit.checkMethods({ allow = {
     ["Button:SetupMenu"] = "DropdownButtonMixin:SetupMenu, a WowStyle1DropdownTemplate's (Blizzard_Menu/DropdownButton.lua:237)",
     ["Button:GenerateMenu"] = "DropdownButtonMixin:GenerateMenu (Blizzard_Menu/DropdownButton.lua:255)",
     ["Button:SetDefaultText"] = "DropdownSelectionTextMixin:SetDefaultText, in WowStyle1DropdownMixin (Blizzard_Menu/MenuTemplates.lua:791, :982)",
+    ["Frame:SetHideIfUnscrollable"] = "ScrollBarMixin:SetHideIfUnscrollable, a ScrollFrameTemplate's ScrollBar (Blizzard_SharedXML/Shared/Scroll/ScrollBar.lua:209, SecureUIPanelTemplates.lua:23)",
 } })
 -- What loading plus the exercise records today, rounded down: the exercise
 -- can't quietly shrink.

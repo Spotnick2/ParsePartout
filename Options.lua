@@ -303,6 +303,16 @@ PP.Roster.OnChange(function()
     end
 end)
 
+-- The guild crafters (#8): their switch, then under it Masquer hors ligne.
+page("OPTIONS_CRAFTERS", function(f, p)
+    local head = title(p)
+    local crafters = check(f, head, -4, -16, "crafters", "OPTIONS_CRAFTERS_ON", on("crafters"), PP.Settings.SetCrafters)
+    local craftersHint = hint(f, crafters, "OPTIONS_CRAFTERS_HINT")
+    local offline = check(f, craftersHint, -4, -4, "craftersHideOffline", "OPTIONS_CRAFTERS_HIDE_OFFLINE",
+        function() return PP.db.craftersHideOffline == true end, PP.Settings.SetCraftersHideOffline, on("crafters"))
+    hint(f, offline, "OPTIONS_CRAFTERS_HIDE_OFFLINE_HINT")
+end)
+
 -- The hello (#3): its switch, then under it the out-of-date notice.
 page("OPTIONS_VERSIONS", function(f, p)
     local head = title(p)
