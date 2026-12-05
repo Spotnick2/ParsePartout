@@ -148,6 +148,15 @@ end
 -- (from AltStable, measured on 70009+): the surname is UnitName's SECOND
 -- return, the slot documented as the realm; a first return that already has
 -- a space is a whole name.
+-- The player's GUID, or nil (absent or secret).
+function API.PlayerGuid()
+    local fn = rawget(_G, "UnitGUID")
+    if type(fn) ~= "function" then return nil end
+    local ok, g = pcall(fn, "player")
+    if not ok or API.IsSecret(g) or type(g) ~= "string" or g == "" then return nil end
+    return g
+end
+
 function API.PlayerFullName()
     local name, second = UnitName("player")
     if type(name) ~= "string" or name == "" or API.IsSecret(name) then return nil end

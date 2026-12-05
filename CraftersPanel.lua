@@ -26,7 +26,10 @@ Panel.NODE_H = 24          -- a category
 Panel.ICON = 20
 Panel.CATS_W = 172         -- the categories' inset
 Panel.TOP = 80             -- the insets' top, under the header and the bar
-Panel.COLS = { level = 52, online = 60, crafters = 64 }   -- from the right; the item takes the rest
+Panel.COLS = { level = 52, online = 76, crafters = 64 }   -- from the right; the item takes the rest
+Panel.MUTED = { 0.78, 0.78, 0.78 }      -- secondary text (the date, the count, a recipe's details)
+Panel.GUESS = "|cffffb833?|r"           -- a character link the Annuaire guessed
+Panel.levelShown = true                 -- the list's Level column (Redraw: while a row has one)
 Panel.NO_VALUE = "—"
 Panel.GREEN = "|cff1eff00"
 Panel.RED = "|cffff2020"
@@ -324,6 +327,8 @@ local function initRow(b, el)
     b.name:SetText(Live.Label(row))
     b.name:SetTextColor(qualityColor(row.item))
     b.level:SetText(row.level and tostring(row.level) or "")
+    b.level:SetWidth(Panel.levelShown and Panel.COLS.level or 1)
+    b.level:SetShown(Panel.levelShown)
     local c = Live.Counts(row)
     b.online:SetText(countText(c and c.online, true))
     b.crafters:SetText(countText(c and c.total, false))
@@ -512,7 +517,8 @@ local function build(page)
     ui.brand = font(page, "GameFontNormalLarge", "RIGHT")
     ui.brand:SetPoint("TOPRIGHT", page, "TOPRIGHT", -18, -16)
     ui.brand:SetText("Parse Partout")
-    ui.pack = font(page, "GameFontDisableSmall", "RIGHT")
+    ui.pack = font(page, "GameFontHighlight", "RIGHT")
+    ui.pack:SetTextColor(unpack(Panel.MUTED))
     ui.pack:SetPoint("TOPRIGHT", ui.brand, "BOTTOMRIGHT", 0, -3)
     ui.pack:SetWidth(300)
     ui.pack:SetWordWrap(false)
@@ -587,7 +593,8 @@ local function build(page)
     ui.empty:SetPoint("RIGHT", items, "RIGHT", -20, 0)
     ui.waiting = font(items, "GameFontDisableSmall", "RIGHT")
     ui.waiting:SetPoint("BOTTOMRIGHT", items, "BOTTOMRIGHT", -24, 4)
-    ui.count = font(items, "GameFontDisableSmall", "LEFT")
+    ui.count = font(items, "GameFontHighlight", "LEFT")
+    ui.count:SetTextColor(unpack(Panel.MUTED))
     ui.count:SetPoint("BOTTOMLEFT", items, "BOTTOMLEFT", 10, 4)
 end
 
@@ -595,9 +602,10 @@ end
 -- The drawer: Détails de la recette
 --------------------------------------------------------------------------------
 
-Panel.H = { section = 26, recipe = 20, info = 16, reagent = 22, summary = 26, person = 24, alt = 36, offline = 20, note = 48 }
-Panel.WHISPER_W = 84       -- Chuchoter, right of each crafter playing
-Panel.SKILL_W = 36         -- the skill column, left of it
+Panel.H = { section = 26, recipe = 20, info = 18, reagent = 22, summary = 26, person = 24, alt = 38, mine = 38,
+            offline = 20, note = 48 }
+Panel.WHISPER_W = 74       -- Chuchoter, right of each crafter playing
+Panel.SKILL_W = 32         -- the skill column, left of it
 Panel.SKILL_X = Panel.WHISPER_W + 6
 
 local BUILD = {}
@@ -628,7 +636,8 @@ function BUILD.recipe(f)
     f.text:SetWordWrap(false)
 end
 function BUILD.info(f)
-    f.text = font(f, "GameFontDisableSmall", "LEFT")
+    f.text = font(f, "GameFontHighlight", "LEFT")
+    f.text:SetTextColor(unpack(Panel.MUTED))
     f.text:SetPoint("LEFT", f, "LEFT", 0, 0)
     f.text:SetPoint("RIGHT", f, "RIGHT", 0, 0)
     f.text:SetWordWrap(false)
@@ -678,7 +687,7 @@ local function person(f)
     f.name:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -5)
     f.name:SetPoint("RIGHT", f.skill, "LEFT", -4, 0)
     f.name:SetWordWrap(false)
-    f.sub = font(f, "GameFontNormalSmall", "LEFT")
+    f.sub = font(f, "GameFontNormal", "LEFT")
     f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -2)
     f.sub:SetPoint("RIGHT", f, "RIGHT", 0, 0)
     f.sub:SetWordWrap(false)
@@ -687,6 +696,22 @@ local function person(f)
     f:SetScript("OnLeave", hideTip)
 end
 BUILD.person, BUILD.alt = person, person
+-- One of the player's own crafter characters: its name, its skill, which
+-- of theirs it is; no dot, no button.
+function BUILD.mine(f)
+    f.skill = font(f, "GameFontHighlight", "RIGHT")
+    f.skill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -Panel.SKILL_X, -5)
+    f.skill:SetWidth(Panel.SKILL_W)
+    f.name = font(f, "GameFontHighlight", "LEFT")
+    f.name:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -5)
+    f.name:SetPoint("RIGHT", f.skill, "LEFT", -4, 0)
+    f.name:SetWordWrap(false)
+    f.sub = font(f, "GameFontHighlight", "LEFT")
+    f.sub:SetTextColor(unpack(Panel.MUTED))
+    f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -2)
+    f.sub:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+    f.sub:SetWordWrap(false)
+end
 function BUILD.offline(f)
     f.dot = f:CreateTexture(nil, "ARTWORK")
     f.dot:SetSize(12, 12)
@@ -777,7 +802,8 @@ local function buildDrawer(drawer)
     du.prof:SetPoint("TOPLEFT", du.name, "BOTTOMLEFT", 0, -4)
     du.prof:SetPoint("RIGHT", drawer, "RIGHT", -14, 0)
     du.prof:SetWordWrap(false)
-    du.info = font(drawer, "GameFontDisableSmall", "LEFT")
+    du.info = font(drawer, "GameFontHighlight", "LEFT")
+    du.info:SetTextColor(unpack(Panel.MUTED))
     du.info:SetPoint("TOPLEFT", du.prof, "BOTTOMLEFT", 0, -3)
     du.info:SetPoint("RIGHT", drawer, "RIGHT", -14, 0)
     du.info:SetWordWrap(false)
@@ -867,6 +893,7 @@ function Panel.DetailElements(row, detail)
     local out = {}
     local function add(e) out[#out + 1] = e end
     local many = #detail.recipes > 1
+    local me = API.PlayerGuid()
     -- An incomplete roster read: presence may be wrong (section 5).
     local _, reason, at = PP.Roster.Model()
     local stale = reason and (at and L("NOTICE_STALE", PP.Annuaire.Why(reason), PP.Annuaire.Ago(at))
@@ -886,20 +913,34 @@ function Panel.DetailElements(row, detail)
             add({ kind = "section", text = L("CRAFTERS_GUILD_NONE") })
             add({ kind = "note", text = L("CRAFTERS_NO_PACK", Panel.PackWhy()) })
         else
-            local some = r.counts.total > 0
-            add({ kind = "section", text = L("CRAFTERS_GUILD", r.counts.total),
-                  right = some and L("CRAFTERS_SKILL") or nil, rightX = Panel.SKILL_X })
-            if some then add({ kind = "summary", text = Panel.SummaryText(r.counts.online - r.alt, r.alt) }) end
-            if stale then add({ kind = "note", text = Panel.ORANGE .. stale .. "|r" }) end
-            if not some then add({ kind = "note", text = L("CRAFTERS_NONE") }) end
-            local offline = {}
+            -- The player's own crafters first, never whispered: can I make
+            -- it myself, on another character?
+            local mine, others = {}, {}
             for _, e in ipairs(r.people) do
-                if e.state == "online" then
-                    add({ kind = "person", e = e })
+                if Panel.Mine(e, me) then mine[#mine + 1] = e else others[#others + 1] = e end
+            end
+            if #mine > 0 then
+                add({ kind = "section", text = L("CRAFTERS_MINE"), right = L("CRAFTERS_SKILL"), rightX = Panel.SKILL_X })
+                for _, e in ipairs(mine) do
+                    for _, c in ipairs(e.chars) do add({ kind = "mine", e = e, char = c, here = c.guid == me }) end
+                end
+            end
+            local online, alt = 0, 0
+            for _, e in ipairs(others) do
+                if e.state == "online" then online = online + 1 elseif e.state == "alt" then alt = alt + 1 end
+            end
+            local some = #others > 0
+            add({ kind = "section", text = L("CRAFTERS_GUILD", #others),
+                  right = some and L("CRAFTERS_SKILL") or nil, rightX = Panel.SKILL_X })
+            if some then add({ kind = "summary", text = Panel.SummaryText(online, alt) }) end
+            if stale then add({ kind = "note", text = Panel.ORANGE .. stale .. "|r" }) end
+            if not some then add({ kind = "note", text = L(#mine > 0 and "CRAFTERS_NONE_OTHER" or "CRAFTERS_NONE") }) end
+            local offline = {}
+            for _, e in ipairs(others) do
+                if e.state == "online" or e.state == "unknown" then
+                    add({ kind = "person", e = e, me = me })
                 elseif e.state == "alt" then
-                    add({ kind = "alt", e = e })
-                elseif e.state == "unknown" then
-                    add({ kind = "person", e = e })
+                    add({ kind = "alt", e = e, me = me })
                 else
                     offline[#offline + 1] = e
                 end
@@ -913,6 +954,34 @@ function Panel.DetailElements(row, detail)
         end
     end
     return out
+end
+
+-- Whether a crafter is the player: one of their characters is the one
+-- playing, or the Annuaire links the player to them for sure. A guessed link
+-- isn't enough (the owner's review, #82): it stays in the guild's list, its
+-- whisper never sent to the player.
+function Panel.Mine(e, me)
+    if not me then return false end
+    for _, c in ipairs(e.chars) do
+        if c.guid == me then return true end
+    end
+    local p = e.person
+    if not p then return false end
+    local mineChar = p.main and p.main.guid == me and p.main or nil
+    for _, a in ipairs(p.alts or {}) do
+        if a.guid == me then mineChar = a end
+    end
+    if not mineChar or mineChar.linkGuess then return false end
+    for _, c in ipairs(e.chars) do
+        if c.linkGuess then return false end
+    end
+    return true
+end
+
+-- Whom Chuchoter reaches: the target, never the player.
+local function whisperTarget(e, me)
+    if not e.target or (me and e.target.guid == me) then return nil end
+    return e.target
 end
 
 -- The skill of the character a row names (Codex on #82): the person's
@@ -961,13 +1030,18 @@ function Panel.PersonTip(f)
         end
     end
     if e.state == "alt" and e.target then
-        local key = e.guess and "CRAFTERS_ON_ALT_GUESS" or "CRAFTERS_ON_ALT"
-        GameTooltip:AddLine(L(key, PP.Annuaire.Esc(e.target.name)), 1, 0.6, 0.2)
+        GameTooltip:AddLine(L("CRAFTERS_ON_ALT", PP.Annuaire.Esc(e.target.name)), 1, 0.6, 0.2)
+        if e.guess then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L("CRAFTERS_TIP_GUESS_TITLE"), 1, 0.72, 0.2)
+            GameTooltip:AddLine(L("CRAFTERS_TIP_GUESS"), 0.78, 0.78, 0.78, true)
+        end
     elseif e.state == "unknown" then
         GameTooltip:AddLine(L("CRAFTERS_UNKNOWN"), 0.5, 0.5, 0.5)
     end
-    if e.target then
-        GameTooltip:AddLine(L("CRAFTERS_TIP_WHISPER", PP.Annuaire.Esc(e.target.name)), 0.5, 0.5, 0.5, true)
+    local to = whisperTarget(e, f.el.me)
+    if to then
+        GameTooltip:AddLine(L("CRAFTERS_TIP_WHISPER", PP.Annuaire.Esc(to.name)), 0.5, 0.5, 0.5, true)
     end
     GameTooltip:Show()
 end
@@ -997,8 +1071,9 @@ local function drawElement(f, el)
         f.name:SetText(crafterName(shown))
         f.skill:SetText(tostring(skillOf(e, shown)))
         if e.state == "alt" then
-            local key = e.guess and "CRAFTERS_ON_ALT_GUESS" or "CRAFTERS_ON_ALT"
-            f.sub:SetText(Panel.ORANGE .. L(key, PP.Annuaire.Esc(e.target.name)) .. "|r")
+            -- A guessed link: an amber "?", the tooltip says why.
+            f.sub:SetText(Panel.ORANGE .. L("CRAFTERS_ON_ALT", PP.Annuaire.Esc(e.target.name)) .. "|r"
+                          .. (e.guess and " " .. Panel.GUESS or ""))
             f.sub:Show()
         elseif e.state == "unknown" then
             f.sub:SetText(Panel.GREY .. L("CRAFTERS_UNKNOWN") .. "|r")
@@ -1006,13 +1081,18 @@ local function drawElement(f, el)
         else
             f.sub:Hide()
         end
-        f.whisper.target = e.target and e.target.name or nil
+        local to = whisperTarget(e, el.me)
+        f.whisper.target = to and to.name or nil
         f.whisper:SetText(L("CRAFTERS_WHISPER"))
-        f.whisper:SetShown(e.target ~= nil)
+        f.whisper:SetShown(to ~= nil)
     elseif el.kind == "offline" then
         f.dot:SetTexture(Panel.DOTS.offline)
         f.name:SetText(crafterName(el.e.chars[1], true))
         f.skill:SetText(tostring(skillOf(el.e, el.e.chars[1])))
+    elseif el.kind == "mine" then
+        f.name:SetText(crafterName(el.char))
+        f.skill:SetText(tostring(skillOf(el.e, el.char)))
+        f.sub:SetText(L(el.here and "CRAFTERS_MINE_HERE" or "CRAFTERS_MINE_ALT"))
     end
 end
 
@@ -1121,6 +1201,14 @@ function Panel.Redraw()
 
     setItems(ui.nodes, Panel.Nodes())
     local rows = Live.Rows(view)
+    -- The Level column only while a row has one (not the enchantments):
+    -- its room goes to the names.
+    Panel.levelShown = false
+    for _, row in ipairs(rows) do
+        if row.level then Panel.levelShown = true; break end
+    end
+    ui.cols.level:SetWidth(Panel.levelShown and Panel.COLS.level or 1)
+    ui.cols.level:SetShown(Panel.levelShown)
     local items = {}
     for i, row in ipairs(rows) do items[i] = { row = row, odd = i % 2 == 1 } end
     setItems(ui.list, items)

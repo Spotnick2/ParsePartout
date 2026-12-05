@@ -242,7 +242,7 @@ check(n == 5 and drawn[1].stripe._atlas == "auctionhouse-rowstripe-1" and drawn[
 -- The row's tooltip: the game's item, then the crafters.
 potionRow:GetScript("OnEnter")(potionRow)
 eq(GameTooltip._item, 7001, "the row's tooltip is the item's")
-check(table.concat(GameTooltip._lines, " | "):find("2 en ligne sur 2", 1, true), "  then the crafters counted")
+check(table.concat(GameTooltip._lines, " | "):find("2 disponibles sur 2", 1, true), "  then the crafters counted, available of all")
 check(table.concat(GameTooltip._lines, " | "):find("Élodie Marchand, Gaspard Roux", 1, true),
     "  and who is online, the alt by its own name")
 potionRow:GetScript("OnLeave")(potionRow)
@@ -655,6 +655,92 @@ eq(GameTooltip._lines[2] .. " | " .. GameTooltip._lines[3],
     "|cffc69b6dFabien Roux|r\tCompétence : 250 | |cff3fc7ebGaspard Roux|r\tCompétence : 240",
     "  each of the person's crafters with their own skill")
 eq(GameTooltip._lines[#GameTooltip._lines], "Chuchoter s'adresse à Gaspard Roux.", "  and who Chuchoter reaches")
+
+-- Playing Gaspard Roux: the person's crafters are mine, first, never
+-- whispered; the guild's list is the others.
+WoW.playerName, WoW.playerSurname = "Gaspard", "Roux"
+Panel.Select(potion2)
+kinds = {}
+for _, f in ipairs(drawn_()) do kinds[#kinds + 1] = f.kind end
+eq(table.concat(kinds, " "), "recipe section reagent reagent section mine mine section summary person "
+    .. "recipe info section reagent section mine section note",
+    "playing a crafter: Vos personnages, then the guild's")
+eq(drawn_()[#drawn_()].text:GetText(), "Aucun autre artisan connu dans la guilde.",
+    "  a recipe only mine: no other crafter, said so")
+local mineRows = {}
+for _, f in ipairs(drawn_()) do if f.kind == "mine" then mineRows[#mineRows + 1] = f end end
+eq(drawn_()[5].text:GetText(), "Vos personnages", "  its section")
+eq(mineRows[1].name:GetText() .. " " .. mineRows[1].skill:GetText() .. " / " .. mineRows[1].sub:GetText(),
+    "|cffc69b6dFabien Roux|r 250 / Connue de votre autre perso", "  my alt, its skill, which of mine")
+eq(mineRows[2].sub:GetText(), "Connue de ce perso", "  the one I'm playing")
+eq(drawn_()[8].text:GetText(), "Artisans de la guilde (1)", "  the guild's count without mine")
+eq(drawn_()[9].text:GetText(), "1 en ligne", "  nor the summary")
+WoW.playerName, WoW.playerSurname = "Aline", "Dubois"
+
+-- Which crafters are mine: the character I play, even without an Annuaire
+-- person; one of my person's for sure; never through a guessed link.
+local meGuid = PP.API.PlayerGuid()
+local crafterC = { name = "Odile Vasseur", guid = guidOf(930001) }
+check(Panel.Mine({ chars = { { guid = meGuid } } }, meGuid), "mine: the character I play, no person needed")
+check(Panel.Mine({ chars = { crafterC }, person = { main = crafterC, alts = { { guid = meGuid } } } }, meGuid),
+    "  my alt for sure: mine")
+check(not Panel.Mine({ chars = { crafterC }, person = { main = crafterC, alts = { { guid = meGuid, linkGuess = true } } } },
+    meGuid), "  linked to me by a guess: not mine")
+check(not Panel.Mine({ chars = { crafterC } }, nil), "  my GUID unknown: nothing is mine")
+
+-- A guessed link: an amber "?", the tooltip says it's a guess; a whisper
+-- that would reach the player is never offered.
+local realDetail = Live.Detail
+local me = PP.API.PlayerGuid()
+local guessed = { chars = { { name = "Odile Vasseur", guid = guidOf(930001), classToken = "MAGE" } }, skill = 250,
+                  skills = {}, state = "alt", guess = true, target = { name = "Aline Dubois", guid = me } }
+local other = { chars = { { name = "Rémi Castel", guid = guidOf(930002) } }, skill = 200, skills = {}, state = "alt",
+                guess = true, target = { name = "Yanis Castel", guid = guidOf(930003) } }
+Live.Detail = function() return { pack = true, recipes = { { spell = 5004, line = 164, reagents = {},
+    people = { guessed, other }, counts = { online = 2, total = 2 }, alt = 2 } } } end
+Panel.Select(Live.Catalogue().byKey.i7002)
+local g1, g2 = drawn_()[4], drawn_()[5]
+eq(g1.sub:GetText(), "|cffff9933En ligne sur Aline Dubois|r |cffffb833?|r", "a guessed link: an amber ?")
+check(not g1.whisper:IsShown(), "  its whisper would reach me: no Chuchoter")
+check(g2.whisper:IsShown() and g2.whisper.target == "Yanis Castel", "  another's guessed link: Chuchoter on the alt")
+g2:GetScript("OnEnter")(g2)
+local tip = table.concat(GameTooltip._lines, " | ")
+check(tip:find("Lien possible", 1, true) and tip:find("sans confirmation", 1, true), "  the tooltip says it's a guess: " .. tip)
+g1:GetScript("OnEnter")(g1)
+check(not table.concat(GameTooltip._lines, " | "):find("Chuchoter", 1, true), "  and never offers to whisper me")
+
+-- The stress case: 140 crafters, 34 online, ten materials; a redraw reuses
+-- every frame.
+local big, mats = {}, {}
+for i = 1, 140 do
+    local c = { name = string.format("Artisan%03d Essai", i), guid = guidOf(940000 + i), classToken = "MAGE" }
+    big[i] = { chars = { c }, skill = 300, skills = {}, state = i <= 34 and "online" or "offline",
+               target = i <= 34 and c or nil }
+end
+for i = 1, 10 do mats[i] = { item = 7101, need = i, have = 2 } end
+Live.Detail = function() return { pack = true, recipes = { { spell = 5004, line = 164, reagents = mats, people = big,
+    counts = { online = 34, total = 140 }, alt = 0 } } } end
+Panel.DrawDrawer()
+local used = Panel._used()
+eq(#used, 1 + 10 + 1 + 1 + 34 + 1 + 106, "140 crafters and ten materials: every row drawn")
+local h = Panel._du().content:GetHeight()
+check(h > 140 * 20, "  the content as tall as they are (" .. h .. ")")
+local before = {}
+for _, f in ipairs(used) do before[f] = true end
+Panel.DrawDrawer()
+local reused = 0
+for _, f in ipairs(Panel._used()) do if before[f] then reused = reused + 1 end end
+eq(reused, #used, "  a redraw makes no new frame")
+Live.Detail = realDetail
+
+-- The Enchantments have no level: the column goes, the names take its room.
+Panel.SelectNode("ench")
+check(not ui.cols.level:IsShown() and not Panel.levelShown, "the enchantments: no Level column")
+_, rowsDrawn = WoW.drawList(ui.list)
+check(rowsDrawn[1] and not rowsDrawn[1].level:IsShown(), "  nor in their rows")
+Panel.SelectNode("all")
+check(ui.cols.level:IsShown(), "  back with the items")
+Panel.Select(potion2)
 
 -- The bags change with the page open: Sacs / Requis and the reagents filter follow.
 local function reagentCount(item)

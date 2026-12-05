@@ -45,7 +45,7 @@ CraftersTab.LEVEL = 608          -- the highest level under Blizzard's pages (ru
 CraftersTab.MAX_LEVEL = 9000
 CraftersTab.WALK_DEPTH = 8
 CraftersTab.TAB_EDGE = 8         -- px: a side tab's left edge this close to the column's
-CraftersTab.DRAWER_W = 300
+CraftersTab.DRAWER_W = 330
 CraftersTab.SLIDE = 0.2          -- s: the drawer's slide (AltStable's dock.TIME, the windows' own)
 CraftersTab.BG = { 0.07, 0.06, 0.05, 1 }       -- the page and the covers, under the art
 -- The window's portrait corner our background leaves alone: the

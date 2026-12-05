@@ -169,9 +169,12 @@ is from 2026-10-24), so each move compares its old table with the library's.
 
 - **Columns:**
   - **Objet** (Item): the icon and the name in its quality colour;
-  - **Niveau** (Level): the item's required level (the library's `level`, §3), blank for an
-    enchantment;
-  - **En ligne** (Online): the number of crafters playing now, counting one playing an alt;
+  - **Niveau** (Level): the item's required level (the library's `level`, §3). The column is
+    there only while a listed row has a level: the Enchantements have none, so it goes and the
+    names take its room (#82's second review; a Skill column in its place would change what a
+    sort by that column means, and the recipe's skill is in the drawer);
+  - **Disponibles** (Available): the number of crafters reachable now, playing the crafter or
+    another of their characters (the drawer's summary breaks it down);
   - **Artisans** (Crafters): the number in the guild.
 
   Columns sort. The default is by name, A to Z (the owner, 2026-12-05); a column's first click
@@ -232,7 +235,12 @@ its details in the list's inset:
   a muted red when none, the need neutral. The header's tooltip says the bank doesn't count.
   The counts follow `BAG_UPDATE_DELAYED`, redrawing the drawer alone unless the list is
   filtered by them.
-- **Artisans de la guilde (N):**
+- **Vos personnages** (Your characters), first, when the player is a crafter: the character
+  they play, or another of their person's for sure (a guessed link isn't enough). Each crafter
+  character with its skill and "Connue de ce perso" or "Connue de votre autre perso"; no dot,
+  no Chuchoter. It answers "can I make it myself, on another character?" (#82's second review).
+- **Artisans de la guilde (N):** the others, mine left out of the count and the summary; a
+  recipe only mine says "Aucun autre artisan connu dans la guilde."
   - a summary without its zeros: "3 en ligne · 1 sur un autre perso", "1 en ligne", or nothing;
     with no crafter at all, "Aucun artisan connu dans la guilde." and no summary;
   - a **Masquer hors ligne** checkbox (hide offline), saved;
@@ -244,8 +252,10 @@ its details in the list's inset:
     and "En ligne sur <character>". The crafter may be the main or an alt; the person is
     `model.personOf[guid]` and the character online is any other of theirs (main or alt), so
     `Directory.ActiveAlt` (main-centric) gains a sibling for this. With several online, the
-    first by the Annuaire's order. A link the Annuaire guessed (`c.linkGuess`) is shown as a
-    guess, as in the Annuaire. Chuchoter goes to the character online;
+    first by the Annuaire's order. A link the Annuaire guessed (`c.linkGuess`) shows an amber
+    "?" after it, the tooltip saying "Lien possible": inferred from the guild's notes, not
+    confirmed. Chuchoter goes to the character online, never to the player (a guessed link to
+    the player's own character keeps the row, without the button);
   - **unknown presence** (a secret flag: both `online` and `offline` false) is shown as unknown,
     neither online nor offline;
   - **Hors ligne (N)**, their names in their class colour dimmed, with no button.
