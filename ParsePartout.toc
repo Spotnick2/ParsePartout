@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: |cffe8b03aParse|r Partout
-## Notes: The Parse Partout guild's addon, for WoW: Forever: the guild directory, its teams and alts, and guild groups in the group finder. /pp
-## Notes-frFR: L'addon de la guilde Parse Partout, pour WoW: Forever : l'annuaire de la guilde, ses équipes et ses alts, et les groupes de la guilde dans la recherche de groupe. /pp
+## Notes: The Parse Partout guild's addon, for WoW: Forever: the guild directory, its teams and alts, guild groups in the group finder, and the guild's crafters in the profession window. /pp
+## Notes-frFR: L'addon de la guilde Parse Partout, pour WoW: Forever : l'annuaire de la guilde, ses équipes et ses alts, les groupes de la guilde dans la recherche de groupe, et ses artisans dans la fenêtre des métiers. /pp
 ## Author: Spotnick
 ## IconTexture: Interface\AddOns\ParsePartout\Media\Logo
 ## Version: @project-version@

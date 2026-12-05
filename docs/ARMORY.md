@@ -14,7 +14,8 @@ probe (PR A, #57), the shared fetcher (wow-dev-tools #112), the builder (PR B, #
 (PR C, #59), publishing, the task and the skill (PR D, #61). The first upload (2026-12-04, file
 10044415, the owner having waived the notice week) and CurseForge's approval of the project
 (2026-12-05), after which the owner installed the pack from CurseForge; the daily task runs it.
-Announced in Parse Partout's v1.2.1 notes and README (PR E).
+Announced in Parse Partout's v1.3.0 notes and README (PR E; written as v1.2.1, released as
+v1.3.0, #94).
 
 ## Decided (the owner)
 

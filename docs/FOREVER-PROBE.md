@@ -675,8 +675,29 @@ the client's figure read before and after a full collection:
   (`Directory.Build`, ~1.9 MB: `Directory.Words`, `LinkOf`, `NoteTeam` per member), whether or
   not anything changed. Issue #89: a read that changed nothing now keeps the rows and the model,
   and one where only presence moved patches the model; the guild club's per-member read
-  (`API.ClubProfessions`) still runs every time. Not measured again in game yet.
+  (`API.ClubProfessions`) still runs every time. Measured again below (runs #903 and #905).
 - **The crafters' page.** Its first show builds the catalogue (~44 MB thrown away once, 1.1 MB
   kept, offline). Open, each roster update redraws it (`CraftersPanel.Redraw` ~2.3 MB: the list's
   rows and counts, the drawer). Sorting folded names in the comparators made 205,000
   `Directory.Key` calls in 71 s; the crafters' order now sorts on keys computed once (d4648d3).
+
+**After #89 (PR #91), runs #903 and #905** (2026-12-05, build 71309, the same 443-member guild).
+Run #903 is the procedure on the build before #91, run #905 on `main` 3566366:
+
+| | before (#903) | after (#905) |
+|---|---|---|
+| Idle 2 min: garbage | 56.7 MB | **23.5 MB** |
+| `Roster.Update` | 53.3 MB, 16 reads | 23.8 MB, 20 reads |
+| `Directory.Build` | 26.4 MB, 16 builds | **none** |
+| `Roster.ReadClient` | 25.2 MB (1.6 MB a read) | 23.2 MB (1.2 MB a read) |
+| Crafters' page open 1 min: garbage | 63.6 MB | **22.9 MB** |
+| Kept after a full collection | 5.6 MB | 5.8 MB |
+
+- **Idle, the model was never rebuilt.** Of the 20 reads, 15 changed nothing and 5 changed only
+  presence (the 5 `Levels.Reached` calls are the reads that notified `rows`).
+- **What's left idle is the read itself**, about 1.2 MB a read, mostly the guild club's
+  `C_Club.GetMemberInfo` tables (443 a read, allocated by the client): #93.
+- **The crafters' page open** still redraws on each read that changed nothing
+  (`CraftersPanel.Redraw` 11.4 MB over 9 reads), though only the incomplete read's age changes
+  with time: #92.
+- No Parse Partout or PartoutProbe error in Bugsy.

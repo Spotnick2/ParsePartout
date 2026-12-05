@@ -42,7 +42,13 @@ in its folder:
                            It bundles LibStub (public domain).
                            Fetched at build time, not kept in this
                            repository.
-  Libs/ChatThrottleLib     ChatThrottleLib, Mikk. Public domain (its
+  Libs/LibForeverRecipes-1.0
+                           LibForeverRecipes-1.0, copyright (c) 2026
+                           Spotnick2. MIT License; its own LICENSE ships
+                           beside it. It bundles LibStub (public domain).
+                           Fetched at build time, not kept in this
+                           repository.
+  Libs/ChatThrottleLib    ChatThrottleLib, Mikk. Public domain (its
                            header).
   Libs/LibStub             LibStub, Kaelten, Cladhaire, ckknight, Mikk,
                            Ammo, Nevcairiel, joshborke. Public domain (its
