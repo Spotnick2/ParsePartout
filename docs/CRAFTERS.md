@@ -174,7 +174,10 @@ is from 2026-10-24), so each move compares its old table with the library's.
   - **Artisans** (Crafters): the number in the guild.
 
   Columns sort. The default is the list's own order (§9).
-- **Item names arrive late** (Codex F10): an uncached item has no name yet.
+- **Item names are there at once, mostly** (run #645: all 24 high-level crafted items named by
+  `GetItemNameByID` without a request, seven minutes into a session; enchantment spell names
+  too). So the rows have their names from the first draw. What follows is the fallback for an
+  item that has none (Codex F10):
   - Each id is marked pending **before** it's requested (`ITEM_DATA_LOAD_RESULT` can arrive
     synchronously), at most a bounded number at a time. A failure or no answer within a timeout
     retires it: the row shows the item's id link, and it's never asked again this session.
@@ -226,7 +229,9 @@ The order: online first, then on an alt, then by skill (highest first), then by 
 - **The pack is keyed by Armory id.** `Armory.IdOf(guid)` turns a roster GUID into one, and
   nothing else joins (Armory.lua's rule: never by name, never adding a character). A pack
   character missing from the roster (gone from the guild, or not read yet) isn't shown.
-- **The index:** spell → { Armory id, skill }, built once per accepted pack. About 30,500 entries
+- **The index:** spell → a flat list `{ Armory id, skill, Armory id, skill, ... }`, built once per
+  accepted pack. One small table per pair cost 4.8 MB for 30,841 pairs (run #645, about 10 ms);
+  flat lists are one table per spell (1,367), measured again in the core. About 30,500 entries
   for 395 characters (the first build, ARMORY.md). Then, for each item: its spells' crafters,
   each character once. Its cost is measured first (probe step 7); it's split across frames only
   if the measure says so.
@@ -269,20 +274,29 @@ The order: online first, then on an alt, then by skill (highest first), then by 
 
 **The tab, following FinderTab's rules** (never a field of Blizzard's frames, never a hook on their
 methods: the taint log):
-- our own `LargeSideTabButtonTemplate`, 2 px under the lowest shown side tab, **Blizzard's or
-  another addon's** (FinderTab's `lowestTab`: any child of the window along the tab column,
-  never one hung from ours), with a guild-banner icon. AltStable puts its own Skills tab under
-  the last profession tab: the probe's first test tab, placed under Blizzard's tabs only, sat
-  on top of it and AltStable's took the clicks (the owner, 2026-12-04). The column is the
-  overview tab's left edge, so it follows a drawer that moved it;
+- our own `LargeSideTabButtonTemplate`, 2 px under the lowest shown side tab **of the chain**:
+  Blizzard's or another addon's, as long as its anchors lead to `ProfessionsOverviewTab`, never
+  one hung from ours, with a guild-banner icon. So ours moves with the chain when a drawer moves
+  it. Measured (run #645): AltStable hangs its Skills tab under the last profession tab (the
+  probe's first test tab, placed under Blizzard's tabs only, sat on top of it and AltStable's
+  took the clicks); WhatsTraining anchors its "?" tab to the window's bottom right, outside the
+  chain, and the probe's tab hung under it stayed behind when the drawer moved the chain;
 - **our page covers the content and never hides Blizzard's.** It's a child of the window, above
-  its pages' highest frame level (the walk FinderTab uses). It takes the mouse and the wheel;
-- **a band at HIGH over the rank bar.** The crafting page's rank bar ("Tailoring 175/225") is
-  HIGH strata (`Blizzard_ProfessionsCrafting.xml:197`), so no level of our page covers it: seen
-  over the probe's test page (the owner, 2026-12-04). As FinderTab does over the Who search box,
-  a frame of ours at HIGH covers it, its art continuing the page's. The probe lists every shown
-  frame above our page's strata on each show (the step after Build), so the band covers what it
-  finds, not just the rank bar;
+  its pages' highest frame level (the walk FinderTab uses), and under the window's
+  `PortraitContainer`, so the portrait and title stay on top (WhatsTraining's level: the
+  container's - 10). It takes the mouse and the wheel;
+- **covers over the rank bars** (run #645). The crafting page's `RankBar` and the overview's five
+  status bars (`BookPage.ProfessionsContentFrame`'s `PrimaryProfession1`, `2`,
+  `SecondaryProfession1` to `3`, each `.StatusBar`) are HIGH strata, so no level of our page
+  covers them. WhatsTraining's recipe (MIT, `WhatsTraining\Crafting\Crafting.lua`): one frame of
+  ours per bar, on the bar's `Border` with 2 px to spare, HIGH, its level the bar's + 10, clipped
+  and painted like our page, mouse on. The probe lists every shown frame above our page's strata
+  on each show, so a cover goes over whatever it finds;
+- **another addon's page in this window.** WhatsTraining shows its own page from its own tab, as
+  we do. Each page closes on the other's selection only through the native tabs' hooks, so ours
+  also closes when WhatsTraining's page shows (`WhatsTrainingCraftingPage`'s `OnShow`, a
+  `HookScript` on another addon's frame, when it exists), and our tab's click closes theirs only
+  through their own hooks: a rerun checks both orders;
 - **a native selection hides ours.** No single hook sees them all (Codex F1, F2):
   - the side tabs are Frames (`LargeSideTabButtonTemplate`, `SharedUIPanelTemplates.xml:1008`),
     whose `OnMouseUp` calls the Lua method `tab:OnClick()`: there is no `OnClick` script to hook.

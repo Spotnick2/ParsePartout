@@ -48,6 +48,20 @@ f.BookPage = CreateFrame("Frame", nil, f)
 f.BookPage:SetFrameLevel(100)
 f.BookPage:Hide()
 f.selectedSkillLine = 186
+-- The rank bars (HIGH): the crafting page's, and the overview's five.
+f.CraftingPage.RankBar = CreateFrame("Frame", nil, f.CraftingPage)
+f.CraftingPage.RankBar:SetFrameStrata("HIGH")
+f.CraftingPage.RankBar:SetFrameLevel(120)
+f.BookPage.ProfessionsContentFrame = CreateFrame("Frame", nil, f.BookPage)
+for _, key in ipairs({ "PrimaryProfession1", "PrimaryProfession2", "SecondaryProfession1", "SecondaryProfession2", "SecondaryProfession3" }) do
+    local p = CreateFrame("Frame", nil, f.BookPage.ProfessionsContentFrame)
+    p.StatusBar = CreateFrame("Frame", nil, p)
+    p.StatusBar:SetFrameStrata("HIGH")
+    f.BookPage.ProfessionsContentFrame[key] = p
+end
+-- WhatsTraining's page in the same window (its "?" tab shows it).
+local wtPage = CreateFrame("Frame", "WhatsTrainingCraftingPage", f)
+wtPage:Hide()
 
 built = Ar.build()
 check(built, "with the window there, build makes our tab and page")
@@ -73,6 +87,22 @@ f:Hide(); f:Show()
 _, under = ui.tab:GetPoint(1)
 eq(under, other, "  and not under a tab hung from ours")
 below:Hide()
+-- A tab anchored to the window, not to the chain (WhatsTraining's "?"): a
+-- drawer moving the chain would leave it behind, so ours never goes under it.
+local loose = CreateFrame("Frame", nil, f, "LargeSideTabButtonTemplate")
+loose:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", 0, 10)
+loose._left, loose._right, loose._top, loose._bottom = 773, 828, 271, 216
+f:Hide(); f:Show()
+_, under = ui.tab:GetPoint(1)
+eq(under, other, "  and not under a tab anchored to the window outside the chain")
+loose:Hide()
+
+-- The covers over the rank bars: one per bar, HIGH, over the bar's level, ours.
+eq(#ui.covers, 6, "a cover over each rank bar (the crafting page's and the overview's five)")
+eq(ui.covers[1]:GetFrameStrata(), "HIGH", "  at HIGH")
+eq(ui.covers[1]:GetFrameLevel(), 130, "  ten levels over its bar")
+eq(ui.covers[1]:GetParent(), ui.page, "  inside our page, so it shows and hides with it")
+f.CraftingPage.RankBar:Hide()      -- the strata check below counts its own
 
 local function release(t, button, over)
     t._mouseOver = over ~= false
@@ -125,6 +155,9 @@ f.BookPage:Hide(); f.CraftingPage:Show()
 path("a profession cast", function() WoW.fire("TRADE_SKILL_SHOW") end, "TRADE_SKILL_SHOW")
 path("a profession learned", function() WoW.fire("SKILL_LINES_CHANGED") end, "SKILL_LINES_CHANGED")
 path("the trade skill closed", function() WoW.fire("TRADE_SKILL_CLOSE") end, "TRADE_SKILL_CLOSE")
+path("WhatsTraining's page shown", function() wtPage:Show() end, "show WhatsTrainingCraftingPage")
+wtPage:Hide()
+check(#Ar.steps2 > 0, "the follow-up procedure (artisans2) is defined")
 
 -- Before any action, the wait doesn't pass on an earlier step's state.
 Ar.mark()

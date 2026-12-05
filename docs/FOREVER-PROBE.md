@@ -57,7 +57,8 @@ timeout records a FAIL).
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
 | **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
 | **A4** The profession names in French (English: Measured, below) | The names in a French client | armurerie procedure on a `frFR` client, or the reader's own run |
-| **C1-C8** The crafters' tab in the profession window: every path that must dismiss our page, the drawer's anchor, the auction names without the auction house, cold items, the index's cost, combat (`docs/CRAFTERS.md` section 8) | #8's UI is written only once every path is caught | artisans procedure |
+| **C2** Our page dismissed by another profession's tab, a cast of the shown profession and of another, a tradeskill link's click (run #645 measured the rest: Measured, below) | #8's UI is written only once every path is caught | `artisans2` |
+| **C3** Covers over the rank bars (WhatsTraining's recipe) hide them on both pages; WhatsTraining's page and ours close each other; Blizzard's controls under our page don't react | #8's page | `artisans2` |
 
 ## The procedures
 
@@ -238,7 +239,60 @@ three times from the Armory pack Parse Partout accepted (time and memory). Comba
 and our page open (yes/no, no blocked action). `/fp partout artisans` logs the tabs and pages now.
 `tests/test_probe_artisans.lua` drives the paths on a stub window.
 
+**`artisans2`** (`/fp steps partout artisans2`, the same file) is the rest of it after run #645: the four paths whose steps ended before our tab was clicked (each step now says to click our tab first), our page and WhatsTraining's (its page's `OnShow` closes ours; the question is whether ours closes its), the covers over the rank bars on both pages (yes/no, with a screenshot), and Blizzard's controls under our page with the taint log on. Our test tab now goes under the lowest tab **of the chain** only, never one anchored to the window.
+
 ## Measured
+
+### The guild crafters (#8): the artisans procedure, first run (2026-12-04, 71139)
+
+Run #645 (rev 2: rev 3's list of what draws over our page and its side-tab log were deployed
+during the run, not loaded), one client, a level 47 with Tailoring 175, Enchanting 250, First
+Aid, Fishing and Cooking; AltStable and WhatsTraining loaded, Skilled not. Screenshots looked at,
+then removed.
+- **C5, names without the auction house:** the auction house not loaded, all 20 `AUCTION_*`
+  globals present, and 93 subclass names from `C_Item.GetItemSubClassInfo` for the tree's 11
+  classes. The tree's labels need no Locale fallback.
+- **C6, items nobody had seen:** all 24 crafted items (made by recipes learned at 275 and more)
+  placed at once by `GetItemInfoInstant`, and **all 24 named at once by `GetItemNameByID`** seven
+  minutes into the session, without a request. The four enchantment spell names too. Only the id
+  no item has was requested: `ITEM_DATA_LOAD_RESULT` failed in 94 ms. So names are there from the
+  start for the catalogue's items; the plan's name loading (Codex F10) stays as the fallback for
+  one that isn't.
+- **C1, the tab:** our test tab went under another addon's tab. The window held six native tabs
+  (the overview and five professions, each `skillLine` read) and two others (the screenshots):
+  AltStable's Skills tab, hung under the last native tab, and **WhatsTraining's** ("?",
+  `INV_Misc_QuestionMark`, its default icon), which its source anchors to the window's bottom
+  right (its "right" setting, `BOTTOMLEFT` on the window's `BOTTOMRIGHT`, 0, 10), outside the
+  chain: it stayed put when the drawer moved the chain, and so did the probe's tab hung under it.
+  WhatsTraining builds its own page in this window too (`WhatsTraining\Crafting\Crafting.lua`): the
+  owner saw its page once, with its tab selected. It closes its page from the native tabs'
+  `OnMouseUp` and from its own tab only; it knows one other addon's tabs (ForeverCore's
+  `ProfessionTabs`, not installed here), so nothing closes it when another addon's page shows.
+- **C2, the paths measured:** our page dismissed by the selected profession's tab again
+  (`OnMouseUp`, then `TRADE_SKILL_SHOW` and `OnShow` of the crafting page), by the overview tab
+  (`OnShow` of the book page), by the overview tab again while selected (`OnMouseUp` only: no page
+  shows, so the hook is what catches it), and, outside the steps, by `TRADE_SKILL_SHOW` and by
+  `TRADE_SKILL_CLOSE` (Esc; also in combat). Off gave the checkmark back to the profession's tab
+  ("only that one": yes). Closed with Esc and reopened: our page not there.
+  **Not measured:** another profession's tab, a cast of the shown profession and of another
+  (steps 8-10 ended with Done before our tab was clicked), and a tradeskill link's click (our page
+  stayed; whether the click did anything is not known).
+- **C3, what draws over our page:** our page at level 609 (the highest under the pages 608) still
+  had **the rank bars over it** (the screenshots, the owner's note): the crafting page's
+  (`RankBar`, HIGH) and, on the overview, the professions' status bars. WhatsTraining covers each bar's rectangle with a frame of its own
+  at HIGH, its level the bar's + 10, clipped and painted like its page, so the window's portrait
+  and border stay above. Its page sits 10 levels under the window's `PortraitContainer`. Blizzard's
+  controls under our page and the window used after: answered "not sure" (the questions were
+  unclear); no blocked action, taint log on.
+- **C4, the drawer:** `ProfessionsOverviewTab` moved 200 px and the native tabs and AltStable's
+  with it; Blizzard's refresh (a profession shown) kept our anchor; put back as found. A tab
+  anchored to the window and not to the chain (WhatsTraining's, and our test tab under it) stays
+  at the window's edge, over the drawer.
+- **C7, the index's cost:** the real pack, 399 characters, 1,367 recipe spells, 30,841 pairs:
+  **about 10 ms** (9.5 to 10.2) but **4,838 KB**, one `{ id, skill }` table per pair. Flat lists
+  per spell (`{ id, skill, id, skill, ... }`) are the core's shape, measured again there.
+- **C8, combat:** combat began with the window and our page shown; Esc in combat closed both
+  (`TRADE_SKILL_CLOSE`); no error, no blocked action.
 
 ### The Armory pack (#36): the chargement procedure
 

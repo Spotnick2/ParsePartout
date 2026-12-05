@@ -217,9 +217,12 @@ local function reaches(fr, target, depth)
     return false
 end
 
--- 2 px under the lowest shown side tab, Blizzard's or another addon's
--- (AltStable's hangs under the last profession tab), as FinderTab does. The
--- column is the overview tab's left edge, which follows a drawer that moved it.
+-- 2 px under the lowest shown side tab of the chain, Blizzard's or another
+-- addon's (AltStable's hangs under the last profession tab), as FinderTab
+-- does. The column is the overview tab's left edge, which follows a drawer
+-- that moved it. A tab anchored to the window and not to the chain
+-- (WhatsTraining's "?", run #645) stays behind when a drawer moves the chain,
+-- so ours never hangs under it.
 local TAB_EDGE = 8
 local function lowestTab(f)
     local overview = f.ProfessionsOverviewTab
@@ -227,7 +230,8 @@ local function lowestTab(f)
     if type(edge) ~= "number" then return nil end
     local low, bottom
     for _, c in ipairs({ f:GetChildren() }) do
-        if c ~= ui.tab and c ~= ui.page and c:IsShown() and not reaches(c, ui.tab, 0) then
+        if c ~= ui.tab and c ~= ui.page and c:IsShown() and not reaches(c, ui.tab, 0)
+           and (overview == nil or reaches(c, overview, 0)) then
             local l, b = c:GetLeft(), c:GetBottom()
             if type(l) == "number" and type(b) == "number" and math.abs(l - edge) <= TAB_EDGE
                and (bottom == nil or b < bottom) then
@@ -334,6 +338,14 @@ local function hookNative(f)
             Probe:Try("HookScript OnShow " .. key, p.HookScript, p, "OnShow", function() signal("show " .. key, true) end)
         end
     end
+    -- Another addon's page in this window (WhatsTraining's, from its "?" tab):
+    -- ours closes when it shows.
+    local other = get("WhatsTrainingCraftingPage")
+    if type(other) == "table" and other.HookScript then
+        Probe:Try("HookScript OnShow WhatsTrainingCraftingPage", other.HookScript, other, "OnShow",
+            function() signal("show WhatsTrainingCraftingPage", true) end)
+        say("WhatsTraining's page hooked")
+    end
     f:HookScript("OnShow", function()
         A.reopen = { ours = ui ~= nil and ui.page:IsShown() }
         signal("window shown", false)
@@ -393,6 +405,43 @@ local function listen()
     end)
 end
 
+-- The rank bars are HIGH strata (the crafting page's RankBar, the overview's
+-- five status bars): no level of our page covers them (run #645). One frame
+-- of ours over each, WhatsTraining's recipe (MIT): HIGH, the bar's level
+-- + 10, on its border with 2 px to spare, clipped, painted like the page.
+local function barsOf(f)
+    local bars = {}
+    local rank = f.CraftingPage and f.CraftingPage.RankBar
+    if rank then bars[#bars + 1] = { "RankBar", rank } end
+    local content = f.BookPage and f.BookPage.ProfessionsContentFrame
+    for _, key in ipairs({ "PrimaryProfession1", "PrimaryProfession2", "SecondaryProfession1",
+                           "SecondaryProfession2", "SecondaryProfession3" }) do
+        local bar = content and content[key] and content[key].StatusBar
+        if bar then bars[#bars + 1] = { key, bar } end
+    end
+    return bars
+end
+local function makeCovers(f, page)
+    local covers, names = {}, {}
+    for _, b in ipairs(barsOf(f)) do
+        local bar = b[2]
+        local edge = bar.Border or bar
+        local cover = CreateFrame("Frame", nil, page)
+        cover:SetPoint("TOPLEFT", edge, "TOPLEFT", -2, 2)
+        cover:SetPoint("BOTTOMRIGHT", edge, "BOTTOMRIGHT", 2, -2)
+        cover:SetFrameStrata("HIGH")
+        cover:SetFrameLevel(math.min((bar:GetFrameLevel() or 0) + 10, 9000))
+        if cover.SetClipsChildren then cover:SetClipsChildren(true) end
+        cover:EnableMouse(true)
+        local t = cover:CreateTexture(nil, "BACKGROUND")
+        t:SetAllPoints()
+        t:SetColorTexture(0.05, 0.12, 0.2, 1)
+        covers[#covers + 1], names[#names + 1] = cover, b[1]
+    end
+    say(#covers .. " covers over the rank bars: " .. (#names > 0 and table.concat(names, ", ") or "none found"))
+    return covers
+end
+
 local function build()
     local f = frame()
     if not f then return false, "open the profession window once (the micro button)" end
@@ -419,7 +468,8 @@ local function build()
     label:SetPoint("CENTER")
     label:SetText("PartoutProbe : page Artisans de test")
     page:Hide()
-    ui = { tab = tab, page = page }
+    local covers = makeCovers(f, page)
+    ui = { tab = tab, page = page, covers = covers }
     if not hooked then hooked = true; hookNative(f) end
     listen()
     local low = place()
@@ -787,8 +837,52 @@ local steps = {
 Probe:Steps("artisans", steps)
 Probe:Command("taintoff", function() setTaintLog(false) end, "the artisans procedure's taint log back as it was (#8)")
 
+-- What run #645 left open (docs/FOREVER-PROBE.md, C2 and C3): the paths whose
+-- step ended before our tab was clicked, the covers over the rank bars, and
+-- WhatsTraining's page.
+local OURS = "First click our tab, the lowest one (the guild bag): the blue test page shows. Then "
+local function wtLoaded()
+    local loaded = get("C_AddOns.IsAddOnLoaded")
+    local ok, yes = pcall(loaded or error, "WhatsTraining")
+    return ok and yes == true, "WhatsTraining isn't loaded"
+end
+local steps2 = {
+    title = "Guild crafters (#8), the rest: four paths, the covers over the rank bars, WhatsTraining's page",
+    rev = 1,
+    { text = "Open the profession window (the micro button), then press Build: our test tab appears at the bottom of the tab column.",
+      button = "Build", run = function() listen(); return build() end,
+      check = function() return ui ~= nil, tabsText() end, screenshot = "artisans2 tab" },
+    path("Open one of your professions (its tab). " .. OURS .. "click another profession's tab."),
+    path("Open one of your professions. " .. OURS .. "cast that same profession (the spellbook or an action bar)."),
+    path(OURS .. "cast another of your professions (the spellbook or an action bar)."),
+    { text = "Open one of your professions, then press Link: its link is printed in chat.", button = "Link", run = printLink },
+    path(OURS .. "click the link in chat."),
+    (function()
+        local s = path(OURS .. "click WhatsTraining's tab (the \"?\").", "artisans2 after whatstraining")
+        s.when = function()
+            local ok, why = wtLoaded()
+            if ok then mark() end
+            return ok, why
+        end
+        return s
+    end)(),
+    { text = "Click WhatsTraining's tab (the \"?\"): its page shows. Then click our tab.\nIs WhatsTraining's page gone, only our blue page left?",
+      ask = true, when = wtLoaded, screenshot = "artisans2 ours over whatstraining" },
+    { text = "Open one of your professions, then click our tab.\nDoes the rank bar (\"Tailoring 175/225\") still show over the blue page?",
+      ask = true, screenshot = "artisans2 rank bar covered" },
+    { text = "Click the overview tab (the book, at the top), then our tab.\nDo any of the profession bars still show over the blue page?",
+      ask = true, screenshot = "artisans2 overview bars covered" },
+    { text = "Press Taint on: the taint log stays on until Taint off, two steps on (/fp partout taintoff if you stop early).",
+      button = "Taint on", run = function() return setTaintLog(true) end },
+    { text = "Open one of your professions and click our tab. Over the blue page: roll the mouse wheel, then click a few times on its left half, where the recipe list is underneath. Then click the profession's tab to come back.\nDid the recipe list scroll, or did another recipe get selected?",
+      ask = true, check = blockedNone },
+    { text = "Press Taint off: the taint log goes back as it was.", button = "Taint off", run = function() return setTaintLog(false) end },
+    { text = "Type /reload to save the results.", reload = true },
+}
+Probe:Steps("artisans2", steps2)
+
 NS._test = NS._test or {}
-NS._test.artisans = { steps = steps, A = A, build = build, showPage = showPage, hidePage = hidePage, mark = mark,
+NS._test.artisans = { steps = steps, steps2 = steps2, A = A, build = build, showPage = showPage, hidePage = hidePage, mark = mark,
     dismissed = dismissed, switchOff = switchOff, names = names, coldItems = coldItems, itemsAnswered = itemsAnswered,
     itemsReport = itemsReport, buildIndex = buildIndex, cost = cost, drawerOpen = drawerOpen, drawerHeld = drawerHeld,
     drawerClose = drawerClose, onEvent = onEvent, ui = function() return ui end, nativeSelected = nativeSelected,
