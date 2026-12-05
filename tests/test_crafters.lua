@@ -162,6 +162,40 @@ people = C.People(C.CraftersOf({ spells = { 11, 30, 31 } }, index), d)
 eq(people[1].chars[1].name, "Aldo Fenwick", "two online: by name, the lower skill (120) first")
 eq(people[2].chars[1].name, "Lorn Vessik", "  then the higher (280)")
 
+-- Online: sorted by the name shown, the character playing (Codex on #82):
+-- Aldo offline and Zeph Quarrin online are one person, shown as Zeph, after Lorn.
+local aldoOff = { name = "Aldo Fenwick", guid = rows[3].guid, online = false, offline = true }
+local zephOn = { name = "Zeph Quarrin", guid = rows[1].guid, online = true, offline = false }
+byGuid[rows[3].guid], byId[103], byGuid[rows[1].guid] = aldoOff, aldoOff, zephOn
+local pair = { main = { guid = rows[3].guid, name = "Aldo Fenwick" }, alts = { { guid = rows[1].guid, name = "Zeph Quarrin" } } }
+local savedP1, savedP3 = persons[rows[1].guid], persons[rows[3].guid]
+persons[rows[1].guid], persons[rows[3].guid] = pair, pair
+people = C.People(C.CraftersOf({ spells = { 11, 30, 31 } }, index), d)
+eq(people[1].chars[1].name, "Lorn Vessik", "online, by the name shown: Lorn first")
+eq(people[2].target.name, "Zeph Quarrin", "  then the person shown as Zeph, though Aldo sorts first among its characters")
+persons[rows[1].guid], persons[rows[3].guid] = savedP1, savedP3
+byGuid[rows[1].guid], byGuid[rows[3].guid], byId[103] = rows[1], rows[3], rows[3]
+
+-- A proven character of the player's leaves its person (Codex on #82): Zeph
+-- Quarrin is mine, Lorn Vessik joined to his person by a guessed note. Lorn
+-- stays a guildmate, online, whispered.
+persons[rows[2].guid] = zeph
+zeph.alts[2] = { guid = rows[2].guid, name = rows[2].name, linkGuess = true }
+d.mine = function(guid) return guid == rows[1].guid end
+people = C.People(C.CraftersOf({ spells = { 11 } }, index), d)
+local mineE, lornE
+for _, e in ipairs(people) do
+    if e.mine then mineE = e elseif e.chars[1].guid == rows[2].guid then lornE = e end
+end
+check(mineE and #mineE.chars == 1 and mineE.chars[1].guid == rows[1].guid, "the proven character: an entry of its own, mine")
+eq(mineE.person, nil, "  without the person: its presence its own, never through a guessed link")
+check(lornE and #lornE.chars == 1 and lornE.state == "online" and lornE.target.guid == rows[2].guid,
+    "  the guessed one stays a guild crafter, online, whispered")
+d.mine = nil
+people = C.People(C.CraftersOf({ spells = { 11 } }, index), d)
+eq(#people, 1, "  without the dependency: one person, as before")
+persons[rows[2].guid], zeph.alts[2] = nil, nil
+
 --------------------------------------------------------------------------------
 -- The list: search, profession, filters, sort
 --------------------------------------------------------------------------------

@@ -254,8 +254,11 @@ its details in the list's inset:
 - **Vos personnages** (Your characters), first, when the player is a crafter. One highlighted
   line per crafter character: its name, its skill, and "Vous" or "Votre alt" where Chuchoter
   would be; no dot, no button (the owner's mockup). It answers "can I make it myself, on another
-  character?" (#82's second review). A crafter is the player's (#82's third review), for sure
-  when one of its characters is:
+  character?" (#82's second review). Each character is judged on its own evidence (Codex on
+  #82): the core takes the proven ones out of their person into one entry of their own
+  (`d.mine`, `Live.MineChar`), so a character joined to them by a guessed note stays a guild
+  crafter with its own presence and Chuchoter. A character is the player's (#82's third
+  review), for sure when it is:
   1. the one playing;
   2. one this account has played: each character that opens the page with the module on is
      recorded, `craftersOwn` (`{ [GUID] = true }`, per account);
@@ -291,7 +294,10 @@ its details in the list's inset:
   - **Hors ligne (N)**, their names in their class colour dimmed (`Panel.DIM`, 0.9), with no
     button. With Masquer hors ligne, a muted line in its place, "N artisans hors ligne masqués",
     not an empty section (#82's third review).
-  - Nobody reachable: the summary says "Personne en ligne" (#82's fourth review).
+  - Nobody reachable: the summary says "Personne en ligne" (#82's fourth review), or
+    "Personne en ligne confirmé" while someone's presence is unknown (Codex on #82).
+  - The same recipe redrawn (a roster read, a name come in, the bags) keeps the reader's place,
+    clamped to a row's top; a new pick starts at the top (Codex on #82).
   - The drawer's bottom edge cuts nothing (`Panel.WholeRows`): a row that doesn't fit waits for
     the scroll, and so does a heading (a section or its summary) with no row fitting under it.
     A crafter's name too long for its column ends in "..."; its tooltip's first line is the
@@ -306,7 +312,8 @@ its details in the list's inset:
     they play now ("En ligne sur …"), and who Chuchoter reaches.
 
 The order: online first, then on an alt, then unknown, then offline; by name within each (the
-owner's review, #82: every one of them knows the recipe, and the skill has its column).
+owner's review, #82: every one of them knows the recipe, and the skill has its column), the
+name the drawer shows: online, the character playing (Codex on #82).
 
 ## 5. Joining the data
 

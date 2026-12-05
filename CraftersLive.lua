@@ -365,9 +365,27 @@ local function peopleDeps()
         personOf = function(guid) return model and model.personOf[guid] or nil end,
         latest = function(guid) return PP.Roster.ByGuid(guid) end,
         key = PP.Directory.Key,
+        mine = function(guid) return Live.MineChar(guid, model) end,
     }
     people = { gen = generation, d = d }
     return d
+end
+
+-- Whether a character is proven the player's own, on its own evidence
+-- (#82's review): the one playing, recorded here or by AltStable, or linked
+-- to the player's person with neither link a guess.
+function Live.MineChar(guid, model)
+    local me = API.PlayerGuid()
+    if not me then return false end
+    if guid == me or Live.Own(guid) then return true end
+    local person = model and model.personOf[guid]
+    if not person or person ~= model.personOf[me] then return false end
+    local function linkOf(g)
+        if person.main.guid == g then return person.main end
+        for _, a in ipairs(person.alts or {}) do if a.guid == g then return a end end
+    end
+    local mineC, c = linkOf(me), linkOf(guid)
+    return mineC ~= nil and c ~= nil and not mineC.linkGuess and not c.linkGuess
 end
 
 -- A row's crafters in numbers, { online (one on an alt counts), total }, or

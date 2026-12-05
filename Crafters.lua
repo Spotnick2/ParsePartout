@@ -164,6 +164,12 @@ Crafters.STATE_ORDER = STATE_ORDER
 --                    and the whisper target never come from it; nil (not in
 --                    the newest read) is unknown
 --   key(name)        the name's sorting key (Directory.Key)
+--   mine(guid)       optional: true for a character proven the player's own
+--                    (the one playing, recorded, AltStable's, a certain
+--                    link). Those form one entry of their own (mine = true,
+--                    no person), so the rest of their person keeps its own
+--                    presence and whisper (#82: a guessed alt grouped with a
+--                    proven one read "Votre alt" and lost its Chuchoter)
 -- One entry per person, two alts who both craft it are one:
 --   { person, chars = { crafter rows }, skill (the best), skills (by guid:
 --     each crafter character's own), state, target (the row to whisper),
@@ -178,11 +184,12 @@ function Crafters.People(crafters, d)
     for _, c in ipairs(crafters) do
         local row = d.rowOf(c.id)
         if row then
-            local person = d.personOf(row.guid)
-            local pkey = person or row
+            local own = d.mine and d.mine(row.guid) or false
+            local person = not own and d.personOf(row.guid) or nil
+            local pkey = own and byPerson or person or row
             local e = byPerson[pkey]
             if not e then
-                e = { person = person, chars = {}, skill = c.skill, skills = {} }
+                e = { person = person, chars = {}, skill = c.skill, skills = {}, mine = own or nil }
                 byPerson[pkey] = e
                 entries[#entries + 1] = e
             elseif c.skill > e.skill then
@@ -227,10 +234,17 @@ function Crafters.People(crafters, d)
         e.state, e.target, e.guess = state, target, guess
         if state == "online" or state == "alt" then counts.online = counts.online + 1 end
         table.sort(e.chars, function(a, b) return d.key(a.name) < d.key(b.name) end)
+        -- Sorted by the name the drawer shows: online, the character
+        -- playing; otherwise the first by name (#82: Zoe online under A).
+        local shown = e.chars[1]
+        if state == "online" and target then
+            for _, row in ipairs(e.chars) do if row.guid == target.guid then shown = row end end
+        end
+        e.sortKey = d.key(shown.name)
     end
     table.sort(entries, function(a, b)
         if a.state ~= b.state then return STATE_ORDER[a.state] < STATE_ORDER[b.state] end
-        return d.key(a.chars[1].name) < d.key(b.chars[1].name)
+        return a.sortKey < b.sortKey
     end)
     return entries, counts
 end

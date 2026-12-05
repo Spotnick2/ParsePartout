@@ -678,7 +678,27 @@ eq(mineRows[1].bg._atlas, "auctionhouse-ui-row-select", "  highlighted")
 check(not mineRows[1].whisper, "  never a Chuchoter")
 eq(drawn_()[8].text:GetText(), "Autres artisans de la guilde (1)", "  then the other crafters, without mine")
 eq(drawn_()[9].text:GetText(), "1 en ligne", "  nor the summary")
+local mineEntry
+for _, e in ipairs(Live.Detail(potion2).recipes[1].people) do if e.mine then mineEntry = e end end
+check(mineEntry and #mineEntry.chars == 2, "  the core's own entry: both of mine, proven one by one")
 WoW.playerName, WoW.playerSurname = "Aline", "Dubois"
+
+-- Live.MineChar: a character proven mine on its own evidence (Codex on #82).
+do
+    local me, other = PP.API.PlayerGuid(), guidOf(940001)
+    local P = { main = { guid = me }, alts = { { guid = other } } }
+    local model = { personOf = { [me] = P, [other] = P } }
+    check(Live.MineChar(me, model), "MineChar: the one I play")
+    check(Live.MineChar(other, model), "  an alt of my person, no link a guess")
+    P.alts[1].linkGuess = true
+    check(not Live.MineChar(other, model), "  its link a guess: not proven")
+    P.alts[1].linkGuess, P.main.linkGuess = nil, true
+    check(not Live.MineChar(other, model), "  my own link a guess: not proven")
+    P.main.linkGuess = nil
+    model.personOf[other] = { main = { guid = other }, alts = {} }
+    check(not Live.MineChar(other, model), "  another person's: not mine")
+    check(not Live.MineChar(other, nil), "  no model: not mine")
+end
 
 -- Which crafters are mine: the character I play, even without an Annuaire
 -- person; one of my person's for sure; never through a guessed link.
@@ -794,6 +814,7 @@ eq(Panel.SnapOffset({ 0, 26, 48, 86 }, -3, 26), 0, "  never above the first")
 -- Its bottom edge cuts nothing: a row that doesn't fit waits, and a heading
 -- with no row under it too.
 du_.scroll:SetHeight(300)
+du_.scroll:SetVerticalScroll(0)
 Panel.DrawDrawer()
 local lastShown, firstHidden = 0, nil
 for i, f in ipairs(du_.frames) do
@@ -808,6 +829,15 @@ check(du_.tops[firstHidden + 1] + du_.heights[firstHidden + 1] <= 300
     "  which fit, but no crafter under them does: they wait")
 du_.scroll:SetVerticalScroll(du_.tops[#du_.tops])
 check(du_.frames[#du_.frames]:IsShown(), "  scrolled to the end: the last crafter shown")
+-- The same recipe redrawn (a roster read, a name, the bags): where it was (Codex on #82).
+du_.scroll:SetVerticalScroll(du_.tops[40])
+Live.Changed("bags")
+WoW.advance(0.1)
+eq(du_.scroll:GetVerticalScroll(), du_.tops[40], "  the same recipe redrawn: the reader stays where they were")
+check(du_.frames[40]:IsShown() and du_.frames[40].kind == "person", "  the same crafter at the top")
+Panel.Select(Live.Catalogue().byKey.i7001)
+eq(du_.scroll:GetVerticalScroll(), 0, "  a new pick: back to the top")
+Panel.Select(Live.Catalogue().byKey.i7002)
 du_.scroll:SetHeight(0)
 eq(table.concat((function()
     local s = Panel.WholeRows({ 0, 20, 40, 60 }, { 20, 20, 20, 20 }, { "offline", "section", "offline", "offline" }, 0, 55)
@@ -913,6 +943,15 @@ check(asked, "  its name asked for")
 WoW.answerItems()
 WoW.advance(0.1)
 eq(matName(), "Gemme tardive", "  then its name, the drawer redrawn")
+-- Nobody online but a presence unknown: not said for sure (Codex on #82).
+Live.Detail = function() return { pack = true, recipes = { { spell = 5004, line = 164, reagents = {},
+    people = { { state = "unknown", chars = { { guid = "Player-4395-0DE00001", name = "Ivo Sarrazin" } },
+                 skill = 100, skills = {} } }, counts = { online = 0, total = 1 }, alt = 0 } } } end
+Panel.Select(Live.Catalogue().byKey.i7002)
+local summaryText
+for _, f in ipairs(drawn_()) do if f.kind == "summary" then summaryText = f.text:GetText() end end
+eq(summaryText, "Personne en ligne confirmé", "a presence unknown: nobody confirmed online")
+eq(Panel.SummaryText(0, 0, 0), "Personne en ligne", "  everyone known offline: nobody online")
 Live.Detail = realDetail
 Panel.Select(Live.Catalogue().byKey.i7001)
 

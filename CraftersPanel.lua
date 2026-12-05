@@ -928,13 +928,16 @@ function Panel.RecipeInfo(spell)
 end
 
 -- The crafters' summary without its zeros: "2 en ligne · 1 sur un autre perso".
-function Panel.SummaryText(online, alt)
+function Panel.SummaryText(online, alt, unknown)
     local parts = {}
     if online > 0 then parts[#parts + 1] = L("CRAFTERS_SUMMARY_ONLINE", online) end
     if alt > 0 then parts[#parts + 1] = L("CRAFTERS_SUMMARY_ALT", alt) end
     -- Nobody reachable: said, so the crafters and no Chuchoter explain
-    -- themselves (#82's fourth review).
-    if #parts == 0 then return L("CRAFTERS_SUMMARY_NOBODY") end
+    -- themselves (#82's fourth review); "confirmé" while someone's presence
+    -- is unknown (Codex on #82).
+    if #parts == 0 then
+        return L((unknown or 0) > 0 and "CRAFTERS_SUMMARY_NOBODY_SURE" or "CRAFTERS_SUMMARY_NOBODY")
+    end
     return table.concat(parts, " · ")
 end
 
@@ -999,14 +1002,16 @@ function Panel.DetailElements(row, detail)
                     end
                 end
             end
-            local online, alt = 0, 0
+            local online, alt, unknown = 0, 0, 0
             for _, e in ipairs(others) do
-                if e.state == "online" then online = online + 1 elseif e.state == "alt" then alt = alt + 1 end
+                if e.state == "online" then online = online + 1
+                elseif e.state == "alt" then alt = alt + 1
+                elseif e.state == "unknown" then unknown = unknown + 1 end
             end
             local some = #others > 0
             add({ kind = "section", text = L(#mine > 0 and "CRAFTERS_GUILD_OTHERS" or "CRAFTERS_GUILD", #others),
                   right = some and L("CRAFTERS_SKILL") or nil, rightX = Panel.SKILL_X })
-            if some then add({ kind = "summary", text = Panel.SummaryText(online, alt) }) end
+            if some then add({ kind = "summary", text = Panel.SummaryText(online, alt, unknown) }) end
             if stale then add({ kind = "note", text = Panel.ORANGE .. stale .. "|r" }) end
             if not some then add({ kind = "note", text = L(#mine > 0 and "CRAFTERS_NONE_OTHER" or "CRAFTERS_NONE") }) end
             local offline = {}
@@ -1043,6 +1048,7 @@ end
 -- list, Chuchoter there.
 function Panel.Mine(e, me)
     if not me then return false end
+    if e.mine then return true end   -- the core's own entry: each character proven
     for _, c in ipairs(e.chars) do
         if c.guid == me or Live.Own(c.guid) then return true end
     end
@@ -1217,6 +1223,10 @@ function Panel.DrawDrawer()
     du.info:SetShown(info ~= nil)
     Panel.LayoutHeader()
     local y = 0
+    -- The same recipe redrawn (a roster read, a name, the bags): the reader
+    -- stays where they were; a new pick starts at the top (Codex on #82).
+    local keep = du.key == row.key and du.scroll:GetVerticalScroll() or 0
+    du.key = row.key
     du.tops, du.offset, du.heights, du.kinds, du.frames = {}, 0, {}, {}, {}
     for _, el in ipairs(Panel.DetailElements(row, Live.Detail(row))) do
         local f = take(el.kind)
@@ -1231,8 +1241,13 @@ function Panel.DrawDrawer()
         du.heights[#du.heights + 1], du.kinds[#du.kinds + 1], du.frames[#du.frames + 1] = h, el.kind, f
         y = y + h
     end
-    du.content:SetHeight(Panel.PadContent(du.tops, y, du.scroll:GetHeight() or 0))
-    du.scroll:SetVerticalScroll(0)
+    local view = du.scroll:GetHeight() or 0
+    local height = Panel.PadContent(du.tops, y, view)
+    du.content:SetHeight(height)
+    local to = keep > 0 and Panel.SnapOffset(du.tops, math.min(keep, math.max(0, height - view)), 0) or 0
+    if to > 0 and view > 0 and to > height - view then to = Panel.SnapOffset(du.tops, height - view, height) end
+    du.offset = to
+    du.scroll:SetVerticalScroll(to)
     Panel.ClipDrawer()
 end
 
