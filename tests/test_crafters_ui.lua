@@ -360,6 +360,10 @@ eq(kept(), false, "  a sort: the top")
 Panel.SortBy("online")
 eq(kept(), false, "  the sort reversed: the top")
 Panel.SortBy("name")
+Panel.SortBy("level")
+eq(Panel._view.desc, false, "  Niveau after the name: the same direction (low to high)")
+eq(kept(), false, "  another column alone: the top")
+Panel.SortBy("name")
 Live.Changed("pack")
 eq(kept(), true, "  the pack read again: kept")
 
@@ -989,6 +993,27 @@ check(ui.cols.level.arrow:IsShown(), "  its arrow on it")
 Panel.SelectNode("all")
 eq(ui.cols.level.text:GetText(), "Niveau", "  Niveau back with the items")
 eq(Panel._view.by, "level", "  and the sort with it")
+-- The redraw's own switch keeps the list's place: the player changed
+-- nothing (Codex on #98, #99). Under Favoris, the cuirass is the one row
+-- with a level.
+local enchRow
+for _, r in ipairs(Live.Catalogue().rows) do if r.enchant then enchRow = r end end
+PP.Settings.ToggleCraftersFavorite(cuirass.key)
+PP.Settings.ToggleCraftersFavorite(enchRow.key)
+Panel.SelectNode("fav")
+eq(Panel._view.by .. " " .. ui.cols.level.text:GetText(), "level Niveau", "Favoris sorted by Niveau, the cuirass in it")
+PP.Settings.ToggleCraftersFavorite(cuirass.key)
+eq(Panel._view.by .. " " .. ui.cols.level.text:GetText(), "skill Compétence",
+    "  the cuirass gone: the redraw turns the column to Compétence")
+eq(kept(), true, "  the list keeps its place")
+PP.Settings.ToggleCraftersFavorite(cuirass.key)
+eq(Panel._view.by, "level", "  the cuirass back: Niveau")
+eq(kept(), true, "  its place kept again")
+Panel.SortBy("level")
+eq(kept(), false, "  the column's header clicked (the other direction): the top")
+PP.Settings.ToggleCraftersFavorite(cuirass.key)
+PP.Settings.ToggleCraftersFavorite(enchRow.key)
+Panel.SelectNode("all")
 Panel.SortBy("name")
 RECIPES[5003].learn = nil
 lib.rev = lib.rev + 1

@@ -390,9 +390,13 @@ end
 -- What the list shows: a new one starts at the top (#97: from Tous les
 -- objets scrolled down, Enchantements opened at its bottom), the same one
 -- redrawn (a roster read, a name come in, a favourite) keeps its place.
+-- Niveau and Compétence are one column, which the redraw switches by itself
+-- as the rows change: one name here, so that switch keeps the place too
+-- (#99); its direction stays, so a click on its header still starts at the top.
 function Panel.ListQuery()
+    local by = (view.by == "level" or view.by == "skill") and "third" or tostring(view.by)
     return table.concat({ tostring(view.node), view.text or "", tostring(view.line), tostring(view.known),
-        tostring(view.online), tostring(view.reagents), tostring(view.by), tostring(view.desc) }, "\001")
+        tostring(view.online), tostring(view.reagents), by, tostring(view.desc) }, "\001")
 end
 
 -- A list's box keeps a whole number of rows: the wheel moves it a row at a
