@@ -1,0 +1,716 @@
+-- PartoutProbe, Artisans.lua: the guild crafters' tab in the profession
+-- window, before any UI code (#8, docs/CRAFTERS.md section 8).
+--   /fp steps partout artisans
+--
+-- What it measures:
+--   1. the tab: a test tab of ours under the lowest of Blizzard's side tabs;
+--   2. selections: which signals fire for each way of selecting a native page
+--      (OnMouseUp on each side tab, OnShow on the window and both pages,
+--      TRADE_SKILL_SHOW / CLOSE, SKILL_LINES_CHANGED), and whether each path
+--      dismisses our test page, the already-visible page and the external
+--      opens (a profession cast, a tradeskill link) included; the native
+--      checkmark when ours closes without a native selection (Codex F13);
+--   3. the page: its level over Blizzard's pages; Blizzard's actions after,
+--      with the taint log on;
+--   4. the drawer: ProfessionsOverviewTab's anchor moved, through a refresh of
+--      the tabs, and put back;
+--   5. category names without the auction house: the AUCTION_* globals and
+--      the item class and subclass names;
+--   6. items nobody has seen this session: GetItemInfoInstant and
+--      GetItemInventoryTypeByID at once, ITEM_DATA_LOAD_RESULT's answers;
+--      enchantment spell names;
+--   7. the crafters index's cost, built from the real Armory pack;
+--   8. combat with the window open.
+--
+-- Our page and tab follow FinderTab's rules: never a field of Blizzard's
+-- frames written, never a hook on their methods (HookScript on their frames,
+-- methods called: SetChecked, SetPoint for the drawer's one anchor).
+-- The log holds counts, ids and our own strings: no guildmate's name.
+
+local ADDON, NS = ...
+local Probe = ForeverProbe:Module("PartoutProbe", { api = 1, cmd = "partout" })
+local L = NS.lib
+local get = L.get
+local show = Probe.Show
+local function say(msg) Probe:Say("artisans: " .. msg) end
+
+local NATIVE = { "ProfessionsOverviewTab", "Professions1Tab", "Professions2Tab", "Professions3Tab",
+                 "Professions4Tab", "Professions5Tab", "Professions6Tab", "Professions7Tab" }
+local PAGES = { "CraftingPage", "BookPage" }
+-- Signals that are a native selection: each one dismisses our page.
+local EVENTS = { "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "SKILL_LINES_CHANGED" }
+local WATCH = { "TRADE_SKILL_LIST_UPDATE", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+                "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT" }
+local DRAWER_WIDTH = 200
+-- Items made by recipes learned at 275 and more (the shared recipe list,
+-- 2026-11-27), unlikely to be in a fresh session's cache, and one id no item has.
+local COLD = { 7068, 12422, 12633, 12792, 13459, 13934, 14137, 15050, 15069, 15092, 16022, 17193,
+               18413, 19047, 19164, 19690, 20380, 20750, 22197, 22663, 228175, 250337, 250599, 252478 }
+local NO_ITEM = 999999
+local ENCHANTS = { 13948, 13947, 20008, 20020 }
+-- The auction house tree's names (Blizzard_AuctionHouseUI/Camelot/Blizzard_AuctionData.lua).
+local AH_GLOBALS = { "AUCTION_CATEGORY_WEAPONS", "AUCTION_CATEGORY_ARMOR", "AUCTION_CATEGORY_CONTAINERS",
+    "AUCTION_CATEGORY_CONSUMABLES", "AUCTION_CATEGORY_TRADE_GOODS", "AUCTION_CATEGORY_PROJECTILE",
+    "AUCTION_CATEGORY_RECIPES", "AUCTION_CATEGORY_QUEST_ITEMS", "AUCTION_CATEGORY_MISCELLANEOUS",
+    "AUCTION_SUBCATEGORY_ONE_HANDED", "AUCTION_SUBCATEGORY_TWO_HANDED", "AUCTION_SUBCATEGORY_RANGED",
+    "AUCTION_SUBCATEGORY_MISCELLANEOUS", "AUCTION_SUBCATEGORY_CLOAK", "AUCTION_SUBCATEGORY_RELIC",
+    "AUCTION_SUBCATEGORY_ITEM_ENHANCEMENT", "AUCTION_SUBCATEGORY_OTHER", "AUCTION_SUBCATEGORY_STANDARD_CONTAINER",
+    "AUCTION_SUBCATEGORY_REAGENT_CONTAINER", "AUCTION_SUBCATEGORY_AMMO_CONTAINER" }
+local CLASSES = { 0, 1, 2, 4, 5, 6, 7, 9, 11, 12, 15 }   -- Enum.ItemClass the tree uses
+local SUBS = 20
+
+local A = {
+    sigN = 0, since = {}, showN = 0, hideN = 0, hideWhy = nil, base = {},
+    blocked = 0, items = nil, spells = nil, cost = nil, combat = nil, saved = nil, reopen = nil,
+}
+local ui                        -- { tab, page }
+local hooked, events = false, nil
+
+local function frame()
+    local f = get("ProfessionsFrame")
+    return type(f) == "table" and f or nil
+end
+local function db()
+    local d = get("PartoutProbeDB")
+    if type(d) ~= "table" then return nil end
+    d.artisans = d.artisans or {}
+    return d.artisans
+end
+local function now()
+    local fn = get("debugprofilestop")
+    return fn and fn() or 0
+end
+local function rect(r)
+    if not (r and r.GetLeft) then return nil end
+    local l, t, rr, b = r:GetLeft(), r:GetTop(), r:GetRight(), r:GetBottom()
+    if not (l and t and rr and b) then return nil end
+    return { x1 = l, y1 = t, x2 = rr, y2 = b }
+end
+local function rectText(q)
+    if not q then return "unplaced" end
+    return string.format("%.0f,%.0f to %.0f,%.0f", q.x1, q.y1, q.x2, q.y2)
+end
+local function checked(t)
+    local st = t and t.SelectedTexture
+    return st ~= nil and st.IsShown ~= nil and st:IsShown() == true
+end
+
+--------------------------------------------------------------------------------
+-- The window's state
+--------------------------------------------------------------------------------
+
+-- Each native tab: shown, its skill line, checked, where it sits.
+local function tabsText()
+    local f = frame()
+    if not f then return "no ProfessionsFrame" end
+    local parts = {}
+    for _, key in ipairs(NATIVE) do
+        local t = f[key]
+        if t and t:IsShown() then
+            parts[#parts + 1] = string.format("%s%s line %s %s", key, checked(t) and "*" or "",
+                show(t.skillLine), rectText(rect(t)))
+        end
+    end
+    return #parts .. " shown: " .. table.concat(parts, "; ")
+end
+
+local function pagesText()
+    local f = frame()
+    if not f then return "no ProfessionsFrame" end
+    local parts = {}
+    for _, key in ipairs(PAGES) do
+        local p = f[key]
+        parts[#parts + 1] = key .. " " .. (p and (show(p:IsShown()) .. " level " .. show(p:GetFrameLevel())) or "absent")
+    end
+    parts[#parts + 1] = "selectedSkillLine " .. show(f.selectedSkillLine)
+    parts[#parts + 1] = "ours " .. show(ui and ui.page:IsShown())
+    return table.concat(parts, ", ")
+end
+
+-- The highest frame level under Blizzard's two pages.
+local function topLevel()
+    local f = frame()
+    local best, seen = 0, 0
+    local function walk(fr, depth)
+        seen = seen + 1
+        local ok, lvl = pcall(function() return fr:GetFrameLevel() end)
+        if ok and type(lvl) == "number" and lvl > best then best = lvl end
+        if depth < 8 then for _, c in ipairs({ fr:GetChildren() }) do walk(c, depth + 1) end end
+    end
+    for _, key in ipairs(PAGES) do
+        local p = f and f[key]
+        if p then walk(p, 0) end
+    end
+    return best, seen
+end
+
+local function professions()
+    local fn = get("GetProfessions")
+    if not fn then return "GetProfessions absent" end
+    local list = { fn() }
+    local parts = {}
+    for i = 1, 7 do
+        local idx = list[i]
+        if idx then
+            local info = { pcall(get("GetProfessionInfo") or error, idx) }
+            parts[#parts + 1] = string.format("[%d] line %s %s/%s", i, show(info[8]), show(info[4]), show(info[5]))
+        end
+    end
+    return #parts .. " professions: " .. table.concat(parts, ", ")
+end
+
+local function state(label)
+    local text = tabsText() .. " | " .. pagesText()
+    say((label or "state") .. ": " .. text)
+    return true, text
+end
+
+--------------------------------------------------------------------------------
+-- Our tab and page
+--------------------------------------------------------------------------------
+
+-- The native tab Blizzard's own RightTabSelected would check now: the
+-- overview on the book page, else the selected profession's.
+local function nativeSelected(f)
+    if f.BookPage and f.BookPage:IsShown() then return f.ProfessionsOverviewTab end
+    for i = 2, #NATIVE do
+        local t = f[NATIVE[i]]
+        if t and t:IsShown() and t.skillLine ~= nil and t.skillLine == f.selectedSkillLine then return t end
+    end
+end
+
+local function setNative(f, restore)
+    local sel = restore and nativeSelected(f) or nil
+    for _, key in ipairs(NATIVE) do
+        local t = f[key]
+        if t and t.SetChecked then Probe:Try("SetChecked " .. key, t.SetChecked, t, t == sel) end
+    end
+    return sel
+end
+
+local function hidePage(why, restore)
+    if not (ui and ui.page:IsShown()) then return end
+    ui.page:Hide()
+    if ui.tab then ui.tab:SetChecked(false) end
+    A.hideWhy, A.hideN = why, A.hideN + 1
+    local f = frame()
+    local sel = (restore and f and f:IsShown()) and setNative(f, true) or nil
+    say("our page hidden: " .. why .. (restore and (", checkmark back on " .. show(sel and (sel.skillLine or "overview"))) or ""))
+end
+
+local function signal(what, dismiss)
+    A.sigN = A.sigN + 1
+    A.since[what] = (A.since[what] or 0) + 1
+    local ours = ui ~= nil and ui.page:IsShown()
+    if dismiss and ours then hidePage(what) end
+end
+
+-- 2 px under the lowest shown native tab, as Blizzard chains its own.
+local function place()
+    if not ui then return end
+    local f = frame()
+    local low, bottom
+    for _, key in ipairs(NATIVE) do
+        local t = f[key]
+        local b = t and t:IsShown() and t:GetBottom()
+        if b and (bottom == nil or b < bottom) then low, bottom = t, b end
+    end
+    ui.tab:ClearAllPoints()
+    if low then ui.tab:SetPoint("TOPLEFT", low, "BOTTOMLEFT", 0, -2)
+    else ui.tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -60) end
+    return low
+end
+
+local function showPage(how)
+    local f = frame()
+    if not (ui and f and f:IsShown()) then return false, "the profession window isn't shown" end
+    local top, seen = topLevel()
+    ui.page:SetFrameStrata(f:GetFrameStrata())
+    ui.page:SetFrameLevel(math.min(top + 1, 9000))
+    ui.page:Show()
+    ui.tab:SetChecked(true)
+    setNative(f, false)
+    local okF, fo = pcall(get("GetCurrentKeyBoardFocus") or error)
+    if okF and type(fo) == "table" and fo.ClearFocus and fo ~= ui.page then
+        fo:ClearFocus()
+        say("cleared a covered edit box's focus")
+    end
+    A.showN = A.showN + 1
+    say(string.format("our page shown (%s): level %d (highest under the pages %d, %d frames)", how,
+        ui.page:GetFrameLevel(), top, seen))
+    return true, how
+end
+
+local function hookNative(f)
+    for _, key in ipairs(NATIVE) do
+        local t = f[key]
+        if t and t.HookScript then
+            Probe:Try("HookScript OnMouseUp " .. key, t.HookScript, t, "OnMouseUp", function(_, button)
+                -- Blizzard's own test (SidePanelTabButtonMixin): the left button, released over the tab.
+                local over = t:IsMouseOver()
+                signal("mouseup " .. key .. (button == "LeftButton" and over and "" or " (ignored)"),
+                    button == "LeftButton" and over)
+            end)
+        end
+    end
+    for _, key in ipairs(PAGES) do
+        local p = f[key]
+        if p and p.HookScript then
+            Probe:Try("HookScript OnShow " .. key, p.HookScript, p, "OnShow", function() signal("show " .. key, true) end)
+        end
+    end
+    f:HookScript("OnShow", function()
+        A.reopen = { ours = ui ~= nil and ui.page:IsShown() }
+        signal("window shown", false)
+        place()
+        C_Timer.After(0, function() if ui then place() end end)
+    end)
+    f:HookScript("OnHide", function()
+        signal("window hidden", false)
+        hidePage("window hidden")
+    end)
+end
+
+local function onEvent(_, event, ...)
+    if event == "ITEM_DATA_LOAD_RESULT" then
+        local id, ok = ...
+        local it = A.items and A.items.byId[id]
+        if it and it.answer == nil then
+            it.answer = { ok = ok == true, ms = now() - it.at, sync = it.requesting == true }
+            A.items.answered = A.items.answered + 1
+        end
+        return
+    end
+    if event == "SPELL_DATA_LOAD_RESULT" then
+        local id, ok = ...
+        local s = A.spells and A.spells[id]
+        if s and s.answer == nil then
+            local okN, n = pcall(get("C_Spell.GetSpellName") or error, id)
+            s.answer = { ok = ok == true, name = okN and n ~= nil }
+        end
+        return
+    end
+    if event == "PLAYER_REGEN_DISABLED" then
+        local f = frame()
+        A.combat = { window = f ~= nil and f:IsShown(), ours = ui ~= nil and ui.page:IsShown(), tab = ui ~= nil and ui.tab:IsShown() }
+        say("combat starts: window " .. show(A.combat.window) .. ", our page " .. show(A.combat.ours))
+    elseif event == "PLAYER_REGEN_ENABLED" and A.combat then
+        A.combat.ended = true
+        say("combat ends: " .. pagesText())
+    end
+    local dismiss = false
+    for _, e in ipairs(EVENTS) do if e == event then dismiss = true end end
+    signal(event, dismiss)
+    if event == "SKILL_LINES_CHANGED" then C_Timer.After(0, function() if ui then place() end end) end
+end
+
+local function listen()
+    if events then return end
+    events = CreateFrame("Frame")
+    events:SetScript("OnEvent", onEvent)
+    local all = {}
+    for _, e in ipairs(EVENTS) do all[#all + 1] = e end
+    for _, e in ipairs(WATCH) do all[#all + 1] = e end
+    Probe:RegisterEvents(events, all)
+    Probe:OnBlocked(function(event, addon, func)
+        A.blocked = A.blocked + 1
+        say("blocked: " .. show(event) .. " " .. show(addon) .. " " .. show(func))
+    end)
+end
+
+local function build()
+    local f = frame()
+    if not f then return false, "open the profession window once (the micro button)" end
+    if ui then place(); return true, "built" end
+    local okT, tab = Probe:Try("CreateFrame LargeSideTabButtonTemplate", CreateFrame, "Frame", nil, f,
+        "LargeSideTabButtonTemplate")
+    if not (okT and tab) then return false, "no LargeSideTabButtonTemplate" end
+    tab.Icon:SetTexture("Interface\\AddOns\\ParsePartout\\Media\\Logo")
+    tab.Icon:SetSize(30, 30)
+    tab.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
+    tab:SetCustomOnMouseUpHandler(function(_, button, upInside)
+        if button == "LeftButton" and upInside then showPage("our tab") end
+    end)
+    local page = CreateFrame("Frame", nil, f)
+    page:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -21)
+    page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+    page:EnableMouse(true)
+    page:EnableMouseWheel(true)
+    page:SetScript("OnMouseWheel", function() end)
+    local bg = page:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.05, 0.12, 0.2, 0.97)
+    local label = page:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    label:SetPoint("CENTER")
+    label:SetText("PartoutProbe : page Artisans de test")
+    page:Hide()
+    ui = { tab = tab, page = page }
+    if not hooked then hooked = true; hookNative(f) end
+    listen()
+    local low = place()
+    say("window " .. string.format("%.0f x %.0f", f:GetWidth() or 0, f:GetHeight() or 0) .. ", strata "
+        .. show(f:GetFrameStrata()) .. ", level " .. show(f:GetFrameLevel()))
+    say("our tab under " .. show(low and (low.skillLine or "the overview tab")) .. ": " .. rectText(rect(tab)))
+    local loaded = get("C_AddOns.IsAddOnLoaded")
+    say("Skilled loaded " .. show(loaded and loaded("Skilled")))
+    state("built")
+    return true, tabsText()
+end
+
+--------------------------------------------------------------------------------
+-- Paths: each counts the signals since the step began
+--------------------------------------------------------------------------------
+
+local function mark()
+    A.base = { show = A.showN, hide = A.hideN }
+    A.since = {}
+    return true
+end
+local function sinceText()
+    local parts = {}
+    for k, n in pairs(A.since) do parts[#parts + 1] = k .. (n > 1 and (" x" .. n) or "") end
+    table.sort(parts)
+    return #parts > 0 and table.concat(parts, ", ") or "no signal"
+end
+-- Our page was shown since the step began, then dismissed.
+local function dismissed()
+    if not ui then return false, "not built" end
+    if A.showN > (A.base.show or 0) and A.hideN > (A.base.hide or 0) and not ui.page:IsShown() then
+        return true, "dismissed by " .. show(A.hideWhy) .. "; signals: " .. sinceText()
+    end
+    if ui.page:IsShown() then return false, "our page shows: now do the step's action" end
+    return false, "click our tab (Guilde, under Blizzard's)"
+end
+local function stillHidden()
+    local ok, d = dismissed()
+    say("path: " .. d .. " | " .. tabsText())
+    return ok and not ui.page:IsShown(), d
+end
+local function path(text, screenshot)
+    return { text = text .. "\nThe step ends by itself once our page is gone; press Done if it stays.",
+        when = mark, wait = dismissed, timeout = 180, check = stillHidden, screenshot = screenshot }
+end
+
+-- The kill switch's path (F13): ours closes with no native selection, and
+-- the native tab of the page underneath gets its checkmark back.
+local function switchOff()
+    if not (ui and ui.page:IsShown()) then return false, "show our page first (our tab)" end
+    hidePage("switch off", true)
+    local f = frame()
+    local sel = nativeSelected(f)
+    return sel ~= nil and checked(sel), "checked after: " .. tabsText()
+end
+
+local function printLink()
+    local fn = get("C_TradeSkillUI.GetTradeSkillListLink")
+    local ok, link = pcall(fn or error)
+    if not (ok and type(link) == "string") then return false, "no link (open one of your professions first): " .. show(link) end
+    L.stimulus("lien de métier (test du probe) : " .. link)
+    return true, "printed"
+end
+
+--------------------------------------------------------------------------------
+-- The drawer: the overview tab's anchor moved and put back
+--------------------------------------------------------------------------------
+
+local function points(t)
+    local out = {}
+    for i = 1, t:GetNumPoints() do out[i] = { t:GetPoint(i) } end
+    return out
+end
+local function pointsText(list)
+    local parts = {}
+    for _, p in ipairs(list) do parts[#parts + 1] = string.format("%s %s %.0f,%.0f", show(p[1]), show(p[3]), p[4] or 0, p[5] or 0) end
+    return table.concat(parts, "; ")
+end
+
+local function drawerOpen()
+    local f = frame()
+    local t = f and f.ProfessionsOverviewTab
+    if not t then return false, "no overview tab" end
+    if not A.saved then A.saved = points(t) end
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", f, "TOPRIGHT", DRAWER_WIDTH, -60)
+    if not A.drawer then
+        local d = CreateFrame("Frame", nil, f)
+        d:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -30)
+        d:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", 0, 30)
+        d:SetWidth(DRAWER_WIDTH - 4)
+        local bg = d:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.2, 0.15, 0.05, 0.95)
+        A.drawer = d
+    end
+    A.drawer:Show()
+    say("drawer open: was " .. pointsText(A.saved) .. ", now " .. pointsText(points(t)))
+    return true, tabsText()
+end
+local function drawerHeld()
+    local t = frame().ProfessionsOverviewTab
+    local p = points(t)[1]
+    local ok = p ~= nil and p[1] == "TOPLEFT" and math.abs((p[4] or 0) - DRAWER_WIDTH) < 0.5
+    return ok, "after the refresh: " .. pointsText(points(t)) .. " | " .. tabsText()
+end
+local function drawerClose()
+    local f = frame()
+    local t = f and f.ProfessionsOverviewTab
+    if not (t and A.saved) then return false, "nothing to put back" end
+    t:ClearAllPoints()
+    for _, p in ipairs(A.saved) do t:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+    if A.drawer then A.drawer:Hide() end
+    local back = pointsText(points(t))
+    local same = back == pointsText(A.saved)
+    A.saved = nil
+    return same, "put back: " .. back
+end
+
+--------------------------------------------------------------------------------
+-- Names, items, cost
+--------------------------------------------------------------------------------
+
+local function names()
+    local loaded = get("C_AddOns.IsAddOnLoaded")
+    local ah = loaded and loaded("Blizzard_AuctionHouseUI")
+    local missing = {}
+    for _, g in ipairs(AH_GLOBALS) do
+        local v = get(g)
+        if type(v) == "string" then say(g .. " = " .. show(v)) else missing[#missing + 1] = g end
+    end
+    local classInfo, subInfo = get("C_Item.GetItemClassInfo"), get("C_Item.GetItemSubClassInfo")
+    local nSub = 0
+    for _, c in ipairs(CLASSES) do
+        local okC, name = pcall(classInfo or error, c)
+        local subs = {}
+        for s = 0, SUBS do
+            local okS, sname = pcall(subInfo or error, c, s)
+            if okS and type(sname) == "string" and sname ~= "" then subs[#subs + 1] = s .. "=" .. sname; nSub = nSub + 1 end
+        end
+        say(string.format("class %d %s: %s", c, show(okC and name), table.concat(subs, ", ")))
+    end
+    local text = string.format("auction house loaded %s; %d of %d AUCTION_* globals present%s; %d subclass names",
+        show(ah), #AH_GLOBALS - #missing, #AH_GLOBALS, #missing > 0 and (" (missing " .. table.concat(missing, ", ") .. ")") or "", nSub)
+    say(text)
+    return #missing == 0, text
+end
+
+local function coldItems()
+    local instant, inv, name, request = get("C_Item.GetItemInfoInstant"), get("C_Item.GetItemInventoryTypeByID"),
+        get("C_Item.GetItemNameByID"), get("C_Item.RequestLoadItemDataByID")
+    A.items = { byId = {}, list = {}, answered = 0, asked = 0, instant = 0, named = 0 }
+    local ids = {}
+    for _, id in ipairs(COLD) do ids[#ids + 1] = id end
+    ids[#ids + 1] = NO_ITEM
+    for _, id in ipairs(ids) do
+        -- pcall's tuple: ok, itemID, itemType, itemSubType, itemEquipLoc, icon, classID, subClassID.
+        local p = Probe.Pack(pcall(instant or error, id))
+        local okN, nm = pcall(name or error, id)
+        local it = { id = id, named = okN and nm ~= nil }
+        if p[1] and p[2] ~= nil then A.items.instant = A.items.instant + 1 end
+        local okI, invType = pcall(inv or error, id)
+        it.inv = okI and invType or nil
+        say(string.format("item %d: instant %s, class %s sub %s equip %s | inventory type %s | name cached %s",
+            id, p[1] and (p[2] ~= nil and "answered" or "nothing") or ("error " .. show(p[2])), show(p[7]), show(p[8]),
+            show(p[5]), show(it.inv), show(it.named)))
+        if it.named then A.items.named = A.items.named + 1 end
+        A.items.byId[id], A.items.list[#A.items.list + 1] = it, it
+        if not it.named then
+            it.at, it.requesting = now(), true
+            A.items.asked = A.items.asked + 1
+            Probe:Try("RequestLoadItemDataByID " .. id, request, id)
+            it.requesting = false
+        end
+    end
+    A.spells = {}
+    local spellName, spellReq = get("C_Spell.GetSpellName"), get("C_Spell.RequestLoadSpellData")
+    for _, id in ipairs(ENCHANTS) do
+        local okN, n = pcall(spellName or error, id)
+        A.spells[id] = { named = okN and n ~= nil }
+        if not A.spells[id].named then Probe:Try("RequestLoadSpellData " .. id, spellReq, id) end
+    end
+    local text = string.format("%d items, %d placed at once, %d names already cached, %d requested",
+        #ids, A.items.instant, A.items.named, A.items.asked)
+    say(text)
+    return A.items.instant >= #COLD, text
+end
+
+local function itemsAnswered()
+    local it = A.items
+    if not it then return false, "not run" end
+    if it.answered < it.asked then return false, it.answered .. " of " .. it.asked .. " answered" end
+    return true, it.answered .. " answered"
+end
+local function itemsReport()
+    local it = A.items
+    if not it then return false, "not run" end
+    local ok, failed, sync, slowest = 0, 0, 0, 0
+    for _, x in ipairs(it.list) do
+        local a = x.answer
+        if a then
+            if a.ok then ok = ok + 1 else failed = failed + 1 end
+            if a.sync then sync = sync + 1 end
+            if a.ms > slowest then slowest = a.ms end
+        end
+    end
+    local spellsNamed = 0
+    for _, s in pairs(A.spells or {}) do if s.named or (s.answer and s.answer.name) then spellsNamed = spellsNamed + 1 end end
+    local noItem = it.byId[NO_ITEM] and it.byId[NO_ITEM].answer
+    local text = string.format("%d of %d asked answered: %d loaded, %d failed (the id no item has: %s), %d synchronous, slowest %.0f ms; enchantment names %d of %d",
+        it.answered, it.asked, ok, failed, noItem and (noItem.ok and "loaded" or "failed") or "no answer", sync, slowest,
+        spellsNamed, #ENCHANTS)
+    say(text)
+    return true, text
+end
+
+-- The crafters index (CRAFTERS.md section 5): spell -> { armory id, skill },
+-- from the pack Parse Partout accepted.
+local function buildIndex(data)
+    local index, pairsN = {}, 0
+    for id, c in pairs(data.chars or {}) do
+        for _, p in ipairs(c.p or {}) do
+            local skill, recipes = p[2], p[4]
+            for _, spell in ipairs(recipes or {}) do
+                local list = index[spell]
+                if not list then list = {}; index[spell] = list end
+                list[#list + 1] = { id, skill }
+                pairsN = pairsN + 1
+            end
+        end
+    end
+    return index, pairsN
+end
+
+local function packData()
+    local data = get("ParsePartout.Armory.Data")
+    local ok, d = pcall(data or error)
+    return ok and type(d) == "table" and d or nil
+end
+local function packReady()
+    local shown = get("ParsePartout.Armory.Shown")
+    if shown then pcall(shown) end
+    if packData() then return true, "the pack is loaded" end
+    return false, "waiting for the Armory pack (Parse Partout, its switch on, out of combat)"
+end
+local function cost()
+    local d = packData()
+    if not d then return false, "no pack" end
+    local runs = {}
+    local spells, pairsN
+    for i = 1, 3 do
+        collectgarbage("collect")
+        local kb0, t0 = collectgarbage("count"), now()
+        local index, n = buildIndex(d)
+        local ms = now() - t0
+        local kb = collectgarbage("count") - kb0
+        spells = 0
+        for _ in pairs(index) do spells = spells + 1 end
+        pairsN = n
+        runs[i] = string.format("%.1f ms %.0f KB", ms, kb)
+    end
+    local chars = 0
+    for _ in pairs(d.chars or {}) do chars = chars + 1 end
+    A.cost = string.format("%d characters, %d recipe spells, %d pairs: %s", chars, spells, pairsN, table.concat(runs, "; "))
+    say("index: " .. A.cost)
+    return true, A.cost
+end
+
+--------------------------------------------------------------------------------
+-- The taint log
+--------------------------------------------------------------------------------
+
+local function setTaintLog(on)
+    local d = db()
+    local getC, setC = get("C_CVar.GetCVar"), get("C_CVar.SetCVar")
+    if on then
+        local okG, prev = pcall(getC or error, "taintLog")
+        if d and d.taintPrev == nil then d.taintPrev = okG and prev or "0" end
+        return Probe:Try("SetCVar taintLog 1", setC, "taintLog", "1")
+    end
+    local prev = d and d.taintPrev or "0"
+    if d then d.taintPrev = nil end
+    return Probe:Try("SetCVar taintLog " .. tostring(prev), setC, "taintLog", prev)
+end
+
+--------------------------------------------------------------------------------
+-- The procedure
+--------------------------------------------------------------------------------
+
+local function windowShown()
+    local f = frame()
+    if f and f:IsShown() then return true, "shown" end
+    return false, "waiting for the profession window"
+end
+local function blockedNone() return A.blocked == 0, A.blocked .. " blocked" end
+
+Probe:Command("artisans", function() state("now") end, "the profession window's tabs and pages now (#8)")
+
+local steps = {
+    title = "Guild crafters (#8): our tab in the profession window, its paths, the drawer, names, items, cost",
+    rev = 1,
+    { text = "Before anything else this session: don't open the auction house. Measuring the auction house's names and items nobody has seen yet.",
+      auto = true, run = function()
+          listen()
+          local okN, n = names()
+          local _, i = coldItems()
+          return okN, n .. " | " .. i
+      end },
+    { text = "Waiting for the items' answers.", wait = itemsAnswered, timeout = 20, check = itemsReport },
+    { text = "Open the profession window (the micro button), then press Build: our test tab appears under Blizzard's.",
+      button = "Build", run = build, check = function() return ui ~= nil, tabsText() end, screenshot = "artisans tab" },
+    { text = "The professions this character knows.", auto = true, run = function() local t = professions(); say(t); return true, t end },
+    path("Open one of your professions (its tab). Click our tab, then click that same profession's tab again (the one selected under ours).",
+        "artisans after the selected tab"),
+    path("Click our tab, then click the overview tab (the book, at the top)."),
+    path("Click our tab, then click the overview tab again (selected under ours)."),
+    path("Click our tab, then another profession's tab. (Skip if you have only one.)"),
+    path("Open a profession. Click our tab, then cast that same profession from your spellbook or an action bar."),
+    path("Click our tab, then cast another profession from your spellbook or an action bar. (Skip if you have only one.)"),
+    { text = "Open a profession, then press Link: its link is printed in chat.", button = "Link", run = printLink },
+    path("Click our tab, then click the link in chat."),
+    { text = "Click our tab, then press Off: our page closes as Parse Partout's switch would (no native selection).",
+      button = "Off", run = switchOff, check = function() return ui ~= nil and not ui.page:IsShown(), tabsText() end,
+      screenshot = "artisans after off" },
+    { text = "Is the tab of the page you see checked (highlighted), and only that one?", ask = true },
+    { text = "Click our tab, then press Esc (the window closes). Open it again with the micro button.",
+      when = function() mark(); A.reopen = nil; return true end,
+      wait = function()
+          if A.reopen then return true, "reopened, our page shown at the reopen " .. show(A.reopen.ours) end
+          return false, "waiting for the reopen"
+      end, timeout = 180, check = function() return A.reopen ~= nil and not A.reopen.ours and not ui.page:IsShown(), tabsText() end,
+      screenshot = "artisans reopened" },
+    { text = "Optional (Skip if not at a trainer): with our page shown, learn a free profession (Cooking, First Aid, Fishing).",
+      when = mark, wait = function()
+          if (A.since.SKILL_LINES_CHANGED or 0) > 0 then return true, "learned; signals: " .. sinceText() end
+          return false, "waiting for SKILL_LINES_CHANGED"
+      end, timeout = 300, check = function() return not ui.page:IsShown(), sinceText() .. " | " .. tabsText() end },
+    { text = "Press Taint on: the taint log stays on until the end (Finish turns it off; /fp partout taintoff if you stop early).",
+      button = "Taint on", run = function() return setTaintLog(true) end },
+    { text = "Click our tab. Then click and scroll where Blizzard's controls sit under it (the recipe list, the search box, Create).\nDid any of Blizzard's controls react?", ask = true },
+    { text = "Close our page (a native tab). Now use the window: search a recipe, select one, craft one if you can, open the overview.\nDid any error or \"blocked\" message appear?",
+      ask = true, check = blockedNone },
+    { text = "Press Drawer: the overview tab and the tabs under it move right, a brown test drawer in the gap.",
+      button = "Drawer", run = drawerOpen, screenshot = "artisans drawer" },
+    { text = "Cast one of your professions (the spellbook or a bar), so Blizzard refreshes its tabs.",
+      event = "TRADE_SKILL_SHOW", check = drawerHeld, screenshot = "artisans drawer after refresh" },
+    { text = "Press Back: the tabs go back to their place.", button = "Back", run = drawerClose, screenshot = "artisans drawer closed" },
+    { text = "Building the crafters index from the Armory pack (Parse Partout loads it, out of combat).",
+      wait = packReady, timeout = 30 },
+    { text = "Measuring the index (three builds).", auto = true, run = cost },
+    { text = "Open the profession window, click our tab, then start a fight (a monster or a training dummy).",
+      when = function() A.combat = nil; return true end,
+      wait = function() return A.combat ~= nil, "waiting for combat" end, timeout = 300 },
+    { text = "In combat: click a native tab, then our tab, then close the window with Esc.\nDid any error or \"blocked\" message appear?",
+      ask = true, check = blockedNone },
+    { text = "Leave combat.", wait = function() return A.combat and A.combat.ended, "waiting for the end of combat" end, timeout = 300,
+      check = function() return true, tabsText() end },
+    { text = "Press Taint off: the taint log goes back as it was.", button = "Taint off", run = function() return setTaintLog(false) end },
+    { text = "Type /reload to save the results.", reload = true },
+}
+Probe:Steps("artisans", steps)
+Probe:Command("taintoff", function() setTaintLog(false) end, "the artisans procedure's taint log back as it was (#8)")
+
+NS._test = NS._test or {}
+NS._test.artisans = { steps = steps, A = A, build = build, showPage = showPage, hidePage = hidePage, mark = mark,
+    dismissed = dismissed, switchOff = switchOff, names = names, coldItems = coldItems, itemsAnswered = itemsAnswered,
+    itemsReport = itemsReport, buildIndex = buildIndex, cost = cost, drawerOpen = drawerOpen, drawerHeld = drawerHeld,
+    drawerClose = drawerClose, onEvent = onEvent, ui = function() return ui end, nativeSelected = nativeSelected,
+    COLD = COLD, NO_ITEM = NO_ITEM }

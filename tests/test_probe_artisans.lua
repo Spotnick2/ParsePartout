@@ -1,0 +1,168 @@
+-- PartoutProbe's artisans procedure (Tools/PartoutProbe/Artisans.lua, #8):
+-- the guild crafters' test tab in the profession window. Against a stub
+-- ProfessionsFrame: the tab goes under the lowest native tab, each native
+-- selection dismisses the test page (a native tab's left-button release over
+-- it, a page shown, the trade-skill and skill-line events), the switch's
+-- path gives the checkmark back, the window's close hides it, the drawer's
+-- anchor goes back as it was; the cold-item measure and the index's count.
+-- Runs locally only (ForeverProbe is private; CI skips it).
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+WoW.reset({ releaseNames = true })
+ParsePartout, ParsePartoutDB = nil, nil
+loadAddon()
+loadForeverProbe()
+local P = loadPartoutProbe()
+newChat()
+local Ar = P.artisans
+check(Ar ~= nil, "Artisans.lua loads with the probe (its TOC line)")
+
+local built, why = Ar.build()
+check(not built and tostring(why):find("profession window") ~= nil, "no window yet: build says to open it")
+
+-- Forever's ProfessionsFrame (Blizzard_Professions/Camelot/Blizzard_ProfessionsFrame.xml):
+-- the overview tab, seven profession tabs chained 2 px under it, two pages.
+local f = CreateFrame("Frame", "ProfessionsFrame", UIParent)
+f:SetFrameStrata("MEDIUM")
+f:SetSize(673, 594)
+f._left, f._right, f._top, f._bottom = 100, 773, 800, 206
+local keys = { "ProfessionsOverviewTab" }
+for i = 1, 7 do keys[#keys + 1] = "Professions" .. i .. "Tab" end
+local tabs = {}
+local top = 740
+for i, key in ipairs(keys) do
+    local t = CreateFrame("Frame", nil, f, "LargeSideTabButtonTemplate")
+    if i == 1 then t:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -60) else t:SetPoint("TOPLEFT", tabs[i - 1], "BOTTOMLEFT", 0, -2) end
+    t._left, t._right, t._top, t._bottom = 773, 828, top, top - 55
+    top = top - 57
+    f[key], tabs[i] = t, t
+    if i > 3 then t:Hide() end      -- a character with two professions
+end
+f.Professions1Tab.skillLine, f.Professions2Tab.skillLine = 171, 186
+f.CraftingPage = CreateFrame("Frame", nil, f)
+f.CraftingPage:SetFrameLevel(100)
+local deep = CreateFrame("Frame", nil, CreateFrame("Frame", nil, f.CraftingPage))
+deep:SetFrameLevel(140)
+f.BookPage = CreateFrame("Frame", nil, f)
+f.BookPage:SetFrameLevel(100)
+f.BookPage:Hide()
+f.selectedSkillLine = 186
+
+built = Ar.build()
+check(built, "with the window there, build makes our tab and page")
+local ui = Ar.ui()
+local _, under = ui.tab:GetPoint(1)
+eq(under, f.Professions2Tab, "our tab hangs under the lowest shown native tab")
+local _, _, _, _, y = ui.tab:GetPoint(1)
+eq(y, -2, "  2 px under it, as Blizzard chains its own")
+
+local function release(t, button, over)
+    t._mouseOver = over ~= false
+    local fn = t:GetScript("OnMouseUp")
+    check(fn ~= nil, "a native tab has our OnMouseUp hook")
+    if fn then fn(t, button or "LeftButton") end
+end
+local function ours() WoW.tabUp(ui.tab) end
+
+-- Our page over the crafting page, natives unchecked.
+f.Professions2Tab:SetChecked(true)
+Ar.mark()
+ours()
+check(ui.page:IsShown(), "our tab shows our page")
+eq(ui.page:GetFrameLevel(), 141, "  one level above the highest frame under Blizzard's pages")
+check(not f.Professions2Tab.SelectedTexture:IsShown(), "  Blizzard's checked tab is unchecked")
+check(ui.tab.SelectedTexture:IsShown(), "  ours is checked")
+
+-- A release that isn't a selection: the right button, or the pointer gone.
+release(f.Professions1Tab, "RightButton")
+check(ui.page:IsShown(), "a right-button release on a native tab doesn't dismiss")
+release(f.Professions1Tab, "LeftButton", false)
+check(ui.page:IsShown(), "a release with the pointer off the tab doesn't dismiss")
+
+-- Each native selection dismisses it.
+local function path(label, act, reason)
+    Ar.mark()
+    ours()
+    check(ui.page:IsShown(), label .. ": our page shown first")
+    act()
+    local done, detail = Ar.dismissed()
+    check(done, label .. ": dismissed [" .. tostring(detail) .. "]")
+    check(tostring(detail):find(reason, 1, true) ~= nil, "  by " .. reason .. " [" .. tostring(detail) .. "]")
+end
+path("the selected tab again", function() release(f.Professions2Tab) end, "mouseup Professions2Tab")
+path("the overview tab", function() release(f.ProfessionsOverviewTab) end, "mouseup ProfessionsOverviewTab")
+path("the book page shown", function() f.CraftingPage:Hide(); f.BookPage:Show() end, "show BookPage")
+f.BookPage:Hide(); f.CraftingPage:Show()
+path("a profession cast", function() WoW.fire("TRADE_SKILL_SHOW") end, "TRADE_SKILL_SHOW")
+path("a profession learned", function() WoW.fire("SKILL_LINES_CHANGED") end, "SKILL_LINES_CHANGED")
+path("the trade skill closed", function() WoW.fire("TRADE_SKILL_CLOSE") end, "TRADE_SKILL_CLOSE")
+
+-- Before any action, the wait doesn't pass on an earlier step's state.
+Ar.mark()
+local early = Ar.dismissed()
+check(not early, "a new step's wait waits for our page to show")
+
+-- The switch's path (F13): the checkmark back on the page underneath.
+ours()
+local okOff, offWhy = Ar.switchOff()
+check(okOff, "switching off gives the checkmark back [" .. tostring(offWhy) .. "]")
+check(f.Professions2Tab.SelectedTexture:IsShown(), "  on the selected profession's tab")
+check(not f.Professions1Tab.SelectedTexture:IsShown() and not f.ProfessionsOverviewTab.SelectedTexture:IsShown(), "  and only there")
+check(not ui.page:IsShown(), "  our page is gone")
+f.CraftingPage:Hide(); f.BookPage:Show()
+eq(Ar.nativeSelected(f), f.ProfessionsOverviewTab, "on the book page the overview's tab is the selected one")
+f.BookPage:Hide(); f.CraftingPage:Show()
+
+-- The window's close hides ours; it isn't there on the reopen.
+ours()
+f:Hide()
+check(not ui.page:IsShown(), "closing the window hides our page")
+Ar.A.reopen = nil
+f:Show()
+check(Ar.A.reopen ~= nil and not Ar.A.reopen.ours, "reopened without our page")
+
+-- The drawer: the overview tab's anchor moved, then put back as found.
+local before = { f.ProfessionsOverviewTab:GetPoint(1) }
+check(Ar.drawerOpen(), "the drawer opens")
+check(Ar.drawerHeld(), "  the anchor is the drawer's")
+local back = Ar.drawerClose()
+check(back, "the drawer closes, its anchor as found")
+local after = { f.ProfessionsOverviewTab:GetPoint(1) }
+for i = 1, 5 do eq(after[i], before[i], "  point field " .. i .. " as found") end
+
+-- Items nobody has seen: placed at once; names requested, one answer
+-- synchronous, the id no item has failing.
+local answered = {}
+rawset(_G, "C_Item", {
+    GetItemInfoInstant = function(id)
+        if id == Ar.NO_ITEM then return nil end
+        return id, "Armure", "Tissu", "INVTYPE_CHEST", 1, 4, 1
+    end,
+    GetItemInventoryTypeByID = function(id) return id ~= Ar.NO_ITEM and 5 or nil end,
+    GetItemNameByID = function() return nil end,
+    RequestLoadItemDataByID = function(id)
+        if id == Ar.COLD[1] then WoW.fire("ITEM_DATA_LOAD_RESULT", id, true) else answered[#answered + 1] = id end
+    end,
+})
+rawset(_G, "C_Spell", { GetSpellName = function() return "Enchanter" end, RequestLoadSpellData = function() end })
+local okItems = Ar.coldItems()
+check(okItems, "every listed item placed at once")
+check(not Ar.itemsAnswered(), "the wait waits for the answers")
+for _, id in ipairs(answered) do WoW.fire("ITEM_DATA_LOAD_RESULT", id, id ~= Ar.NO_ITEM) end
+check(Ar.itemsAnswered(), "  until every request is answered")
+local _, report = Ar.itemsReport()
+check(report:find("1 synchronous", 1, true) ~= nil, "the synchronous answer is counted [" .. report .. "]")
+check(report:find("the id no item has: failed", 1, true) ~= nil, "  the id no item has fails")
+check(report:find("enchantment names 4 of 4", 1, true) ~= nil, "  enchantment names counted")
+
+-- The index: each character's recipes, a spell two characters know listed twice.
+local index, n = Ar.buildIndex({ chars = {
+    ["A1"] = { p = { { 171, 300, 300, { 11479, 17187 } } } },
+    ["B2"] = { p = { { 186, 250, 300, { 3308 } }, { 171, 120, 150, { 11479 } } } },
+} })
+eq(n, 4, "the index counts every character-recipe pair")
+eq(#index[11479], 2, "  a recipe two characters know lists both")
+eq(index[3308][1][2], 250, "  with the skill of each")
+
+done("test_probe_artisans")

@@ -57,6 +57,7 @@ timeout records a FAIL).
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
 | **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
 | **A4** The profession names in French (English: Measured, below) | The names in a French client | armurerie procedure on a `frFR` client, or the reader's own run |
+| **C1-C8** The crafters' tab in the profession window: every path that must dismiss our page, the drawer's anchor, the auction names without the auction house, cold items, the index's cost, combat (`docs/CRAFTERS.md` section 8) | #8's UI is written only once every path is caught | artisans procedure |
 
 ## The procedures
 
@@ -215,6 +216,27 @@ answer that came while the finder was open is reported, not waited for); the ans
 availability panel measured in game, then raised (its error line logged if it refuses); the join
 lowering it; A's listing while leading, ended by A's switch; out of the group, A's last listing,
 hidden once A reads offline; its expiry, optional (7 min).
+
+**artisans** (#8, `docs/CRAFTERS.md` section 8; one client, a character with two professions or
+more, out of combat; deploy `-ProbeOnly`). First, before the auction house is opened this
+session: the `AUCTION_*` names, `C_Item.GetItemClassInfo` and `GetItemSubClassInfo` for the
+classes the auction tree uses; 24 crafted items unlikely to be cached, and one id no item has:
+`GetItemInfoInstant` and `GetItemInventoryTypeByID` at once, then `ITEM_DATA_LOAD_RESULT` (answers
+synchronous or not, failures, the slowest); four enchantment spell names. Then in the profession
+window: a test tab of ours under the lowest native tab, and a test page over Blizzard's pages, one
+level above the highest frame under them. Each path shows our page, then selects a native page,
+and must dismiss it; the step logs every signal that fired (OnMouseUp on each native tab, with
+Blizzard's left-button and pointer-over test; OnShow on both pages and the window;
+`TRADE_SKILL_SHOW`, `TRADE_SKILL_CLOSE`, `SKILL_LINES_CHANGED`, `TRADE_SKILL_LIST_UPDATE`): the
+selected tab again, the overview tab (again too), another profession's tab, the same profession
+cast while its page shows, another cast, a tradeskill link's click; Off (our page closed as the
+kill switch would: the checkmark back on the native tab underneath); Esc and a reopen; optionally a
+profession learned. With the taint log on: Blizzard's controls under our page (yes/no), then the
+window used normally (yes/no, and no blocked action). The drawer: the overview tab's anchor moved
+200 px, through a refresh of the tabs (a cast), and put back as found. The crafters index built
+three times from the Armory pack Parse Partout accepted (time and memory). Combat with the window
+and our page open (yes/no, no blocked action). `/fp partout artisans` logs the tabs and pages now.
+`tests/test_probe_artisans.lua` drives the paths on a stub window.
 
 ## Measured
 

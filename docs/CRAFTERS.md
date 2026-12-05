@@ -1,0 +1,404 @@
+# Artisans de la guilde (#8): who in the guild can craft an item
+
+**Status: plan, before code.** It gets an adversarial review first (CLAUDE.md, "Plans"). Its
+inputs are the decisions on #8 (comments of 2026-12-04), the owner's mockup below, and what was
+read or measured while writing it, each with its source.
+
+![The owner's mockup](images/crafters-mockup.jpg)
+
+## 1. What it is
+
+A catalogue of everything the game's professions make. Each item shows **who in the guild can
+make it**, online first, and a click whispers them. It lives in **Parse Partout's own tab of
+Forever's profession window**, and its detail panel is a **drawer** on that window's right edge.
+
+The data comes from two places:
+- **Who knows which recipe:** the Armory pack (#36), every guild character's professions and
+  recipe spells, built daily from Battle.net's API. There is no opt-in, no sharing between
+  clients, and the crafter doesn't need to be online.
+- **What a recipe makes and needs:** a new shared library, **LibForeverRecipes-1.0** (§3). The same
+  data is in AltStable and Skilled today, so all three addons get it from one place.
+
+Not in scope: crafting orders (#78, built on this catalogue later), recipe sources, and skill-up
+guides (Skilled's job).
+
+## 2. The owner's decisions (#8, 2026-12-04)
+
+| Decision | Source |
+|---|---|
+| An own tab in the profession window, not the Annuaire or the guild window | #8, the main session's hand-off and the owner's answer ("extend the profession UI") |
+| Its own module, with a kill switch first on its own Options page | CLAUDE.md, "Every feature module has a kill switch" |
+| The layout: Retail's "Place Crafting Order" browser, a category tree, a list, a detail panel | #8, the owner's screenshots and mockup |
+| The categories: Forever's auction house tree | #8 ("the AH UI has most of those categories already") |
+| The detail panel docks like Skilled's drawer | #8 ("the dock is copied from ..\Skilled") |
+| Enchantments are found by their own name | #8 |
+| The recipe data lives in a common library | this session's question, answered "Common library now" |
+| Reuse AltStable's code, not its UI | #8, the hand-off |
+
+## 3. The recipe data: LibForeverRecipes-1.0
+
+**Why a library:**
+- AltStable's `Plugins/Professions/RecipeData.lua` (267 KB) and Skilled's `Data/RecipeData.lua`
+  (98 KB) are two copies of the same facts, in two formats, both generated from
+  `References\Forever\recipes\forever-recipes-<date>.tsv`. Parse Partout would add a third.
+- `EMBEDDED-LIBRARIES.md` §1: two addons running the same code make a library.
+- **Coverage, measured on the day's pack:** AltStable's table has 1,341 of the guild's 1,367 recipe
+  spells. The other 26 are gathering skills (Herb Gathering 2366, Mining 2575, Fishing 7620...),
+  which make nothing. 1,207 make an item, and 1,340 list their reagents.
+
+**The repo** follows `EMBEDDED-LIBRARIES.md`:
+- **Public**, `Spotnick2/LibForeverRecipes`, MIT (AltStable's licence; the facts are the game's).
+- **No TOC.** `LibForeverRecipes-1.0.xml` loads `LibStub\LibStub.lua`, then one runtime file.
+- **Tags `rN`.** Consumers pin `tag: rN` in `.pkgmeta`, and repeat the library's `ignore` list there.
+
+**The runtime file:**
+- `MAJOR, MINOR = "LibForeverRecipes-1.0", N`. An older or equal copy loading second does nothing:
+  `NewLibrary` returns nil before any table is built, so the data is in memory once, however many
+  addons carry it.
+- **The data is facts only:** spell, item and skill ids and numbers. No names. Names come from the
+  client in the player's language, and a rename can't leave them stale (AltStable's rule).
+- One record per recipe spell, **only the fields its sources really supply** (Codex F6):
+  `[spell] = { line, learn, orange, yellow, green, grey, makes, level, reagents, src, enchant }`
+  - `line`: the skill line id. The TSV gives the profession's English name, so the generator maps
+    it through a fixed table of the nine professions and three secondaries (Skilled's generator
+    does the same);
+  - `learn`: the skill the recipe is learned at;
+  - `orange` to `grey`: the four difficulty thresholds;
+  - `makes`: the item it makes, or nil;
+  - `level`: that item's required level, from the client's ItemSparse (`RequiredLevel`, the newest
+    build), so the list's "Niveau" needs no item cache;
+  - `reagents`: `{ item, count, item, count, ... }`;
+  - `src`: where it's learned (trainer, vendor, drop, quest...);
+  - `enchant`: true when the spell enchants an item, from the client's own SpellEffect table
+    (effect 53, `References\Forever\db`, the newest build). A blank `makes` isn't enough: 211
+    recipes make no item, and 42 of them aren't enchantments (Disenchant, campfires, Draught of
+    Tongues, Ironvine pieces). Measured with r1's generator: 169 enchantments, all in Enchanting,
+    and Disenchant the only Enchanting recipe left out.
+
+  Not in r1: how many items one craft makes, the teaching items, Merchant's Favor prices,
+  cooldown groups. AltStable keeps those until its own move to the library, whose contract is
+  settled then. Positional fields keep the file small. The API hides the layout.
+- **The API:**
+  - `lib:Recipe(spell)` returns one record's fields;
+  - `lib:Makers(item)` returns the spells that make an item;
+  - `lib:Recipes()` iterates over every recipe;
+  - `lib:Source()` returns the TSV's date and the SpellEffect build;
+  - `lib:Revision()` returns the active MINOR.
+
+  `Makers` builds its index the first time it's called. Every function dispatches at call time
+  (§5.2).
+- **The upgrade** (Codex F9):
+  - a newer copy refills `lib.data` in place, so the table keeps its identity, removes ids it no
+    longer has, drops the `Makers` index, and sets `lib.ready = MINOR` on its last line;
+  - **ready** means `lib.ready` equals LibStub's active MINOR, checked on every call;
+  - results are **borrowed**: valid for one revision. A consumer keeps nothing it got from the
+    library past a change of `Revision()`; Parse Partout rebuilds its catalogue when it changes;
+  - a newer copy is newer data only. Within 1.0 the API only grows.
+
+**The generator** (`Tools/gen.py` in the library): reads the newest `forever-recipes-*.tsv` (as
+Skilled's does) and the newest SpellEffect and ItemSparse CSVs, checks them, and writes the runtime file. The TSV
+stays the work of AltStable's generator, which reads Wowhead through the shared tool and the
+client tables through `wago.py`. One source, one generator per output.
+
+**Its tests:**
+- Lua: loads through the XML; a second, older copy is a no-op; the marker check. **A real
+  upgrade after `Makers` was built**, with one recipe removed and another moved to another item:
+  the removed one is gone, the index follows, `Revision()` changes.
+- Python: the generator against a fixture TSV, and `--check` against the committed file.
+
+**Consumers:** Parse Partout first, as the pilot. AltStable and Skilled move in their own issues, on
+their own schedules (§4 of the guide: lazy pin bumps). Their data differs a little today (Skilled's
+is from 2026-10-24), so each move compares its old table with the library's.
+
+## 4. The catalogue
+
+### What is listed
+
+- **Every item a recipe in the library makes,** whether or not someone in the guild knows it. The
+  mockup lists items with 0 crafters. The Filters menu has "Connu dans la guilde" (known in the
+  guild) to hide those.
+- **Enchantments** (`enchant` in the library), each listed under its spell's name, in their own
+  branch. A recipe that makes no item and isn't an enchantment (Disenchant, campfires) isn't
+  listed.
+- **An item several recipes make is one row** (Gold Bar: Transmute: Iron to Gold in Alchemy, Smelt
+  Gold in Mining; Codex F5). Its crafters are the union, each person once. The drawer **groups
+  them by recipe**: each recipe with its profession, its materials, and the characters who know
+  it. The profession filter and "J'ai les composants" test each recipe; an item shows when one
+  of its recipes passes both.
+
+### The categories: the auction house's tree
+
+- **The source:** `wow-ui-source` (forever)
+  `Blizzard_AuctionHouseUI/Camelot/Blizzard_AuctionData.lua`. Its top level is Weapons
+  (One-Handed, Two-Handed, Ranged, Miscellaneous), Armor, Containers, Consumables, Trade Goods,
+  Projectile, Recipes, Quest Items and Miscellaneous. **Its details matter** (Codex F4):
+  - Armor nests by material first (Plate, Mail, Leather, Cloth, Miscellaneous), then by slot;
+    robes fold into chest; Relic and miscellaneous armor have their own branches. The **Cloak**
+    node sits under Miscellaneous armor, while its filter matches the Cloth subclass and the cloak
+    slot (`Blizzard_AuctionData.lua:100-110`): where a node sits and what it matches are separate
+    properties of each node, and the most specific filter wins over a generic subclass match;
+  - Consumables takes its subclasses from `C_AuctionHouse.GetAuctionItemSubClasses`, an auction
+    API we don't call: their list is copied as data, with Item Enhancement after Bandages.
+- **Its shape is copied as data:** `CraftersData.lua`, written by hand from that file, with a test
+  that compares it with the file when the clone is present. A node holds its class, subclass and
+  slot ids; the most specific node matching an item wins. Blizzard's auction house addon is
+  load-on-demand, and we never load it.
+- **Names come from the client:**
+  - the `AUCTION_CATEGORY_*` and `AUCTION_SUBCATEGORY_*` strings. The client's GlobalStrings
+    aren't in `wow-ui-source`, so whether they exist before the auction house loads is unknown:
+    probe step 5. If they don't, the class nodes use `C_Item.GetItemClassInfo` (Weapon, Armor...)
+    and the few named groupings (One-Handed, Two-Handed, Ranged) become Locale keys;
+  - `C_Item.GetItemSubClassInfo` and `C_Item.GetItemClassInfo`;
+  - the slot names.
+
+  Every name is in the player's language, and the tree needs no Locale entry, unless step 5
+  says otherwise.
+- **Placing an item:** `C_Item.GetItemInfoInstant(item)` returns its class and subclass, and its
+  slot as an **equip-location string** (`INVTYPE_CHEST`), while the tree's filters use
+  `Enum.InventoryType`. An explicit string-to-enum table converts it (Codex F4). It may return
+  nothing: the probe checks cold items, and `C_Item.GetItemInventoryTypeByID` too. An item it
+  can't place goes in Miscellaneous. Each item is placed once per catalogue build.
+- **Added on top:** Tout (all items), Favoris, Enchantements (Locale keys). An item that fits no
+  node goes in Miscellaneous.
+- **In the mockup**, Consumables opens on Potions, Elixirs, Flasks, Food & Drink and Bandages: the
+  client's consumable subclasses, read by `GetItemSubClassInfo`. The plan follows the auction
+  house where it nests, and otherwise the client's subclasses.
+
+### The list
+
+- **Columns:**
+  - **Objet** (Item): the icon and the name in its quality colour;
+  - **Niveau** (Level): the item's required level (the library's `level`, §3), blank for an
+    enchantment;
+  - **En ligne** (Online): the number of crafters playing now, counting one playing an alt;
+  - **Artisans** (Crafters): the number in the guild.
+
+  Columns sort. The default is the list's own order (§9).
+- **Item names arrive late** (Codex F10): an uncached item has no name yet.
+  - Each id is marked pending **before** it's requested (`ITEM_DATA_LOAD_RESULT` can arrive
+    synchronously), at most a bounded number at a time. A failure or no answer within a timeout
+    retires it: the row shows the item's id link, and it's never asked again this session.
+  - Each name is folded once when it arrives, and redraws are coalesced (one per frame at most).
+  - The search matches the names loaded so far. While some are missing it says "N noms en
+    attente", and the count reaches 0, since every request ends as a name, a failure or a
+    timeout. An enchantment's spell name has the same end state.
+  - AltStable's `Search.lua` (a catalogue-wide search) is the precedent to reuse.
+- **The hover tooltip** (the owner's "probably on the tooltip", #8): hovering a row shows the
+  game's own tooltip, `GameTooltip:SetItemByID` for an item row and `SetSpellByID` for an
+  enchantment row (it has only a spell id; Codex F14), then our lines: the number of crafters
+  online and in the guild, and the first few online names. It's our own tooltip owner, not a
+  global hook on every item tooltip.
+- **The top bar:**
+  - **Recherche** (a search box), folded: no case, no accents, as the Annuaire's search;
+  - **the profession dropdown:** Toutes les professions, or one, named by the client;
+  - **Filtres:** Connu dans la guilde; En ligne seulement; J'ai les composants. This last one
+    compares the reagents with `GetItemCount` (bags only), so it's cheap and needs no cache.
+
+### The detail drawer
+
+The drawer is the "Recipe details" panel of the mockup:
+- **The item:** its icon, name and profession. Its tooltip is the game's own (the item's, or the
+  spell's for an enchantment).
+- **Composants** (Materials): one row per reagent, **Sacs / Requis** (Bags / Need): green when
+  the bags hold enough, red otherwise. The bag count is the player's own.
+- **Artisans de la guilde (N):**
+  - a summary: "3 en ligne · 1 sur un alt";
+  - a **Masquer hors ligne** checkbox (hide offline), saved;
+  - **the online crafters:** a green dot, the name in class colour, and **Chuchoter**, which opens
+    the chat box prefilled with `/w Name`. Nothing is sent by itself. Counts and lists are of
+    **people**, not characters: two alts of one player who both know the recipe are one crafter,
+    reached through the same target (Codex F8);
+  - **a crafter who is offline while the same player plays another character:** an orange dot
+    and "En ligne sur <character>". The crafter may be the main or an alt; the person is
+    `model.personOf[guid]` and the character online is any other of theirs (main or alt), so
+    `Directory.ActiveAlt` (main-centric) gains a sibling for this. With several online, the
+    first by the Annuaire's order. A link the Annuaire guessed (`c.linkGuess`) is shown as a
+    guess, as in the Annuaire. Chuchoter goes to the character online;
+  - **unknown presence** (a secret flag: both `online` and `offline` false) is shown as unknown,
+    neither online nor offline;
+  - **Hors ligne (N)**, in grey, with no button. A crafter's skill in that profession sits beside
+    the name, from the pack.
+
+The order: online first, then on an alt, then by skill (highest first), then by name.
+
+## 5. Joining the data
+
+- **The pack is keyed by Armory id.** `Armory.IdOf(guid)` turns a roster GUID into one, and
+  nothing else joins (Armory.lua's rule: never by name, never adding a character). A pack
+  character missing from the roster (gone from the guild, or not read yet) isn't shown.
+- **The index:** spell → { Armory id, skill }, built once per accepted pack. About 30,500 entries
+  for 395 characters (the first build, ARMORY.md). Then, for each item: its spells' crafters,
+  each character once. Its cost is measured first (probe step 7); it's split across frames only
+  if the measure says so.
+- **The 30-day rule holds for everything derived** (Codex F7): the index is keyed to the pack
+  table it came from, and **every read goes through `Armory.Data()`**: a nil answer (the setting
+  off, the pack past 30 days) makes the crafter columns "—" and empties the drawer's lists, at
+  once if the tab is open (a check on each redraw, and a timer while it shows that fires on the
+  first refused second: `Armory.Data()` still accepts `built + TTL`, so at `built + TTL + 1`).
+  `Armory.StateText` gains the "past 30 days" reason it lacks today, so the drawer says why.
+- **Presence comes from the latest read, links from the model** (Codex F8): online state and
+  whisper targets come from the newest roster rows (`Roster.ByGuid`), a character with no row
+  there being unknown; `Roster.Model()`, which may be the last complete snapshot, supplies only
+  the alt links.
+- **Presence is live:** every roster read redraws the counts and the drawer, and the
+  whisper targets with them. While the roster read is incomplete (`Roster.Model()`'s reason), the
+  drawer says so.
+- **Online state** comes from the roster read (`Roster.lua`, `online`); "on another character"
+  comes from `Roster.Model()`'s people (`personOf`, the Annuaire's alt links, which are guesses
+  when a note isn't a whole name: `c.linkGuess`, shown as such).
+- **The pack is loaded on the tab's first show,** after combat, as the Annuaire does. `Armory.Shown`
+  generalises to any surface that wants it: today it refreshes only the Annuaire after combat. A
+  wait for the end of combat started by our tab is dropped when our switch goes off (Codex F11):
+  the waiter asks whoever is still waiting, and loads only for a surface still on. A call with
+  no surface keeps today's behaviour (#75's group toast calls `Armory.Shown()` and
+  `Armory.PortraitFile`, which branch `group-listed-notify` adds).
+- **Without the pack** (not installed, refused, past 30 days), the catalogue still lists every item
+  with its materials. The crafter columns say "—", and the drawer says why
+  (`Armory.StateText`).
+
+## 6. The tab and the drawer in the profession window
+
+**What Forever's window is** (`wow-ui-source` forever, `Blizzard_Professions/Camelot`):
+- `ProfessionsFrame`, load-on-demand. It opens on its overview tab even without a profession.
+- The side tabs are `ProfessionsOverviewTab` (`LargeSideTabButtonTemplate`), then
+  `Professions1Tab` to `Professions7Tab`, each hung 2 px under the previous. Unused ones are
+  hidden (`RefreshRightTabs`).
+- The pages are `CraftingPage` and `BookPage` (`frameLevel="100"`).
+- A selection runs `ProfessionsMixin:RightTabSelected(frame)`, a method on Blizzard's frame: no
+  global like the group finder's `PanelTemplates_SetTab`.
+
+**The tab, following FinderTab's rules** (never a field of Blizzard's frames, never a hook on their
+methods: the taint log):
+- our own `LargeSideTabButtonTemplate`, 2 px under the lowest shown side tab, with a guild-banner
+  icon;
+- **our page covers the content and never hides Blizzard's.** It's a child of the window, above
+  its pages' highest frame level (the walk FinderTab uses). It takes the mouse and the wheel;
+- **a native selection hides ours.** No single hook sees them all (Codex F1, F2):
+  - the side tabs are Frames (`LargeSideTabButtonTemplate`, `SharedUIPanelTemplates.xml:1008`),
+    whose `OnMouseUp` calls the Lua method `tab:OnClick()`: there is no `OnClick` script to hook.
+    So `HookScript("OnMouseUp")` on each native tab, with Blizzard's own test (left button, the
+    pointer still over the tab);
+  - `RefreshRightTabs` calls `RightTabSelected` directly, and `SelectBookPage` can select the
+    overview while `BookPage` is already shown: neither shows a page. And `TRADE_SKILL_SHOW`
+    (a profession opened by a spell, a link or another addon) refreshes the tabs behind ours.
+    So our page also closes on `TRADE_SKILL_SHOW`, `TRADE_SKILL_CLOSE` and the skill-line
+    events (`SKILL_LINES_CHANGED`), and on `HookScript("OnShow")` of both pages;
+  - **the probe has to show every path dismisses our page** (§8), the already-visible pages and
+    the external opens included, a link among them. A path it finds uncaught gets its own hook or
+    event before any UI code;
+  - while ours shows, the native tabs are unchecked (`SetChecked(false)`, a method call, as
+    FinderTab does), and a covered edit box loses its focus;
+  - **when ours closes without a native selection** (the kill switch, the window's own close and
+    reopen, `/reload`), the native tab of the page underneath gets its checkmark back
+    (FinderTab's `Hide(restore)`, Codex F13). A native selection sets its own.
+
+**The drawer, on Skilled's model** (`Skilled/UI/Window.lua`, "docking", from line 607; the
+owner's own code, reused):
+- it hangs on the window's right edge, opens and closes with it, and never moves;
+- **the column of side tabs moves out** to the drawer's outer edge. Only `ProfessionsOverviewTab`
+  is re-anchored, since the others hang from it. Its own anchor is saved and put back when the
+  drawer shuts or the window closes;
+- the close button slides it shut, and a handle pulls it out again (remembered per character);
+- **it shows only while our tab is selected.** The other tabs keep the window as Blizzard drew it.
+
+**Living with Skilled's drawer: one owner for the tab anchor** (Codex F3). Skilled's drawer shows
+whenever the window does and its drawer is pulled out, whatever the page, so both drawers can
+show on our page. Two addons each saving and restoring the same anchor would put a stale point
+back, depending on the order they close. So:
+- **Skilled loaded** (`C_AddOns.IsAddOnLoaded("Skilled")`): Parse Partout **never moves the
+  anchor.** Our drawer hangs on the tab column's outer edge (anchored to
+  `ProfessionsOverviewTab`'s right), so it follows wherever Skilled puts the tabs: the window,
+  then Skilled's drawer, then the tabs, then ours.
+- **Skilled not loaded:** Parse Partout owns the anchor exactly as Skilled does (saved, moved
+  while our drawer shows, put back when it shuts or the window closes), and the tabs sit outside
+  our drawer, as in the mockup.
+- No change to Skilled is needed. A shared rule between the two can come later, in Skilled's own
+  issue, if the owner wants the tabs outside both.
+
+## 7. The module
+
+- **`Crafters.lua`**, a pure core: the index, the catalogue model, the search and sort, the
+  crafters for an item. Every client dependency is injected, as in `Groupes.lua` and
+  `Versions.lua`, so it's testable alone.
+- **`CraftersTab.lua`:** the tab, the page and the drawer in `ProfessionsFrame`, after
+  `Blizzard_Professions` loads (`ADDON_LOADED`, or already loaded at login).
+- **`CraftersData.lua`:** the auction house tree's shape (§4).
+- **The kill switch, `crafters`,** is first on its own Options page, "Artisans". Its finer
+  setting sits under it: Masquer hors ligne (also in the drawer). **Off is inert** (Codex F11).
+  Turning it off:
+  - hides the page and the drawer, and puts the tab anchor back if we hold it;
+  - hides the tab;
+  - unregisters our events, drops a pending wait for the pack, stops name loading and any queued
+    redraw;
+  - releases the index and the catalogue.
+
+  Hooks already installed (`HookScript` can't be removed) return at once while off. **What stays
+  loaded:** the library's static data, which the TOC loads at startup for whichever addon carries
+  it. That's data, not activity: nothing runs, nothing is sent or received.
+- **No global item tooltip hook in this issue** (Codex F12). A line on every item tooltip anywhere
+  ("Artisans : 3 en ligne") would need `TooltipDataProcessor.AddTooltipPostCall`, which can't be
+  removed once installed, so a kill switch couldn't fully stop it. It can be its own issue later.
+  The catalogue's own hover tooltip (§4) covers the owner's idea inside the tab.
+- **Strings:** French first, then English, in `Locale.lua`. The client's names (items, professions,
+  categories, classes) stay as the client gives them.
+- **The TOC:** `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` before Parse Partout's own
+  files; `.pkgmeta` gains the external and its ignores; `.gitignore` ignores only that folder.
+  The deploy copies `..\LibForeverRecipes` (or `$env:LIBFOREVERRECIPES`) as it does LibGlass.
+
+## 8. The probe (PartoutProbe, `/fp steps partout artisans`), before any UI code
+
+1. **The tab:** a test tab of ours under the lowest side tab, with no profession, one, and two
+   primaries plus secondaries.
+2. **Selections:** for each way of selecting a native page, which of `OnMouseUp` on each side
+   tab, `OnShow` on `BookPage` and `CraftingPage`, the window's `OnShow`, `TRADE_SKILL_SHOW`,
+   `TRADE_SKILL_CLOSE` and the skill-line events fire:
+   - a click on each tab, the selected one again included;
+   - opening from the micro button, from a profession spell, and from a tradeskill link;
+   - a recast after a profession is learned or abandoned.
+
+   With our test page shown, each path must dismiss it. That includes the already-visible page and
+   the external opens.
+3. **The page:** the highest frame level under Blizzard's pages, and whether covering them leaves
+   Blizzard's actions working afterwards (craft, search, the overview's buttons). Taint: none in
+   the log, before and after.
+4. **The drawer:** moving `ProfessionsOverviewTab`'s anchor and putting it back, through
+   `RefreshRightTabs` (learn and abandon). With Skilled loaded: our drawer on the tab column's
+   edge, Skilled's drawer pulled out and slid shut while ours shows.
+5. **Names outside the auction house:** the `AUCTION_CATEGORY_*` globals at login without opening
+   it, and `GetItemSubClassInfo` for every node.
+6. **`GetItemInfoInstant` on an uncached item** (one nobody has seen this session): class,
+   subclass and equip location come back at once; `GetItemInventoryTypeByID` too.
+   `ITEM_DATA_LOAD_RESULT`: synchronous answers, failures, and how long a cold request takes.
+7. **Cost:** building the index from the real pack (time and memory, as runs #855 and #863), and
+   loading the library.
+8. **Combat:** the window and our tab when combat starts with it open, and after.
+
+Results go in `docs/FOREVER-PROBE.md`, and addon-agnostic ones in the porting guide.
+
+## 9. The owner's answers (2026-12-04) and what stays open
+
+1. **"Niveau" is the item's required level.** It comes from the library's `level` (the client's
+   ItemSparse, §3), so it needs no item cache and sorts from the start. Enchantment rows leave it
+   blank.
+2. **The library is LibForeverRecipes-1.0** (repo `Spotnick2/LibForeverRecipes`).
+3. **Offline crafters have no action**, as in the mockup.
+4. **Skilled: not now.** "I wouldn't care about it until we pick up Skilled's development." The
+   simple rule of §6 stands (Skilled loaded: we never move the anchor), and nothing changes in
+   Skilled.
+5. **Still open:** the default sort, by name (recommended, as the auction house does) or by
+   crafters online; and a crafters line on every item tooltip (§7), its own issue later or never.
+
+## 10. The PRs
+
+1. **The library** (its own repo): the runtime file from the newest TSV, the generator, the tests,
+   r1. Its README says what it holds and how to embed it.
+2. **Parse Partout, the probe** (`Tools/PartoutProbe`): §8, with its results in
+   `docs/FOREVER-PROBE.md`.
+3. **Parse Partout, the core:** `Crafters.lua` and `CraftersData.lua`, the library embedded (pinned
+   by `commit:` while testing, `tag: r1` before any release: EMBEDDED-LIBRARIES §3), and tests.
+4. **Parse Partout, the UI:** the tab, the page, the drawer, the Options page, the Locale strings,
+   the tests (methods against the dump), and the in-game checklist.
+5. **AltStable and Skilled:** move to the library, in their own issues, each comparing its old
+   table with the library's. A shared drawer rule in Skilled only if the owner wants it (§9).
+
+Each Parse Partout PR has `Part of #8`, and the last one `Closes #8`.
