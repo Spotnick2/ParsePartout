@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.3.1",
+        fr = {
+            "• |cffe8b03aPlus léger, encore|r : la page des artisans ouverte ne se redessine plus chaque fois que le jeu relit la liste de la guilde sans que rien n'ait changé.",
+        },
+        en = {
+            "• |cffe8b03aLighter still|r: an open crafters page no longer redraws each time the game reads the guild list again with nothing changed.",
+        },
+    },
+    {
         version = "1.3.0",
         fr = {
             "• |cffe8b03aL'Armurerie|r : un second addon à installer, |cffe8b03aParse Partout Armurerie|r. Avec lui, l'infobulle de l'annuaire montre les vrais niveaux de métier de chaque membre (ses métiers secondaires aussi), le nombre de recettes qu'il connaît et son portrait, tirés de l'Armurerie de Blizzard. |cffe8b03aIl n'apparaît pas dans la recherche de CurseForge|r : ouvrez sa page, www.curseforge.com/wow/addons/parse-partout-armurerie, et installez-le de là. Un nouveau pack sort quand les données changent, et le bas de l'annuaire dit de quand elles datent. Sans le pack, rien ne change. Pour ne pas y figurer, chuchotez à un officier ou écrivez-lui sur le Discord : vos personnages sont retirés le jour même.",

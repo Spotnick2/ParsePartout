@@ -699,5 +699,27 @@ Run #903 is the procedure on the build before #91, run #905 on `main` 3566366:
   `C_Club.GetMemberInfo` tables (443 a read, allocated by the client): #93.
 - **The crafters' page open** still redraws on each read that changed nothing
   (`CraftersPanel.Redraw` 11.4 MB over 9 reads), though only the incomplete read's age changes
-  with time: #92.
+  with time. #92: since, such a read redraws only the drawer, and only while the read is
+  incomplete.
+- No Parse Partout or PartoutProbe error in Bugsy.
+
+**After #92 (PR #96), runs #907 and #909** (2026-12-05, build 71309, the same guild). Run #907
+measured v1.3.0 (the CurseForge app had installed the release over the branch), run #909 the
+branch, `crafters-same-read` cf86638. With the crafters' page open 1 min:
+
+| | v1.3.0 (#907) | #92 (#909) |
+|---|---|---|
+| Roster reads | 4 | 7 |
+| Reads that changed something (`CraftersLive.Changed`) | 1 | 3 |
+| `CraftersPanel.Redraw` | 4 (5.7 MB) | **3** (6.3 MB) |
+| Garbage | 12.8 MB | 15.5 MB |
+
+- **A page redraw now follows only a read that changed something**: 3 redraws for 3 changed
+  reads, none for the 4 unchanged ones (the list was complete, so not even the drawer). Run
+  #907 redrew on every read. The same held after the profession window closed: 2 redraws, 2
+  changed reads (#907: 5 redraws for 5 reads).
+- The garbage didn't drop because this minute had more changed reads (presence moving): a
+  changed read costs about 2.1 MB of redraw, which is the counts changing, not churn.
+- Run #909's crafters step also showed #97 (the drawer's thumb held still: 1,996
+  `CraftersPanel.ClipDrawer` calls, against 361 in #907).
 - No Parse Partout or PartoutProbe error in Bugsy.

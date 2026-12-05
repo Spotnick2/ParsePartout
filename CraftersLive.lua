@@ -557,8 +557,8 @@ function Live.Toggled()
 end
 
 -- A roster read that changed something redraws the counts and the drawer
--- (presence is live). One that changed nothing keeps the counts; a page
--- shown redraws for the age of an incomplete read (#89).
+-- (presence is live). One that changed nothing keeps the counts and tells
+-- the page, whose drawer shows an incomplete read's age (#89, #92).
 PP.Roster.OnChange(function(what)
     if not Live.On() then return end
     if what == "same" then notify("read") else Live.Changed("roster") end

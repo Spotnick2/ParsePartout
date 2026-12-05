@@ -1417,6 +1417,15 @@ Live.OnChange(function(what)
         if page and page:IsVisible() and ui then Panel.DrawDrawer() end
         return
     end
+    -- A roster read that changed nothing (#89) leaves the counts, the
+    -- people and the list as they were. Only the drawer's notice of an
+    -- incomplete read moves with time (its age): the drawer alone, and only
+    -- while the read is incomplete (#92).
+    if what == "read" then
+        local page = PP.CraftersTab.Page()
+        if select(2, PP.Roster.Model()) and page and page:IsVisible() and ui then Panel.DrawDrawer() end
+        return
+    end
     Panel.Redraw()
 end)
 
