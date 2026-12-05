@@ -385,19 +385,22 @@ function CraftersTab.ShutDrawer(animated)
 end
 
 -- AltStable's own drawer (its Skills sheet) docking on this window while ours
--- is out: one drawer there at a time. Ours goes at once, the tabs back on the
--- window, and AltStable lays them out on its sheet's edge again. Its Open is
--- AltStable's (the owner's addon), not Blizzard's.
+-- holds the tabs (out, or sliding in: Codex on #82): one drawer there at a
+-- time. Ours goes at once, the tabs back on the window, AltStable lays them
+-- out on its sheet's edge again, and ours goes under its Skills tab after
+-- that final layout (its first, during its Open, saw the tabs on our drawer).
+-- Its Open is AltStable's (the owner's addon), not Blizzard's.
 local function hookAltStable()
     local as = rawget(_G, "AltStable")
     local d = type(as) == "table" and rawget(as, "Drawers")
     if type(d) ~= "table" or type(d.Open) ~= "function" or type(d.Place) ~= "function" or hookedOther[d] then return end
     hookedOther[d] = true
     hooksecurefunc(d, "Open", function(key)
-        if key ~= "profession" or not CraftersTab.DrawerShown() then return end
+        if key ~= "profession" or not carried then return end
         if type(d.Docked) == "function" and not d.Docked(key) then return end
         CraftersTab.ShutDrawer()
         pcall(d.Place, key)
+        CraftersTab.Place()
     end)
 end
 

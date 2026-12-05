@@ -109,10 +109,13 @@ eq(T.tab(), nil, "no tab before the profession window loads")
 -- AltStable's drawers, as the owner's AltStable has them (Drawers.lua): its
 -- Open docks its sheet on the window, Place lays the side tabs out on it.
 local asDocked, asPlaced = false, 0
+local asOpen = function() asDocked = true end
+local asPlace = function() asPlaced = asPlaced + 1 end
 rawset(_G, "AltStable", { Drawers = {
-    Open = function() asDocked = true end,
+    -- Through locals: our hook wraps Open once, as on the client.
+    Open = function(...) return asOpen(...) end,
     Docked = function() return asDocked and {} or nil end,
-    Place = function() asPlaced = asPlaced + 1 end,
+    Place = function(...) return asPlace(...) end,
 } })
 
 local prof, fx = newProfessionsFrame()
@@ -449,15 +452,63 @@ ov:SetPoint("TOPLEFT", prof, "TOPRIGHT", 0, -60)
 
 -- AltStable's drawer docking while ours is out: ours goes at once, the tabs
 -- back on the window for AltStable to lay out on its sheet.
+-- AltStable's Skills tab, as its Place lays it out: under the last profession
+-- tab while the overview tab hangs on the window or its sheet, else (the
+-- overview on our drawer) straight on its sheet.
+local last = fx.tabs[#fx.tabs]
+local asTab = CreateFrame("Frame", nil, prof)
+asTab._left, asTab._right, asTab._top, asTab._bottom = last._left, last._right, last._bottom - 2, last._bottom - 57
+local function asLayout()
+    asPlaced = asPlaced + 1
+    local _, on = ov:GetPoint(1)
+    asTab:ClearAllPoints()
+    if on == prof or on == sheet then
+        asTab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -2)
+    else
+        asTab:SetPoint("TOPLEFT", sheet, "TOPRIGHT", 0, -60)
+    end
+end
+asPlace = asLayout
+-- Its Open docks the sheet and lays the tabs out, then our post-hook runs.
+asOpen = function() asDocked = true; asLayout() end
+asLayout()
+Tab.Place()
+p, rel = tab:GetPoint(1)
+eq(rel, asTab, "AltStable's Skills tab under the profession tabs: ours under it")
+local function handedOff(what)
+    check(not Tab.DrawerShown() and not clip:IsShown() and T.carried() == nil, what .. ": ours goes at once")
+    p, rel = ov:GetPoint(1)
+    eq(rel, prof, "  the tabs back on the window")
+    p, rel = asTab:GetPoint(1)
+    eq(rel, last, "  AltStable lays its tab out again, under the profession tabs")
+    p, rel = tab:GetPoint(1)
+    eq(rel, asTab, "  ours under it, not on the same slot (Codex on #82)")
+end
+
+-- AltStable's drawer docking while ours is out: ours goes at once, the tabs
+-- back on the window for AltStable to lay out on its sheet.
 Panel.Select(potion)
 WoW.tick(Tab.SLIDE * 2)
 check(T.carried() ~= nil, "ours out, the tabs on it")
 AltStable.Drawers.Open("profession")
-check(not Tab.DrawerShown() and not clip:IsShown(), "AltStable's drawer docking: ours goes")
-p, rel = ov:GetPoint(1)
-eq(rel, prof, "  the tabs back on the window")
-eq(asPlaced, 1, "  AltStable lays them out again")
+handedOff("AltStable's drawer docking")
 asDocked = false
+
+-- The same while ours is sliding shut: it still holds the tabs.
+Panel.Select(potion)
+WoW.tick(Tab.SLIDE * 2)
+drawer.close:GetScript("OnClick")(drawer.close)
+WoW.tick(Tab.SLIDE / 2)
+check(clip:IsShown() and T.carried() ~= nil, "ours sliding in, still holding the tabs")
+AltStable.Drawers.Open("profession")
+handedOff("AltStable's drawer docking mid-slide")
+WoW.tick(Tab.SLIDE * 2)
+p, rel = asTab:GetPoint(1)
+eq(rel, last, "  the slide's end changes nothing after")
+asDocked = false
+asTab:ClearAllPoints()
+asTab:Hide()
+Tab.Place()
 
 -- Another addon's page over Blizzard's (WhatsTraining's): ours above it,
 -- under the portrait; its show closes ours.
