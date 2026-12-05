@@ -293,10 +293,14 @@ methods: the taint log):
   and painted like our page, mouse on. The probe lists every shown frame above our page's strata
   on each show, so a cover goes over whatever it finds;
 - **another addon's page in this window.** WhatsTraining shows its own page from its own tab, as
-  we do. Each page closes on the other's selection only through the native tabs' hooks, so ours
-  also closes when WhatsTraining's page shows (`WhatsTrainingCraftingPage`'s `OnShow`, a
-  `HookScript` on another addon's frame, when it exists), and our tab's click closes theirs only
-  through their own hooks: a rerun checks both orders;
+  we do. Ours closes when WhatsTraining's page shows (`WhatsTrainingCraftingPage`'s `OnShow`, a
+  `HookScript` on another addon's frame, when it exists: measured, run #647). The other order
+  doesn't work: our tab's click leaves WhatsTraining's page shown, above ours (run #647), since
+  it closes only on the native tabs and its own tab. The fix belongs in WhatsTraining (requested
+  upstream: fusionpit/WhatsTraining#81). Meanwhile we never hide or move its frames:
+  the UI PR decides whether ours goes above its page, without covering the window's portrait;
+- **our tab's own native signals.** A native tab's click fires `TRADE_SKILL_SHOW` before our
+  `OnMouseUp` hook runs (run #647): both dismiss our page, so the order doesn't matter;
 - **a native selection hides ours.** No single hook sees them all (Codex F1, F2):
   - the side tabs are Frames (`LargeSideTabButtonTemplate`, `SharedUIPanelTemplates.xml:1008`),
     whose `OnMouseUp` calls the Lua method `tab:OnClick()`: there is no `OnClick` script to hook.
