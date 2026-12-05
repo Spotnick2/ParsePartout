@@ -178,7 +178,9 @@ do
     WoW.enter(up)
     eq(tipText(), "Mise à jour en direct\nLa liste se met à jour toute seule : un groupe publié apparaît aussitôt chez "
        .. "chaque membre en ligne, et chaque annonce est renvoyée toutes les 3 minutes. Ouvrir cette page demande "
-       .. "aussi les annonces à la guilde, au plus toutes les 5 minutes.", "  its tooltip says the list is live")
+       .. "aussi les annonces à la guilde : au plus toutes les 5 minutes, ou toutes les 60 secondes après un écran "
+       .. "de chargement. L'heure affichée est celle du dernier message reçu ou de la dernière demande envoyée.",
+       "  its tooltip says the list is live, and what the time is")
     WoW.leave(up)
     from("Carl Martin", "GL", GL(100, 799, "d", { t = 1, h = 1, d = 1 }, 2, 15, "Élites à Orgrimmar, ça part"))
     eq(up.text:GetText(), "Mis à jour à l'instant", "  the listing sent again moves it")

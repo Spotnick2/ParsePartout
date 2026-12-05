@@ -398,7 +398,7 @@ Blizzard's frame is ever written.
   message the core accepted (`GL`, `LF`, `GX`, `LX`, a refresh included, an ignored older copy
   not), and the last `GQ` this core knew sent (never one carried from a core switched off). It is
   hidden before either. Its tooltip says the list is live (each entry sent again every 3 min, the
-  page's query every 5). A guildmate asked for a refresh button like Blizzard's. There is none:
+  page's query every 5, or 60 s after a loading screen; Codex on #77) and what the time is. A guildmate asked for a refresh button like Blizzard's. There is none:
   the board is pushed, so a button could only send the `GQ` again.
 - **Entry identity**: expansion, selection, held rows, pinned applications and link targets are
   keyed by (sender GUID, type, `id`); an applicant by that key plus its GUID and `op`.

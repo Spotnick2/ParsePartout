@@ -2098,7 +2098,8 @@ local function build()
     updated:EnableMouse(true)
     updated:SetScript("OnEnter", function(self)
         tipLines(self, { { L("GROUPS_UPDATED_TITLE") },
-                         { L("GROUPS_UPDATED_TIP", Groupes.REFRESH / 60, Groupes.QUERY_GAP / 60), 1, 1, 1 } })
+                         { L("GROUPS_UPDATED_TIP", Groupes.REFRESH / 60, Groupes.QUERY_GAP / 60,
+                             Groupes.QUERY_GAP_WORLD), 1, 1, 1 } })
     end)
     updated:SetScript("OnLeave", hideTip)
     updated:Hide()
