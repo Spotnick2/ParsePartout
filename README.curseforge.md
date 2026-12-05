@@ -38,7 +38,7 @@ out: just ask an officer.
 
 ## Who in the guild can craft it?
 
-![Guild crafters in the profession window (an English client, names hidden): the necklace enchantments, and one of them in the drawer, with its materials and its five crafters, one online with Whisper](https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/crafters.png)
+![Guild crafters in the profession window (an English client, names hidden): the necklace enchantments, and one of them in the drawer, with its materials and its five crafters, one online with Whisper](https://media.forgecdn.net/attachments/2340/341/crafters-png.png)
 
 A **Guild crafters** tab in the game's profession window lists everything the professions make,
 sorted as at the auction house, enchantments by slot. Pick an item: its materials, what your bags
