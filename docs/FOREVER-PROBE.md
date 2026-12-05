@@ -699,5 +699,6 @@ Run #903 is the procedure on the build before #91, run #905 on `main` 3566366:
   `C_Club.GetMemberInfo` tables (443 a read, allocated by the client): #93.
 - **The crafters' page open** still redraws on each read that changed nothing
   (`CraftersPanel.Redraw` 11.4 MB over 9 reads), though only the incomplete read's age changes
-  with time: #92.
+  with time. #92: since, such a read redraws only the drawer, and only while the read is
+  incomplete.
 - No Parse Partout or PartoutProbe error in Bugsy.

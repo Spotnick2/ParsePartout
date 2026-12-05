@@ -3,6 +3,16 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.3.1
+
+- **Plus léger, encore** : la page des artisans ouverte ne se redessine plus chaque fois que le
+  jeu relit la liste de la guilde sans que rien n'ait changé.
+
+---
+
+- **Lighter still**: an open crafters page no longer redraws each time the game reads the guild
+  list again with nothing changed.
+
 ## v1.3.0
 
 - **L'Armurerie** : un second addon à installer, **Parse Partout Armurerie**. Avec lui,

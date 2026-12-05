@@ -428,10 +428,21 @@ WoW.advance(1)
 local heard = {}
 Live.OnChange(function(what) heard[#heard + 1] = what end)
 local counted = Live.Counts(potion)
+-- The page and the drawer drawn, counted (#92: an open page redrew the list
+-- and the drawer on every such read, 11.4 MB a minute in game, run #905).
+local redraws, drawers = 0, 0
+local realRedraw, realDrawer = Panel.Redraw, Panel.DrawDrawer
+Panel.Redraw = function(...) redraws = redraws + 1; return realRedraw(...) end
+Panel.DrawDrawer = function(...) drawers = drawers + 1; return realDrawer(...) end
+Panel.Select(enchant)
+check(PP.CraftersTab.Page():IsVisible() and drawers > 0, "the page shown, a pick in the drawer")
+redraws, drawers = 0, 0
 WoW.fire("GUILD_ROSTER_UPDATE")
 WoW.advance(1)
 check(Live.Counts(potion) == counted, "a roster read that changed nothing: the counts kept")
 eq(heard[#heard], "read", "  the page told of the read")
+eq(redraws, 0, "  a complete read: the list not redrawn (#92)")
+eq(drawers, 0, "  nor the drawer")
 local asCallbacks, realAltStable = {}, rawget(_G, "AltStable")
 rawset(_G, "AltStable", { PUBLIC_API_VERSION = 1, PUBLIC_API_FEATURES = {},
                  GetCharacterProvenance = function() return "third-party" end,
@@ -457,6 +468,29 @@ local notes = {}
 for _, f in ipairs(Panel._used()) do if f.kind == "note" then notes[#notes + 1] = f.text:GetText() end end
 check(notes[1] and notes[1]:find("Liste incomplète : la liste de guilde se charge encore.", 1, true),
     "an incomplete roster read: the drawer says so (" .. tostring(notes[1]) .. ")")
+-- Still incomplete, a read that changed nothing: the notice's age moves, so
+-- the drawer is redrawn, and only the drawer (#92).
+local function staleNote()
+    for _, f in ipairs(Panel._used()) do if f.kind == "note" then return f.text:GetText() end end
+end
+local before = staleNote()
+WoW.advance(130)
+redraws, drawers = 0, 0
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+check(select(2, PP.Roster.Model()) ~= nil, "  still incomplete")
+eq(redraws, 0, "  a read that changed nothing: the list not redrawn")
+check(drawers > 0, "  the drawer redrawn")
+check(staleNote() ~= before and staleNote():find("il y a 2 min", 1, true),
+    "  its age moved (" .. tostring(before) .. " -> " .. tostring(staleNote()) .. ")")
+-- The page hidden: nothing drawn.
+PP.CraftersTab.Page():Hide()
+redraws, drawers = 0, 0
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+eq(drawers, 0, "  the page hidden: nothing drawn")
+PP.CraftersTab.Page():Show()
+Panel.Redraw, Panel.DrawDrawer = realRedraw, realDrawer
 table.remove(WoW.guild.members)
 WoW.fire("GUILD_ROSTER_UPDATE")
 WoW.advance(1)
