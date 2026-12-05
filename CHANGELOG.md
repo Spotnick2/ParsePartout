@@ -5,6 +5,12 @@ Release notes are in French first, then English.
 
 ## v1.2.1
 
+- **L'Armurerie** : installez aussi **Parse Partout Armurerie** depuis CurseForge, et l'infobulle
+  de l'annuaire montre les vrais niveaux de métier de chaque membre (ses métiers secondaires
+  aussi), le nombre de recettes qu'il connaît et son portrait, tirés de l'Armurerie de Blizzard.
+  Un nouveau pack sort quand les données changent, et le bas de l'annuaire dit de quand elles
+  datent. Sans le pack, rien ne change. Pour ne pas y figurer, chuchotez à un officier ou
+  écrivez-lui sur le Discord : vos personnages sont retirés le jour même.
 - **La race dans l'annuaire** : l'infobulle d'un personnage donne maintenant sa race avec son
   niveau et sa classe (« 60 Humain Paladin »), dans la langue du jeu.
 - **Groupes de la guilde** : sous la liste, **Mis à jour il y a 2 min** dit quand le tableau a
@@ -23,6 +29,12 @@ Release notes are in French first, then English.
 
 ---
 
+- **The Armory**: also install **Parse Partout Armurerie** from CurseForge, and the directory's
+  tooltip shows each guildmate's real profession skill (their secondary professions too), how
+  many recipes they know, and their portrait, from Blizzard's Armory. A new pack comes out when
+  the data changes, and the foot of the directory says how old it is. Without the pack, nothing
+  changes. To be left out, whisper an officer or message one on the Discord: your characters
+  leave the pack that day.
 - **The race in the directory**: a character's tooltip now gives their race with their level and
   class ("60 Human Paladin"), in the game's language.
 - **Guild groups**: under the list, **Updated 2 min ago** says when the board was last brought
