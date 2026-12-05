@@ -399,7 +399,9 @@ Roster.OnChange(function(what)
         syncTicker()
         GroupesLive.Recount()
     elseif core then
-        core.RosterChanged(GetTime())
+        -- Every read, one that changed nothing too: it is still a read newer
+        -- than an entry's last message (the logoff rule, #89).
+        core.RosterChanged(GetTime(), what == "same")
     end
 end)
 

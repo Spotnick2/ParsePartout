@@ -117,7 +117,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
     `Tools/groupes_data.py` from the shared client tables: activity id → its English and French
     names and its loading screen when the client ships it, else an icon (`ManifestInterfaceData`);
     never edit it by hand);
-  - live: **`Roster.lua`** (the roster read, the complete-roster gate, lookups),
+  - live: **`Roster.lua`** (the roster read, the complete-roster gate, lookups; #89: a read
+    that changed nothing is `same` and keeps its rows and model, one where only presence moved
+    patches the model, `Directory.Patch`),
     **`Accounts.lua`** (#27: the guild's account count from `GuildInfo()`'s reply, asked on each
     show and on a join or leave, our reply's two lines hidden by a `CHAT_MSG_SYSTEM` filter, once
     each; the footer's mains = accounts, only while the reply's players are the roster's characters), **`Comm.lua`**

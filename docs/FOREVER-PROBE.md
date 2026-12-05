@@ -673,7 +673,9 @@ the client's figure read before and after a full collection:
   GUILD_ROSTER_UPDATE every ~7 s in a 443-member guild, the 60 s level poll included). Each one
   re-reads every member (`Roster.ReadClient`, ~1.6 MB) and rebuilds the directory model
   (`Directory.Build`, ~1.9 MB: `Directory.Words`, `LinkOf`, `NoteTeam` per member), whether or
-  not anything changed. Issue #89.
+  not anything changed. Issue #89: a read that changed nothing now keeps the rows and the model,
+  and one where only presence moved patches the model; the guild club's per-member read
+  (`API.ClubProfessions`) still runs every time. Not measured again in game yet.
 - **The crafters' page.** Its first show builds the catalogue (~44 MB thrown away once, 1.1 MB
   kept, offline). Open, each roster update redraws it (`CraftersPanel.Redraw` ~2.3 MB: the list's
   rows and counts, the drawer). Sorting folded names in the comparators made 205,000

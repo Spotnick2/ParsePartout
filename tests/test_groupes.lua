@@ -173,7 +173,7 @@ local function client(name, opts)
         alert = (not opts.noAlert) and function(what, info)
             if what == "listing" then c.listed[#c.listed + 1] = info else c.alerts[#c.alerts + 1] = info end
         end or nil,
-        changed = function() end,
+        changed = function() c.changes = (c.changes or 0) + 1 end,
     }, opts.carry)
     W.clients[name] = c
     return c
@@ -1327,6 +1327,29 @@ check(not listingOf(B, "Hugo Sapin").hidden, "a secret flag hides nothing")
 W.byGuid[guidOf("Hugo Sapin")] = nil
 B.core.RosterChanged(W.clock)
 check(not listingOf(B, "Hugo Sapin").hidden, "a missing row hides nothing")
+-- A read that changed nothing (Roster's "same", #89) still hides: the owner
+-- read offline, a message heard (logged in, said it, logged off before the
+-- roster saw it), then the same offline read again. The board redraws only
+-- for what it hid (Codex on #89's plan).
+W.byGuid[guidOf("Hugo Sapin")] = lookup("Hugo Sapin")
+lookup("Hugo Sapin").offline = true
+advance(1)
+B.core.RosterChanged(W.clock)
+check(listingOf(B, "Hugo Sapin").hidden, "(the owner read offline: hidden)")
+advance(180)
+tick(A)
+check(not listingOf(B, "Hugo Sapin").hidden, "(a message heard: shown)")
+advance(1)
+local redraws = B.changes or 0
+B.core.RosterChanged(W.clock, true)
+check(listingOf(B, "Hugo Sapin").hidden, "the same offline read again, after the message: hidden")
+eq((B.changes or 0) - redraws, 1, "  redrawn")
+advance(1)
+B.core.RosterChanged(W.clock, true)
+eq((B.changes or 0) - redraws, 1, "  a read that changed nothing and hid nothing: not redrawn")
+B.core.RosterChanged(W.clock, false)
+eq((B.changes or 0) - redraws, 2, "  one that changed rows: redrawn")
+lookup("Hugo Sapin").offline = false
 
 --------------------------------------------------------------------------------
 -- Availabilities

@@ -177,6 +177,17 @@ function API.AltStableOwns(guid)
     return ok and (kind == "self" or kind == "own-account") or false
 end
 
+-- fn on AltStable's `event` (its RegisterCallback), when its public API is
+-- version 1 with `feature`; true once registered. Never a dependency.
+function API.AltStableOn(event, feature, fn)
+    local as = rawget(_G, "AltStable")
+    if type(as) ~= "table" or as.PUBLIC_API_VERSION ~= 1 then return false end
+    local features = as.PUBLIC_API_FEATURES
+    if type(features) ~= "table" or not features[feature] then return false end
+    if type(as.RegisterCallback) ~= "function" then return false end
+    return (pcall(as.RegisterCallback, event, fn))
+end
+
 function API.PlayerFullName()
     local name, second = UnitName("player")
     if type(name) ~= "string" or name == "" or API.IsSecret(name) then return nil end

@@ -41,6 +41,10 @@ Release notes are in French first, then English.
   lui, la liste montre quand même les objets et leurs composants. Pour le désactiver : page
   Artisans des options.
 
+- **Plus léger** : dans une grande guilde, le jeu met à jour la liste des membres toutes les
+  quelques secondes. L'addon ne refait plus son annuaire à chaque fois, seulement quand quelque
+  chose a changé ; pour une connexion ou un changement de zone, il met juste à jour ce membre.
+
 ---
 
 - **The Armory**: a second addon to install, **Parse Partout Armurerie**. With it, the
@@ -76,6 +80,10 @@ Release notes are in French first, then English.
   right-click adds an item to your favorites. The crafters come from the Parse Partout Armory
   pack; without it, the list still shows the items and their reagents. To turn it off: the
   Crafters page of the options.
+
+- **Lighter**: in a big guild, the game updates the member list every few seconds. The addon no
+  longer rebuilds its directory each time, only when something changed; for a login or a zone
+  change, it just updates that member.
 
 ## v1.2.0
 
