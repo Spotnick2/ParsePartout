@@ -884,6 +884,7 @@ local function buildDrawer(drawer)
             self:SetVerticalScroll(to)
             du.snapping = false
         end
+        Panel.ClipDrawer()
     end)
     du.scroll, du.content = scroll, content
     du.drawer = drawer
@@ -931,6 +932,9 @@ function Panel.SummaryText(online, alt)
     local parts = {}
     if online > 0 then parts[#parts + 1] = L("CRAFTERS_SUMMARY_ONLINE", online) end
     if alt > 0 then parts[#parts + 1] = L("CRAFTERS_SUMMARY_ALT", alt) end
+    -- Nobody reachable: said, so the crafters and no Chuchoter explain
+    -- themselves (#82's fourth review).
+    if #parts == 0 then return L("CRAFTERS_SUMMARY_NOBODY") end
     return table.concat(parts, " · ")
 end
 
@@ -1213,7 +1217,7 @@ function Panel.DrawDrawer()
     du.info:SetShown(info ~= nil)
     Panel.LayoutHeader()
     local y = 0
-    du.tops, du.offset = {}, 0
+    du.tops, du.offset, du.heights, du.kinds, du.frames = {}, 0, {}, {}, {}
     for _, el in ipairs(Panel.DetailElements(row, Live.Detail(row))) do
         local f = take(el.kind)
         local h = Panel.H[el.kind] or 20
@@ -1224,10 +1228,34 @@ function Panel.DrawDrawer()
         f.el = el
         drawElement(f, el)
         du.tops[#du.tops + 1] = y
+        du.heights[#du.heights + 1], du.kinds[#du.kinds + 1], du.frames[#du.frames + 1] = h, el.kind, f
         y = y + h
     end
     du.content:SetHeight(Panel.PadContent(du.tops, y, du.scroll:GetHeight() or 0))
     du.scroll:SetVerticalScroll(0)
+    Panel.ClipDrawer()
+end
+
+-- What the drawer shows whole: a row its bottom edge would cut waits for the
+-- scroll, and so does a heading with no row fitting under it (#82's fourth
+-- review: "Hors ligne (32)" cut in half at the bottom). Read from the end, a
+-- section or summary shows only when what follows it does.
+Panel.HEADINGS = { section = true, summary = true }
+function Panel.WholeRows(tops, heights, kinds, offset, view)
+    local shown, n = {}, #tops
+    for i = n, 1, -1 do
+        local fits = view <= 0 or tops[i] + heights[i] <= offset + view + 0.5
+        if fits and Panel.HEADINGS[kinds[i]] and i < n and not shown[i + 1] then fits = false end
+        shown[i] = fits
+    end
+    return shown
+end
+
+function Panel.ClipDrawer()
+    if not (du and du.frames and du.scroll) then return end
+    local shown = Panel.WholeRows(du.tops, du.heights, du.kinds,
+        du.scroll:GetVerticalScroll() or 0, du.scroll:GetHeight() or 0)
+    for i, f in ipairs(du.frames) do f:SetShown(shown[i]) end
 end
 
 -- Where the drawer's scroll stops: on a row's top. Going down, the next top

@@ -383,7 +383,7 @@ Panel.Select(enchant)
 kinds = {}
 for _, f in ipairs(drawn_()) do kinds[#kinds + 1] = f.kind end
 eq(table.concat(kinds, " "), "section reagent section summary section offline", "the enchantment's one crafter offline")
-eq(drawn_()[4].text:GetText(), "", "  nobody reachable: the summary says no zero")
+eq(drawn_()[4].text:GetText(), "Personne en ligne", "  nobody reachable: the summary says so, no zero")
 eq(drawn_()[5].text:GetText(), "Hors ligne (1)", "  under Hors ligne (1)")
 eq(drawn_()[6].name:GetText(), "|cff39b3d3Hélène Brun|r", "  in her class colour, dimmed")
 eq(drawn_()[6].skill:GetText(), "290", "  her skill in the same column")
@@ -791,6 +791,36 @@ eq(du_.scroll:GetVerticalScroll(), du_.tops[14], "  scrolled up into one: back t
 eq(Panel.SnapOffset({ 0, 26, 48, 86 }, 30, 0), 48, "SnapOffset: down to the next top")
 eq(Panel.SnapOffset({ 0, 26, 48, 86 }, 60, 86), 48, "  up to the top before")
 eq(Panel.SnapOffset({ 0, 26, 48, 86 }, -3, 26), 0, "  never above the first")
+-- Its bottom edge cuts nothing: a row that doesn't fit waits, and a heading
+-- with no row under it too.
+du_.scroll:SetHeight(300)
+Panel.DrawDrawer()
+local lastShown, firstHidden = 0, nil
+for i, f in ipairs(du_.frames) do
+    if f:IsShown() then lastShown = i elseif not firstHidden then firstHidden = i end
+end
+check(firstHidden ~= nil and lastShown == firstHidden - 1, "  the rows the view holds shown, the rest hidden")
+check(du_.tops[lastShown] + du_.heights[lastShown] <= 300, "  the last one shown whole")
+eq(du_.kinds[firstHidden] .. " " .. du_.kinds[firstHidden + 1] .. " " .. du_.kinds[firstHidden + 2], "section summary person",
+    "  next, the crafters' heading and summary")
+check(du_.tops[firstHidden + 1] + du_.heights[firstHidden + 1] <= 300
+      and du_.tops[firstHidden + 2] + du_.heights[firstHidden + 2] > 300,
+    "  which fit, but no crafter under them does: they wait")
+du_.scroll:SetVerticalScroll(du_.tops[#du_.tops])
+check(du_.frames[#du_.frames]:IsShown(), "  scrolled to the end: the last crafter shown")
+du_.scroll:SetHeight(0)
+eq(table.concat((function()
+    local s = Panel.WholeRows({ 0, 20, 40, 60 }, { 20, 20, 20, 20 }, { "offline", "section", "offline", "offline" }, 0, 55)
+    local o = {}
+    for i = 1, 4 do o[i] = tostring(s[i]) end
+    return o
+end)(), " "), "true false false false", "WholeRows: a heading with no row fitting under it waits")
+eq(table.concat((function()
+    local s = Panel.WholeRows({ 0, 20, 40 }, { 20, 20, 20 }, { "section", "summary", "offline" }, 0, 45)
+    local o = {}
+    for i = 1, 3 do o[i] = tostring(s[i]) end
+    return o
+end)(), " "), "false false false", "  a section and its summary with no row: both wait")
 eq(Panel.PadContent({ 0, 26, 48, 86, 110 }, 130, 50), 136, "PadContent: its end a row's top")
 eq(Panel.PadContent({ 0, 26 }, 40, 50), 40, "  shorter than the view: as is")
 Live.Detail = realDetail

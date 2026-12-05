@@ -291,6 +291,11 @@ its details in the list's inset:
   - **Hors ligne (N)**, their names in their class colour dimmed (`Panel.DIM`, 0.9), with no
     button. With Masquer hors ligne, a muted line in its place, "N artisans hors ligne masqués",
     not an empty section (#82's third review).
+  - Nobody reachable: the summary says "Personne en ligne" (#82's fourth review).
+  - The drawer's bottom edge cuts nothing (`Panel.WholeRows`): a row that doesn't fit waits for
+    the scroll, and so does a heading (a section or its summary) with no row fitting under it.
+    A crafter's name too long for its column ends in "..."; its tooltip's first line is the
+    whole name.
   - **The scroll stops on a row's top** (#82's third review): a two-line crafter never shows
     half. Going down, the next top at or past the offset; up, the last at or before it; the
     content is padded so its end is a stop too (`Panel.SnapOffset`, `Panel.PadContent`).
