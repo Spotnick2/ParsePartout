@@ -117,7 +117,14 @@ function WoW.newGameTooltip()
     GameTooltip = CreateFrame("Frame", "GameTooltip", UIParent)
     GameTooltip._lines = {}
     function GameTooltip:SetOwner(owner) self._owner, self._lines = owner, {} end
-    function GameTooltip:SetText(text) self._lines = { text } end
+    -- SetText(text [, r, g, b, alpha, wrap]): the client raises on an alpha
+    -- that isn't a number (a wrap flag passed 5th, Bugsy 2026-12-05).
+    function GameTooltip:SetText(text, r, g, b, a)
+        if a ~= nil and type(a) ~= "number" then
+            error("bad argument #5 to 'SetText' (Usage: self:SetText(text [, color, alpha, wrap]))", 2)
+        end
+        self._lines = { text }
+    end
     function GameTooltip:AddLine(text) table.insert(self._lines, text) end
     -- A two-column line: its left and right texts, a tab between.
     function GameTooltip:AddDoubleLine(l, r) table.insert(self._lines, tostring(l) .. "\t" .. tostring(r)) end

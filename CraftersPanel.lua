@@ -605,7 +605,7 @@ local BUILD = {}
 local function textTip(f)
     if not (f.el and f.el.tip) then return end
     GameTooltip:SetOwner(f, "ANCHOR_RIGHT")
-    GameTooltip:SetText(L(f.el.tip), 1, 1, 1, true)
+    GameTooltip:SetText(L(f.el.tip), 1, 1, 1, 1, true)     -- r, g, b, alpha, then wrap
     GameTooltip:Show()
 end
 
