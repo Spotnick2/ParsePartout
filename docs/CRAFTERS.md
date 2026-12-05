@@ -269,8 +269,12 @@ The order: online first, then on an alt, then by skill (highest first), then by 
 
 **The tab, following FinderTab's rules** (never a field of Blizzard's frames, never a hook on their
 methods: the taint log):
-- our own `LargeSideTabButtonTemplate`, 2 px under the lowest shown side tab, with a guild-banner
-  icon;
+- our own `LargeSideTabButtonTemplate`, 2 px under the lowest shown side tab, **Blizzard's or
+  another addon's** (FinderTab's `lowestTab`: any child of the window along the tab column,
+  never one hung from ours), with a guild-banner icon. AltStable puts its own Skills tab under
+  the last profession tab: the probe's first test tab, placed under Blizzard's tabs only, sat
+  on top of it and AltStable's took the clicks (the owner, 2026-12-04). The column is the
+  overview tab's left edge, so it follows a drawer that moved it;
 - **our page covers the content and never hides Blizzard's.** It's a child of the window, above
   its pages' highest frame level (the walk FinderTab uses). It takes the mouse and the wheel;
 - **a native selection hides ours.** No single hook sees them all (Codex F1, F2):
@@ -301,19 +305,25 @@ owner's own code, reused):
 - the close button slides it shut, and a handle pulls it out again (remembered per character);
 - **it shows only while our tab is selected.** The other tabs keep the window as Blizzard drew it.
 
-**Living with Skilled's drawer: one owner for the tab anchor** (Codex F3). Skilled's drawer shows
-whenever the window does and its drawer is pulled out, whatever the page, so both drawers can
-show on our page. Two addons each saving and restoring the same anchor would put a stale point
-back, depending on the order they close. So:
-- **Skilled loaded** (`C_AddOns.IsAddOnLoaded("Skilled")`): Parse Partout **never moves the
-  anchor.** Our drawer hangs on the tab column's outer edge (anchored to
-  `ProfessionsOverviewTab`'s right), so it follows wherever Skilled puts the tabs: the window,
-  then Skilled's drawer, then the tabs, then ours.
-- **Skilled not loaded:** Parse Partout owns the anchor exactly as Skilled does (saved, moved
-  while our drawer shows, put back when it shuts or the window closes), and the tabs sit outside
-  our drawer, as in the mockup.
-- No change to Skilled is needed. A shared rule between the two can come later, in Skilled's own
-  issue, if the owner wants the tabs outside both.
+**Living with the other drawers: one owner for the tab anchor** (Codex F3). Two of the owner's
+addons already move `ProfessionsOverviewTab` for a drawer of their own:
+- Skilled's drawer shows whenever the window does and its drawer is pulled out, whatever the
+  page;
+- AltStable's Skills drawer docks on the window when its tab is clicked, and moves the overview
+  tab while docked (`AltStable/Drawers.lua`, the `profession` host).
+
+So both can show on our page. Two addons each saving and restoring the same anchor would put a
+stale point back, depending on the order they close. So:
+- **Skilled or AltStable loaded** (`C_AddOns.IsAddOnLoaded`, the list `ANCHOR_OWNERS`): Parse
+  Partout **never moves the anchor.** Our drawer hangs on the tab column's outer edge (anchored
+  to `ProfessionsOverviewTab`'s right), so it follows wherever another drawer puts the tabs: the
+  window, then the other drawer, then the tabs, then ours.
+- **Neither loaded:** Parse Partout owns the anchor exactly as Skilled does (saved, moved while
+  our drawer shows, put back when it shuts or the window closes), and the tabs sit outside our
+  drawer, as in the mockup.
+- No change to Skilled or AltStable is needed. A shared rule can come later, in their own issues,
+  if the owner wants the tabs outside every drawer. A new addon that moves the anchor joins
+  `ANCHOR_OWNERS`.
 
 ## 7. The module
 
@@ -362,7 +372,7 @@ back, depending on the order they close. So:
    Blizzard's actions working afterwards (craft, search, the overview's buttons). Taint: none in
    the log, before and after.
 4. **The drawer:** moving `ProfessionsOverviewTab`'s anchor and putting it back, through
-   `RefreshRightTabs` (learn and abandon). With Skilled loaded: our drawer on the tab column's
+   `RefreshRightTabs` (learn and abandon). With Skilled or AltStable loaded: our drawer on the tab column's
    edge, Skilled's drawer pulled out and slid shut while ours shows.
 5. **Names outside the auction house:** the `AUCTION_CATEGORY_*` globals at login without opening
    it, and `GetItemSubClassInfo` for every node.
@@ -383,8 +393,8 @@ Results go in `docs/FOREVER-PROBE.md`, and addon-agnostic ones in the porting gu
 2. **The library is LibForeverRecipes-1.0** (repo `Spotnick2/LibForeverRecipes`).
 3. **Offline crafters have no action**, as in the mockup.
 4. **Skilled: not now.** "I wouldn't care about it until we pick up Skilled's development." The
-   simple rule of §6 stands (Skilled loaded: we never move the anchor), and nothing changes in
-   Skilled.
+   simple rule of §6 stands (Skilled or AltStable loaded: we never move the anchor), and nothing
+   changes in Skilled.
 5. **Still open:** the default sort, by name (recommended, as the auction house does) or by
    crafters online; and a crafters line on every item tooltip (§7), its own issue later or never.
 

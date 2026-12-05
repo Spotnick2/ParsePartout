@@ -205,16 +205,43 @@ local function signal(what, dismiss)
     if dismiss and ours then hidePage(what) end
 end
 
--- 2 px under the lowest shown native tab, as Blizzard chains its own.
+-- Whether `fr`'s anchors lead to `target`: a tab another addon hung under
+-- ours is never one ours goes under (FinderTab's rule).
+local function reaches(fr, target, depth)
+    if fr == target then return true end
+    if depth > 10 or type(fr) ~= "table" or not fr.GetPoint then return false end
+    for i = 1, tonumber(fr:GetNumPoints()) or 1 do
+        local _, rel = fr:GetPoint(i)
+        if type(rel) == "table" and rel ~= frame() and reaches(rel, target, depth + 1) then return true end
+    end
+    return false
+end
+
+-- 2 px under the lowest shown side tab, Blizzard's or another addon's
+-- (AltStable's hangs under the last profession tab), as FinderTab does. The
+-- column is the overview tab's left edge, which follows a drawer that moved it.
+local TAB_EDGE = 8
+local function lowestTab(f)
+    local overview = f.ProfessionsOverviewTab
+    local edge = overview and overview:IsShown() and overview:GetLeft() or f:GetRight()
+    if type(edge) ~= "number" then return nil end
+    local low, bottom
+    for _, c in ipairs({ f:GetChildren() }) do
+        if c ~= ui.tab and c ~= ui.page and c:IsShown() and not reaches(c, ui.tab, 0) then
+            local l, b = c:GetLeft(), c:GetBottom()
+            if type(l) == "number" and type(b) == "number" and math.abs(l - edge) <= TAB_EDGE
+               and (bottom == nil or b < bottom) then
+                low, bottom = c, b
+            end
+        end
+    end
+    return low
+end
+
 local function place()
     if not ui then return end
     local f = frame()
-    local low, bottom
-    for _, key in ipairs(NATIVE) do
-        local t = f[key]
-        local b = t and t:IsShown() and t:GetBottom()
-        if b and (bottom == nil or b < bottom) then low, bottom = t, b end
-    end
+    local low = lowestTab(f)
     ui.tab:ClearAllPoints()
     if low then ui.tab:SetPoint("TOPLEFT", low, "BOTTOMLEFT", 0, -2)
     else ui.tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -60) end
@@ -350,9 +377,12 @@ local function build()
     local low = place()
     say("window " .. string.format("%.0f x %.0f", f:GetWidth() or 0, f:GetHeight() or 0) .. ", strata "
         .. show(f:GetFrameStrata()) .. ", level " .. show(f:GetFrameLevel()))
-    say("our tab under " .. show(low and (low.skillLine or "the overview tab")) .. ": " .. rectText(rect(tab)))
+    local under = "the window's corner"
+    for _, key in ipairs(NATIVE) do if low and f[key] == low then under = key end end
+    if low and under == "the window's corner" then under = "another addon's tab" end
+    say("our tab under " .. under .. ": " .. rectText(rect(tab)))
     local loaded = get("C_AddOns.IsAddOnLoaded")
-    say("Skilled loaded " .. show(loaded and loaded("Skilled")))
+    say("Skilled loaded " .. show(loaded and loaded("Skilled")) .. ", AltStable loaded " .. show(loaded and loaded("AltStable")))
     state("built")
     return true, tabsText()
 end
@@ -645,7 +675,7 @@ Probe:Command("artisans", function() state("now") end, "the profession window's 
 
 local steps = {
     title = "Guild crafters (#8): our tab in the profession window, its paths, the drawer, names, items, cost",
-    rev = 1,
+    rev = 2,
     { text = "Before anything else this session: don't open the auction house. Measuring the auction house's names and items nobody has seen yet.",
       auto = true, run = function()
           listen()
@@ -687,7 +717,7 @@ local steps = {
     { text = "Click our tab. Then click and scroll where Blizzard's controls sit under it (the recipe list, the search box, Create).\nDid any of Blizzard's controls react?", ask = true },
     { text = "Close our page (a native tab). Now use the window: search a recipe, select one, craft one if you can, open the overview.\nDid any error or \"blocked\" message appear?",
       ask = true, check = blockedNone },
-    { text = "Press Drawer: the overview tab and the tabs under it move right, a brown test drawer in the gap.",
+    { text = "Close AltStable's Skills drawer if it is out (its tab). Then press Drawer: the overview tab and the tabs under it move right, a brown test drawer in the gap.",
       button = "Drawer", run = drawerOpen, screenshot = "artisans drawer" },
     { text = "Cast one of your professions (the spellbook or a bar), so Blizzard refreshes its tabs.",
       event = "TRADE_SKILL_SHOW", check = drawerHeld, screenshot = "artisans drawer after refresh" },

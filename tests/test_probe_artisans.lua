@@ -57,6 +57,23 @@ eq(under, f.Professions2Tab, "our tab hangs under the lowest shown native tab")
 local _, _, _, _, y = ui.tab:GetPoint(1)
 eq(y, -2, "  2 px under it, as Blizzard chains its own")
 
+-- Another addon's side tab under the last profession tab (AltStable's
+-- Skills drawer tab, seen over ours in game): ours goes under it.
+local other = CreateFrame("Frame", nil, f, "LargeSideTabButtonTemplate")
+other:SetPoint("TOPLEFT", f.Professions2Tab, "BOTTOMLEFT", 0, -2)
+other._left, other._right, other._top, other._bottom = 773, 828, 740 - 3 * 57, 740 - 3 * 57 - 55
+f:Hide(); f:Show()
+_, under = ui.tab:GetPoint(1)
+eq(under, other, "another addon's tab there: ours under it")
+-- A tab hung under ours is never one ours goes under.
+local below = CreateFrame("Frame", nil, f, "LargeSideTabButtonTemplate")
+below:SetPoint("TOPLEFT", ui.tab, "BOTTOMLEFT", 0, -2)
+below._left, below._right, below._top, below._bottom = 773, 828, 740 - 5 * 57, 740 - 5 * 57 - 55
+f:Hide(); f:Show()
+_, under = ui.tab:GetPoint(1)
+eq(under, other, "  and not under a tab hung from ours")
+below:Hide()
+
 local function release(t, button, over)
     t._mouseOver = over ~= false
     local fn = t:GetScript("OnMouseUp")
