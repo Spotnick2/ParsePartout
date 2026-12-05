@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: PartoutProbe
-## Notes: Throwaway probe for Parse Partout: guild invites, whispers from clicks, addon messages, guild strings, notes, the group board's finder tab, the Armory pack's load and portraits, the publishing form's states, the board beside the V3 frames, PR D's two-client acceptance run and its rerun, the guild crafters' tab in the profession window (#8). A ForeverProbe module: /fp partout
+## Notes: Throwaway probe for Parse Partout: guild invites, whispers from clicks, addon messages, guild strings, notes, the group board's finder tab, the Armory pack's load and portraits, the publishing form's states, the board beside the V3 frames, PR D's two-client acceptance run and its rerun, the guild crafters' tab in the profession window (#8), Parse Partout's memory (#82). A ForeverProbe module: /fp partout
 ## Author: Spotnick
 ## Version: dev
 ## Dependencies: ForeverProbe
@@ -14,3 +14,4 @@ Publier.lua
 Tableau.lua
 Alertes.lua
 Artisans.lua
+Memoire.lua

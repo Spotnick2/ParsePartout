@@ -1,0 +1,45 @@
+-- PartoutProbe's memoire procedure (Tools/PartoutProbe/Memoire.lua, PR #82):
+-- Parse Partout's module functions wrapped in place, each call's allocation
+-- summed, the wrapped functions still answering as before and still raising
+-- what they raise. Runs locally only (ForeverProbe is private; CI skips it).
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+-- The client's memory functions, which the stubs don't have.
+rawset(_G, "UpdateAddOnMemoryUsage", function() end)
+rawset(_G, "GetAddOnMemoryUsage", function() return 1024 end)
+rawset(_G, "GetNumAddOns", function() return 1 end)
+rawset(_G, "debugprofilestop", function() return os.clock() * 1000 end)
+
+WoW.reset({ releaseNames = true })
+ParsePartout, ParsePartoutDB = nil, nil
+loadAddon()
+loadForeverProbe()
+local P = loadPartoutProbe()
+newChat()
+local Me = P.memoire
+check(Me ~= nil, "Memoire.lua loads with the probe (its TOC line)")
+
+local PP = ParsePartout
+local realDirectoryName = PP.Directory.MainName
+PP.Levels.Boom = function() error("boom", 0) end   -- a function that raises, wrapped like the rest
+local n = Me.wrap()
+check(n > 50, "Parse Partout's module functions wrapped: " .. n)
+eq(Me.wrap(), n, "  a second wrap wraps nothing again")
+check(PP.Directory.MainName ~= realDirectoryName, "  a module function replaced in place")
+
+-- A wrapped function answers as before, and its allocation is counted.
+Me.resetStats()
+local big = PP.Directory.Words("Main: Alpha Beta Gamma Delta")
+check(type(big) == "table", "a wrapped function still answers")
+local s = Me.stats()["Directory.Words"]
+eq(s.calls, 1, "  its call counted")
+check(s.kb > 0, "  and what it allocated (" .. s.kb .. " KB)")
+check(Me.topText():find("Directory.Words", 1, true) ~= nil, "  named in the readout")
+
+-- A raise still raises.
+local ok, err = pcall(PP.Levels.Boom)
+check(not ok and err == "boom", "a raise still raises, its message kept: " .. tostring(err))
+eq(Me.M.depth, 0, "  the nesting back to 0")
+
+done("test_probe_memoire")
