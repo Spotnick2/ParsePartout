@@ -312,10 +312,17 @@ end
 -- officer check, so "Côre Lead" is an unrecognized rank, never "Core Lead"
 -- (Codex, #21). Accents are folded only where nothing is authorized (search,
 -- alt notes).
+-- A rank name's key: trimmed, single spaces, lower case, accents kept (the
+-- RANKS rule; never Key's folding, which would merge "Élu" and "Elu").
+function Directory.RankKey(rankName)
+    if type(rankName) ~= "string" then return nil end
+    return lower(collapse(rankName))
+end
+
 function Directory.RoleOf(rankName, rankIndex)
     if rankIndex == 0 then return "leader" end
-    if type(rankName) ~= "string" then return nil end
-    return Directory.RANKS[lower(collapse(rankName))]
+    local k = Directory.RankKey(rankName)
+    return k and Directory.RANKS[k] or nil
 end
 
 --------------------------------------------------------------------------------

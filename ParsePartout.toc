@@ -44,6 +44,8 @@ FinderTab.lua
 GroupesPanel.lua
 GroupesForm.lua
 GroupesDemo.lua
+GroupesNotify.lua
+GroupesToast.lua
 Options.lua
 Minimap.lua
 ParsePartout.lua

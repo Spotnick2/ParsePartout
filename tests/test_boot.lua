@@ -52,13 +52,13 @@ check(PP.Options._test.groupBoard and PP.Options._test.minimap and PP.Options._t
 pages[3].frame:Hide()
 panel:Show()
 local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, armory = 2,
-    groupBoard = 3, groupChat = 3, groupSound = 3, hello = 4, updateNotice = 4, capChat = 5, capSound = 5 }
+    groupBoard = 3, groupChat = 3, groupSound = 3, groupListedChat = 3, groupListedToast = 3, groupListedCombat = 3, hello = 4, updateNotice = 4, capChat = 5, capSound = 5 }
 for name, i in pairs(where) do
     check(PP.Options._test[name]:GetParent() == pages[i].frame, name .. " is on page " .. i)
 end
 -- Every grey line wraps inside the page: the French runs longer (#67).
 local notes = PP.Options._test.notes
-eq(#notes, 11, "eleven grey lines")
+eq(#notes, 15, "fifteen grey lines")
 for i, fs in ipairs(notes) do
     eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
 end

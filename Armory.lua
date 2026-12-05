@@ -27,6 +27,7 @@ Armory.STALE = 15 * 86400        -- a pack is renewed every 14 days at the lates
 Armory.SECONDARIES = { 185, 129, 356 }
 local PORTRAITS = "Interface\\AddOns\\ParsePartout_Armory\\Portraits\\64\\"
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+Armory.MASK = MASK               -- the game's round portrait mask (the group toast's too, #75)
 -- The files are 64x64 (round, only 64 draws right: probe run #855, A2); in the
 -- tooltip they are drawn at 40, the size the probe showed there (A3).
 local PORTRAIT = 40
@@ -180,16 +181,24 @@ local function height()
     if ok and not API.IsSecret(h) and type(h) == "number" then return h end
 end
 
+-- A character's portrait file in the pack, by its GUID, or nil: no pack, the
+-- switch off, past 30 days, or none listed (`a`). The group toast's too (#75).
+function Armory.PortraitFile(guid, now)
+    local e = Armory.ForGuid(guid, now)
+    if not (e and e.a == 1) then return nil end
+    return PORTRAITS .. Armory.IdOf(guid) .. ".tga"
+end
+
 -- Puts c's portrait in the shown tooltip, top right, when the pack lists one
 -- (`a`: a missing file can't be told by SetTexture, measured). Its lines keep
 -- clear of it (right padding), and a tooltip of a few lines grows to hold it
 -- (bottom padding for what it lacks): each SetPadding is followed by a Show,
 -- which sizes the tooltip again. Call after the tooltip's Show. True when shown.
 function Armory.Portrait(c, now)
-    local e = c and Armory.ForGuid(c.guid, now)
-    if not (e and e.a == 1) then return false end
+    local file = c and Armory.PortraitFile(c.guid, now)
+    if not file then return false end
     local t = texture()
-    t:SetTexture(PORTRAITS .. Armory.IdOf(c.guid) .. ".tga")
+    t:SetTexture(file)
     t:ClearAllPoints()
     t:SetPoint("TOPRIGHT", GameTooltip, "TOPRIGHT", -INSET, -INSET)
     padded = pcall(GameTooltip.SetPadding, GameTooltip, PORTRAIT + INSET, 0)

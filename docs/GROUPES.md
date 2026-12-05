@@ -36,7 +36,7 @@ query timing a new core takes over.
 |---|---|---|
 | `Wire.lua` | B | `Wire.EncodeFit`: like `Encode`, the last field cut to fit 255 bytes, never inside a UTF-8 character |
 | `Comm.lua` | #3 | `Comm.Send`'s optional fifth argument `still()`, checked before an immediate send and when a queued message leaves (`"stale"`); a line reported timed out never leaves afterwards. The hello (#3) added it; PR B uses it |
-| `Groupes.lua` | B, D | pure: codecs per kind, `CleanNote`, `NextSerial`, `Capacity`, `Eligible`, `NewCore(d, carry)` (B); the core's `Unseen` / `Seen` (D) |
+| `Groupes.lua` | B, D, #75 | pure: codecs per kind, `CleanNote`, `NextSerial`, `Capacity`, `Eligible`, `NewCore(d, carry)` (B); the core's `Unseen` / `Seen` (D); the observed watermark and `d.alert("listing")` (#75) |
 | `Roster.lua` | B | rows gain `offline`: true only when the flag reads a plain `false` |
 | `GroupesLive.lua` | C, D | builds the core: `Comm.On` for the eight kinds, group events, the 15 s tick, the invite `pcall`, the whisper, the switch's drain; `Source()`, what the panel draws (the live board, or the demo's) (C); the applicant's line, its [Voir] link and the sound, the links' map, the count (`Recount`, `OnCount`), `OpenNew` (D) |
 | `GroupesData.lua` | C | generated, pure, committed: activity id → `{ en, fr, art }`, the art a loading screen's file id |
@@ -45,15 +45,18 @@ query timing a new core takes over.
 | `GroupesPanel.lua` | C, D | the board's content: the band's filters, the list and its rows, the footer (C); what the viewport shows marked seen, a click's target revealed and scrolled to, the count's filter (D) |
 | `GroupesForm.lua` | C | Publier une annonce (and Modifier, Republier) and Me rendre disponible; `Letters` |
 | `GroupesDemo.lua` | C | `/pp demo`, dev builds: a real core fed invented guildmates, nothing sent (below) |
+| `GroupesNotify.lua` | #75 | "a group was listed": the queue, the holds, the pacing, the chat line, the ranks (below) |
+| `GroupesToast.lua` | #75 | its toast: LibGlass's Pearl tinted by team, the Armory portrait (`Armory.PortraitFile`) or the emblem, its clicks |
 | `Annuaire.lua` | C | the "Groupes" header button (no count) |
-| `Options.lua` | C, D, E | the Groupes page (#67): the kill switch, then the alert settings under it |
+| `Options.lua` | C, D, E, #75 | the Groupes page (#67): the kill switch, then the alert settings under it; "Quand un groupe est publié" and its rank boxes (#75) |
 | `Minimap.lua` | D | the count, its tooltip line, the clicks |
 | `ParsePartout.lua` | C, D | defaults, `PP.Settings`, `/pp groupes` (`groups`), `/pp demo` on dev builds |
 | `Locale.lua` | every PR | every string, French then English |
 
 Load order: `… Versions.lua → Groupes.lua → GroupesData.lua → Hello.lua → Roster.lua → … →
 Comm.lua → GroupesLive.lua → Annuaire.lua → … → GuildTab.lua → FinderTab.lua → GroupesPanel.lua →
-GroupesForm.lua → GroupesDemo.lua → Options.lua → Minimap.lua → ParsePartout.lua`
+GroupesForm.lua → GroupesDemo.lua → GroupesNotify.lua → GroupesToast.lua → Options.lua → Minimap.lua →
+ParsePartout.lua`
 (`GroupesData.lua` before its first consumer).
 
 ## Settings
@@ -85,7 +88,9 @@ GroupesForm.lua → GroupesDemo.lua → Options.lua → Minimap.lua → ParsePar
   - **A guild change** drops that guild's pending removals at once, on or off.
 - **Under it**, greyed out while it is off: `groupChat` (the applicant line) and `groupSound`
   (its sound), both on by default (PR D); `groupMatchChat`, the matching lines (on by default,
-  PR E).
+  PR E); a group listed (#75): `groupListedChat` and `groupListedToast`, off by default (opt-in),
+  `groupListedCombat` (on by default) and the muted ranks, `ParsePartoutDB.groups.muteRanks`
+  (by `Directory.RankKey`; only the muted are saved, so a rank the guild adds later is on).
 - **The view**, in `ParsePartoutDB.groups`, saved only when the player sets it: the activity
   filter, the role toggles, Groupes compatibles, the sort (`sort`).
 - **The role preference**, `ParsePartoutDB.groups.roles[guid]`: one of the class's roles, set
@@ -649,6 +654,70 @@ Blizzard's frame is ever written.
   - Lines: "Hugo Sapin recherche un soigneur pour Zul'Farrak. [Voir]", "Kira Orage est
     disponible pour Zul'Farrak et peut soigner. [Voir]".
 
+## A group was listed (#75)
+
+When a guildmate posts a listing the player could join: a chat line with [Voir] and a toast, each
+opt-in, from the ranks the player didn't mute. Quiet by design (the owner: "the key here is
+non-intrusive"): no sound, at most one emission a minute, nothing during a loading screen,
+nothing in combat unless asked, never what the board already shows. The plan was agreed with
+Codex (four rounds) and the look picked by the owner on mockups (2026-12-04): the glass toast,
+above the chat, a box per rank, the addon's emblem when there is no portrait.
+
+- **The trigger (the core)**: a listing id never accepted from its sender. Per sender GUID, the
+  highest listing `id` accepted from a `GL` or a `GX`, by any channel, kept past the entry's
+  expiry, its record's drop and its eviction at the cap, cleared by `core.Reset`. A higher one
+  calls `d.alert("listing", { key, guid, id, age, channel })`. Availabilities never do.
+- **Fresh only**: the live side keeps it only when it came on GUILD and its wire `age` is 0 or 1
+  (built in its first 120 s). So a catch-up answer (WHISPER) and the first refresh a reloaded
+  client hears stay silent. Known approximations, tested: a `/reload` then an edit built at
+  75 s tells again; a catch-up answer that arrives before the GUILD copy silences it; a sender
+  the roster can't resolve yet is dropped (the core drops its message).
+- **Queued** only if the player could join it as first heard (the count's filter on that copy):
+  a later edit of the same `id` that makes it joinable is not a new post, also while delivery
+  is held (#66's case). Queued as its exact token (sender, type, `id`), never the entry key a
+  newer `id` takes over. The queue is dropped by a reset (the board off, a guild change), by
+  both outputs turned off, and by a redraw while the demo owns the board (dev builds; the toast
+  closes then too, and a click on it in between opens nothing); nothing heard while the demo owns
+  it is queued (closing the finder ends the demo before that redraw). One output off leaves the
+  other.
+- **Told after the board's redraw** (`GroupesLive.AfterDraw`): the panel has marked what its
+  viewport shows seen and the count is current. A token is told only while the count holds it
+  (`Groupes.Eligible` under the board's filters, not seen, not expired, not hidden: never in a
+  group) and its poster's rank isn't muted (the roster row's rank name, by `Directory.RankKey`;
+  no row or no rank: allowed).
+- **Pacing**: the first at once, then at most one emission a minute (`GAP`, 60 s, also across a
+  reset). One emission names the newest (the count's order) and counts the others still valid:
+  "Et 2 autres groupes." Four arrivals in a minute: one line at once, one merged a minute later.
+- **Holds**: combat while `groupListedCombat` is on (the default); a loading screen, from load to
+  the first `PLAYER_ENTERING_WORLD` and from each `PLAYER_LEAVING_WORLD`. Released by
+  `PLAYER_REGEN_ENABLED`, `PLAYER_ENTERING_WORLD` or the hold turned off; held while either holds.
+- **The line**: "Hugo Sapin recrute pour Zul'Farrak : Tank, Soigneur. Niv. 44+. Et 2 autres
+  groupes. [Voir]"; no instance the client names: "Hugo Sapin recrute (sortie à Strangleronce) :
+  Dégâts. [Voir]". [Voir] opens the finder at that listing (as the applicant's).
+- **The toast** (`GroupesToast.lua`): our own frame on UIParent, BOTTOMLEFT (32, 250), above the
+  default chat, DIALOG strata, never anchored to a chat frame. LibGlass's Pearl
+  (`Glass.Apply(f, "large")`, the content on `g.top`), tinted with the poster's raid team
+  (`Glass.SetSurfaceTint`, the team's colour at 0.30; a leader's team led, an alt its main's;
+  none: Pearl's own). The poster's Armory portrait, round (`Armory.PortraitFile`, the pack loaded
+  on the first show out of combat, as the Annuaire's), else the addon's emblem. The instance's
+  name and thumbnail, the poster in class colour with their level and "Niv. N+", the roles
+  sought with their counts, "Cliquez pour voir" or "+2 autres groupes". No timer, no sound.
+  - A click on it checks it again (two messages can land between redraws), then opens the finder
+    at that listing and closes; refused (combat, the finder closed), it stays and the reason is
+    said.
+  - A click anywhere else closes it: `GLOBAL_MOUSE_DOWN`, registered only while it shows, and
+    `DoesAncestryIncludeAny(toast, GetMouseFoci())` false (Blizzard's colour picker,
+    `ColorPickerFrame.lua`). A window over it is "elsewhere".
+  - It closes when its listing stops being one the player would be told about (after each
+    redraw and each change of the count: ended, seen on the board, its rank muted), when the
+    player joins a group (at `GROUP_ROSTER_UPDATE`, before the board's debounce), the board off,
+    a guild change, or the toast's setting off.
+- **Options** (Groupes page, under the board's switch): "Quand un groupe est publié", Une ligne
+  dans la discussion, Une petite fenêtre, Attendre la fin du combat (greyed while both are off),
+  then a box per guild rank in two columns, named by the client (`GuildControlGetRankName`,
+  1-based, secret-checked), refreshed with the roster while a page shows; "Hors de la guilde
+  Parse Partout." or "Les rangs de la guilde ne sont pas encore lus." instead.
+
 ## The demo
 
 `/pp demo [groupe|quatre|plein|raid [6-40] [inconnus]|membre|vide|un]` (English names too: `group`,
@@ -781,6 +850,12 @@ Parcourir there, so our page hides (a native selection, as designed).
   posted), the demo's menu at any level and its options, English),
   the demo (release builds refuse it; nothing
   sent, nothing invited, no member menu; it ends with the page). Counts and alerts: PR D.
+- `test_groupes_notify.lua` (#75): off by default and the same traffic either way; fresh,
+  compatible, in a group, a catch-up, an equal or older copy; one per listing; the merge; a
+  queued `id` replaced by a silent one; expired while held; seen first on an open board, held
+  under the pointer; the combat and loading holds in both orders; outputs, the board and a
+  reset (a held listing's refresh after it); the demo; ranks; [Voir] and the toast's clicks and
+  closes; its portrait and tint; English; the rank boxes. `test_groupes.lua`: the watermark.
 - `test_methods.lua`, `test_toc.lua`, `test_locale.lua`: the widget methods, the load order, both
   languages.
 
@@ -880,6 +955,17 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
 - [ ] The kill switch off on A with a live listing: B sees it end; nothing more from A.
 - [ ] PR E: B available for Zul'Farrak, A posts it: one line on B with [Voir]; a refresh: none;
   B's `/reload`: none for the caught-up listing.
+
+**A group was listed (#75)** (two clients; B ticks both outputs)
+- [ ] A posts a group B can join: one line on B with [Voir], and the toast above the chat (the
+  team's tint, A's portrait or the emblem, the instance and its thumbnail, the roles). No sound.
+- [ ] A click on the toast opens B's finder at A's row and closes it; a click elsewhere (the
+  world, the chat, a window) closes it; [Voir] opens the row too.
+- [ ] B in combat: nothing until it ends. B `/reload`s with the finder closed, then A's refresh:
+  silent. A posts a second group within the minute: one merged line a minute after the first.
+- [ ] B in a group: nothing. A's rank unticked on B: nothing. Blizzard's finder unaffected.
+- [ ] The options page: the rank boxes named as the guild's ranks, greyed while both outputs are
+  off, in French and English; nothing cut at UI scale 0.64.
 
 **The V3 comparison** (PR C): frames 1, 2, 9, 10, 11, 15 and 17, on a French and an English
 client, at UI scales 0.64, 0.8 and 1.0, screenshots beside the frames in the PR. Thumbnails

@@ -356,6 +356,25 @@ WoW.cvars = { communitiesShowOffline = "1" }
 function GetCVarBool(name) return WoW.cvars[name] == "1" end
 function GetCVar(name) return WoW.cvars[name] end
 function GuildControlGetNumRanks() return guild() and #guild().ranks or 0 end
+-- 1-based, as the client's (the roster's rankIndex is 0-based).
+function GuildControlGetRankName(i) return guild() and guild().ranks[i] or "" end
+
+-- What the pointer is over when a mouse button goes down (GLOBAL_MOUSE_DOWN):
+-- WoW.mouseFoci, a list of frames (none: the world). DoesAncestryIncludeAny
+-- is Blizzard's (FrameUtil.lua): a frame of the list is `ancestry` or under it.
+WoW.mouseFoci = {}
+table.insert(WoW.onReset, function() WoW.mouseFoci = {} end)
+function GetMouseFoci() return WoW.mouseFoci end
+function DoesAncestryIncludeAny(ancestry, frames)
+    for _, f in ipairs(frames or {}) do
+        local p = f
+        while p do
+            if p == ancestry then return true end
+            p = p.GetParent and p:GetParent() or nil
+        end
+    end
+    return false
+end
 
 -- The guild as a club (C_Club), as far as Blizzard's member menu and the
 -- professions read it: member ids are the roster's indexes; a member's
