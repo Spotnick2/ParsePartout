@@ -651,3 +651,30 @@ logged and screenshotted (25 shots, read and then deleted).
   see the placeholder (not changed: rare, the listing itself is unaffected).
 - Krol'dok Stronghold (1986, a Forever dungeon) is the longest name of five the menu offers at 47,
   in English.
+
+### `memoire`: Parse Partout's memory (PR #82, 2026-12-05, build 71309)
+
+The owner's memory display read 94.7 MB, then 111.6 MB, for Parse Partout. Measured with each
+module function wrapped (inclusive allocation per call, the collector stopped for the call) and
+the client's figure read before and after a full collection:
+
+| Stage | Before collecting | Kept (after a full collection) | Garbage |
+|---|---|---|---|
+| Start | 7.6 MB | 5.5 MB | 2.0 MB |
+| Idle 2 min, no window | 66.1 MB | 5.5 MB | 60.6 MB |
+| Crafters' page used | 160.2 MB | 11.4 MB | 148.8 MB |
+| Its page open 1 min | 43.6 MB | 11.4 MB | 32.2 MB |
+| Annuaire used | 16.6 MB | 12.9 MB | 3.6 MB |
+
+- **No leak.** What Parse Partout keeps is 5.5 MB, 11-13 MB once the crafters' catalogue and the
+  Annuaire are built. The big figure is garbage: tables thrown away, freed when Lua's incremental
+  collector gets to them. A full collection takes 240-390 ms with every addon loaded.
+- **Idle churn, about 30 MB a minute: the roster.** `Roster.Update` ran 18 times in 121 s (a
+  GUILD_ROSTER_UPDATE every ~7 s in a 443-member guild, the 60 s level poll included). Each one
+  re-reads every member (`Roster.ReadClient`, ~1.6 MB) and rebuilds the directory model
+  (`Directory.Build`, ~1.9 MB: `Directory.Words`, `LinkOf`, `NoteTeam` per member), whether or
+  not anything changed. Issue #89.
+- **The crafters' page.** Its first show builds the catalogue (~44 MB thrown away once, 1.1 MB
+  kept, offline). Open, each roster update redraws it (`CraftersPanel.Redraw` ~2.3 MB: the list's
+  rows and counts, the drawer). Sorting folded names in the comparators made 205,000
+  `Directory.Key` calls in 71 s; the crafters' order now sorts on keys computed once (d4648d3).
