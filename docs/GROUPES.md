@@ -672,9 +672,12 @@ above the chat, a box per rank, the addon's emblem when there is no portrait.
   client hears stay silent. Known approximations, tested: a `/reload` then an edit built at
   75 s tells again; a catch-up answer that arrives before the GUILD copy silences it; a sender
   the roster can't resolve yet is dropped (the core drops its message).
-- **Queued** as its exact token (sender, type, `id`), never the entry key a newer `id` takes
-  over. The queue is dropped by a reset (the board off, a guild change) and by both outputs
-  turned off; one output off leaves the other.
+- **Queued** only if the player could join it as first heard (the count's filter on that copy):
+  a later edit of the same `id` that makes it joinable is not a new post, also while delivery
+  is held (#66's case). Queued as its exact token (sender, type, `id`), never the entry key a
+  newer `id` takes over. The queue is dropped by a reset (the board off, a guild change), by
+  both outputs turned off, and by a redraw while the demo owns the board (dev builds; the toast
+  closes then too, and a click on it in between opens nothing); one output off leaves the other.
 - **Told after the board's redraw** (`GroupesLive.AfterDraw`): the panel has marked what its
   viewport shows seen and the count is current. A token is told only while the count holds it
   (`Groupes.Eligible` under the board's filters, not seen, not expired, not hidden: never in a

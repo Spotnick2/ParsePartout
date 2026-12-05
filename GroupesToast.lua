@@ -186,10 +186,11 @@ end
 
 function Toast.Shown() return shown ~= nil and frame ~= nil and frame:IsShown() end
 
--- Still a listing the player would be told about. The board off or another
--- guild empties the count; the toast's own setting closes it at once.
+-- Still a listing the player would be told about, on the live board (not
+-- the demo's). The board off or another guild empties the count; the
+-- toast's own setting closes it at once.
 local function valid(count)
-    return shown ~= nil and PP.GroupesNotify.Valid(shown.token, count) ~= nil
+    return shown ~= nil and PP.GroupesLive.Source().live and PP.GroupesNotify.Valid(shown.token, count) ~= nil
 end
 
 -- After each redraw (GroupesNotify.Flush) and each change of the count.

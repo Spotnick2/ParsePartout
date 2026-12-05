@@ -177,6 +177,24 @@ from("Félix Gagnon", "GL", gl(60, 808, { rev = 61, need = { t = 0, h = 1, d = 1
 eq(PP.GroupesLive.Count().listings, 1, "  an edit makes one compatible: counted")
 eq(#said(), 0, "  but not announced: it isn't new")
 check(not shown(), "  no toast")
+-- The same while delivery is held (Codex on 4d1a132): combat, then the
+-- one-a-minute wait. The first copy decides, not the copy at delivery.
+fresh()
+WoW.combat = true
+from("Félix Gagnon", "GL", gl(60, 808, { need = { t = 0, h = 2, d = 0 } }))
+from("Félix Gagnon", "GL", gl(60, 808, { rev = 61, need = { t = 0, h = 1, d = 1 } }))
+WoW.combat = nil
+WoW.fire("PLAYER_REGEN_ENABLED")
+WoW.advance(1)
+eq(PP.GroupesLive.Count().listings, 1, "held in combat, an edit makes it compatible: counted")
+eq(#said(), 0, "  but not announced after combat")
+fresh()
+from("Denise Roy", "GL", gl(100, 799))
+said()
+from("Félix Gagnon", "GL", gl(60, 808, { need = { t = 0, h = 2, d = 0 } }))
+from("Félix Gagnon", "GL", gl(60, 808, { rev = 61, need = { t = 0, h = 1, d = 1 } }))
+WoW.advance(60)
+eq(#said(), 0, "  nor after the minute's wait")
 
 -- In a group: never.
 fresh()
@@ -450,6 +468,30 @@ from("Denise Roy", "GL", gl(100, 799))
 WoW.advance(30)
 eq(#said(), 0, "  a real listing during the demo: nothing")
 check(not shown(), "  no toast")
+-- One told, one waiting for the minute, then the demo starts (Codex on
+-- 4d1a132): the toast's click opens nothing, it closes, the other is never told.
+fresh({ dev = true })
+from("Denise Roy", "GL", gl(100, 799))
+from("Émile Côté", "GL", gl(200, 808))
+said()
+check(shown(), "a toast, another listing waiting")
+SlashCmdList.PARSEPARTOUT("demo")
+local before = #opened
+toast():GetScript("OnClick")(toast(), "LeftButton")
+eq(#opened, before, "  the demo started: a click on the live toast opens nothing")
+check(not shown(), "  it closes")
+fresh({ dev = true })
+from("Denise Roy", "GL", gl(100, 799))
+from("Émile Côté", "GL", gl(200, 808))
+said()
+SlashCmdList.PARSEPARTOUT("demo")
+WoW.advance(1)
+check(not shown(), "the demo's first redraw closes the live toast")
+WoW.advance(70)
+eq(#said(), 0, "  the waiting one is never told during the demo")
+PP.GroupesDemo.Stop()
+WoW.advance(70)
+eq(#said(), 0, "  nor after it")
 
 --------------------------------------------------------------------------------
 -- Ranks

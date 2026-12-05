@@ -9,6 +9,9 @@
 --     from its sender. Told only when it came on GUILD and is fresh (its wire
 --     age 0 or 1: built in its first 120 s), so a catch-up answer (WHISPER)
 --     or the first refresh a reloaded client hears stays silent.
+--   - Queued only if the player could join it as first heard (the count's
+--     filter on that copy): a later edit of the same id that makes it
+--     joinable is not a new post (#66's case, not this one).
 --   - Queued as its exact token (sender, type, id), never the entry key a
 --     newer id would take over. The core observes an id once (a reset
 --     clears both), so the queue holds no duplicate.
@@ -106,14 +109,18 @@ function Notify.Valid(token, count)
     return nil
 end
 
+local function find(model, key, id)
+    for _, l in ipairs(model.listings) do
+        if l.key == key and l.id == id then return l end
+    end
+    return nil
+end
+
 -- The listing a target names, as the model has it now.
 function Notify.Listing(tg)
     local core = GroupesLive.Core()
     if not (core and tg) then return nil end
-    for _, l in ipairs(core.Model().listings) do
-        if l.key == tg.key and l.id == tg.id then return l end
-    end
-    return nil
+    return find(core.Model(), tg.key, tg.id)
 end
 
 -- "Tank, Soigneur": the roles sought, in the board's order.
@@ -150,11 +157,17 @@ end
 
 local function clear() queue = {} end
 
--- The core observed a listing (GroupesLive.OnListed).
+-- The core observed a listing (GroupesLive.OnListed): its entry is already
+-- this copy, so the model shows it as first heard. (While the demo owns the
+-- board, the next redraw drops what waits: Flush.)
 function Notify.Observed(info)
-    if not Notify.On() or not GroupesLive.Source().live then return end
+    if not Notify.On() then return end
     if type(info) ~= "table" or info.channel ~= "GUILD" then return end
     if type(info.age) ~= "number" or info.age > Notify.FRESH_AGE then return end
+    local core = GroupesLive.Core()
+    local model = core and core.Model()
+    local l = model and find(model, info.key, info.id)
+    if not (l and PP.GroupesPanel.CountFilter(GroupesLive.LiveSource, model)(l)) then return end
     queue[#queue + 1] = Groupes.ListingToken(info)
     GroupesLive.Changed()
 end
@@ -187,6 +200,7 @@ end
 -- queue was dropped by the setter.
 function Notify.Flush()
     PP.GroupesToast.Check()
+    if not GroupesLive.Source().live then return clear() end     -- the demo owns the board (dev builds)
     if #queue == 0 or Notify.Holding() then return end
     local t = GetTime()
     if lastEmit and t - lastEmit < Notify.GAP then
