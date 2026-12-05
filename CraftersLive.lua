@@ -30,6 +30,7 @@ local counts, countsFor = {}, nil
 local people                -- { gen, byId, model }
 local redrawToken, redrawQueued = 0, false
 local expiryToken = 0
+local armExpiry             -- set with Live.Shown
 local events = CreateFrame("Frame")
 
 local function plain(v) if not API.IsSecret(v) then return v end end
@@ -41,7 +42,7 @@ function Live.Favorite(key)
     return type(favs) == "table" and favs[key] == true
 end
 
--- fn(what): "roster", "pack", "names", "favorites", "setting", "toggle".
+-- fn(what): "roster", "pack", "names", "favorites", "setting", "toggle", "bags".
 function Live.OnChange(fn) listeners[#listeners + 1] = fn end
 local function notify(what)
     for _, fn in ipairs(listeners) do
@@ -56,7 +57,10 @@ function Live.Changed(what)
     if what == "roster" or what == "pack" then generation = generation + 1 end
     -- The Armory switch turned on with the page open: the pack is read now
     -- (or after combat), as on the page's show.
-    if what == "pack" and Live.On() and PP.CraftersTab.IsShown() then PP.Armory.Shown(Live._surface) end
+    if what == "pack" and Live.On() and PP.CraftersTab.IsShown() then
+        PP.Armory.Shown(Live._surface)
+        armExpiry()
+    end
     notify(what)
 end
 
@@ -200,17 +204,30 @@ local function redrawSoon()
 end
 
 local start
+-- The queue is drained by one loop at a time: the client can answer a request
+-- inside the call (ITEM_DATA_LOAD_RESULT fired before RequestLoadItemDataByID
+-- returns), and an answer starting the next request from inside it nested one
+-- call per queued name, a C stack overflow on the real library (in game,
+-- 2026-12-05). An answer arriving inside the loop leaves it to the loop.
+local draining = false
+local function drain()
+    if draining then return end
+    draining = true
+    while nPending < Live.MAX_PENDING and #queue > 0 do
+        local nextRow = table.remove(queue, 1)
+        queued[nextRow.key] = nil
+        start(nextRow)
+    end
+    draining = false
+end
+
 local function finish(key, ok)
     local entry = pending[key]
     if not entry then return end
     pending[key], nPending = nil, nPending - 1
     local n = ok and nameNow(entry.row) or nil
     if n then names[key] = n else retired[key] = true end
-    while nPending < Live.MAX_PENDING and #queue > 0 do
-        local nextRow = table.remove(queue, 1)
-        queued[nextRow.key] = nil
-        start(nextRow)
-    end
+    drain()
     redrawSoon()
 end
 
@@ -234,11 +251,8 @@ end
 local function request(row)
     local key = row.key
     if pending[key] or retired[key] or queued[key] then return end
-    if nPending < Live.MAX_PENDING then
-        start(row)
-    else
-        queue[#queue + 1], queued[key] = row, true
-    end
+    queue[#queue + 1], queued[key] = row, true
+    drain()
 end
 
 -- A row's name, or nil while it loads (or after it failed): such a row matches
@@ -265,6 +279,10 @@ end
 function Live.Waiting() return nPending + #queue end
 
 events:SetScript("OnEvent", function(_, event, id, ok)
+    if event == "BAG_UPDATE_DELAYED" then
+        if Live.On() then notify("bags") end
+        return
+    end
     if API.IsSecret(id) then return end
     if event == "ITEM_DATA_LOAD_RESULT" then
         finish("i" .. tostring(id), not API.IsSecret(ok) and ok == true)
@@ -423,10 +441,10 @@ end
 -- The tab showing: the pack loaded (or waited for, after combat), the names
 -- asked for, and a timer that redraws at the pack's first refused second
 -- (Armory.Data accepts built + TTL, so built + TTL + 1: section 5).
-function Live.Shown()
-    if not Live.On() then return end
-    API.RegisterEvents(events, { "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT" })
-    PP.Armory.Shown(surface)
+-- Armed again on every pack change while the page shows (Codex, #82): a pack
+-- loaded after the show (after combat, the Armory switch turned on) gets its
+-- timer too; a newer arming drops the older timer.
+armExpiry = function()
     expiryToken = expiryToken + 1
     local token = expiryToken
     local d = PP.Armory.Data()
@@ -440,8 +458,21 @@ function Live.Shown()
     end
 end
 
--- The tab hidden: the expiry timer dropped (the next show sets it again).
-function Live.Hidden() expiryToken = expiryToken + 1 end
+function Live.Shown()
+    if not Live.On() then return end
+    -- BAG_UPDATE_DELAYED: the drawer's Sacs / Requis and the reagents filter
+    -- follow the bags while the page shows (Codex, #82).
+    API.RegisterEvents(events, { "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT", "BAG_UPDATE_DELAYED" })
+    PP.Armory.Shown(surface)
+    armExpiry()
+end
+
+-- The tab hidden: the expiry timer dropped (the next show sets it again), the
+-- bags no longer followed.
+function Live.Hidden()
+    expiryToken = expiryToken + 1
+    events:UnregisterEvent("BAG_UPDATE_DELAYED")
+end
 
 -- The switch turned. Off is inert: the tab, page and drawer go (CraftersTab),
 -- the events are unregistered, a wait for the pack dropped, the names and
@@ -452,7 +483,7 @@ function Live.Toggled()
         PP.Armory.Drop(surface)
         cache.release()
         placed, people, counts, countsFor = nil, nil, {}, nil
-        names, retired, pending, queue, queued, nPending = {}, {}, {}, {}, {}, 0
+        names, retired, pending, queue, queued, nPending, draining = {}, {}, {}, {}, {}, 0, false
         redrawToken, redrawQueued = redrawToken + 1, false
         expiryToken = expiryToken + 1
         generation = generation + 1
@@ -471,7 +502,7 @@ Live._test = {
         events:UnregisterAllEvents()
         cache.release()
         placed, people, counts, countsFor = nil, nil, {}, nil
-        names, retired, pending, queue, queued, nPending = {}, {}, {}, {}, {}, 0
+        names, retired, pending, queue, queued, nPending, draining = {}, {}, {}, {}, {}, 0, false
         redrawToken, redrawQueued = redrawToken + 1, false
         expiryToken, generation = expiryToken + 1, generation + 1
     end,

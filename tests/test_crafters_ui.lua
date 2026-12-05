@@ -137,6 +137,11 @@ for i, c in ipairs(covers) do
     check(c.frame:GetFrameStrata() == "HIGH" and c.frame:GetFrameLevel() == c.bar:GetFrameLevel() + 10,
         "  cover " .. i .. ": HIGH, the bar's level + 10")
 end
+local content = page.content
+eq(content:GetFrameStrata(), "HIGH", "the page's content in HIGH too (the covers painted over it in game)")
+for i, c in ipairs(covers) do
+    check(content:GetFrameLevel() > c.frame:GetFrameLevel(), "  above cover " .. i)
+end
 eq(WoW.packLoads, 1, "the page loads the Armory pack")
 
 -- The drawer: open with the page, the overview tab moved to its edge.
@@ -149,6 +154,8 @@ check(T.savedAnchor() ~= nil, "  its anchor kept to give back")
 
 -- The list.
 local ui = Panel._ui()
+check(ui.title:GetParent() == content and ui.search:GetParent() == content and ui.cats:GetParent() == content
+      and ui.items:GetParent() == content, "  the title, the controls and the lists are on it")
 local function rows() return ui.list._dataProvider.list end
 local function names()
     local out = {}
@@ -448,6 +455,71 @@ eq(redraws, 1, "  its timer redraws at the first refused second")
 eq(Live.Counts(potion), nil, "  then no counts")
 check(ui.pack:GetText():find("trop ancien", 1, true), "  the header says why: " .. ui.pack:GetText())
 
+-- The language changed with the page open: the tab's tooltip and the page.
+local frTip = tab.tooltipText
+PP.Settings.SetLanguage("en")
+check(tab.tooltipText ~= frTip and tab.tooltipText == PP.L("CRAFTERS_TAB_TOOLTIP"), "a language change: the tab's tooltip")
+eq(ui.title:GetText(), "Guild Crafts", "  the open page redrawn")
+PP.Settings.SetLanguage("auto")
+eq(tab.tooltipText, frTip, "  and back")
+
+-- Two of one person's characters craft it, the second by name online: the
+-- row names the one Chuchoter whispers.
+Tab.Hide()
+PP.Armory._test.reset()
+local twin = pack()
+twin.chars[910003] = { p = { { 171, 280, 300, { 5001 } } } }
+WoW.pack = twin
+WoW.tabUp(tab, "LeftButton", true)
+local potion2 = Live.Catalogue().byKey.i7001
+Panel.Select(potion2)
+local roux
+for _, f in ipairs(drawn_()) do
+    if f.kind == "person" and f.whisper.target == "Gaspard Roux" then roux = f end
+end
+check(roux ~= nil, "two crafters of one person, one online: online, Chuchoter on him")
+check(roux and roux.name:GetText():find("Gaspard Roux", 1, true) and not roux.name:GetText():find("Fabien", 1, true),
+    "  the row names him, not the first by name (" .. tostring(roux and roux.name:GetText()) .. ")")
+
+-- The bags change with the page open: Sacs / Requis and the reagents filter follow.
+local function reagentCount(item)
+    for _, f in ipairs(drawn_()) do
+        if f.kind == "reagent" and f.el.item == item then return f.count:GetText() end
+    end
+end
+eq(reagentCount(7101), "|cff1eff002/2|r", "the bags: enough")
+local fr2 = WoW.menuRoot()
+ui.filters._menu(ui.filters, fr2)
+fr2.items[3].select()
+eq(names(), "Élixir tardif, Potion de vigueur", "  the reagents filter on")
+WoW.bags[7101] = 1
+WoW.fire("BAG_UPDATE_DELAYED")
+eq(reagentCount(7101), "|cffff20201/2|r", "  one moved out of the bags: red at once")
+eq(names(), "Élixir tardif", "  and the filter drops what I can't make now")
+WoW.bags[7101] = 2
+WoW.fire("BAG_UPDATE_DELAYED")
+fr2.items[3].select()
+Tab.Hide()
+WoW.bags[7101] = 1
+WoW.fire("BAG_UPDATE_DELAYED")
+check(not Live._test.events:IsEventRegistered("BAG_UPDATE_DELAYED"), "  the page hidden: the bags no longer followed")
+WoW.bags[7101] = 2
+
+-- The pack arriving after the page opened (the Armory switch turned on): its
+-- 30-day timer armed then.
+PP.Armory._test.reset()
+PP.Settings.SetArmory(false)
+WoW.pack = pack({ built = time() - PP.Armory.TTL + 5 })
+WoW.tabUp(tab, "LeftButton", true)
+local packs = 0
+Live.OnChange(function(what) if what == "pack" then packs = packs + 1 end end)
+PP.Settings.SetArmory(true)
+check(Live.Counts(potion2) ~= nil, "the Armory switch on with the page open: the pack read")
+local before = packs
+WoW.advance(6)
+eq(packs - before, 1, "  its timer redraws at the first refused second")
+check(ui.pack:GetText():find("trop ancien", 1, true), "  the header says why: " .. ui.pack:GetText())
+
 -- The kill switch: off is inert.
 PP.Settings.SetCrafters(false)
 check(not tab:IsShown() and not page:IsShown() and not drawer:IsShown(), "off: the tab, the page and the drawer go")
@@ -480,5 +552,19 @@ for _, row in ipairs(real.rows) do
     if row.item and next(row.nodes) == nil then unplaced = unplaced + 1 end
 end
 eq(unplaced, 0, "  each item in a category (unknown ones under Miscellaneous)")
+
+-- Its names: a batch asked for, the rest queued; the client then answers
+-- the queued ones inside each request (cached items). Never nested: in game
+-- that nested once per queued name, a C stack overflow (2026-12-05).
+WoW.itemRequests, WoW.spellRequests, WoW.requestDepthMax = {}, {}, 0
+Live.Shown()
+Live.Rows({})
+check(#Live._test.queue() > 100, "the real library's names: most queued (" .. #Live._test.queue() .. ")")
+WoW.answerAtOnce = true
+local answered, answerErr = pcall(WoW.answerItems)
+WoW.answerAtOnce = nil
+check(answered, "  answered inside the requests, no error: " .. tostring(answerErr))
+eq(WoW.requestDepthMax, 1, "  each request returns before the next starts")
+eq(Live.Waiting(), 0, "  every name answered")
 
 done("test_crafters_ui")

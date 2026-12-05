@@ -66,6 +66,7 @@ function Settings.SetLanguage(choice)
     PP.Options.Refresh()
     PP.FinderTab.Refresh()
     PP.GroupesPanel.Refresh()
+    PP.CraftersTab.Refresh()
     return true
 end
 

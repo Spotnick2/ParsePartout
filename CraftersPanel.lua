@@ -426,6 +426,9 @@ local function inset(parent)
 end
 
 local function build(page)
+    -- Everything goes on the page's content, above the rank bars' covers
+    -- (CraftersTab's coverLevels).
+    page = page.content or page
     ui = {}
     -- Right of the window's portrait (62 px from its corner, 7 px above it:
     -- PortraitFrameTemplate, SharedUIPanelTemplates.xml:581).
@@ -745,7 +748,15 @@ local function drawElement(f, el)
     elseif el.kind == "person" or el.kind == "alt" then
         local e = el.e
         f.dot:SetTexture(Panel.DOTS[e.state])
-        f.name:SetText(classColored(e.chars[1]) .. skillText(e))
+        -- Online: the crafter character playing, the one Chuchoter whispers,
+        -- not the first by name (Codex, #82).
+        local shown = e.chars[1]
+        if e.state == "online" and e.target then
+            for _, c in ipairs(e.chars) do
+                if c.guid == e.target.guid then shown = c end
+            end
+        end
+        f.name:SetText(classColored(shown) .. skillText(e))
         if e.state == "alt" then
             local key = e.guess and "CRAFTERS_ON_ALT_GUESS" or "CRAFTERS_ON_ALT"
             f.sub:SetText(Panel.ORANGE .. L(key, PP.Annuaire.Esc(e.target.name)) .. "|r")
@@ -861,7 +872,7 @@ Panel._du = function() return du end
 Panel._used = function() return used end
 
 PP.CraftersTab.OnChange(function(what)
-    if what == "shown" then
+    if what == "shown" or what == "language" then
         Panel.Redraw()
     elseif what == "drawer" then
         Panel.DrawDrawer()

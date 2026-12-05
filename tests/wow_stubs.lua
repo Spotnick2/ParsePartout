@@ -764,7 +764,10 @@ C_Item = {
         local it = WoW.items[id]
         if it and not it.cold then return it.name end
     end,
-    RequestLoadItemDataByID = function(id) table.insert(WoW.itemRequests, id) end,
+    RequestLoadItemDataByID = function(id)
+        table.insert(WoW.itemRequests, id)
+        WoW.answerNow()
+    end,
     GetItemQualityByID = function(id) local it = WoW.items[id]; return it and it.quality end,
     GetItemQualityColor = function(q) local c = QUALITY[q]; if c then return c[1], c[2], c[3], "" end end,
     GetItemIconByID = function(id) local it = WoW.items[id]; return it and (it.icon or 134400) end,
@@ -777,8 +780,22 @@ C_Spell = {
         if s and not s.cold then return s.name end
     end,
     GetSpellTexture = function(id) local s = WoW.spells[id]; return s and (s.icon or 136243) end,
-    RequestLoadSpellData = function(id) table.insert(WoW.spellRequests, id) end,
+    RequestLoadSpellData = function(id)
+        table.insert(WoW.spellRequests, id)
+        WoW.answerNow()
+    end,
 }
+-- WoW.answerAtOnce: the client answers inside the request, as it did in game
+-- (2026-12-05: ITEM_DATA_LOAD_RESULT before the request returned); the
+-- deepest nesting of requests is WoW.requestDepthMax.
+function WoW.answerNow()
+    if not WoW.answerAtOnce then return end
+    WoW.requestDepth = (WoW.requestDepth or 0) + 1
+    WoW.requestDepthMax = math.max(WoW.requestDepthMax or 0, WoW.requestDepth)
+    local ok, err = pcall(WoW.answerItems)
+    WoW.requestDepth = WoW.requestDepth - 1
+    if not ok then error(err, 0) end
+end
 -- Answers every request made so far, as the server does a moment later.
 function WoW.answerItems()
     local items, spells = WoW.itemRequests, WoW.spellRequests

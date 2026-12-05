@@ -154,11 +154,21 @@ local function makeCovers(f)
     end
 end
 
+-- The page's content (CraftersPanel's texts, controls and lists) sits above
+-- the covers, HIGH too, one level over the highest: the covers are opaque and
+-- painted over the content in MEDIUM, bands across the list and the title
+-- (Codex, #82; seen in game 2026-12-05). Nothing of it reaches the portrait:
+-- the title starts right of it, the controls below it.
 local function coverLevels()
+    local top = 0
     for _, c in ipairs(covers) do
         local lvl = c.bar:GetFrameLevel()
-        c.frame:SetFrameLevel(math.min((type(lvl) == "number" and lvl or 0) + 10, CraftersTab.MAX_LEVEL))
+        local level = math.min((type(lvl) == "number" and lvl or 0) + 10, CraftersTab.MAX_LEVEL)
+        c.frame:SetFrameLevel(level)
+        if level > top then top = level end
     end
+    page.content:SetFrameStrata("HIGH")
+    page.content:SetFrameLevel(math.min(top + 1, CraftersTab.MAX_LEVEL))
 end
 
 --------------------------------------------------------------------------------
@@ -379,9 +389,12 @@ end
 -- Building on the window
 --------------------------------------------------------------------------------
 
+-- The texts again (the language changed): the tab's tooltip, the page and
+-- the drawer when shown.
 function CraftersTab.Refresh()
     if not tab then return end
     tab.tooltipText = L("CRAFTERS_TAB_TOOLTIP")
+    if page:IsShown() then notify("language") end
 end
 
 local function build(f)
@@ -409,6 +422,8 @@ local function build(f)
     page.bg = page:CreateTexture(nil, "BACKGROUND", nil, -8)
     page.bg:SetAllPoints(page)
     page.bg:SetColorTexture(unpack(CraftersTab.BG))
+    page.content = CreateFrame("Frame", nil, page)
+    page.content:SetAllPoints(page)
     makeCovers(f)
 
     -- The drawer: a panel of the game's own kind (DefaultPanelTemplate), its

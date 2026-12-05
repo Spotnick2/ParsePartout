@@ -293,7 +293,11 @@ methods: the taint log):
   covers them. WhatsTraining's recipe (MIT, `WhatsTraining\Crafting\Crafting.lua`): one frame of
   ours per bar, on the bar's `Border` with 2 px to spare, HIGH, its level the bar's + 10, clipped
   and painted like our page, mouse on. The probe lists every shown frame above our page's strata
-  on each show, so a cover goes over whatever it finds;
+  on each show, so a cover goes over whatever it finds. The covers are opaque, so the page's
+  content (its title, controls and lists, everything but its background) is a frame of its own,
+  HIGH too, one level above the highest cover: in MEDIUM, the covers painted bands across the list
+  and the title (Codex on #82, seen in game 2026-12-05). None of it reaches the portrait: the
+  title starts right of it, the controls below it;
 - **another addon's page in this window.** WhatsTraining shows its own page from its own tab, as
   we do. Ours closes when WhatsTraining's page shows (`WhatsTrainingCraftingPage`'s `OnShow`, a
   `HookScript` on another addon's frame, when it exists: measured, run #647). The other order
@@ -459,7 +463,8 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
 1. **The tab:** under the lowest side tab, with no profession, one, and two primaries plus
    secondaries; with AltStable, under its Skills tab; WhatsTraining's "?" never in the way.
 2. **The page:** over Blizzard's, the portrait and title above it, the rank bars covered (the
-   crafting page's and the overview's five). Blizzard's actions work after it closes (craft,
+   crafting page's and the overview's five), no band over our list or title, and the rows where
+   the overview's bars are take the pointer. Blizzard's actions work after it closes (craft,
    search, the overview's buttons). No taint in the log.
 3. **Every native path closes it:** each side tab, the selected one again; a profession spell, a
    tradeskill link, the micro button; Esc and the window's close. The native tab underneath is
@@ -472,9 +477,11 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
 6. **The look against the mockup:** the categories' buttons, the stripes, the sort arrow, the
    counts, the drawer's sections and dots, at the owner's UI scale (0.64).
 7. **The data:** the counts against the Annuaire (a crafter on an alt, a guessed link, one
-   offline), Chuchoter on the character playing, Sacs / Requis against the bags, the search with
+   offline), Chuchoter on the character playing and that one named, Sacs / Requis against the
+   bags and again after moving a reagent out (the reagents filter too), the search with
    accents, the profession and the three filters, a favourite kept after `/reload`.
 8. **The switch:** off in Options > Artisans, the tab, the page and the drawer go at once; on, the
-   tab is back. The Armory switch off: the page says why, the counts read "—".
+   tab is back. The Armory switch off: the page says why, the counts read "—". The language
+   changed with the page open: the tab's tooltip, the page and the drawer follow.
 9. **Combat:** the window open when combat starts, our page shown; the pack loaded after combat
    when the page first showed in combat.
