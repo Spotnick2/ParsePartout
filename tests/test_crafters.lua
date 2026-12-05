@@ -196,6 +196,25 @@ people = C.People(C.CraftersOf({ spells = { 11 } }, index), d)
 eq(#people, 1, "  without the dependency: one person, as before")
 persons[rows[2].guid], zeph.alts[2] = nil, nil
 
+-- Mine, offline, the player online on another of their characters: reachable,
+-- counted in Available (Codex on #82). Zeph Quarrin alone knows 30.
+d.mine = function(guid) return guid == rows[1].guid end
+d.self = function() return rows[4].guid end
+people, counts = C.People(C.CraftersOf({ spells = { 30 } }, index), d)
+check(#people == 1 and people[1].mine and people[1].state == "alt" and people[1].target.guid == rows[4].guid,
+    "my offline crafter, me online elsewhere: reachable through the character playing")
+eq(counts.online, 1, "  counted in Available")
+d.mine = function() return false end
+persons[rows[1].guid] = nil   -- no alt of his online to reach him by
+people = C.People(C.CraftersOf({ spells = { 30 } }, index), d)
+eq(people[1].state, "offline", "  a guildmate's offline crafter: never reached through me")
+persons[rows[1].guid] = zeph
+d.mine = function(guid) return guid == rows[1].guid end
+d.self = nil
+people, counts = C.People(C.CraftersOf({ spells = { 30 } }, index), d)
+eq(people[1].state, "offline", "  without the dependency: offline, as before")
+d.mine = nil
+
 --------------------------------------------------------------------------------
 -- The list: search, profession, filters, sort
 --------------------------------------------------------------------------------

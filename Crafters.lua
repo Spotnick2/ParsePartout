@@ -170,6 +170,9 @@ Crafters.STATE_ORDER = STATE_ORDER
 --                    no person), so the rest of their person keeps its own
 --                    presence and whisper (#82: a guessed alt grouped with a
 --                    proven one read "Votre alt" and lost its Chuchoter)
+--   self()           optional: the GUID of the character playing; an entry of
+--                    the player's own, none of it online, is reachable through
+--                    it (state alt, never whispered: Codex on #82)
 -- One entry per person, two alts who both craft it are one:
 --   { person, chars = { crafter rows }, skill (the best), skills (by guid:
 --     each crafter character's own), state, target (the row to whisper),
@@ -229,6 +232,12 @@ function Crafters.People(crafters, d)
                     break
                 end
             end
+        end
+        if state ~= "online" and e.mine and d.self then
+            -- One of mine: the character playing reaches it.
+            local me = d.self()
+            local latest = me and d.latest(me)
+            if presence(latest) == "online" then state, target = "alt", latest end
         end
         if state == "offline" and anyUnknown then state = "unknown" end
         e.state, e.target, e.guess = state, target, guess

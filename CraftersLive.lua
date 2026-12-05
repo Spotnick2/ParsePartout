@@ -366,6 +366,7 @@ local function peopleDeps()
         latest = function(guid) return PP.Roster.ByGuid(guid) end,
         key = PP.Directory.Key,
         mine = function(guid) return Live.MineChar(guid, model) end,
+        self = API.PlayerGuid,
     }
     people = { gen = generation, d = d }
     return d

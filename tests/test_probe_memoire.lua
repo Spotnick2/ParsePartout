@@ -23,6 +23,7 @@ check(Me ~= nil, "Memoire.lua loads with the probe (its TOC line)")
 local PP = ParsePartout
 local realDirectoryName = PP.Directory.MainName
 PP.Levels.Boom = function() error("boom", 0) end   -- a function that raises, wrapped like the rest
+PP.Levels.Getter = function() return 42, "x" end    -- one that allocates nothing
 local n = Me.wrap()
 check(n > 50, "Parse Partout's module functions wrapped: " .. n)
 eq(Me.wrap(), n, "  a second wrap wraps nothing again")
@@ -32,10 +33,19 @@ check(PP.Directory.MainName ~= realDirectoryName, "  a module function replaced 
 Me.resetStats()
 local big = PP.Directory.Words("Main: Alpha Beta Gamma Delta")
 check(type(big) == "table", "a wrapped function still answers")
+local a1, a2 = PP.Levels.Getter()
+eq(tostring(a1) .. tostring(a2), "42x", "  every value it returns")
 local s = Me.stats()["Directory.Words"]
 eq(s.calls, 1, "  its call counted")
 check(s.kb > 0, "  and what it allocated (" .. s.kb .. " KB)")
 check(Me.topText():find("Directory.Words", 1, true) ~= nil, "  named in the readout")
+-- A getter that allocates nothing is counted as nothing (Codex on #82).
+PP.Levels.Getter()
+Me.resetStats()
+for _ = 1, 200 do PP.Levels.Getter() end
+local g = Me.stats()["Levels.Getter"]
+eq(g.calls, 200, "a getter's calls counted")
+check(g.kb < 0.5, "  and nothing allocated: the wrapper's own isn't counted (" .. g.kb .. " KB)")
 
 -- A raise still raises.
 local ok, err = pcall(PP.Levels.Boom)

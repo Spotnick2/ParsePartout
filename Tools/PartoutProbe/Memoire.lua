@@ -49,18 +49,22 @@ local function wrap()
                     local key = modName .. "." .. fnName
                     local s = { calls = 0, kb = 0 }
                     M.stats[key] = s
-                    mod[fnName] = function(...)
-                        local outer = M.depth == 0
-                        if outer then pcall(collectgarbage, "stop") end
-                        M.depth = M.depth + 1
-                        local before = collectgarbage("count")
-                        local r = { pcall(fn, ...) }
+                    -- The heap is read again before anything of the
+                    -- wrapper's own is made: the results pass through
+                    -- finish's varargs, no table (Codex on #82).
+                    local function finish(before, outer, ok, ...)
                         local used = collectgarbage("count") - before
                         M.depth = M.depth - 1
                         if outer then pcall(collectgarbage, "restart") end
                         s.calls, s.kb = s.calls + 1, s.kb + math.max(0, used)
-                        if not r[1] then error(r[2], 0) end
-                        return unpack(r, 2, table.maxn(r))
+                        if not ok then error((...), 0) end
+                        return ...
+                    end
+                    mod[fnName] = function(...)
+                        local outer = M.depth == 0
+                        if outer then pcall(collectgarbage, "stop") end
+                        M.depth = M.depth + 1
+                        return finish(collectgarbage("count"), outer, pcall(fn, ...))
                     end
                     count = count + 1
                 end
@@ -113,7 +117,7 @@ end
 
 Probe:Steps("memoire", {
     title = "Parse Partout's memory: kept or garbage, and who allocates it (PR #82)",
-    rev = 1,
+    rev = 2,
     { text = "Deployed: Parse Partout (crafters-ui). Wrapping its functions, then a first reading.\nA full collection can freeze the game for a moment.",
       auto = true,
       run = function() local n = wrap(); resetStats(); return n end,
@@ -126,7 +130,7 @@ Probe:Steps("memoire", {
           return true
       end, timeout = 300,
       check = function() return true, phase("idle 2 min") .. " | " .. snapshot("idle 2 min") end },
-    { text = "Open a profession window and our Guild tab. Click All items and scroll the list to the bottom; open Enchantements; pick Anti-Venom, then Basic Campfire Kit, and scroll its crafters to the end. Then press Next.",
+    { text = "Open a profession window and our Guild tab. Click All items and scroll the list to the bottom; open Enchantements; click All items again; pick Anti-Venom, then Basic Campfire Kit, and scroll its crafters to the end. Then press Next.",
       when = function() resetStats(); return true end,
       check = function() return true, phase("crafters used") .. " | " .. snapshot("crafters used") end },
     { text = "Leave the crafters' page open and the game alone for 1 minute.",

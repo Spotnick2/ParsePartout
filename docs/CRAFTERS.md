@@ -257,7 +257,9 @@ its details in the list's inset:
   character?" (#82's second review). Each character is judged on its own evidence (Codex on
   #82): the core takes the proven ones out of their person into one entry of their own
   (`d.mine`, `Live.MineChar`), so a character joined to them by a guessed note stays a guild
-  crafter with its own presence and Chuchoter. A character is the player's (#82's third
+  crafter with its own presence and Chuchoter. That entry, none of it online, is reachable
+  through the character playing (`d.self`: counted in Disponibles, never whispered). A character
+  is the player's (#82's third
   review), for sure when it is:
   1. the one playing;
   2. one this account has played: each character that opens the page with the module on is
