@@ -393,6 +393,13 @@ Blizzard's frame is ever written.
   "N nouvelles annonces · Afficher" sits in a fixed strip outside the scrolling rows. On leaving,
   on Afficher, and on an explicit sort or filter change, the list is rebuilt once from the current
   model, keeping the first visible entry and its offset when it survives.
+- **"Mis à jour il y a N min"** (#76), small and grey under the list's right edge, wherever the
+  list shows (never over the publish form). It gives the later of two times: the last board
+  message the core accepted (`GL`, `LF`, `GX`, `LX`, a refresh included, an ignored older copy
+  not), and the last `GQ` this core knew sent (never one carried from a core switched off). It is
+  hidden before either. Its tooltip says the list is live (each entry sent again every 3 min, the
+  page's query every 5, or 60 s after a loading screen; Codex on #77) and what the time is. A guildmate asked for a refresh button like Blizzard's. There is none:
+  the board is pushed, so a button could only send the `GQ` again.
 - **Entry identity**: expansion, selection, held rows, pinned applications and link targets are
   keyed by (sender GUID, type, `id`); an applicant by that key plus its GUID and `op`.
 - **Filters**: Activité (Toutes, Donjons, Raids, Autres) and the class's role toggles (a class
@@ -798,6 +805,9 @@ and `/reload`. Bugsy catches the errors: read `!Bugsy.lua` after a `/reload`.
   button gives its line; after combat, the finder's key opens the finder on our page.
 - [ ] The band: "DÉMO" after the title; the counters (a click reveals its section); the filters
   (a mage's one role lit and fixed); Groupes compatibles and its tooltip.
+- [ ] "Mis à jour" (#76): under the list's right edge, clear of the last row and of the footer's
+  buttons (also while available, and while leading with no footer); "à l'instant", then the
+  minutes; its tooltip; gone over the publish form.
 - [ ] Rows: about 7 in view; thumbnails (recognisable, bordered; Demon Fall Canyon shows
   Ashenvale's icon, Autre the map, square on a darkened copy of itself, no empty margins); in
   English

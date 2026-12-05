@@ -118,7 +118,8 @@ GroupesPanel.LIST_TOP = 60      -- the band's height on the page
 GroupesPanel.FOOTER_H = 34
 GroupesPanel.FOOT_GAP = 8       -- between the list's last row and the footer
 GroupesPanel.STATUS_H = 20
-GroupesPanel.WIDTH = 424        -- the rows', before the client has laid the list out
+GroupesPanel.UPDATED_H = 12     -- "Mis à jour", under the list (#76)
+GroupesPanel.WIDTH = 424       -- the rows', before the client has laid the list out
 
 --------------------------------------------------------------------------------
 -- Activities and people
@@ -282,6 +283,15 @@ function GroupesPanel.Age(start, t)
     local d = math.max(0, (t or GetTime()) - start)
     if d < 60 then return L("GROUPS_NOW") end
     return L("GROUPS_MIN", math.floor(d / 60))
+end
+
+-- "Mis à jour il y a {n} min" from the model's updatedAt (#76), or nil
+-- before the board has heard or asked anything.
+function GroupesPanel.UpdatedText(at, t)
+    if type(at) ~= "number" then return nil end
+    local d = math.max(0, (t or GetTime()) - at)
+    if d < 60 then return L("GROUPS_UPDATED_NOW") end
+    return L("GROUPS_UPDATED", math.floor(d / 60))
 end
 local function mmss(s)
     s = math.max(0, math.floor(s))
@@ -2078,6 +2088,22 @@ local function build()
     held:SetScript("OnLeave", hideTip)
     held:Hide()
     panel.held = held
+    -- When the board was last heard (#76), under the list's right edge: the
+    -- list is live, and a player used to Blizzard's refresh button sees it.
+    local updated = CreateFrame("Frame", nil, page)
+    updated:SetSize(10, GroupesPanel.UPDATED_H)
+    updated:SetPoint("TOPRIGHT", scroll, "BOTTOMRIGHT", -4, -1)
+    updated.text = font(updated, "GameFontDisableSmall", "RIGHT")
+    updated.text:SetPoint("RIGHT", updated, "RIGHT", 0, 0)
+    updated:EnableMouse(true)
+    updated:SetScript("OnEnter", function(self)
+        tipLines(self, { { L("GROUPS_UPDATED_TITLE") },
+                         { L("GROUPS_UPDATED_TIP", Groupes.REFRESH / 60, Groupes.QUERY_GAP / 60,
+                             Groupes.QUERY_GAP_WORLD), 1, 1, 1 } })
+    end)
+    updated:SetScript("OnLeave", hideTip)
+    updated:Hide()
+    panel.updated = updated
     -- A notice instead of the list's actions (a member who isn't the leader).
     panel.notice = styled(page, "status", "LEFT")
     panel.notice:SetWordWrap(true)
@@ -2393,10 +2419,16 @@ function GroupesPanel.Redraw(structural, force)
     drawBand(me)
     drawCounters(counts)
     local footH = drawFooter(m, me)
+    -- Wherever the list shows, never over the publish form.
+    local updated = view.mode ~= "publish" and GroupesPanel.UpdatedText(m.updatedAt, GetTime()) or nil
+    panel.updated.text:SetText(updated or "")
+    panel.updated:SetWidth(math.max(10, width(panel.updated.text) + 2))
+    panel.updated:SetShown(updated ~= nil)
     panel.scroll:ClearAllPoints()
     local top = GroupesPanel.LIST_TOP + 2
     panel.scroll:SetPoint("TOPLEFT", PP.FinderTab.Page(), "TOPLEFT", 6, -top)
-    panel.scroll:SetPoint("BOTTOMRIGHT", PP.FinderTab.Page(), "BOTTOMRIGHT", -24, footH + GroupesPanel.FOOT_GAP)
+    panel.scroll:SetPoint("BOTTOMRIGHT", PP.FinderTab.Page(), "BOTTOMRIGHT", -24,
+                          footH + GroupesPanel.FOOT_GAP + (updated and GroupesPanel.UPDATED_H or 0))
     if view.mode == "publish" then
         panel.scroll:Hide(); panel.held:Hide()
         PP.GroupesForm.Draw(src, m, me)

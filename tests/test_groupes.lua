@@ -624,6 +624,39 @@ local whispered = 0
 for _, s in ipairs(W.sent) do if s.from == "Hugo Sapin" and s.channel == "WHISPER" then whispered = whispered + 1 end end
 eq(whispered, 20, "an owner answers 20 askers a minute")
 
+-- "Mis à jour" (#76): the later of the last board message accepted and the
+-- last GQ known sent.
+guild({ noPost = true })
+eq(B.core.Model().updatedAt, nil, "updated: nothing heard or asked yet")
+W.holdSend["Théo Mousse"] = true
+B.core.Query("page")
+advance(1)
+eq(B.core.Model().updatedAt, nil, "  a GQ still in the queue isn't an update")
+W.holdSend["Théo Mousse"] = nil
+release()
+eq(B.core.Model().updatedAt, 1, "  a GQ known sent is")
+advance(30)
+inj(B, "Hugo Sapin", "GL", glFrom(500))
+eq(B.core.Model().updatedAt, 31, "  a listing heard is")
+advance(30)
+inj(B, "Hugo Sapin", "GL", glFrom(400), "WHISPER")
+eq(B.core.Model().updatedAt, 31, "  an older copy the board ignores isn't")
+inj(B, "Hugo Sapin", "GL", glFrom(500))
+eq(B.core.Model().updatedAt, 61, "  the same listing sent again is")
+advance(30)
+inj(B, "Léa Frêne", "LF", { id = 700, rev = 700, kind = "a", activity = 0, roles = "hd", age = 0, note = "" })
+eq(B.core.Model().updatedAt, 91, "  an availability heard is")
+advance(30)
+inj(B, "Hugo Sapin", "GX", { id = 500, reason = "x" })
+eq(B.core.Model().updatedAt, 121, "  a removal is")
+advance(400)
+B.core.Query("page")
+eq(B.core.Model().updatedAt, 521, "  a later GQ moves it on")
+local fresh = client("Théo Mousse", { last = B.last, carry = { lastSent = W.clock } })
+eq(fresh.core.Model().updatedAt, nil, "  a GQ carried from a core switched off isn't this core's")
+B.core.Reset()
+eq(B.core.Model().updatedAt, nil, "  a reset forgets it")
+
 --------------------------------------------------------------------------------
 -- The application contract: the leader's register
 --------------------------------------------------------------------------------
