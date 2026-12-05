@@ -46,14 +46,26 @@ function GroupesLive.Core() return core end
 
 -- fn(): the board's model changed (the panel redraws).
 function GroupesLive.OnChange(fn) listeners[#listeners + 1] = fn end
+-- #75's hooks (GroupesNotify): fn(info) for a listing observed (the core's
+-- alert "listing"); fn() after each redraw, once the panel has marked what it
+-- shows seen and the count is current; fn() when the board is reset (the
+-- switch, a guild change).
+local listedListeners, afterDraw, resetListeners = {}, {}, {}
+function GroupesLive.OnListed(fn) listedListeners[#listedListeners + 1] = fn end
+function GroupesLive.AfterDraw(fn) afterDraw[#afterDraw + 1] = fn end
+function GroupesLive.OnReset(fn) resetListeners[#resetListeners + 1] = fn end
+local function each(list, what, ...)
+    for _, fn in ipairs(list) do
+        local ok, err = pcall(fn, ...)
+        if not ok then API.Fail(what, err) end
+    end
+end
 local drawQueued, lastDraw = false, nil
 local function redraw()
     drawQueued, lastDraw = false, GetTime()
-    for _, fn in ipairs(listeners) do
-        local ok, err = pcall(fn)
-        if not ok then API.Fail("groupes redraw", err) end
-    end
+    each(listeners, "groupes redraw")
     GroupesLive.Recount()
+    each(afterDraw, "groupes after draw")
 end
 -- At most twice a second, never inside the core's own call.
 local function changed()
@@ -207,6 +219,10 @@ local function forgetLinks() links = {} end
 -- postule comme Soigneur pour Zul'Farrak. [Voir]", and the sound at most
 -- once in SOUND_GAP; each its own setting.
 function GroupesLive.Alert(what, info)
+    if what == "listing" then
+        if GroupesLive.On() then each(listedListeners, "groupes listed", info) end
+        return
+    end
     if what ~= "applicant" or not GroupesLive.On() then return end
     local P = PP.GroupesPanel
     if PP.db.groupChat ~= false then
@@ -335,6 +351,7 @@ function GroupesLive.Toggled()
         core = nil
     end
     forgetLinks()
+    each(resetListeners, "groupes reset")
     syncTicker()
     PP.FinderTab.Toggled()
     GroupesLive.Recount()
@@ -378,6 +395,7 @@ Roster.OnChange(function(what)
         draining = {}
         if core then core.Reset() end
         forgetLinks()
+        each(resetListeners, "groupes reset")
         syncTicker()
         GroupesLive.Recount()
     elseif core then

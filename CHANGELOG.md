@@ -11,6 +11,15 @@ Release notes are in French first, then English.
   été mis à jour pour la dernière fois : un message reçu de la guilde, ou la demande d'annonces
   que la page envoie quand elle s'ouvre. La liste se met à jour toute seule : un groupe publié
   apparaît aussitôt, sans bouton à cliquer.
+- **Quand un groupe est publié** : si vous le voulez, une ligne dans la discussion, avec
+  **[Voir]**, ou une petite fenêtre au-dessus de la discussion, vous avertit quand un membre de
+  la guilde publie un groupe que vous pouvez rejoindre. La fenêtre montre l'instance, qui
+  recrute (son portrait de l'Armurerie s'il y est), les rôles recherchés, et prend la couleur de
+  son équipe de raid. Cliquez dessus pour voir le groupe, n'importe où ailleurs pour la fermer.
+  Rien quand vous êtes déjà en groupe, rien pendant un chargement, rien en combat (une option),
+  jamais de son, et au plus un avis par minute : les suivants sont regroupés (« Et 2 autres
+  groupes »). Vous choisissez de quels rangs de la guilde. Les deux options sont désactivées par
+  défaut : page Groupes des options.
 
 ---
 
@@ -19,6 +28,14 @@ Release notes are in French first, then English.
 - **Guild groups**: under the list, **Updated 2 min ago** says when the board was last brought
   up to date: a message received from the guild, or the request for listings the page sends when
   it opens. The list updates itself: a posted group shows up at once, with no button to click.
+- **When a group is listed**: if you want it, a line in chat, with **[View]**, or a small window
+  above the chat tells you when a guildmate posts a group you can join. The window shows the
+  instance, who is recruiting (their Armory portrait when it has one), the roles sought, and
+  takes the colour of their raid team. Click it to see the group, anywhere else to close it.
+  Nothing while you're already in a group, nothing during a loading screen, nothing in combat
+  (an option), never a sound, and at most one notice a minute: later ones are merged ("And 2
+  more groups"). You choose which guild ranks. Both options are off by default: the options'
+  Groups page.
 
 ## v1.2.0
 

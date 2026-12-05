@@ -23,6 +23,9 @@ local DEFAULTS = {
     groupBoard = true,   -- the group board (GroupesLive.lua): its switch; off, nothing sent, received or shown
     groupChat = true,    -- ...and under it, a new applicant's chat line
     groupSound = true,   -- ...and its sound, its own setting
+    groupListedChat = false,   -- ...a group listed (GroupesNotify.lua, #75): a chat line, opt-in
+    groupListedToast = false,  -- ...and a toast (GroupesToast.lua), opt-in, its own setting
+    groupListedCombat = true,  -- ...both held until combat ends
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -144,7 +147,7 @@ function Settings.SetMinimapButton(on)
     PP.Options.Refresh()
 end
 
--- A setting on by default: only "off" is saved.
+-- A boolean setting: only a value other than its default is saved.
 local function setOnByDefault(key, on)
     on = on == true
     if on == DEFAULTS[key] then PP.db[key] = nil else PP.db[key] = on end
@@ -179,6 +182,29 @@ function Settings.SetGroupSound(on)
     setOnByDefault("groupSound", on)
     if on == true then PP.GroupesLive.Sound() end
     PP.Options.Refresh()
+end
+
+-- A guildmate listed a group the player could join (#75, GroupesNotify.lua):
+-- a chat line and a toast, each opt-in; held until combat ends (on by
+-- default); and the ranks whose groups are told.
+local function listedChanged()
+    PP.GroupesNotify.SettingsChanged()
+    PP.Options.Refresh()
+end
+function Settings.SetGroupListedChat(on) setOnByDefault("groupListedChat", on); listedChanged() end
+function Settings.SetGroupListedToast(on) setOnByDefault("groupListedToast", on); listedChanged() end
+function Settings.SetGroupListedCombat(on) setOnByDefault("groupListedCombat", on); listedChanged() end
+-- A rank muted by its key (Directory.RankKey), in ParsePartoutDB.groups.muteRanks:
+-- only the muted are saved, so a rank the guild adds later is on.
+function Settings.SetRankMuted(key, muted)
+    if type(key) ~= "string" or key == "" then return end
+    local db = ParsePartoutDB
+    if type(rawget(db, "groups")) ~= "table" then rawset(db, "groups", {}) end
+    local s = db.groups
+    if type(s.muteRanks) ~= "table" then s.muteRanks = {} end
+    s.muteRanks[key] = muted == true or nil
+    if next(s.muteRanks) == nil then s.muteRanks = nil end
+    listedChanged()
 end
 
 -- A dev build: the deploy script's "## X-Dev: 1" (written into its copy of

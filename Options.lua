@@ -236,7 +236,71 @@ page("OPTIONS_GROUPS", function(f, p)
         PP.Settings.SetGroupChat, boardOn)
     local sound = check(f, chat, 0, -4, "groupSound", "OPTIONS_GROUP_SOUND", on("groupSound"),
         PP.Settings.SetGroupSound, boardOn)
-    hint(f, sound, "OPTIONS_GROUP_ALERTS_HINT")
+    local alertsHint = hint(f, sound, "OPTIONS_GROUP_ALERTS_HINT")
+
+    -- A group listed (#75): a chat line and a toast, opt-in; under them the
+    -- combat hold and the ranks, greyed out while both are off.
+    local N = PP.GroupesNotify
+    local function listedOn() return boardOn() and N.On() end
+    local listedHead = label(f, "OPTIONS_GROUP_LISTED", "GameFontNormal")
+    listedHead:SetPoint("TOPLEFT", alertsHint, "BOTTOMLEFT", -24, -14)
+    local listedChat = check(f, listedHead, -4, -6, "groupListedChat", "OPTIONS_GROUP_LISTED_CHAT", N.ChatOn,
+        PP.Settings.SetGroupListedChat, boardOn)
+    local listedToast = check(f, listedChat, 0, -4, "groupListedToast", "OPTIONS_GROUP_LISTED_TOAST", N.ToastOn,
+        PP.Settings.SetGroupListedToast, boardOn)
+    local toastHint = hint(f, listedToast, "OPTIONS_GROUP_LISTED_TOAST_HINT")
+    local combat = check(f, toastHint, -28, -4, "groupListedCombat", "OPTIONS_GROUP_LISTED_COMBAT", N.CombatHold,
+        PP.Settings.SetGroupListedCombat, listedOn)
+    local listedHint = hint(f, combat, "OPTIONS_GROUP_LISTED_HINT")
+    local ranksHead = label(f, "OPTIONS_GROUP_LISTED_RANKS", "GameFontHighlight")
+    ranksHead:SetPoint("TOPLEFT", listedHint, "BOTTOMLEFT", -24, -8)
+    local ranksWhy = note(f, "OPTIONS_GROUP_RANKS_WAIT")
+    ranksWhy:SetPoint("TOPLEFT", ranksHead, "BOTTOMLEFT", 0, -4)
+    -- One box per rank, by the client's names, two columns (the game's 10
+    -- ranks at most); relabelled with their keys and states on every refresh.
+    local boxes = {}
+    for i = 1, N.RANK_BOXES do
+        local box = API.SafeFrame("CheckButton", f, "UICheckButtonTemplate", "text")
+        box:SetSize(24, 24)
+        box:SetPoint("TOPLEFT", ranksHead, "BOTTOMLEFT", -4 + ((i - 1) % 2) * 220, -2 - math.floor((i - 1) / 2) * 24)
+        if not box.text then
+            box.text = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+            box.text:SetPoint("LEFT", box, "RIGHT", 4, 0)
+        end
+        box:SetScript("OnClick", function(self)
+            if self.rankKey then PP.Settings.SetRankMuted(self.rankKey, self:GetChecked() ~= true) end
+        end)
+        boxes[i] = box
+    end
+    Options._test.rankBoxes = boxes
+    local ranksHint = note(f, "OPTIONS_GROUP_LISTED_RANKS_HINT")
+    ranksHint:SetPoint("TOPLEFT", boxes[N.RANK_BOXES - 1], "BOTTOMLEFT", 4, -2)
+    refreshers[#refreshers + 1] = function()
+        local ranks, why = N.Ranks()
+        local enabled = listedOn()
+        for i, box in ipairs(boxes) do
+            local r = ranks and ranks[i]
+            box.rankKey = r and r.key or nil
+            if r then
+                box.text:SetText(PP.Annuaire.Esc(r.name))
+                box:SetChecked(not N.RankMuted(r.key))
+                if enabled then box:Enable() else box:Disable() end
+                box:Show()
+            else
+                box:Hide()
+            end
+        end
+        ranksWhy:SetText(why and L(why) or "")
+        ranksWhy:SetShown(why ~= nil)
+    end
+end)
+
+-- The guild's ranks change with the roster: the boxes follow while a page shows.
+PP.Roster.OnChange(function()
+    if not Options.built then return end
+    for _, p in ipairs(PAGES) do
+        if p.frame:IsShown() then return Options.Refresh() end
+    end
 end)
 
 -- The hello (#3): its switch, then under it the out-of-date notice.

@@ -79,7 +79,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
 `Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Roster.lua` → `Armory.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
-`FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
+`FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
+`Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures), `Fail(key, err)` (the
@@ -134,7 +135,12 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   the pointer, the footer), **`GroupesForm.lua`** (Publier une annonce, Me rendre disponible;
   `Letters` counts characters as the client does, never cutting inside one: the guild's French
   has accents everywhere), **`GroupesDemo.lua`** (`/pp demo`, dev builds: a real core fed
-  invented guildmates, nothing sent or invited).
+  invented guildmates, nothing sent or invited), **`GroupesNotify.lua`** (#75: "a group was
+  listed", a chat line and a toast, each opt-in, from the core's observed `id` watermark: GUILD
+  and fresh only, told after the board's redraw while the count holds it, the ranks not muted,
+  one a minute merged, held in combat and loading screens), **`GroupesToast.lua`** (its toast:
+  LibGlass's Pearl tinted by team, the Armory portrait or the emblem; a click opens the row, a
+  click elsewhere closes it, `GLOBAL_MOUSE_DOWN` with `GetMouseFoci`).
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the

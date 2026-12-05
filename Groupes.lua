@@ -249,7 +249,9 @@ end
 --   activity(id)   { kind = "d" | "r" | "a", max = n } for a known activity, or nil
 --   invite(name)   true, or false and why (GroupesLive's pcall of C_PartyInfo.InviteUnit)
 --   serial()       a new serial (Groupes.NextSerial over the saved last one)
---   alert(what, info)   changed()
+--   alert(what, info)   "applicant": a new one to the player's listing; "listing": a
+--                  listing id never accepted from its sender, { key, guid, id, age, channel } (#75)
+--   changed()
 -- carry: the query timing of a core switched off before this one (Disable).
 function Groupes.NewCore(d, carry)
     local G = Groupes
@@ -267,6 +269,11 @@ function Groupes.NewCore(d, carry)
     local answered, answerTimes = {}, {}
     local ghostAt = {}            -- [guid] = when GR c was last sent
     local seen = {}               -- [token] = true: drawn on the visible page (Seen)
+    -- [sender guid] = the highest listing id accepted from them (GL or GX),
+    -- whatever the channel, kept past record expiry and eviction: a listing
+    -- is observed once (#75's "a group was listed"), never again after a
+    -- catch-up, a refresh or the record's return. Reset clears it.
+    local observed = {}
     carry = carry or {}
     local query = { lastSent = carry.lastSent, notBefore = carry.notBefore, pending = false }
     -- When this core last heard the board (an entry or a removal accepted)
@@ -634,6 +641,13 @@ function Groupes.NewCore(d, carry)
         rec.heardAt, rec.touched, rec.hidden = now(), now(), false
         rec.start = now() - m.age * 60
         heardAt = now()
+        -- A listing id never accepted from this sender: one observation
+        -- (#75), with its age and channel; the live side decides whether to
+        -- tell the player.
+        if t == "L" and m.id > (observed[row.guid] or 0) then
+            observed[row.guid] = m.id
+            if d.alert then d.alert("listing", { key = k, guid = row.guid, id = m.id, age = m.age, channel = channel }) end
+        end
         changed()
     end
 
@@ -643,7 +657,10 @@ function Groupes.NewCore(d, carry)
         if rec and rec.id and m.id < rec.id then return end
         rec = record(row, t)
         rec.id, rec.removed, rec.removedAt, rec.reason, rec.touched = m.id, true, now(), m.reason, now()
-        if t == "L" then closeApps(k, m.id, m.reason) end
+        if t == "L" then
+            closeApps(k, m.id, m.reason)
+            if m.id > (observed[row.guid] or 0) then observed[row.guid] = m.id end
+        end
         heardAt = now()
         changed()
     end
@@ -1140,6 +1157,7 @@ function Groupes.NewCore(d, carry)
         for _, rec in ipairs(outbox) do rec.alive = false end
         entries, own, draft, removals, outbox, apps = {}, {}, nil, {}, {}, {}
         lastApplyTo, budget, answered, answerTimes, ghostAt, seen = {}, {}, {}, {}, {}, {}
+        observed = {}
         query = { pending = false }
         heardAt, askedAt = nil, nil
         changed()

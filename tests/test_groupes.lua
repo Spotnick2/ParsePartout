@@ -146,7 +146,7 @@ local function client(name, opts)
     opts = opts or {}
     local row = lookup(name)
     local c = { name = name, guid = row.guid, level = row.level, roles = opts.roles, last = opts.last or 0,
-                alerts = {}, inviteFails = false }
+                alerts = {}, listed = {}, inviteFails = false }
     c.core = G.NewCore({
         send = function(text, channel, target, done, still) return netSend(c, text, channel, target, done, still) end,
         now = function() return W.clock end,
@@ -170,7 +170,9 @@ local function client(name, opts)
             c.last = G.NextSerial(W.epoch + math.floor(W.clock), c.last)
             return c.last
         end,
-        alert = function(what, info) c.alerts[#c.alerts + 1] = info end,
+        alert = (not opts.noAlert) and function(what, info)
+            if what == "listing" then c.listed[#c.listed + 1] = info else c.alerts[#c.alerts + 1] = info end
+        end or nil,
         changed = function() end,
     }, opts.carry)
     W.clients[name] = c
@@ -1619,5 +1621,125 @@ A.core.Reset()
 W.lockdown["Hugo Sapin"] = nil
 tick(A)
 eq(#sentOf("GX"), 0, "a guild change while draining: the removal is dropped")
+
+--------------------------------------------------------------------------------
+-- A listing observed (#75): d.alert("listing") for an id never accepted from
+-- its sender, by any channel, with its age and channel; the live side
+-- decides whether to tell (GroupesNotify.lua).
+--------------------------------------------------------------------------------
+do
+    local function obs(c) return c.listed[#c.listed] end
+    local function gl(id, age, rev) return { id = id, rev = rev or id, kind = "d", activity = 808,
+        need = { t = 0, h = 1, d = 1 }, size = 2, minLevel = 0, age = age or 0, note = "" } end
+
+    guild()
+    eq(#B.listed, 1, "a new listing on GUILD: one observation")
+    local o = obs(B)
+    eq(o.key, keyOf("Hugo Sapin"), "  its entry key")
+    eq(o.guid, guidOf("Hugo Sapin"), "  its sender")
+    eq(o.id, lid(), "  its id")
+    eq(o.age, 0, "  its age")
+    eq(o.channel, "GUILD", "  its channel")
+    eq(#C.listed, 1, "  every guildmate observes it")
+    eq(#A.listed, 0, "  never the poster")
+    advance(180)
+    tick(A)
+    eq(#sentOf("GL", "Hugo Sapin"), 2, "a refresh went out")
+    eq(#B.listed, 1, "  a refresh: no observation")
+    A.core.Edit({ note = "on part" })
+    advance(10)
+    eq(#B.listed, 1, "  an update (a higher rev): none")
+    inj(B, "Hugo Sapin", "GL", gl(lid() - 1), "WHISPER")
+    eq(#B.listed, 1, "  an older id: none")
+    check(#B.alerts == 0, "  never an applicant alert")
+    inj(B, "Léa Frêne", "LF", { id = 990, rev = 990, kind = "a", activity = 0, roles = "h", age = 0, note = "" })
+    check(flagOf(B, "Léa Frêne") ~= nil and #B.listed == 1, "  an availability: never observed as a listing")
+
+    -- By WHISPER (the catch-up answer): observed, its channel WHISPER; the
+    -- same id and rev on GUILD afterwards: nothing more.
+    guild({ noPost = true })
+    inj(B, "Léa Frêne", "GL", gl(900, 4), "WHISPER")
+    eq(#B.listed, 1, "a catch-up answer: one observation")
+    eq(obs(B).channel .. " " .. obs(B).age, "WHISPER 4", "  by WHISPER, with its age")
+    inj(B, "Léa Frêne", "GL", gl(900, 5), "GUILD")
+    eq(#B.listed, 1, "  then its refresh on GUILD: none")
+
+    -- A cold core (a /reload) hearing a refresh first: observed with the
+    -- refresh's age, so the live side stays silent; an edit built at 75 s
+    -- carries age 1 (the documented repeat).
+    guild({ noPost = true })
+    inj(B, "Léa Frêne", "GL", gl(910, 3), "GUILD")
+    eq(obs(B).age, 3, "a refresh heard first: its age, 3")
+    inj(B, "Éloïse Lapierre", "GL", gl(920, 1, 925), "GUILD")
+    eq(obs(B).age, 1, "  an edit built at 75 s: age 1")
+
+    -- The watermark outlives the record: an entry dropped (10 min after its
+    -- expiry), then an equal copy: no observation, though the core takes it.
+    guild({ noPost = true })
+    inj(B, "Léa Frêne", "GL", gl(930))
+    eq(#B.listed, 1, "a listing observed")
+    advance(420 + 600 + 15)
+    tick(B)
+    inj(B, "Léa Frêne", "GL", gl(930, 18), "GUILD")
+    check(listingOf(B, "Léa Frêne") ~= nil, "  its record dropped: the same id is taken again")
+    eq(#B.listed, 1, "  but not observed again")
+    inj(B, "Léa Frêne", "GL", gl(931))
+    eq(#B.listed, 2, "  a newer id: observed")
+    -- Evicted at the cap, then heard again: none.
+    guild({ noPost = true })
+    for i = 1, 51 do
+        member(string.format("Recrue %02d", i))
+        advance(1)
+        inj(B, string.format("Recrue %02d", i), "GL", gl(1000 + i))
+    end
+    eq(#B.listed, 51, "51 listings observed")
+    check(listingOf(B, "Recrue 01") == nil, "  the oldest evicted at the cap")
+    inj(B, "Recrue 51", "GX", { id = 1051, reason = "x" })
+    inj(B, "Recrue 01", "GL", gl(1001, 2))
+    check(listingOf(B, "Recrue 01") ~= nil, "  heard again: back")
+    eq(#B.listed, 51, "  not observed again")
+
+    -- A GX raises it: its GL arriving after the record is gone, none.
+    guild({ noPost = true })
+    inj(B, "Léa Frêne", "GX", { id = 940, reason = "x" })
+    advance(600 + 15)
+    tick(B)
+    inj(B, "Léa Frêne", "GL", gl(940))
+    check(listingOf(B, "Léa Frêne") ~= nil, "a removal heard first, its record dropped: the GL is taken")
+    eq(#B.listed, 0, "  but never observed: the removal raised the watermark")
+
+    -- A sender the roster can't resolve: none; once it can, the next id: one.
+    guild({ noPost = true })
+    inj(B, "Nora Bélanger", "GL", gl(950))
+    eq(#B.listed, 0, "an unresolved sender: none")
+    member("Nora Bélanger")
+    inj(B, "Nora Bélanger", "GL", gl(951))
+    eq(#B.listed, 1, "  resolved, its next id: one")
+
+    -- A reset (a guild change) clears it.
+    guild()
+    B.core.Reset()
+    inj(B, "Hugo Sapin", "GL", gl(lid(), 0), "GUILD")
+    eq(#B.listed, 2, "after a reset, the same id: observed again")
+
+    -- The board's messages are the same with or without the hook.
+    local function trace(noAlert)
+        world()
+        member("Hugo Sapin", 60)
+        member("Théo Mousse", 40)
+        A = client("Hugo Sapin", { roles = { t = true, d = true } })
+        B = client("Théo Mousse", { roles = { t = true, h = true, d = true }, noAlert = noAlert })
+        post(A)
+        advance(2)
+        B.core.Apply(keyOf("Hugo Sapin"), "h", "dispo")
+        advance(200)
+        tick(A, B)
+        local out = {}
+        for _, x in ipairs(W.sent) do out[#out + 1] = x.from .. ">" .. x.channel .. ">" .. x.text end
+        return table.concat(out, " ~ ")
+    end
+    local with, without = trace(false), trace(true)
+    check(with ~= "" and with == without, "the same messages with the alert hook or without it")
+end
 
 done("test_groupes")
