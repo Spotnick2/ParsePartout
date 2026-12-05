@@ -7,11 +7,14 @@ guide, "The Armory: Battle.net's profile API answers for Forever"). A tool on th
 reads the guild from it once a day and publishes the result as its own CurseForge addon, the
 **pack**. Parse Partout reads the pack when it is installed and works as today when it isn't.
 
-**Status: in progress.** Agreed with Codex (6 rounds) and approved by the owner (2026-12-03),
+**Status: delivered.** Agreed with Codex (6 rounds) and approved by the owner (2026-12-03),
 together with the reading of Blizzard's API terms (below). A measurement that contradicts a rule
 here wins: the rule changes in the same PR, and the plan goes back to review. Delivered: the
 probe (PR A, #57), the shared fetcher (wow-dev-tools #112), the builder (PR B, #58), the reader
-(PR C, #59), publishing, the task and the skill (PR D). Next: the first upload's steps (Delivery 5).
+(PR C, #59), publishing, the task and the skill (PR D, #61). The first upload (2026-12-04, file
+10044415, the owner having waived the notice week) and CurseForge's approval of the project
+(2026-12-05), after which the owner installed the pack from CurseForge; the daily task runs it.
+Announced in Parse Partout's v1.2.1 notes and README (PR E).
 
 ## Decided (the owner)
 
@@ -507,6 +510,10 @@ guild. So:
   from general view). The owner expects to delete daily (2026-12-03). PR D checks that a deleted
   file's link stops working, on the new project, before the first upload. If only archiving is
   possible, the plan comes back here before anything is uploaded.
+  **Checked 2026-12-05,** once CurseForge approved the project (before approval it serves no file
+  at all): the deleted test file reads `deleted` on CurseForge's API (file status 7, not 8,
+  `archived`), and its download links answer 403. A script gets 403 from the live file's links
+  too, so the owner's install from CurseForge is what shows a live file is served.
 - The README carries this section, French first.
 - No pack data, raw answers or names ever go into a repo, a test fixture, an issue or a PR.
   Tests use invented ids and invented data (the fixture rule).

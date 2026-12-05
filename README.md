@@ -14,6 +14,8 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 
 - **L'annuaire de la guilde** : qui est le main de ce personnage, dans quelle équipe de raid il
   joue, qui est en ligne et sur quel alt.
+- **L'Armurerie**, avec un second addon à installer : dans l'annuaire, les vrais niveaux de métier,
+  les recettes et le portrait de chaque membre, tirés de l'Armurerie de Blizzard.
 - **Les groupes de la guilde** : un onglet dans la recherche de groupe du jeu, pour monter un
   groupe entre membres de la guilde avant d'aller chercher ailleurs.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
@@ -110,6 +112,44 @@ L'annuaire lit la liste de la guilde et ses **notes publiques**. Rien n'est envo
 | Raider | son équipe, ou **Raideurs sans équipe** |
 | Member | **Amis de la guilde**, même avec une note d'équipe |
 | un autre rang | **Rangs non reconnus**, jamais classé au hasard |
+
+## L'Armurerie
+
+Le jeu ne donne ni le niveau d'un métier ni les recettes d'un membre. L'Armurerie de Blizzard,
+si : **Parse Partout Armurerie** est un second addon, à installer en plus, qui les apporte à
+l'annuaire. **Il n'apparaît pas dans la recherche de CurseForge** : ouvrez [sa page](https://www.curseforge.com/wow/addons/parse-partout-armurerie) et
+installez-le de là.
+
+Avec lui, au survol d'un membre, l'infobulle de l'annuaire donne aussi :
+- ses métiers avec leur niveau (« Métiers : Alchimie 300/300, Herboristerie 300/300 »), et ses
+  métiers secondaires (cuisine, secourisme, pêche) ;
+- le nombre de recettes qu'il connaît ;
+- son portrait, celui de l'Armurerie.
+
+**Ses données** viennent de l'Armurerie de Blizzard, par l'API de Battle.net. Le pack est refait
+chaque jour, et une nouvelle version sort quand ses données ont changé, au moins tous les 14
+jours ; sa version est leur date (`2026.12.04` : le 4 décembre 2026). Le bas de la liste dit de
+quand elles datent (« Armurerie : 4 déc. »). Après 15 jours, la mention passe à l'orange
+(« Armurerie : il y a 16 jours ») : votre copie, ou le pack lui-même, n'est plus à jour. Après 30
+jours, Parse Partout ne l'affiche plus.
+
+**Sans le pack,** l'annuaire fonctionne comme avant. Parse Partout le charge la première fois que
+l'annuaire s'affiche (à la fin du combat si vous êtes en combat), et `/pp erreurs` dit ce qu'il en
+est (« Armurerie : pack non installé », « pack du 4 déc. chargé »). L'option **Données de
+l'Armurerie** (page Annuaire) le laisse de côté.
+
+**Ce que publie le pack.** N'importe qui peut télécharger un addon sur CurseForge. Pour chaque
+membre de la guilde de niveau 10 ou plus, le pack contient son numéro sur l'Armurerie, ses métiers
+et leur niveau, ses recettes connues et le portrait que l'Armurerie fait de lui. Il ne contient
+aucun nom. Mais chaque numéro mène à un personnage sur l'Armurerie publique : lu avec l'API
+publique, le pack dit qui fait partie de Parse Partout et ce qu'il fabrique. Tout cela est déjà
+public sur l'Armurerie, un personnage à la fois ; le pack le rassemble pour la guilde.
+- **Pour ne plus y figurer,** chuchotez à un officier ou écrivez-lui sur le Discord. Vos
+  personnages sont retirés du prochain pack, le jour même, et les versions qui les contenaient
+  sont supprimées de CurseForge.
+- Les copies déjà téléchargées ne peuvent pas être reprises, mais Parse Partout cesse de montrer
+  un pack après 30 jours.
+- Seule la version la plus récente reste en ligne.
 
 ## Les groupes de la guilde
 
@@ -211,6 +251,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Afficher les nouveautés après une mise à jour** | coché |
 | Annuaire | **Afficher les mains** (aussi dans l'annuaire) | coché |
 | | **Ouvrir la fenêtre de guilde sur l'annuaire** | décoché |
+| | **Données de l'Armurerie** | coché |
 | Groupes | **Tableau des groupes de la guilde** | coché |
 | | **Annoncer chaque nouvelle candidature dans la discussion** | coché |
 | | **Jouer un son à chaque nouvelle candidature** | coché |
@@ -227,7 +268,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | `/pp groupes` | ouvrir les groupes de la guilde, dans la recherche de groupe |
 | `/pp nouveautes` | rouvrir la fenêtre des nouveautés |
 | `/pp version` | la version de l'addon et celle du jeu |
-| `/pp erreurs` | ce qui n'a pas pu se construire ou s'enregistrer (utile dans un rapport de bogue) |
+| `/pp erreurs` | ce qui n'a pas pu se construire ou s'enregistrer, et l'état de l'Armurerie (utile dans un rapport de bogue) |
 | `/pp aide` | toutes les commandes |
 
 Chaque commande a aussi son nom anglais (`help`, `language`, `groups`, `whatsnew`, `failures`).
@@ -254,7 +295,7 @@ autre client en anglais. Les noms des pages d'options changent de langue au `/re
   laissera la direction diffuser les équipes et les alts par l'addon.
 - **Les liens devinés se trompent parfois.** L'infobulle les signale ; `Main: Prénom Nom` dans la
   note de l'alt règle la question.
-- **Les métiers, sans leur niveau** : le jeu ne le donne pas. En combat dans une instance, le jeu
+- **Les métiers, sans leur niveau** : le jeu ne le donne pas (l'Armurerie, si). En combat dans une instance, le jeu
   les cache : l'annuaire garde ceux de la dernière lecture et les relit à la fin du combat.
 - **Les mains après une arrivée ou un départ.** Jusqu'à la réponse suivante du serveur, le bas de
   la liste ne montre que les alts reliés. Un `/guildinfo` tapé à la main s'affiche toujours.
@@ -278,6 +319,9 @@ l'application CurseForge, ou téléchargez le zip depuis les
 [Releases GitHub](https://github.com/Spotnick2/ParsePartout/releases) et décompressez-le dans le
 dossier `Interface\AddOns` de votre dossier de jeu Forever. Puis `/reload`, ou lancez le jeu.
 
+Pour l'Armurerie, installez aussi **Parse Partout Armurerie**. Il n'apparaît pas dans la
+recherche de CurseForge : ouvrez [sa page](https://www.curseforge.com/wow/addons/parse-partout-armurerie) et installez-le de là.
+
 ## Bogues et idées
 
 Ouvrez une [issue](https://github.com/Spotnick2/ParsePartout/issues/new/choose), en français ou en
@@ -288,7 +332,9 @@ une, et ce que dit `/pp erreurs`.
 
 Par Spotnick, pour la guilde Parse Partout. L'emblème est l'œuvre de la guilde. Les bibliothèques
 incluses gardent leurs auteurs : ChatThrottleLib (Mikk), LibStub, CallbackHandler-1.0 (l'équipe
-Ace3), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude) et LibGlass-1.0.
+Ace3), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude) et LibGlass-1.0. Les données de
+l'Armurerie viennent de l'API de Battle.net de Blizzard ; Parse Partout n'est ni fait ni approuvé
+par Blizzard Entertainment.
 
 ---
 
@@ -303,6 +349,8 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 
 - **The guild directory**: who is this character's main, which raid team they're on, who's online
   and on which alt.
+- **The Armory**, with a second addon to install: each guildmate's real profession skill, recipes
+  and portrait in the directory, from Blizzard's Armory.
 - **Guild groups**: a tab in the game's group finder, to fill a group within the guild before
   looking anywhere else.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
@@ -390,6 +438,42 @@ The directory reads the guild roster and its **public notes**. Nothing is sent a
 | Raider | their team, or **Raiders without a team** |
 | Member | **Friends of the guild**, even with a team note |
 | any other rank | **Unrecognized ranks**, never sorted by guesswork |
+
+### The Armory
+
+The game gives neither a profession's skill nor a guildmate's recipes. Blizzard's Armory does:
+**Parse Partout Armurerie** is a second addon, installed alongside, that brings them to the
+directory. **It doesn't show up in CurseForge's search**: open [its page](https://www.curseforge.com/wow/addons/parse-partout-armurerie) and install it
+from there.
+
+With it, hovering a guildmate in the directory also shows:
+- their professions with their skill ("Professions: Alchemy 300/300, Herbalism 300/300"), and
+  their secondary professions (cooking, first aid, fishing);
+- how many recipes they know;
+- their portrait, the Armory's.
+
+**Its data** comes from Blizzard's Armory, through Battle.net's API. The pack is rebuilt every
+day, and a new version comes out when its data changed, at least every 14 days; its version is
+the data's date (`2026.12.04`: December 4, 2026). The foot of the list says how old the data is
+("Armory: Dec 4"). Past 15 days it turns orange ("Armory: 16 days old"): your copy, or the pack
+itself, is out of date. Past 30 days, Parse Partout no longer shows it.
+
+**Without the pack,** the directory works as before. Parse Partout loads it the first time the
+directory shows (when the fight ends, if you're in combat), and `/pp failures` says how that went
+("Armory: pack not installed", "pack of Dec 4 loaded"). The **Armory data** option (Directory
+page) leaves it out.
+
+**What the pack publishes.** Anyone can download an addon from CurseForge. For each guild member
+at level 10 or up, the pack holds their Armory id, their professions and skill, their known
+recipes and the Armory's portrait of them. It holds no names. But each id leads to a character on
+the public Armory: read with the public API, the pack says who is in Parse Partout and what they
+craft. All of it is already public on the Armory, one character at a time; the pack gathers it
+for the guild.
+- **To be left out,** whisper an officer or message one on the Discord. Your characters leave the
+  next pack, that day, and the versions that held them are deleted from CurseForge.
+- Copies already downloaded can't be recalled, but Parse Partout stops showing a pack after 30
+  days.
+- Only the newest version stays online.
 
 ### Guild groups
 
@@ -486,6 +570,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **Show what's new after an update** | ticked |
 | Directory | **Show mains** (also in the directory) | ticked |
 | | **Open the guild window on the directory** | unticked |
+| | **Armory data** | ticked |
 | Groups | **Guild group board** | ticked |
 | | **Say each new application in chat** | ticked |
 | | **Play a sound for each new application** | ticked |
@@ -502,7 +587,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | `/pp groups` | open guild groups, in the group finder |
 | `/pp whatsnew` | open the What's new window again |
 | `/pp version` | the addon's version and the game's build |
-| `/pp failures` | what failed to build or register (useful in a bug report) |
+| `/pp failures` | what failed to build or register, and the Armory's state (useful in a bug report) |
 | `/pp help` | every command |
 
 Each command also has its French name (`aide`, `langue`, `groupes`, `nouveautes`, `erreurs`).
@@ -528,7 +613,7 @@ names change language at the next `/reload`.
   the leadership share teams and alts through the addon.
 - **Guessed links can be wrong.** The tooltip flags them; `Main: First Surname` in the alt's note
   settles it.
-- **Professions, without their skill level**: the game doesn't give it. In combat in an
+- **Professions, without their skill level**: the game doesn't give it (the Armory does). In combat in an
   instance the game hides them: the directory keeps the last ones it read and reads them again
   when the fight ends.
 - **Mains after someone joins or leaves.** Until the server's next answer, the bottom line shows
@@ -552,6 +637,9 @@ CurseForge app, or download the zip from
 [GitHub Releases](https://github.com/Spotnick2/ParsePartout/releases) and unzip it into the
 `Interface\AddOns` folder inside your Forever game folder. Then `/reload`, or start the game.
 
+For the Armory, also install **Parse Partout Armurerie**. It doesn't show up in CurseForge's
+search: open [its page](https://www.curseforge.com/wow/addons/parse-partout-armurerie) and install it from there.
+
 ### Bugs and ideas
 
 Open an [issue](https://github.com/Spotnick2/ParsePartout/issues/new/choose), in French or
@@ -562,7 +650,9 @@ what `/pp failures` says.
 
 By Spotnick, for the Parse Partout guild. The emblem is the guild's own artwork. The bundled
 libraries keep their authors: ChatThrottleLib (Mikk), LibStub, CallbackHandler-1.0 (the Ace3
-team), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude) and LibGlass-1.0.
+team), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude) and LibGlass-1.0. The Armory data
+comes from Blizzard's Battle.net API; Parse Partout is not made or endorsed by Blizzard
+Entertainment.
 
 ## Développement / Development
 
