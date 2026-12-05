@@ -1,6 +1,6 @@
 -- CraftersPanel.lua: what the guild crafters' page and drawer show (#8,
--- docs/CRAFTERS.md section 4), laid out on the owner's mockup (#8, 2026-12-05)
--- in the game's own art:
+-- docs/CRAFTERS.md section 4), laid out on the owner's mockup
+-- (docs/images/crafters-mockup.jpg) in the game's own art:
 --   - the page: "Artisans de la guilde" and Parse Partout over a search box,
 --     the profession dropdown and the Filters menu; the categories on the
 --     left in the auction house's navigation buttons (its atlases, three
