@@ -42,8 +42,11 @@ function Methods.UnlockHighlight(w) w._locked = false end
 
 -- Blizzard's mixins, which the dump's widget walk can't see (test_methods
 -- allows each pair, citing the file):
--- A WowScrollBoxList's data: the list it was given (ScrollBoxListMixin:SetDataProvider).
-function Methods.SetDataProvider(w, dp) w._dataProvider = dp end
+-- A WowScrollBoxList's data: the list it was given (ScrollBoxListMixin:SetDataProvider),
+-- and whether its scroll was kept (true: ScrollBoxConstants.RetainScrollPosition).
+function Methods.SetDataProvider(w, dp, retain) w._dataProvider = dp; w._retained = retain end
+-- Its two choices (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:16).
+ScrollBoxConstants = { RetainScrollPosition = true, DiscardScrollPosition = false }
 -- ScrollBoxListMixin:ScrollToNearest: the indexes asked for, in order.
 function Methods.ScrollToNearest(w, i) w._nearest = w._nearest or {}; w._nearest[#w._nearest + 1] = i end
 -- A WowStyle1DropdownTemplate's menu (DropdownButtonMixin:SetupMenu): the
@@ -859,6 +862,8 @@ WoW.templates.SearchBoxTemplate = unlessMissing(function(w) w.Instructions = tem
 WoW.templates.ScrollFrameTemplate = unlessMissing(function(w) w.ScrollBar = CreateFrame("EventFrame", nil, w) end)
 -- A ScrollBar's SetHideIfUnscrollable (ScrollBarMixin, Blizzard_SharedXML/Shared/Scroll/ScrollBar.lua:209).
 function Methods.SetHideIfUnscrollable(w, on) w._hideIfUnscrollable = on == true end
+-- Its thumb held down (ScrollBarMixin:IsThumbMouseDown, ScrollBar.lua:292): a test sets _thumbDown.
+function Methods.IsThumbMouseDown(w) return w._thumbDown == true end
 -- A filter dropdown's menu root, for a test to run SetupMenu's generator:
 -- each radio and checkbox kept with its text, its test and its action.
 function WoW.menuRoot()

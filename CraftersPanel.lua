@@ -381,9 +381,18 @@ local function initRow(b, el)
 end
 Panel.InitRow = initRow
 
-local function setItems(box, items)
+-- The same list redrawn keeps its scroll; discard starts it at the top.
+local function setItems(box, items, discard)
     local constants = rawget(_G, "ScrollBoxConstants")
-    box:SetDataProvider(CreateDataProvider(items), constants and constants.RetainScrollPosition)
+    box:SetDataProvider(CreateDataProvider(items), not discard and constants and constants.RetainScrollPosition or false)
+end
+
+-- What the list shows: a new one starts at the top (#97: from Tous les
+-- objets scrolled down, Enchantements opened at its bottom), the same one
+-- redrawn (a roster read, a name come in, a favourite) keeps its place.
+function Panel.ListQuery()
+    return table.concat({ tostring(view.node), view.text or "", tostring(view.line), tostring(view.known),
+        tostring(view.online), tostring(view.reagents), tostring(view.by), tostring(view.desc) }, "\001")
 end
 
 -- A list's box keeps a whole number of rows: the wheel moves it a row at a
@@ -874,10 +883,16 @@ local function buildDrawer(drawer)
     if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
     -- Scrolled by the wheel or the bar, it stops on a row's top: a crafter's
     -- two lines never part (#82's third review). The template's own handler
-    -- runs first and moves the bar; ours moves both to the stop.
+    -- runs first and moves the bar; ours moves both to the stop. The thumb
+    -- held, the bar sets the cursor's offset again every frame, the same one
+    -- while it rests: by direction it would flip between two rows each frame
+    -- (#97), so held, it goes to the nearest top.
     scroll:HookScript("OnVerticalScroll", function(self, offset)
         if du.snapping then return end
-        local to = Panel.SnapOffset(du.tops or {}, offset, du.offset or 0)
+        local bar = self.ScrollBar
+        local held = bar and bar.IsThumbMouseDown and bar:IsThumbMouseDown()
+        local to = held and Panel.NearestTop(du.tops or {}, offset)
+                   or Panel.SnapOffset(du.tops or {}, offset, du.offset or 0)
         du.offset = to
         if math.abs(to - offset) > 0.5 then
             du.snapping = true
@@ -1289,6 +1304,17 @@ function Panel.SnapOffset(tops, offset, prev)
     return 0
 end
 
+-- The thumb held: the nearest row's top, the same for the same offset (#97).
+function Panel.NearestTop(tops, offset)
+    if offset <= 0 or #tops == 0 then return 0 end
+    local best, gap = 0, math.huge
+    for _, t in ipairs(tops) do
+        local d = math.abs(t - offset)
+        if d < gap then best, gap = t, d end
+    end
+    return best
+end
+
 -- The content's height: its rows', padded so that its end, scrolled to, is a
 -- stop too (the last scroll then shows its rows whole, blank under them).
 function Panel.PadContent(tops, height, view)
@@ -1381,7 +1407,9 @@ function Panel.Redraw()
     end
     local items = {}
     for i, row in ipairs(rows) do items[i] = { row = row, odd = i % 2 == 1 } end
-    setItems(ui.list, items)
+    local query = Panel.ListQuery()
+    setItems(ui.list, items, query ~= ui.listQuery)
+    ui.listQuery = query
     ui.empty:SetText(#rows == 0 and L("CRAFTERS_EMPTY") or "")
     ui.count:SetText(#rows == 0 and "" or #rows == 1 and L("CRAFTERS_COUNT_ONE") or L("CRAFTERS_COUNT", #rows))
     local waiting = Live.Waiting()

@@ -237,6 +237,7 @@ local recorded = Kit.checkMethods({ allow = {
     ["Button:SetDefaultCallback"] = "WowDropdownFilterBehaviorMixin:SetDefaultCallback, a WowStyle1FilterDropdownTemplate's (Blizzard_Menu/MenuTemplates.lua:929, :970, :1005)",
     ["Button:SetIsDefaultCallback"] = "WowDropdownFilterBehaviorMixin:SetIsDefaultCallback (Blizzard_Menu/MenuTemplates.lua:934)",
     ["Button:ValidateResetState"] = "WowDropdownFilterBehaviorMixin:ValidateResetState (Blizzard_Menu/MenuTemplates.lua:953)",
+    ["Frame:IsThumbMouseDown"] = "ScrollBarMixin:IsThumbMouseDown, a ScrollFrameTemplate's ScrollBar (Blizzard_SharedXML/Shared/Scroll/ScrollBar.lua:292)",
     ["Frame:SetHideIfUnscrollable"] = "ScrollBarMixin:SetHideIfUnscrollable, a ScrollFrameTemplate's ScrollBar (Blizzard_SharedXML/Shared/Scroll/ScrollBar.lua:209, SecureUIPanelTemplates.lua:23)",
 } })
 -- What loading plus the exercise records today, rounded down: the exercise

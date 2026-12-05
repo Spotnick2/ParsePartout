@@ -333,6 +333,36 @@ eq(names(), "Cuirasse d'ardoise, Enchantement de bracelets : rêve, Potion de vi
 eq(ui.count:GetText(), "3 objets", "  the matching items counted")
 froot.items[2].select()
 
+-- A new list starts at the top; the same one redrawn keeps its place (#97:
+-- from Tous les objets scrolled down, Enchantements opened at its bottom).
+local function kept() return ui.list._retained end
+Live.Changed("roster")
+eq(kept(), true, "the same list redrawn (a roster read): its scroll kept")
+Panel.SelectNode("ench")
+eq(kept(), false, "  another category: back to the top")
+Panel.Redraw()
+eq(kept(), true, "  that one redrawn: kept")
+Panel.SelectNode("all")
+eq(kept(), false, "  Tous les objets again: the top")
+ui.search:SetText("elixir")
+eq(kept(), false, "  a search: the top (SetText runs OnTextChanged, as the client does)")
+ui.search:SetText("")
+local proot = WoW.menuRoot()
+ui.prof._menu(ui.prof, proot)
+proot.items[2].select()
+eq(kept(), false, "  a profession: the top")
+proot.items[1].select()
+froot.items[3].select()
+eq(kept(), false, "  a filter: the top")
+froot.items[3].select()
+Panel.SortBy("online")
+eq(kept(), false, "  a sort: the top")
+Panel.SortBy("online")
+eq(kept(), false, "  the sort reversed: the top")
+Panel.SortBy("name")
+Live.Changed("pack")
+eq(kept(), true, "  the pack read again: kept")
+
 -- The drawer: the potion's two recipes, each with its materials and people.
 Panel.Select(potion)
 local function drawn_()
@@ -870,6 +900,30 @@ eq(du_.scroll:GetVerticalScroll(), du_.tops[14], "  scrolled up into one: back t
 eq(Panel.SnapOffset({ 0, 26, 48, 86 }, 30, 0), 48, "SnapOffset: down to the next top")
 eq(Panel.SnapOffset({ 0, 26, 48, 86 }, 60, 86), 48, "  up to the top before")
 eq(Panel.SnapOffset({ 0, 26, 48, 86 }, -3, 26), 0, "  never above the first")
+-- The thumb held still, the bar sets the same offset every frame: it stays
+-- on one row, the nearest (#97: by direction, it flipped between two).
+local bar = du_.scroll.ScrollBar
+du_.scroll:SetVerticalScroll(0)
+bar._thumbDown = true
+local near = du_.tops[14] + math.floor((du_.tops[15] - du_.tops[14]) / 3)
+local seen = {}
+for _ = 1, 4 do
+    du_.scroll:SetVerticalScroll(near)
+    seen[#seen + 1] = du_.scroll:GetVerticalScroll()
+end
+eq(table.concat(seen, " "), table.concat({ du_.tops[14], du_.tops[14], du_.tops[14], du_.tops[14] }, " "),
+    "  the thumb held between two rows: the nearer one, frame after frame")
+local far = du_.tops[15] - math.floor((du_.tops[15] - du_.tops[14]) / 3)
+du_.scroll:SetVerticalScroll(far)
+du_.scroll:SetVerticalScroll(far)
+eq(du_.scroll:GetVerticalScroll(), du_.tops[15], "  nearer the next one: that one, and it stays")
+bar._thumbDown = nil
+du_.scroll:SetVerticalScroll(du_.tops[15] - 5)
+eq(du_.scroll:GetVerticalScroll(), du_.tops[14], "  let go, the wheel snaps by direction again: a little up is a row up")
+eq(Panel.NearestTop({ 0, 26, 48, 86 }, 30), 26, "NearestTop: the closer top")
+eq(Panel.NearestTop({ 0, 26, 48, 86 }, 40), 48, "  either way")
+eq(Panel.NearestTop({ 0, 26, 48, 86 }, 500), 86, "  past the last: the last")
+eq(Panel.NearestTop({ 0, 26, 48, 86 }, -3), 0, "  never above the first")
 -- Its bottom edge cuts nothing: a row that doesn't fit waits, and a heading
 -- with no row under it too.
 du_.scroll:SetHeight(300)
