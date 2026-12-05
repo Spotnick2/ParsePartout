@@ -28,6 +28,12 @@ The directory is a tab of the Guild & Communities window, right under the Chat t
 last tab, with a UI skin that lays out the tabs its own way). Make it the
 window's default view if you like. Or open it on its own with `/pp` or the minimap button.
 
+## Real profession skill, with the Armory
+
+Install **[Parse Partout Armurerie](https://www.curseforge.com/projects/1851901)** too, and the directory's tooltips show each
+guildmate's profession skill, how many recipes they know, and their portrait, from Blizzard's
+Armory. A new pack comes out when the data changes. Anyone can be left out: just ask an officer.
+
 ## A group, without leaving the guild
 
 ![Guild groups in the game's group finder (the demo, with invented names): seven groups recruiting, each with its instance, size, minimum level, roles wanted and age, and the state of the applications sent](https://media.forgecdn.net/attachments/2335/370/groupes-jpg.jpg)
@@ -105,6 +111,13 @@ L'annuaire est un onglet de la fenêtre Guilde et communautés, juste sous celui
 (ou sous le dernier onglet, avec une interface qui dispose les onglets à sa façon).
 Faites-en la vue par défaut de la fenêtre si vous le voulez. Ou ouvrez-le seul, avec `/pp` ou le
 bouton de la minicarte.
+
+## Les vrais niveaux de métier, avec l'Armurerie
+
+Installez aussi **[Parse Partout Armurerie](https://www.curseforge.com/projects/1851901)**, et l'infobulle de l'annuaire montre le
+niveau de métier de chaque membre, le nombre de recettes qu'il connaît et son portrait, tirés de
+l'Armurerie de Blizzard. Un nouveau pack sort quand les données changent. Chacun peut ne pas y
+figurer : il suffit de le demander à un officier.
 
 ## Un groupe, sans quitter la guilde
 
