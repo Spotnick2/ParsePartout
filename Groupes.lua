@@ -1078,17 +1078,19 @@ function Groupes.NewCore(d, carry)
     -- After each roster read (stamped with now() by GroupesLive): an entry,
     -- or an applicant, whose owner reads plainly offline in a read newer than
     -- its last message is hidden until its next message. A missing row or a
-    -- secret flag proves nothing.
-    function core.RosterChanged(readAt)
+    -- secret flag proves nothing. `same`: the read changed no row (Roster's
+    -- "same", #89), so the board redraws only for an entry it hid.
+    function core.RosterChanged(readAt, same)
         readAt = readAt or now()
+        local hid = false
         local function check(guid, item)
             if item.hidden or not item.heardAt or item.heardAt >= readAt then return end
             local row = d.byGuid(guid)
-            if row and row.offline == true then item.hidden = true end
+            if row and row.offline == true then item.hidden, hid = true, true end
         end
         for _, rec in pairs(entries) do if rec.kind and not rec.removed then check(rec.guid, rec) end end
         if live(own.L) then for guid, reg in pairs(own.L.regs) do check(guid, reg) end end
-        changed()
+        if hid or not same then changed() end
     end
 
     ----------------------------------------------------------------------------

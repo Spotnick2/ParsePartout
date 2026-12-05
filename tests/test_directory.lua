@@ -555,4 +555,34 @@ eq(section(sorted("rank", true, { mains = false }), "gris"),
 eq(section(sorted("level", true, { mains = false }), "direction"), "=Bob Mare|=Zoe Lys",
     "  the Direction ignores the sort there too")
 
+-- Names that fold alike keep one order whatever order the client listed
+-- them in (#89: a model outlives the read that built it): then by GUID.
+-- Alts, a section, the Direction.
+local rosa = row("Rosa Pin", 4, "Parse Orange")
+local elise1, elise2 = row("\195\137lise Roy", 5, "Main: Rosa Pin"), row("Elise Roy", 5, "Main: Rosa Pin")
+local ana1, ana2 = row("Ana Vif", 4, "Parse Bleu"), row("ana vif", 4, "Parse Bleu")
+local theo1, theo2 = row("Th\195\169o Lune", 2), row("Theo Lune", 2)
+eq(D.Key(elise1.name), D.Key(elise2.name), "(the two alts' names fold alike)")
+local function order(rows)
+    local model = D.Build(rows)
+    local out = {}
+    for _, c in ipairs(model.personOf[rosa.guid].alts) do out[#out + 1] = c.guid end
+    for _, s in ipairs({ "bleu", "direction" }) do
+        for _, p in ipairs(model.sections[s]) do out[#out + 1] = p.guid end
+    end
+    return table.concat(out, " ")
+end
+eq(order({ rosa, elise1, elise2, ana1, ana2, theo1, theo2 }), order({ theo2, theo1, ana2, ana1, elise2, elise1, rosa }),
+    "names that fold alike: one order, whatever the client's")
+
+-- Patch (#89): presence on the model's characters, a main's or an alt's;
+-- one the model doesn't hold says so (Roster builds it again).
+local patched = D.Build({ rosa, elise1 })
+check(D.Patch(patched, { { guid = elise1.guid, online = true, zone = "Tanaris" } }), "Patch: an alt's presence")
+local pe = patched.personOf[elise1.guid].alts[1]
+check(pe.online == true and pe.zone == "Tanaris", "  online, in its zone")
+check(D.Patch(patched, { { guid = rosa.guid, online = true, zone = "Gadgetzan" } })
+    and patched.personOf[rosa.guid].main.zone == "Gadgetzan", "  a main's")
+check(not D.Patch(patched, { { guid = elise2.guid, online = true, zone = "" } }), "  one it doesn't hold: false")
+
 done("test_directory")

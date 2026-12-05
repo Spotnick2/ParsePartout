@@ -273,6 +273,27 @@ check(not A._test.filter(nil, "CHAT_MSG_SYSTEM", secret), "a secret line: not hi
 WoW.fire("CHAT_MSG_SYSTEM", secret)
 eq(A.Current(7).accounts, 2, "  nor read")
 
+-- A reply that still counts the roster before a join (#89): the numbers stay
+-- out of date, and a read that changed nothing asks again once the gap
+-- allows (Codex on #89's plan).
+WoW.advance(A.GAP)
+show()
+WoW.advance(0.3)
+local asked = asks
+table.insert(WoW.guild.members, member("Lina Ferrand", 5))
+WoW.advance(A.GAP)
+PP.Roster.Update()
+eq(asks, asked + 1, "a join while shown: asked")
+WoW.advance(0.3)
+eq(footer(), "Personnages : 8 · Alts reliés : 1", "  its reply still counting 7 players: the linked alts alone")
+server.players = 8
+WoW.advance(A.GAP)
+PP.Roster.Update()
+eq(asks, asked + 2, "  a read that changed nothing, the numbers out of date: asked again")
+WoW.advance(0.3)
+eq(footer(), "Personnages : 8 · Mains : 2 · Alts : 6 (1 relié)", "  then the right numbers")
+PP.Window.Hide()
+
 -- Another guild: nothing kept, nothing asked.
 WoW.guild.name = "Autre Guilde"
 PP.Roster.Update()

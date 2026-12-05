@@ -272,5 +272,144 @@ check(Roster.Home(), "its name known: ours")
 eq(requests, asked + 1, "  and a fresh roster is asked for")
 check(Roster.Model() ~= nil, "  and read")
 
+-- #89: a read that changed nothing says "same": the rows (their very tables)
+-- and the model are the last read's, and its time moves on. In a big guild
+-- the roster event comes every few seconds, mostly with nothing new.
+local function notices(fn)
+    seen = {}
+    fn()
+    return table.concat(seen, ",")
+end
+local m = WoW.guild.members
+m[2].prof1 = { 182, "Herboristerie" }
+Roster.Update()
+local model89, _, at89 = Roster.Model()
+local leia = Roster.ByGuid("Player-1-00000002")
+WoW.epoch = WoW.epoch + 120
+eq(notices(Roster.Update), "same", "a read that changed nothing: \"same\"")
+check(Roster.Model() == model89, "  the same model")
+check(Roster.ByGuid("Player-1-00000002") == leia, "  the same row, its professions read again but equal")
+eq(select(3, Roster.Model()), at89 + 120, "  the read's time moves on (the footer's age)")
+m[1], m[4] = m[4], m[1]
+eq(notices(Roster.Update), "same", "the client's order changed, nothing else: \"same\"")
+check(Roster.Model() == model89, "  the same model")
+m[1], m[4] = m[4], m[1]
+Roster.Update()
+-- Presence (online, zone): "rows", the model patched, not rebuilt.
+local kira = Roster.ByGuid("Player-1-00000003")
+m[3].online = true
+eq(notices(Roster.Update), "rows", "a member logs in: \"rows\"")
+check(Roster.Model() == model89, "  the model kept")
+check(model89.personOf["Player-1-00000003"].main.online, "  online in it")
+check(Roster.ByGuid("Player-1-00000003") ~= kira and Roster.ByGuid("Player-1-00000003").online,
+    "  a new row, online (a row is never changed in place)")
+check(Roster.ByGuid("Player-1-00000002") == leia, "  the others' rows kept")
+m[4].zone = "Tanaris"
+Roster.Update()
+local alt89 = model89.personOf["Player-1-00000004"].alts[1]
+eq(alt89.guid .. " " .. alt89.zone, "Player-1-00000004 Tanaris", "an alt changes zone: in the model too")
+check(Roster.Model() == model89, "  the same model")
+m[3].online, m[4].zone = false, "Orgrimmar"
+Roster.Update()
+check(not model89.personOf["Player-1-00000003"].main.online, "  logged off again: offline in it")
+local leiaProfs = Roster.ByGuid("Player-1-00000002").profs
+m[2].zone = "Darnassus"
+Roster.Update()
+check(leiaProfs ~= nil and Roster.ByGuid("Player-1-00000002").profs == leiaProfs, "  a new row keeps the equal professions list")
+m[2].zone = "Orgrimmar"
+Roster.Update()
+-- Anything else: a new model.
+local function rebuilt(label, change, undo)
+    local before = Roster.Model()
+    change()
+    local said = notices(Roster.Update)
+    check(said == "rows" and Roster.Model() ~= before, label)
+    undo()
+    Roster.Update()
+end
+rebuilt("a level: a new model", function() m[2].level = 59 end, function() m[2].level = 60 end)
+rebuilt("  a note", function() m[2].note = "Parse Bleu" end, function() m[2].note = "Parse Orange" end)
+rebuilt("  a rank", function() m[2].rank = 3 end, function() m[2].rank = 2 end)
+rebuilt("  a class", function() m[2].class, m[2].className = "MAGE", "Mage" end,
+    function() m[2].class, m[2].className = "WARRIOR", "Guerrier" end)
+rebuilt("  a name", function() m[2].name = "Leia Meneuse" end, function() m[2].name = "Leia Lead" end)
+rebuilt("  a profession", function() m[2].prof1 = { 186, "Minage" } end, function() m[2].prof1 = { 182, "Herboristerie" } end)
+rebuilt("  a profession more", function() m[2].prof2 = { 186, "Minage" } end, function() m[2].prof2 = nil end)
+rebuilt("  a race", function() m[2].race = 1 end, function() m[2].race = nil end)
+rebuilt("  a join", function() table.insert(m, member("Noé Carde", 5, "Player-1-00000006")) end,
+    function() table.remove(m) end)
+local gone
+rebuilt("  a leave", function() gone = table.remove(m) end, function() table.insert(m, gone) end)
+rebuilt("  one leaves as another joins", function() gone = m[4]; m[4] = member("Noé Carde", 5, "Player-1-00000006") end,
+    function() m[4] = gone end)
+-- Why a read isn't complete: a change when it changes, "same" while it holds.
+model89, _, at89 = Roster.Model()
+m[2].guid = nil
+eq(notices(Roster.Update), "rows", "a read incomplete: \"rows\"")
+WoW.epoch = WoW.epoch + 60
+eq(notices(Roster.Update), "same", "  incomplete again, nothing new: \"same\"")
+eq(select(3, Roster.Model()), at89, "  the last complete read's time kept")
+m[2].guid = "Player-1-00000002"
+eq(notices(Roster.Update), "rows", "  complete again: \"rows\"")
+-- The same valid rows, complete now (the unfilled row was someone leaving).
+m[2].guid = nil
+Roster.Update()
+local leaving = table.remove(m, 2)
+eq(notices(Roster.Update), "rows", "the same valid rows, complete now: \"rows\"")
+eq(Roster.Model().personOf["Player-1-00000002"], nil, "  the model without the one who left")
+leaving.guid = "Player-1-00000002"
+table.insert(m, 2, leaving)
+Roster.Update()
+-- Another guild: told once.
+WoW.guild.name = "Autre Guilde"
+eq(notices(Roster.Update), "guild,rows", "another guild: told once")
+eq(notices(Roster.Update), "same", "  then \"same\"")
+WoW.guild.name = "Parse Partout"
+eq(notices(Roster.Update), "guild,rows", "back: told")
+
+-- #89's measure in the stub client: a guild of 443, its model built as the
+-- Annuaire does. Without the guild club, a read that changed nothing, or
+-- only presence, allocates a fraction of one that changed a note (the model
+-- built again). The club's own tables, one per member and read (as in game),
+-- are another matter: reported with it, not checked.
+local big = guild()
+big.members = {}
+for i = 1, 443 do
+    big.members[i] = member(("Perso%d Essai"):format(i), i % 6, ("Player-1-%08X"):format(0x10000 + i),
+        { online = i % 3 == 0, note = i % 5 == 0 and ("Main: Perso%d Essai"):format(i - 1) or "",
+          prof1 = { 171, "Alchimie" } })
+end
+WoW.guild = big
+Roster.Update()
+Roster.Model()
+local function cost(change)
+    if change then change() end
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local before = collectgarbage("count")
+    Roster.Update()
+    Roster.Model()
+    local kb = collectgarbage("count") - before
+    collectgarbage("restart")
+    return kb
+end
+local function note7() big.members[7].note = big.members[7].note == "" and "Parse Bleu" or "" end
+local function online9() big.members[9].online = not big.members[9].online end
+local function measure()
+    cost(); cost(note7); cost(online9)                        -- each path once, warm
+    return cost(), cost(online9), cost(note7)
+end
+local function report(label, idle, presence, changed)
+    io.write(("  (443 members, %s: nothing changed %.0f KB, a login %.0f KB, a note %.0f KB)\n")
+        :format(label, idle, presence, changed))
+end
+report("the club read", measure())
+WoW.noClub = true
+local idle, presence, changed = measure()
+report("no club", idle, presence, changed)
+check(idle * 5 < changed, "a read that changed nothing allocates a fraction of one that rebuilds")
+check(presence * 5 < changed, "  a login too (the model patched)")
+WoW.noClub = nil
+
 C_GuildInfo.GuildRoster = realRoster
 done("test_roster")

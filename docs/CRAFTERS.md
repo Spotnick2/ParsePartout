@@ -338,8 +338,10 @@ name the drawer shows: online, the character playing (Codex on #82).
   whisper targets come from the newest roster rows (`Roster.ByGuid`), a character with no row
   there being unknown; `Roster.Model()`, which may be the last complete snapshot, supplies only
   the alt links.
-- **Presence is live:** every roster read redraws the counts and the drawer, and the
-  whisper targets with them. While the roster read is incomplete (`Roster.Model()`'s reason), the
+- **Presence is live:** every roster read that changed something redraws the counts and the
+  drawer, and the whisper targets with them. A read that changed nothing (Roster's `same`, #89)
+  keeps the counts and only redraws an open page; AltStable's `ProvenanceChanged` (which
+  characters are the player's) reads the counts again. While the roster read is incomplete (`Roster.Model()`'s reason), the
   drawer says so.
 - **Online state** comes from the roster read (`Roster.lua`, `online`); "on another character"
   comes from `Roster.Model()`'s people (`personOf`, the Annuaire's alt links, which are guesses

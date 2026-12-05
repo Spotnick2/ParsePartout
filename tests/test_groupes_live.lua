@@ -98,12 +98,22 @@ core.GroupChanged = groupChanged
 WoW.group = nil
 
 -- Each roster read is stamped with the board's clock.
-local stamps = {}
+local stamps, sames = {}, {}
 local rosterChanged = core.RosterChanged
-core.RosterChanged = function(at) stamps[#stamps + 1] = at; return rosterChanged(at) end
+core.RosterChanged = function(at, same)
+    stamps[#stamps + 1], sames[#stamps + 1] = at, same
+    return rosterChanged(at, same)
+end
 WoW.advance(30)
 PP.Roster.Update()
 check(#stamps >= 1 and stamps[#stamps] == GetTime(), "a roster read reaches the board, stamped now")
+eq(sames[#stamps], true, "  one that changed nothing too, said so (#89)")
+local zone1 = WoW.guild.members[1].zone
+WoW.guild.members[1].zone = "Tanaris"
+PP.Roster.Update()
+eq(sames[#stamps], false, "  one that changed a row, said so")
+WoW.guild.members[1].zone = zone1
+PP.Roster.Update()
 core.RosterChanged = rosterChanged
 
 --------------------------------------------------------------------------------

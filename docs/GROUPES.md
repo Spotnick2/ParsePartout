@@ -127,7 +127,10 @@ ParsePartout.lua`
   back. Only an explicit `GX` / `LX` retires an `id`.
 - **Logoff**: an entry whose owner's row reads `offline` in a roster read **newer than the
   entry's last message** is hidden and can't be applied to; a newer message shows it again;
-  expiry drops it. A missing row or a secret flag proves nothing. One's own application to a
+  expiry drops it. A missing row or a secret flag proves nothing. Every read counts, one that
+  changed no row too (Roster's `same`, #89): the owner may have logged in, posted and logged off
+  between two reads that both read them offline. Such a read redraws the board only when it
+  hid something. One's own application to a
   hidden listing is kept, its actions disabled, and comes back with it. (P8: a logoff read offline 17 s after the last message, GuildSpy loaded.)
 - **Filled**: the size reaches the capacity, or the need reaches `0/0/0` → `GX f`. A join from
   outside the board changes the size only.

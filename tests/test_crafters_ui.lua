@@ -422,6 +422,31 @@ eq(Live.Counts(potion).online, 1, "a roster read redraws the counts (the alt log
 WoW.guild.members[3].online = true
 WoW.fire("GUILD_ROSTER_UPDATE")
 WoW.advance(1)
+-- A read that changed nothing (#89): the counts kept, the page told of it
+-- (an incomplete read's age). AltStable learning which characters are the
+-- player's reads them again (Codex on #89's plan).
+local heard = {}
+Live.OnChange(function(what) heard[#heard + 1] = what end)
+local counted = Live.Counts(potion)
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+check(Live.Counts(potion) == counted, "a roster read that changed nothing: the counts kept")
+eq(heard[#heard], "read", "  the page told of the read")
+local asCallbacks, realAltStable = {}, rawget(_G, "AltStable")
+rawset(_G, "AltStable", { PUBLIC_API_VERSION = 1, PUBLIC_API_FEATURES = {},
+                 GetCharacterProvenance = function() return "third-party" end,
+                 RegisterCallback = function(event, fn) asCallbacks[event] = fn end })
+Live._test.watchAltStable()
+eq(asCallbacks.ProvenanceChanged, nil, "AltStable without its provenance feature: not watched")
+_G.AltStable.PUBLIC_API_FEATURES.provenance = true
+Live._test.watchAltStable()
+check(asCallbacks.ProvenanceChanged ~= nil, "AltStable's ProvenanceChanged watched")
+asCallbacks.ProvenanceChanged("ProvenanceChanged")
+check(Live.Counts(potion) ~= counted, "  a provenance change: the counts read again")
+eq(heard[#heard], "own", "  and redrawn")
+_G.AltStable.RegisterCallback = function() error("boom") end
+check(not PP.API.AltStableOn("ProvenanceChanged", "provenance", function() end), "  its error stays its own")
+rawset(_G, "AltStable", realAltStable)
 
 -- An incomplete read: the drawer says presence may be off.
 table.insert(WoW.guild.members, member("", 910099))

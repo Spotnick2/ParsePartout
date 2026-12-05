@@ -332,7 +332,12 @@ end
 local FIELDS = { "name", "guid", "rank", "rankIndex", "level", "class", "classToken", "zone", "note", "online",
                  "profs", "race" }
 
-local function byName(a, b) return a.key < b.key end
+-- Ties by name, A to Z, then GUID: two names that fold alike keep one order
+-- whatever order the client listed them in (#89).
+local function byName(a, b)
+    if a.key ~= b.key then return a.key < b.key end
+    return (a.guid or "") < (b.guid or "")
+end
 
 -- A character's professions in a steady order, so each column of the grid
 -- mostly reads one way: crafting first, gathering second (by skill line:
@@ -506,7 +511,7 @@ function Directory.Build(rows)
     -- 3. Order: the leaders by rank, everyone else by name; alts by name.
     local function byRank(a, b)
         if a.main.rankIndex ~= b.main.rankIndex then return (a.main.rankIndex or 99) < (b.main.rankIndex or 99) end
-        return a.key < b.key
+        return byName(a, b)
     end
     for s, list in pairs(model.sections) do table.sort(list, s == "direction" and byRank or byName) end
     for _, t in pairs(model.teams) do
@@ -515,6 +520,25 @@ function Directory.Build(rows)
     end
     for _, p in pairs(personFor) do table.sort(p.alts, byName) end
     return model
+end
+
+-- Presence moved and nothing else (Roster.Update, #89): each row's character
+-- takes its online and zone. Nothing Build makes depends on them: Stats,
+-- OnlineAlts, ActiveAlt and Flatten read them when called. False when a
+-- row's character isn't in the model (build it again then).
+function Directory.Patch(model, rows)
+    for _, r in ipairs(rows) do
+        local p = model.personOf[r.guid]
+        local c = p and p.main.guid == r.guid and p.main or nil
+        if p and not c then
+            for _, a in ipairs(p.alts) do
+                if a.guid == r.guid then c = a break end
+            end
+        end
+        if not c then return false end
+        c.online, c.zone = r.online == true, r.zone
+    end
+    return true
 end
 
 -- The guild in numbers, whatever the filters: characters; mains (one per
@@ -589,10 +613,7 @@ local function compareBy(by, desc, a, b, zoneOf)
 end
 
 -- Ties by name, A to Z, then GUID: the same order from one read to the next.
-local function byNameThenGuid(a, b)
-    if a.key ~= b.key then return a.key < b.key end
-    return (a.guid or "") < (b.guid or "")
-end
+local byNameThenGuid = byName
 
 -- A person whose rows show no zone: sorted as a character without one.
 local NOWHERE = { zone = "" }

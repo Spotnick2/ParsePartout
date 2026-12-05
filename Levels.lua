@@ -67,13 +67,16 @@ local function onRoster(what)
     end
     local rows = PP.Roster.CompleteRows()
     if not rows then return end
-    local reached
-    reached, seen = Levels.Reached(seen, rows, API.LevelCap())
     -- The first read after both were off (at a read, or turned off since:
     -- Levels.Muted) only records: a level gained while muted isn't news,
     -- turned back on before any read too (Codex, #26).
     local wasMuted = muted
     muted = PP.db.capChat == false and PP.db.capSound == false
+    -- A read that changed nothing reaches no level, but it is a read: the
+    -- mute above ends with it (#89).
+    if what == "same" and seen then return end
+    local reached
+    reached, seen = Levels.Reached(seen, rows, API.LevelCap())
     if #reached == 0 or wasMuted or API.AddOnLoaded("GuildSpy") then return end
     if PP.db.capSound ~= false then Levels.Sound() end
     if PP.db.capChat == false then return end

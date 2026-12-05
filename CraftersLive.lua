@@ -80,10 +80,11 @@ local function notify(what)
     end
 end
 
--- Something the lists depend on changed: the roster and the pack invalidate
--- the counts and the people.
+-- Something the lists depend on changed: the roster, the pack and which
+-- characters are the player's own ("own", AltStable's word) invalidate the
+-- counts and the people.
 function Live.Changed(what)
-    if what == "roster" or what == "pack" then generation = generation + 1 end
+    if what == "roster" or what == "pack" or what == "own" then generation = generation + 1 end
     -- The Armory switch turned on with the page open: the pack is read now
     -- (or after combat), as on the page's show.
     if what == "pack" and Live.On() and PP.CraftersTab.IsShown() then
@@ -555,10 +556,25 @@ function Live.Toggled()
     notify("toggle")
 end
 
--- A new roster read redraws the counts and the drawer (presence is live).
-PP.Roster.OnChange(function()
-    if Live.On() then Live.Changed("roster") end
+-- A roster read that changed something redraws the counts and the drawer
+-- (presence is live). One that changed nothing keeps the counts; a page
+-- shown redraws for the age of an incomplete read (#89).
+PP.Roster.OnChange(function(what)
+    if not Live.On() then return end
+    if what == "same" then notify("read") else Live.Changed("roster") end
 end)
+
+-- AltStable learning that a character is the player's (a scan, a sync from
+-- another of their accounts) changes which crafters are "mine": the counts
+-- are read again. Roster reads used to do it every few seconds (#89).
+local function watchAltStable()
+    API.AltStableOn("ProvenanceChanged", "provenance", function()
+        if Live.On() then Live.Changed("own") end
+    end)
+end
+local login = CreateFrame("Frame")
+login:SetScript("OnEvent", watchAltStable)
+API.RegisterEvents(login, { "PLAYER_LOGIN" })
 
 Live._test = {
     reset = function()
@@ -574,4 +590,5 @@ Live._test = {
     retired = function() return retired end,
     events = events,
     canMake = canMake,
+    watchAltStable = watchAltStable,
 }

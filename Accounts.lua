@@ -184,14 +184,15 @@ end
 -- read's members are compared with the last one's, so one leaving as another
 -- joins (the same count) is seen too. An incomplete read compares nothing,
 -- and gives the last complete model (Roster.Model). Another guild: nothing
--- of this one kept.
+-- of this one kept. A read that changed nothing has the same members, but
+-- it still retries an ask the numbers are waiting for (#89).
 PP.Roster.OnChange(function(what)
     if what == "guild" then
         current = nil
         return
     end
     local model, why = PP.Roster.Model()
-    if model and not why then
+    if what == "rows" and model and not why then
         local now = PP.Roster.Names()
         if current and members and not same(members, now) then current.old = true end
         members = now

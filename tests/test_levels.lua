@@ -238,6 +238,18 @@ read()
 m("Mia Roche").level = 60
 PP.Settings.SetCapSound(true)
 eq(#read(), 1, "the sound alone off, then on again: the level-up said")
+-- A read that changed nothing (#89) is still a read: it ends a mute, so the
+-- next level-up is said (Codex on #89's plan).
+table.insert(WoW.guild.members, member("R\195\169mi Sorel", 59, "MAGE", true))
+read()
+PP.Settings.SetCapChat(false)
+PP.Settings.SetCapSound(false)
+read()
+PP.Settings.SetCapChat(true)
+read()
+m("R\195\169mi Sorel").level = 60
+eq(#read(), 1, "a read that changed nothing ends a mute: the next level-up said")
+PP.Settings.SetCapSound(true)
 C_GuildInfo.GuildRoster = realRoster
 
 -- Another guild: nothing; back in Parse Partout, its first read only records.

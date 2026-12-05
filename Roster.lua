@@ -29,7 +29,13 @@ local races               -- the last race ids read, by GUID, kept as profs are 
 local listeners = {}
 
 -- fn(what): "guild" (the guild changed: drop everything about the old one),
--- "rows" (a new read).
+-- "rows" (a read that changed something: a member, a field, why it isn't
+-- complete) or "same" (a read that changed nothing, #89). In a big guild
+-- GUILD_ROSTER_UPDATE comes every few seconds, mostly with nothing new: on
+-- "same" the rows, the lookups and the model are the last read's, and a
+-- listener skips what only a change can alter. It still hears of the read,
+-- for what goes by the clock: an age on screen, a retry, the group board's
+-- logoff rule (docs/GROUPES.md).
 function Roster.OnChange(fn) listeners[#listeners + 1] = fn end
 local function notify(what)
     for _, fn in ipairs(listeners) do
@@ -53,46 +59,80 @@ local function offlineHidden()
     return ok and not API.IsSecret(on) and on == false
 end
 
--- One read of the client's roster: its valid rows, and why it isn't complete
--- (nil when it is: a positive total, that many valid rows, distinct GUIDs).
--- The rows decide, whatever hides members (GuildSpy's API.ReadRoster checks,
--- measured 70338); "offline" when rows are missing with the legacy flag off.
+-- Two professions lists ({ { id, name } }) with the same content.
+local function sameProfs(a, b)
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" or #a ~= #b then return false end
+    for i = 1, #a do
+        if a[i].id ~= b[i].id or a[i].name ~= b[i].name then return false end
+    end
+    return true
+end
+
+-- One read of the client's roster: its valid rows, why it isn't complete
+-- (nil when it is: a positive total, that many valid rows, distinct GUIDs),
+-- and what changed since the newest read (#89): nil (nothing), "presence"
+-- (only online, offline or zone, in the rows listed in `moved`) or "rows"
+-- (a member in or out, a name, a rank, a level, a note, a class, professions,
+-- a race). The client's order doesn't count: it re-sorts its roster (the
+-- guild window's columns). An unchanged member keeps the newest read's row
+-- table and a changed one gets a new table: a row is never changed in place.
+-- The rows decide completeness, whatever hides members (GuildSpy's
+-- API.ReadRoster checks, measured 70338); "offline" when rows are missing
+-- with the legacy flag off.
 function Roster.ReadClient()
     local out, reason = {}, nil
     local total = num((GetNumGuildMembers()))
     if not total or total <= 0 then return out, "empty" end
-    local seen = {}
+    -- Unreadable in combat in an instance (#46): the last read's professions,
+    -- so the icons don't vanish for the fight, and a read again once it lifts.
+    -- Read first, so each member is compared whole.
+    local read, readRaces = API.ClubProfessions()
+    profsDeferred = read == nil
+    profs = read or profs or {}
+    races = readRaces or races or {}                 -- the same rule for the races (#73)
+    local seen, kind, moved = {}, nil, nil
     for i = 1, total do
         local name, rank, rankIndex, level, class, zone, note, _, online, _, token,
               _, _, _, _, _, guid = GetGuildRosterInfo(i)
         name, rank, rankIndex, guid = str(name), str(rank), num(rankIndex), str(guid)
         if name and name ~= "" and rank and rankIndex and guid and guid:find("^Player%-") and not seen[guid] then
             seen[guid] = true
-            out[#out + 1] = {
-                name = name, guid = guid, rank = rank, rankIndex = rankIndex,
-                level = num(level), class = str(class) or "", classToken = str(token),
-                zone = str(zone) or "", note = str(note) or "",
-                online = not API.IsSecret(online) and online == true,
-                -- Read as a plain false: proof of a logoff. A secret flag reads
-                -- neither online nor offline (the group board's hiding rule, #6).
-                offline = not API.IsSecret(online) and online == false,
-            }
+            level, class, token = num(level), str(class) or "", str(token)
+            zone, note = str(zone) or "", str(note) or ""
+            -- Read as a plain false: proof of a logoff. A secret flag reads
+            -- neither online nor offline (the group board's hiding rule, #6).
+            local on = not API.IsSecret(online) and online == true
+            local off = not API.IsSecret(online) and online == false
+            local pr, race = profs[guid], API.RaceName(races[guid])
+            local was = byGuid[guid]
+            local same = was and was.name == name and was.rank == rank and was.rankIndex == rankIndex
+                and was.level == level and was.class == class and was.classToken == token
+                and was.note == note and was.race == race and sameProfs(was.profs, pr)
+            if same and was.online == on and was.offline == off and was.zone == zone then
+                out[#out + 1] = was
+            else
+                if same then pr = was.profs end
+                local r = { name = name, guid = guid, rank = rank, rankIndex = rankIndex, level = level,
+                            class = class, classToken = token, zone = zone, note = note,
+                            online = on, offline = off, profs = pr, race = race }
+                out[#out + 1] = r
+                if same then
+                    kind = kind or "presence"
+                    moved = moved or {}
+                    moved[#moved + 1] = r
+                else
+                    kind = "rows"
+                end
+            end
         else
             reason = "rows"
         end
     end
+    -- Distinct GUIDs, each one the newest read's: the same members if as many.
+    if #out ~= #rows then kind = "rows" end
     if reason and offlineHidden() then reason = "offline" end
-    -- Unreadable in combat in an instance (#46): the last read's professions,
-    -- so the icons don't vanish for the fight, and a read again once it lifts.
-    local read, readRaces = API.ClubProfessions()
-    profsDeferred = read == nil
-    profs = read or profs or {}
-    races = readRaces or races or {}                 -- the same rule for the races (#73)
-    for _, r in ipairs(out) do
-        r.profs = profs[r.guid]
-        r.race = API.RaceName(races[r.guid])
-    end
-    return out, reason
+    return out, reason, kind, moved
 end
 
 -- True only in the guild the addon is for (Directory.GUILD_NAME). Anywhere
@@ -113,11 +153,25 @@ function Roster.Update()
     end
     if not Roster.Home() then
         -- Nothing of another guild is read or kept.
-        rows, byKey, byGuid, why = {}, {}, {}, g and "notours" or "noguild"
+        local r = g and "notours" or "noguild"
+        if why == r and #rows == 0 then
+            notify("same")
+            return
+        end
+        rows, byKey, byGuid, why = {}, {}, {}, r
         notify("rows")
         return
     end
-    local read, reason = Roster.ReadClient()
+    local read, reason, kind, moved = Roster.ReadClient()
+    -- Another reason, or a complete read and none held (a new guild): a change.
+    if reason ~= why or (not reason and not complete) then kind = "rows" end
+    if not kind then
+        -- Nothing changed (#89): the rows, the lookups and the model stand.
+        -- A complete read is still the newest complete one (the footer's age).
+        if not reason then complete.at = time() end
+        notify("same")
+        return
+    end
     local Key = PP.Directory.Key
     rows, byKey, byGuid, why = read, {}, {}, reason
     for _, r in ipairs(read) do
@@ -125,7 +179,15 @@ function Roster.Update()
         if byKey[k] == nil then byKey[k] = r else byKey[k] = false end   -- false: two of them
         byGuid[r.guid] = r
     end
-    if not reason then complete = { rows = read, at = time() } end
+    if not reason then
+        -- Only presence moved since the last complete read (the newest, as
+        -- the reason is the same): its model is patched, not rebuilt (#89).
+        if kind == "presence" and (not complete.model or PP.Directory.Patch(complete.model, moved)) then
+            complete.rows, complete.at = read, time()
+        else
+            complete = { rows = read, at = time() }
+        end
+    end
     notify("rows")
 end
 
