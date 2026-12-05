@@ -132,6 +132,42 @@ if (-not (Test-Path -LiteralPath (Join-Path $LibGlass "Tools\deploy.ps1"))) {
     exit 1
 }
 Write-LibGlassPinStatus $RepoRoot $LibGlass "this deploy tests a library the release won't ship"
+
+# LibForeverRecipes-1.0 (#8): what its XML loads, the XML and LICENSE, and
+# nothing else, into Libs\LibForeverRecipes-1.0 (emptied first). Every file
+# is checked here, before LibGlass's deploy (the first change to AddOns), so
+# a missing checkout or file leaves the installed addon as it was.
+function Get-RecipesFiles {
+    $xml = Join-Path $LibRecipes "LibForeverRecipes-1.0.xml"
+    if (-not (Test-Path -LiteralPath $xml -PathType Leaf)) {
+        Write-Error "LibForeverRecipes checkout not found at $LibRecipes (clone github.com/Spotnick2/LibForeverRecipes there, or set `$env:LIBFOREVERRECIPES); nothing was deployed"
+        exit 1
+    }
+    $text = (Get-Content -LiteralPath $xml -Raw) -replace '(?s)<!--.*?-->', ''
+    $scripts = @([regex]::Matches($text, '<Script\s+file="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+    if ($scripts.Count -eq 0) { Write-Error "LibForeverRecipes-1.0.xml at $LibRecipes loads no script; nothing was deployed"; exit 1 }
+    $files = @("LibForeverRecipes-1.0.xml", "LICENSE") + $scripts
+    foreach ($f in $files) {
+        if (-not (Test-Path -LiteralPath (Join-Path $LibRecipes $f) -PathType Leaf)) {
+            Write-Error "LibForeverRecipes at $LibRecipes is missing $f; nothing was deployed"; exit 1
+        }
+    }
+    return $files
+}
+function Deploy-Recipes($files) {
+    $to = Join-Path $dest "Libs\LibForeverRecipes-1.0"
+    if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Recurse -Force }
+    foreach ($f in $files) {
+        $out = Join-Path $to $f
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $out) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $LibRecipes $f) -Destination $out -Force
+    }
+    $head = (git -C $LibRecipes rev-parse --short HEAD 2>$null)
+    Write-Host "  Libs\LibForeverRecipes-1.0 ($($files.Count - 2) scripts, $head)"
+}
+$recipesFiles = Get-RecipesFiles
+Write-LibGlassPinStatus $RepoRoot $LibRecipes "this deploy tests a library the release won't ship" "Libs/LibForeverRecipes-1.0"
+
 # The library first: its deploy checks the checkout and may refuse, and a
 # refusal must leave the deployed addon as it was.
 & pwsh -NoProfile -File (Join-Path $LibGlass "Tools\deploy.ps1") -Addon ParsePartout -AddOnsPath $AddOnsPath
@@ -170,30 +206,7 @@ Get-ChildItem -LiteralPath $dest -File -Recurse | Where-Object { $_.FullName -no
         }
     }
 
-# LibForeverRecipes-1.0 (#8): what its XML loads, the XML and LICENSE, and
-# nothing else, into Libs\LibForeverRecipes-1.0 (emptied first).
-function Deploy-Recipes {
-    $xml = Join-Path $LibRecipes "LibForeverRecipes-1.0.xml"
-    if (-not (Test-Path -LiteralPath $xml)) {
-        Write-Error "LibForeverRecipes checkout not found at $LibRecipes (clone github.com/Spotnick2/LibForeverRecipes there, or set `$env:LIBFOREVERRECIPES)"
-        exit 1
-    }
-    Write-LibGlassPinStatus $RepoRoot $LibRecipes "this deploy tests a library the release won't ship" "Libs/LibForeverRecipes-1.0"
-    $text = (Get-Content -LiteralPath $xml -Raw) -replace '(?s)<!--.*?-->', ''
-    $scripts = @([regex]::Matches($text, '<Script\s+file="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-    $to = Join-Path $dest "Libs\LibForeverRecipes-1.0"
-    if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Recurse -Force }
-    foreach ($f in @("LibForeverRecipes-1.0.xml", "LICENSE") + $scripts) {
-        $src = Join-Path $LibRecipes $f
-        if (-not (Test-Path -LiteralPath $src)) { Write-Error "LibForeverRecipes at $LibRecipes is missing $f"; exit 1 }
-        $out = Join-Path $to $f
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $out) | Out-Null
-        Copy-Item -LiteralPath $src -Destination $out -Force
-    }
-    $head = (git -C $LibRecipes rev-parse --short HEAD 2>$null)
-    Write-Host "  Libs\LibForeverRecipes-1.0 ($($scripts.Count) scripts, $head)"
-}
-Deploy-Recipes
+Deploy-Recipes $recipesFiles
 
 if ($Probe) { Deploy-Probe }
 Deploy-Pack

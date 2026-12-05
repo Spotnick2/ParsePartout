@@ -132,6 +132,23 @@ people = C.People(C.CraftersOf({ spells = { 31 } }, index), d)
 eq(people[1].state, "online", "a crafter offline in the snapshot but online in the newest read: online")
 byGuid[rows[3].guid] = rows[3]
 
+-- Online in the snapshot but missing from the newest (incomplete) read: unknown, never whispered.
+local snap = { name = "Lorn Vessik", guid = rows[2].guid, online = true, offline = false }
+byId[102], byGuid[rows[2].guid] = snap, nil
+people, counts = C.People(C.CraftersOf({ spells = { 11 } }, index), d)
+local lorn
+for _, e in ipairs(people) do if e.chars[1].guid == rows[2].guid then lorn = e end end
+eq(lorn.state, "unknown", "online in the snapshot, absent from the newest read: unknown")
+eq(lorn.target, nil, "  no whisper target")
+eq(counts.online, 1, "  not counted online (only Zeph, on an alt)")
+-- Online in both: whispered on the newest row, not the snapshot's.
+local fresh = { name = "Lorn Vessik", guid = rows[2].guid, online = true, offline = false }
+byGuid[rows[2].guid] = fresh
+people = C.People(C.CraftersOf({ spells = { 11 } }, index), d)
+for _, e in ipairs(people) do if e.chars[1].guid == rows[2].guid then lorn = e end end
+check(lorn.target == fresh, "  the whisper target is the newest read's row")
+byId[102], byGuid[rows[2].guid] = rows[2], rows[2]
+
 -- A character not in the roster isn't shown.
 local lost = C.People({ { id = 999, skill = 300, spells = { 11 } } }, d)
 eq(#lost, 0, "a pack character missing from the roster isn't added")
@@ -172,7 +189,7 @@ eq(keys(C.List(cat, { by = "level" }, ld)), "i5002,i5001,e40,i5003", "by level, 
 eq(keys(C.List(cat, { by = "level", desc = true }, ld)), "i5001,i5002,e40,i5003", "  descending, no level still last")
 eq(keys(C.List(cat, { by = "crafters", desc = true }, ld)), "e40,i5001,i5002,i5003", "by crafters, most first")
 eq(keys(C.List(cat, { by = "online", desc = true }, ld)), "e40,i5001,i5002,i5003", "by online, ties by name")
-eq(keys(C.List(cat, { desc = true }, ld)), "i5003,e40,i5002,i5001", "by name descending")
+eq(keys(C.List(cat, { desc = true }, ld)), "e40,i5002,i5001,i5003", "by name descending, a name still loading still last")
 eq(keys(C.List(cat, { by = "nonsense" }, ld)), "i5001,i5002,e40,i5003", "an unknown column sorts by name")
 ld.counts = function() return nil end
 eq(keys(C.List(cat, { known = true }, ld)), "", "without the pack, the crafter filters keep nothing")

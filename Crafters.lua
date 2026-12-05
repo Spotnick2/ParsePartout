@@ -159,7 +159,8 @@ Crafters.STATE_ORDER = STATE_ORDER
 --   personOf(guid)   the Annuaire's person ({ main, alts }), or nil
 --   latest(guid)     the newest roster row for a guid (Roster.ByGuid): the
 --                    model may be the last complete snapshot, so presence
---                    never comes from it
+--                    and the whisper target never come from it; nil (not in
+--                    the newest read) is unknown
 --   key(name)        the name's sorting key (Directory.Key)
 -- One entry per person, two alts who both craft it are one:
 --   { person, chars = { crafter rows }, skill, state, target (the row to
@@ -191,8 +192,11 @@ function Crafters.People(crafters, d)
         local state, target, guess = "offline", nil, false
         local anyUnknown = false
         for _, row in ipairs(e.chars) do
-            local p = presence(d.latest(row.guid) or row)
-            if p == "online" and state ~= "online" then state, target = "online", row end
+            -- The newest read only: a character it lacks (an incomplete read)
+            -- is unknown, whatever the snapshot said, and is never whispered.
+            local latest = d.latest(row.guid)
+            local p = presence(latest)
+            if p == "online" and state ~= "online" then state, target = "online", latest end
             if p == "unknown" then anyUnknown = true end
         end
         if state ~= "online" and e.person then
@@ -289,13 +293,16 @@ function Crafters.List(cat, opts, d)
             return c and (by == "online" and c.online or c.total) or nil
         end
     end
-    local function byName(a, b)
+    -- A name still loading sorts last in either direction.
+    local function byName(a, b, desc)
         local ka, kb = nameKey(a), nameKey(b)
         if ka ~= kb then
             if ka == false then return false end
             if kb == false then return true end
+            if desc then return ka > kb end
             return ka < kb
         end
+        if desc then return a.key > b.key end
         return a.key < b.key
     end
     table.sort(out, function(a, b)
@@ -309,8 +316,7 @@ function Crafters.List(cat, opts, d)
             end
             return byName(a, b)
         end
-        if opts.desc then return byName(b, a) end
-        return byName(a, b)
+        return byName(a, b, opts.desc)
     end)
     return out
 end
