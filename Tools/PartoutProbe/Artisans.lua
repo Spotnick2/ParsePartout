@@ -305,6 +305,9 @@ local function showPage(how)
     local top, seen = topLevel()
     ui.page:SetFrameStrata(f:GetFrameStrata())
     ui.page:SetFrameLevel(math.min(top + 1, 9000))
+    -- A path's signals count from our page's show: what the owner did before
+    -- (opening a profession) is not the step's action.
+    A.since = {}
     ui.page:Show()
     ui.tab:SetChecked(true)
     setNative(f, false)
@@ -399,7 +402,7 @@ local function listen()
     for _, e in ipairs(EVENTS) do all[#all + 1] = e end
     for _, e in ipairs(WATCH) do all[#all + 1] = e end
     Probe:RegisterEvents(events, all)
-    Probe:OnBlocked(function(event, addon, func)
+    L.onBlocked(function(event, addon, func)
         A.blocked = A.blocked + 1
         say("blocked: " .. show(event) .. " " .. show(addon) .. " " .. show(func))
     end)
@@ -510,15 +513,48 @@ local function dismissed()
     if ui.page:IsShown() then return false, "our page shows: now do the step's action" end
     return false, "click our tab (Guilde, under Blizzard's)"
 end
-local function stillHidden()
+-- Whether the dismissal came from the step's own action (Codex, #80): `want`
+-- lists what the dismissing signal must start with, `deny` the signals that
+-- mean another way out was taken (a tab clicked during a cast step, Esc
+-- during the link's). Either one failing makes the attempt inconclusive.
+local function starts(s, prefixes)
+    for _, p in ipairs(prefixes or {}) do
+        if type(s) == "string" and s:sub(1, #p) == p then return p end
+    end
+end
+local function verdict(rule)
     local ok, d = dismissed()
-    say("path: " .. d .. " | " .. tabsText())
-    return ok and not ui.page:IsShown(), d
+    if not ok or not rule then return ok, d end
+    if rule.want and not starts(A.hideWhy, rule.want) then
+        return false, "inconclusive: not dismissed by the step's action (" .. table.concat(rule.want, " or ") .. "): " .. d
+    end
+    for sig in pairs(A.since) do
+        local hit = starts(sig, rule.deny)
+        if hit then return false, "inconclusive: " .. hit .. " came first or with it: " .. d end
+    end
+    return true, d
 end
-local function path(text, screenshot)
+local function path(text, screenshot, rule)
     return { text = text .. "\nThe step ends by itself once our page is gone; press Done if it stays.",
-        when = mark, wait = dismissed, timeout = 180, check = stillHidden, screenshot = screenshot }
+        when = mark, wait = dismissed, timeout = 180, screenshot = screenshot,
+        check = function()
+            local ok, d = verdict(rule)
+            say("path: " .. d .. " | " .. tabsText())
+            return ok and not ui.page:IsShown(), d
+        end }
 end
+-- Ways out that aren't a step's action: a native tab, the window closed.
+local CLICKS = { "mouseup Professions", "show BookPage", "TRADE_SKILL_CLOSE", "window hidden", "show WhatsTraining" }
+local RULES = {
+    selectedTab = { want = { "mouseup Professions", "show CraftingPage", "TRADE_SKILL_SHOW" },
+                    deny = { "mouseup ProfessionsOverviewTab", "show BookPage", "TRADE_SKILL_CLOSE", "window hidden" } },
+    overview = { want = { "mouseup ProfessionsOverviewTab", "show BookPage" },
+                 deny = { "TRADE_SKILL_CLOSE", "window hidden" } },
+    otherTab = { want = { "mouseup Professions", "show CraftingPage", "TRADE_SKILL_SHOW" },
+                 deny = { "mouseup ProfessionsOverviewTab", "show BookPage", "TRADE_SKILL_CLOSE", "window hidden" } },
+    noClick = { deny = CLICKS },     -- a cast, a link: whatever dismisses, never a click or a close
+    whatsTraining = { want = { "show WhatsTrainingCraftingPage" }, deny = { "TRADE_SKILL_CLOSE", "window hidden" } },
+}
 
 -- The kill switch's path (F13): ours closes with no native selection, and
 -- the native tab of the page underneath gets its checkmark back.
@@ -746,23 +782,45 @@ end
 -- The taint log
 --------------------------------------------------------------------------------
 
+-- Each write is read back (SetCVar's own `success` can be false, and a
+-- pcall's true says only that it didn't throw: Codex, #80). The value found
+-- before is kept until the restore is read back, so a failed restore can be
+-- tried again.
 local function setTaintLog(on)
     local d = db()
     local getC, setC = get("C_CVar.GetCVar"), get("C_CVar.SetCVar")
-    if on then
-        local okG, prev = pcall(getC or error, "taintLog")
-        if d and d.taintPrev == nil then d.taintPrev = okG and prev or "0" end
-        return Probe:Try("SetCVar taintLog 1", setC, "taintLog", "1")
+    local function read()
+        local ok, v = pcall(getC or error, "taintLog")
+        return ok and v ~= nil and tostring(v) or nil
     end
-    local prev = d and d.taintPrev or "0"
-    if d then d.taintPrev = nil end
-    return Probe:Try("SetCVar taintLog " .. tostring(prev), setC, "taintLog", prev)
+    local want
+    if on then
+        if d and d.taintPrev == nil then d.taintPrev = read() or "0" end
+        want = "1"
+    else
+        want = d and d.taintPrev or "0"
+    end
+    local okS, success = pcall(setC or error, "taintLog", want)
+    local now = read()
+    if not (okS and success ~= false and now == want) then
+        return false, string.format("taintLog not set to %s: SetCVar %s, reads %s", want,
+            okS and show(success) or ("threw " .. show(success)), show(now))
+    end
+    if not on and d then d.taintPrev = nil end
+    return true, "taintLog " .. now
 end
 
 --------------------------------------------------------------------------------
 -- The procedure
 --------------------------------------------------------------------------------
 
+-- A taint button's step stays (Retry) until the write reads back: the
+-- experiment never starts uninstrumented, nor the cleanup ends unrestored.
+local function taintStep(on)
+    local ok, text = setTaintLog(on)
+    if not ok then error(text, 0) end
+    return true, text
+end
 local function windowShown()
     local f = frame()
     if f and f:IsShown() then return true, "shown" end
@@ -787,14 +845,14 @@ local steps = {
       button = "Build", run = build, check = function() return ui ~= nil, tabsText() end, screenshot = "artisans tab" },
     { text = "The professions this character knows.", auto = true, run = function() local t = professions(); say(t); return true, t end },
     path("Open one of your professions (its tab). Click our tab, then click that same profession's tab again (the one selected under ours).",
-        "artisans after the selected tab"),
-    path("Click our tab, then click the overview tab (the book, at the top)."),
-    path("Click our tab, then click the overview tab again (selected under ours)."),
-    path("Click our tab, then another profession's tab. (Skip if you have only one.)"),
-    path("Open a profession. Click our tab, then cast that same profession from your spellbook or an action bar."),
-    path("Click our tab, then cast another profession from your spellbook or an action bar. (Skip if you have only one.)"),
+        "artisans after the selected tab", RULES.selectedTab),
+    path("Click our tab, then click the overview tab (the book, at the top).", nil, RULES.overview),
+    path("Click our tab, then click the overview tab again (selected under ours).", nil, RULES.overview),
+    path("Click our tab, then another profession's tab. (Skip if you have only one.)", nil, RULES.otherTab),
+    path("Open a profession. Click our tab, then cast that same profession from your spellbook or an action bar.", nil, RULES.noClick),
+    path("Click our tab, then cast another profession from your spellbook or an action bar. (Skip if you have only one.)", nil, RULES.noClick),
     { text = "Open a profession, then press Link: its link is printed in chat.", button = "Link", run = printLink },
-    path("Click our tab, then click the link in chat."),
+    path("Click our tab, then click the link in chat.", nil, RULES.noClick),
     { text = "Click our tab, then press Off: our page closes as Parse Partout's switch would (no native selection).",
       button = "Off", run = switchOff, check = function() return ui ~= nil and not ui.page:IsShown(), tabsText() end,
       screenshot = "artisans after off" },
@@ -812,7 +870,7 @@ local steps = {
           return false, "waiting for SKILL_LINES_CHANGED"
       end, timeout = 300, check = function() return not ui.page:IsShown(), sinceText() .. " | " .. tabsText() end },
     { text = "Press Taint on: the taint log stays on until the end (Finish turns it off; /fp partout taintoff if you stop early).",
-      button = "Taint on", run = function() return setTaintLog(true) end },
+      button = "Taint on", run = function() return taintStep(true) end },
     { text = "Click our tab. Then click and scroll where Blizzard's controls sit under it (the recipe list, the search box, Create).\nDid any of Blizzard's controls react?", ask = true },
     { text = "Close our page (a native tab). Now use the window: search a recipe, select one, craft one if you can, open the overview.\nDid any error or \"blocked\" message appear?",
       ask = true, check = blockedNone },
@@ -831,11 +889,11 @@ local steps = {
       ask = true, check = blockedNone },
     { text = "Leave combat.", wait = function() return A.combat and A.combat.ended, "waiting for the end of combat" end, timeout = 300,
       check = function() return true, tabsText() end },
-    { text = "Press Taint off: the taint log goes back as it was.", button = "Taint off", run = function() return setTaintLog(false) end },
+    { text = "Press Taint off: the taint log goes back as it was.", button = "Taint off", run = function() return taintStep(false) end },
     { text = "Type /reload to save the results.", reload = true },
 }
 Probe:Steps("artisans", steps)
-Probe:Command("taintoff", function() setTaintLog(false) end, "the artisans procedure's taint log back as it was (#8)")
+Probe:Command("taintoff", function() say(select(2, setTaintLog(false))) end, "the artisans procedure's taint log back as it was (#8)")
 
 -- What run #645 left open (docs/FOREVER-PROBE.md, C2 and C3): the paths whose
 -- step ended before our tab was clicked, the covers over the rank bars, and
@@ -852,13 +910,13 @@ local steps2 = {
     { text = "Open the profession window (the micro button), then press Build: our test tab appears at the bottom of the tab column.",
       button = "Build", run = function() listen(); return build() end,
       check = function() return ui ~= nil, tabsText() end, screenshot = "artisans2 tab" },
-    path("Open one of your professions (its tab). " .. OURS .. "click another profession's tab."),
-    path("Open one of your professions. " .. OURS .. "cast that same profession (the spellbook or an action bar)."),
-    path(OURS .. "cast another of your professions (the spellbook or an action bar)."),
+    path("Open one of your professions (its tab). " .. OURS .. "click another profession's tab.", nil, RULES.otherTab),
+    path("Open one of your professions. " .. OURS .. "cast that same profession (the spellbook or an action bar).", nil, RULES.noClick),
+    path(OURS .. "cast another of your professions (the spellbook or an action bar).", nil, RULES.noClick),
     { text = "Open one of your professions, then press Link: its link is printed in chat.", button = "Link", run = printLink },
-    path(OURS .. "click the link in chat."),
+    path(OURS .. "click the link in chat.", nil, RULES.noClick),
     (function()
-        local s = path(OURS .. "click WhatsTraining's tab (the \"?\").", "artisans2 after whatstraining")
+        local s = path(OURS .. "click WhatsTraining's tab (the \"?\").", "artisans2 after whatstraining", RULES.whatsTraining)
         s.when = function()
             local ok, why = wtLoaded()
             if ok then mark() end
@@ -873,16 +931,17 @@ local steps2 = {
     { text = "Click the overview tab (the book, at the top), then our tab.\nDo any of the profession bars still show over the blue page?",
       ask = true, screenshot = "artisans2 overview bars covered" },
     { text = "Press Taint on: the taint log stays on until Taint off, two steps on (/fp partout taintoff if you stop early).",
-      button = "Taint on", run = function() return setTaintLog(true) end },
+      button = "Taint on", run = function() return taintStep(true) end },
     { text = "Open one of your professions and click our tab. Over the blue page: roll the mouse wheel, then click a few times on its left half, where the recipe list is underneath. Then click the profession's tab to come back.\nDid the recipe list scroll, or did another recipe get selected?",
       ask = true, check = blockedNone },
-    { text = "Press Taint off: the taint log goes back as it was.", button = "Taint off", run = function() return setTaintLog(false) end },
+    { text = "Press Taint off: the taint log goes back as it was.", button = "Taint off", run = function() return taintStep(false) end },
     { text = "Type /reload to save the results.", reload = true },
 }
 Probe:Steps("artisans2", steps2)
 
 NS._test = NS._test or {}
-NS._test.artisans = { steps = steps, steps2 = steps2, A = A, build = build, showPage = showPage, hidePage = hidePage, mark = mark,
+NS._test.artisans = { steps = steps, steps2 = steps2, A = A, verdict = verdict, RULES = RULES,
+    setTaintLog = setTaintLog, taintStep = taintStep, build = build, showPage = showPage, hidePage = hidePage, mark = mark,
     dismissed = dismissed, switchOff = switchOff, names = names, coldItems = coldItems, itemsAnswered = itemsAnswered,
     itemsReport = itemsReport, buildIndex = buildIndex, cost = cost, drawerOpen = drawerOpen, drawerHeld = drawerHeld,
     drawerClose = drawerClose, onEvent = onEvent, ui = function() return ui end, nativeSelected = nativeSelected,

@@ -65,6 +65,14 @@ wtPage:Hide()
 
 built = Ar.build()
 check(built, "with the window there, build makes our tab and page")
+
+-- A blocked action reaches every procedure's count: the artisans listener
+-- (started by build) never replaces the group board's (one module, Codex #80).
+local G = P.groupes.G
+local g0, a0 = G.blocked, Ar.A.blocked
+WoW.fire("ADDON_ACTION_BLOCKED", "SomeAddon", "SomeFunction()")
+eq(G.blocked, g0 + 1, "a blocked action still counts for the group board")
+eq(Ar.A.blocked, a0 + 1, "  and for the artisans procedure")
 local ui = Ar.ui()
 local _, under = ui.tab:GetPoint(1)
 eq(under, f.Professions2Tab, "our tab hangs under the lowest shown native tab")
@@ -158,6 +166,58 @@ path("the trade skill closed", function() WoW.fire("TRADE_SKILL_CLOSE") end, "TR
 path("WhatsTraining's page shown", function() wtPage:Show() end, "show WhatsTrainingCraftingPage")
 wtPage:Hide()
 check(#Ar.steps2 > 0, "the follow-up procedure (artisans2) is defined")
+
+-- Each step's own action (Codex, #80): a dismissal by another way out is
+-- inconclusive. What came before our page's show (opening a profession)
+-- doesn't count.
+local function attempt(before, act)
+    Ar.mark()
+    if before then before() end
+    ours()
+    act()
+end
+attempt(function() release(f.Professions1Tab) end, function() WoW.fire("TRADE_SKILL_SHOW") end)
+check((Ar.verdict(Ar.RULES.noClick)), "a cast's dismissal passes, the tab clicked before our page not counted")
+attempt(nil, function() release(f.Professions1Tab) end)
+local okC, whyC = Ar.verdict(Ar.RULES.noClick)
+check(not okC and tostring(whyC):find("inconclusive", 1, true) ~= nil, "a tab clicked in a cast step: inconclusive [" .. tostring(whyC) .. "]")
+attempt(nil, function() WoW.fire("TRADE_SKILL_CLOSE") end)
+check(not Ar.verdict(Ar.RULES.noClick), "Esc in the link's step: inconclusive")
+attempt(nil, function() release(f.ProfessionsOverviewTab) end)
+check(not Ar.verdict(Ar.RULES.otherTab), "the overview clicked in the other-tab step: inconclusive")
+attempt(nil, function() release(f.Professions1Tab) end)
+check((Ar.verdict(Ar.RULES.otherTab)), "  another profession's tab passes it")
+attempt(nil, function() WoW.fire("TRADE_SKILL_CLOSE") end)
+check(not Ar.verdict(Ar.RULES.whatsTraining), "the window closed in WhatsTraining's step: inconclusive")
+attempt(nil, function() WoW.fire("TRADE_SKILL_SHOW") end)
+check(not Ar.verdict(Ar.RULES.whatsTraining), "  and a cast there too: not its page's show")
+
+-- The taint log (Codex, #80): each write read back; a refused restore keeps
+-- the value found before, so it can be tried again.
+PartoutProbeDB = PartoutProbeDB or {}
+local cvar, refuse, ignore = "0", false, false
+rawset(_G, "C_CVar", {
+    GetCVar = function() return cvar end,
+    SetCVar = function(_, v)
+        if refuse then return false end
+        if ignore then return true end       -- says yes, changes nothing
+        cvar = v; return true
+    end,
+})
+ignore = true
+check(not Ar.setTaintLog(true), "a write that says yes but doesn't take is a failure (read back)")
+ignore = false
+check((Ar.setTaintLog(true)), "taint log on, read back")
+eq(cvar, "1", "  it is on")
+refuse = true
+local okT, whyT = Ar.setTaintLog(false)
+check(not okT, "a refused restore is a failure [" .. tostring(whyT) .. "]")
+eq(PartoutProbeDB.artisans.taintPrev, "0", "  the value found before is kept")
+check(not pcall(Ar.taintStep, false), "  the Taint off step stays (it throws, so Retry)")
+refuse = false
+check((Ar.setTaintLog(false)), "the retry restores it")
+eq(cvar, "0", "  back as it was")
+eq(PartoutProbeDB.artisans.taintPrev, nil, "  and only then forgotten")
 
 -- Before any action, the wait doesn't pass on an earlier step's state.
 Ar.mark()
