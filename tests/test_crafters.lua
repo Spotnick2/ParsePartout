@@ -34,11 +34,11 @@ eq(index[99], nil, "a recipe nobody knows has no list")
 
 -- Invented recipes, as lib:Recipes() gives them (spell, record).
 local RECIPES = {
-    { 11, { line = 171, makes = 5001, level = 40 } },           -- an item
-    { 12, { line = 186, makes = 5001, level = 40 } },           -- the same item, another profession (Gold Bar's case)
-    { 30, { line = 186, makes = 5002, level = 20 } },
+    { 11, { line = 171, makes = 5001, level = 40, learn = 150 } },  -- an item
+    { 12, { line = 186, makes = 5001, level = 40, learn = 125 } },  -- the same item, another profession (Gold Bar's case)
+    { 30, { line = 186, makes = 5002, level = 20, learn = 100 } },
     { 31, { line = 186, makes = 5003 } },                       -- no required level
-    { 40, { line = 333, enchant = true } },                     -- an enchantment
+    { 40, { line = 333, enchant = true, learn = 110 } },        -- an enchantment
     { 41, { line = 333 } },                                     -- makes nothing, not an enchantment: not listed
 }
 local function iter(list)
@@ -51,6 +51,7 @@ local gold = cat.byKey["i5001"]
 eq(#gold.spells, 2, "an item two recipes make is one row with both")
 check(gold.lines[171] and gold.lines[186], "  of both professions")
 eq(gold.level, 40, "  its required level")
+eq(gold.learn, 125, "  the lowest skill its recipes are learned at")
 local ench = cat.byKey["e40"]
 check(ench and ench.enchant == 40 and ench.item == nil, "an enchantment is a row of its own, by its spell")
 eq(cat.byKey["e41"], nil, "  and a recipe that makes nothing else isn't one")
@@ -153,12 +154,66 @@ byId[102], byGuid[rows[2].guid] = rows[2], rows[2]
 local lost = C.People({ { id = 999, skill = 300, spells = { 11 } } }, d)
 eq(#lost, 0, "a pack character missing from the roster isn't added")
 
--- Order: same state by skill, highest first, then by name.
-byGuid[rows[3].guid] = { name = "Tamsa Oruel", guid = rows[3].guid, online = true, offline = false }
+-- Order: same state by name, whatever the skill (every one of them knows
+-- the recipe; the skill has its own column).
+byGuid[rows[3].guid] = { name = "Aldo Fenwick", guid = rows[3].guid, online = true, offline = false }
 byId[103] = byGuid[rows[3].guid]
 people = C.People(C.CraftersOf({ spells = { 11, 30, 31 } }, index), d)
-eq(people[1].chars[1].name, "Lorn Vessik", "two online: the higher skill first (280)")
-eq(people[2].chars[1].name, "Tamsa Oruel", "  then the lower (120)")
+eq(people[1].chars[1].name, "Aldo Fenwick", "two online: by name, the lower skill (120) first")
+eq(people[2].chars[1].name, "Lorn Vessik", "  then the higher (280)")
+
+-- Online: sorted by the name shown, the character playing (Codex on #82):
+-- Aldo offline and Zeph Quarrin online are one person, shown as Zeph, after Lorn.
+local aldoOff = { name = "Aldo Fenwick", guid = rows[3].guid, online = false, offline = true }
+local zephOn = { name = "Zeph Quarrin", guid = rows[1].guid, online = true, offline = false }
+byGuid[rows[3].guid], byId[103], byGuid[rows[1].guid] = aldoOff, aldoOff, zephOn
+local pair = { main = { guid = rows[3].guid, name = "Aldo Fenwick" }, alts = { { guid = rows[1].guid, name = "Zeph Quarrin" } } }
+local savedP1, savedP3 = persons[rows[1].guid], persons[rows[3].guid]
+persons[rows[1].guid], persons[rows[3].guid] = pair, pair
+people = C.People(C.CraftersOf({ spells = { 11, 30, 31 } }, index), d)
+eq(people[1].chars[1].name, "Lorn Vessik", "online, by the name shown: Lorn first")
+eq(people[2].target.name, "Zeph Quarrin", "  then the person shown as Zeph, though Aldo sorts first among its characters")
+persons[rows[1].guid], persons[rows[3].guid] = savedP1, savedP3
+byGuid[rows[1].guid], byGuid[rows[3].guid], byId[103] = rows[1], rows[3], rows[3]
+
+-- A proven character of the player's leaves its person (Codex on #82): Zeph
+-- Quarrin is mine, Lorn Vessik joined to his person by a guessed note. Lorn
+-- stays a guildmate, online, whispered.
+persons[rows[2].guid] = zeph
+zeph.alts[2] = { guid = rows[2].guid, name = rows[2].name, linkGuess = true }
+d.mine = function(guid) return guid == rows[1].guid end
+people = C.People(C.CraftersOf({ spells = { 11 } }, index), d)
+local mineE, lornE
+for _, e in ipairs(people) do
+    if e.mine then mineE = e elseif e.chars[1].guid == rows[2].guid then lornE = e end
+end
+check(mineE and #mineE.chars == 1 and mineE.chars[1].guid == rows[1].guid, "the proven character: an entry of its own, mine")
+eq(mineE.person, nil, "  without the person: its presence its own, never through a guessed link")
+check(lornE and #lornE.chars == 1 and lornE.state == "online" and lornE.target.guid == rows[2].guid,
+    "  the guessed one stays a guild crafter, online, whispered")
+d.mine = nil
+people = C.People(C.CraftersOf({ spells = { 11 } }, index), d)
+eq(#people, 1, "  without the dependency: one person, as before")
+persons[rows[2].guid], zeph.alts[2] = nil, nil
+
+-- Mine, offline, the player online on another of their characters: reachable,
+-- counted in Available (Codex on #82). Zeph Quarrin alone knows 30.
+d.mine = function(guid) return guid == rows[1].guid end
+d.self = function() return rows[4].guid end
+people, counts = C.People(C.CraftersOf({ spells = { 30 } }, index), d)
+check(#people == 1 and people[1].mine and people[1].state == "alt" and people[1].target.guid == rows[4].guid,
+    "my offline crafter, me online elsewhere: reachable through the character playing")
+eq(counts.online, 1, "  counted in Available")
+d.mine = function() return false end
+persons[rows[1].guid] = nil   -- no alt of his online to reach him by
+people = C.People(C.CraftersOf({ spells = { 30 } }, index), d)
+eq(people[1].state, "offline", "  a guildmate's offline crafter: never reached through me")
+persons[rows[1].guid] = zeph
+d.mine = function(guid) return guid == rows[1].guid end
+d.self = nil
+people, counts = C.People(C.CraftersOf({ spells = { 30 } }, index), d)
+eq(people[1].state, "offline", "  without the dependency: offline, as before")
+d.mine = nil
 
 --------------------------------------------------------------------------------
 -- The list: search, profession, filters, sort
@@ -187,6 +242,7 @@ eq(keys(C.List(cat, { known = true }, ld)), "i5001,i5002,e40", "known in the gui
 eq(keys(C.List(cat, { online = true }, ld)), "i5001,e40", "a crafter online")
 eq(keys(C.List(cat, { by = "level" }, ld)), "i5002,i5001,e40,i5003", "by level, no level last")
 eq(keys(C.List(cat, { by = "level", desc = true }, ld)), "i5001,i5002,e40,i5003", "  descending, no level still last")
+eq(keys(C.List(cat, { by = "skill" }, ld)), "i5002,e40,i5001,i5003", "by the skill it's learned at, none last")
 eq(keys(C.List(cat, { by = "crafters", desc = true }, ld)), "e40,i5001,i5002,i5003", "by crafters, most first")
 eq(keys(C.List(cat, { by = "online", desc = true }, ld)), "e40,i5001,i5002,i5003", "by online, ties by name")
 eq(keys(C.List(cat, { desc = true }, ld)), "e40,i5002,i5001,i5003", "by name descending, a name still loading still last")
@@ -237,5 +293,27 @@ check(enchants >= 150, "  and the enchantments (" .. enchants .. ")")
 local multi = 0
 for _, row in ipairs(real.rows) do if #row.spells > 1 then multi = multi + 1 end end
 check(multi > 0, "  some items several recipes make are one row (" .. multi .. ")")
+
+-- CraftersSlots.lua (Tools/crafters_slots.py) places every Enchanting
+-- enchantment the library has: a library with a new one goes red here until
+-- the table is generated again. Its spells are the library's enchantments,
+-- on a slot the tree knows.
+local SLOTS = ParsePartout.CraftersSlots.SPELL
+local known = {}
+for _, s in ipairs({ "weapon2h", "weapon", "shield", "offhand", "neck", "cloak", "chest", "bracers", "gloves",
+                     "boots", "ring" }) do known[s] = true end
+local unplaced, placed = {}, 0
+for spell, r in lib:Recipes() do
+    if r.enchant and r.line == 333 then
+        if SLOTS[spell] then placed = placed + 1 else unplaced[#unplaced + 1] = spell end
+    end
+end
+eq(table.concat(unplaced, ","), "", "every Enchanting enchantment has its slot (" .. placed .. ")")
+local stray = {}
+for spell, slot in pairs(SLOTS) do
+    local r = lib:Recipe(spell)
+    if not (r and r.enchant and known[slot]) then stray[#stray + 1] = spell .. "=" .. tostring(slot) end
+end
+eq(table.concat(stray, ","), "", "  every slotted spell is one of its enchantments, on a known slot")
 
 done("test_crafters")

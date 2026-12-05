@@ -67,7 +67,12 @@ end
 
 function API.RegisterEvents(frame, events)
     for _, name in ipairs(events) do
-        local ok, registered = pcall(frame.RegisterEvent, frame, name)
+        -- One the frame already has is no refusal: the client answers false
+        -- when it's registered again (#82: "could not register
+        -- ITEM_DATA_LOAD_RESULT (refused)" on the crafters page's second show).
+        local okR, already = pcall(frame.IsEventRegistered, frame, name)
+        local ok, registered = true, true
+        if not (okR and already) then ok, registered = pcall(frame.RegisterEvent, frame, name) end
         if not ok then report(name, errorText(registered))
         elseif registered == false then report(name, API.Text("REGISTER_REFUSED")) end
     end
@@ -148,6 +153,30 @@ end
 -- (from AltStable, measured on 70009+): the surname is UnitName's SECOND
 -- return, the slot documented as the realm; a first return that already has
 -- a space is a whole name.
+-- The player's GUID, or nil (absent or secret).
+function API.PlayerGuid()
+    local fn = rawget(_G, "UnitGUID")
+    if type(fn) ~= "function" then return nil end
+    local ok, g = pcall(fn, "player")
+    if not ok or API.IsSecret(g) or type(g) ~= "string" or g == "" then return nil end
+    return g
+end
+
+-- Whether AltStable says a character is the player's own: scanned on this
+-- account ("self") or on one of their other accounts, which LibAccountSync
+-- proved theirs ("own-account"). Its public API, version 1 with the
+-- provenance feature (AltStable's docs/PUBLIC-API.md); false when AltStable
+-- isn't there, is another version or can't say. Never a dependency.
+function API.AltStableOwns(guid)
+    local as = rawget(_G, "AltStable")
+    if type(as) ~= "table" or as.PUBLIC_API_VERSION ~= 1 then return false end
+    local features = as.PUBLIC_API_FEATURES
+    if type(features) ~= "table" or not features.provenance then return false end
+    if type(as.GetCharacterProvenance) ~= "function" then return false end
+    local ok, kind = pcall(as.GetCharacterProvenance, guid)
+    return ok and (kind == "self" or kind == "own-account") or false
+end
+
 function API.PlayerFullName()
     local name, second = UnitName("player")
     if type(name) ~= "string" or name == "" or API.IsSecret(name) then return nil end

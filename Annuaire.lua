@@ -823,6 +823,7 @@ local function why(reason)
     if reason == "rows" then return L("NOTICE_ROWS") end
     return L("NOTICE_LOADING")
 end
+Annuaire.Why = why
 
 -- The column headers over the rows' columns.
 local function layOutHeaders(cols)

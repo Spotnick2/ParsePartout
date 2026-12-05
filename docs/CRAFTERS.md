@@ -158,8 +158,22 @@ is from 2026-10-24), so each move compares its old table with the library's.
   `Enum.InventoryType`. An explicit string-to-enum table converts it (Codex F4). It may return
   nothing: the probe checks cold items, and `C_Item.GetItemInventoryTypeByID` too. An item it
   can't place goes in Miscellaneous. Each item is placed once per catalogue build.
-- **Added on top:** Tout (all items), Favoris, Enchantements (Locale keys). An item that fits no
-  node goes in Miscellaneous.
+- **Added on top:** Tous les objets (all items) and Favoris first, Enchantements last (Locale
+  keys). An item that fits no node goes in Miscellaneous. Favourites are a right-click on a row,
+  saved per account (`craftersFavorites`).
+- **Enchantements opens on the slots** its enchantments go on (#82's third review): Arme à deux
+  mains, Arme, Bouclier, Main gauche, Collier, Cape, Plastron, Bracelets, Gants, Bottes, Anneau,
+  and Autres for one the client's table doesn't place. The slot is the client's own:
+  `SpellEquippedItems` (the item class an enchantment's target must be, and its inventory types
+  or weapon subclasses), read by `Tools\crafters_slots.py` into the generated
+  **`CraftersSlots.lua`** (never edited by hand; regenerate it when the library or the table
+  changes: `test_crafters` goes red while an Enchanting enchantment of the library has no slot).
+  Under Enchantements a row's name loses the "Enchant" its slot already says: its slot and what
+  it does ("Bottes - Agilité"); under a slot, only what it does ("Agilité"). The cut is at the
+  name's first " - "; a name without one stays whole. The full name stays in the drawer, the
+  tooltip and the search. A node opened scrolls the tree to its last child, then back to itself
+  if that pushed it out (`ScrollToNearest`): Enchantements opened at the tree's bottom edge
+  showed no slot (#82's third review).
 - **In the mockup**, Consumables opens on Potions, Elixirs, Flasks, Food & Drink and Bandages: the
   client's consumable subclasses, read by `GetItemSubClassInfo`. The plan follows the auction
   house where it nests, and otherwise the client's subclasses.
@@ -168,12 +182,24 @@ is from 2026-10-24), so each move compares its old table with the library's.
 
 - **Columns:**
   - **Objet** (Item): the icon and the name in its quality colour;
-  - **Niveau** (Level): the item's required level (the library's `level`, §3), blank for an
-    enchantment;
-  - **En ligne** (Online): the number of crafters playing now, counting one playing an alt;
+  - **Niveau** (Level): the item's required level (the library's `level`, §3), while a listed
+    row has one. Otherwise (the Enchantements) the column is **Compétence** (Skill): the lowest
+    skill the row's recipes are learned at (the library's `learn`, the catalogue's `row.learn`),
+    sortable; a sort by the one gone moves to the one shown. With neither, the column goes and
+    the names take its room (the owner's mockup, #82's second review);
+  - **Disponibles** (Available): the number of crafters reachable now, playing the crafter or
+    another of their characters (the drawer's summary breaks it down);
   - **Artisans** (Crafters): the number in the guild.
 
-  Columns sort. The default is the list's own order (§9).
+  Columns sort. The default is by name, A to Z (the owner, 2026-12-05); a column's first click
+  puts the highest number first, the second the lowest. Each header's tooltip says what its
+  column holds. A zero is dimmed, an online count above zero green, the crafters' count
+  neutral; a favourite has the auction house's gold star on its icon's corner. Under the list,
+  the number of items matching ("12 objets").
+- **Whole rows** (#82, the owner's review): each list's box is as tall as a whole number of
+  rows (`Panel.Snap`, again when its inset's size changes). The wheel moves a list one row at a
+  time (the view's pan extent is the row's), so at either end no row shows cut in half; only a
+  dragged scroll thumb can stop between two.
 - **Item names are there at once, mostly** (run #645: all 24 high-level crafted items named by
   `GetItemNameByID` without a request, seven minutes into a session; enchantment spell names
   too). So the rows have their names from the first draw. What follows is the fallback for an
@@ -193,19 +219,65 @@ is from 2026-10-24), so each move compares its old table with the library's.
   global hook on every item tooltip.
 - **The top bar:**
   - **Recherche** (a search box), folded: no case, no accents, as the Annuaire's search;
-  - **the profession dropdown:** Toutes les professions, or one, named by the client;
-  - **Filtres:** Connu dans la guilde; En ligne seulement; J'ai les composants. This last one
-    compares the reagents with `GetItemCount` (bags only), so it's cheap and needs no cache.
+  - **the profession dropdown:** Toutes les professions, or one, named by the client, each with
+    its icon (`C_TradeSkillUI.GetTradeSkillTexture`, the guild roster's own call; none when the
+    client has none). The list is the catalogue's professions, never a fixed one: Forever's
+    library has a few Herbalism, Skinning and Fishing recipes, so they're there;
+  - **Filtres:** two groups, each titled: *Dans la guilde* (Connu dans la guilde; Disponible
+    maintenant, a crafter online or on an alt) and *Pour moi* (J'ai les composants, which
+    compares the reagents with `GetItemCount`, bags only, so it's cheap and needs no cache). The
+    button counts them ("Filtres (2)"), and Blizzard's own reset button sits on its corner while
+    one is on (`WowDropdownFilterBehaviorMixin`).
+  - **The menus' look is Blizzard's** (#82): the profession and filter menus are the client's
+    own menu frames, translucent as every dropdown in Forever. Making them opaque would mean
+    writing Blizzard's pooled menu frame, which the module never does.
+  - **The date** reads "Armurerie mise à jour le 4 déc." and its tooltip says where the data
+    comes from (Battle.net's Armory, once a day), that presence is read live, and what it
+    can't know (a recipe learned since, a character the Armory doesn't show).
 
 ### The detail drawer
 
-The drawer is the "Recipe details" panel of the mockup:
-- **The item:** its icon, name and profession. Its tooltip is the game's own (the item's, or the
-  spell's for an enchantment).
-- **Composants** (Materials): one row per reagent, **Sacs / Requis** (Bags / Need): green when
-  the bags hold enough, red otherwise. The bag count is the player's own.
-- **Artisans de la guilde (N):**
-  - a summary: "3 en ligne · 1 sur un alt";
+The drawer is the "Recipe details" panel of the mockup, on the page's own dark background,
+its details in the list's inset:
+- **The item:** its icon, name and profession (with its icon). The name wraps on two lines at
+  most, and what follows moves down with it (`Panel.LayoutHeader`). With one recipe, its
+  details from the library come under the profession: the skill it's learned at and where
+  (trainer, vendor, drop, quest...); with several, under each one's title. Its tooltip is the
+  game's own (the item's, or the spell's for an enchantment).
+- **Composants** (Materials): one row per reagent with the game's own item tooltip, its name
+  asked for like the list's (`Live.ItemName`: the same batches and timeout), "Chargement…" while
+  it comes and its id only once the client gave up (#82's third review: "#4361" in game),
+  **Possédé / Requis** (Have / Need): what the bags hold green when enough, amber when some,
+  a muted red when none, the need neutral. The header's tooltip says the bank doesn't count.
+  The counts follow `BAG_UPDATE_DELAYED`, redrawing the drawer alone unless the list is
+  filtered by them.
+- **Vos personnages** (Your characters), first, when the player is a crafter. One highlighted
+  line per crafter character: its name, its skill, and "Vous" or "Votre alt" where Chuchoter
+  would be; no dot, no button (the owner's mockup). It answers "can I make it myself, on another
+  character?" (#82's second review). Each character is judged on its own evidence (Codex on
+  #82): the core takes the proven ones out of their person into one entry of their own
+  (`d.mine`, `Live.MineChar`), so a character joined to them by a guessed note stays a guild
+  crafter with its own presence and Chuchoter. That entry, none of it online, is reachable
+  through the character playing (`d.self`: counted in Disponibles, never whispered). A character
+  is the player's (#82's third
+  review), for sure when it is:
+  1. the one playing;
+  2. one this account has played: each character that opens the page with the module on is
+     recorded, `craftersOwn` (`{ [GUID] = true }`, per account);
+  3. one **AltStable** says is theirs, when it's installed: its public API version 1,
+     `GetCharacterProvenance` (`self`, scanned on this account, or `own-account`, one of the
+     player's other accounts, proven by LibAccountSync). Optional: no TOC dependency, read under
+     `pcall` at draw time (`API.AltStableOwns`);
+  4. linked to the player by the Annuaire for sure.
+
+  A **guessed** link counts only when Chuchoter would reach the player (the person's character
+  online is the one playing), and says so: "Votre alt" and the gold "?", the tooltip saying it's
+  a guess. A guess that doesn't reach the player stays in the guild's list, with Chuchoter.
+- **Artisans de la guilde (N)**, or **Autres artisans de la guilde (N)** under Vos personnages:
+  mine left out of the count and the summary; a recipe only mine says "Aucun autre artisan
+  connu dans la guilde."
+  - a summary without its zeros: "3 en ligne · 1 sur un autre perso", "1 en ligne", or nothing;
+    with no crafter at all, "Aucun artisan connu dans la guilde." and no summary;
   - a **Masquer hors ligne** checkbox (hide offline), saved;
   - **the online crafters:** a green dot, the name in class colour, and **Chuchoter**, which opens
     the chat box prefilled with `/w Name`. Nothing is sent by itself. Counts and lists are of
@@ -215,14 +287,35 @@ The drawer is the "Recipe details" panel of the mockup:
     and "En ligne sur <character>". The crafter may be the main or an alt; the person is
     `model.personOf[guid]` and the character online is any other of theirs (main or alt), so
     `Directory.ActiveAlt` (main-centric) gains a sibling for this. With several online, the
-    first by the Annuaire's order. A link the Annuaire guessed (`c.linkGuess`) is shown as a
-    guess, as in the Annuaire. Chuchoter goes to the character online;
+    first by the Annuaire's order. A link the Annuaire guessed (`c.linkGuess`) shows a gold
+    "?" after it, the tooltip saying "Lien possible": inferred from the guild's notes, not
+    confirmed. Chuchoter goes to the character online, never to the player (a guessed link to
+    the player's own character is under Vos personnages, above);
   - **unknown presence** (a secret flag: both `online` and `offline` false) is shown as unknown,
     neither online nor offline;
-  - **Hors ligne (N)**, in grey, with no button. A crafter's skill in that profession sits beside
-    the name, from the pack.
+  - **Hors ligne (N)**, their names in their class colour dimmed (`Panel.DIM`, 0.9), with no
+    button. With Masquer hors ligne, a muted line in its place, "N artisans hors ligne masqués",
+    not an empty section (#82's third review).
+  - Nobody reachable: the summary says "Personne en ligne" (#82's fourth review), or
+    "Personne en ligne confirmé" while someone's presence is unknown (Codex on #82).
+  - The same recipe redrawn (a roster read, a name come in, the bags) keeps the reader's place,
+    clamped to a row's top; a new pick starts at the top (Codex on #82).
+  - The drawer's bottom edge cuts nothing (`Panel.WholeRows`): a row that doesn't fit waits for
+    the scroll, and so does a heading (a section or its summary) with no row fitting under it.
+    A crafter's name too long for its column ends in "..."; its tooltip's first line is the
+    whole name.
+  - **The scroll stops on a row's top** (#82's third review): a two-line crafter never shows
+    half. Going down, the next top at or past the offset; up, the last at or before it; the
+    content is padded so its end is a stop too (`Panel.SnapOffset`, `Panel.PadContent`).
+  - **The skill** in its own column (headed Compétence), the character's own in that
+    profession, from the pack. **Chuchoter** is the Groupes board's secondary button (dark,
+    gold text), not the red one.
+  - **A crafter's tooltip:** each of the person's crafter characters with its skill, where
+    they play now ("En ligne sur …"), and who Chuchoter reaches.
 
-The order: online first, then on an alt, then by skill (highest first), then by name.
+The order: online first, then on an alt, then unknown, then offline; by name within each (the
+owner's review, #82: every one of them knows the recipe, and the skill has its column), the
+name the drawer shows: online, the character playing (Codex on #82).
 
 ## 5. Joining the data
 
@@ -291,7 +384,11 @@ methods: the taint log):
   covers them. WhatsTraining's recipe (MIT, `WhatsTraining\Crafting\Crafting.lua`): one frame of
   ours per bar, on the bar's `Border` with 2 px to spare, HIGH, its level the bar's + 10, clipped
   and painted like our page, mouse on. The probe lists every shown frame above our page's strata
-  on each show, so a cover goes over whatever it finds;
+  on each show, so a cover goes over whatever it finds. The covers are opaque, so the page's
+  content (its title, controls and lists, everything but its background) is a frame of its own,
+  HIGH too, one level above the highest cover: in MEDIUM, the covers painted bands across the list
+  and the title (Codex on #82, seen in game 2026-12-05). None of it reaches the portrait: the
+  title starts right of it, the controls below it;
 - **another addon's page in this window.** WhatsTraining shows its own page from its own tab, as
   we do. Ours closes when WhatsTraining's page shows (`WhatsTrainingCraftingPage`'s `OnShow`, a
   `HookScript` on another addon's frame, when it exists: measured, run #647). The other order
@@ -322,40 +419,54 @@ methods: the taint log):
 
 **The drawer, on Skilled's model** (`Skilled/UI/Window.lua`, "docking", from line 607; the
 owner's own code, reused):
-- it hangs on the window's right edge, opens and closes with it, and never moves;
-- **the column of side tabs moves out** to the drawer's outer edge. Only `ProfessionsOverviewTab`
-  is re-anchored, since the others hang from it. Its own anchor is saved and put back when the
-  drawer shuts or the window closes;
-- the close button slides it shut, and a handle pulls it out again (remembered per character);
+- **it opens when a row is picked** (the owner, on #82: not with the page), and closes with the
+  page; the pick goes with the page, so the next show starts with none;
+- **it slides out of the window's right edge** over 0.2 s, easing out (AltStable's dock: a clip
+  frame whose left edge is the window's, so nothing shows left of it), and its close button
+  slides it back in; the page or the window going shuts it at once;
+- **the side tabs ride its outer edge: the window, the drawer, the tabs** (the owner, on #82, "like
+  Skilled"). Each of the window's children hung beside its right edge (a point whose own side is
+  LEFT, on the window's RIGHT at the same height: AltStable's `Beside`) is hung beside the
+  drawer's instead, its points' shape and offsets kept (AltStable's `Carry`, #607): the overview
+  tab (the profession tabs hang from it, and AltStable's tab and ours under the last), and an
+  addon's tab hung on the window's edge (WhatsTraining's "?"). One laid out elsewhere (a row
+  along the window's bottom) stays. Each goes back as found when the drawer is in, unless its
+  owner has placed it since;
+- its close button shuts it (the page stays); picking a row opens it again. The plan's handle,
+  remembered per character, is left out as more than the drawer needs;
 - **it shows only while our tab is selected.** The other tabs keep the window as Blizzard drew it.
 
-**Living with the other drawers: one owner for the tab anchor** (Codex F3). Two of the owner's
-addons already move `ProfessionsOverviewTab` for a drawer of their own:
-- Skilled's drawer shows whenever the window does and its drawer is pulled out, whatever the
-  page;
-- AltStable's Skills drawer docks on the window when its tab is clicked, and moves the overview
-  tab while docked (`AltStable/Drawers.lua`, the `profession` host).
-
-So both can show on our page. Two addons each saving and restoring the same anchor would put a
-stale point back, depending on the order they close. So:
-- **Skilled or AltStable loaded** (`C_AddOns.IsAddOnLoaded`, the list `ANCHOR_OWNERS`): Parse
-  Partout **never moves the anchor.** Our drawer hangs on the tab column's outer edge (anchored
-  to `ProfessionsOverviewTab`'s right), so it follows wherever another drawer puts the tabs: the
-  window, then the other drawer, then the tabs, then ours.
-- **Neither loaded:** Parse Partout owns the anchor exactly as Skilled does (saved, moved while
-  our drawer shows, put back when it shuts or the window closes), and the tabs sit outside our
-  drawer, as in the mockup.
-- No change to Skilled or AltStable is needed. A shared rule can come later, in their own issues,
-  if the owner wants the tabs outside every drawer. A new addon that moves the anchor joins
-  `ANCHOR_OWNERS`.
+**Living with the other drawers** (Codex F3). Two of the owner's addons move
+`ProfessionsOverviewTab` for a drawer of their own: Skilled's, whenever its drawer is pulled out;
+AltStable's Skills drawer, while it is docked (`AltStable/Drawers.lua`, the `profession` host).
+Two addons saving and restoring the same anchor would put a stale point back, so:
+- **another drawer out** (the overview tab no longer hangs on the window): Parse Partout moves
+  nothing, and its drawer hangs on the tab column's outer edge (the window, the other drawer, the
+  tabs, ours);
+- **AltStable's drawer docking while ours is out** (a post-hook on `AltStable.Drawers.Open`, the
+  owner's addon, not Blizzard's): ours shuts at once, the tabs go back on the window, and
+  `AltStable.Drawers.Place` lays them out on its sheet. One drawer on the window at a time;
+- Skilled's drawer coming out while ours is out isn't handled (the owner, 2026-12-04: Skilled
+  "don't care until we pick Skilled back up").
 
 ## 7. The module
 
 - **`Crafters.lua`**, a pure core: the index, the catalogue model, the search and sort, the
   crafters for an item. Every client dependency is injected, as in `Groupes.lua` and
   `Versions.lua`, so it's testable alone.
+- **`CraftersLive.lua`:** the core on the client: the library (`Live.LIB`), the catalogue placed
+  in the tree (`GetItemInfoInstant`, `CraftersData.EQUIP`), the names in bounded batches, the
+  pack's index through `Armory.Data`, the people from the roster, the counts per generation, the
+  rows for a category, a search, a profession and the filters, the kill switch.
 - **`CraftersTab.lua`:** the tab, the page and the drawer in `ProfessionsFrame`, after
   `Blizzard_Professions` loads (`ADDON_LOADED`, or already loaded at login).
+- **`CraftersPanel.lua`:** what the page and the drawer draw, on the owner's mockup (2026-12-05)
+  in the game's own art: the auction house's navigation buttons for the categories
+  (`auctionhouse-nav-button`, `-secondary`, `-tertiary-filterline`, their select and highlight
+  atlases, `Blizzard_AuctionHouseCategoriesList.lua`'s recipe), its striped rows
+  (`auctionhouse-rowstripe-1`/`-2`) and sort arrow; `InsetFrameTemplate` for the two lists,
+  `DefaultPanelTemplate` for the drawer, `SearchBoxTemplate`, `WowStyle1DropdownTemplate` for the
+  professions and `WowStyle1FilterDropdownTemplate` for the filters.
 - **`CraftersData.lua`:** the auction house tree's shape (§4).
 - **The kill switch, `crafters`,** is first on its own Options page, "Artisans". Its finer
   setting sits under it: Masquer hors ligne (also in the drawer). **Off is inert** (Codex F11).
@@ -419,8 +530,8 @@ Results go in `docs/FOREVER-PROBE.md`, and addon-agnostic ones in the porting gu
 4. **Skilled: not now.** "I wouldn't care about it until we pick up Skilled's development." The
    simple rule of §6 stands (Skilled or AltStable loaded: we never move the anchor), and nothing
    changes in Skilled.
-5. **Still open:** the default sort, by name (recommended, as the auction house does) or by
-   crafters online; and a crafters line on every item tooltip (§7), its own issue later or never.
+5. **The default sort is by name** (the owner, 2026-12-05: "sort by name is fine").
+6. **Still open:** a crafters line on every item tooltip (§7), its own issue later or never.
 
 ## 10. The PRs
 
@@ -436,3 +547,42 @@ Results go in `docs/FOREVER-PROBE.md`, and addon-agnostic ones in the porting gu
    table with the library's. A shared drawer rule in Skilled only if the owner wants it (§9).
 
 Each Parse Partout PR has `Part of #8`, and the last one `Closes #8`.
+
+## 11. In game: the checklist (the UI PR)
+
+Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`:
+
+1. **The tab:** under the lowest side tab, with no profession, one, and two primaries plus
+   secondaries; with AltStable, under its Skills tab; WhatsTraining's "?" never in the way.
+2. **The page:** over Blizzard's, the portrait and title above it, the rank bars covered (the
+   crafting page's and the overview's five), no band over our list or title, and the rows where
+   the overview's bars are take the pointer. Blizzard's actions work after it closes (craft,
+   search, the overview's buttons). No taint in the log.
+3. **Every native path closes it:** each side tab, the selected one again; a profession spell, a
+   tradeskill link, the micro button; Esc and the window's close. The native tab underneath is
+   checked again when the switch turns it off.
+4. **WhatsTraining:** its page shown, ours above it and under the portrait; its tab's click closes
+   ours. Its list (level +1000) may still draw over ours: fusionpit/WhatsTraining#81.
+5. **The drawer:** shut until a row is picked, then sliding out of the window's right edge, the
+   side tabs (AltStable's, ours, WhatsTraining's "?") riding its outer edge; its close slides it
+   back in and the tabs return. With AltStable's Skills drawer out, ours hangs outside the tab
+   column; AltStable's opening while ours is out takes ours away and lays the tabs on its sheet.
+   The portrait whole above our page, the corner under it Blizzard's.
+6. **The look against the mockup:** the categories' buttons, the stripes, the sort arrow, the
+   counts, the drawer's sections and dots, at the owner's UI scale (0.64).
+7. **The data:** the counts against the Annuaire (a crafter on an alt, a guessed link, one
+   offline), Chuchoter on the character playing and that one named with its own skill, Possédé / Requis against the
+   bags and again after moving a reagent out (the reagents filter too), the search with
+   accents, the profession and the three filters, a favourite kept after `/reload`.
+8. **The switch:** off in Options > Artisans, the tab, the page and the drawer go at once; on, the
+   tab is back. The Armory switch off: the page says why, the counts read "—". The language
+   changed with the page open: the tab's tooltip, the page and the drawer follow.
+9. **Combat:** the window open when combat starts, our page shown; the pack loaded after combat
+   when the page first showed in combat.
+10. **The polish (#82, the owner's review):** a long name (Flask of Chromatic Resistance) on two
+   lines and the details under it; the drawer as dark as the list; the professions' icons in
+   the menu and on its button (an icon missing means `GetTradeSkillTexture` gave none for that
+   line); "Filtres (2)" and the reset button on its corner; no category cut in half at the top
+   or bottom after scrolling with the wheel; the tooltips on the column headers, the date, a
+   reagent, a crafter; an item most of the guild can make (a First Aid
+   bandage) scrolls smoothly with Masquer hors ligne off.

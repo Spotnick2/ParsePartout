@@ -30,6 +30,7 @@ Groupes.lua
 GroupesData.lua
 Hello.lua
 CraftersData.lua
+CraftersSlots.lua
 Crafters.lua
 Roster.lua
 Armory.lua
@@ -49,6 +50,9 @@ GroupesForm.lua
 GroupesDemo.lua
 GroupesNotify.lua
 GroupesToast.lua
+CraftersLive.lua
+CraftersTab.lua
+CraftersPanel.lua
 Options.lua
 Minimap.lua
 ParsePartout.lua

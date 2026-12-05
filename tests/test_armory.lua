@@ -233,6 +233,60 @@ eq(WoW.packLoads, 0, "  nothing loads after the combat")
 PP.Settings.SetArmory(true)
 eq(WoW.packLoads, 1, "  on again: it loads")
 
+-- Another surface that reads the pack (the guild crafters, #8): it waits
+-- too, is redrawn after the combat while it's on, and drops out when off.
+local surfaceOn, refreshed = true, 0
+local surface = { on = function() return surfaceOn end, refresh = function() refreshed = refreshed + 1 end }
+T.reset()
+WoW.packLoads = 0
+WoW.combat = true
+A.Shown(surface)
+eq(T.status(), "waiting", "another surface in combat: it waits too")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(WoW.packLoads, 1, "  the combat over: it loads")
+eq(refreshed, 1, "  and that surface redraws")
+T.reset()
+WoW.packLoads = 0
+WoW.combat = true
+A.Shown(surface)
+surfaceOn = false
+A.Drop(surface)
+eq(T.status(), "idle", "the only surface waiting switched off: the wait ends")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(WoW.packLoads, 0, "  nothing loads")
+surfaceOn = true
+T.reset()
+WoW.packLoads = 0
+WoW.combat = true
+A.Shown(surface)
+surfaceOn = false
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(WoW.packLoads, 0, "a waiting surface off by the combat's end: nothing loads for it (Codex F11)")
+eq(refreshed, 1, "  nor is it redrawn")
+surfaceOn = true
+T.reset()
+WoW.packLoads = 0
+WoW.combat = true
+Ar.Refresh()
+A.Shown(surface)
+A.Drop(surface)
+eq(T.status(), "waiting", "the Annuaire waiting too: a surface dropped leaves the wait")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(WoW.packLoads, 1, "  which loads for the Annuaire")
+eq(refreshed, 1, "  without redrawing the dropped surface")
+T.reset()
+WoW.packLoads = 0
+WoW.combat = true
+Ar.Refresh()
+A.Shown(surface)
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(refreshed, 2, "a surface that joins the Annuaire's wait is redrawn too")
+
 -- Refusals: kept for /pp erreurs, never failures, nothing shown.
 local function session(setup)
     T.reset()

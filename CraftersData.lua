@@ -26,6 +26,21 @@ local PP = ParsePartout
 local CraftersData = {}
 PP.CraftersData = CraftersData
 
+-- C_Item.GetItemInfoInstant gives an item's slot as an equip-location string
+-- (INVTYPE_CHEST), the tree's filters use Enum.InventoryType (Codex F4): the
+-- slots the tree names, string to enum member. A slot's label is the client's
+-- global of the same string (INVTYPE_CHEST = "Torse").
+CraftersData.EQUIP = {
+    INVTYPE_HEAD = "IndexHeadType", INVTYPE_NECK = "IndexNeckType", INVTYPE_SHOULDER = "IndexShoulderType",
+    INVTYPE_BODY = "IndexBodyType", INVTYPE_CHEST = "IndexChestType", INVTYPE_ROBE = "IndexRobeType",
+    INVTYPE_WAIST = "IndexWaistType", INVTYPE_LEGS = "IndexLegsType", INVTYPE_FEET = "IndexFeetType",
+    INVTYPE_WRIST = "IndexWristType", INVTYPE_HAND = "IndexHandType", INVTYPE_FINGER = "IndexFingerType",
+    INVTYPE_TRINKET = "IndexTrinketType", INVTYPE_CLOAK = "IndexCloakType", INVTYPE_HOLDABLE = "IndexHoldableType",
+    INVTYPE_RELIC = "IndexRelicType",
+}
+CraftersData.SLOT_GLOBAL = {}
+for equip, member in pairs(CraftersData.EQUIP) do CraftersData.SLOT_GLOBAL[member] = equip end
+
 -- Each item class's subclass enum (Enum.<name>).
 CraftersData.SUBCLASS_ENUM = {
     Weapon = "ItemWeaponSubclass", Armor = "ItemArmorSubclass", Container = "ItemContainerSubclass",
@@ -125,6 +140,9 @@ function CraftersData.Resolve(enum)
     local function walk(node)
         local out = { label = {}, filters = {}, kids = {} }
         for k, v in pairs(node.label) do out.label[k] = v end
+        -- The first filter's names: a slot node's label is its slot's global.
+        local f1 = node.filters[1]
+        if f1 then out.label.names = { f1[1], f1[2], f1[3] } end
         if node.label.class then
             out.label.class, out.label.s = class(node.label.class), subclass(node.label.class, node.label.s)
             if out.label.class == nil or out.label.s == nil then missing = missing or (node.label.class .. "." .. node.label.s) end

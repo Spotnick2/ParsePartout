@@ -37,6 +37,11 @@ local status = "idle"            -- idle, waiting (for the end of combat), loade
 local data                       -- the pack's table, once accepted
 local outcome                    -- why it isn't loaded: the client's reason or API.Text
 local waiter
+-- The surfaces waiting for the end of combat: the Annuaire (Armory.Shown()
+-- with no argument, always on) and any other that passed itself, { on, refresh }
+-- (the guild crafters, #8). A surface switched off drops out (Armory.Drop).
+local waitingFor = {}
+local ANNUAIRE = {}
 
 function Armory.Enabled() return PP.db ~= nil and PP.db.armory ~= false end
 
@@ -87,21 +92,51 @@ local function wait()
         waiter:SetScript("OnEvent", function()
             stopWaiting()
             status = "idle"
-            if Armory.Enabled() then
+            local who = waitingFor
+            waitingFor = {}
+            -- Loaded only for a surface still on (Codex F11).
+            local wanted = false
+            for s in pairs(who) do
+                if s == ANNUAIRE or s.on() then wanted = true end
+            end
+            if Armory.Enabled() and wanted then
                 load()
                 PP.Annuaire.Refresh()
+                for s in pairs(who) do
+                    if s ~= ANNUAIRE and s.on() then
+                        local ok, err = pcall(s.refresh)
+                        if not ok then API.Fail("armory refresh", err) end
+                    end
+                end
             end
         end)
     end
     API.RegisterEvents(waiter, { "PLAYER_REGEN_ENABLED" })
 end
 
--- The Annuaire is showing (its Refresh): the first time, with the setting on,
--- the pack is loaded, or waited for. Cheap every other time.
-function Armory.Shown()
-    if status ~= "idle" or not Armory.Enabled() then return end
-    if API.InCombat() then return wait() end
+-- A surface is showing: the Annuaire's Refresh (no argument), or another
+-- that passes itself, { on = its switch, refresh = its redraw } (#8). The
+-- first time, with the setting on, the pack is loaded, or waited for (in
+-- combat). Cheap every other time.
+function Armory.Shown(surface)
+    if not Armory.Enabled() then return end
+    if status == "waiting" then waitingFor[surface or ANNUAIRE] = true; return end
+    if status ~= "idle" then return end
+    if API.InCombat() then
+        waitingFor[surface or ANNUAIRE] = true
+        return wait()
+    end
     load()
+end
+
+-- A surface switched off: it no longer waits; the wait ends with the last one.
+function Armory.Drop(surface)
+    if not waitingFor[surface] then return end
+    waitingFor[surface] = nil
+    if status == "waiting" and next(waitingFor) == nil then
+        status = "idle"
+        stopWaiting()
+    end
 end
 
 -- The pack's data while it may be shown: the setting on, the pack accepted,
@@ -236,8 +271,12 @@ end
 local REASONS = { MISSING = "ARMORY_MISSING", DISABLED = "ARMORY_DISABLED" }
 
 -- What became of the pack this session, for /pp erreurs; nil before any try.
-function Armory.StateText()
-    if status == "loaded" then return L("ARMORY_LOADED", Armory.DateText(data.built)) end
+function Armory.StateText(now)
+    if status == "loaded" then
+        local age = (now or time()) - data.built
+        if age > Armory.TTL then return L("ARMORY_EXPIRED", math.floor(age / 86400)) end
+        return L("ARMORY_LOADED", Armory.DateText(data.built))
+    end
     if status == "waiting" then return L("ARMORY_WAITING") end
     if status ~= "refused" then return nil end
     if type(outcome) == "string" and REASONS[outcome] then return L(REASONS[outcome]) end
@@ -253,9 +292,12 @@ end
 function Armory.Toggled()
     if not Armory.Enabled() and status == "waiting" then
         status = "idle"
+        waitingFor = {}
         stopWaiting()
     end
     PP.Annuaire.Refresh()
+    -- The guild crafters read the pack too (#8): their page redraws.
+    if PP.CraftersLive then PP.CraftersLive.Changed("pack") end
 end
 
 Armory._test = {
@@ -263,6 +305,7 @@ Armory._test = {
     reset = function()
         stopWaiting()
         status, data, outcome = "idle", nil, nil
+        waitingFor = {}
         if tex then tex:Hide() end
         padded = false
     end,

@@ -196,6 +196,105 @@ function newLFGParentFrame(opts)
     return f, fx
 end
 
+-- Blizzard's profession window as far as the crafters' tab uses it
+-- (Blizzard_Professions, forever 71139: ProfessionsFrame.xml; the artisans
+-- runs #645 and #647): ProfessionsFrame (MEDIUM, 673 x 594), the overview
+-- tab on its right edge 60 px down, three profession tabs each 2 px under
+-- the one before (Alchimie, Herboristerie, Cuisine), the crafting page (its
+-- RankBar, HIGH) and the book page (its five status bars, HIGH), the highest
+-- frame under them at level 608, the PortraitContainer at 620. The frame,
+-- its tabs and its pages are guarded. Returns the frame and its driver:
+--   open(line)   ShowUIPanel; a profession's crafting page (line) or the book
+--   click(i)     a native tab's click: Blizzard's selection, then the tab's
+--                OnMouseUp (the pointer on it), as the client runs them
+--   close()      HideUIPanel
+--   B            Blizzard's fields (selectedSkillLine, the tabs, the pages)
+--   tabs, bars
+function newProfessionsFrame(opts)
+    opts = opts or {}
+    local f = CreateFrame("Frame", "ProfessionsFrame", UIParent)
+    f:SetFrameStrata("MEDIUM")
+    f:SetFrameLevel(1)
+    f:SetSize(673, 594)
+    f._left, f._right, f._top, f._bottom = 20, 693, 700, 106
+    local pc = CreateFrame("Frame", nil, f)
+    pc:SetFrameLevel(620)
+    f.PortraitContainer = pc
+    local tabs, top = {}, 640
+    local lines = { false, 171, 182, 185 }
+    for i, key in ipairs({ "ProfessionsOverviewTab", "Professions1Tab", "Professions2Tab", "Professions3Tab" }) do
+        local t = CreateFrame("Frame", nil, f, "LargeSideTabButtonTemplate")
+        if i == 1 then t:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -60) else t:SetPoint("TOPLEFT", tabs[i - 1], "BOTTOMLEFT", 0, -2) end
+        t._left, t._right, t._top, t._bottom = 693, 748, top, top - 55
+        top = top - 57
+        if lines[i] then t.skillLine = lines[i] end
+        f[key], tabs[i] = t, t
+    end
+    local crafting = CreateFrame("Frame", nil, f)
+    crafting:SetFrameLevel(5)
+    local rank = CreateFrame("StatusBar", nil, crafting)
+    rank:SetFrameStrata("HIGH")
+    rank:SetFrameLevel(12)
+    rank.Border = WoW.newWidget("Texture", rank)
+    crafting.RankBar = rank
+    local deepest = CreateFrame("Frame", nil, CreateFrame("Frame", nil, crafting))
+    deepest:SetFrameLevel(608)
+    local book = CreateFrame("Frame", nil, f)
+    book:SetFrameLevel(5)
+    local content = CreateFrame("Frame", nil, book)
+    book.ProfessionsContentFrame = content
+    local bars = { rank }
+    for _, key in ipairs({ "PrimaryProfession1", "PrimaryProfession2", "SecondaryProfession1", "SecondaryProfession2",
+                           "SecondaryProfession3" }) do
+        local holder = CreateFrame("Frame", nil, content)
+        local bar = CreateFrame("StatusBar", nil, holder)
+        bar:SetFrameStrata("HIGH")
+        bar:SetFrameLevel(20)
+        bar.Border = WoW.newWidget("Texture", bar)
+        holder.StatusBar = bar
+        content[key] = holder
+        bars[#bars + 1] = bar
+    end
+    f.CraftingPage, f.BookPage = crafting, book
+    f.selectedSkillLine = nil
+    crafting:Hide()
+    book:Hide()
+    f:Hide()
+
+    local B = guard(f, "ProfessionsFrame")
+    for i, t in ipairs(tabs) do guard(t, "ProfessionsFrame tab " .. i) end
+    guard(crafting, "CraftingPage")
+    guard(book, "BookPage")
+
+    -- ProfessionsFrameMixin's selection (ProfessionsFrame.lua): the page, then
+    -- the tabs' checkmarks (RightTabSelected).
+    local function select(line)
+        B.selectedSkillLine = line or nil
+        crafting:SetShown(line ~= nil)
+        book:SetShown(line == nil)
+        for _, t in ipairs(tabs) do
+            t:SetChecked((line == nil and t == tabs[1]) or (line ~= nil and t.skillLine == line))
+        end
+    end
+    if not opts.notLoaded then WoW.loadedAddOns["Blizzard_Professions"] = true end
+
+    local fx = { B = B, tabs = tabs, bars = bars, crafting = crafting, book = book }
+    function fx.open(line)
+        ShowUIPanel(f)
+        if f:IsShown() then select(line) end
+    end
+    function fx.click(i)
+        local t = tabs[i]
+        select(t.skillLine)
+        t._mouseOver = true
+        local up = t:GetScript("OnMouseUp")
+        if up then up(t, "LeftButton") end
+        t._mouseOver = nil
+    end
+    function fx.close() HideUIPanel(f) end
+    return f, fx
+end
+
 function libRoot(line)
     local L = LIBS[line]
     local root = (os.getenv(L.env) or L.dir):gsub("\\", "/"):gsub("/$", "")

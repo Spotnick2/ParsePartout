@@ -57,7 +57,8 @@ end
 -- row per enchantment, by its spell. A recipe that makes nothing and isn't an
 -- enchantment (Disenchant, campfires) isn't listed. A row:
 --   { key, item or nil, enchant = spell or nil, spells = { sorted },
---     level = the item's required level or nil, lines = { [skill line] = true } }
+--     level = the item's required level or nil, learn = the lowest skill its
+--     recipes are learned at or nil, lines = { [skill line] = true } }
 function Crafters.Catalogue(recipes)
     local rows, byKey = {}, {}
     for spell, r in recipes do
@@ -69,13 +70,14 @@ function Crafters.Catalogue(recipes)
                 local row = byKey[key]
                 if not row then
                     row = { key = key, item = r.makes, enchant = (not r.makes) and spell or nil, spells = {}, lines = {},
-                            level = r.level }
+                            level = r.level, learn = r.learn }
                     byKey[key] = row
                     rows[#rows + 1] = row
                 end
                 row.spells[#row.spells + 1] = spell
                 if r.line then row.lines[r.line] = true end
                 if row.level == nil then row.level = r.level end
+                if r.learn and (row.learn == nil or r.learn < row.learn) then row.learn = r.learn end
             end
         end
     end
@@ -162,29 +164,42 @@ Crafters.STATE_ORDER = STATE_ORDER
 --                    and the whisper target never come from it; nil (not in
 --                    the newest read) is unknown
 --   key(name)        the name's sorting key (Directory.Key)
+--   mine(guid)       optional: true for a character proven the player's own
+--                    (the one playing, recorded, AltStable's, a certain
+--                    link). Those form one entry of their own (mine = true,
+--                    no person), so the rest of their person keeps its own
+--                    presence and whisper (#82: a guessed alt grouped with a
+--                    proven one read "Votre alt" and lost its Chuchoter)
+--   self()           optional: the GUID of the character playing; an entry of
+--                    the player's own, none of it online, is reachable through
+--                    it (state alt, never whispered: Codex on #82)
 -- One entry per person, two alts who both craft it are one:
---   { person, chars = { crafter rows }, skill, state, target (the row to
---     whisper), guess (the alt link is a guess) }
+--   { person, chars = { crafter rows }, skill (the best), skills (by guid:
+--     each crafter character's own), state, target (the row to whisper),
+--     guess (the alt link is a guess) }
 -- state: online (a crafter character is), alt (another of the person's
 -- characters is: "En ligne sur <alt>"), unknown, offline.
--- Order: online, on an alt, unknown, offline; then skill, highest first;
--- then name. Also returns the counts: { online (online or on an alt), total }.
+-- Order: online, on an alt, unknown, offline; then name (all of them know
+-- the recipe; the drawer shows each one's skill in its own column). Also
+-- returns the counts: { online (online or on an alt), total }.
 function Crafters.People(crafters, d)
     local entries, byPerson = {}, {}
     for _, c in ipairs(crafters) do
         local row = d.rowOf(c.id)
         if row then
-            local person = d.personOf(row.guid)
-            local pkey = person or row
+            local own = d.mine and d.mine(row.guid) or false
+            local person = not own and d.personOf(row.guid) or nil
+            local pkey = own and byPerson or person or row
             local e = byPerson[pkey]
             if not e then
-                e = { person = person, chars = {}, skill = c.skill }
+                e = { person = person, chars = {}, skill = c.skill, skills = {}, mine = own or nil }
                 byPerson[pkey] = e
                 entries[#entries + 1] = e
             elseif c.skill > e.skill then
                 e.skill = c.skill
             end
             e.chars[#e.chars + 1] = row
+            if not e.skills[row.guid] or c.skill > e.skills[row.guid] then e.skills[row.guid] = c.skill end
         end
     end
     local counts = { online = 0, total = #entries }
@@ -218,15 +233,27 @@ function Crafters.People(crafters, d)
                 end
             end
         end
+        if state ~= "online" and e.mine and d.self then
+            -- One of mine: the character playing reaches it.
+            local me = d.self()
+            local latest = me and d.latest(me)
+            if presence(latest) == "online" then state, target = "alt", latest end
+        end
         if state == "offline" and anyUnknown then state = "unknown" end
         e.state, e.target, e.guess = state, target, guess
         if state == "online" or state == "alt" then counts.online = counts.online + 1 end
         table.sort(e.chars, function(a, b) return d.key(a.name) < d.key(b.name) end)
+        -- Sorted by the name the drawer shows: online, the character
+        -- playing; otherwise the first by name (#82: Zoe online under A).
+        local shown = e.chars[1]
+        if state == "online" and target then
+            for _, row in ipairs(e.chars) do if row.guid == target.guid then shown = row end end
+        end
+        e.sortKey = d.key(shown.name)
     end
     table.sort(entries, function(a, b)
         if a.state ~= b.state then return STATE_ORDER[a.state] < STATE_ORDER[b.state] end
-        if a.skill ~= b.skill then return a.skill > b.skill end
-        return d.key(a.chars[1].name) < d.key(b.chars[1].name)
+        return a.sortKey < b.sortKey
     end)
     return entries, counts
 end
@@ -236,7 +263,7 @@ end
 --------------------------------------------------------------------------------
 
 -- The columns a header sorts by; ties go by name, then by key.
-Crafters.SORTS = { name = true, level = true, online = true, crafters = true }
+Crafters.SORTS = { name = true, level = true, skill = true, online = true, crafters = true }
 Crafters.DEFAULT_SORT = "name"
 
 -- The rows the options keep, sorted. opts:
@@ -288,6 +315,7 @@ function Crafters.List(cat, opts, d)
     end
     local function value(row)
         if by == "level" then return row.level end
+        if by == "skill" then return row.learn end
         if by == "online" or by == "crafters" then
             local c = d.counts(row)
             return c and (by == "online" and c.online or c.total) or nil
