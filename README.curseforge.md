@@ -30,9 +30,10 @@ window's default view if you like. Or open it on its own with `/pp` or the minim
 
 ## Real profession skill, with the Armory
 
-Install **[Parse Partout Armurerie](https://www.curseforge.com/projects/1851901)** too, and the directory's tooltips show each
+Install **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)** too, and the directory's tooltips show each
 guildmate's profession skill, how many recipes they know, and their portrait, from Blizzard's
-Armory. A new pack comes out when the data changes. Anyone can be left out: just ask an officer.
+Armory. It doesn't show up in CurseForge's search: follow that link to install it. A new pack
+comes out when the data changes. Anyone can be left out: just ask an officer.
 
 ## A group, without leaving the guild
 
@@ -114,10 +115,11 @@ bouton de la minicarte.
 
 ## Les vrais niveaux de métier, avec l'Armurerie
 
-Installez aussi **[Parse Partout Armurerie](https://www.curseforge.com/projects/1851901)**, et l'infobulle de l'annuaire montre le
+Installez aussi **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)**, et l'infobulle de l'annuaire montre le
 niveau de métier de chaque membre, le nombre de recettes qu'il connaît et son portrait, tirés de
-l'Armurerie de Blizzard. Un nouveau pack sort quand les données changent. Chacun peut ne pas y
-figurer : il suffit de le demander à un officier.
+l'Armurerie de Blizzard. Il n'apparaît pas dans la recherche de CurseForge : suivez ce lien pour
+l'installer. Un nouveau pack sort quand les données changent. Chacun peut ne pas y figurer : il
+suffit de le demander à un officier.
 
 ## Un groupe, sans quitter la guilde
 

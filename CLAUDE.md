@@ -25,7 +25,9 @@ and its own button (#64) are on hold until the guild shows it uses the board (th
 The Armory data pack (#36: professions, recipes and portraits from Battle.net's API, as its own
 CurseForge addon, project 1851901, rebuilt daily on the owner's machine) is live: CurseForge
 approved it on 2026-12-05, the daily task "Parse Partout Armory" builds and uploads it, and
-v1.2.1's notes and the README announce it. `docs/ARMORY.md` is the reference, and the
+v1.2.1's notes and the README announce it. **It isn't public: CurseForge's search doesn't find
+it**, so every player-facing mention gives its page,
+`https://www.curseforge.com/wow/addons/parse-partout-armurerie` (#84). `docs/ARMORY.md` is the reference, and the
 `armory-pack` skill the routine (status, removals, the files to delete by hand).
 The guild crafters (#8: who in the guild can make an item, our own tab in the profession window,
 the Armory pack's recipes) are planned, reviewed with Codex to consensus: `docs/CRAFTERS.md`. Its
