@@ -248,6 +248,53 @@ local function place()
     return low
 end
 
+-- What draws over our page: shown frames inside the window at a higher
+-- strata than ours (the rank bar is HIGH, Blizzard_ProfessionsCrafting.xml:197;
+-- FinderTab covers the Who search box with a band at HIGH for the same reason).
+local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6,
+                 FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+local function nameOf(fr)
+    local ok, n = pcall(function() return fr:GetDebugName() end)
+    if ok and type(n) == "string" and n ~= "" then return n end
+    return tostring(fr.GetObjectType and fr:GetObjectType() or "frame")
+end
+local function above()
+    local f = frame()
+    local mine = STRATA[ui.page:GetFrameStrata()] or 3
+    local found = {}
+    local function walk(fr, depth)
+        if fr == ui.page then return end
+        local s = STRATA[fr:GetFrameStrata()] or 0
+        if s > mine and fr:IsVisible() then
+            found[#found + 1] = nameOf(fr) .. " " .. tostring(fr:GetFrameStrata()) .. " " .. rectText(rect(fr))
+            return
+        end
+        if depth < 10 then for _, c in ipairs({ fr:GetChildren() }) do walk(c, depth + 1) end end
+    end
+    for _, c in ipairs({ f:GetChildren() }) do walk(c, 1) end
+    A.over = found
+    return found
+end
+
+-- Every side tab along the column, with its icon: Blizzard's, ours, any addon's.
+local function sideTabs()
+    local f = frame()
+    local overview = f.ProfessionsOverviewTab
+    local edge = overview and overview:GetLeft() or f:GetRight()
+    local parts = {}
+    for _, c in ipairs({ f:GetChildren() }) do
+        local l = c:GetLeft()
+        if c:IsShown() and type(l) == "number" and type(edge) == "number" and math.abs(l - edge) <= 8 then
+            local icon = c.Icon and c.Icon.GetTexture and c.Icon:GetTexture()
+            local who = c == ui.tab and "ours" or "another addon's"
+            for _, key in ipairs(NATIVE) do if f[key] == c then who = key end end
+            parts[#parts + 1] = who .. " icon " .. show(icon) .. " " .. rectText(rect(c))
+        end
+    end
+    say("side tabs: " .. table.concat(parts, "; "))
+    return #parts
+end
+
 local function showPage(how)
     local f = frame()
     if not (ui and f and f:IsShown()) then return false, "the profession window isn't shown" end
@@ -263,8 +310,9 @@ local function showPage(how)
         say("cleared a covered edit box's focus")
     end
     A.showN = A.showN + 1
-    say(string.format("our page shown (%s): level %d (highest under the pages %d, %d frames)", how,
-        ui.page:GetFrameLevel(), top, seen))
+    local over = above()
+    say(string.format("our page shown (%s): level %d (highest under the pages %d, %d frames); over it: %s", how,
+        ui.page:GetFrameLevel(), top, seen, #over > 0 and table.concat(over, "; ") or "nothing"))
     return true, how
 end
 
@@ -384,6 +432,7 @@ local function build()
     local loaded = get("C_AddOns.IsAddOnLoaded")
     say("Skilled loaded " .. show(loaded and loaded("Skilled")) .. ", AltStable loaded " .. show(loaded and loaded("AltStable")))
     state("built")
+    sideTabs()
     return true, tabsText()
 end
 
@@ -675,7 +724,7 @@ Probe:Command("artisans", function() state("now") end, "the profession window's 
 
 local steps = {
     title = "Guild crafters (#8): our tab in the profession window, its paths, the drawer, names, items, cost",
-    rev = 2,
+    rev = 3,
     { text = "Before anything else this session: don't open the auction house. Measuring the auction house's names and items nobody has seen yet.",
       auto = true, run = function()
           listen()

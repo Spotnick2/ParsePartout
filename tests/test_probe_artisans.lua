@@ -90,6 +90,17 @@ check(ui.page:IsShown(), "our tab shows our page")
 eq(ui.page:GetFrameLevel(), 141, "  one level above the highest frame under Blizzard's pages")
 check(not f.Professions2Tab.SelectedTexture:IsShown(), "  Blizzard's checked tab is unchecked")
 check(ui.tab.SelectedTexture:IsShown(), "  ours is checked")
+eq(#Ar.A.over, 0, "  nothing draws over it yet")
+
+-- The rank bar is HIGH (Blizzard_ProfessionsCrafting.xml:197): it draws over
+-- our page, seen in game. The page's show names it; hidden, it's gone.
+local rankBar = CreateFrame("Frame", nil, f.CraftingPage)
+rankBar:SetFrameStrata("HIGH")
+ours()
+eq(#Ar.A.over, 1, "a HIGH frame inside the window is recorded as over our page")
+rankBar:Hide()
+ours()
+eq(#Ar.A.over, 0, "  not once it's hidden")
 
 -- A release that isn't a selection: the right button, or the pointer gone.
 release(f.Professions1Tab, "RightButton")

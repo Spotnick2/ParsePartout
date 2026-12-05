@@ -277,6 +277,12 @@ methods: the taint log):
   overview tab's left edge, so it follows a drawer that moved it;
 - **our page covers the content and never hides Blizzard's.** It's a child of the window, above
   its pages' highest frame level (the walk FinderTab uses). It takes the mouse and the wheel;
+- **a band at HIGH over the rank bar.** The crafting page's rank bar ("Tailoring 175/225") is
+  HIGH strata (`Blizzard_ProfessionsCrafting.xml:197`), so no level of our page covers it: seen
+  over the probe's test page (the owner, 2026-12-04). As FinderTab does over the Who search box,
+  a frame of ours at HIGH covers it, its art continuing the page's. The probe lists every shown
+  frame above our page's strata on each show (the step after Build), so the band covers what it
+  finds, not just the rank bar;
 - **a native selection hides ours.** No single hook sees them all (Codex F1, F2):
   - the side tabs are Frames (`LargeSideTabButtonTemplate`, `SharedUIPanelTemplates.xml:1008`),
     whose `OnMouseUp` calls the Lua method `tab:OnClick()`: there is no `OnClick` script to hook.
