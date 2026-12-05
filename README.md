@@ -7,8 +7,8 @@
 L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 *The Parse Partout guild's addon, for World of Warcraft: Forever. [English below](#english).*
 
-> L'**annuaire de la guilde** et les **groupes de la guilde**, dans les fenêtres du jeu. D'autres
-> fonctions arriveront une à une.
+> L'**annuaire de la guilde**, les **groupes de la guilde** et les **artisans de la guilde**, dans
+> les fenêtres du jeu. D'autres fonctions arriveront une à une.
 
 ## Ce que fait Parse Partout
 
@@ -16,6 +16,8 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
   joue, qui est en ligne et sur quel alt.
 - **L'Armurerie**, avec un second addon à installer : dans l'annuaire, les vrais niveaux de métier,
   les recettes et le portrait de chaque membre, tirés de l'Armurerie de Blizzard.
+- **Les artisans de la guilde** : un onglet dans la fenêtre des métiers, pour savoir qui, dans la
+  guilde, sait fabriquer un objet, et lui chuchoter.
 - **Les groupes de la guilde** : un onglet dans la recherche de groupe du jeu, pour monter un
   groupe entre membres de la guilde avant d'aller chercher ailleurs.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
@@ -48,8 +50,8 @@ ouvrez ou fermez est gardé d'une session à l'autre.
 **Les colonnes** : **Niv.**, **Personnage**, **Rang · Équipe** (pour la direction : « Conclave ·
 Orange »), **Zone** et **Métiers** (les deux métiers de chacun, en icônes, avec leur nom quand la
 fenêtre est agrandie). La classe se lit à l'icône et à la couleur du nom. Au survol, chaque ligne
-décrit son personnage : sa classe, le main d'un alt, ses alts, ses métiers, sa note. Les noms de
-zones, de rangs et de métiers restent ceux du jeu, dans sa langue.
+décrit son personnage : sa race et sa classe, le main d'un alt, ses alts, ses métiers, sa note. Les noms de
+zones, de races, de rangs et de métiers restent ceux du jeu, dans sa langue.
 
 **Trier.** Cliquez sur l'en-tête **Niv.**, **Personnage**, **Rang · Équipe** ou **Zone** pour
 trier chaque section par cette colonne : le niveau et le rang du plus haut au plus bas, le nom et
@@ -151,6 +153,39 @@ public sur l'Armurerie, un personnage à la fois ; le pack le rassemble pour la 
   un pack après 30 jours.
 - Seule la version la plus récente reste en ligne.
 
+## Les artisans de la guilde
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/crafters.png" alt="Les artisans de la guilde dans la fenêtre des métiers (un client anglais, les noms masqués) : les enchantements de collier, et le tiroir de l'un d'eux, avec ses composants et ses cinq artisans, dont un en ligne avec Chuchoter" width="780">
+</p>
+
+Qui, dans la guilde, sait fabriquer cet objet ? L'onglet **Artisans de la guilde**, sur le côté de
+la fenêtre des métiers du jeu, sous ceux de Blizzard, répond avec le pack **Parse Partout
+Armurerie** (plus haut).
+
+**La liste** contient tout ce que les métiers fabriquent, rangé par catégories comme à l'hôtel des
+ventes (armes, armures par matière puis par emplacement, consommables…) ; **Enchantements** se
+range par emplacement (bottes, cape, arme…). Au-dessus : une recherche, le choix d'un métier et les
+**Filtres** : **Connu dans la guilde**, **Disponible maintenant** (un artisan en ligne, ou sur un
+autre de ses personnages) et **J'ai les composants** (vos sacs, sans la banque). Chaque colonne
+trie la liste (par nom au départ). Un clic droit ajoute un objet aux
+**Favoris**.
+
+**Cliquez sur un objet** : un tiroir sort du bord de la fenêtre, avec ses **Composants** (ce que
+vos sacs en contiennent, et ce qu'il faut) et ses artisans, avec leur compétence :
+- **Vos personnages** d'abord, si l'un d'eux sait le fabriquer : celui que vous jouez, ceux de ce
+  compte qui ont déjà ouvert l'onglet, ceux que l'annuaire relie à vous, et, avec AltStable, ceux
+  de vos autres comptes ;
+- puis les **Artisans de la guilde** : ceux en ligne, avec **Chuchoter** (la discussion s'ouvre
+  sur `/w Nom`, rien n'est envoyé tout seul) ; ceux qui jouent un autre de leurs personnages
+  (« En ligne sur … » : Chuchoter s'adresse à ce personnage) ; puis ceux hors ligne, que
+  **Masquer hors ligne** cache.
+
+Les recettes viennent de l'Armurerie, relue une fois par jour : une recette apprise depuis n'y est
+pas encore, ni un personnage que l'Armurerie ne montre pas. Sans le pack, la liste montre quand
+même les objets et leurs composants, sans les artisans. L'option **Artisans de la guilde** (page
+Artisans) retire l'onglet : rien n'est lu.
+
 ## Les groupes de la guilde
 
 <p align="center">
@@ -185,12 +220,22 @@ jusqu'à ce que vous les voyiez. Un clic gauche sur le bouton ouvre ce qu'il ann
 quelqu'un postule à votre groupe, une ligne dans la discussion le dit, avec **[Voir]** pour
 ouvrir sa candidature, et un son la signale.
 
+**Quand un groupe est publié.** Si vous le voulez, une ligne dans la discussion, avec **[Voir]**,
+ou une petite fenêtre au-dessus de la discussion vous avertit quand un membre publie un groupe que
+vous pouvez rejoindre. La fenêtre montre l'instance, qui recrute (son portrait de l'Armurerie s'il
+y est) et les rôles recherchés, à la couleur de son équipe de raid : cliquez dessus pour voir le
+groupe, n'importe où ailleurs pour la fermer. Rien quand vous êtes déjà en groupe, rien pendant un
+chargement, rien en combat (une option), jamais de son, et au plus un avis par minute : les
+suivants sont regroupés (« Et 2 autres groupes »). Vous choisissez de quels rangs de la guilde.
+Les deux sont désactivés par défaut.
+
 **Les filtres.** **Activité** (donjons, raids, autres) et vos rôles. **Groupes compatibles**
 (coché par défaut) ne garde que les groupes que vous pouvez rejoindre : votre niveau, un rôle
 recherché, une place libre, et pas déjà dans un groupe. Un groupe où vous avez postulé reste
 toujours en vue. Les colonnes **Taille**, **Min.** et **Depuis** trient la liste, et une
 nouvelle annonce attend que la souris quitte la liste, pour ne pas déplacer les lignes sous
-votre curseur.
+votre curseur. La liste se met à jour toute seule ; sous elle, **Mis à jour il y a 2 min** dit
+quand elle l'a été pour la dernière fois.
 
 Tout reste dans la guilde : rien n'apparaît dans la recherche de groupe publique, et seuls les
 membres qui ont l'addon voient le tableau. L'option **Tableau des groupes de la guilde** arrête
@@ -255,6 +300,11 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | Groupes | **Tableau des groupes de la guilde** | coché |
 | | **Annoncer chaque nouvelle candidature dans la discussion** | coché |
 | | **Jouer un son à chaque nouvelle candidature** | coché |
+| | **Quand un groupe est publié** : **Une ligne dans la discussion**, **Une petite fenêtre** | décochées |
+| | **Attendre la fin du combat** | coché |
+| | **Venant des rangs :** une case par rang de la guilde | cochées |
+| Artisans | **Artisans de la guilde** | coché |
+| | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
 | Versions | **Partager la version de l'addon avec la guilde** | coché |
 | | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
 | Niveau 60 | **Annoncer dans la discussion qui atteint le niveau 60** | coché |
@@ -332,7 +382,8 @@ une, et ce que dit `/pp erreurs`.
 
 Par Spotnick, pour la guilde Parse Partout. L'emblème est l'œuvre de la guilde. Les bibliothèques
 incluses gardent leurs auteurs : ChatThrottleLib (Mikk), LibStub, CallbackHandler-1.0 (l'équipe
-Ace3), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude) et LibGlass-1.0. Les données de
+Ace3), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude), LibGlass-1.0 et
+LibForeverRecipes-1.0. Les données de
 l'Armurerie viennent de l'API de Battle.net de Blizzard ; Parse Partout n'est ni fait ni approuvé
 par Blizzard Entertainment.
 
@@ -342,8 +393,8 @@ par Blizzard Entertainment.
 
 The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 
-> The **guild directory** and **guild groups**, in the game's own windows. Other features will
-> land one at a time.
+> The **guild directory**, **guild groups** and **guild crafters**, in the game's own windows.
+> Other features will land one at a time.
 
 ### What Parse Partout does
 
@@ -351,6 +402,8 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
   and on which alt.
 - **The Armory**, with a second addon to install: each guildmate's real profession skill, recipes
   and portrait in the directory, from Blizzard's Armory.
+- **Guild crafters**: a tab in the profession window, to find who in the guild can make an item,
+  and whisper them.
 - **Guild groups**: a tab in the game's group finder, to fill a group within the guild before
   looking anywhere else.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
@@ -377,8 +430,8 @@ between sessions.
 **Columns**: **Lvl**, **Character**, **Rank · Team** (for the leadership: "Conclave · Orange"),
 **Zone** and **Professions** (everyone's two, as icons, with their names when the window is
 maximized). The class shows by its icon and the name's colour. Hovering a row describes its
-character: its class, an alt's main, its alts, its professions, its note. Zone, rank and
-profession names stay the game's, in its language.
+character: its race and class, an alt's main, its alts, its professions, its note. Zone, race,
+rank and profession names stay the game's, in its language.
 
 **Sorting.** Click the **Lvl**, **Character**, **Rank · Team** or **Zone** header to sort each
 section by that column: level and rank highest first, name and zone A to Z. A second click
@@ -475,6 +528,36 @@ for the guild.
   days.
 - Only the newest version stays online.
 
+### Guild crafters
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/crafters.png" alt="Guild crafters in the profession window (an English client, names hidden): the necklace enchantments, and one of them in the drawer, with its materials and its five crafters, one online with Whisper" width="780">
+</p>
+
+Who in the guild can make this item? The **Guild crafters** tab, on the side of the game's
+profession window, under Blizzard's, answers with the **Parse Partout Armurerie** pack (above).
+
+**The list** holds everything the professions make, sorted into categories as at the auction house
+(weapons, armor by material then by slot, consumables…); **Enchantments** are sorted by slot
+(boots, cloak, weapon…). Above it: a search, a profession choice and the **Filters**: **Known in
+the guild**, **Available now** (a crafter online, or on another of their characters) and **I have
+the reagents** (your bags, not the bank). Each column sorts
+the list (by name at first). A right-click adds an item to your **Favorites**.
+
+**Click an item**: a drawer slides out of the window's edge, with its **Materials** (what your bags
+hold, and what it takes) and its crafters, with their skill:
+- **Your characters** first, when one of them can make it: the one you're playing, those on this
+  account that have opened the tab before, those the directory links to you, and, with AltStable,
+  those on your other accounts;
+- then the **Guild crafters**: those online, with **Whisper** (the chat box opens on `/w Name`;
+  nothing is sent by itself); those playing another of their characters ("Online as …": Whisper
+  goes to that character); then those offline, which **Hide offline** hides.
+
+The recipes come from the Armory, read once a day: a recipe learned since isn't there yet, nor a
+character the Armory doesn't show. Without the pack, the list still shows the items and their
+materials, without the crafters. The **Guild crafters** option (Crafters page) removes the tab:
+nothing is read.
+
 ### Guild groups
 
 <p align="center">
@@ -508,11 +591,20 @@ group, the answers to yours and the groups you can join, until you see them. Lef
 to open what it announces. When someone applies to your group, a line in chat says so, with
 **[View]** to open their application, and a sound plays.
 
+**When a group is listed.** If you want it, a line in chat, with **[View]**, or a small window
+above the chat tells you when a guildmate posts a group you can join. The window shows the
+instance, who is recruiting (their Armory portrait when it has one) and the roles wanted, in their
+raid team's colour: click it to see the group, anywhere else to close it. Nothing while you're
+already in a group, nothing during a loading screen, nothing in combat (an option), never a sound,
+and at most one notice a minute: later ones are merged ("And 2 more groups"). You choose which
+guild ranks. Both are off by default.
+
 **Filters.** **Activity** (dungeons, raids, other) and your roles. **Groups I can join** (ticked
 by default) keeps only the groups you can join: your level, a role wanted, a free spot, and not
 already in a group. A group you applied to always stays in view. The **Size**, **Min.** and
 **Age** columns sort the list, and a new listing waits for the pointer to leave the list, so
-rows never move under your cursor.
+rows never move under your cursor. The list updates itself; under it, **Updated 2 min ago** says
+when it last did.
 
 Everything stays in the guild: nothing shows in the public group finder, and only members with
 the addon see the board. The option **Guild group board** turns it all off: nothing is sent or
@@ -574,6 +666,11 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | Groups | **Guild group board** | ticked |
 | | **Say each new application in chat** | ticked |
 | | **Play a sound for each new application** | ticked |
+| | **When a group is listed**: **A line in chat**, **A small window** | unticked |
+| | **Wait until combat ends** | ticked |
+| | **From the ranks:** one box per guild rank | ticked |
+| Crafters | **Guild crafters** | ticked |
+| | **Hide offline crafters** (also in the drawer) | unticked |
 | Versions | **Share the addon's version with the guild** | ticked |
 | | **Tell me when a newer version of the addon is out** | ticked |
 | Level 60 | **Say in chat who reaches level 60** | ticked |
@@ -650,7 +747,8 @@ what `/pp failures` says.
 
 By Spotnick, for the Parse Partout guild. The emblem is the guild's own artwork. The bundled
 libraries keep their authors: ChatThrottleLib (Mikk), LibStub, CallbackHandler-1.0 (the Ace3
-team), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude) and LibGlass-1.0. The Armory data
+team), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude), LibGlass-1.0 and
+LibForeverRecipes-1.0. The Armory data
 comes from Blizzard's Battle.net API; Parse Partout is not made or endorsed by Blizzard
 Entertainment.
 
@@ -659,9 +757,12 @@ Entertainment.
 Lua 5.1, no build step. The directory uses Blizzard's own templates; [LibGlass](https://github.com/Spotnick2/LibGlass)
 stays embedded for a later glass skin. Guild messages go through ChatThrottleLib (v32, vendored
 in `Libs\ChatThrottleLib`); the minimap button is LibDataBroker-1.1 and LibDBIcon-1.0, vendored in
-`Libs\` with LibStub and CallbackHandler-1.0. Tests: `pwsh tests/run.ps1` (needs `..\LibGlass`; the scaffolding is
+`Libs\` with LibStub and CallbackHandler-1.0. The crafters' recipe data is
+[LibForeverRecipes](https://github.com/Spotnick2/LibForeverRecipes), embedded. Tests: `pwsh tests/run.ps1`
+(needs `..\LibGlass` and `..\LibForeverRecipes`; the scaffolding is
 [WowTestKit](https://github.com/Spotnick2/WowTestKit)). The directory's rules and the in-game
 checklist: [docs/ANNUAIRE.md](docs/ANNUAIRE.md). The group board's: [docs/GROUPES.md](docs/GROUPES.md).
+The guild crafters': [docs/CRAFTERS.md](docs/CRAFTERS.md). The Armory pack: [docs/ARMORY.md](docs/ARMORY.md).
 
 ## Licence / License
 

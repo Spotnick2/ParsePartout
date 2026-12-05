@@ -32,8 +32,19 @@ window's default view if you like. Or open it on its own with `/pp` or the minim
 
 Install **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)** too, and the directory's tooltips show each
 guildmate's profession skill, how many recipes they know, and their portrait, from Blizzard's
-Armory. It doesn't show up in CurseForge's search: follow that link to install it. A new pack
-comes out when the data changes. Anyone can be left out: just ask an officer.
+Armory. It also feeds the guild crafters, below. It doesn't show up in CurseForge's search:
+follow that link to install it. A new pack comes out when the data changes. Anyone can be left
+out: just ask an officer.
+
+## Who in the guild can craft it?
+
+![Guild crafters in the profession window (an English client, names hidden): the necklace enchantments, and one of them in the drawer, with its materials and its five crafters, one online with Whisper](https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/crafters.png)
+
+A **Guild crafters** tab in the game's profession window lists everything the professions make,
+sorted as at the auction house, enchantments by slot. Pick an item: its materials, what your bags
+hold, and every guildmate who knows the recipe, online first, with their skill and a **Whisper**
+button. Your own characters come first, so you know when you can make it yourself. The crafters
+come from the Parse Partout Armurerie pack.
 
 ## A group, without leaving the guild
 
@@ -43,7 +54,8 @@ comes out when the data changes. Anyone can be left out: just ask an officer.
 roles you still need, a minimum level and a note. Guildmates apply with their role in one click,
 and you invite them with the game's own invite. No group yet? List yourself as available for an
 hour. A number on the tab and on the minimap button shows what's new, a line in chat tells you
-when someone applies, and nothing ever shows in the public group finder.
+when someone applies, and nothing ever shows in the public group finder. Want to hear when a
+guildmate posts a group you can join? Turn on a chat line or a small window.
 
 ## Ding! Level 60
 
@@ -68,16 +80,18 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.2.0
+## New in 1.3.0
 
-**Guild groups** in the game's group finder, the **What's new** window, and a line when a newer
-version is out. The options now have one page per feature.
+**Guild crafters** in the profession window; the **Armory** pack, with real profession skill in
+the directory; the race in the directory's tooltip; a notice, if you want one, when a guildmate
+posts a group you can join; and a lighter addon in big guilds.
 
 ## Get started
 
 Install Parse Partout, log in on your Parse Partout character, and open the guild window: the
 **Annuaire** tab is right under Chat (or under the last tab, with some UI skins). Or just type
-**`/pp`**, and **`/pp groups`** for guild groups.
+**`/pp`**, and **`/pp groups`** for guild groups. The **Guild crafters** tab is in your
+profession window.
 
 **For members of the Parse Partout guild on WoW Forever.** Anywhere else, it stays quiet.
 
@@ -117,9 +131,18 @@ bouton de la minicarte.
 
 Installez aussi **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)**, et l'infobulle de l'annuaire montre le
 niveau de métier de chaque membre, le nombre de recettes qu'il connaît et son portrait, tirés de
-l'Armurerie de Blizzard. Il n'apparaît pas dans la recherche de CurseForge : suivez ce lien pour
-l'installer. Un nouveau pack sort quand les données changent. Chacun peut ne pas y figurer : il
-suffit de le demander à un officier.
+l'Armurerie de Blizzard. Il nourrit aussi les artisans de la guilde, plus bas. Il n'apparaît pas
+dans la recherche de CurseForge : suivez ce lien pour l'installer. Un nouveau pack sort quand les
+données changent. Chacun peut ne pas y figurer : il suffit de le demander à un officier.
+
+## Qui, dans la guilde, sait le fabriquer ?
+
+Un onglet **Artisans de la guilde** dans la fenêtre des métiers du jeu liste tout ce que les
+métiers fabriquent, rangé comme à l'hôtel des ventes, les enchantements par emplacement. Choisissez
+un objet : ses composants, ce que vos sacs en contiennent, et chaque membre qui connaît la
+recette, ceux en ligne d'abord, avec leur compétence et un bouton **Chuchoter**. Vos propres
+personnages viennent en tête : vous savez quand vous pouvez le fabriquer vous-même. Les artisans
+viennent du pack Parse Partout Armurerie.
 
 ## Un groupe, sans quitter la guilde
 
@@ -128,7 +151,8 @@ groupe : l'instance, les rôles qui manquent, un niveau minimum et une note. Les
 avec leur rôle en un clic, et vous les invitez avec l'invitation du jeu. Pas encore de groupe ?
 Rendez-vous disponible pendant une heure. Un nombre sur l'onglet et sur le bouton de la minicarte
 montre ce qui est nouveau, une ligne dans la discussion vous dit quand quelqu'un postule, et rien
-n'apparaît dans la recherche de groupe publique.
+n'apparaît dans la recherche de groupe publique. Vous voulez savoir quand un membre publie un
+groupe que vous pouvez rejoindre ? Activez une ligne dans la discussion ou une petite fenêtre.
 
 ## Ding ! Niveau 60
 
@@ -154,17 +178,20 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.2.0
+## Nouveau dans la 1.3.0
 
-Les **groupes de la guilde** dans la recherche de groupe du jeu, la fenêtre **Nouveautés**, et une
-ligne quand une version plus récente est sortie. Les options ont maintenant une page par fonction.
+Les **artisans de la guilde** dans la fenêtre des métiers ; le pack de l'**Armurerie**, avec les
+vrais niveaux de métier dans l'annuaire ; la race dans l'infobulle de l'annuaire ; un avis, si vous
+le voulez, quand un membre publie un groupe que vous pouvez rejoindre ; et un addon plus léger dans
+les grandes guildes.
 
 ## Pour commencer
 
 Installez Parse Partout, connectez-vous sur votre personnage de Parse Partout, et ouvrez la
 fenêtre de guilde : l'onglet **Annuaire** est juste sous la discussion (ou sous le dernier onglet,
 avec certaines interfaces). Ou tapez simplement
-**`/pp`**, et **`/pp groupes`** pour les groupes de la guilde.
+**`/pp`**, et **`/pp groupes`** pour les groupes de la guilde. L'onglet **Artisans de la
+guilde** est dans votre fenêtre des métiers.
 
 **Pour les membres de la guilde Parse Partout sur WoW Forever.** Ailleurs, il reste discret.
 

@@ -10,7 +10,11 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.2.0** (2026-12-04: the guild group board, #6, a tab in the game's group finder; the
+**Status: v1.3.0** (2026-12-05: the guild crafters, #8, a tab in the profession window; the
+Armory pack announced, #36; the race in the Annuaire's tooltip, #73; the board's "Mis à jour il y
+a N min", #76, and its opt-in notice when a group is listed, #75; a roster read that changed
+nothing no longer rebuilds the directory, #89; LibForeverRecipes-1.0 r2 embedded).
+v1.2.0 (2026-12-04: the guild group board, #6, a tab in the game's group finder; the
 What's new window, #45; the hello and its newer-version notice, #3; the options in one page per
 module, #67; the Armory pack's reader, #36, shipped ahead of the pack and not announced).
 v1.1.0 (2026-12-03: the Annuaire's column sort, #43; no error when the guild club is
@@ -25,17 +29,16 @@ and its own button (#64) are on hold until the guild shows it uses the board (th
 The Armory data pack (#36: professions, recipes and portraits from Battle.net's API, as its own
 CurseForge addon, project 1851901, rebuilt daily on the owner's machine) is live: CurseForge
 approved it on 2026-12-05, the daily task "Parse Partout Armory" builds and uploads it, and
-v1.2.1's notes and the README announce it. **It isn't public: CurseForge's search doesn't find
+v1.3.0's notes and the README announce it. **It isn't public: CurseForge's search doesn't find
 it**, so every player-facing mention gives its page,
 `https://www.curseforge.com/wow/addons/parse-partout-armurerie` (#84). `docs/ARMORY.md` is the reference, and the
 `armory-pack` skill the routine (status, removals, the files to delete by hand).
 The guild crafters (#8: who in the guild can make an item, our own tab in the profession window,
-the Armory pack's recipes) are planned, reviewed with Codex to consensus: `docs/CRAFTERS.md`. Its
-recipe data is the shared library **LibForeverRecipes-1.0** (`..\LibForeverRecipes`, public, r2: build 1.60.1.71309's data, #86);
-the probe's `artisans` procedures are run and written up (`docs/FOREVER-PROBE.md`); the core
-(`Crafters.lua`, `CraftersData.lua`, the library embedded) is merged (#81); the UI (the tab, the
-page and the drawer, on the owner's mockup) is the next PR, its in-game checklist
-`docs/CRAFTERS.md` section 11.
+the Armory pack's recipes) shipped in v1.3.0: `docs/CRAFTERS.md` (the plan, reviewed with Codex to
+consensus, and its in-game checklist, section 11). Its recipe data is the shared library
+**LibForeverRecipes-1.0** (`..\LibForeverRecipes`, public, r2: build 1.60.1.71309's data, #86).
+Open follow-ups: #92 (the open page redraws on every unchanged roster read) and #93 (the guild
+club's per-member read on every roster read, the owner's call).
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 

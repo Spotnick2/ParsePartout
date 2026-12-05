@@ -3,7 +3,7 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## v1.2.1
+## v1.3.0
 
 - **L'Armurerie** : un second addon à installer, **Parse Partout Armurerie**. Avec lui,
   l'infobulle de l'annuaire montre les vrais niveaux de métier de chaque membre (ses métiers
@@ -13,6 +13,17 @@ Release notes are in French first, then English.
   sort quand les données changent, et le bas de l'annuaire dit de quand elles datent. Sans le
   pack, rien ne change. Pour ne pas y figurer, chuchotez à un officier ou écrivez-lui sur le
   Discord : vos personnages sont retirés le jour même.
+- **Artisans de la guilde** : un nouvel onglet dans la fenêtre des métiers montre qui, dans la
+  guilde, sait fabriquer un objet. Les objets sont rangés par catégories, comme à l'hôtel des
+  ventes (les enchantements par emplacement : bottes, cape, arme…), avec une recherche, un choix
+  de métier et des filtres (connu dans la guilde, disponible maintenant, j'ai les composants).
+  Cliquez sur un objet pour voir ses composants, avec ce que vos sacs en contiennent, et ses
+  artisans avec leur compétence : ceux en ligne d'abord, ceux qui jouent un autre de leurs
+  personnages (« En ligne sur … »), puis ceux hors ligne, avec un bouton **Chuchoter**. Vos
+  propres personnages artisans sont à part, en tête (avec AltStable, ceux de vos autres comptes
+  aussi). Un clic droit ajoute un objet aux favoris. Les artisans viennent du pack Parse Partout
+  Armurerie ; sans lui, la liste montre quand même les objets et leurs composants. Pour le
+  désactiver : page Artisans des options.
 - **La race dans l'annuaire** : l'infobulle d'un personnage donne maintenant sa race avec son
   niveau et sa classe (« 60 Humain Paladin »), dans la langue du jeu.
 - **Groupes de la guilde** : sous la liste, **Mis à jour il y a 2 min** dit quand le tableau a
@@ -28,19 +39,6 @@ Release notes are in French first, then English.
   jamais de son, et au plus un avis par minute : les suivants sont regroupés (« Et 2 autres
   groupes »). Vous choisissez de quels rangs de la guilde. Les deux options sont désactivées par
   défaut : page Groupes des options.
-
-- **Artisans de la guilde** : un nouvel onglet dans la fenêtre des métiers montre qui, dans la
-  guilde, sait fabriquer un objet. Les objets sont rangés par catégories, comme à l'hôtel des
-  ventes (les enchantements par emplacement : bottes, cape, arme…), avec une recherche, un choix de métier et des filtres (connu dans la guilde, disponible
-  maintenant, j'ai les composants). Cliquez sur un objet pour voir ses composants, avec ce que vos
-  sacs en contiennent, et ses artisans avec leur compétence : ceux en ligne d'abord, ceux qui
-  jouent un autre de leurs personnages (« En ligne sur … »), puis ceux hors ligne, avec un bouton
-  **Chuchoter**. Vos propres personnages artisans sont à part, en tête (avec AltStable, ceux de
-  vos autres comptes aussi). Un clic
-  droit ajoute un objet aux favoris. Les artisans viennent du pack Parse Partout Armurerie ; sans
-  lui, la liste montre quand même les objets et leurs composants. Pour le désactiver : page
-  Artisans des options.
-
 - **Plus léger** : dans une grande guilde, le jeu met à jour la liste des membres toutes les
   quelques secondes. L'addon ne refait plus son annuaire à chaque fois, seulement quand quelque
   chose a changé ; pour une connexion ou un changement de zone, il met juste à jour ce membre.
@@ -55,6 +53,15 @@ Release notes are in French first, then English.
   comes out when the data changes, and the foot of the directory says how old it is. Without the
   pack, nothing changes. To be left out, whisper an officer or message one on the Discord: your
   characters leave the pack that day.
+- **Guild crafters**: a new tab in the profession window shows who in the guild can make an item.
+  Items are sorted into categories, as at the auction house (enchantments by slot: boots, cloak,
+  weapon…), with a search, a profession choice and filters (known in the guild, available now, I
+  have the reagents). Click an item to see its reagents, with how many your bags hold, and its
+  crafters with their skill: those online first, those playing another of their characters
+  ("Online as …"), then those offline, with a **Whisper** button. Your own crafter characters are
+  listed apart, first (with AltStable, those on your other accounts too). A right-click adds an
+  item to your favorites. The crafters come from the Parse Partout Armory pack; without it, the
+  list still shows the items and their reagents. To turn it off: the Crafters page of the options.
 - **The race in the directory**: a character's tooltip now gives their race with their level and
   class ("60 Human Paladin"), in the game's language.
 - **Guild groups**: under the list, **Updated 2 min ago** says when the board was last brought
@@ -68,19 +75,6 @@ Release notes are in French first, then English.
   (an option), never a sound, and at most one notice a minute: later ones are merged ("And 2
   more groups"). You choose which guild ranks. Both options are off by default: the options'
   Groups page.
-
-- **Guild crafters**: a new tab in the profession window shows who in the guild can make an item.
-  Items are sorted into categories, as at the auction house (enchantments by slot: boots, cloak,
-  weapon…), with a search, a profession choice
-  and filters (known in the guild, available now, I have the reagents). Click an item to see
-  its reagents, with how many your bags hold, and its crafters with their skill: those online
-  first, those playing another of their characters ("Online as …"), then those offline, with a
-  **Whisper** button. Your own crafter characters are listed apart, first (with AltStable, those
-  on your other accounts too). A
-  right-click adds an item to your favorites. The crafters come from the Parse Partout Armory
-  pack; without it, the list still shows the items and their reagents. To turn it off: the
-  Crafters page of the options.
-
 - **Lighter**: in a big guild, the game updates the member list every few seconds. The addon no
   longer rebuilds its directory each time, only when something changed; for a login or a zone
   change, it just updates that member.

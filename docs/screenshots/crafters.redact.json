@@ -1,0 +1,11 @@
+{
+  "note": "The guild crafters (#8), the owner's English client: Enchantments > Necklace, Enchant Necklace - Healing Power picked. Every guildmate's name pixelated; the world's fragments beside the side tabs blurred; the XP bar and the screen's edges cropped off.",
+  "size": [1948, 1131],
+  "out": "crafters.png",
+  "crop": [0, 14, 1925, 1086],
+  "regions": [
+    {"rect": [1296, 574, 152, 34], "block": 12, "note": "the online crafter's name"},
+    {"rect": [1296, 660, 262, 146], "block": 12, "note": "the four offline crafters' names"},
+    {"rect": [1822, 60, 126, 82], "mode": "blur", "radius": 14, "note": "nameplate and frame fragments beside the side tabs"}
+  ]
+}
