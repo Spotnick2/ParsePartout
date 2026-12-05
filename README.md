@@ -116,8 +116,9 @@ L'annuaire lit la liste de la guilde et ses **notes publiques**. Rien n'est envo
 ## L'Armurerie
 
 Le jeu ne donne ni le niveau d'un métier ni les recettes d'un membre. L'Armurerie de Blizzard,
-si : **Parse Partout Armurerie** est un second addon, à installer en plus depuis
-[CurseForge](https://www.curseforge.com/projects/1851901), qui les apporte à l'annuaire.
+si : **Parse Partout Armurerie** est un second addon, à installer en plus, qui les apporte à
+l'annuaire. **Il n'apparaît pas dans la recherche de CurseForge** : ouvrez [sa page](https://www.curseforge.com/wow/addons/parse-partout-armurerie) et
+installez-le de là.
 
 Avec lui, au survol d'un membre, l'infobulle de l'annuaire donne aussi :
 - ses métiers avec leur niveau (« Métiers : Alchimie 300/300, Herboristerie 300/300 »), et ses
@@ -318,8 +319,8 @@ l'application CurseForge, ou téléchargez le zip depuis les
 [Releases GitHub](https://github.com/Spotnick2/ParsePartout/releases) et décompressez-le dans le
 dossier `Interface\AddOns` de votre dossier de jeu Forever. Puis `/reload`, ou lancez le jeu.
 
-Pour l'Armurerie, installez aussi **Parse Partout Armurerie** depuis [CurseForge](https://www.curseforge.com/projects/1851901) :
-l'application CurseForge le tient à jour.
+Pour l'Armurerie, installez aussi **Parse Partout Armurerie**. Il n'apparaît pas dans la
+recherche de CurseForge : ouvrez [sa page](https://www.curseforge.com/wow/addons/parse-partout-armurerie) et installez-le de là.
 
 ## Bogues et idées
 
@@ -441,8 +442,9 @@ The directory reads the guild roster and its **public notes**. Nothing is sent a
 ### The Armory
 
 The game gives neither a profession's skill nor a guildmate's recipes. Blizzard's Armory does:
-**Parse Partout Armurerie** is a second addon, installed alongside from [CurseForge](https://www.curseforge.com/projects/1851901),
-that brings them to the directory.
+**Parse Partout Armurerie** is a second addon, installed alongside, that brings them to the
+directory. **It doesn't show up in CurseForge's search**: open [its page](https://www.curseforge.com/wow/addons/parse-partout-armurerie) and install it
+from there.
 
 With it, hovering a guildmate in the directory also shows:
 - their professions with their skill ("Professions: Alchemy 300/300, Herbalism 300/300"), and
@@ -635,8 +637,8 @@ CurseForge app, or download the zip from
 [GitHub Releases](https://github.com/Spotnick2/ParsePartout/releases) and unzip it into the
 `Interface\AddOns` folder inside your Forever game folder. Then `/reload`, or start the game.
 
-For the Armory, also install **Parse Partout Armurerie** from [CurseForge](https://www.curseforge.com/projects/1851901): the CurseForge
-app keeps it up to date.
+For the Armory, also install **Parse Partout Armurerie**. It doesn't show up in CurseForge's
+search: open [its page](https://www.curseforge.com/wow/addons/parse-partout-armurerie) and install it from there.
 
 ### Bugs and ideas
 
