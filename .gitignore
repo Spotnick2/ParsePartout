@@ -17,3 +17,5 @@ __pycache__/
 # copied from ..\LibGlass by Tools/deploy.ps1. Never commit a copy.
 # Libs/ChatThrottleLib is vendored (v32) and committed.
 Libs/LibGlass-1.0/
+# The embedded LibForeverRecipes-1.0 (#8), the same way (..\LibForeverRecipes).
+Libs/LibForeverRecipes-1.0/

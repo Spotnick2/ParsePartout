@@ -21,6 +21,8 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $libGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
 . (Join-Path $RepoRoot "Tools\LibGlassPin.ps1")
 if (Test-Path -LiteralPath $libGlass) { Write-LibGlassPinStatus $RepoRoot $libGlass "CI tests the pin" }
+$libRecipes = if ($env:LIBFOREVERRECIPES) { $env:LIBFOREVERRECIPES } else { Join-Path (Split-Path -Parent $RepoRoot) "LibForeverRecipes" }
+if (Test-Path -LiteralPath $libRecipes) { Write-LibGlassPinStatus $RepoRoot $libRecipes "CI tests the pin" "Libs/LibForeverRecipes-1.0" }
 
 . (Join-Path $PSScriptRoot "kit.ps1")
 $kit = Get-WowTestKit -RepoRoot $RepoRoot -KitDev:$KitDev
