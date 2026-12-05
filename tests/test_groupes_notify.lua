@@ -492,6 +492,18 @@ eq(#said(), 0, "  the waiting one is never told during the demo")
 PP.GroupesDemo.Stop()
 WoW.advance(70)
 eq(#said(), 0, "  nor after it")
+-- Heard during the demo, the demo closed before the next redraw (Codex on
+-- 9580204): never told.
+fresh({ dev = true })
+SlashCmdList.PARSEPARTOUT("demo")
+WoW.advance(1)
+said()
+hear("Denise Roy", "GL", gl(100, 799))
+PP.GroupesDemo.Stop()
+WoW.advance(5)
+eq(PP.GroupesLive.Count().listings, 1, "heard during the demo, the demo closed at once: on the live board")
+eq(#said(), 0, "  but never told")
+check(not shown(), "  no toast")
 
 --------------------------------------------------------------------------------
 -- Ranks

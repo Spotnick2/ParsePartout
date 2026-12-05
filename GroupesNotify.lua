@@ -158,10 +158,11 @@ end
 local function clear() queue = {} end
 
 -- The core observed a listing (GroupesLive.OnListed): its entry is already
--- this copy, so the model shows it as first heard. (While the demo owns the
--- board, the next redraw drops what waits: Flush.)
+-- this copy, so the model shows it as first heard. Never while the demo owns
+-- the board: closing the finder ends it at once, before the redraw that
+-- would drop it (Flush drops what was queued before the demo started).
 function Notify.Observed(info)
-    if not Notify.On() then return end
+    if not Notify.On() or not GroupesLive.Source().live then return end
     if type(info) ~= "table" or info.channel ~= "GUILD" then return end
     if type(info.age) ~= "number" or info.age > Notify.FRESH_AGE then return end
     local core = GroupesLive.Core()
