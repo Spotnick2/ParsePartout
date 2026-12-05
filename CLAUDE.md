@@ -37,8 +37,9 @@ The guild crafters (#8: who in the guild can make an item, our own tab in the pr
 the Armory pack's recipes) shipped in v1.3.0: `docs/CRAFTERS.md` (the plan, reviewed with Codex to
 consensus, and its in-game checklist, section 11). Its recipe data is the shared library
 **LibForeverRecipes-1.0** (`..\LibForeverRecipes`, public, r2: build 1.60.1.71309's data, #86).
-Open follow-ups: #92 (the open page redraws on every unchanged roster read) and #93 (the guild
-club's per-member read on every roster read, the owner's call).
+v1.3.1 so far: #92 (an open crafters page no longer redraws on an unchanged roster read, PR #96)
+and #97 (the list's scroll on a new query, the drawer's held thumb). Open follow-up: #93 (the
+guild club's per-member read on every roster read, the owner's call).
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 

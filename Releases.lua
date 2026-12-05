@@ -8,9 +8,11 @@ ParsePartout.RELEASES = {
         version = "1.3.1",
         fr = {
             "• |cffe8b03aPlus léger, encore|r : la page des artisans ouverte ne se redessine plus chaque fois que le jeu relit la liste de la guilde sans que rien n'ait changé.",
+            "• |cffe8b03aArtisans|r : une autre catégorie, une recherche, un métier, un filtre ou un tri repartent du haut de la liste, au lieu de garder la position de la précédente. Dans le volet, tenir la barre de défilement entre deux lignes ne les fait plus clignoter.",
         },
         en = {
             "• |cffe8b03aLighter still|r: an open crafters page no longer redraws each time the game reads the guild list again with nothing changed.",
+            "• |cffe8b03aCrafters|r: another category, a search, a profession, a filter or a sort starts at the top of the list, instead of keeping the previous one's place. In the drawer, holding the scroll thumb between two rows no longer makes them blink.",
         },
     },
     {

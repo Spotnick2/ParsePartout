@@ -200,6 +200,10 @@ is from 2026-10-24), so each move compares its old table with the library's.
   rows (`Panel.Snap`, again when its inset's size changes). The wheel moves a list one row at a
   time (the view's pan extent is the row's), so at either end no row shows cut in half; only a
   dragged scroll thumb can stop between two.
+- **A new list starts at the top** (#97): another category, a search, a profession, a filter or
+  a sort (`Panel.ListQuery`). The same list redrawn (a roster read, a name come in, a
+  favourite) keeps its place. Before, Enchantements opened at its bottom when Tous les objets
+  had been scrolled down.
 - **Item names are there at once, mostly** (run #645: all 24 high-level crafted items named by
   `GetItemNameByID` without a request, seven minutes into a session; enchantment spell names
   too). So the rows have their names from the first draw. What follows is the fallback for an
@@ -307,6 +311,9 @@ its details in the list's inset:
   - **The scroll stops on a row's top** (#82's third review): a two-line crafter never shows
     half. Going down, the next top at or past the offset; up, the last at or before it; the
     content is padded so its end is a stop too (`Panel.SnapOffset`, `Panel.PadContent`).
+    While the thumb is held (`IsThumbMouseDown`), the nearest top instead (`Panel.NearestTop`):
+    the bar sets the cursor's offset again every frame, and by direction a thumb held still
+    between two rows flipped between them each frame (#97).
   - **The skill** in its own column (headed Compétence), the character's own in that
     profession, from the pack. **Chuchoter** is the Groupes board's secondary button (dark,
     gold text), not the red one.
