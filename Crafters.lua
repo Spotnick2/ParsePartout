@@ -1,0 +1,353 @@
+-- Crafters.lua: the guild crafters' core (#8, docs/CRAFTERS.md sections 4, 5
+-- and 7). Who in the guild can make an item: the recipes from
+-- LibForeverRecipes-1.0, who knows them from the Armory pack (#36), who is
+-- playing from the roster. Every client dependency is injected (Groupes.lua's
+-- pattern), so it is testable alone: pure, loaded with every global forbidden
+-- in its tests. The UI (the profession window's tab, its own PR) builds on it.
+--
+--   Index(chars)          spell -> { armoryId, skill, armoryId, skill, ... }
+--   Catalogue(recipes)    one row per item a recipe makes, one per enchantment
+--   CraftersOf(row, ix)   the characters who can make a row, each once
+--   ByRecipe(row, ix)     the same, grouped by recipe (the drawer)
+--   People(chars, d)      those characters as people, with their presence
+--   List(cat, opts, d)    the rows a search, a profession and the filters keep, sorted
+--   NewCache()            the index and the catalogue, rebuilt only when their source changes
+
+ParsePartout = ParsePartout or {}
+local PP = ParsePartout
+local Crafters = {}
+PP.Crafters = Crafters
+
+--------------------------------------------------------------------------------
+-- The index: who knows which recipe (section 5)
+--------------------------------------------------------------------------------
+
+-- From the pack's characters ({ [armoryId] = { p = { { line, skill, max,
+-- { spells } } } } }): one flat list per recipe spell, an Armory id and its
+-- skill in that recipe's profession. A flat list costs one table per spell
+-- (one table per pair was 4.8 MB for 30,841 pairs: probe run #645). Returns
+-- the index and the number of pairs.
+function Crafters.Index(chars)
+    local index, n = {}, 0
+    for id, c in pairs(chars or {}) do
+        if type(c) == "table" and type(c.p) == "table" then
+            for _, p in ipairs(c.p) do
+                if type(p) == "table" and type(p[4]) == "table" then
+                    local skill = tonumber(p[2]) or 0
+                    for _, spell in ipairs(p[4]) do
+                        local list = index[spell]
+                        if not list then list = {}; index[spell] = list end
+                        list[#list + 1] = id
+                        list[#list + 1] = skill
+                        n = n + 1
+                    end
+                end
+            end
+        end
+    end
+    return index, n
+end
+
+--------------------------------------------------------------------------------
+-- The catalogue (section 4)
+--------------------------------------------------------------------------------
+
+-- From the library's recipes (an iterator over spell, record: lib:Recipes()).
+-- One row per item, however many recipes make it (Gold Bar: Codex F5); one
+-- row per enchantment, by its spell. A recipe that makes nothing and isn't an
+-- enchantment (Disenchant, campfires) isn't listed. A row:
+--   { key, item or nil, enchant = spell or nil, spells = { sorted },
+--     level = the item's required level or nil, lines = { [skill line] = true } }
+function Crafters.Catalogue(recipes)
+    local rows, byKey = {}, {}
+    for spell, r in recipes do
+        if type(r) == "table" then
+            local key
+            if r.makes then key = "i" .. r.makes
+            elseif r.enchant then key = "e" .. spell end
+            if key then
+                local row = byKey[key]
+                if not row then
+                    row = { key = key, item = r.makes, enchant = (not r.makes) and spell or nil, spells = {}, lines = {},
+                            level = r.level }
+                    byKey[key] = row
+                    rows[#rows + 1] = row
+                end
+                row.spells[#row.spells + 1] = spell
+                if r.line then row.lines[r.line] = true end
+                if row.level == nil then row.level = r.level end
+            end
+        end
+    end
+    for _, row in ipairs(rows) do table.sort(row.spells) end
+    table.sort(rows, function(a, b) return a.key < b.key end)
+    return { rows = rows, byKey = byKey }
+end
+
+--------------------------------------------------------------------------------
+-- Who can make a row
+--------------------------------------------------------------------------------
+
+-- The characters who know one of the row's recipes, each once, with their
+-- best skill among those recipes and the spells they know of it:
+-- { { id, skill, spells = { ... } } }, in Armory-id order.
+function Crafters.CraftersOf(row, index)
+    local byId, out = {}, {}
+    for _, spell in ipairs(row.spells) do
+        local list = index and index[spell]
+        if list then
+            for i = 1, #list, 2 do
+                local id, skill = list[i], list[i + 1]
+                local c = byId[id]
+                if not c then
+                    c = { id = id, skill = skill, spells = {} }
+                    byId[id] = c
+                    out[#out + 1] = c
+                elseif skill > c.skill then
+                    c.skill = skill
+                end
+                c.spells[#c.spells + 1] = spell
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+
+-- The row's recipes, each with the characters who know it (the drawer groups
+-- an item's crafters by recipe: Codex F5): { { spell, crafters = { { id, skill } } } }.
+function Crafters.ByRecipe(row, index)
+    local out = {}
+    for _, spell in ipairs(row.spells) do
+        local list, crafters = index and index[spell], {}
+        if list then
+            for i = 1, #list, 2 do crafters[#crafters + 1] = { id = list[i], skill = list[i + 1] } end
+        end
+        table.sort(crafters, function(a, b) return a.id < b.id end)
+        out[#out + 1] = { spell = spell, crafters = crafters }
+    end
+    return out
+end
+
+--------------------------------------------------------------------------------
+-- People and presence (section 5; Codex F8)
+--------------------------------------------------------------------------------
+
+-- Presence from a roster row: online, offline, or unknown (a secret flag
+-- reads neither: Roster.ReadClient).
+local function presence(row)
+    if not row then return "unknown" end
+    if row.online then return "online" end
+    if row.offline then return "offline" end
+    return "unknown"
+end
+Crafters.Presence = presence
+
+-- A person's own character (the model's, which carries linkGuess) by guid.
+local function modelChar(person, guid)
+    if person.main.guid == guid then return person.main end
+    for _, a in ipairs(person.alts or {}) do if a.guid == guid then return a end end
+end
+
+local STATE_ORDER = { online = 1, alt = 2, unknown = 3, offline = 4 }
+Crafters.STATE_ORDER = STATE_ORDER
+
+-- The crafters as people. d:
+--   rowOf(armoryId)  a roster row for that character (the model's, perhaps
+--                    a snapshot), or nil: one not in the roster isn't shown
+--                    (never adding a character)
+--   personOf(guid)   the Annuaire's person ({ main, alts }), or nil
+--   latest(guid)     the newest roster row for a guid (Roster.ByGuid): the
+--                    model may be the last complete snapshot, so presence
+--                    never comes from it
+--   key(name)        the name's sorting key (Directory.Key)
+-- One entry per person, two alts who both craft it are one:
+--   { person, chars = { crafter rows }, skill, state, target (the row to
+--     whisper), guess (the alt link is a guess) }
+-- state: online (a crafter character is), alt (another of the person's
+-- characters is: "En ligne sur <alt>"), unknown, offline.
+-- Order: online, on an alt, unknown, offline; then skill, highest first;
+-- then name. Also returns the counts: { online (online or on an alt), total }.
+function Crafters.People(crafters, d)
+    local entries, byPerson = {}, {}
+    for _, c in ipairs(crafters) do
+        local row = d.rowOf(c.id)
+        if row then
+            local person = d.personOf(row.guid)
+            local pkey = person or row
+            local e = byPerson[pkey]
+            if not e then
+                e = { person = person, chars = {}, skill = c.skill }
+                byPerson[pkey] = e
+                entries[#entries + 1] = e
+            elseif c.skill > e.skill then
+                e.skill = c.skill
+            end
+            e.chars[#e.chars + 1] = row
+        end
+    end
+    local counts = { online = 0, total = #entries }
+    for _, e in ipairs(entries) do
+        local state, target, guess = "offline", nil, false
+        local anyUnknown = false
+        for _, row in ipairs(e.chars) do
+            local p = presence(d.latest(row.guid) or row)
+            if p == "online" and state ~= "online" then state, target = "online", row end
+            if p == "unknown" then anyUnknown = true end
+        end
+        if state ~= "online" and e.person then
+            -- Another of the person's characters online: main first, then the alts by name.
+            local others = { e.person.main }
+            for _, a in ipairs(e.person.alts or {}) do others[#others + 1] = a end
+            for _, other in ipairs(others) do
+                local isCrafter = false
+                for _, row in ipairs(e.chars) do if row.guid == other.guid then isCrafter = true end end
+                if not isCrafter and presence(d.latest(other.guid)) == "online" then
+                    state, target = "alt", d.latest(other.guid)
+                    -- A guessed link (c.linkGuess) on either side makes it a guess.
+                    guess = other.linkGuess == true
+                    for _, row in ipairs(e.chars) do
+                        local mc = modelChar(e.person, row.guid)
+                        if mc and mc.linkGuess then guess = true end
+                    end
+                    break
+                end
+            end
+        end
+        if state == "offline" and anyUnknown then state = "unknown" end
+        e.state, e.target, e.guess = state, target, guess
+        if state == "online" or state == "alt" then counts.online = counts.online + 1 end
+        table.sort(e.chars, function(a, b) return d.key(a.name) < d.key(b.name) end)
+    end
+    table.sort(entries, function(a, b)
+        if a.state ~= b.state then return STATE_ORDER[a.state] < STATE_ORDER[b.state] end
+        if a.skill ~= b.skill then return a.skill > b.skill end
+        return d.key(a.chars[1].name) < d.key(b.chars[1].name)
+    end)
+    return entries, counts
+end
+
+--------------------------------------------------------------------------------
+-- The list: search, profession, filters, sort (section 4)
+--------------------------------------------------------------------------------
+
+-- The columns a header sorts by; ties go by name, then by key.
+Crafters.SORTS = { name = true, level = true, online = true, crafters = true }
+Crafters.DEFAULT_SORT = "name"
+
+-- The rows the options keep, sorted. opts:
+--   text      the folded search (d.fold), matched against the folded name
+--   line      a skill line: only rows one of whose recipes is of it
+--   known     only rows someone in the guild knows
+--   online    only rows a crafter online can make (one playing an alt counts)
+--   reagents  only rows one of whose recipes the bags can make (d.canMake(spell)),
+--             tested together with `line` on each recipe
+--   by, desc  the column and its direction (default: name, ascending)
+-- d: name(row) (nil while it loads: such a row matches no search and sorts
+-- last by name), fold(s), counts(row) ({ online, total }, nil without the
+-- pack), canMake(spell), lineOf(spell).
+function Crafters.List(cat, opts, d)
+    opts = opts or {}
+    local out = {}
+    local text = opts.text and opts.text ~= "" and opts.text or nil
+    for _, row in ipairs(cat.rows) do
+        local keep = true
+        if text then
+            local name = d.name(row)
+            keep = name ~= nil and d.fold(name):find(text, 1, true) ~= nil
+        end
+        if keep and (opts.line or opts.reagents) then
+            keep = false
+            for _, spell in ipairs(row.spells) do
+                if (not opts.line or d.lineOf(spell) == opts.line) and (not opts.reagents or d.canMake(spell)) then
+                    keep = true
+                    break
+                end
+            end
+        end
+        if keep and (opts.known or opts.online) then
+            local c = d.counts(row)
+            keep = c ~= nil and (not opts.known or c.total > 0) and (not opts.online or c.online > 0)
+        end
+        if keep then out[#out + 1] = row end
+    end
+    local by = Crafters.SORTS[opts.by or ""] and opts.by or Crafters.DEFAULT_SORT
+    local names = {}
+    local function nameKey(row)
+        local k = names[row]
+        if k == nil then
+            local n = d.name(row)
+            k = n and d.fold(n) or false
+            names[row] = k
+        end
+        return k
+    end
+    local function value(row)
+        if by == "level" then return row.level end
+        if by == "online" or by == "crafters" then
+            local c = d.counts(row)
+            return c and (by == "online" and c.online or c.total) or nil
+        end
+    end
+    local function byName(a, b)
+        local ka, kb = nameKey(a), nameKey(b)
+        if ka ~= kb then
+            if ka == false then return false end
+            if kb == false then return true end
+            return ka < kb
+        end
+        return a.key < b.key
+    end
+    table.sort(out, function(a, b)
+        if by ~= "name" then
+            local va, vb = value(a), value(b)
+            if va ~= vb then
+                if va == nil then return false end      -- no value: last, either way
+                if vb == nil then return true end
+                if opts.desc then return va > vb end
+                return va < vb
+            end
+            return byName(a, b)
+        end
+        if opts.desc then return byName(b, a) end
+        return byName(a, b)
+    end)
+    return out
+end
+
+--------------------------------------------------------------------------------
+-- The cache: rebuilt only when its source changes (Codex F7, F9)
+--------------------------------------------------------------------------------
+
+-- index(data): the index of an accepted pack, or nil for nil (the switch
+-- off, the pack refused or past 30 days: every read goes through
+-- Armory.Data, so a refused pack takes its index with it). Keyed to the pack
+-- table it came from.
+-- catalogue(lib): the catalogue of the library's active revision (results
+-- are valid for one revision: rebuilt when Revision() changes).
+-- release(): drops both (the kill switch).
+function Crafters.NewCache()
+    local cache = {}
+    local packData, index, pairsN
+    local libRev, catalogue
+    function cache.index(data)
+        if data == nil then return nil end
+        if data ~= packData then
+            index, pairsN = Crafters.Index(data.chars)
+            packData = data
+        end
+        return index, pairsN
+    end
+    function cache.catalogue(lib)
+        local rev = lib:Revision()
+        if rev ~= libRev or not catalogue then
+            catalogue = Crafters.Catalogue(lib:Recipes())
+            libRev = rev
+        end
+        return catalogue
+    end
+    function cache.release()
+        packData, index, pairsN, libRev, catalogue = nil, nil, nil, nil, nil
+    end
+    return cache
+end

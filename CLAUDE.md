@@ -29,7 +29,8 @@ game for v1.2.0; the first upload's steps and the pack's release next).
 The guild crafters (#8: who in the guild can make an item, our own tab in the profession window,
 the Armory pack's recipes) are planned, reviewed with Codex to consensus: `docs/CRAFTERS.md`. Its
 recipe data is the shared library **LibForeverRecipes-1.0** (`..\LibForeverRecipes`, public, r1);
-the probe's `artisans` procedure comes before any UI code.
+the probe's `artisans` procedures are run and written up (`docs/FOREVER-PROBE.md`); the core
+(`Crafters.lua`, `CraftersData.lua`, the library embedded) comes before the UI PR.
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
 
@@ -80,8 +81,9 @@ class and zone names) stays as the client gives it.
 
 TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\ChatThrottleLib.lua`
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
-`Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Roster.lua` → `Armory.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` →
+`Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
+`Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
+`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `CraftersData.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
@@ -145,6 +147,16 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   one a minute merged, held in combat and loading screens), **`GroupesToast.lua`** (its toast:
   LibGlass's Pearl tinted by team, the Armory portrait or the emblem; a click opens the row, a
   click elsewhere closes it, `GLOBAL_MOUSE_DOWN` with `GetMouseFoci`).
+- The guild crafters (#8), `docs/CRAFTERS.md`: **`Crafters.lua`** (the core, pure, every client
+  dependency injected: the index, flat lists spell → Armory id, skill; the catalogue, one row per
+  item a recipe makes and one per enchantment; an item's crafters as people, with their presence:
+  online, on an alt, unknown, offline; the list's search, filters and column sort; a cache rebuilt
+  when the pack table or the library's revision changes), **`CraftersData.lua`** (the auction
+  house's tree as data, in the source's Enum member names; `test_crafters_data` compares it with
+  `Blizzard_AuctionData.lua` when the `wow-ui-source` clone is there). The recipes are the embedded
+  **`Libs\LibForeverRecipes-1.0`** (gitignored, `.pkgmeta` `tag: r1`; tests and deploy read
+  `$env:LIBFOREVERRECIPES`, else `..\LibForeverRecipes`). Nothing calls the core yet: the UI PR
+  adds the tab, the page, the drawer and the module's Options page with its kill switch.
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the
@@ -269,7 +281,7 @@ All Rights Reserved; WOWForeverGuildInviter: no licence): never copy their code.
 Lua 5.1 at `C:\Program Files (x86)\Lua\5.1\` (`lua.exe`, `luac.exe`). No build step.
 
 ```powershell
-pwsh tests\run.ps1                                                  # luac -p on the TOC files, then every tests\test_*.lua, through WowTestKit at its pin (needs ..\LibGlass or $env:LIBGLASS)
+pwsh tests\run.ps1                                                  # luac -p on the TOC files, then every tests\test_*.lua, through WowTestKit at its pin (needs ..\LibGlass and ..\LibForeverRecipes, or $env:LIBGLASS and $env:LIBFOREVERRECIPES)
 pwsh tests\run.ps1 -KitDev                                          # the same against the ..\WowTestKit working copy
 & 'C:\Program Files (x86)\Lua\5.1\lua.exe' tests\test_boot.lua     # one test, from the repo root (once run.ps1 has fetched the kit)
 pwsh Tools\deploy.ps1                                               # copy the addon (+ LibGlass) into the _forever_ AddOns folder
