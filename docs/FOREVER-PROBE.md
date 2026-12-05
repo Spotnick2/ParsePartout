@@ -57,8 +57,8 @@ timeout records a FAIL).
 | **P7** `PARTY_LEADER_CHANGED` on a promotion (the rest: Measured, below) | A lost lead (the board also reads `UnitIsGroupLeader` on `GROUP_ROSTER_UPDATE`) | groupes procedure, or PR C's two-client run |
 | **P8** A logoff with GuildSpy off (17 s with it on: Measured, below) | The board's logoff hiding rule | groupes procedure (`advert` on B) |
 | **A4** The profession names in French (English: Measured, below) | The names in a French client | armurerie procedure on a `frFR` client, or the reader's own run |
-| **C2** Our page dismissed by another profession's tab, a cast of the shown profession and of another, a tradeskill link's click (run #645 measured the rest: Measured, below) | #8's UI is written only once every path is caught | `artisans2` |
-| **C3** Covers over the rank bars (WhatsTraining's recipe) hide them on both pages; WhatsTraining's page and ours close each other; Blizzard's controls under our page don't react | #8's page | `artisans2` |
+| **C2** A profession cast while our page shows (twice the step got a tab click instead: runs #645, #647). Either the cast fires `TRADE_SKILL_SHOW` or `TRADE_SKILL_CLOSE`, both of which dismiss it, or nothing changes under it | The UI PR's in-game checklist | the addon itself |
+| **C3** WhatsTraining's page over ours (run #647): our tab's click leaves it shown, above our page | Our page with WhatsTraining loaded | fusionpit/WhatsTraining#81, then the UI PR |
 
 ## The procedures
 
@@ -293,6 +293,32 @@ then removed.
   per spell (`{ id, skill, id, skill, ... }`) are the core's shape, measured again there.
 - **C8, combat:** combat began with the window and our page shown; Esc in combat closed both
   (`TRADE_SKILL_CLOSE`); no error, no blocked action.
+
+**Run #647** (2026-12-05, 71139, `artisans2` rev 1, the same client and character, AltStable and
+WhatsTraining loaded). Screenshots looked at, then removed.
+- **The tab:** six covers built (the crafting page's `RankBar` and the overview's five status
+  bars); our tab under AltStable's, the lowest of the chain. WhatsTraining's "?" (outside the
+  chain) was left alone. The side-tab log: the six natives' icons, AltStable's (134400) and
+  WhatsTraining's.
+- **Another profession's tab:** dismissed. **`TRADE_SKILL_SHOW` comes before our `OnMouseUp`
+  hook**: Blizzard's own handler opens the profession first, then the hooked script runs.
+  Either one closes our page.
+- **A tradeskill link's click:** our page dismissed by `TRADE_SKILL_SHOW` (the linked profession
+  opens), the click itself heard on `ChatFrame.OnHyperlinkClick`.
+- **WhatsTraining's tab with our page shown:** ours dismissed (`WhatsTrainingCraftingPage`'s
+  `OnShow`).
+- **Our tab with WhatsTraining's page shown: its page stays, above ours.** The screenshot shows
+  its recipe list over our page, with only our HIGH covers coming through it. WhatsTraining
+  closes its page from the native tabs and its own tab only (its source), and its page and list
+  sit above our level (the page at its `PortraitContainer`'s level - 10, the list + 1000).
+- **The covers:** no rank bar over our page on the crafting page nor on the overview (the
+  screenshots, the owner).
+- **Blizzard's controls under our page:** the wheel and clicks over the recipe list did nothing
+  to it (the owner); taint log on, read back `1` then `0`; no blocked action.
+- **The casts:** not measured. Steps 3 and 4 recorded a tab's click (`mouseup Professions1Tab`,
+  then `Professions2Tab` with its `TRADE_SKILL_SHOW`), each marked inconclusive by its rule. A
+  cast's `TRADE_SKILL_SHOW` or `TRADE_SKILL_CLOSE` dismisses our page; a cast that fires neither
+  changes nothing under it. So it goes to the UI's in-game checklist, not to another probe run.
 
 ### The Armory pack (#36): the chargement procedure
 

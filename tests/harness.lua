@@ -11,12 +11,15 @@ function tocLines() return Kit.tocLines(TOC) end
 -- Lua files listed in the TOC, in load order.
 function tocFiles() return Kit.tocFiles(TOC) end
 
--- The embedded library comes from a checkout, not from Libs\ (gitignored,
--- filled by the packager): $LIBGLASS, else ..\LibGlass. No checkout fails the
--- run loudly; a silently skipped library would test nothing.
+-- The embedded libraries come from checkouts, not from Libs\ (gitignored,
+-- filled by the packager): $LIBGLASS, else ..\LibGlass; $LIBFOREVERRECIPES,
+-- else ..\LibForeverRecipes. No checkout fails the run loudly; a silently
+-- skipped library would test nothing.
 LIBGLASS_XML = "Libs\\LibGlass-1.0\\LibGlass-1.0.xml"
+LIBRECIPES_XML = "Libs\\LibForeverRecipes-1.0\\LibForeverRecipes-1.0.xml"
 LIBS = {
     [LIBGLASS_XML] = { env = "LIBGLASS", dir = "../LibGlass", xml = "LibGlass-1.0.xml" },
+    [LIBRECIPES_XML] = { env = "LIBFOREVERRECIPES", dir = "../LibForeverRecipes", xml = "LibForeverRecipes-1.0.xml" },
 }
 
 -- TOC lines the harness doesn't load: a test double stands in for each.
