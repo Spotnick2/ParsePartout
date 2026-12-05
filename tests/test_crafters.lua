@@ -241,4 +241,26 @@ local multi = 0
 for _, row in ipairs(real.rows) do if #row.spells > 1 then multi = multi + 1 end end
 check(multi > 0, "  some items several recipes make are one row (" .. multi .. ")")
 
+-- CraftersSlots.lua (Tools/crafters_slots.py) places every Enchanting
+-- enchantment the library has: a library with a new one goes red here until
+-- the table is generated again. Its spells are the library's enchantments,
+-- on a slot the tree knows.
+local SLOTS = ParsePartout.CraftersSlots.SPELL
+local known = {}
+for _, s in ipairs({ "weapon2h", "weapon", "shield", "offhand", "neck", "cloak", "chest", "bracers", "gloves",
+                     "boots", "ring" }) do known[s] = true end
+local unplaced, placed = {}, 0
+for spell, r in lib:Recipes() do
+    if r.enchant and r.line == 333 then
+        if SLOTS[spell] then placed = placed + 1 else unplaced[#unplaced + 1] = spell end
+    end
+end
+eq(table.concat(unplaced, ","), "", "every Enchanting enchantment has its slot (" .. placed .. ")")
+local stray = {}
+for spell, slot in pairs(SLOTS) do
+    local r = lib:Recipe(spell)
+    if not (r and r.enchant and known[slot]) then stray[#stray + 1] = spell .. "=" .. tostring(slot) end
+end
+eq(table.concat(stray, ","), "", "  every slotted spell is one of its enchantments, on a known slot")
+
 done("test_crafters")

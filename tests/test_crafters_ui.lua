@@ -385,7 +385,7 @@ for _, f in ipairs(drawn_()) do kinds[#kinds + 1] = f.kind end
 eq(table.concat(kinds, " "), "section reagent section summary section offline", "the enchantment's one crafter offline")
 eq(drawn_()[4].text:GetText(), "", "  nobody reachable: the summary says no zero")
 eq(drawn_()[5].text:GetText(), "Hors ligne (1)", "  under Hors ligne (1)")
-eq(drawn_()[6].name:GetText(), "|cff3095b0Hélène Brun|r", "  in her class colour, dimmed")
+eq(drawn_()[6].name:GetText(), "|cff39b3d3Hélène Brun|r", "  in her class colour, dimmed")
 eq(drawn_()[6].skill:GetText(), "290", "  her skill in the same column")
 drawn_()[6]:GetScript("OnEnter")(drawn_()[6])
 eq(GameTooltip._lines[2], "Compétence : 290", "  her tooltip: her skill")
@@ -689,9 +689,51 @@ check(Panel.Mine({ chars = { crafterC }, person = { main = crafterC, alts = { { 
 check(not Panel.Mine({ chars = { crafterC }, person = { main = crafterC, alts = { { guid = meGuid, linkGuess = true } } } },
     meGuid), "  linked to me by a guess: not mine")
 check(not Panel.Mine({ chars = { crafterC } }, nil), "  my GUID unknown: nothing is mine")
+local m, g = Panel.Mine({ chars = { crafterC }, target = { guid = meGuid },
+                          person = { main = crafterC, alts = { { guid = meGuid, linkGuess = true } } } }, meGuid)
+check(m and g, "  a guess, online as me (Chuchoter would reach me): mine, unconfirmed")
+m, g = Panel.Mine({ chars = { crafterC }, person = { main = crafterC, alts = { { guid = meGuid } } } }, meGuid)
+check(m and not g, "  a sure link: mine, confirmed")
+-- The account's own characters: each one that opened the page.
+check(not Panel.Mine({ chars = { crafterC } }, meGuid), "  a crafter of no link: not mine")
+PP.db.craftersOwn[crafterC.guid] = true
+m, g = Panel.Mine({ chars = { crafterC } }, meGuid)
+check(m and not g, "  one this account opened the page on: mine, confirmed")
+PP.db.craftersOwn[crafterC.guid] = nil
+WoW.playerName, WoW.playerSurname = "Odile", "Vasseur"
+PP.db.craftersOwn = {}
+Live.Shown()
+check(PP.db.craftersOwn[PP.API.PlayerGuid()], "the page shown: this character recorded as the account's own")
+PP.db.crafters = false
+PP.db.craftersOwn = {}
+Live.Shown()
+check(PP.db.craftersOwn[PP.API.PlayerGuid()] == nil, "  the module off: nothing recorded")
+PP.db.crafters = nil
+PP.db.craftersOwn = {}
+WoW.playerName, WoW.playerSurname = "Aline", "Dubois"
+-- AltStable's word, when it's there: its own characters, synced accounts too.
+local provenance = {}
+_G.AltStable = { PUBLIC_API_VERSION = 1, PUBLIC_API_FEATURES = { provenance = true },
+                 GetCharacterProvenance = function(guid) return provenance[guid] or "third-party" end }
+provenance[crafterC.guid] = "own-account"
+check(Panel.Mine({ chars = { crafterC } }, meGuid), "AltStable: one of my other account's characters is mine")
+provenance[crafterC.guid] = "self"
+check(Panel.Mine({ chars = { crafterC } }, meGuid), "  one it scanned on this account too")
+provenance[crafterC.guid] = "third-party"
+check(not Panel.Mine({ chars = { crafterC } }, meGuid), "  a third party's isn't")
+provenance[crafterC.guid] = "own-account"
+_G.AltStable.PUBLIC_API_VERSION = 2
+check(not Panel.Mine({ chars = { crafterC } }, meGuid), "  another API version: not read")
+_G.AltStable.PUBLIC_API_VERSION, _G.AltStable.PUBLIC_API_FEATURES = 1, {}
+check(not Panel.Mine({ chars = { crafterC } }, meGuid), "  without its provenance feature: not read")
+_G.AltStable.PUBLIC_API_FEATURES.provenance = true
+_G.AltStable.GetCharacterProvenance = function() error("boom") end
+check(not Panel.Mine({ chars = { crafterC } }, meGuid), "  its error stays its own")
+_G.AltStable = nil
 
--- A guessed link: an amber "?", the tooltip says it's a guess; a whisper
--- that would reach the player is never offered.
+-- A guessed link: a gold "?", the tooltip says it's a guess. One online as
+-- the player is theirs, unconfirmed: under Vos personnages, "Votre alt ?",
+-- never a Chuchoter.
 local realDetail = Live.Detail
 local me = PP.API.PlayerGuid()
 local guessed = { chars = { { name = "Odile Vasseur", guid = guidOf(930001), classToken = "MAGE" } }, skill = 250,
@@ -701,15 +743,20 @@ local other = { chars = { { name = "Rémi Castel", guid = guidOf(930002) } }, sk
 Live.Detail = function() return { pack = true, recipes = { { spell = 5004, line = 164, reagents = {},
     people = { guessed, other }, counts = { online = 2, total = 2 }, alt = 2 } } } end
 Panel.Select(Live.Catalogue().byKey.i7002)
-local g1, g2 = drawn_()[4], drawn_()[5]
-eq(g1.sub:GetText(), "|cffff9933En ligne sur Aline Dubois|r |cffffb833?|r", "a guessed link: an amber ?")
-check(not g1.whisper:IsShown(), "  its whisper would reach me: no Chuchoter")
-check(g2.whisper:IsShown() and g2.whisper.target == "Yanis Castel", "  another's guessed link: Chuchoter on the alt")
+local g1, g2 = drawn_()[3], drawn_()[6]
+eq(drawn_()[2].text:GetText(), "Vos personnages", "a guess online as me: under Vos personnages")
+eq(g1.kind .. " " .. g1.label:GetText(), "mine Votre alt |cffffd100?|r", "  \"Votre alt\" and a gold ?")
+check(not g1.whisper, "  no Chuchoter")
+eq(drawn_()[4].text:GetText(), "Autres artisans de la guilde (1)", "  the guild's list without it")
+eq(g2.sub:GetText(), "|cffff9933En ligne sur Yanis Castel|r |cffffd100?|r", "another's guessed link: the gold ?")
+check(g2.whisper:IsShown() and g2.whisper.target == "Yanis Castel", "  and Chuchoter on the alt")
 g2:GetScript("OnEnter")(g2)
 local tip = table.concat(GameTooltip._lines, " | ")
 check(tip:find("Lien possible", 1, true) and tip:find("sans confirmation", 1, true), "  the tooltip says it's a guess: " .. tip)
 g1:GetScript("OnEnter")(g1)
-check(not table.concat(GameTooltip._lines, " | "):find("Chuchoter", 1, true), "  and never offers to whisper me")
+tip = table.concat(GameTooltip._lines, " | ")
+check(tip:find("Lien possible", 1, true), "  mine by a guess: its tooltip says so too: " .. tip)
+check(not tip:find("Chuchoter", 1, true), "  and never offers to whisper me")
 
 -- The stress case: 140 crafters, 34 online, ten materials; a redraw reuses
 -- every frame.
@@ -733,6 +780,18 @@ Panel.DrawDrawer()
 local reused = 0
 for _, f in ipairs(Panel._used()) do if before[f] then reused = reused + 1 end end
 eq(reused, #used, "  a redraw makes no new frame")
+-- Its scroll stops on a row's top: a crafter's two lines never part.
+local du_ = Panel._du()
+eq(#du_.tops, #used, "  every row's top known")
+du_.scroll:SetVerticalScroll(du_.tops[14] + 5)
+eq(du_.scroll:GetVerticalScroll(), du_.tops[15], "  scrolled down into a row: on to the next row's top")
+du_.scroll:SetVerticalScroll(du_.tops[15] - 5)
+eq(du_.scroll:GetVerticalScroll(), du_.tops[14], "  scrolled up into one: back to its top")
+eq(Panel.SnapOffset({ 0, 26, 48, 86 }, 30, 0), 48, "SnapOffset: down to the next top")
+eq(Panel.SnapOffset({ 0, 26, 48, 86 }, 60, 86), 48, "  up to the top before")
+eq(Panel.SnapOffset({ 0, 26, 48, 86 }, -3, 26), 0, "  never above the first")
+eq(Panel.PadContent({ 0, 26, 48, 86, 110 }, 130, 50), 136, "PadContent: its end a row's top")
+eq(Panel.PadContent({ 0, 26 }, 40, 50), 40, "  shorter than the view: as is")
 Live.Detail = realDetail
 
 -- The third column: Niveau while a row has a level, Compétence (the skill
@@ -759,6 +818,47 @@ eq(Panel._view.by, "level", "  and the sort with it")
 Panel.SortBy("name")
 RECIPES[5003].learn = nil
 lib.rev = lib.rev + 1
+
+-- The Enchantements' slots: from the client's table; one it doesn't place
+-- is under Autres. Under them the names lose "Enchant".
+local nodeIds = function()
+    local out = {}
+    for _, n in ipairs(Panel.Nodes()) do
+        if n.id:sub(1, 4) == "ench" then out[#out + 1] = n.id .. "=" .. n.label end
+    end
+    return table.concat(out, ",")
+end
+Panel.SelectNode("all")
+eq(nodeIds(), "ench=Enchantements", "Enchantements folded: no slot")
+Panel.SelectNode("ench")
+eq(nodeIds(), "ench=Enchantements,ench:other=Autres", "  open: the slots it has, one the table doesn't place under Autres")
+PP.CraftersSlots.SPELL[5003] = "bracers"
+Panel.Redraw()
+eq(nodeIds(), "ench=Enchantements,ench:bracers=Bracelets", "  one the table places: its slot")
+Panel.SelectNode("ench:bracers")
+_, rowsDrawn = WoW.drawList(ui.list)
+eq(rowsDrawn[1] and rowsDrawn[1].el.row.key, "e5003", "  a slot lists its enchantments")
+eq(#Live.Rows({ node = "ench:boots" }), 0, "  and only those")
+local realName = Live.Name
+Live.Name = function(row) return row.enchant and "Enchantement de bracelets - Rêve" or realName(row) end
+Panel.Redraw()
+_, rowsDrawn = WoW.drawList(ui.list)
+eq(rowsDrawn[1].name:GetText(), "Rêve", "  under its slot: only what it does")
+Panel.SelectNode("ench")
+_, rowsDrawn = WoW.drawList(ui.list)
+eq(rowsDrawn[1].name:GetText(), "Bracelets - Rêve", "  under Enchantements: its slot and what it does")
+Panel.SelectNode("all")
+check(Panel.RowLabel(Live.Catalogue().byKey.e5003) == "Enchantement de bracelets - Rêve", "  elsewhere: its whole name")
+Panel.SelectNode("ench:bracers")
+Live.Name = function(row) return row.enchant and "Enchantement sans tiret" or realName(row) end
+eq(Panel.RowLabel(Live.Catalogue().byKey.e5003), "Enchantement sans tiret", "  a name without \" - \": whole")
+PP.CraftersSlots.SPELL[5003] = nil
+Live.Name = function(row) return row.enchant and "Enchantement mystère - Rêve" or realName(row) end
+Panel.SelectNode("ench")
+eq(Panel.RowLabel(Live.Catalogue().byKey.e5003), "Enchantement mystère - Rêve",
+    "  one the table doesn't place: whole, no slot to say")
+Live.Name = realName
+Panel.SelectNode("all")
 Panel.Select(Live.Catalogue().byKey.i7001)
 
 -- The bags change with the page open: Sacs / Requis and the reagents filter follow.

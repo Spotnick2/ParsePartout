@@ -161,6 +161,17 @@ is from 2026-10-24), so each move compares its old table with the library's.
 - **Added on top:** Tous les objets (all items) and Favoris first, Enchantements last (Locale
   keys). An item that fits no node goes in Miscellaneous. Favourites are a right-click on a row,
   saved per account (`craftersFavorites`).
+- **Enchantements opens on the slots** its enchantments go on (#82's third review): Arme à deux
+  mains, Arme, Bouclier, Main gauche, Collier, Cape, Plastron, Bracelets, Gants, Bottes, Anneau,
+  and Autres for one the client's table doesn't place. The slot is the client's own:
+  `SpellEquippedItems` (the item class an enchantment's target must be, and its inventory types
+  or weapon subclasses), read by `Tools\crafters_slots.py` into the generated
+  **`CraftersSlots.lua`** (never edited by hand; regenerate it when the library or the table
+  changes: `test_crafters` goes red while an Enchanting enchantment of the library has no slot).
+  Under Enchantements a row's name loses the "Enchant" its slot already says: its slot and what
+  it does ("Bottes - Agilité"); under a slot, only what it does ("Agilité"). The cut is at the
+  name's first " - "; a name without one stays whole. The full name stays in the drawer, the
+  tooltip and the search.
 - **In the mockup**, Consumables opens on Potions, Elixirs, Flasks, Food & Drink and Bandages: the
   client's consumable subclasses, read by `GetItemSubClassInfo`. The plan follows the auction
   house where it nests, and otherwise the client's subclasses.
@@ -236,11 +247,23 @@ its details in the list's inset:
   a muted red when none, the need neutral. The header's tooltip says the bank doesn't count.
   The counts follow `BAG_UPDATE_DELAYED`, redrawing the drawer alone unless the list is
   filtered by them.
-- **Vos personnages** (Your characters), first, when the player is a crafter: the character
-  they play, or another of their person's for sure (a guessed link isn't enough). One
-  highlighted line per crafter character: its name, its skill, and "Vous" or "Votre alt" where
-  Chuchoter would be; no dot, no button (the owner's mockup). It answers "can I make it myself,
-  on another character?" (#82's second review).
+- **Vos personnages** (Your characters), first, when the player is a crafter. One highlighted
+  line per crafter character: its name, its skill, and "Vous" or "Votre alt" where Chuchoter
+  would be; no dot, no button (the owner's mockup). It answers "can I make it myself, on another
+  character?" (#82's second review). A crafter is the player's (#82's third review), for sure
+  when one of its characters is:
+  1. the one playing;
+  2. one this account has played: each character that opens the page with the module on is
+     recorded, `craftersOwn` (`{ [GUID] = true }`, per account);
+  3. one **AltStable** says is theirs, when it's installed: its public API version 1,
+     `GetCharacterProvenance` (`self`, scanned on this account, or `own-account`, one of the
+     player's other accounts, proven by LibAccountSync). Optional: no TOC dependency, read under
+     `pcall` at draw time (`API.AltStableOwns`);
+  4. linked to the player by the Annuaire for sure.
+
+  A **guessed** link counts only when Chuchoter would reach the player (the person's character
+  online is the one playing), and says so: "Votre alt" and the gold "?", the tooltip saying it's
+  a guess. A guess that doesn't reach the player stays in the guild's list, with Chuchoter.
 - **Artisans de la guilde (N)**, or **Autres artisans de la guilde (N)** under Vos personnages:
   mine left out of the count and the summary; a recipe only mine says "Aucun autre artisan
   connu dans la guilde."
@@ -255,13 +278,17 @@ its details in the list's inset:
     and "En ligne sur <character>". The crafter may be the main or an alt; the person is
     `model.personOf[guid]` and the character online is any other of theirs (main or alt), so
     `Directory.ActiveAlt` (main-centric) gains a sibling for this. With several online, the
-    first by the Annuaire's order. A link the Annuaire guessed (`c.linkGuess`) shows an amber
+    first by the Annuaire's order. A link the Annuaire guessed (`c.linkGuess`) shows a gold
     "?" after it, the tooltip saying "Lien possible": inferred from the guild's notes, not
     confirmed. Chuchoter goes to the character online, never to the player (a guessed link to
-    the player's own character keeps the row, without the button);
+    the player's own character is under Vos personnages, above);
   - **unknown presence** (a secret flag: both `online` and `offline` false) is shown as unknown,
     neither online nor offline;
-  - **Hors ligne (N)**, their names in their class colour dimmed, with no button.
+  - **Hors ligne (N)**, their names in their class colour dimmed (`Panel.DIM`, 0.9), with no
+    button.
+  - **The scroll stops on a row's top** (#82's third review): a two-line crafter never shows
+    half. Going down, the next top at or past the offset; up, the last at or before it; the
+    content is padded so its end is a stop too (`Panel.SnapOffset`, `Panel.PadContent`).
   - **The skill** in its own column (headed Compétence), the character's own in that
     profession, from the pack. **Chuchoter** is the Groupes board's secondary button (dark,
     gold text), not the red one.

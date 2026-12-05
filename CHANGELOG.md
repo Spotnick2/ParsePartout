@@ -23,11 +23,12 @@ Release notes are in French first, then English.
 
 - **Artisans de la guilde** : un nouvel onglet dans la fenêtre des métiers montre qui, dans la
   guilde, sait fabriquer un objet. Les objets sont rangés par catégories, comme à l'hôtel des
-  ventes, avec une recherche, un choix de métier et des filtres (connu dans la guilde, disponible
+  ventes (les enchantements par emplacement : bottes, cape, arme…), avec une recherche, un choix de métier et des filtres (connu dans la guilde, disponible
   maintenant, j'ai les composants). Cliquez sur un objet pour voir ses composants, avec ce que vos
   sacs en contiennent, et ses artisans avec leur compétence : ceux en ligne d'abord, ceux qui
   jouent un autre de leurs personnages (« En ligne sur … »), puis ceux hors ligne, avec un bouton
-  **Chuchoter**. Un clic
+  **Chuchoter**. Vos propres personnages artisans sont à part, en tête (avec AltStable, ceux de
+  vos autres comptes aussi). Un clic
   droit ajoute un objet aux favoris. Les artisans viennent du pack Parse Partout Armurerie ; sans
   lui, la liste montre quand même les objets et leurs composants. Pour le désactiver : page
   Artisans des options.
@@ -49,11 +50,13 @@ Release notes are in French first, then English.
   Groups page.
 
 - **Guild crafters**: a new tab in the profession window shows who in the guild can make an item.
-  Items are sorted into categories, as at the auction house, with a search, a profession choice
+  Items are sorted into categories, as at the auction house (enchantments by slot: boots, cloak,
+  weapon…), with a search, a profession choice
   and filters (known in the guild, available now, I have the reagents). Click an item to see
   its reagents, with how many your bags hold, and its crafters with their skill: those online
   first, those playing another of their characters ("Online as …"), then those offline, with a
-  **Whisper** button. A
+  **Whisper** button. Your own crafter characters are listed apart, first (with AltStable, those
+  on your other accounts too). A
   right-click adds an item to your favorites. The crafters come from the Parse Partout Armory
   pack; without it, the list still shows the items and their reagents. To turn it off: the
   Crafters page of the options.

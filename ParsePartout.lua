@@ -48,6 +48,9 @@ local function ensureDefaults()
     if type(rawget(db, "minimap")) ~= "table" then rawset(db, "minimap", {}) end
     -- The guild crafters' favourites (#8): { [row key] = true }, "i<item>" or "e<spell>".
     if type(rawget(db, "craftersFavorites")) ~= "table" then rawset(db, "craftersFavorites", {}) end
+    -- The account's own characters, for the crafters' Vos personnages (#82):
+    -- { [GUID] = true }, each one that opened the page with the module on.
+    if type(rawget(db, "craftersOwn")) ~= "table" then rawset(db, "craftersOwn", {}) end
     setmetatable(db, { __index = DEFAULTS })
     return db
 end

@@ -37,6 +37,35 @@ local function plain(v) if not API.IsSecret(v) then return v end end
 
 function Live.On() return PP.db ~= nil and PP.db.crafters ~= false end
 function Live.HideOffline() return PP.db ~= nil and PP.db.craftersHideOffline == true end
+-- A character of the player's own: this account opened the page on it
+-- (craftersOwn, recorded by Live.Shown), or AltStable says so.
+function Live.Own(guid)
+    if type(guid) ~= "string" then return false end
+    local own = PP.db and rawget(PP.db, "craftersOwn")
+    if type(own) == "table" and own[guid] == true then return true end
+    return API.AltStableOwns(guid)
+end
+
+-- The slot an enchantment goes on (CraftersSlots.lua), "other" when the
+-- client's table doesn't place it; nil for an item.
+function Live.SlotOf(row)
+    if not row.enchant then return nil end
+    local t = PP.CraftersSlots and PP.CraftersSlots.SPELL
+    return t and t[row.enchant] or "other"
+end
+
+-- How many of the catalogue's enchantments go on each slot.
+function Live.Slots()
+    local cat = Live.Catalogue()
+    local out = {}
+    if not cat then return out end
+    for _, row in ipairs(cat.rows) do
+        local s = Live.SlotOf(row)
+        if s then out[s] = (out[s] or 0) + 1 end
+    end
+    return out
+end
+
 function Live.Favorite(key)
     local favs = PP.db and rawget(PP.db, "craftersFavorites")
     return type(favs) == "table" and favs[key] == true
@@ -413,7 +442,7 @@ function Live.Detail(row)
 end
 
 -- The rows a node, a search, a profession and the filters keep, sorted.
--- opts: node ("all", "fav", "ench" or a node id), text (as typed), line,
+-- opts: node ("all", "fav", "ench", "ench:<slot>" or a node id), text (as typed), line,
 -- known, online, reagents, by, desc.
 function Live.Rows(opts)
     local cat = Live.Catalogue()
@@ -425,6 +454,7 @@ function Live.Rows(opts)
         if node == "all" then keep = true
         elseif node == "fav" then keep = Live.Favorite(row.key)
         elseif node == "ench" then keep = row.enchant ~= nil
+        elseif node:sub(1, 5) == "ench:" then keep = Live.SlotOf(row) == node:sub(6)
         else keep = row.nodes and row.nodes[node] == true end
         if keep then sub.rows[#sub.rows + 1] = row end
     end
@@ -461,6 +491,9 @@ end
 
 function Live.Shown()
     if not Live.On() then return end
+    -- This character is the account's own, for its other characters' pages.
+    local me, own = API.PlayerGuid(), rawget(PP.db, "craftersOwn")
+    if me and type(own) == "table" then own[me] = true end
     -- BAG_UPDATE_DELAYED: the drawer's Sacs / Requis and the reagents filter
     -- follow the bags while the page shows (Codex, #82).
     API.RegisterEvents(events, { "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT", "BAG_UPDATE_DELAYED" })

@@ -157,6 +157,21 @@ function API.PlayerGuid()
     return g
 end
 
+-- Whether AltStable says a character is the player's own: scanned on this
+-- account ("self") or on one of their other accounts, which LibAccountSync
+-- proved theirs ("own-account"). Its public API, version 1 with the
+-- provenance feature (AltStable's docs/PUBLIC-API.md); false when AltStable
+-- isn't there, is another version or can't say. Never a dependency.
+function API.AltStableOwns(guid)
+    local as = rawget(_G, "AltStable")
+    if type(as) ~= "table" or as.PUBLIC_API_VERSION ~= 1 then return false end
+    local features = as.PUBLIC_API_FEATURES
+    if type(features) ~= "table" or not features.provenance then return false end
+    if type(as.GetCharacterProvenance) ~= "function" then return false end
+    local ok, kind = pcall(as.GetCharacterProvenance, guid)
+    return ok and (kind == "self" or kind == "own-account") or false
+end
+
 function API.PlayerFullName()
     local name, second = UnitName("player")
     if type(name) ~= "string" or name == "" or API.IsSecret(name) then return nil end

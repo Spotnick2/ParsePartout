@@ -28,7 +28,7 @@ Panel.CATS_W = 172         -- the categories' inset
 Panel.TOP = 80             -- the insets' top, under the header and the bar
 Panel.COLS = { level = 52, skill = 80, online = 76, crafters = 64 }   -- from the right; the item takes the rest
 Panel.MUTED = { 0.78, 0.78, 0.78 }      -- secondary text (the date, the count, a recipe's details)
-Panel.GUESS = "|cffffb833?|r"           -- a character link the Annuaire guessed
+Panel.GUESS = "|cffffd100?|r"           -- a character link the Annuaire guessed
 Panel.levelCol = "level"                -- the list's third column: level, skill or none (Panel.LevelColumn)
 Panel.NO_VALUE = "—"
 Panel.GREEN = "|cff1eff00"
@@ -38,7 +38,7 @@ Panel.GREY = "|cff808080"
 -- A material's count: enough, some, none (muted: bright red is the game's error).
 Panel.HAVE = { enough = "|cff1eff00", some = "|cffffb833", none = "|cffc85a50" }
 Panel.OFFLINE = { 0.62, 0.62, 0.62 }   -- offline names: dimmer than white, brighter than disabled
-Panel.DIM = 0.75                        -- an offline name's class colour, dimmed
+Panel.DIM = 0.9                         -- an offline name's class colour, dimmed
 Panel.STAR = "auctionhouse-icon-favorite"
 -- The categories' art (Blizzard_AuctionHouseCategoriesList.lua, AuctionHouseFilterButton_SetUp).
 Panel.NAV = {
@@ -168,8 +168,40 @@ function Panel.Nodes()
         end
     end
     if tree then walk(tree.roots) end
-    out[#out + 1] = { id = "ench", depth = 1, label = L("CRAFTERS_ENCHANTS") }
+    -- Enchantements, and under it the slots its enchantments go on (#82's
+    -- third review; CraftersSlots.lua, from the client's SpellEquippedItems).
+    local slots = Live.Slots()
+    local fold = next(slots) ~= nil
+    out[#out + 1] = { id = "ench", depth = 1, label = L("CRAFTERS_ENCHANTS"), fold = fold,
+                      open = view.open.ench == true }
+    if fold and view.open.ench then
+        for _, s in ipairs(Panel.SLOTS) do
+            if slots[s] then out[#out + 1] = { id = "ench:" .. s, depth = 2, label = L("CRAFTERS_SLOT_" .. s) } end
+        end
+    end
     return out
+end
+
+-- The slots in the tree's order: the weapons, then the armour from the neck
+-- down; "other" last (an enchantment the client's table doesn't place).
+Panel.SLOTS = { "weapon2h", "weapon", "shield", "offhand", "neck", "cloak", "chest", "bracers", "gloves",
+                "boots", "ring", "other" }
+
+-- A row's label in the list. Under Enchantements an enchantment loses the
+-- "Enchant" its slot already says: its slot and what it does ("Bottes -
+-- Agilité"), and under its slot only what it does ("Agilité"), cut at the
+-- name's first " - " (#82's third review). A name without one stays whole.
+-- The full name stays in the drawer, the tooltip and the search.
+function Panel.RowLabel(row)
+    local node = view.node or "all"
+    local under = row.enchant and (node == "ench" or node:sub(1, 5) == "ench:")
+    local name = under and Live.Name(row)
+    if not name then return Live.Label(row) end
+    local what = name:match("^.- %- (.+)$")
+    local slot = Live.SlotOf(row)
+    if not what or slot == "other" then return name end
+    if node == "ench" then return L("CRAFTERS_SLOT_" .. slot) .. " - " .. what end
+    return what
 end
 
 function Panel.SelectNode(id)
@@ -324,7 +356,7 @@ local function initRow(b, el)
     b.sel:SetShown(view.selected == row.key)
     b.icon:SetTexture(iconOf(row) or 134400)
     b.star:SetShown(Live.Favorite(row.key))
-    b.name:SetText(Live.Label(row))
+    b.name:SetText(Panel.RowLabel(row))
     b.name:SetTextColor(qualityColor(row.item))
     local mode = Panel.levelCol
     local v = mode == "level" and row.level or mode == "skill" and row.learn or nil
@@ -717,6 +749,9 @@ function BUILD.mine(f)
     f.name:SetPoint("LEFT", f, "LEFT", 20, 0)
     f.name:SetPoint("RIGHT", f.skill, "LEFT", -4, 0)
     f.name:SetWordWrap(false)
+    -- Its skill per character, and for a guessed link what the "?" means.
+    f:SetScript("OnEnter", function(self) Panel.PersonTip(self) end)
+    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 function BUILD.offline(f)
     f.dot = f:CreateTexture(nil, "ARTWORK")
@@ -825,6 +860,19 @@ local function buildDrawer(drawer)
     content:SetSize(PP.CraftersTab.DRAWER_W - 16 - 34, 1)
     scroll:SetScrollChild(content)
     if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
+    -- Scrolled by the wheel or the bar, it stops on a row's top: a crafter's
+    -- two lines never part (#82's third review). The template's own handler
+    -- runs first and moves the bar; ours moves both to the stop.
+    scroll:HookScript("OnVerticalScroll", function(self, offset)
+        if du.snapping then return end
+        local to = Panel.SnapOffset(du.tops or {}, offset, du.offset or 0)
+        du.offset = to
+        if math.abs(to - offset) > 0.5 then
+            du.snapping = true
+            self:SetVerticalScroll(to)
+            du.snapping = false
+        end
+    end)
     du.scroll, du.content = scroll, content
     du.drawer = drawer
     Panel.LayoutHeader()
@@ -922,13 +970,17 @@ function Panel.DetailElements(row, detail)
             -- The player's own crafters first, never whispered: can I make
             -- it myself, on another character?
             local mine, others = {}, {}
+            local guessed = {}
             for _, e in ipairs(r.people) do
-                if Panel.Mine(e, me) then mine[#mine + 1] = e else others[#others + 1] = e end
+                local m, g = Panel.Mine(e, me)
+                if m then mine[#mine + 1] = e; guessed[e] = g else others[#others + 1] = e end
             end
             if #mine > 0 then
                 add({ kind = "section", text = L("CRAFTERS_MINE"), right = L("CRAFTERS_SKILL"), rightX = Panel.SKILL_X })
                 for _, e in ipairs(mine) do
-                    for _, c in ipairs(e.chars) do add({ kind = "mine", e = e, char = c, here = c.guid == me }) end
+                    for _, c in ipairs(e.chars) do
+                        add({ kind = "mine", e = e, char = c, here = c.guid == me, guess = guessed[e], me = me })
+                    end
                 end
             end
             local online, alt = 0, 0
@@ -962,26 +1014,33 @@ function Panel.DetailElements(row, detail)
     return out
 end
 
--- Whether a crafter is the player: one of their characters is the one
--- playing, or the Annuaire links the player to them for sure. A guessed link
--- isn't enough (the owner's review, #82): it stays in the guild's list, its
--- whisper never sent to the player.
+-- Whether a crafter is the player's, and whether only by a guess. Theirs for
+-- sure: one of its characters is the one playing, one this account has
+-- played (Live.Own: the page opened on it), or one AltStable says is theirs
+-- (its provenance, their other accounts included); or the Annuaire links the
+-- player to it for sure. A guessed link counts only when Chuchoter would
+-- reach the player (its character online is the one playing), and it says
+-- so: "Votre alt ?" (#82's third review). Otherwise it stays in the guild's
+-- list, Chuchoter there.
 function Panel.Mine(e, me)
     if not me then return false end
     for _, c in ipairs(e.chars) do
-        if c.guid == me then return true end
+        if c.guid == me or Live.Own(c.guid) then return true end
     end
     local p = e.person
-    if not p then return false end
-    local mineChar = p.main and p.main.guid == me and p.main or nil
-    for _, a in ipairs(p.alts or {}) do
-        if a.guid == me then mineChar = a end
+    if p then
+        local mineChar = p.main and p.main.guid == me and p.main or nil
+        for _, a in ipairs(p.alts or {}) do
+            if a.guid == me then mineChar = a end
+        end
+        local guessed = not mineChar or mineChar.linkGuess == true
+        for _, c in ipairs(e.chars) do
+            if c.linkGuess then guessed = true end
+        end
+        if not guessed then return true end
     end
-    if not mineChar or mineChar.linkGuess then return false end
-    for _, c in ipairs(e.chars) do
-        if c.linkGuess then return false end
-    end
-    return true
+    if e.target and e.target.guid == me then return true, true end
+    return false
 end
 
 -- Whom Chuchoter reaches: the target, never the player.
@@ -1098,7 +1157,8 @@ local function drawElement(f, el)
     elseif el.kind == "mine" then
         f.name:SetText(crafterName(el.char))
         f.skill:SetText(tostring(skillOf(el.e, el.char)))
-        f.label:SetText(L(el.here and "CRAFTERS_MINE_HERE" or "CRAFTERS_MINE_ALT"))
+        f.label:SetText(el.here and L("CRAFTERS_MINE_HERE")
+                        or L("CRAFTERS_MINE_ALT") .. (el.guess and " " .. Panel.GUESS or ""))
     end
 end
 
@@ -1138,6 +1198,7 @@ function Panel.DrawDrawer()
     du.info:SetShown(info ~= nil)
     Panel.LayoutHeader()
     local y = 0
+    du.tops, du.offset = {}, 0
     for _, el in ipairs(Panel.DetailElements(row, Live.Detail(row))) do
         local f = take(el.kind)
         local h = Panel.H[el.kind] or 20
@@ -1147,9 +1208,37 @@ function Panel.DrawDrawer()
         f:SetHeight(h)
         f.el = el
         drawElement(f, el)
+        du.tops[#du.tops + 1] = y
         y = y + h
     end
-    du.content:SetHeight(math.max(1, y))
+    du.content:SetHeight(Panel.PadContent(du.tops, y, du.scroll:GetHeight() or 0))
+    du.scroll:SetVerticalScroll(0)
+end
+
+-- Where the drawer's scroll stops: on a row's top. Going down, the next top
+-- at or past the offset; going up, the last top at or before it.
+function Panel.SnapOffset(tops, offset, prev)
+    if offset <= 0 or #tops == 0 then return 0 end
+    if offset >= prev then
+        for _, t in ipairs(tops) do
+            if t >= offset - 0.5 then return t end
+        end
+        return tops[#tops]
+    end
+    for i = #tops, 1, -1 do
+        if tops[i] <= offset + 0.5 then return tops[i] end
+    end
+    return 0
+end
+
+-- The content's height: its rows', padded so that its end, scrolled to, is a
+-- stop too (the last scroll then shows its rows whole, blank under them).
+function Panel.PadContent(tops, height, view)
+    if view <= 0 or height <= view then return math.max(1, height) end
+    for _, t in ipairs(tops) do
+        if t >= height - view then return t + view end
+    end
+    return height
 end
 
 --------------------------------------------------------------------------------
