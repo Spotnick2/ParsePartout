@@ -299,9 +299,19 @@ function Live.Name(row)
     return nil
 end
 
--- What a row shows: its name, else its id.
+-- A material's name, asked for like a row's when the client doesn't hold it
+-- yet: the names' redraw shows it (#82: "#4361" in the drawer).
+function Live.ItemName(item)
+    return Live.Label({ key = "i" .. tostring(item), item = item })
+end
+
+-- What a row shows: its name; "Chargement…" while it's asked for; its id
+-- only once the client gave up on it (#82's third review).
 function Live.Label(row)
-    return Live.Name(row) or ("#" .. tostring(row.item or row.enchant))
+    local n = Live.Name(row)
+    if n then return n end
+    if pending[row.key] or queued[row.key] then return PP.L("CRAFTERS_LOADING") end
+    return "#" .. tostring(row.item or row.enchant)
 end
 
 -- The names still being asked for.

@@ -118,10 +118,7 @@ local function iconOf(row)
 end
 
 local function itemName(item)
-    local ci = rawget(_G, "C_Item")
-    if type(ci) ~= "table" or not ci.GetItemNameByID then return nil end
-    local ok, n = pcall(ci.GetItemNameByID, item)
-    return ok and not API.IsSecret(n) and type(n) == "string" and n or nil
+    return Live.ItemName(item)
 end
 
 --------------------------------------------------------------------------------
@@ -212,6 +209,21 @@ function Panel.SelectNode(id)
     end
     view.node = id
     Panel.Redraw()
+    -- Opened: its sub-categories brought into view, then the node itself
+    -- (#82's third review: Enchantements opened at the tree's bottom edge,
+    -- its slots under it out of sight).
+    if view.open[id] and ui and ui.nodes.ScrollToNearest then
+        local list, at, last = Panel.Nodes(), nil, nil
+        for i, n in ipairs(list) do
+            if n.id == id then at = i
+            elseif at and n.depth > list[at].depth then last = i
+            elseif at then break end
+        end
+        if last then
+            pcall(ui.nodes.ScrollToNearest, ui.nodes, last)
+            pcall(ui.nodes.ScrollToNearest, ui.nodes, at)
+        end
+    end
 end
 
 local function initNode(b, el)
@@ -1003,11 +1015,14 @@ function Panel.DetailElements(row, detail)
                     offline[#offline + 1] = e
                 end
             end
-            if #offline > 0 then
+            -- Hidden, the offline are a muted line, not an empty section
+            -- (#82's third review): the filter says it's working.
+            if #offline > 0 and Live.HideOffline() then
+                add({ kind = "info", text = #offline == 1 and L("CRAFTERS_OFFLINE_HIDDEN_ONE")
+                                                     or L("CRAFTERS_OFFLINE_HIDDEN", #offline) })
+            elseif #offline > 0 then
                 add({ kind = "section", text = L("CRAFTERS_OFFLINE", #offline) })
-                if not Live.HideOffline() then
-                    for _, e in ipairs(offline) do add({ kind = "offline", e = e }) end
-                end
+                for _, e in ipairs(offline) do add({ kind = "offline", e = e }) end
             end
         end
     end
@@ -1123,7 +1138,7 @@ local function drawElement(f, el)
         f.text:SetText(el.text)
     elseif el.kind == "reagent" then
         f.icon:SetTexture(itemIcon(el.item) or 134400)
-        f.text:SetText(itemName(el.item) or ("#" .. el.item))
+        f.text:SetText(itemName(el.item))
         f.count:SetText(el.count)
     elseif el.kind == "summary" then
         f.text:SetText(el.text)

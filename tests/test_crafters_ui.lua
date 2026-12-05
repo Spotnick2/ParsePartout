@@ -395,7 +395,8 @@ drawn_()[4].box:GetScript("OnClick")(drawn_()[4].box)
 check(PP.db.craftersHideOffline, "Masquer hors ligne is saved")
 kinds = {}
 for _, f in ipairs(drawn_()) do kinds[#kinds + 1] = f.kind end
-eq(table.concat(kinds, " "), "section reagent section summary section", "  the offline go, their count stays")
+eq(table.concat(kinds, " "), "section reagent section summary info", "  the offline go, their count stays")
+eq(drawn_()[5].text:GetText(), "1 artisan hors ligne masqué", "  a muted line, not an empty section")
 PP.Settings.SetCraftersHideOffline(false)
 
 -- Favourites: a right-click.
@@ -830,7 +831,11 @@ local nodeIds = function()
 end
 Panel.SelectNode("all")
 eq(nodeIds(), "ench=Enchantements", "Enchantements folded: no slot")
+ui.nodes._nearest = {}
 Panel.SelectNode("ench")
+local nodesNow = Panel.Nodes()
+eq(table.concat(ui.nodes._nearest, ","), #nodesNow .. "," .. (#nodesNow - 1),
+    "  opened: the tree scrolls to its last slot, then to it")
 eq(nodeIds(), "ench=Enchantements,ench:other=Autres", "  open: the slots it has, one the table doesn't place under Autres")
 PP.CraftersSlots.SPELL[5003] = "bracers"
 Panel.Redraw()
@@ -860,6 +865,40 @@ eq(Panel.RowLabel(Live.Catalogue().byKey.e5003), "Enchantement mystère - Rêve"
 Live.Name = realName
 Panel.SelectNode("all")
 Panel.Select(Live.Catalogue().byKey.i7001)
+
+-- A material the client doesn't hold yet: asked for, its id until it
+-- comes, then its name (#82: "#4361").
+WoW.items[7107] = { name = "Gemme tardive", class = 7, sub = 12, cold = true }
+WoW.itemRequests = {}
+Live.Detail = function() return { pack = true, recipes = { { spell = 5004, line = 164,
+    reagents = { { item = 7107, need = 1, have = 0 } }, people = {}, counts = { online = 0, total = 0 }, alt = 0 } } } end
+Panel.Select(Live.Catalogue().byKey.i7002)
+local function matName()
+    for _, f in ipairs(drawn_()) do if f.kind == "reagent" then return f.text:GetText() end end
+end
+eq(matName(), "Chargement…", "a material the client doesn't hold: Chargement… meanwhile")
+local asked = false
+for _, id in ipairs(WoW.itemRequests) do if id == 7107 then asked = true end end
+check(asked, "  its name asked for")
+WoW.answerItems()
+WoW.advance(0.1)
+eq(matName(), "Gemme tardive", "  then its name, the drawer redrawn")
+Live.Detail = realDetail
+Panel.Select(Live.Catalogue().byKey.i7001)
+
+-- The page shown again: the events it keeps between shows are no refusal
+-- (the client answers false to one registered again: in game, #82).
+local realRegister = Live._test.events.RegisterEvent
+Live._test.events.RegisterEvent = function(self, e)
+    if self:IsEventRegistered(e) then return false end
+    return realRegister(self, e)
+end
+local failuresBefore = #PP.eventFailures
+Live.Hidden()
+Live.Shown()
+Live.Shown()
+eq(#PP.eventFailures, failuresBefore, "the page shown again: no event reported refused")
+Live._test.events.RegisterEvent = realRegister
 
 -- The bags change with the page open: Sacs / Requis and the reagents filter follow.
 local function reagentCount(item)

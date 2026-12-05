@@ -227,6 +227,7 @@ PP.Settings.SetCrafters(false)
 PP.Settings.SetCrafters(true)
 
 local recorded = Kit.checkMethods({ allow = {
+    ["Frame:ScrollToNearest"] = "ScrollBoxListMixin:ScrollToNearest, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:813)",
     ["Frame:SetDataProvider"] = "ScrollBoxListMixin:SetDataProvider, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:703, ScrollTemplates.xml:4)",
     ["Frame:SetPortraitToAsset"] = "PortraitFrameMixin:SetPortraitToAsset (Blizzard_SharedXML/PortraitFrame.lua:47)",
     ["Frame:SetTitle"] = "TitledPanelMixin:SetTitle, inherited by PortraitFrameMixin (Blizzard_SharedXML/PortraitFrame.lua:12)",

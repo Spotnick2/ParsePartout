@@ -171,7 +171,9 @@ is from 2026-10-24), so each move compares its old table with the library's.
   Under Enchantements a row's name loses the "Enchant" its slot already says: its slot and what
   it does ("Bottes - Agilité"); under a slot, only what it does ("Agilité"). The cut is at the
   name's first " - "; a name without one stays whole. The full name stays in the drawer, the
-  tooltip and the search.
+  tooltip and the search. A node opened scrolls the tree to its last child, then back to itself
+  if that pushed it out (`ScrollToNearest`): Enchantements opened at the tree's bottom edge
+  showed no slot (#82's third review).
 - **In the mockup**, Consumables opens on Potions, Elixirs, Flasks, Food & Drink and Bandages: the
   client's consumable subclasses, read by `GetItemSubClassInfo`. The plan follows the auction
   house where it nests, and otherwise the client's subclasses.
@@ -242,7 +244,9 @@ its details in the list's inset:
   details from the library come under the profession: the skill it's learned at and where
   (trainer, vendor, drop, quest...); with several, under each one's title. Its tooltip is the
   game's own (the item's, or the spell's for an enchantment).
-- **Composants** (Materials): one row per reagent with the game's own item tooltip,
+- **Composants** (Materials): one row per reagent with the game's own item tooltip, its name
+  asked for like the list's (`Live.ItemName`: the same batches and timeout), "Chargement…" while
+  it comes and its id only once the client gave up (#82's third review: "#4361" in game),
   **Possédé / Requis** (Have / Need): what the bags hold green when enough, amber when some,
   a muted red when none, the need neutral. The header's tooltip says the bank doesn't count.
   The counts follow `BAG_UPDATE_DELAYED`, redrawing the drawer alone unless the list is
@@ -285,7 +289,8 @@ its details in the list's inset:
   - **unknown presence** (a secret flag: both `online` and `offline` false) is shown as unknown,
     neither online nor offline;
   - **Hors ligne (N)**, their names in their class colour dimmed (`Panel.DIM`, 0.9), with no
-    button.
+    button. With Masquer hors ligne, a muted line in its place, "N artisans hors ligne masqués",
+    not an empty section (#82's third review).
   - **The scroll stops on a row's top** (#82's third review): a two-line crafter never shows
     half. Going down, the next top at or past the offset; up, the last at or before it; the
     content is padded so its end is a stop too (`Panel.SnapOffset`, `Panel.PadContent`).

@@ -44,6 +44,8 @@ function Methods.UnlockHighlight(w) w._locked = false end
 -- allows each pair, citing the file):
 -- A WowScrollBoxList's data: the list it was given (ScrollBoxListMixin:SetDataProvider).
 function Methods.SetDataProvider(w, dp) w._dataProvider = dp end
+-- ScrollBoxListMixin:ScrollToNearest: the indexes asked for, in order.
+function Methods.ScrollToNearest(w, i) w._nearest = w._nearest or {}; w._nearest[#w._nearest + 1] = i end
 -- A WowStyle1DropdownTemplate's menu (DropdownButtonMixin:SetupMenu): the
 -- generator, run by a test with a fake root; GenerateMenu re-reads the selection.
 function Methods.SetupMenu(w, fn) w._menu = fn end

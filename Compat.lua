@@ -67,7 +67,12 @@ end
 
 function API.RegisterEvents(frame, events)
     for _, name in ipairs(events) do
-        local ok, registered = pcall(frame.RegisterEvent, frame, name)
+        -- One the frame already has is no refusal: the client answers false
+        -- when it's registered again (#82: "could not register
+        -- ITEM_DATA_LOAD_RESULT (refused)" on the crafters page's second show).
+        local okR, already = pcall(frame.IsEventRegistered, frame, name)
+        local ok, registered = true, true
+        if not (okR and already) then ok, registered = pcall(frame.RegisterEvent, frame, name) end
         if not ok then report(name, errorText(registered))
         elseif registered == false then report(name, API.Text("REGISTER_REFUSED")) end
     end

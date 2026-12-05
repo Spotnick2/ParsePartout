@@ -91,7 +91,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 `CraftersLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
-  `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures), `Fail(key, err)` (the
+  `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures; skips an event the frame already has: the client answers false to a second registration, #82), `Fail(key, err)` (the
   **one** failure recorder, read by `/pp erreurs`; a reason the addon writes is `Text(<Locale
   key>)`, translated when shown by `Reason`; any other error is kept as text when recorded), `SafeFrame`, `AddOnMeta`, `AddOnVersion`,
   `PlayerFullName`, `LevelCap`, `GuildKey`, `RequestRoster`, `LoadAddOn` (loaded and the client's reason, nil on a raise), `SkillLineName`, `RaceName` (#73), `InCombat`, `GuildInfoTextFromClick` (only from
