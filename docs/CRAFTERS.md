@@ -203,7 +203,8 @@ is from 2026-10-24), so each move compares its old table with the library's.
 - **A new list starts at the top** (#97): another category, a search, a profession, a filter or
   a sort (`Panel.ListQuery`). The same list redrawn (a roster read, a name come in, a
   favourite) keeps its place. Before, Enchantements opened at its bottom when Tous les objets
-  had been scrolled down.
+  had been scrolled down. Niveau and Compétence are one column there: the redraw switching
+  between them as the rows change keeps the place too (#99, Codex on #98).
 - **Item names are there at once, mostly** (run #645: all 24 high-level crafted items named by
   `GetItemNameByID` without a request, seven minutes into a session; enchantment spell names
   too). So the rows have their names from the first draw. What follows is the fallback for an
