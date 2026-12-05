@@ -308,6 +308,8 @@ local function showPage(how)
     -- A path's signals count from our page's show: what the owner did before
     -- (opening a profession) is not the step's action.
     A.since = {}
+    A.under = { line = f.selectedSkillLine, book = f.BookPage ~= nil and f.BookPage:IsShown() }
+    A.tabLine, A.link = nil, nil
     ui.page:Show()
     ui.tab:SetChecked(true)
     setNative(f, false)
@@ -330,6 +332,7 @@ local function hookNative(f)
             Probe:Try("HookScript OnMouseUp " .. key, t.HookScript, t, "OnMouseUp", function(_, button)
                 -- Blizzard's own test (SidePanelTabButtonMixin): the left button, released over the tab.
                 local over = t:IsMouseOver()
+                if button == "LeftButton" and over then A.tabLine = t.skillLine or "overview" end
                 signal("mouseup " .. key .. (button == "LeftButton" and over and "" or " (ignored)"),
                     button == "LeftButton" and over)
             end)
@@ -340,6 +343,13 @@ local function hookNative(f)
         if p and p.HookScript then
             Probe:Try("HookScript OnShow " .. key, p.HookScript, p, "OnShow", function() signal("show " .. key, true) end)
         end
+    end
+    -- A tradeskill link's own click, told apart from what it causes.
+    local registry = get("EventRegistry")
+    if registry and registry.RegisterCallback then
+        Probe:Try("EventRegistry SetItemRef", registry.RegisterCallback, registry, "SetItemRef", function(_, link)
+            if type(link) == "string" and link:sub(1, 6) == "trade:" then A.link = true; signal("link clicked", false) end
+        end, A)
     end
     -- Another addon's page in this window (WhatsTraining's, from its "?" tab):
     -- ours closes when it shows.
@@ -532,6 +542,27 @@ local function verdict(rule)
         local hit = starts(sig, rule.deny)
         if hit then return false, "inconclusive: " .. hit .. " came first or with it: " .. d end
     end
+    -- Which profession: the tab clicked (tab) or the one shown after (shown),
+    -- against the one under our page when it opened.
+    local under = A.under and A.under.line
+    if rule.tab then
+        local same = A.tabLine ~= nil and A.tabLine == under
+        if A.tabLine == nil or (rule.tab == "same") ~= same then
+            return false, string.format("inconclusive: the tab clicked was %s, the profession under our page %s (the step wants the %s one): %s",
+                show(A.tabLine), show(under), rule.tab, d)
+        end
+    end
+    if rule.shown then
+        local f = frame()
+        local now = f and f.selectedSkillLine
+        if (rule.shown == "same") ~= (now ~= nil and now == under) then
+            return false, string.format("inconclusive: the profession shown now is %s, under our page it was %s (the step wants the %s one): %s",
+                show(now), show(under), rule.shown, d)
+        end
+    end
+    if rule.link and not A.link then
+        return false, "inconclusive: no tradeskill link was clicked: " .. d
+    end
     return true, d
 end
 local function path(text, screenshot, rule)
@@ -546,13 +577,17 @@ end
 -- Ways out that aren't a step's action: a native tab, the window closed.
 local CLICKS = { "mouseup Professions", "show BookPage", "TRADE_SKILL_CLOSE", "window hidden", "show WhatsTraining" }
 local RULES = {
-    selectedTab = { want = { "mouseup Professions", "show CraftingPage", "TRADE_SKILL_SHOW" },
+    selectedTab = { want = { "mouseup Professions", "show CraftingPage", "TRADE_SKILL_SHOW" }, tab = "same",
                     deny = { "mouseup ProfessionsOverviewTab", "show BookPage", "TRADE_SKILL_CLOSE", "window hidden" } },
     overview = { want = { "mouseup ProfessionsOverviewTab", "show BookPage" },
                  deny = { "TRADE_SKILL_CLOSE", "window hidden" } },
-    otherTab = { want = { "mouseup Professions", "show CraftingPage", "TRADE_SKILL_SHOW" },
+    otherTab = { want = { "mouseup Professions", "show CraftingPage", "TRADE_SKILL_SHOW" }, tab = "other",
                  deny = { "mouseup ProfessionsOverviewTab", "show BookPage", "TRADE_SKILL_CLOSE", "window hidden" } },
-    noClick = { deny = CLICKS },     -- a cast, a link: whatever dismisses, never a click or a close
+    -- A cast or a link: whatever dismisses, never a click or a close; a cast
+    -- is never a link click, and the link step needs the link's own click.
+    castSame = { deny = { "link clicked", unpack(CLICKS) }, shown = "same" },
+    castOther = { deny = { "link clicked", unpack(CLICKS) }, shown = "other" },
+    link = { deny = CLICKS, link = true },
     whatsTraining = { want = { "show WhatsTrainingCraftingPage" }, deny = { "TRADE_SKILL_CLOSE", "window hidden" } },
 }
 
@@ -849,10 +884,10 @@ local steps = {
     path("Click our tab, then click the overview tab (the book, at the top).", nil, RULES.overview),
     path("Click our tab, then click the overview tab again (selected under ours).", nil, RULES.overview),
     path("Click our tab, then another profession's tab. (Skip if you have only one.)", nil, RULES.otherTab),
-    path("Open a profession. Click our tab, then cast that same profession from your spellbook or an action bar.", nil, RULES.noClick),
-    path("Click our tab, then cast another profession from your spellbook or an action bar. (Skip if you have only one.)", nil, RULES.noClick),
+    path("Open a profession. Click our tab, then cast that same profession from your spellbook or an action bar.", nil, RULES.castSame),
+    path("Click our tab, then cast another profession from your spellbook or an action bar. (Skip if you have only one.)", nil, RULES.castOther),
     { text = "Open a profession, then press Link: its link is printed in chat.", button = "Link", run = printLink },
-    path("Click our tab, then click the link in chat.", nil, RULES.noClick),
+    path("Click our tab, then click the link in chat.", nil, RULES.link),
     { text = "Click our tab, then press Off: our page closes as Parse Partout's switch would (no native selection).",
       button = "Off", run = switchOff, check = function() return ui ~= nil and not ui.page:IsShown(), tabsText() end,
       screenshot = "artisans after off" },
@@ -911,10 +946,10 @@ local steps2 = {
       button = "Build", run = function() listen(); return build() end,
       check = function() return ui ~= nil, tabsText() end, screenshot = "artisans2 tab" },
     path("Open one of your professions (its tab). " .. OURS .. "click another profession's tab.", nil, RULES.otherTab),
-    path("Open one of your professions. " .. OURS .. "cast that same profession (the spellbook or an action bar).", nil, RULES.noClick),
-    path(OURS .. "cast another of your professions (the spellbook or an action bar).", nil, RULES.noClick),
+    path("Open one of your professions. " .. OURS .. "cast that same profession (the spellbook or an action bar).", nil, RULES.castSame),
+    path(OURS .. "cast another of your professions (the spellbook or an action bar).", nil, RULES.castOther),
     { text = "Open one of your professions, then press Link: its link is printed in chat.", button = "Link", run = printLink },
-    path(OURS .. "click the link in chat.", nil, RULES.noClick),
+    path(OURS .. "click the link in chat.", nil, RULES.link),
     (function()
         local s = path(OURS .. "click WhatsTraining's tab (the \"?\").", "artisans2 after whatstraining", RULES.whatsTraining)
         s.when = function()
