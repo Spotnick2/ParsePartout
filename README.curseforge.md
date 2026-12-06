@@ -80,11 +80,14 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.3.0
+## New in 1.3.1
 
-**Guild crafters** in the profession window; the **Armory** pack, with real profession skill in
-the directory; the race in the directory's tooltip; a notice, if you want one, when a guildmate
-posts a group you can join; and a lighter addon in big guilds.
+A smoother **Guild crafters** list: a new category, search, filter or sort starts at the top, and
+an open page no longer redraws when nothing in the guild changed.
+
+1.3.0 brought **Guild crafters** in the profession window; the **Armory** pack, with real
+profession skill in the directory; the race in the directory's tooltip; a notice, if you want one,
+when a guildmate posts a group you can join; and a lighter addon in big guilds.
 
 ## Get started
 
@@ -178,12 +181,16 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.3.0
+## Nouveau dans la 1.3.1
 
-Les **artisans de la guilde** dans la fenêtre des métiers ; le pack de l'**Armurerie**, avec les
-vrais niveaux de métier dans l'annuaire ; la race dans l'infobulle de l'annuaire ; un avis, si vous
-le voulez, quand un membre publie un groupe que vous pouvez rejoindre ; et un addon plus léger dans
-les grandes guildes.
+Une liste des **artisans de la guilde** plus agréable : une autre catégorie, une recherche, un
+filtre ou un tri repart du haut, et la page ouverte ne se redessine plus quand rien n'a changé
+dans la guilde.
+
+La 1.3.0 a apporté les **artisans de la guilde** dans la fenêtre des métiers ; le pack de
+l'**Armurerie**, avec les vrais niveaux de métier dans l'annuaire ; la race dans l'infobulle de
+l'annuaire ; un avis, si vous le voulez, quand un membre publie un groupe que vous pouvez
+rejoindre ; et un addon plus léger dans les grandes guildes.
 
 ## Pour commencer
 

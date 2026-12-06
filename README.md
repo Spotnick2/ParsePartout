@@ -168,8 +168,8 @@ ventes (armes, armures par matière puis par emplacement, consommables…) ; **E
 range par emplacement (bottes, cape, arme…). Au-dessus : une recherche, le choix d'un métier et les
 **Filtres** : **Connu dans la guilde**, **Disponible maintenant** (un artisan en ligne, ou sur un
 autre de ses personnages) et **J'ai les composants** (vos sacs, sans la banque). Chaque colonne
-trie la liste (par nom au départ). Un clic droit ajoute un objet aux
-**Favoris**.
+trie la liste (par nom au départ). Une autre catégorie, une recherche, un métier, un filtre ou un
+tri repart du haut de la liste. Un clic droit ajoute un objet aux **Favoris**.
 
 **Cliquez sur un objet** : un tiroir sort du bord de la fenêtre, avec ses **Composants** (ce que
 vos sacs en contiennent, et ce qu'il faut) et ses artisans, avec leur compétence :
@@ -542,7 +542,8 @@ profession window, under Blizzard's, answers with the **Parse Partout Armurerie*
 (boots, cloak, weapon…). Above it: a search, a profession choice and the **Filters**: **Known in
 the guild**, **Available now** (a crafter online, or on another of their characters) and **I have
 the reagents** (your bags, not the bank). Each column sorts
-the list (by name at first). A right-click adds an item to your **Favorites**.
+the list (by name at first). Another category, a search, a profession, a filter or a sort starts
+at the top of the list. A right-click adds an item to your **Favorites**.
 
 **Click an item**: a drawer slides out of the window's edge, with its **Materials** (what your bags
 hold, and what it takes) and its crafters, with their skill:
@@ -760,7 +761,8 @@ in `Libs\ChatThrottleLib`); the minimap button is LibDataBroker-1.1 and LibDBIco
 `Libs\` with LibStub and CallbackHandler-1.0. The crafters' recipe data is
 [LibForeverRecipes](https://github.com/Spotnick2/LibForeverRecipes), embedded. Tests: `pwsh tests/run.ps1`
 (needs `..\LibGlass` and `..\LibForeverRecipes`; the scaffolding is
-[WowTestKit](https://github.com/Spotnick2/WowTestKit)). The directory's rules and the in-game
+[WowTestKit](https://github.com/Spotnick2/WowTestKit)). Deploy: `pwsh Tools/deploy.ps1`,
+the libraries at their `.pkgmeta` pins (`-SiblingLibs` for the local checkouts). The directory's rules and the in-game
 checklist: [docs/ANNUAIRE.md](docs/ANNUAIRE.md). The group board's: [docs/GROUPES.md](docs/GROUPES.md).
 The guild crafters': [docs/CRAFTERS.md](docs/CRAFTERS.md). The Armory pack: [docs/ARMORY.md](docs/ARMORY.md).
 
