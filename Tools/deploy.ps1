@@ -17,9 +17,10 @@
     the XML and its LICENSE from the checkout.
 
     Which checkouts (#101): each library at its .pkgmeta pin, what the release
-    ships. The shared Use-LibAt.ps1 -Pin -KeepSet makes clean cached copies at
-    the pins (References\Tools; wow-dev-tools#79, #131) and prints each one's
-    commit. A variable already set wins: $env:LIBGLASS, $env:LIBFOREVERRECIPES,
+    ships. The shared Use-LibAt.ps1 -Pin -KeepSet -PassThru makes clean cached
+    copies at the pins (References\Tools; wow-dev-tools#79, #131), prints each
+    one's commit and returns their paths, setting no variable (#103). A
+    variable already set wins: $env:LIBGLASS, $env:LIBFOREVERRECIPES,
     so Use-LibAt.ps1 -Lib LibGlass -PR <n> -Deploy deploys that pull request.
     If a pin can't be resolved (no network for a pin not cached yet), nothing
     is deployed. -SiblingLibs skips the pins, to try local library work: each
@@ -71,42 +72,30 @@ if ($Version -ne "dev" -and $Version -notmatch '^v?\d+(\.\d+)*(-(alpha|beta)\d+)
 . (Join-Path $PSScriptRoot "LibGlassPin.ps1")
 
 # The libraries at their .pkgmeta pins (#101), before any library path is read.
-# Use-LibAt.ps1 sets the variables in this process; they are put back once read,
-# so a deploy run with & leaves the caller's session as it was: one absent before
-# is removed (the Env: provider; .NET's SetEnvironmentVariable($v, $null) leaves
-# an empty entry on PowerShell 7.6, Codex on #102).
-$libVars = @("LIBGLASS", "LIBFOREVERRECIPES")
-$before = $null
-function Restore-LibVars {
-    if ($null -eq $before) { return }
-    foreach ($v in $libVars) {
-        if ($null -eq $before[$v]) { Remove-Item -LiteralPath "Env:$v" -ErrorAction SilentlyContinue }
-        else { Set-Item -LiteralPath "Env:$v" -Value $before[$v] }
-    }
-}
+# -PassThru (#103) returns the copies, a set variable's path included, and sets
+# nothing: the caller's session is left as it was, even for a deploy run with &.
+$LibGlass = $null
+$LibRecipes = $null
 if (-not ($SiblingLibs -or $ProbeOnly -or $RemovePack)) {
     $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
-    $before = @{}
-    foreach ($v in $libVars) { $before[$v] = [Environment]::GetEnvironmentVariable($v) }
     Write-Host "Libraries at their .pkgmeta pins (-SiblingLibs for the sibling checkouts):" -ForegroundColor Cyan
-    $pinned = $false
+    $libs = $null
     try {
-        & $useLibAt -Repo $RepoRoot -Pin -KeepSet
-        $pinned = ($LASTEXITCODE -eq 0)
+        $libs = & $useLibAt -Repo $RepoRoot -Pin -KeepSet -PassThru
+        if ($LASTEXITCODE -ne 0 -or $libs -isnot [System.Collections.IDictionary]) { $libs = $null }
     } catch {
         Write-Host $_.Exception.Message -ForegroundColor Red
     }
-    if (-not $pinned) {
-        Restore-LibVars
+    if ($libs) { $LibGlass = $libs["LIBGLASS"]; $LibRecipes = $libs["LIBFOREVERRECIPES"] }
+    if (-not ($LibGlass -and $LibRecipes)) {
         Write-Error "the libraries' pins could not be resolved by $useLibAt; nothing was deployed (-SiblingLibs deploys the sibling checkouts)"
         exit 1
     }
 }
 
-$LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
-$LibRecipes = if ($env:LIBFOREVERRECIPES) { $env:LIBFOREVERRECIPES } else { Join-Path (Split-Path -Parent $RepoRoot) "LibForeverRecipes" }
+if (-not $LibGlass) { $LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" } }
+if (-not $LibRecipes) { $LibRecipes = if ($env:LIBFOREVERRECIPES) { $env:LIBFOREVERRECIPES } else { Join-Path (Split-Path -Parent $RepoRoot) "LibForeverRecipes" } }
 $ForeverProbe = if ($env:FOREVERPROBE) { $env:FOREVERPROBE } else { Join-Path (Split-Path -Parent $RepoRoot) "ForeverProbe" }
-Restore-LibVars
 
 function Deploy-Probe {
     # The host and the module in one call (ForeverProbe #47): PartoutProbe has
