@@ -10,7 +10,10 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.3.0** (2026-12-05: the guild crafters, #8, a tab in the profession window; the
+**Status: v1.3.1** (2026-12-06: the crafters list's fixes, #92 (an open page no longer redraws
+on an unchanged roster read, PR #96), #97 and #99 (a new query starts at the top, the drawer's
+held thumb); the deploy ships the libraries at their pins, #101, #103).
+v1.3.0 (2026-12-05: the guild crafters, #8, a tab in the profession window; the
 Armory pack announced, #36; the race in the Annuaire's tooltip, #73; the board's "Mis à jour il y
 a N min", #76, and its opt-in notice when a group is listed, #75; a roster read that changed
 nothing no longer rebuilds the directory, #89; LibForeverRecipes-1.0 r2 embedded).
@@ -37,8 +40,7 @@ The guild crafters (#8: who in the guild can make an item, our own tab in the pr
 the Armory pack's recipes) shipped in v1.3.0: `docs/CRAFTERS.md` (the plan, reviewed with Codex to
 consensus, and its in-game checklist, section 11). Its recipe data is the shared library
 **LibForeverRecipes-1.0** (`..\LibForeverRecipes`, public, r2: build 1.60.1.71309's data, #86).
-v1.3.1 so far: #92 (an open crafters page no longer redraws on an unchanged roster read, PR #96)
-and #97 (the list's scroll on a new query, the drawer's held thumb). Open follow-up: #93 (the
+Open follow-up: #93 (the
 guild club's per-member read on every roster read, the owner's call).
 Guild invite requests (#9) are shelved.
 Other guild features come as issues, one at a time.
