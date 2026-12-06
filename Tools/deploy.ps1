@@ -72,10 +72,20 @@ if ($Version -ne "dev" -and $Version -notmatch '^v?\d+(\.\d+)*(-(alpha|beta)\d+)
 
 # The libraries at their .pkgmeta pins (#101), before any library path is read.
 # Use-LibAt.ps1 sets the variables in this process; they are put back once read,
-# so a deploy run with & leaves the caller's session as it was.
+# so a deploy run with & leaves the caller's session as it was: one absent before
+# is removed (the Env: provider; .NET's SetEnvironmentVariable($v, $null) leaves
+# an empty entry on PowerShell 7.6, Codex on #102).
+$libVars = @("LIBGLASS", "LIBFOREVERRECIPES")
+$before = $null
+function Restore-LibVars {
+    if ($null -eq $before) { return }
+    foreach ($v in $libVars) {
+        if ($null -eq $before[$v]) { Remove-Item -LiteralPath "Env:$v" -ErrorAction SilentlyContinue }
+        else { Set-Item -LiteralPath "Env:$v" -Value $before[$v] }
+    }
+}
 if (-not ($SiblingLibs -or $ProbeOnly -or $RemovePack)) {
     $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
-    $libVars = @("LIBGLASS", "LIBFOREVERRECIPES")
     $before = @{}
     foreach ($v in $libVars) { $before[$v] = [Environment]::GetEnvironmentVariable($v) }
     Write-Host "Libraries at their .pkgmeta pins (-SiblingLibs for the sibling checkouts):" -ForegroundColor Cyan
@@ -87,16 +97,16 @@ if (-not ($SiblingLibs -or $ProbeOnly -or $RemovePack)) {
         Write-Host $_.Exception.Message -ForegroundColor Red
     }
     if (-not $pinned) {
-        foreach ($v in $libVars) { [Environment]::SetEnvironmentVariable($v, $before[$v]) }
+        Restore-LibVars
         Write-Error "the libraries' pins could not be resolved by $useLibAt; nothing was deployed (-SiblingLibs deploys the sibling checkouts)"
         exit 1
     }
 }
 
-$LibGlass =if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
+$LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
 $LibRecipes = if ($env:LIBFOREVERRECIPES) { $env:LIBFOREVERRECIPES } else { Join-Path (Split-Path -Parent $RepoRoot) "LibForeverRecipes" }
 $ForeverProbe = if ($env:FOREVERPROBE) { $env:FOREVERPROBE } else { Join-Path (Split-Path -Parent $RepoRoot) "ForeverProbe" }
-if ($before) { foreach ($v in $libVars) { [Environment]::SetEnvironmentVariable($v, $before[$v]) } }
+Restore-LibVars
 
 function Deploy-Probe {
     # The host and the module in one call (ForeverProbe #47): PartoutProbe has
