@@ -499,7 +499,8 @@ Two addons saving and restoring the same anchor would put a stale point back, so
   categories, classes) stay as the client gives them.
 - **The TOC:** `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` before Parse Partout's own
   files; `.pkgmeta` gains the external and its ignores; `.gitignore` ignores only that folder.
-  The deploy copies `..\LibForeverRecipes` (or `$env:LIBFOREVERRECIPES`) as it does LibGlass.
+  The deploy copies the library at its pin as it does LibGlass (#101; `-SiblingLibs` for
+  `..\LibForeverRecipes`).
 
 ## 8. The probe (PartoutProbe, `/fp steps partout artisans`), before any UI code
 

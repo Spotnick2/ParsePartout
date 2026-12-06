@@ -9,16 +9,26 @@
     The glass material is the embedded LibGlass-1.0. The packager fetches it
     into Libs\LibGlass-1.0 (.pkgmeta externals); for a dev copy this script
     hands that job to the LibGlass checkout's own deploy.ps1, which checks the
-    checkout, copies only the shipped files and prints its commit. The checkout
-    is $env:LIBGLASS, else ..\LibGlass. (GlassMail's deploy, without a probe.)
+    checkout, copies only the shipped files and prints its commit.
+    (GlassMail's deploy, without a probe.)
 
     The recipe data is the embedded LibForeverRecipes-1.0 (#8), fetched the same
     way by the packager. For a dev copy this script copies what its XML loads,
-    the XML and its LICENSE from the checkout: $env:LIBFOREVERRECIPES, else
-    ..\LibForeverRecipes.
+    the XML and its LICENSE from the checkout.
+
+    Which checkouts (#101): each library at its .pkgmeta pin, what the release
+    ships. The shared Use-LibAt.ps1 -Pin -KeepSet makes clean cached copies at
+    the pins (References\Tools; wow-dev-tools#79, #131) and prints each one's
+    commit. A variable already set wins: $env:LIBGLASS, $env:LIBFOREVERRECIPES,
+    so Use-LibAt.ps1 -Lib LibGlass -PR <n> -Deploy deploys that pull request.
+    If a pin can't be resolved (no network for a pin not cached yet), nothing
+    is deployed. -SiblingLibs skips the pins, to try local library work: each
+    library is then its variable, else the sibling checkout (..\LibGlass,
+    ..\LibForeverRecipes), on whatever branch it is.
 
     Usage:
         pwsh Tools/deploy.ps1               # Parse Partout
+        pwsh Tools/deploy.ps1 -SiblingLibs  # ...with ..\LibGlass and ..\LibForeverRecipes as they are
         pwsh Tools/deploy.ps1 -Probe        # ...and PartoutProbe
         pwsh Tools/deploy.ps1 -ProbeOnly    # just PartoutProbe
         pwsh Tools/deploy.ps1 -Version 0.2.0   # a test version, for the version check
@@ -46,6 +56,7 @@ param(
     [switch]$ProbeOnly,
     [string]$Pack,
     [switch]$RemovePack,
+    [switch]$SiblingLibs,
     [string]$Version = "dev"
 )
 
@@ -58,9 +69,34 @@ if ($Version -ne "dev" -and $Version -notmatch '^v?\d+(\.\d+)*(-(alpha|beta)\d+)
 }
 
 . (Join-Path $PSScriptRoot "LibGlassPin.ps1")
-$LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
+
+# The libraries at their .pkgmeta pins (#101), before any library path is read.
+# Use-LibAt.ps1 sets the variables in this process; they are put back once read,
+# so a deploy run with & leaves the caller's session as it was.
+if (-not ($SiblingLibs -or $ProbeOnly -or $RemovePack)) {
+    $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
+    $libVars = @("LIBGLASS", "LIBFOREVERRECIPES")
+    $before = @{}
+    foreach ($v in $libVars) { $before[$v] = [Environment]::GetEnvironmentVariable($v) }
+    Write-Host "Libraries at their .pkgmeta pins (-SiblingLibs for the sibling checkouts):" -ForegroundColor Cyan
+    $pinned = $false
+    try {
+        & $useLibAt -Repo $RepoRoot -Pin -KeepSet
+        $pinned = ($LASTEXITCODE -eq 0)
+    } catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+    }
+    if (-not $pinned) {
+        foreach ($v in $libVars) { [Environment]::SetEnvironmentVariable($v, $before[$v]) }
+        Write-Error "the libraries' pins could not be resolved by $useLibAt; nothing was deployed (-SiblingLibs deploys the sibling checkouts)"
+        exit 1
+    }
+}
+
+$LibGlass =if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
 $LibRecipes = if ($env:LIBFOREVERRECIPES) { $env:LIBFOREVERRECIPES } else { Join-Path (Split-Path -Parent $RepoRoot) "LibForeverRecipes" }
 $ForeverProbe = if ($env:FOREVERPROBE) { $env:FOREVERPROBE } else { Join-Path (Split-Path -Parent $RepoRoot) "ForeverProbe" }
+if ($before) { foreach ($v in $libVars) { [Environment]::SetEnvironmentVariable($v, $before[$v]) } }
 
 function Deploy-Probe {
     # The host and the module in one call (ForeverProbe #47): PartoutProbe has
