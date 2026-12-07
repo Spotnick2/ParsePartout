@@ -59,6 +59,13 @@ timeout records a FAIL).
 | **A4** The profession names in French (English: Measured, below) | The names in a French client | armurerie procedure on a `frFR` client, or the reader's own run |
 | **C2** A profession cast while our page shows (twice the step got a tab click instead: runs #645, #647). Either the cast fires `TRADE_SKILL_SHOW` or `TRADE_SKILL_CLOSE`, both of which dismiss it, or nothing changes under it | The UI PR's in-game checklist | the addon itself |
 | **C3** WhatsTraining's page over ours (run #647): our tab's click leaves it shown, above our page | Our page with WhatsTraining loaded | fusionpit/WhatsTraining#81, then the UI PR |
+| **M1** `C_PartyInfo.InviteUnit` from a `C_Timer` 5 s after a click, and from a `GROUP_ROSTER_UPDATE` handler (no click): does B get it? | Core invites (#107): the first batch on its own after the countdown, the later batches from the group's event. Until M1 confirms the timer, the countdown ends on an Inviter button (CORE-INVITE.md 6.3). | invitations procedure |
+| **M2** `C_PartyInfo.ConvertToRaid()` (`HasRestrictions`) from `GROUP_ROSTER_UPDATE`, no click: a raid, and after how long? | The convert between the party's room and the rest. | invitations procedure |
+| **M3** From one click, a PARTY line (the guild line's stand-in) and 10 whispers to B: how many arrive, any throttle line? Then paced from a timer, one every 0.2 s. A whisper to an offline character: what comes back. | The warnings (6.2): in the click, or paced by us. The GUILD line itself is never sent by a probe (the owner, 2026-12-07). | avertir procedure |
+| **M4** The system lines after an invite: sent, already in your group, declined, nobody by that name, offline, unanswered (when it expires), a second invite while one is pending, and a pending invite across the leader's `/reload` | The run's results (6.5) and its pending invites (6.4). B in another group needs a third character: open. | invitations procedure |
+| **M5** A tab and a page of ours on the Social window: the tab's slot under the pooled tabs, before and after a rebuild; our page's level; a pooled tab's click (the selected one too), the Raid key or `/raidinfo`, Esc; the taint log | The plugin's tab and page (section 5). | social procedure |
+| **M6** An `inv` whisper from B's alt, then its main: text, sender and GUID (arg 12) secret or not, the whole word, the GUID resolved to the roster; an invite from the whisper's handler | The swap notice's `inv` (6.8). | inv procedure |
+| **M7** A suggested invite (B, without invite rights, invites a third character C): A's `GROUP_INVITE_CONFIRMATION`, its queue head, type and GUID; answered from the event with `RespondToInviteConfirmation`; a second suggestion behind it keeps its popup; B's `CanInvite` and assistant in a party, a raid, a raid as assistant | The raider page's Suggérer and the auto-accept setting (6.9), offered only if this passes. Needs a consenting third character. | suggestions procedure (A), suggerer (B) |
 
 ## The procedures
 
@@ -240,6 +247,33 @@ and our page open (yes/no, no blocked action). `/fp partout artisans` logs the t
 `tests/test_probe_artisans.lua` drives the paths on a stub window.
 
 **`artisans2`** (`/fp steps partout artisans2`, the same file) is the rest of it after run #645: the four paths whose steps ended before our tab was clicked (each step now says to click our tab first), our page and WhatsTraining's (its page's `OnShow` closes ours; the question is whether ours closes its), the covers over the rank bars on both pages (yes/no, with a screenshot), and Blizzard's controls under our page with the taint log on. Our test tab now goes under the lowest tab **of the chain** only, never one anchored to the window. Each path step names its own action: a dismissal by another way out (a tab clicked during a cast step, Esc during the link's) is recorded as inconclusive, its signals counted from our page's show. The profession is checked too: the tab clicked, or the one shown after a cast, against the one under our page when it opened (the same or another, as the step says), and the link step needs the link's own click (`EventRegistry`'s `ChatFrame.OnHyperlinkClick`, fired for every chat link; `SetItemRef` fires for `addon:` links only). The taint log's writes are read back, and a step that fails to set it stays for Retry.
+
+**Core invites (#107), `Invitations.lua`** (docs/CORE-INVITE.md section 9). The owner's two
+clients, A (runs the panel) and B (the probe only); out of combat and instances. **Nothing is
+ever sent where the guild reads** (the owner, 2026-12-07): the file's one sender refuses any chat
+type but PARTY, RAID and WHISPER, a whisper to anyone but B or the offline alt, and a line
+without the probe's mark; invites go only to B, the offline alt, the third character and a
+made-up name (`tests/test_probe_invitations.lua` checks each). B is taken from its whisper
+"test" while the first step waits; `/fp partout alt <First Surname>` names the owner's offline
+character and `/fp partout tiers <First Surname>` a consenting third one, in memory only. Lines
+are logged as the global they match, names as labels ("B [2 words]", "the offline alt").
+- **invitations** (M1, M2, M4): an invite from a timer 5 s after a click, the convert from B's
+  join, a reinvite from `GROUP_ROSTER_UPDATE` when B leaves; then the system lines: B already
+  in the group, declined, the made-up name, the offline alt, an invite left to expire (up to
+  4 min), a second invite while one is pending, and a pending invite across A's `/reload`.
+- **avertir** (M3): from one click a PARTY line and 10 whispers to B; then paced from a timer;
+  then a whisper to the offline alt. B's probe counts the marked lines it receives (`RECEIVED`).
+- **inv** (M6): from B's alt, then its main, a "test" whisper (who B is now), then "inv",
+  answered from the handler with an invite.
+- **social** (M5): one client. A test tab of ours under the Social window's pooled tabs and a
+  test page over its content, then the paths that must close it, then the taint log on while
+  Blizzard's Raid page is used. Its counts (rebuilds, `FeatureAvailabilityChanged`, open
+  requests) end the procedure; the session reads `Logs\taint.log`.
+- **suggestions** on A and **suggerer** on B (M7): run only with a consenting third character
+  C (asked by whisper, never in guild chat). B suggests C from a click (the popup decides), then
+  from a timer with A's auto-answer armed (only a SUGGEST whose GUID is C's roster GUID, the
+  queue's head, once per event); optionally a fourth character's suggestion behind it; B's
+  rights in a party, a raid and as assistant.
 
 ## Measured
 

@@ -386,7 +386,11 @@ the rows' `joined` and the pending table; nothing is invited early.
   and the leader check (Codex F6). The deadline keeps running.
 - Nothing is saved but the settings and `coreInviteTeam`: no names, no results.
 
-## 9. To measure first (PartoutProbe, procedure `invitations`)
+## 9. To measure first (PartoutProbe, `Invitations.lua`)
+
+One procedure per measurement, so each run is short: `invitations` (M1, M2, M4), `avertir` (M3),
+`inv` (M6), `social` (M5), `suggestions` on A with `suggerer` on B (M7). `docs/FOREVER-PROBE.md`
+says what each does.
 
 The owner's two clients, A (the leader) and B; out of combat and instances. Each send is judged
 on A (the call's error or return, `ADDON_ACTION_BLOCKED`/`_FORBIDDEN`, the events) and B (what
