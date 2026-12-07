@@ -208,8 +208,9 @@ by the old one's timers). A run is the ticked rows at the click, frozen (section
 the target's GUID and full name, and a state.
 
 **Row states:** `waiting` (not sent yet) → `invited` (`InviteUnit` raised no error: only that,
-Codex F7) → `joined` (the target's GUID seen in the group) or `failed` (a reason). At the end, a
-`waiting` row becomes `not invited`, an `invited` one `no answer`.
+Codex F7) → `joined` (the target's GUID seen in the group) or `failed` (a reason); or `waiting` →
+`not warned` (its whisper failed with no guild line out, 2; never invited by this run). At the
+end, a `waiting` or `not warned` row becomes `not invited`, an `invited` one `no answer`.
 
 **Pending invites outlive runs** (Codex F6): one table in the plugin, not in a run, of the targets
 we invited (GUID → name, time sent). An entry leaves when its GUID is seen in the group, on an
@@ -251,8 +252,18 @@ the rows' `joined` and the pending table; nothing is invited early.
    - **(b) sending works from a timer:** the whispers only, from our own list, one per tick at the
      measured pace, each send checking that the run is still current; the countdown starts when
      the last one has left.
-3. **Countdown:** `coreInviteDelay` seconds, shown on the page; **Annuler** stops it. If M1 says
-   an invite needs a click, the countdown ends on an **Inviter** button instead (Codex F8).
+   - **A whisper known to have failed** (Codex on #109): its call raised, or, before any invite
+     went to that target, a system line in the whisper-failure format M3 and M4 measure (an
+     offline or unknown name) names it. If the guild line didn't go out (off, or it raised), that
+     row becomes `not warned`: never invited by this run, and at the end it counts as `not
+     invited` (so **Inviter les restants** warns it again). If the guild line went out, the row
+     stays `waiting`: the guild line warned it. A whisper-format line after the target's invite
+     stays unattributed (5).
+3. **Countdown:** `coreInviteDelay` seconds, shown on the page; **Annuler** stops it. The
+   countdown ends on an **Inviter** button instead, **unless M1 confirmed on B** that an invite
+   sent from a timer arrives: refused, inconclusive, or a call that returned with nothing
+   delivered all mean the click (Codex on #109: `InviteUnit` returns nothing that proves
+   delivery).
 4. **Invite** (Codex F1). At the countdown's end, and before each later batch, read the group
    afresh: am I still the leader, is it a raid, who is in it (GUIDs), and the pending invites not
    in it. Rows whose target is already in the group become `joined` without an invite.
@@ -490,6 +501,13 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
   change.
 - The guild line raising: the whispers still go; the guild line alone raising ends the run with
   nobody invited.
+- A mixed warning batch with the guild line off: one whisper fails (its call raises, or a
+  whisper-failure line names it before its invite), the others succeed: that row is `not
+  warned`, never invited even if its player is back online by the countdown's end, and
+  **Inviter les restants** warns it again; the same failure with the guild line sent leaves the
+  row `waiting`.
+- M1 inconclusive for the timer: the countdown ends on **Inviter** and nothing is invited before
+  the click; M1 confirmed: the first batch goes by itself.
 - The probe's sender refuses every chat type but WHISPER, PARTY and RAID.
 - `test_locale`: the new keys in both languages.
 - Mutation-test every new test.
