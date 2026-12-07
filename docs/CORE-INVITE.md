@@ -292,9 +292,11 @@ the rows' `joined` and the pending table; nothing is invited early.
    or unknown name) can't be told apart from the warning's own failure: such a line leaves the row
    as it is. A line naming nobody (group full, say) is shown once on the page, attributed to no
    row. A seen GUID beats any line.
-6. **End:** everyone `joined` or `failed`; **Annuler**; authority lost (section 3); a loading
+6. **End:** once the warnings have all left, every row `joined`, `failed` or `not warned` (a
+   `not warned` row has no work left: Codex on #109; a run with swap notices still waits as 8
+   says); **Annuler**; authority lost (section 3); a loading
    screen; or the time limit: the deadline, pushed to 120 s after the last invite when that is
-   later (a batch sent at 2:50 still gets its 120 s). Then `waiting` → `not invited` and
+   later (a batch sent at 2:50 still gets its 120 s). Then `waiting` or `not warned` → `not invited` and
    `invited` → `no answer` (they may still accept; a later join still turns the row `joined` while
    the list is shown). The list stays until the next run or a `/reload`.
 7. **Again** (Codex F11: nobody is invited without having been warned):
@@ -505,7 +507,9 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
   whisper-failure line names it before its invite), the others succeed: that row is `not
   warned`, never invited even if its player is back online by the countdown's end, and
   **Inviter les restants** warns it again; the same failure with the guild line sent leaves the
-  row `waiting`.
+  row `waiting`. With no swap notices, when the others have all joined, the run ends at once
+  (the `not warned` row settled) and **Inviter les restants** shows; with swap notices out, it
+  waits to its time limit.
 - M1 inconclusive for the timer: the countdown ends on **Inviter** and nothing is invited before
   the click; M1 confirmed: the first batch goes by itself.
 - The probe's sender refuses every chat type but WHISPER, PARTY and RAID.
