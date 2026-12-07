@@ -257,30 +257,48 @@ made-up name (`tests/test_probe_invitations.lua` checks each). B is taken from i
 "test" while the first step waits; `/fp partout alt <First Surname>` names the owner's offline
 character and `/fp partout tiers <First Surname>` a consenting third one, in memory only. Lines
 are logged as the global they match, names as labels ("B [2 words]", "the offline alt").
-Stop or Back on any step ends whatever is armed (the convert, the reinvite, "inv", the
-auto-answer) and every pending timer's send, and puts the taint log back.
+Their lifecycle is a contract agreed with Codex (#110, four rounds), stated at the top of the
+file: a timer belongs to the collection step after its button (any exit from it, Done included,
+cancels a send not yet made); an arm (the convert, the reinvite, "inv", the auto-answer, the
+wait for "test") belongs to one step and ends with it; every measurement record carries an
+evidence generation, advanced at each procedure's start and on Stop or Back, and every
+measurement wait has a check that re-reads it, so a step reached by Back and finished by hand
+fails without fresh evidence. Skip never abandons (on a question it skips the answer); a skipped
+Invite or Warn button clears its send. Stop or Back cancels every timer, ends every arm, sets the
+earlier evidence aside and puts the taint log back.
 - **invitations** (M1, M2, M4): an invite from a timer 5 s after a click, the convert from B's
-  join, a reinvite from `GROUP_ROSTER_UPDATE` when B leaves. Each M1 path is checked by B's
-  join after that invite; when B didn't join, a click invite follows, so M2 and the grouped
-  M4 case run only with B in the group. Then the system lines: B already in the group,
-  declined, the made-up name, the offline alt, an invite left to expire, a second invite while
-  one is pending, and a pending invite across A's `/reload`. The decline and expiry waits end
-  only on a line about B other than the invite's own, else after their whole window (90 s,
-  4 min).
+  join, a reinvite from `GROUP_ROSTER_UPDATE` when B leaves. The timer button refuses (Retry)
+  while B is in the group. Each M1 path is checked by B's join after that very send; when B
+  didn't join, a click invite follows, and the event convert fires only on B's join after this
+  attempt's timer invite or that fallback. M2 and the grouped M4 case run only with B in the
+  group. Then the system lines: B already in the group, declined, the made-up name, the offline
+  alt, an invite left to expire, a second invite while one is pending, and a pending invite
+  across A's `/reload`. The decline wait ends only on B's `ERR_DECLINE_GROUP_S`; the expiry wait
+  on B's `ERR_DECLINE_GROUP_S`, `ERR_JOINED_GROUP_S` or `ERR_RAID_MEMBER_ADDED_S`, or B joining
+  after that invite; else each runs its whole window (90 s, 4 min), and the verdict says which
+  ended it. "After the send" is by line number, not time.
 - **avertir** (M3): from one click a PARTY line and 10 whispers to B; then paced from a timer;
   then a whisper to the offline alt. B's probe counts the marked lines it receives (`RECEIVED`).
 - **inv** (M6): from B's alt, then its main, a "test" whisper (who B is now), then "inv",
   answered from the handler with an invite.
 - **social** (M5): one client. A test tab of ours under the Social window's pooled tabs and a
   test page over its content, then the paths that must close it, then the taint log on while
-  Blizzard's Raid page is used (each write read back, its step held for Retry until it is). Its counts (rebuilds, `FeatureAvailabilityChanged`, open
-  requests) end the procedure; the session reads `Logs\taint.log`.
+  Blizzard's Raid page is used. The placement checks measure the live geometry, read only; the
+  counts' baselines are of the current attempt. The taint log: the value before is saved only
+  when readable, before any write; each write is read back, its step held for Retry; the
+  exercise runs only with the log reading 1 and a saved value; Taint off with nothing saved is a
+  no-op; a saved value is restored on Stop, Back, a skipped Taint off and the probe's next load
+  (a `/reload` mid-exercise). Its counts (rebuilds, `FeatureAvailabilityChanged`, open requests)
+  end the procedure; the session reads `Logs\taint.log`.
 - **suggestions** on A and **suggerer** on B (M7): run only with a consenting third character
   C (asked by whisper, never in guild chat). B suggests C from a click (the popup decides), then
   from a timer with A's auto-answer armed (only a SUGGEST whose GUID is C's roster GUID, the
-  queue's head, once per event); optionally a fourth character D's suggestion behind it: C's
-  is held until D's is queued, then answered, and D's must be left at the head; B's rights in
-  a party, a raid and as assistant.
+  queue's head, once per event); B's panel waits for its timed suggestion to go before moving on.
+  Optionally a fourth character D's suggestion behind it: C's is held until a later
+  confirmation, then answered once; the head read right after is the verdict ("a distinct
+  non-C confirmation was pending right after C's answer"; a failed answer or C still at the head
+  is negative; an unreadable head is inconclusive; the queue can only be read at its head, so
+  D's identity is the owner's answer). B's rights in a party, a raid and as assistant.
 
 ## Measured
 

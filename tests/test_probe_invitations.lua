@@ -13,6 +13,7 @@ WoW.reset({ releaseNames = true })
 ERR_INVITE_PLAYER_S = "You have invited %s to join your group."
 ERR_DECLINE_GROUP_S = "%s declines your group invitation."
 ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named '%s' is currently playing."
+ERR_FRIEND_OFFLINE_S = "%s has gone offline."
 
 local B, B_GUID = "Odile Vernet", "Player-1-0000B0B0"
 local ALT, THIRD, THIRD_GUID = "Remi Castagne", "Lise Arsenault", "Player-1-00003333"
@@ -192,6 +193,7 @@ V.markConfirmations()
 confirmation(11, LE_INVITE_CONFIRMATION_SUGGEST, THIRD_GUID)
 eq(#responses, 0, "unarmed: Blizzard's popup decides")
 check(V.confirmations(1)(), "  the confirmation is recorded")
+responses = {}
 V.armAuto()
 confirmation(12, 1, THIRD_GUID)
 eq(#responses, 0, "armed, not a suggestion: not answered")
@@ -233,16 +235,57 @@ V.armQueue()
 queued(C21)
 queued(C21, D22)
 check(not V.queueCheck(), "C's still the head after its answer: not verified")
+eq(I.auto.queue.why, "C's still the head after its answer", "  said so")
 keepAnswered = false
 -- Only D's after C's was already gone (answered on an empty queue): never answered, never verified.
 responses = {}
 V.armQueue()
 queued(D22)
 check(not V.queueDone() and #responses == 0, "D's alone: nothing held, nothing answered")
+-- A failed answer ends it, negative, whatever the head is after.
+local respond = RespondToInviteConfirmation
+RespondToInviteConfirmation = function() error("refused") end
+V.armQueue()
+queued(C21)
+queued(C21, D22)
+check(V.queueDone() and not V.queueCheck(), "C's answer failed: ended, not verified")
+eq(I.auto.queue.why, "answer failed", "  said so")
+RespondToInviteConfirmation = respond
+queued(C21, D22)
+eq(I.auto.queue.why, "answer failed", "  a later event never retries it")
+-- An unreadable head after the answer: inconclusive, ended.
+V.armQueue()
+queued(C21)
+local info = GetInviteConfirmationInfo
+local answeredOnce = false
+RespondToInviteConfirmation = function(...)
+    respond(...)
+    answeredOnce = true
+end
+GetInviteConfirmationInfo = function(invite)
+    if answeredOnce then error("unreadable") end
+    return info(invite)
+end
+queued(C21, D22)
+check(V.queueDone() and not V.queueCheck(), "the head unreadable after C's answer: ended, not verified")
+check(I.auto.queue.verified == nil and I.auto.queue.why:find("inconclusive", 1, true) ~= nil, "  inconclusive")
+GetInviteConfirmationInfo, RespondToInviteConfirmation = info, respond
+-- Back sets the queue test aside.
+V.armQueue()
+queued(C21)
+queued(C21, D22)
+check(V.queueCheck(), "a verified queue test")
+V.abandon("back")
+check(not V.queueCheck() and not V.queueDone(), "  set aside by Back")
 
 -- Stop or Back ends what is armed and what is pending (Codex, #110).
 local P = V.procedures
 local function leaveBy(proc, how) P[proc][2].leave(how) end
+-- The setup step owns the wait for "test": a timeout ends it.
+V.armPeer()
+P.invitations[1].leave("timeout")
+whisper("test", OTHER)
+check(I.peer == nil, "the setup step timed out: a later \"test\" names nobody")
 I.peer = B
 WoW.group = nil
 WoW.fire("GROUP_ROSTER_UPDATE")
@@ -277,6 +320,7 @@ leaveBy("invitations", "stopped")
 WoW.group = nil
 WoW.fire("GROUP_ROSTER_UPDATE")
 eq(invites(), 0, "Stop: B's leaving after it invites nobody")
+responses = {}
 V.armAuto()
 leaveBy("suggestions", "back")
 queued(C21)
@@ -322,24 +366,123 @@ check(not fbTimer.when(), "  no click invite then")
 check(already.when(), "  and the M4 case runs")
 check(not V.m1Check("event")(), "  the event's path isn't taken from the timer's join")
 
--- M4's outcome: a line about B other than the invite's own, else the whole wait.
+-- M4's outcome (the contract, #110): only the case's terminal line about B,
+-- or for the unanswered case B's join after this send; else the whole window.
 WoW.partyInvites = {}
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
 V.invite(B, "unanswered", "test")
 system(string.format(ERR_INVITE_PLAYER_S, B))
 WoW.fire("UI_ERROR_MESSAGE", 0, "Something unrelated.")
+
+system(string.format(ERR_FRIEND_OFFLINE_S, B))
 WoW.advance(3)
-check(not V.outcome("unanswered", 240)(), "the invite's own line and an unrelated one don't end it")
+check(not V.UNANSWERED(), "the invite's own line, an unrelated one and B's friend line don't end it")
 system(string.format(ERR_DECLINE_GROUP_S, OTHER))
-check(not V.outcome("unanswered", 240)(), "  nor a line about someone else")
+check(not V.UNANSWERED(), "  nor another player's decline")
 system(string.format(ERR_DECLINE_GROUP_S, B))
-local okO, detO = V.outcome("unanswered", 240)()
-check(okO and detO:find("[ERR_DECLINE_GROUP_S] B", 1, true) ~= nil, "a line about B ends it [" .. tostring(detO) .. "]")
-WoW.advance(1)
-V.invite(B, "silent", "test")
+local okO, detO = V.UNANSWERED()
+check(okO and detO:find("ended by B's ERR_DECLINE_GROUP_S", 1, true) ~= nil, "B's decline ends it [" .. tostring(detO) .. "]")
+-- The deliberate decline: a friend line about B never ends it.
+V.invite(B, "declined", "test")
+system(string.format(ERR_FRIEND_OFFLINE_S, B))
+check(not V.DECLINED(), "the decline wait: B's friend line doesn't end it")
+system(string.format(ERR_DECLINE_GROUP_S, B))
+check(V.DECLINED(), "  B's decline does")
+-- The unanswered case ended by B's join after this send.
+V.invite(B, "unanswered", "test")
+WoW.group = { raid = false, leader = true, units = { { guid = B_GUID, name = B } } }
+WoW.fire("GROUP_ROSTER_UPDATE")
+local okJ, detJ = V.UNANSWERED()
+check(okJ and detJ:find("B joined during the unanswered case", 1, true) ~= nil, "B's join ends it [" .. tostring(detJ) .. "]")
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+-- Silence: the whole window.
+V.invite(B, "unanswered", "test")
 WoW.advance(239)
-check(not V.outcome("silent", 240)(), "no line about B: it waits")
+check(not V.UNANSWERED(), "no terminal line: it waits")
 WoW.advance(1)
-check(V.outcome("silent", 240)(), "  the whole window")
+local okW, detW = V.UNANSWERED()
+check(okW and detW:find("240 s elapsed with no terminal observation", 1, true) ~= nil, "  the whole window, said so")
+-- A line in the same frame as the send, before it, isn't after it (line numbers).
+V.invite(B, "declined", "test")
+check(not V.DECLINED(), "a decline recorded before this send (same time) doesn't count")
+
+-- Evidence is this attempt's only (the contract, #110).
+system(string.format(ERR_DECLINE_GROUP_S, B))
+check(V.DECLINED(), "this attempt's decline counts")
+V.abandon("back")
+local okA, detA = V.DECLINED()
+check(not okA and detA == "no send in this attempt", "after Back the older send is set aside [" .. tostring(detA) .. "]")
+V.invite(B, "declined", "test")
+system(string.format(ERR_DECLINE_GROUP_S, B))
+local declinedStep
+for _, st in ipairs(P.invitations) do if st.produces == "declined" then declinedStep = st end end
+declinedStep.leave("skipped")
+check(not V.DECLINED(), "a skipped Invite button clears its send: the wait can't read an older one")
+check(not V.collected("nobody")(), "a collection with no send of this attempt never completes")
+
+-- The timers belong to the collection after their button (the contract, #110).
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.partyInvites = {}
+V.timerInvite()
+P.invitations[3].leave("done")
+WoW.advance(V.TIMER)
+eq(invites(), 0, "Done on the collection before the timer fires: the invite never goes")
+check(not V.sentClean("timer")(), "  and its check fails")
+V.timerInvite()
+WoW.advance(V.TIMER)
+P.invitations[3].leave("done")
+eq(invites(), 1, "after the timer fired, the collection's leave changes nothing")
+-- Refused before anything is armed: B already in the group.
+WoW.group = { raid = false, leader = true, units = { { guid = B_GUID, name = B } } }
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.partyInvites = {}
+local convertBefore = I.convert
+local okR, errR = pcall(V.timerInvite)
+check(not okR and tostring(errR):find("leave first", 1, true) ~= nil, "B in the group: the timer button throws (Retry)")
+check(I.convert == convertBefore, "  nothing armed")
+WoW.advance(V.TIMER)
+eq(invites(), 0, "  nothing scheduled")
+-- The event convert: only on B's join after this attempt's timer (or its click fallback).
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+converts = 0
+V.timerInvite()
+V.invite(B, "other", "test")
+WoW.group = { raid = false, leader = true, units = { { guid = B_GUID, name = B } } }
+WoW.fire("GROUP_ROSTER_UPDATE")
+eq(converts, 0, "B joined after another invite: no convert from the event")
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.advance(V.TIMER)
+check(not V.m1Check("timer")(), "the timer's invite sent, B's only join after another invite: not M1's timer path")
+WoW.group = { raid = false, leader = true, units = { { guid = B_GUID, name = B } } }
+WoW.fire("GROUP_ROSTER_UPDATE")
+eq(converts, 1, "B joined after the timer's invite: the convert")
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+
+-- B's timed suggestion: its collection.
+V.suggestTimer()
+check(not V.suggestSent(), "B's timed suggestion: the collection waits")
+WoW.advance(V.TIMER)
+check(V.suggestSent(), "  until it goes")
+V.suggestTimer()
+P.suggerer[4].leave("done")
+WoW.advance(V.TIMER)
+check(not V.suggestSent(), "Done before it went: it never goes")
+
+-- M5's counts: a baseline of this attempt only.
+local S = V.S
+V.mark("pageShows")()
+check(not V.advanced("pageShows"), "a fresh mark: nothing yet")
+S.pageShows = S.pageShows + 1
+check(V.advanced("pageShows"), "  a show after it counts")
+V.abandon("back")
+check(not V.advanced("pageShows"), "  after Back the old baseline is set aside")
+check(not V.placeCheck(), "no window: the placement check fails (read only, nothing placed)")
 
 -- The taint log (Codex, #110): read back, kept until restored, restored on Stop.
 PartoutProbeDB = PartoutProbeDB or {}
@@ -363,6 +506,33 @@ refuse = false
 P.social[2].leave("stopped")
 eq(cvar, "0", "Stop restores it")
 eq(PartoutProbeDB.invTaintPrev, nil, "  and only then forgets it")
+check(V.taintStep(false), "Taint off with nothing saved: nothing to restore, no write")
+eq(cvar, "0", "  the value untouched")
+-- A value that can't be read: nothing written, nothing saved.
+local unreadable = true
+C_CVar.GetCVar = function() if unreadable then error("no") end return cvar end
+check(not pcall(V.taintStep, true), "an unreadable value before: Taint on stays (Retry), nothing written")
+check(PartoutProbeDB.invTaintPrev == nil and cvar == "0", "  nothing saved, nothing changed")
+unreadable = false
+-- The exercise is instrumented only with a saved value and the log on.
+check(not V.taintReady(), "the exercise: not instrumented before Taint on")
+cvar = "2"
+check(V.taintStep(true), "Taint on")
+check(V.taintReady(), "  the exercise instrumented")
+P.social[1].leave("back")
+eq(cvar, "2", "Back restores the value before (2, not 0)")
+check(not V.taintReady(), "  and the exercise isn't instrumented any more")
+-- A /reload mid-exercise: the probe's next load restores it.
+check(V.taintStep(true), "Taint on again")
+WoW.fire("ADDON_LOADED", "PartoutProbe")
+eq(cvar, "2", "the probe's load restores a saved value")
+eq(PartoutProbeDB.invTaintPrev, nil, "  and forgets it")
+-- Skip on Taint off restores too.
+check(V.taintStep(true), "Taint on")
+local taintOff
+for _, st in ipairs(P.social) do if st.button == "Taint off" then taintOff = st end end
+taintOff.leave("skipped")
+eq(cvar, "2", "Skip on Taint off restores it")
 
 -- No name in the log.
 local log = table.concat(PartoutProbeDB.log, "\n")
