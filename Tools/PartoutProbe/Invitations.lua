@@ -49,11 +49,21 @@ local I = {
     reinvite = nil,      -- { armed, wasGrouped }
     confirm = { party = 0, convert = 0 },
     inv = nil,           -- M6: { round, armed, result }
-    auto = nil,          -- M7: { armed, seen, answered, results }
+    auto = nil,          -- M7: { armed, hold, seen, answered, results, queue }
     received = {},       -- on B: the warnings received, how -> count
+    gen = 0,             -- bumped when a procedure is abandoned: older timers do nothing
+    lastInviteB = nil,   -- the label of the last invite to B
+    joins = {},          -- { t, after }: B seen joining, after which invite
+    grouped = false,     -- B in the group at the last roster update
 }
 
 local function now() return GetTime() end
+
+-- A timer that does nothing once the procedure was stopped or stepped back.
+local function later(secs, fn)
+    local g = I.gen
+    C_Timer.After(secs, function() if I.gen == g then fn() end end)
+end
 local function bare(name) return (name:gsub("%-.*$", "")) end
 local function same(a, b) return plainString(a) and plainString(b) and bare(a) == bare(b) end
 -- A name as the log may hold it: B by its role here (the core's "whisperer"
@@ -116,6 +126,7 @@ local function invite(name, label, how)
     end
     local s = { label = label, how = how, t = now(), target = who(name), lines0 = #I.lines, informs0 = I.informs }
     I.sends[label] = s
+    if same(name, I.peer) then I.lastInviteB = label end
     local r = Probe.Pack(Probe:Try("C_PartyInfo.InviteUnit (" .. label .. ", " .. how .. ")",
         get("C_PartyInfo.InviteUnit"), name))
     s.ok, s.err = r[1], (not r[1]) and r[2] or nil
@@ -134,13 +145,17 @@ end
 local function label(text)
     local g, caps = L.whichAny(text)
     if not g then return L.unrecognized(text) end
-    local args = {}
-    for i, c in ipairs(caps or {}) do args[i] = who(c) end
-    return "[" .. g .. "]" .. (#args > 0 and (" " .. table.concat(args, ", ")) or "")
+    local args, aboutB = {}, false
+    for i, c in ipairs(caps or {}) do
+        args[i] = who(c)
+        if same(c, I.peer) then aboutB = true end
+    end
+    return "[" .. g .. "]" .. (#args > 0 and (" " .. table.concat(args, ", ")) or ""), g, aboutB
 end
 
 local function record(kind, text)
-    local line = { t = now(), text = kind .. " " .. label(text) }
+    local l, g, aboutB = label(text)
+    local line = { t = now(), text = kind .. " " .. l, global = g, aboutB = aboutB }
     I.lines[#I.lines + 1] = line
     if #I.lines > MAX_LINES then table.remove(I.lines, 1) end
     say("LINE " .. line.text)
@@ -171,6 +186,24 @@ local function collected(label, secs, need)
         if not done then return false, string.format("%d line(s), %.0f s", #lines, age) end
         return true, string.format("call %s, %d line(s): %s; blocked %d", s.ok and "ok" or ("ERROR " .. show(s.err)),
             #lines, #lines > 0 and table.concat(lines, " | ") or "none", blockedSince(s.t))
+    end
+end
+-- A wait for the outcome of the invite `label`: done on a line about B after
+-- the send that isn't the invite's own acknowledgement (ERR_INVITE_PLAYER_S),
+-- else after the whole `secs`. A line that names nobody, or someone else, or
+-- can't be matched to a global, is never taken as B's outcome (Codex, #110).
+local function outcome(label, secs)
+    local full = collected(label, secs)
+    return function()
+        local s = I.sends[label]
+        if not s then return false, "waiting for the send" end
+        for _, l in ipairs(I.lines) do
+            if l.t >= s.t and l.aboutB and l.global ~= "ERR_INVITE_PLAYER_S" then
+                local _, detail = collected(label, 0)()
+                return true, "B's outcome " .. l.text .. "; " .. detail
+            end
+        end
+        return full()
     end
 end
 local function sentClean(label)
@@ -225,6 +258,12 @@ local function convert(how)
 end
 
 local function onRoster()
+    local inNow = peerInGroup()
+    if inNow and not I.grouped then
+        I.joins[#I.joins + 1] = { t = now(), after = I.lastInviteB }
+        say("B joined, after the invite " .. show(I.lastInviteB))
+    end
+    I.grouped = inNow
     local c = I.convert
     if c and c.armed and not inRaid() and peerInGroup() then
         c.armed = false
@@ -303,10 +342,31 @@ local function onConfirmation()
         res.guid = secret(c.guid) and "<secret>" or Probe.Shape(c.guid)
         res.third = tg ~= nil and plainString(c.guid) and c.guid == tg
     end
-    if a.armed and c and suggest ~= nil and c.type == suggest and res.third then
+    local function answer()
         local ok, err = Probe:Try("RespondToInviteConfirmation (event)", get("RespondToInviteConfirmation"), c.invite, true)
         res.answered, res.err = ok, (not ok) and show(err) or nil
         if ok then a.answered = a.answered + 1 end
+        return ok
+    end
+    if a.armed and c and suggest ~= nil and c.type == suggest and res.third then
+        local q = a.queue
+        if not (a.hold and q) then
+            answer()
+        elseif not q.first then
+            -- The queue test: C's is held until a second confirmation is queued behind it.
+            q.first = c.invite
+            res.held = true
+        elseif c.invite == q.first and a.seen - (a.base or 0) >= 2 and not q.answered then
+            q.answered = answer()
+            -- What is left at the head once C's is answered: D's, still pending?
+            local d = readConfirmation()
+            q.after = d and { invite = secret(d.invite) and "<secret>" or Probe.Shape(d.invite),
+                third = plainString(d.guid) and d.guid == tg, same = d.invite == q.first } or "none"
+            q.verified = q.answered and d ~= nil and not q.after.third
+            say("QUEUE: C's answered " .. show(q.answered) .. "; then the head " .. (d and (show(q.after.invite)
+                .. ", the third's " .. show(q.after.third) .. ", C's again " .. show(q.after.same)) or "none")
+                .. "; D kept " .. show(q.verified))
+        end
     end
     a.results[#a.results + 1] = res
     say(string.format("GROUP_INVITE_CONFIRMATION #%d: queue head %s, type %s, name %s, guid %s, the third's %s; armed %s, answered %s%s",
@@ -370,9 +430,9 @@ local function warnTimer()
     if not I.peer then return false, "no B: whisper test first" end
     local b = burstRecord("timer")
     local peer = I.peer
-    C_Timer.After(PACE, function() burstSend(b, "PARTY", MARK .. " : ligne de groupe (minuteur)", nil, "timer") end)
+    later(PACE, function() burstSend(b, "PARTY", MARK .. " : ligne de groupe (minuteur)", nil, "timer") end)
     for n = 1, BURST do
-        C_Timer.After(PACE * (n + 1), function()
+        later(PACE * (n + 1), function()
             burstSend(b, "WHISPER", warnText(n, "minuteur"), peer, "timer")
             if n == BURST then say(string.format("WARN timer: %d calls, %d failed, %s", b.calls, b.failed, context())) end
         end)
@@ -550,17 +610,72 @@ local function attach()
     return true
 end
 
+-- Artisans.lua's pattern: each write read back (SetCVar's `success` can be
+-- false), the value found before kept until its restore reads back.
 local function setTaintLog(on)
     local db = PartoutProbeDB
     local getC, setC = get("C_CVar.GetCVar"), get("C_CVar.SetCVar")
-    if on then
-        local okG, prev = pcall(getC or error, "taintLog")
-        if db and db.invTaintPrev == nil then db.invTaintPrev = okG and prev or "0" end
-        return Probe:Try("SetCVar taintLog 1", setC, "taintLog", "1")
+    local function read()
+        local ok, v = pcall(getC or error, "taintLog")
+        return ok and v ~= nil and tostring(v) or nil
     end
-    local prev = db and db.invTaintPrev or "0"
-    if db then db.invTaintPrev = nil end
-    return Probe:Try("SetCVar taintLog " .. tostring(prev), setC, "taintLog", prev)
+    local want
+    if on then
+        if db and db.invTaintPrev == nil then db.invTaintPrev = read() or "0" end
+        want = "1"
+    else
+        want = db and db.invTaintPrev or "0"
+    end
+    local okS, success = pcall(setC or error, "taintLog", want)
+    local is = read()
+    if not (okS and success ~= false and is == want) then
+        local why = string.format("taintLog not set to %s: SetCVar %s, reads %s", want,
+            okS and show(success) or ("threw " .. show(success)), show(is))
+        say(why)
+        return false, why
+    end
+    if not on and db then db.invTaintPrev = nil end
+    say("taintLog " .. is)
+    return true, "taintLog " .. is
+end
+-- A taint button's step stays (Retry) until the write reads back.
+local function taintStep(on)
+    local ok, text = setTaintLog(on)
+    if not ok then error(text, 0) end
+    return true, text
+end
+
+--------------------------------------------------------------------------------
+-- A procedure abandoned (Stop, Back, another started): nothing armed stays
+--------------------------------------------------------------------------------
+
+local function disarmAuto() if I.auto then I.auto.armed, I.auto.hold = false, false end end
+
+local function abandon(how)
+    I.gen = I.gen + 1
+    I.awaitPeer = false
+    if I.inv then I.inv.armed = false end
+    if I.reinvite then I.reinvite.armed = false end
+    if I.convert then I.convert.armed = false end
+    disarmAuto()
+    local db = PartoutProbeDB
+    if db and db.invTaintPrev ~= nil then setTaintLog(false) end
+    say("left by " .. show(how) .. ": every arm and pending timer ended")
+end
+
+local ABANDON = { stopped = true, back = true }
+-- Probe:Steps, each step's leave ending what is armed when the procedure is
+-- stopped or stepped back (its own leave first).
+local function steps(name, def)
+    for _, st in ipairs(def) do
+        local own = st.leave
+        st.leave = function(how)
+            if own then own(how) end
+            if ABANDON[how] then abandon(how) end
+        end
+    end
+    Probe:Steps(name, def)
+    return def
 end
 
 --------------------------------------------------------------------------------
@@ -619,7 +734,11 @@ end)
 -- Step helpers
 --------------------------------------------------------------------------------
 
-local function armPeer() I.awaitPeer = true; I.peer = nil; return true end
+local function armPeer()
+    I.awaitPeer, I.peer = true, nil
+    I.joins, I.lastInviteB, I.grouped = {}, nil, false
+    return true
+end
 local function peerSet()
     if I.peer then return true, "B " .. who(I.peer) end
     return false, "waiting for B's whisper \"test\""
@@ -643,7 +762,7 @@ local function timerInvite()
     local peer = I.peer
     I.convert = { armed = true }
     I.sends.timer = nil
-    C_Timer.After(TIMER, function() invite(peer, "timer", "C_Timer " .. TIMER .. " s after the click") end)
+    later(TIMER, function() invite(peer, "timer", "C_Timer " .. TIMER .. " s after the click") end)
     say("timer started: the invite in " .. TIMER .. " s; the convert armed for B's join")
     return true, "started"
 end
@@ -700,7 +819,6 @@ local function armAuto()
     I.auto.armed, I.auto.base, I.auto.answeredBase = true, I.auto.seen, I.auto.answered
     return true
 end
-local function disarmAuto() if I.auto then I.auto.armed = false end end
 local function confirmations(n)
     return function()
         local a = I.auto or { seen = 0 }
@@ -718,6 +836,47 @@ local function markConfirmations()
     I.auto.base, I.auto.armed = I.auto.seen, false
     return true
 end
+-- M7's queue: C's suggestion held until a second confirmation is queued
+-- behind it, then answered; D's must be what is left at the head.
+local function armQueue()
+    armAuto()
+    I.auto.hold, I.auto.queue = true, {}
+    return true
+end
+local function queueDone()
+    local q = I.auto and I.auto.queue
+    if q and q.answered ~= nil then return true, "C's answered " .. show(q.answered) end
+    if q and q.first then return false, "C's held, waiting for D's behind it" end
+    return false, "waiting for C's suggestion"
+end
+local function queueCheck()
+    local q = I.auto and I.auto.queue
+    if not q then return false, "no queue test" end
+    return q.verified == true, string.format("C's held %s, answered %s, then at the head %s",
+        show(q.first ~= nil), show(q.answered), type(q.after) == "table"
+            and (show(q.after.invite) .. " (the third's " .. show(q.after.third) .. ")") or show(q.after))
+end
+
+-- An arm that ends with its step, however it is left.
+local function disarmReinvite() if I.reinvite then I.reinvite.armed = false end end
+local function disarmInv() if I.inv then I.inv.armed = false end end
+local function disarmConvert() if I.convert then I.convert.armed = false end end
+-- M1's two paths, each recorded: did B join after that invite?
+local function joinedAfter(label)
+    for _, j in ipairs(I.joins) do if j.after == label then return true end end
+    return false
+end
+local function m1Check(label)
+    return function()
+        local s = I.sends[label]
+        local joined = joinedAfter(label)
+        return s ~= nil and s.ok == true and joined, string.format("invite %s, B joined after it %s",
+            s and show(s.ok) or "never sent", show(joined))
+    end
+end
+local function absent()
+    return not peerInGroup(), "B is in the group"
+end
 local function thirdSet()
     if not (plainString(L.state.third) and I.peer) then
         return false, "waiting for B's \"test\" and /fp partout tiers <First Surname>"
@@ -729,7 +888,7 @@ end
 local function suggestTimer()
     local third = L.state.third
     if not plainString(third) then return false, "no third: /fp partout tiers <First Surname>" end
-    C_Timer.After(TIMER, function() invite(third, "suggest-timer", "C_Timer " .. TIMER .. " s after the click") end)
+    later(TIMER, function() invite(third, "suggest-timer", "C_Timer " .. TIMER .. " s after the click") end)
     return true, "started"
 end
 
@@ -752,9 +911,11 @@ local SETUP = "Both accounts: deploy with -Probe and /reload. B on its main, in 
     .. "out of combat and instances.\nOptional: /fp partout alt <First Surname> names your offline alt (the offline cases).\n"
     .. "From B, whisper this character: test"
 
-Probe:Steps("invitations", {
+local function grouped_(what) return function() return peerInGroup(), "B isn't in the group: " .. what end end
+
+local INVITATIONS = steps("invitations", {
     title = "Core invites (#107): M1 the invite from a timer and an event, M2 the convert, M4 what comes back",
-    rev = 1,
+    rev = 2,
     { text = SETUP, when = armPeer, wait = peerSet, timeout = 600 },
     { text = "Press Invite in 5 s: InviteUnit(B) from a timer 5 s after this click.\n"
         .. "When B joins, this client converts the group to a raid from GROUP_ROSTER_UPDATE (no click).",
@@ -762,7 +923,12 @@ Probe:Steps("invitations", {
     { text = "Waiting for the timer's invite, then 10 s of what comes back.", wait = collected("timer"), timeout = 30,
       check = sentClean("timer") },
     { text = "On B: did the invite appear? Accept it.", ask = true },
-    { text = "Waiting for B to join and the convert from the event.", wait = convertVerdict, timeout = 120 },
+    { text = "Waiting for B in the group (the timer's invite).", wait = waitFor(grouped, "B in the group"), timeout = 60,
+      check = m1Check("timer") },
+    { text = "B didn't join from the timer's invite. Press Invite (from this click); on B, accept.\n"
+        .. "The convert stays armed for B's join.", when = absent, button = "Invite", run = inviteB("timer-click") },
+    { text = "Waiting for B to join and the convert from the event.", wait = convertVerdict, timeout = 120,
+      leave = disarmConvert },
     { text = "No raid from the event. Press Convert: ConvertToRaid from this click.",
       when = function() return not inRaid() and peerInGroup(), "already a raid (or B isn't here)" end,
       button = "Convert", run = function() convert("click"); return true end },
@@ -770,14 +936,20 @@ Probe:Steps("invitations", {
       wait = convertVerdict, timeout = 30 },
     { text = "The convert's verdict.", auto = true, run = function() return true end, check = convertCheck },
     { text = "On B: leave the group.\nThis client invites B again from its first GROUP_ROSTER_UPDATE without B (no click).",
-      when = armReinvite, wait = collected("event"), timeout = 180, check = sentClean("event") },
+      when = armReinvite, wait = collected("event"), timeout = 180, check = sentClean("event"), leave = disarmReinvite },
     { text = "On B: did the invite appear? Accept it.", ask = true },
+    { text = "Waiting for B in the group (the event's invite).", wait = waitFor(grouped, "B in the group"), timeout = 60,
+      check = m1Check("event") },
+    { text = "B didn't join from the event's invite. Press Invite (from this click); on B, accept.", when = absent,
+      button = "Invite", run = inviteB("event-click") },
     { text = "Waiting for B in the group.", wait = waitFor(grouped, "B in the group"), timeout = 120 },
-    { text = "M4. Press Invite: B is already in your group.", button = "Invite", run = inviteB("already") },
-    { text = "Collecting.", wait = collected("already"), timeout = 30 },
+    { text = "M4. Press Invite: B is already in your group.", when = grouped_("no \"already in a group\" case"),
+      button = "Invite", run = inviteB("already") },
+    { text = "Collecting.", when = grouped_("nothing sent"), wait = collected("already"), timeout = 30 },
     { text = "On B: leave the group.", wait = waitFor(solo, "out of the group"), timeout = 120 },
     { text = "Press Invite, then on B press Decline.", button = "Invite", run = inviteB("declined") },
-    { text = "Waiting for the decline's line.", wait = collected("declined", 90, 2), timeout = 120 },
+    { text = "Waiting for the decline's line (a line about B; else the full 90 s).", wait = outcome("declined", 90),
+      timeout = 120 },
     { text = "Press Invite: a made-up name nobody has.", button = "Invite",
       run = function() return invite(L.NOBODY, "nobody", "click") end },
     { text = "Collecting.", wait = collected("nobody"), timeout = 30 },
@@ -786,8 +958,8 @@ Probe:Steps("invitations", {
     { text = "Collecting.", when = hasAlt, wait = collected("offline"), timeout = 30 },
     { text = "Press Invite, and on B leave the popup alone (don't answer).\nThe next step waits up to 4 min for it to expire.",
       button = "Invite", run = inviteB("unanswered") },
-    { text = "Waiting for the invite to expire (a second line about B). Watch B's popup: note roughly when it goes.",
-      wait = collected("unanswered", 240, 2), timeout = 260 },
+    { text = "Waiting for the invite to expire: a line about B other than the invite's own, else the full 4 min.\n"
+        .. "Watch B's popup: note roughly when it goes.", wait = outcome("unanswered", 240), timeout = 260 },
     { text = "On B: did the popup go away by itself?", ask = true },
     { text = "Press Invite. On B leave the popup alone.", button = "Invite", run = inviteB("pending1") },
     { text = "Press Invite again, while the first is pending.", button = "Invite again", run = inviteB("pending2") },
@@ -805,9 +977,9 @@ Probe:Steps("invitations", {
     { text = "Leave the group, then /reload to save the results.", reload = true },
 })
 
-Probe:Steps("avertir", {
+local AVERTIR = steps("avertir", {
     title = "Core invites (#107): M3 the warnings, a party line and 10 whispers",
-    rev = 1,
+    rev = 2,
     { text = SETUP, when = armPeer, wait = peerSet, timeout = 600 },
     { text = "Press Invite (this click). On B, accept.", button = "Invite", run = inviteB("group") },
     { text = "Waiting for B in the group.", wait = waitFor(grouped, "B in the group"), timeout = 120 },
@@ -831,24 +1003,24 @@ Probe:Steps("avertir", {
     { text = "Leave the group, then /reload BOTH clients to save the results (B's counts are in its log).", reload = true },
 })
 
-Probe:Steps("inv", {
+local INV = steps("inv", {
     title = "Core invites (#107): M6 an \"inv\" whisper, from an alt and from a main",
-    rev = 1,
+    rev = 2,
     { text = "On B: log onto an alt that is in the guild (not your main). Nobody in a group.\nFrom B's alt, whisper this character: test",
       when = armPeer, wait = peerSet, timeout = 900 },
     { text = "From B's alt, whisper this character: inv\nThis client reads it and invites from the whisper's handler.",
-      when = armInv("alt"), wait = invDone("alt"), timeout = 300, check = invCheck("alt") },
+      when = armInv("alt"), wait = invDone("alt"), timeout = 300, check = invCheck("alt"), leave = disarmInv },
     { text = "On B's alt: did the invite arrive? Decline it.", ask = true },
     { text = "On B: log onto your main. From it, whisper this character: test", when = armPeer, wait = peerSet, timeout = 900 },
     { text = "From B's main, whisper this character: inv", when = armInv("main"), wait = invDone("main"), timeout = 300,
-      check = invCheck("main") },
+      check = invCheck("main"), leave = disarmInv },
     { text = "On B's main: did the invite arrive? Decline it.", ask = true },
     { text = "Type /reload to save the results.", reload = true },
 })
 
-Probe:Steps("suggestions", {
+local SUGGESTIONS = steps("suggestions", {
     title = "Core invites (#107): M7 a suggested invite, answered from the event",
-    rev = 1,
+    rev = 2,
     { text = "Needs a third character C, online, not in a group, who agreed (asked by whisper, never in guild chat).\n"
         .. "Here and on B: /fp partout tiers <C's First Surname>.\nFrom B, whisper this character: test",
       when = armPeer, wait = thirdSet, timeout = 900 },
@@ -866,9 +1038,9 @@ Probe:Steps("suggestions", {
       check = function() return I.auto.answered > (I.auto.answeredBase or 0), "answered " .. I.auto.answered end },
     { text = "Did the popup here close by itself, or never show?", ask = true },
     { text = "Ask C: did the invite arrive? (C declines it)", ask = true },
-    { text = "Optional, with a fourth character D who agreed (Skip otherwise): on B press Suggest (C), then at once type /invite D.\n"
-        .. "C's is answered here by itself; D's popup must stay for you.", when = armAuto, wait = confirmations(2),
-      timeout = 300, leave = disarmAuto },
+    { text = "Optional, with a fourth character D who agreed (Skip otherwise): on B press Suggest (C), then type /invite D.\n"
+        .. "C's is held here until D's is queued behind it, then answered by itself; D's popup must stay for you.",
+      when = armQueue, wait = queueDone, timeout = 300, check = queueCheck, leave = disarmAuto },
     { text = "Did D's popup stay up for you to decide? (Decline it)", ask = true },
     { text = "Press Convert (this click).", button = "Convert", run = function() convert("click"); return true end },
     { text = "Waiting for the raid.", wait = convertVerdict, timeout = 30 },
@@ -878,15 +1050,15 @@ Probe:Steps("suggestions", {
     { text = "Leave the group, then /reload BOTH clients to save the results.", reload = true },
 })
 
-Probe:Steps("suggerer", {
+local SUGGERER = steps("suggerer", {
     title = "Core invites (#107): M7 on B, the suggestions and B's rights",
-    rev = 1,
+    rev = 2,
     { text = "Name C here: /fp partout tiers <C's First Surname>. In A's party, press Read.", button = "Read",
       run = function() return readRights("party") end },
     { text = "Press Suggest: InviteUnit(C) from this click.", button = "Suggest",
       run = function() return invite(L.state.third, "suggest-click", "click") end },
     { text = "Press Suggest in 5 s: from a timer.", button = "Suggest in 5 s", run = suggestTimer },
-    { text = "Optional (D): press Suggest, then type /invite D at once. Skip otherwise.", button = "Suggest",
+    { text = "Optional (D): press Suggest, then type /invite D. Skip otherwise.", button = "Suggest",
       run = function() return invite(L.state.third, "suggest-queue", "click") end },
     { text = "When A has converted to a raid: press Read.", button = "Read", run = function() return readRights("raid") end },
     { text = "When A has made you an assistant: press Read.", button = "Read",
@@ -894,9 +1066,9 @@ Probe:Steps("suggerer", {
     { text = "Type /reload to save the results.", reload = true },
 })
 
-Probe:Steps("social", {
+local SOCIAL = steps("social", {
     title = "Core invites (#107): M5 a tab and a page on the Social window",
-    rev = 1,
+    rev = 2,
     { text = "Open the Social window (O).", wait = socialShown, timeout = 300, check = placeCheck,
       screenshot = "our tab under Blizzard's" },
     { text = "Click our tab (Parse Partout's emblem, under the last tab).", when = mark("pageShows"),
@@ -923,11 +1095,13 @@ Probe:Steps("social", {
       wait = function() return S.pageShows > S.pageShowsBase and not social():IsShown(), "waiting for the window to close" end,
       timeout = 300 },
     { text = "Did one Esc close the whole window?", ask = true },
-    { text = "The taint log is on. Open the window, click our tab, then Raid's tab, and use the Raid page a little "
-        .. "(hover its buttons, open Raid Info). Then Next.",
-      when = function() setTaintLog(true); return true end },
+    { text = "Press Taint on: the taint log on (read back; Retry until it is).", button = "Taint on",
+      run = function() return taintStep(true) end },
+    { text = "Open the window, click our tab, then Raid's tab, and use the Raid page a little "
+        .. "(hover its buttons, open Raid Info). Then Next.\nStop or Back puts the taint log back as it was." },
+    { text = "Press Taint off: the taint log back as it was (read back; Retry until it is).", button = "Taint off",
+      run = function() return taintStep(false) end },
     { text = "The counts.", auto = true, run = function()
-          setTaintLog(false)
           return true, string.format("window shows %d, rebuilds %d, FeatureAvailabilityChanged %d, open requests %d, pooled clicks %d, places %d",
               S.windowShows, S.rebuilds, S.feature, S.requests, S.pooledClicks, S.places)
       end },
@@ -940,4 +1114,8 @@ NS._test.invitations = { I = I, S = S, chat = chat, invite = invite, collected =
     markConfirmations = markConfirmations, confirmations = confirmations, warnClick = warnClick, warnTimer = warnTimer,
     burstVerdict = burstVerdict, convertCheck = convertCheck, slotY = slotY, isInv = isInv, armPeer = armPeer,
     peerSet = peerSet, attach = attach, place = place, showPage = showPage, label = label,
+    outcome = outcome, abandon = abandon, armQueue = armQueue, queueDone = queueDone, queueCheck = queueCheck,
+    m1Check = m1Check, setTaintLog = setTaintLog, taintStep = taintStep, suggestTimer = suggestTimer,
+    procedures = { invitations = INVITATIONS, avertir = AVERTIR, inv = INV, suggestions = SUGGESTIONS,
+        suggerer = SUGGERER, social = SOCIAL },
     TIMER = TIMER, COLLECT = COLLECT, BURST = BURST, PACE = PACE, MARK = MARK }

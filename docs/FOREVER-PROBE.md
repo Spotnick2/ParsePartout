@@ -257,23 +257,30 @@ made-up name (`tests/test_probe_invitations.lua` checks each). B is taken from i
 "test" while the first step waits; `/fp partout alt <First Surname>` names the owner's offline
 character and `/fp partout tiers <First Surname>` a consenting third one, in memory only. Lines
 are logged as the global they match, names as labels ("B [2 words]", "the offline alt").
+Stop or Back on any step ends whatever is armed (the convert, the reinvite, "inv", the
+auto-answer) and every pending timer's send, and puts the taint log back.
 - **invitations** (M1, M2, M4): an invite from a timer 5 s after a click, the convert from B's
-  join, a reinvite from `GROUP_ROSTER_UPDATE` when B leaves; then the system lines: B already
-  in the group, declined, the made-up name, the offline alt, an invite left to expire (up to
-  4 min), a second invite while one is pending, and a pending invite across A's `/reload`.
+  join, a reinvite from `GROUP_ROSTER_UPDATE` when B leaves. Each M1 path is checked by B's
+  join after that invite; when B didn't join, a click invite follows, so M2 and the grouped
+  M4 case run only with B in the group. Then the system lines: B already in the group,
+  declined, the made-up name, the offline alt, an invite left to expire, a second invite while
+  one is pending, and a pending invite across A's `/reload`. The decline and expiry waits end
+  only on a line about B other than the invite's own, else after their whole window (90 s,
+  4 min).
 - **avertir** (M3): from one click a PARTY line and 10 whispers to B; then paced from a timer;
   then a whisper to the offline alt. B's probe counts the marked lines it receives (`RECEIVED`).
 - **inv** (M6): from B's alt, then its main, a "test" whisper (who B is now), then "inv",
   answered from the handler with an invite.
 - **social** (M5): one client. A test tab of ours under the Social window's pooled tabs and a
   test page over its content, then the paths that must close it, then the taint log on while
-  Blizzard's Raid page is used. Its counts (rebuilds, `FeatureAvailabilityChanged`, open
+  Blizzard's Raid page is used (each write read back, its step held for Retry until it is). Its counts (rebuilds, `FeatureAvailabilityChanged`, open
   requests) end the procedure; the session reads `Logs\taint.log`.
 - **suggestions** on A and **suggerer** on B (M7): run only with a consenting third character
   C (asked by whisper, never in guild chat). B suggests C from a click (the popup decides), then
   from a timer with A's auto-answer armed (only a SUGGEST whose GUID is C's roster GUID, the
-  queue's head, once per event); optionally a fourth character's suggestion behind it; B's
-  rights in a party, a raid and as assistant.
+  queue's head, once per event); optionally a fourth character D's suggestion behind it: C's
+  is held until D's is queued, then answered, and D's must be left at the head; B's rights in
+  a party, a raid and as assistant.
 
 ## Measured
 

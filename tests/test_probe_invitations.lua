@@ -35,7 +35,12 @@ GetInviteConfirmationInfo = function(invite)
         if q.invite == invite then return q.type, q.name, q.guid, false, false end
     end
 end
-RespondToInviteConfirmation = function(invite, accept) responses[#responses + 1] = { invite = invite, accept = accept } end
+local keepAnswered = false  -- a client that leaves an answered confirmation at the head
+RespondToInviteConfirmation = function(invite, accept)
+    responses[#responses + 1] = { invite = invite, accept = accept }
+    if keepAnswered then return end
+    for i, q in ipairs(queue) do if q.invite == invite then table.remove(queue, i); break end end
+end
 
 ParsePartout, ParsePartoutDB = nil, nil
 loadAddon()
@@ -200,6 +205,164 @@ check(responses[1].accept == true, "  accepted")
 -- M5: the tab's slot under n pooled tabs (SocialUI.lua: -122, then 3 px apart).
 eq(V.slotY(0, 40), -122, "under no tab: the first slot")
 eq(V.slotY(6, 40), -122 - 6 * 43, "under six 40 px tabs")
+
+-- M7's queue (Codex, #110): C's held until D's is queued behind it, then
+-- answered; D's must be what is left at the head.
+local D_GUID = "Player-1-0000D0D0"
+local function queued(...)
+    queue = { ... }
+    WoW.fire("GROUP_INVITE_CONFIRMATION")
+end
+local C21 = { invite = 21, type = LE_INVITE_CONFIRMATION_SUGGEST, name = THIRD, guid = THIRD_GUID }
+local D22 = { invite = 22, type = LE_INVITE_CONFIRMATION_SUGGEST, name = "x", guid = D_GUID }
+responses = {}
+V.armQueue()
+queued(C21)
+eq(#responses, 0, "the queue test: C's alone is held, not answered")
+check(not V.queueDone(), "  the step waits for D's")
+queued(C21, D22)
+eq(#responses, 1, "D's queued behind: C's answered")
+eq(responses[1].invite, 21, "  C's, the head")
+check(V.queueDone(), "  the step completes")
+check(V.queueCheck(), "  D's left at the head: the queue kept")
+queued(D22)
+eq(#responses, 1, "  D's is never answered")
+-- A client that answered C's but kept it at the head: not a kept queue.
+keepAnswered, responses = true, {}
+V.armQueue()
+queued(C21)
+queued(C21, D22)
+check(not V.queueCheck(), "C's still the head after its answer: not verified")
+keepAnswered = false
+-- Only D's after C's was already gone (answered on an empty queue): never answered, never verified.
+responses = {}
+V.armQueue()
+queued(D22)
+check(not V.queueDone() and #responses == 0, "D's alone: nothing held, nothing answered")
+
+-- Stop or Back ends what is armed and what is pending (Codex, #110).
+local P = V.procedures
+local function leaveBy(proc, how) P[proc][2].leave(how) end
+I.peer = B
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.partyInvites = {}
+V.timerInvite()
+leaveBy("invitations", "done")
+WoW.advance(V.TIMER)
+eq(invites(), 1, "a step left normally keeps the timer's invite")
+WoW.partyInvites = {}
+V.timerInvite()
+leaveBy("invitations", "back")
+WoW.advance(V.TIMER)
+eq(invites(), 0, "Back: the timer's invite never goes")
+check(not I.convert.armed, "  and the convert is disarmed")
+WoW.sentChat = {}
+V.warnTimer()
+leaveBy("avertir", "stopped")
+WoW.advance(V.PACE * (V.BURST + 2))
+eq(#WoW.sentChat, 0, "Stop: the paced warnings never go")
+V.armInv("alt")()
+P.inv[3].leave("stopped")  -- a step after the inv one: only the abandon disarms
+whisper("inv", B, B_GUID)
+eq(invites(), 0, "Stop: B's later \"inv\" invites nobody")
+V.armInv("alt")()
+P.inv[2].leave("timeout")
+whisper("inv", B, B_GUID)
+eq(invites(), 0, "the inv step timed out: disarmed too")
+WoW.group = { raid = false, leader = true, units = { { guid = B_GUID, name = B } } }
+WoW.fire("GROUP_ROSTER_UPDATE")
+V.armReinvite()
+leaveBy("invitations", "stopped")
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+eq(invites(), 0, "Stop: B's leaving after it invites nobody")
+V.armAuto()
+leaveBy("suggestions", "back")
+queued(C21)
+eq(#responses, 0, "Back: the auto-answer is off")
+local d0 = #WoW.partyInvites
+V.suggestTimer()
+leaveBy("suggerer", "stopped")
+WoW.advance(V.TIMER)
+eq(#WoW.partyInvites, d0, "Stop: B's timed suggestion never goes")
+-- Every step of every procedure ends them on Stop.
+local every = true
+for name, def in pairs(P) do
+    for i, st in ipairs(def) do
+        if type(st.leave) ~= "function" then every = false; print("no leave: " .. name .. " " .. i) end
+    end
+end
+check(every, "every step of the six procedures has the leave")
+
+-- M1: each path recorded; B absent after one gets a click invite, and the
+-- grouped M4 case needs B in the group (Codex, #110).
+local steps1 = P.invitations
+local function stepWith(text)
+    for _, st in ipairs(steps1) do if st.text and st.text:find(text, 1, true) then return st end end
+end
+local fbTimer = stepWith("B didn't join from the timer's invite")
+local fbEvent = stepWith("B didn't join from the event's invite")
+local already = stepWith("B is already in your group")
+check(fbTimer and fbEvent and already, "the fallback invites and the M4 case are there")
+V.armPeer()
+whisper("test", B, B_GUID)
+WoW.group = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+check(fbTimer.when() and fbEvent.when(), "B absent: the click invite is offered")
+check(not already.when(), "  and the \"already in a group\" case is passed over")
+WoW.partyInvites = {}
+V.timerInvite()
+WoW.advance(V.TIMER)
+check(not V.m1Check("timer")(), "the timer's invite, B never joined: M1's timer path fails")
+WoW.group = { raid = false, leader = true, units = { { guid = B_GUID, name = B } } }
+WoW.fire("GROUP_ROSTER_UPDATE")
+check(V.m1Check("timer")(), "B joined after it: M1's timer path holds")
+check(not fbTimer.when(), "  no click invite then")
+check(already.when(), "  and the M4 case runs")
+check(not V.m1Check("event")(), "  the event's path isn't taken from the timer's join")
+
+-- M4's outcome: a line about B other than the invite's own, else the whole wait.
+WoW.partyInvites = {}
+V.invite(B, "unanswered", "test")
+system(string.format(ERR_INVITE_PLAYER_S, B))
+WoW.fire("UI_ERROR_MESSAGE", 0, "Something unrelated.")
+WoW.advance(3)
+check(not V.outcome("unanswered", 240)(), "the invite's own line and an unrelated one don't end it")
+system(string.format(ERR_DECLINE_GROUP_S, OTHER))
+check(not V.outcome("unanswered", 240)(), "  nor a line about someone else")
+system(string.format(ERR_DECLINE_GROUP_S, B))
+local okO, detO = V.outcome("unanswered", 240)()
+check(okO and detO:find("[ERR_DECLINE_GROUP_S] B", 1, true) ~= nil, "a line about B ends it [" .. tostring(detO) .. "]")
+WoW.advance(1)
+V.invite(B, "silent", "test")
+WoW.advance(239)
+check(not V.outcome("silent", 240)(), "no line about B: it waits")
+WoW.advance(1)
+check(V.outcome("silent", 240)(), "  the whole window")
+
+-- The taint log (Codex, #110): read back, kept until restored, restored on Stop.
+PartoutProbeDB = PartoutProbeDB or {}
+local cvar, refuse, ignore = "0", false, false
+rawset(_G, "C_CVar", {
+    GetCVar = function() return cvar end,
+    SetCVar = function(_, v)
+        if refuse then return false end
+        if ignore then return true end
+        cvar = v; return true
+    end,
+})
+ignore = true
+check(not pcall(V.taintStep, true), "a write that says yes but doesn't take: Taint on stays (Retry)")
+ignore = false
+check(V.taintStep(true), "taint on, read back")
+refuse = true
+check(not pcall(V.taintStep, false), "a refused restore: Taint off stays (Retry)")
+eq(PartoutProbeDB.invTaintPrev, "0", "  the value found before is kept")
+refuse = false
+P.social[2].leave("stopped")
+eq(cvar, "0", "Stop restores it")
+eq(PartoutProbeDB.invTaintPrev, nil, "  and only then forgets it")
 
 -- No name in the log.
 local log = table.concat(PartoutProbeDB.log, "\n")
