@@ -1,0 +1,532 @@
+# Core invites (#107)
+
+A core lead invites their core's online raiders in one go: the addon warns them first (a whisper
+each, a line in guild chat), then invites them a few seconds later. A load-on-demand plugin of
+Parse Partout, in the same zip, loaded only for the guild's leader ranks.
+
+**Status:** plan, reviewed adversarially by Codex (gpt-6.2-astra, high), five rounds to
+consensus on 2026-12-07 (F1-F13, every one taken; the one refusal: an incomplete roster read
+doesn't end a run, section 3), then the owner's swap notice and `inv` (6.8) in a second consult,
+three rounds to consensus (F1-F6, every one taken), then the owner's suggested invites (6.1, 6.9,
+13) in a third, three rounds to consensus (F1-F6, every one taken: the bulk suggesting run
+dropped). Next: the measurements (section 9). Nothing is coded.
+
+## 1. Scope
+
+**In v1:**
+- One core at a time, from the Annuaire's teams (the notes: `Directory.TEAMS`, the model's
+  `teams[key]`). #4's synced cores, when they land, become the source instead.
+- Pick who to invite (online mains ticked), warn, a countdown, the invites with the convert to a
+  raid, a result per person, re-invite.
+- Its kill switch and its settings (the delay, the whisper, the guild line, the swap notice, the
+  auto-accept of suggestions).
+- **Suggested invites** (the owner, 2026-12-07; Forever has Retail's "suggest invite"): a raider
+  of a core gets a **Suggérer** page (section 13), and so does a lead in a group they can't invite
+  to (6.1); the group's leader may accept the core's suggestions automatically during a run (6.9,
+  a setting, only if measured).
+
+**Not in v1:** auto-accepting invites (#62), addon messages between Parse Partout users
+(`Comm.lua`'s `ParsePartout` prefix is there when needed, the owner, 2026-12-07: a toast instead
+of the whisper, a raider's request to the lead's client; v1 keeps to chat everyone gets, since
+not every raider runs the addon), editable message texts, bench lists, roles, a raid schedule, promoting
+assistants, the loot method, disbanding. Each can be its own issue once v1 is used.
+
+## 2. The plugin
+
+### Files and packaging
+- `Plugins/CoreLead/ParsePartout_CoreLead.toc`: `## Interface: 16001`,
+  `## Title: Parse Partout : Meneurs de core` (and a `Title-enUS`?, see 12), `## Notes` /
+  `## Notes-frFR`, `## Dependencies: ParsePartout`, `## LoadOnDemand: 1`,
+  `## Version: @project-version@`, `## IconTexture` = Parse Partout's logo. No SavedVariables: its
+  settings are Parse Partout's (`PP.Settings`), so the switch works while the plugin is not loaded.
+- Its Lua: `CoreInvite.lua` (the pure core, section 6), `CoreInviteLive.lua` (the core fed by the
+  client), `CoreInviteTab.lua` (the tab and page on the Social window, section 5).
+- `.pkgmeta`: `move-folders: ParsePartout/Plugins/CoreLead: ParsePartout_CoreLead` (AltStable's
+  pattern; CurseForge's packager leaves an empty `ParsePartout/Plugins/`, which the client ignores,
+  AltStable's AGENTS.md). One zip, two top-level folders.
+- `Tools\deploy.ps1`: deploys `Plugins\CoreLead` as `AddOns\ParsePartout_CoreLead`, and leaves
+  `Plugins\` out of `AddOns\ParsePartout`.
+- `package-check.yml`: its exact-file step ("The package is exactly the addon and its libraries")
+  lists the plugin folder's TOC and every Lua file it loads, and its version step ("The packaged
+  TOC carries a real version") checks both TOCs (Codex F9). `test_toc` checks the second TOC.
+
+### Strings
+Every string is in Parse Partout's `Locale.lua` (`COREINV_*`), French first: `test_locale` checks
+them like the rest, and the Options page needs them while the plugin is not loaded. If the plugin
+becomes its own download, they move then.
+
+### Loading
+Parse Partout loads it (`API.LoadAddOn("ParsePartout_CoreLead")`, Armory.lua's precedent) when the
+**start gate** (section 3) holds and out of combat (`API.InCombat()`; else at
+`PLAYER_REGEN_ENABLED`, where the whole gate is read again). Checked at every roster notification
+(`Roster.OnChange`, any kind) and when the switch turns on.
+
+A refused load (disabled in the addon list, missing) is recorded once in `/pp erreurs` with the
+client's reason, never as a chat line, and not tried again that session. A member without a
+core never loads the plugin's code.
+
+**Two modes**, from the **logged-in character's own row** (its own rank, not its main's) in the
+same complete read: a leader rank gets the **lead** mode (sections 4 to 6); the raider rank with
+a team (its person's `team`) gets the **raider** mode (section 13); anything else, neither. The
+start gate (section 3) reads "a leader rank" as "eligible for a mode" everywhere. A change of mode
+**or of the raider's team** (a promotion, a note edited) is an authority change (section 3): any
+run ends, row feedback is cleared, and the page is rebuilt (Codex F4).
+
+**Every** roster notification and switch change also calls `PP.CoreLead.Refresh()` when the plugin
+is loaded, in either direction (Codex F3): the plugin decides what it means (section 3). When it
+loads while the Social window is open, it attaches to it at once.
+
+### The contract
+One plugin, so no registry: it lives in the same namespace and reads Parse Partout directly
+(`PP.Roster`, `PP.Directory`, `PP.API`, `PP.L`/`PP.LComm`, `PP.Settings`). What Parse Partout
+calls on it, when loaded, is one table, `PP.CoreLead`:
+- `PP.CoreLead.Refresh()`: the switch, the rank or the roster changed. The plugin re-reads the
+  gate itself (section 3) and ends a run when it no longer holds.
+
+Parse Partout publishes `PP.PLUGIN_API = 1`. The plugin's first file checks it before anything
+else and sets `ns.ok` in the plugin's private addon table (`local _, ns = ...`) only when it
+matches; **every** plugin file starts `if not ns.ok then return end` (Codex F10: a `return` ends
+only its own file, the TOC still runs the others). A mismatch records one `/pp erreurs` reason and
+installs nothing: no hook, no event, no `PP.CoreLead`. So an incompatible plugin folder left
+beside a newer Parse Partout does nothing. One integer, bumped only when the contract changes; no
+version matching.
+
+A loaded plugin can't be unloaded before a `/reload`: off, or the rank lost, it stays inert: its
+run ended and its timers dead (section 6), its tab and page hidden, `/pp meneur` answering that
+the feature is off or not for this rank.
+
+## 3. Settings and the gate
+
+Options gets a sub-page **Meneurs** (Core leads), in `PAGES` after Groupes:
+- `coreInvite` (**the kill switch**, on by default; only leader ranks ever load the plugin). Off
+  is inert: no tab, no page, any run cancelled (section 6, "End"), nothing sent.
+- under it, greyed when off: the delay, `coreInviteDelay`, a radio group 0 / 3 / **5** / 10 s; the
+  whisper, `coreInviteWhisper` (on); the guild line, `coreInviteGuild` (on); the swap notice to
+  people on an alt with the `inv` answer, `coreInviteSwap` (on; 6.8); accepting the core's
+  suggestions during a run, `coreInviteAutoAccept` (off; 6.9; offered only if M7 measured it).
+  The lead settings are shown to leader ranks, the raider page has none of its own.
+- The page says the feature is for leader ranks; a member's page shows the switch and the note.
+
+**The start gate** (loading the plugin, showing the tab, the page's button): the switch on,
+`Roster.Home()`, the newest read complete (`Roster.CompleteRows()`, not `Roster.Model()`, which
+keeps the last complete model), and the player's row in it a leader rank.
+
+**Authority lost** (the plugin's `Refresh()`): the switch off, a `guild` notification or
+`Roster.Home()` false, or a complete read where the player's row isn't a leader rank. Then the run
+ends (section 6), its timers can no longer act, the page and tab hide; a chat line from the addon
+(`PP.API.Print`) says why when a run was in progress, since the page is gone.
+
+An **incomplete** read (`Roster.ReadClient`'s reasons: an empty roster, missing or invalid rows)
+is neither: it blocks a new start, but a run in progress keeps its frozen list and goes on. The
+run never reads the roster after its start; only authority depends on it.
+
+## 4. Who
+
+- **The core:** a leader whose note names a team (`person.leads`) gets that team. Otherwise
+  (officers, the GM, a Core Lead with no team in their note) a picker of the five teams, the last
+  choice kept per character (`coreInviteTeam`, saved only when picked).
+- **The people:** the team's raiders and its other leaders (`model.teams[key].raiders` and
+  `.leaders`), never the player's own person. Each person once (by person, `model.personOf`).
+- **The target is a character, frozen at the click** (Codex F5): the row shows one character (the
+  main, or the online alt); the run keeps that character's GUID **and** full name together.
+  Membership is checked by that GUID. Nothing later (a roster read, a resume, a retry) swaps in
+  another character of the person or adds a row to the run.
+- **Who is ticked:** a person whose **main** is online is listed under the main and ticked. A
+  person on an alt (`Directory.ActiveAlt`) is listed with the alt's name, unticked (the owner,
+  2026-12-07), and gets the **swap notice** instead (6.8) when that setting is on. Offline:
+  listed, greyed, no box. The player ticks or unticks anyone online.
+- Already in my group (the group's GUIDs, `UnitGUID` of `party1-4` / `raid1-40`): listed as
+  "dans le groupe", no box.
+- Never more than the raid's room: 40 minus the group's members. Ticking past it is refused with a
+  line saying so.
+
+## 5. The tab and the page
+
+On Blizzard's Social window, **`SocialUIFrame`** (`Blizzard_SocialUI`), where Raid is. Our tab
+and page follow the repo's rule (GuildTab, FinderTab, CraftersTab): **no field of Blizzard's
+frames written, no hook on their methods**; `HookScript`, events, and our own frames.
+
+What Blizzard's code does (wow-ui-source `Blizzard_SocialUI/Mainline/SocialUI.lua`, 71309):
+- The side tabs come from a pool (`socialTabPool`, `SocialUITabTemplate` on
+  `LargeSideTabButtonTemplate`), rebuilt at every `Reset()`: on show, on
+  `SOCIAL_UI_SYSTEM_STATUS_UPDATED`, on the `FeatureAvailabilityChanged` callback. The first hangs
+  at the window's `TOPRIGHT` (0, -122), each next one 3 px under the previous.
+- A tab's click calls `SelectTab(type)`, which returns early when that tab is already selected.
+- Content frames are children of the window, from `BattleNetBar`'s bottom-left (0, 5) to the
+  window's bottom-right (-2, 2). The title is the selected tab's name.
+
+- Other paths reach it while it is shown (Codex F4): the `FeatureAvailabilityChanged` callback
+  (triggered by the friends list, Quick Join, Raid and Recent Allies views) runs `Reset()`, which
+  rebuilds the tabs; `SocialUIControl.OpenToTab` / `ToggleToTabAndSideWindow` trigger
+  `OpenToTabRequested` / `OpenToTabAndSideWindowRequested`, which select a tab (Raid, Raid Info)
+  with the window open. All three are events of the window's own callback registry
+  (`SocialUIFrame:TriggerEvent`).
+
+**After a rebuild** (the window's `OnShow` through `HookScript`, which runs after Blizzard's;
+`SOCIAL_UI_SYSTEM_STATUS_UPDATED` on our own frame; `FeatureAvailabilityChanged` through
+`SocialUIFrame:RegisterCallback`, the registry's public method, as we use `EventRegistry`): the
+next frame (`C_Timer.After(0)`, so Blizzard's `Reset()` has run whatever the callbacks' order),
+recount the pooled tabs (`EnumerateTabs()`, a read), re-anchor ours, and hook any pooled button
+not yet hooked.
+
+**Our tab:** our own `LargeSideTabButtonTemplate` button (not `SocialUITabTemplate`, whose mixin
+expects tab data), a child of the window, anchored to the window's `TOPRIGHT` at the slot under
+the last pooled tab (0, -122 minus n × (height + 3)). Shown only while the start gate holds. Its
+tooltip: "Invitations de core".
+
+**Our page:** our frame over the content area (the content frames' rect), one level above the
+highest of Blizzard's content frames (FinderTab's level walk), mouse on. Our own title line over
+the window's title while shown. It closes on:
+- any pooled tab's click: a `HookScript("OnClick")` on each pooled button, added once per button
+  object (a weak set). Blizzard sets the pooled buttons' `OnClick` once, on first acquire, and the
+  pool's reset keeps it (SocialUITemplates.lua's `Reset`), so the hook stays; it is needed since
+  `SelectTab` on the already-selected tab does nothing;
+- `OpenToTabRequested` and `OpenToTabAndSideWindowRequested` (`RegisterCallback`);
+- the window's hide; authority lost (section 3).
+
+Opening: our tab's click, or `/pp meneur` / `/pp lead` (opens the Social window with
+`ToggleSocialUI()` when shut, then our page). Out of combat only for the window's opening, as
+FinderTab does.
+
+**Layout** (the owner may send a mockup): the core (name in its colour, or the picker); the list
+(box, name in class colour, level, presence or result); under it one line saying what the run
+will do (the whisper, the guild line, the delay, from the settings) with an **Options** link to
+the Meneurs page, where they are changed (one editor, Codex's simplification); the button
+**Lancer les invitations**,
+which becomes **Annuler** during a run; after a run, **Réinviter** on each failed row and
+**Inviter les restants**.
+
+## 6. The run: `CoreInvite.lua`, an injected core
+
+Groupes.lua's pattern: pure, every client dependency injected (`now`, `after`, `whisper`,
+`guildLine`, `invite`, `convert`, `group()` = the group's state, `gate()`), so the whole run is
+tested offline.
+
+**One run at a time**, with an id. Every timer and event handler the run arms carries that id and
+does nothing unless it is still the current, live run (a cancel then a new run can't be acted on
+by the old one's timers). A run is the ticked rows at the click, frozen (section 4): for each,
+the target's GUID and full name, and a state.
+
+**Row states:** `waiting` (not sent yet) → `invited` (`InviteUnit` raised no error: only that,
+Codex F7) → `joined` (the target's GUID seen in the group) or `failed` (a reason). At the end, a
+`waiting` row becomes `not invited`, an `invited` one `no answer`.
+
+**Pending invites outlive runs** (Codex F6): one table in the plugin, not in a run, of the targets
+we invited (GUID → name, time sent). An entry leaves when its GUID is seen in the group, on an
+attributable failure (5), or when it expires (the expiry M4 measures). Every room count subtracts
+the pending entries not in the group, whatever run sent them; a target with a pending entry is
+never invited again, and a new run lists it as "invitation en attente", unticked. A cancel, a new
+run, the end of a run or a loading screen doesn't clear the table (Codex F6); only a `/reload`
+does, since nothing is saved (M4 checks what a pending invite does across a `/reload`). An entry's
+outcome is matched by GUID or name against the table, not against a row, so a late decline still
+clears it after its row became `no answer`.
+
+**When a batch is weighed** (Codex F12): at the countdown's end, at every `GROUP_ROSTER_UPDATE`,
+and whenever a pending entry leaves the table (its expiry, an attributable failure), so a slot
+freed with no roster event is used: the run's `waiting` rows are weighed against the group read
+then, by 4's rules. **Only once the run may invite** (Codex F13): its warnings have all left, its
+countdown is over, it is out of combat, and any click 4 waits on (**Inviter**, **Inviter les
+suivants**, **Passer en raid**) has been given. Before that, these triggers only update the group,
+the rows' `joined` and the pending table; nothing is invited early.
+
+1. **Start (the click).** The start gate; not in combat (the button is disabled in combat). **I
+   can invite:** solo, or I lead the group, or I'm an assistant in a raid
+   (`UnitIsGroupAssistant`). Otherwise (a group someone else leads, without assist) the run is
+   refused before anything is sent, and the page shows section 13's per-row buttons instead, one
+   suggestion per click (Codex F1: a bulk run of suggestions can't know what the leader accepted,
+   and could suggest two people for one seat). The same check runs before each batch: invite
+   rights lost during the countdown or between batches end the run. If the
+   whispers or the guild line are on and the chat is locked (`API.ChatLockdown()`), refused with
+   a line (the warning is the point of the delay). The run's deadline is set now: 3 minutes, so a
+   run that never gets to invite (a long combat, a convert never seen) still ends.
+2. **Warn**, without ChatThrottleLib (Codex F2: its queue can't be cancelled, and could deliver a
+   warning after the invites or after the switch went off). Either way, decided by M3:
+   - **The guild line always goes first, inside the click** (it ships unmeasured: the probe
+     never writes in guild chat, section 9). Its call is isolated (`pcall`, Codex F5): an error is
+     recorded (`API.Fail`) and shown on the page, and the whispers go on. If the guild line was
+     the only warning and it raised, the run ends before inviting anyone.
+   - **(a) sending works only in the click:** every whisper too, synchronously in the click,
+     within the burst M3 measures; past it, the page refuses the start and says how many to
+     untick.
+   - **(b) sending works from a timer:** the whispers only, from our own list, one per tick at the
+     measured pace, each send checking that the run is still current; the countdown starts when
+     the last one has left.
+3. **Countdown:** `coreInviteDelay` seconds, shown on the page; **Annuler** stops it. If M1 says
+   an invite needs a click, the countdown ends on an **Inviter** button instead (Codex F8).
+4. **Invite** (Codex F1). At the countdown's end, and before each later batch, read the group
+   afresh: am I still the leader, is it a raid, who is in it (GUIDs), and the pending invites not
+   in it. Rows whose target is already in the group become `joined` without an invite.
+   - **A raid:** invite every `waiting` row, up to the raid's room (40 minus members minus
+     pending).
+   - **No group or a party:** the party's room is 5 minus its members (the leader counts, solo
+     too) minus pending. Invite that many `waiting` rows. If more rows wait and the party has 2 or
+     more members, ask to convert, **once**; if the party is full (5) the convert is asked at
+     once, with no invite first.
+   - Past the party's room, the rest are sent only once a **fresh** group read says it is a raid
+     (`IsInRaid()`) (MRT waits for the raid the same way). Never a 5th party invite before it:
+     `InviteUnit` would raise its own confirmation (`INVITE_TO_PARTY_CONFIRMATION`,
+     `willConvertToRaid`). While it is still a party, each weighing invites up to the party's
+     room as it stands then (pending invites that expired or failed free their slots).
+   - If no raid is seen 5 s after the convert was asked (refused, or needs a click per M2), the
+     page shows **Passer en raid**; its click converts, and the run goes on at the next
+     `GROUP_ROSTER_UPDATE`.
+   - If M1 says an invite from an event or a timer is refused, **or M1 is inconclusive** (the
+     safe default), every batch after the first waits on an **Inviter les suivants** click
+     instead (Codex F8).
+   - Each batch skips a row whose target the group already holds or a pending invite covers.
+5. **Results:** `joined` from the group's GUIDs only. A `failed` reason only when the evidence
+   ties it to **our invite** (Codex F7): the row is `invited` (an invite was sent to that target),
+   and the line matches a format or error id that M4 shows the client uses for an invite's
+   outcome, naming that target. A format the client also uses for a whisper's failure (an offline
+   or unknown name) can't be told apart from the warning's own failure: such a line leaves the row
+   as it is. A line naming nobody (group full, say) is shown once on the page, attributed to no
+   row. A seen GUID beats any line.
+6. **End:** everyone `joined` or `failed`; **Annuler**; authority lost (section 3); a loading
+   screen; or the time limit: the deadline, pushed to 120 s after the last invite when that is
+   later (a batch sent at 2:50 still gets its 120 s). Then `waiting` → `not invited` and
+   `invited` → `no answer` (they may still accept; a later join still turns the row `joined` while
+   the list is shown). The list stays until the next run or a `/reload`.
+7. **Again** (Codex F11: nobody is invited without having been warned):
+   - **Réinviter**, on a row an invite was actually sent to (`failed`, or `no answer` once its
+     pending invite has expired; until then the button says "en attente"): invites at once, with
+     no warning and no countdown, as a new run of that one row (a new id) that reads the group
+     first.
+   - **Inviter les restants**, for the `not invited` rows (never invited, and maybe never warned:
+     a cancel during the warnings or the countdown): ticks them and starts an ordinary run, with
+     its warnings and its countdown.
+8. **People on an alt: the swap notice and `inv`** (the owner, 2026-12-07; setting
+   `coreInviteSwap`, on):
+   - **The run's people, frozen at the click** (Codex F3): besides the rows, an ordinary run keeps
+     the selected team's people from the model as it was at the click (the player's own person
+     left out): for each person, a key (the main's GUID) and the GUIDs of their main and alts. Every
+     lookup in the run uses that set, never a later model: the whisperer, the group's GUIDs, the
+     pending table (whose entries keep the person's key too, so an alt pending from an earlier run
+     covers the person when their main whispers in this one).
+   - **The recipients, built once at the click** (Codex F4): the ordinary warning to each ticked
+     row; the notice to each person of the set shown on an alt and left unticked; nobody already
+     in the group or pending. That list, plus the guild line, is what step 1's lockdown check and
+     step 2's burst or pace count. A start whose only sends are notices is allowed (an all-alt
+     core: zero ticked rows, Codex F5). If the notices alone pass the measured burst, the refusal
+     names the setting that turns them off.
+   - **The notice** text: `Invitations pour Parse Orange : connecte ton perso principal et
+     chuchote-moi « inv » pour une invitation.` A person ticked on their alt gets the ordinary
+     warning instead.
+   - **The answer:** while an **ordinary** run is live (never a **Réinviter** retry, Codex F2), a
+     `CHAT_MSG_WHISPER` whose whole text is `inv` (the text and the GUID checked with
+     `API.IsSecret` before anything, then case and spaces folded) from a character whose GUID (the
+     event's 12th argument) is in the run's people adds **that character** as a row (GUID and name
+     frozen), `waiting`. This is the only way a row joins a run after the click: the person asked,
+     so they were warned. A person is claimed once per run: a second character of theirs, a person
+     already in the group, pending, or with a row (live or settled) is ignored.
+   - **Admitting a row weighs** (Codex F1): it runs the batch weighing at once, under all its
+     rules (the run's id, authority, out of combat, the countdown over, the room, any click
+     needed); so an `inv` with no event after it still goes out. **Unless M6 confirms, on B, that
+     an invite sent from the whisper handler arrives**, a weighing triggered by an `inv` waits on
+     **Inviter les suivants** as in 4: refused, inconclusive, or a call that returned with nothing
+     delivered all count as unconfirmed (Codex F1).
+   - Anything else is left alone: other text, someone outside the run's people, a secret or
+     missing GUID, a whisper after the run's end. No answer is sent back. Off (`coreInviteSwap`),
+     neither the notice nor the listening exists.
+   - **The end** (Codex F5): swapping takes a logout and a login. A run that has notices to send
+     doesn't end because every row is settled, neither while its warnings are going out nor after;
+     it lives to its time limit, whose deadline is then 5 minutes instead of 3 (and, as in 6, 120 s
+     after the last invite when that is later: an invite at 4:50 moves the end to 6:50).
+     **Annuler**, authority lost, the switch and a loading screen still end it at once.
+   - The same `inv` word in French and English (the notice says it in `PP.LComm`'s language).
+     #62's general keyword invite, if it lands, is separate; this one only lives inside a run.
+
+9. **Accepting the core's suggestions** (the owner, 2026-12-07; `coreInviteAutoAccept`, off;
+   offered only once M7 passes, else Blizzard's popup stays the only way). On
+   `GROUP_INVITE_CONFIRMATION` (the event carries no invite id): read the queue's head once
+   (`GetNextPendingInviteConfirmation`), and answer **that** handle, synchronously, at most once
+   (Codex F3). Yes (`RespondToInviteConfirmation(invite, true)`) only when all hold (Codex F2):
+   - the setting on; **my** ordinary run live, and it **may invite** now (its warnings out, its
+     countdown over, out of combat, no click waiting: "When a batch is weighed"); I lead the group;
+   - the handle, its type (suggest) and its target GUID (`GetInviteConfirmationInfo`; the GUID is
+     the **target**, whoever suggested) all readable (`API.IsSecret`), the type suggest;
+   - the target is the character of a **`waiting` row of this run** (ticked at the click, or
+     admitted by `inv`: either way warned), not in the group, with no pending invite; a person
+     without a row, or with a row for another character, is left to the popup (Codex F6: nobody
+     invited without a warning);
+   - room for one (6.4, pending counted).
+   Then that row becomes `invited` and the pending table gets one entry, so the seat is reserved
+   once and the row is never sent again. Anything else is left to Blizzard's popup, untouched.
+
+## 7. Messages (Locale, `PP.LComm` for what the guild reads)
+
+- Guild line: `Invitations pour Parse Orange dans 5 s : quittez vos groupes.` (0 s: `Invitations
+  pour Parse Orange : quittez vos groupes.`)
+- Whisper: `Invitation pour Parse Orange dans 5 s : quitte ton groupe.`
+- Swap notice (6.8): `Invitations pour Parse Orange : connecte ton perso principal et
+  chuchote-moi « inv » pour une invitation.` English: `Invites for Parse Orange: log on to your
+  main and whisper me "inv" for an invite.`
+- Both under 255 bytes, with the team's displayed name from `Locale` (`SECTION_<key>`).
+- The page's strings, results and refusals in the addon's language (`PP.L`).
+
+## 8. Secret values, restrictions
+
+- Every client value read during a run goes through `API.IsSecret` first (system lines, names,
+  GUIDs in the group). A secret one is skipped: the person stays `invited`.
+- Nothing runs in combat: the start is refused; a run in progress pauses at
+  `PLAYER_REGEN_DISABLED` (no warning, invite or convert sent) and resumes at
+  `PLAYER_REGEN_ENABLED` with the same rows, sending only `waiting` ones, after a fresh group read
+  and the leader check (Codex F6). The deadline keeps running.
+- Nothing is saved but the settings and `coreInviteTeam`: no names, no results.
+
+## 9. To measure first (PartoutProbe, procedure `invitations`)
+
+The owner's two clients, A (the leader) and B; out of combat and instances. Each send is judged
+on A (the call's error or return, `ADDON_ACTION_BLOCKED`/`_FORBIDDEN`, the events) and B (what
+arrived).
+
+**The probe never writes where the guild reads** (the owner, 2026-12-07): no GUILD or OFFICER
+line, no channel, no SAY or YELL. It sends only whispers between A and B (or to the owner's own
+offline character), A and B's own PARTY / RAID chat, and invites between them. Its sender
+refuses any other chat type, and its test checks that.
+- **M1** The invite paths without a click (P4 measured one from a click), B ungrouped each time:
+  `C_PartyInfo.InviteUnit(B)` from a `C_Timer` 5 s after a click (the first batch's path); then B
+  joins and leaves, and from A's first `GROUP_ROSTER_UPDATE` where B is gone, A invites B again
+  from the handler (the later batches' path, an event; not after a decline, which may fire no
+  event: P7 saw it on a join; Codex F8). B invited each time? The record says which path ran. A fresh
+  third target after a real convert needs a third character: if none is at hand, this event path
+  stands for the later batches, and the doc says so.
+- **M2** `C_PartyInfo.ConvertToRaid()` (`HasRestrictions`) from `GROUP_ROSTER_UPDATE` with B in
+  the party, no click: converted, and after how long does `IsInRaid()` say so? Then from a click,
+  if not. Any `INVITE_TO_PARTY_CONFIRMATION` (with `willConvertToRaid`) during the procedure.
+- **M3** The warnings (`HasRestrictions` on `SendChatMessage`; P5's whisper was typed by hand, so
+  nothing automated is measured yet): with A and B in a party, from one click, a **PARTY** line
+  (the stand-in for the guild line: same function, a chat type only A and B read) then **10**
+  whispers to B in a row: how many reach B, any throttle line? Then the same from a timer, one
+  every 0.2 s. Then 1 to the owner's own offline character (what comes back, and on which event,
+  since it may land during the invites). #90's `question` procedure covers one whisper from a
+  timer: run it first, and fold its result in (it answers a guild line with a whisper and
+  sends nothing to GUILD itself). The result picks 6.2's (a) or (b), and the burst. The GUILD line
+  itself stays unmeasured: the feature always sends it first, inside the click, and the in-game
+  checklist's first real run (a lead's, with the guild told) confirms it.
+- **M4** The system lines (logged by shape only): invited, declined (B declines), not found (an
+  invented name), offline (the owner's offline alt), already in a group, and an invite left
+  unanswered: when does it expire, what does A see, what does inviting again while it is pending
+  do, and does it survive A's loading screen and A's `/reload`. For each: the event (`CHAT_MSG_SYSTEM`, `UI_ERROR_MESSAGE`), the global or error id
+  it matches, and whether it carries the target's full name. "Already in a group" needs B in
+  **another** group: a consenting third character if one is at hand, else left unverified (and
+  the row stays `no answer`). Joined and converted are not parsed (the group says them).
+- **M6** B whispers `inv` to A from an alt in the guild, then from its main: `CHAT_MSG_WHISPER`'s
+  text, sender and 12th argument (the GUID): each present, secret or not; whether A could match
+  the whole word and resolve the GUID to the expected roster character (Codex F6). Then A invites
+  B from that handler (an event path, as M1's), and B confirms the invite arrived. Logged by shape
+  only (yes/no, never the words). The open row "A whisper's payload" in this file's owner
+  procedure is the same question.
+- **M7** Suggestions: B in A's party, A leading. B's `C_PartyInfo.CanInvite()` and
+  `UnitIsGroupAssistant` (party, then raid with and without assist). A suggestion needs a third
+  online character, not in the group: a consenting guildmate asked by whisper (never in guild
+  chat), or the owner's own third account if any. With one: B invites C from a click: does A get
+  `GROUP_INVITE_CONFIRMATION` (`GetInviteConfirmationInfo`'s type and GUID, secret or not) and C
+  nothing until A answers? Then the same from a timer. A answers with `RespondToInviteConfirmation(invite,
+  true)` from the event, no click, on the queue's head read once. **M7 passes** only if C is
+  invited, Blizzard's popup for the answered invite closes (or never shows), and a second pending
+  confirmation queued behind it still gets its own popup for A to decide (Codex F3); else 6.9's
+  setting is not offered. **Without a third character, M7 isn't run:** the raider page's **Suggérer** (a click, the
+  client's own behaviour) ships checked by the in-game checklist with a guildmate, and 6.9's
+  setting is not offered.
+- **Not measurable with two clients:** whether pending invites count against the party's 5 (6.4
+  counts them, the safe side), and a full party's boundary. Written down as such.
+- **M5** The Social window: our tab under the pooled ones before and after a rebuild (the window
+  reopened; a feature-only rebuild, `FeatureAvailabilityChanged`, if one can be caused, e.g.
+  Quick Join's list changing), our page over each native page and its level, a pooled tab's click
+  (including the selected one) closing it, a native open request while ours shows (Raid Info's
+  button path, `/raidinfo` or the keybind that opens Raid), Esc, the `O` key, and the taint log
+  after using Blizzard's Raid page under ours. Screenshots.
+
+Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide.
+
+## 10. Tests
+
+- `test_core_invite.lua`: the injected core with fake time and group: the convert rule (solo: 4
+  then convert then the rest only once a raid is seen; a full party: convert first; a party with
+  members and outstanding invites; already a raid; the convert never seen → **Passer en raid**),
+  every result reason, a line naming nobody, a line about someone not in the run, a frozen alt
+  target joining, cancel then a new run with the old timers firing, authority lost mid-run and an
+  incomplete read (goes on), leadership passed during the countdown, combat pause and resume,
+  the deadline, the room cap, the end's `not invited` / `no answer`, re-invite and late joins.
+- `test_core_invite_ui.lua`: the tab's anchor slot against 0 to 6 pooled tabs and a rebuild (on
+  show, on the status event, on `FeatureAvailabilityChanged`), a new pooled button hooked, the
+  page closing on a pooled tab's click (selected or not) and on a native open request, the ticks
+  (main, alt, offline, in group), the picker.
+- The load gate in Parse Partout (`test_boot` or its own): a member without a core never loads, a
+  raider with a team loads in raider mode, a leader loads
+  out of combat, a combat-deferred load reads the gate again, the switch off never loads, a
+  refused load tried once, `Refresh()` on every notification, `PLUGIN_API` mismatch (nothing
+  installed).
+- `package-check.yml`'s exact-file and version steps (both TOCs), `test_toc`, the deploy.
+- The `PLUGIN_API` mismatch runs **all three** plugin files and sees no hook, event or
+  `PP.CoreLead` (Codex F10).
+- The core: pending invites across a cancel and a new run (no slot reused, no target invited
+  twice), a whisper-failure line during the invites leaving its row alone, a cancel during the
+  warnings then **Inviter les restants** warning again (Codex F6, F7, F11); a loading screen
+  ending the run and keeping the pending table; four pending invites expiring solo with no roster
+  event, then the waiting run's target invited exactly once (Codex F12); a late decline clearing a
+  `no answer` row's pending entry; an old pending invite expiring (and a roster event) during the
+  warnings and during the countdown: no invite before the countdown's end, then exactly one after
+  it and after any click required (Codex F13); the swap notice only to unticked people on an alt;
+  `inv` from a core person's alt and main (one row, the whisperer), from outside the run's people,
+  with a secret GUID or text, twice, after the end, from someone pending or in the group, during
+  the countdown (sent only after it), and late with **no event after it** (sent at once when M6
+  confirmed the handler's invite; else the **Inviter les suivants** button shown, Codex F1); `inv` during a **Réinviter** retry (ignored, F2); an alt pending from run A and the main
+  whispering in run B with a roster rebuild between (ignored, F3); the recipients count with
+  notices only, and the lockdown refusal (F4); an all-alt core: the start, a cancel before the
+  first notice leaves, a late invite at 4:50 ending at 6:50 (F5).
+- Invite rights: a lead in a group someone else leads is refused before any send and gets the
+  per-row buttons; an assistant in a raid runs; rights lost during the countdown end the run.
+- 6.9's auto-accept: yes only when every condition holds (the run may invite, I lead, the type,
+  the target a `waiting` row's character, not grouped, not pending, room); a suggestion for an
+  unticked person with no row (popup, Codex F6), one during the countdown, one for a target just invited, one for another
+  character of a person with a row, and a secret handle, type or GUID are all left to the popup;
+  a matching `waiting` row becomes `invited` once and is never sent again after the pending entry
+  expires; the queue's head read and answered once.
+- The raider page (section 13): the rows, **Suggérer** / **Inviter** by the group, one call per
+  click, the gate at the click (switch off, combat, a note moved to another team, the target
+  grouped), the mode by the logged-in character's own rank, a rebuild on a promotion or a team
+  change.
+- The guild line raising: the whispers still go; the guild line alone raising ends the run with
+  nobody invited.
+- The probe's sender refuses every chat type but WHISPER, PARTY and RAID.
+- `test_locale`: the new keys in both languages.
+- Mutation-test every new test.
+
+## 11. Pull requests
+
+1. **A: the measurements** (PartoutProbe `invitations`, section 9). Its results may change 6.
+2. **B: the plugin's frame**: the folder, TOC, packaging, deploy, the load gate and the contract,
+   the Options page and settings; the plugin loads and does nothing yet.
+3. **C: the core and its tests** (`CoreInvite.lua`).
+4. **D: the tab, the page and the live wiring**, then the in-game checklist (two clients).
+
+## 12. The owner's decisions (2026-12-07)
+
+- The plugin: `ParsePartout_CoreLead`, "Parse Partout : Meneurs de core".
+- The entry points: the Social window's tab and `/pp meneur` / `/pp lead`; no Annuaire button.
+- The delay: 0 / 3 / 5 / 10 s, 5 by default.
+- People on an alt: not ticked; the swap notice and `inv` instead (6.8), a setting.
+- Suggested invites in v1: the raider page (13), also for a lead who can't invite (6.1), and the
+  auto-accept of the core's suggestions (6.9) as a setting, only if measured, else Blizzard's
+  popup.
+- Addon messages between Parse Partout users: available later if needed; not in v1.
+- The probe writes nothing in guild chat or any channel (section 9).
+
+## 13. The raider page
+
+A raider whose note names a team (section 2's raider mode) gets the same tab and page, simpler:
+- the core is their own team (no picker); the list is its people, the player's own person left
+  out, with presence (main, alt, offline) and "dans le groupe";
+- one button per online row not in the group: **Suggérer** when I'm in a group someone else leads
+  and the client won't let me invite (`C_PartyInfo.CanInvite()` false, per M7), else **Inviter**;
+  its click calls `InviteUnit` once for that row's character (P4: from a click, it works). The
+  client makes it a suggestion to the group's leader, or an invite. The row then says "suggéré"
+  or "invité" until the group shows them, or for 120 s;
+- **at the click**, the gate again (Codex F4): the switch on, `Roster.Home()`, a complete read,
+  the same mode and team as the page was built for, the target still an online core character
+  not in the group, out of combat; else nothing is sent and the page is rebuilt;
+- nothing else: no warning, no guild line, no countdown, no run, no batch, no `inv`, no settings
+  but the module's switch. Never more than one call per click.
+
+A lead who can't invite (6.1) gets these same buttons.

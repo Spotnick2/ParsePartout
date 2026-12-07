@@ -43,6 +43,10 @@ consensus, and its in-game checklist, section 11). Its recipe data is the shared
 Open follow-up: #93 (the
 guild club's per-member read on every roster read, the owner's call).
 Guild invite requests (#9) are shelved.
+Core invites (#107: a core lead warns, then invites the core's online raiders; raiders suggest
+invites) are planned as a load-on-demand plugin, `ParsePartout_CoreLead`, in the same zip:
+`docs/CORE-INVITE.md` (reviewed with Codex to consensus). Next: its measurements, a probe that
+never writes in guild chat (the owner, 2026-12-07).
 Other guild features come as issues, one at a time.
 
 The name is a pun on *passe-partout* (a master key): the emblem (`docs/images/logo.png`) is a glass
