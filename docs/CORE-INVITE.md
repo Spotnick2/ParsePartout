@@ -483,8 +483,9 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
   character of a person with a row, and a secret handle, type or GUID are all left to the popup;
   a matching `waiting` row becomes `invited` once and is never sent again after the pending entry
   expires; the queue's head read and answered once.
-- The raider page (section 13): the rows, **Suggérer** / **Inviter** by the group, one call per
-  click, the gate at the click (switch off, combat, a note moved to another team, the target
+- The raider page (section 13): the rows, **Inviter** for a raider who leads the group or is a
+  raid assistant and **Suggérer** otherwise (by the group role, never the rank), the label
+  following a lead or assist change, one call per click, the gate at the click (switch off, combat, a note moved to another team, the target
   grouped), the mode by the logged-in character's own rank, a rebuild on a promotion or a team
   change.
 - The guild line raising: the whispers still go; the guild line alone raising ends the run with
@@ -511,6 +512,8 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
   auto-accept of the core's suggestions (6.9) as a setting, only if measured, else Blizzard's
   popup.
 - Addon messages between Parse Partout users: available later if needed; not in v1.
+- Whoever leads the group or assists in the raid invites, whatever their guild rank: the raider
+  page's button says **Inviter** for them (13).
 - The probe writes nothing in guild chat or any channel (section 9).
 
 ## 13. The raider page
@@ -518,11 +521,14 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
 A raider whose note names a team (section 2's raider mode) gets the same tab and page, simpler:
 - the core is their own team (no picker); the list is its people, the player's own person left
   out, with presence (main, alt, offline) and "dans le groupe";
-- one button per online row not in the group: **Suggérer** when I'm in a group someone else leads
-  and the client won't let me invite (`C_PartyInfo.CanInvite()` false, per M7), else **Inviter**;
-  its click calls `InviteUnit` once for that row's character (P4: from a click, it works). The
-  client makes it a suggestion to the group's leader, or an invite. The row then says "suggéré"
-  or "invité" until the group shows them, or for 120 s;
+- one button per online row not in the group: **Inviter** when I can invite (solo, I lead the
+  group, or I'm an assistant in a raid: `UnitIsGroupLeader`, `UnitIsGroupAssistant`), **whatever
+  my guild rank** (the owner, 2026-12-07); **Suggérer** otherwise. The label follows the group
+  role at every redraw (`GROUP_ROSTER_UPDATE`, `PARTY_LEADER_CHANGED`), and M7 checks that
+  `C_PartyInfo.CanInvite()` agrees. Its click calls `InviteUnit` once for that row's character
+  (P4: from a click, it works); the client itself makes it an invite or a suggestion to the
+  group's leader, so a role changed between the redraw and the click still does the right thing.
+  The row then says "invité" or "suggéré" until the group shows them, or for 120 s;
 - **at the click**, the gate again (Codex F4): the switch on, `Roster.Home()`, a complete read,
   the same mode and team as the page was built for, the target still an online core character
   not in the group, out of combat; else nothing is sent and the page is rebuilt;
