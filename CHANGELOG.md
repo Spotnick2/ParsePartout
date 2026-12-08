@@ -3,6 +3,23 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## Unreleased
+
+- **Artisans** : les détails d'une recette disent ce qu'elle fait (sa description, quand le jeu
+  en a une : les enchantements, la fonte) et ce qu'elle requiert en plus des composants :
+  l'enclume, la forge, le métier à tisser, le marteau de forgeron, le bâtonnet runique… Une
+  option les masque (Options > Artisans).
+- **Artisans** : le niveau de compétence où s'apprend une recette vient maintenant des données
+  du jeu lui-même. Beaucoup sont plus bas qu'avant.
+
+---
+
+- **Crafters**: a recipe's details say what it does (its description, when the game has one:
+  enchantments, smelting) and what it needs besides its materials: the anvil, the forge, the
+  loom, the blacksmith hammer, the runed rod… An option hides them (Options > Crafters).
+- **Crafters**: the skill a recipe is learned at now comes from the game's own data. Many are
+  lower than before.
+
 ## v1.3.1
 
 - **Plus léger, encore** : la page des artisans ouverte ne se redessine plus chaque fois que le

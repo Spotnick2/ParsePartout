@@ -15,7 +15,7 @@ externals:
   # The profession recipes (#8, docs/CRAFTERS.md section 3).
   Libs/LibForeverRecipes-1.0:
     url: https://github.com/Spotnick2/LibForeverRecipes
-    tag: r2
+    tag: r4
 
 manual-changelog:
   filename: CHANGELOG.md

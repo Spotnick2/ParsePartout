@@ -31,12 +31,16 @@ local people                -- { gen, byId, model }
 local redrawToken, redrawQueued = 0, false
 local expiryToken = 0
 local armExpiry             -- set with Live.Shown
+local described = {}        -- spell -> true: its data asked for, for its description (#112)
 local events = CreateFrame("Frame")
 
 local function plain(v) if not API.IsSecret(v) then return v end end
 
 function Live.On() return PP.db ~= nil and PP.db.crafters ~= false end
 function Live.HideOffline() return PP.db ~= nil and PP.db.craftersHideOffline == true end
+-- The drawer's description and Requiert line (#112): on unless turned off,
+-- and only with the module on.
+function Live.NeedsOn() return Live.On() and PP.db.craftersNeeds ~= false end
 -- A character of the player's own: this account opened the page on it
 -- (craftersOwn, recorded by Live.Shown), or AltStable says so.
 function Live.Own(guid)
@@ -71,7 +75,8 @@ function Live.Favorite(key)
     return type(favs) == "table" and favs[key] == true
 end
 
--- fn(what): "roster", "pack", "names", "favorites", "setting", "toggle", "bags".
+-- fn(what): "roster", "pack", "names", "favorites", "setting", "toggle", "bags",
+-- "text" (a recipe's description came, #112).
 function Live.OnChange(fn) listeners[#listeners + 1] = fn end
 local function notify(what)
     for _, fn in ipairs(listeners) do
@@ -324,10 +329,16 @@ events:SetScript("OnEvent", function(_, event, id, ok)
         return
     end
     if API.IsSecret(id) then return end
+    -- A description asked for (#112) came: the drawer is drawn again.
+    if event == "SPELL_TEXT_UPDATE" then
+        if described[id] and Live.NeedsOn() then notify("text") end
+        return
+    end
     if event == "ITEM_DATA_LOAD_RESULT" then
         finish("i" .. tostring(id), not API.IsSecret(ok) and ok == true)
     elseif event == "SPELL_DATA_LOAD_RESULT" then
         finish("e" .. tostring(id), not API.IsSecret(ok) and ok == true)
+        if described[id] and Live.NeedsOn() then notify("text") end
     end
 end)
 
@@ -452,6 +463,52 @@ end
 Live.LineOf = lineOf
 Live.Recipe = recipe
 
+-- A station's or a tool's name (#112): the client's own, from
+-- CraftersNeeds.lua, in the addon's language; else "Poste nº N" / "Outil nº N".
+function Live.NeedName(kind, id)
+    local d = PP.CraftersNeeds
+    local t = d and d[kind == "station" and "STATIONS" or "TOOLS"]
+    local e = t and t[id]
+    if e then return e[PP.Locale.Current()] or e.fr end
+    return PP.L(kind == "station" and "CRAFTERS_STATION_N" or "CRAFTERS_TOOL_N", id)
+end
+
+-- What a recipe needs besides its materials (#112), as names: its station,
+-- its tools in the library's order, then its tool items (Flint and Tinder) by
+-- their item names. Empty when it needs none, or with the setting off.
+function Live.Needs(spell)
+    local out = {}
+    if not Live.NeedsOn() then return out end
+    local r = recipe(spell)
+    if type(r) ~= "table" then return out end
+    if type(r.station) == "number" then out[#out + 1] = Live.NeedName("station", r.station) end
+    for _, c in ipairs(type(r.tools) == "table" and r.tools or {}) do out[#out + 1] = Live.NeedName("tool", c) end
+    for _, i in ipairs(type(r.toolitems) == "table" and r.toolitems or {}) do out[#out + 1] = Live.ItemName(i) end
+    return out
+end
+
+-- The recipe spell's own description (#112), in the client's language, or
+-- nil: most recipes that make an item have none. It is "" while the spell's
+-- data isn't loaded, even with its name known (the API's documentation;
+-- AltStable #643's review): then the load is asked for once, and the drawer
+-- is drawn again when it comes (SPELL_TEXT_UPDATE, SPELL_DATA_LOAD_RESULT).
+-- Nothing shows meanwhile: no blank row, no "Chargement…".
+function Live.Description(spell)
+    if not Live.NeedsOn() then return nil end
+    local cs = rawget(_G, "C_Spell")
+    if type(cs) ~= "table" or type(cs.GetSpellDescription) ~= "function" then return nil end
+    local ok, text = pcall(cs.GetSpellDescription, spell)
+    text = ok and plain(text) or nil
+    if type(text) == "string" and text ~= "" then return text end
+    if described[spell] or type(cs.IsSpellDataCached) ~= "function" then return nil end
+    local okc, cached = pcall(cs.IsSpellDataCached, spell)
+    if okc and plain(cached) == false then
+        described[spell] = true
+        if type(cs.RequestLoadSpellData) == "function" then pcall(cs.RequestLoadSpellData, spell) end
+    end
+    return nil
+end
+
 -- A row's detail, for the drawer: each recipe with its profession, its
 -- reagents and its crafters as people (Codex F5, F8):
 -- { pack = whether the pack may be shown, recipes = { { spell, line,
@@ -526,16 +583,19 @@ function Live.Shown()
     if me and type(own) == "table" then own[me] = true end
     -- BAG_UPDATE_DELAYED: the drawer's Sacs / Requis and the reagents filter
     -- follow the bags while the page shows (Codex, #82).
-    API.RegisterEvents(events, { "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT", "BAG_UPDATE_DELAYED" })
+    -- SPELL_TEXT_UPDATE: a recipe's description came (#112).
+    API.RegisterEvents(events, { "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT", "BAG_UPDATE_DELAYED",
+                                 "SPELL_TEXT_UPDATE" })
     PP.Armory.Shown(surface)
     armExpiry()
 end
 
 -- The tab hidden: the expiry timer dropped (the next show sets it again), the
--- bags no longer followed.
+-- bags and the descriptions no longer followed.
 function Live.Hidden()
     expiryToken = expiryToken + 1
     events:UnregisterEvent("BAG_UPDATE_DELAYED")
+    events:UnregisterEvent("SPELL_TEXT_UPDATE")
 end
 
 -- The switch turned. Off is inert: the tab, page and drawer go (CraftersTab),
@@ -548,6 +608,7 @@ function Live.Toggled()
         cache.release()
         placed, people, counts, countsFor = nil, nil, {}, nil
         names, retired, pending, queue, queued, nPending, draining = {}, {}, {}, {}, {}, 0, false
+        described = {}
         redrawToken, redrawQueued = redrawToken + 1, false
         expiryToken = expiryToken + 1
         generation = generation + 1
@@ -582,12 +643,14 @@ Live._test = {
         cache.release()
         placed, people, counts, countsFor = nil, nil, {}, nil
         names, retired, pending, queue, queued, nPending, draining = {}, {}, {}, {}, {}, 0, false
+        described = {}
         redrawToken, redrawQueued = redrawToken + 1, false
         expiryToken, generation = expiryToken + 1, generation + 1
     end,
     pending = function() return pending end,
     queue = function() return queue end,
     retired = function() return retired end,
+    described = function() return described end,
     events = events,
     canMake = canMake,
     watchAltStable = watchAltStable,
