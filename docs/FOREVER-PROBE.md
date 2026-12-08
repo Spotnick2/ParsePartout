@@ -882,3 +882,12 @@ Both passes the same:
 - **An invite from the whisper's handler** (an event, no click) went without an error, and each
   of B's characters got it (the owner declined both).
 - No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the probe closed (2026-12-08)
+
+The owner closed the core invites' probe after M6: "we'll test it live". **Not run:** M7, the
+`suggestions` and `suggerer` procedures (no third character; B's rights in a party, a raid and as
+assistant weren't read either). **Left open:** a whisper and an invite to a character that isn't
+logged in (M3, M4), and a target already in another group (M4). Each is checked live, in the
+plugin's in-game checklist (CORE-INVITE.md section 9, "Closed"). PartoutProbe was taken out of the
+owner's client (`Remove-Probe.ps1`).

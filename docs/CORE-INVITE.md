@@ -392,6 +392,15 @@ One procedure per measurement, so each run is short: `invitations` (M1, M2, M4),
 `inv` (M6), `social` (M5), `suggestions` on A with `suggerer` on B (M7). `docs/FOREVER-PROBE.md`
 says what each does.
 
+**Closed (the owner, 2026-12-08: "we'll test it live").** M1, M2, M3, M5 and M6 measured, M4 but
+for two cases; M7 not run. What stays unmeasured is checked live, in PR D's in-game checklist:
+- a warning whisper to a target that isn't logged in, and its invite: what comes back, and that
+  the row reads it as 5 says (else the row stays `no answer`, the safe side);
+- a target already in another group (M4): the row stays `no answer` unless a line ties it;
+- the raider page's label: **Inviter** or **Suggérer** follows `C_PartyInfo.CanInvite()` as the
+  client gives it, read in a party, a raid and as assistant on the first live run; and Suggérer's
+  click (the client's own suggestion; 6.9's auto-accept is not offered, M7 not run).
+
 The owner's two clients, A (the leader) and B; out of combat and instances. Each send is judged
 on A (the call's error or return, `ADDON_ACTION_BLOCKED`/`_FORBIDDEN`, the events) and B (what
 arrived).
