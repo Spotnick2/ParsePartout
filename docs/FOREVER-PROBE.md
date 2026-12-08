@@ -47,7 +47,7 @@ timeout records a FAIL).
 | Can a member who can't invite read the rank flags (`C_GuildInfo.GuildControlGetRankFlags`)? | Only informative: each client decides with its own `CanGuildInvite()`. | owner procedure, `state` |
 | GUILD addon messages between two of the owner's clients, and an addon whisper to "First Surname" | The relay and sync transport (#3's base). | owner procedure |
 | A whisper sent from a click, from a timer (no click) and from a chat link's click, to "First Surname" | The [Bienvenue] link, the [Répondre] link; whether anything can be sent without a click. | owner procedure |
-| A whisper's payload outside an instance: text, sender, GUID (arg 12), secret or not | Detection and the requester's GUID. | owner procedure (shape only) |
+| A whisper's payload outside an instance: text, sender, GUID (arg 12), secret or not. **Answered by M6 (run #682, 71309): all plain.** | Detection and the requester's GUID. | owner procedure (shape only) |
 | The join line in this client's language | Closing requests on a join. Measured enUS on 70338 (GuildSpy); French not yet. | `globals`, and passively: the probe logs every guild system line it recognizes |
 | Is the roster complete with "Show offline members" on, and with it off: rows = `GetNumGuildMembers()`, distinct GUIDs, no row without a name, rank name or GUID? The census logs both the legacy flag and the `communitiesShowOffline` CVar the checkbox writes (it never sets the legacy flag, `CommunitiesMemberList.lua:574-582`). | The Annuaire (#18) trusts only a complete read: whether Blizzard's checkbox can make the roster API drop offline rows. | annuaire procedure, `census` |
 | `C_GuildInfo.GetInfoText` from a click: does it work, is it secret, and is the Annuaire's marker (`Annuaire=x.y.z`, or `ParsePartout=x.y.z`) read back? | The version check's target version (#18). | annuaire procedure (length and marker only) |
@@ -59,6 +59,13 @@ timeout records a FAIL).
 | **A4** The profession names in French (English: Measured, below) | The names in a French client | armurerie procedure on a `frFR` client, or the reader's own run |
 | **C2** A profession cast while our page shows (twice the step got a tab click instead: runs #645, #647). Either the cast fires `TRADE_SKILL_SHOW` or `TRADE_SKILL_CLOSE`, both of which dismiss it, or nothing changes under it | The UI PR's in-game checklist | the addon itself |
 | **C3** WhatsTraining's page over ours (run #647): our tab's click leaves it shown, above our page | Our page with WhatsTraining loaded | fusionpit/WhatsTraining#81, then the UI PR |
+| **M1** `C_PartyInfo.InviteUnit` from a `C_Timer` 5 s after a click, and from a `GROUP_ROSTER_UPDATE` handler (no click): does B get it? | Core invites (#107): the first batch on its own after the countdown, the later batches from the group's event. Until M1 confirms the timer, the countdown ends on an Inviter button (CORE-INVITE.md 6.3). | invitations procedure |
+| **M2** `C_PartyInfo.ConvertToRaid()` (`HasRestrictions`) from `GROUP_ROSTER_UPDATE`, no click: a raid, and after how long? | The convert between the party's room and the rest. | invitations procedure |
+| **M3** From one click, a PARTY line (the guild line's stand-in) and 10 whispers to B: how many arrive, any throttle line? Then paced from a timer, one every 0.2 s. A whisper to an offline character: what comes back. | The warnings (6.2): in the click, or paced by us. The GUILD line itself is never sent by a probe (the owner, 2026-12-07). | avertir procedure |
+| **M4** The system lines after an invite: sent, already in your group, declined, nobody by that name, offline, unanswered (when it expires), a second invite while one is pending, and a pending invite across the leader's `/reload` | The run's results (6.5) and its pending invites (6.4). B in another group needs a third character: open. | invitations procedure |
+| **M5** A tab and a page of ours on the Social window: the tab's slot under the pooled tabs, before and after a rebuild; our page's level; a pooled tab's click (the selected one too), the Raid key or `/raidinfo`, Esc; the taint log | The plugin's tab and page (section 5). | social procedure |
+| **M6** An `inv` whisper from B's alt, then its main: text, sender and GUID (arg 12) secret or not, the whole word, the GUID resolved to the roster; an invite from the whisper's handler | The swap notice's `inv` (6.8). | inv procedure |
+| **M7** A suggested invite (B, without invite rights, invites a third character C): A's `GROUP_INVITE_CONFIRMATION`, its queue head, type and GUID; answered from the event with `RespondToInviteConfirmation`; a second suggestion behind it keeps its popup; B's `CanInvite` and assistant in a party, a raid, a raid as assistant | The raider page's Suggérer and the auto-accept setting (6.9), offered only if this passes. Needs a consenting third character. | suggestions procedure (A), suggerer (B) |
 
 ## The procedures
 
@@ -240,6 +247,60 @@ and our page open (yes/no, no blocked action). `/fp partout artisans` logs the t
 `tests/test_probe_artisans.lua` drives the paths on a stub window.
 
 **`artisans2`** (`/fp steps partout artisans2`, the same file) is the rest of it after run #645: the four paths whose steps ended before our tab was clicked (each step now says to click our tab first), our page and WhatsTraining's (its page's `OnShow` closes ours; the question is whether ours closes its), the covers over the rank bars on both pages (yes/no, with a screenshot), and Blizzard's controls under our page with the taint log on. Our test tab now goes under the lowest tab **of the chain** only, never one anchored to the window. Each path step names its own action: a dismissal by another way out (a tab clicked during a cast step, Esc during the link's) is recorded as inconclusive, its signals counted from our page's show. The profession is checked too: the tab clicked, or the one shown after a cast, against the one under our page when it opened (the same or another, as the step says), and the link step needs the link's own click (`EventRegistry`'s `ChatFrame.OnHyperlinkClick`, fired for every chat link; `SetItemRef` fires for `addon:` links only). The taint log's writes are read back, and a step that fails to set it stays for Retry.
+
+**Core invites (#107), `Invitations.lua`** (docs/CORE-INVITE.md section 9). The owner's two
+clients, A (runs the panel) and B (the probe only); out of combat and instances. **Nothing is
+ever sent where the guild reads** (the owner, 2026-12-07): the file's one sender refuses any chat
+type but PARTY, RAID and WHISPER, a whisper to anyone but B or the offline alt, and a line
+without the probe's mark; invites go only to B, the offline alt, the third character and a
+made-up name (`tests/test_probe_invitations.lua` checks each). B is taken from its whisper
+"test" while the first step waits; `/fp partout alt <First Surname>` names the owner's offline
+character and `/fp partout tiers <First Surname>` a consenting third one, in memory only. Lines
+are logged as the global they match, names as labels ("B [2 words]", "the offline alt").
+Their lifecycle is a contract agreed with Codex (#110, four rounds), stated at the top of the
+file: a timer belongs to the collection step after its button (any exit from it, Done included,
+cancels a send not yet made); an arm (the convert, the reinvite, "inv", the auto-answer, the
+wait for "test") belongs to one step and ends with it; every measurement record carries an
+evidence generation, advanced at each procedure's start and on Stop or Back, and every
+measurement wait has a check that re-reads it, so a step reached by Back and finished by hand
+fails without fresh evidence. Skip never abandons (on a question it skips the answer); a skipped
+Invite or Warn button clears its send. Stop or Back cancels every timer, ends every arm, sets the
+earlier evidence aside and puts the taint log back.
+- **invitations** (M1, M2, M4): an invite from a timer 5 s after a click, the convert from B's
+  join, a reinvite from `GROUP_ROSTER_UPDATE` when B leaves. The timer button refuses (Retry)
+  while B is in the group. Each M1 path is checked by B's join after that very send; when B
+  didn't join, a click invite follows, and the event convert fires only on B's join after this
+  attempt's timer invite or that fallback. M2 and the grouped M4 case run only with B in the
+  group. Then the system lines: B already in the group, declined, the made-up name, the offline
+  alt, an invite left to expire, a second invite while one is pending, and a pending invite
+  across A's `/reload`. The decline wait ends only on B's `ERR_DECLINE_GROUP_S`; the expiry wait
+  on B's `ERR_DECLINE_GROUP_S`, `ERR_JOINED_GROUP_S` or `ERR_RAID_MEMBER_ADDED_S`, or B joining
+  after that invite; else each runs its whole window (90 s, 4 min), and the verdict says which
+  ended it. "After the send" is by line number, not time.
+- **avertir** (M3): from one click a PARTY line and 10 whispers to B; then paced from a timer;
+  then a whisper to the offline alt. B's probe counts the marked lines it receives (`RECEIVED`).
+- **inv** (M6): from B's alt, then its main, a "test" whisper (who B is now), then "inv",
+  answered from the handler with an invite.
+- **social** (M5): one client. A test tab of ours under the Social window's pooled tabs and a
+  test page over its content, then the paths that must close it, then the taint log on while
+  Blizzard's Raid page is used. The placement checks measure the live geometry, read only; the
+  counts' baselines are of the current attempt. The taint log: the value before is saved only
+  when readable, before any write; each write is read back, its step held for Retry; the
+  exercise runs only with the log reading 1 and a saved value; Taint off with nothing saved is a
+  no-op; a saved value is restored on Stop, Back, a skipped Taint off and the probe's next load
+  (a `/reload` mid-exercise). Its counts (rebuilds, `FeatureAvailabilityChanged`, open requests)
+  end the procedure; the session reads `Logs\taint.log`.
+- **suggestions** on A and **suggerer** on B (M7): the suggestion needs a consenting third
+  character C (asked by whisper, never in guild chat). The owner has none (2026-12-08): with no
+  C named (Skip on the third's step), every step that needs C is passed over, and B's rights in
+  a party, a raid and as assistant are still read. B suggests C from a click (the popup decides), then
+  from a timer with A's auto-answer armed (only a SUGGEST whose GUID is C's roster GUID, the
+  queue's head, once per event); B's panel waits for its timed suggestion to go before moving on.
+  Optionally a fourth character D's suggestion behind it: C's is held until a later
+  confirmation, then answered once; the head read right after is the verdict ("a distinct
+  non-C confirmation was pending right after C's answer"; a failed answer or C still at the head
+  is negative; an unreadable head is inconclusive; the queue can only be read at its head, so
+  D's identity is the owner's answer). B's rights in a party, a raid and as assistant.
 
 ## Measured
 
@@ -723,3 +784,110 @@ branch, `crafters-same-read` cf86638. With the crafters' page open 1 min:
 - Run #909's crafters step also showed #97 (the drawer's thumb held still: 1,996
   `CraftersPanel.ClipDrawer` calls, against 361 in #907).
 - No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the social procedure, M5 (2026-12-08, build 71309)
+
+Run #675, one client (A), the owner's English client at 3840x2160 with Use UI Scale off (effective scale 0.64), PartoutProbe `fea509b`
+(the social procedure is the same in `ec0d013`). Every check passed.
+- **The tab:** under the Social window's 4 pooled side tabs, 3.0 px below the lowest (our slot
+  at -354 from the window's top, each tab 55 high). The same after Esc and `O` again (the window
+  reopened). The screenshots show it in line with Blizzard's tabs.
+- **The page:** level 8, over Blizzard's content at 7. It covers the whole content area (the
+  owner: yes), and the window's tabs stay clickable. The window's title stays Blizzard's
+  ("Friends") under our page: ours to draw if the plugin wants its own.
+- **What closes it:** a pooled tab's click, the selected one included (ours hides, the page
+  under it shows); another pooled tab; the Raid key, through `OpenToTabRequested` with tab 4 (the
+  window went to its Raid page: yes); one Esc closes the whole window (yes).
+- **The taint log** (`taintLog` 1, then back to 0, each read back): Blizzard's Raid page used
+  under ours (its buttons, Raid Info) wrote **no line**: `Logs	aint.log` is unchanged since
+  2026-12-04, and that session shows the client writes it live (its lines' times match the file's).
+- **The counts:** the window shown 3 times, pooled clicks 3, placements 3, open requests 1;
+  no rebuild while shown and no `FeatureAvailabilityChanged`. Each show's `Reset()` rebuilds the
+  pool, and the tab was in its slot after each, but **a rebuild while the window shows** (the
+  callback, e.g. Quick Join's list changing) **isn't measured**: nothing in the session caused
+  one. The plugin places its tab on that callback too (CORE-INVITE.md section 5).
+- No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the avertir procedure, M3 (2026-12-08, build 71309)
+
+Run #676 on A, #985 on B: the owner's two accounts, A and B in a party, PartoutProbe `ec0d013`.
+Read from both accounts' logs and B's chat (the owner's screenshot).
+- **From one click, a PARTY line then 10 whispers** (`SendChatMessage`, synchronously): all 11
+  calls returned without an error, and no system line came back on A (no throttle notice). B got
+  the party line and **only 5 of the 10 whispers**, numbers 1, 2, 5, 6 and 8, within 0.3 s. A saw
+  5 `CHAT_MSG_WHISPER_INFORM`, one per whisper delivered: **the other 5 were dropped silently**,
+  with no error, no system line and no inform.
+- **From a timer, the PARTY line then a whisper every 0.2 s:** all 10 arrived on B, in order,
+  and A saw 10 informs. Sending from a timer works for both chat types: no click is needed.
+- **So:** core invites' warnings take CORE-INVITE.md 6.2's (b), the whispers paced from a timer
+  (0.2 s apart measured for 10), never a burst in the click. The only sign that a whisper left is
+  its `CHAT_MSG_WHISPER_INFORM`; a dropped one gives nothing to catch.
+- **A whisper to an offline character: not measured.** The "offline alt" named was B's own
+  character, online, so the whisper reached B. The probe now refuses an alt that is B or is
+  online in the roster (`hasAlt`), and its first step says "a character that is NOT logged in".
+- No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the invitations procedure, first run, M1 M2 M4 (2026-12-08, build 71309)
+
+Run #677 on A, the owner's two accounts. **B accepted every invite by itself**, 0.5 s after it:
+GlassPearls' Social pearl ("Accept group invites from people you know", on by default) was on
+on both accounts. So the cases that need B not to answer are left for a rerun with it off.
+- **M1, an invite from a timer** (`C_PartyInfo.InviteUnit` 5 s after the click): it went, and B
+  joined after it. **From `GROUP_ROSTER_UPDATE`** (B left; A invited again from the event, no
+  click): it went too, and B joined. Neither needs a click.
+- **M2, the convert from `GROUP_ROSTER_UPDATE`** (`C_PartyInfo.ConvertToRaid`, no click) on B's
+  join: a raid 0.21 s after the call, with `ERR_PARTY_CONVERTED_TO_RAID`.
+- **M4, the lines measured** (by the global they match):
+  - the invite sent: "You have invited %s to join %s", which the probe's matcher names
+    `ERR_ARENA_TEAM_INVITE_SS` (the first global of that shape): the plugin matches the group's
+    own global, never a shape;
+  - B joining: `ERR_JOINED_GROUP_S`, then `ERR_SET_LOOT_GROUP` and `ERR_SET_LOOT_THRESHOLD_S`;
+  - B already in the group: `ERR_ALREADY_IN_GROUP_S`, 0.2 s after the call;
+  - a made-up name: `ERR_BAD_PLAYER_NAME_S`, 0.3 s after.
+- **Not measured, B accepting by itself:** the decline (`ERR_DECLINE_GROUP_S`), the invite left
+  to expire, a second invite while one is pending (the second met B already in the group), and a
+  pending invite across A's `/reload`: measured in the rerun below. The owner also saw an invite popup on B while it was
+  already in the group, a step before: its cause isn't known (Social's accept, a second invite).
+- **Not measured, no alt named:** the offline alt's invite.
+- No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the invitations procedure, the rerun (2026-12-08, build 71309)
+
+Runs #680 and #681 (A's `/reload`) on A, PartoutProbe `70a11db`, B with GlassPearls' Social
+automation off: B answered each invite by hand. M1 and M2 again as in run #677 (the timer's and
+the event's invites both went; the raid 0.23 s after the convert from the event).
+- **Declined:** `ERR_DECLINE_GROUP_S` naming B, 2.8 s after the invite (B's click).
+- **Left unanswered:** B's popup went away by itself, and A got **`ERR_DECLINE_GROUP_S`** naming
+  B **60.5 s** after the invite. **An expired invite reads on A exactly as a decline**: the same
+  line, only the time differs. The expiry is about 60 s.
+- **A second invite while one is pending:** `ERR_ALREADY_IN_GROUP_S` naming B, 0.2 s after the
+  call, and B still had **one** popup. The line can't tell "pending from us" from "in another
+  group".
+- **Across A's `/reload`:** an invite sent before the reload stays live. B accepted it after A's
+  loading screen and joined A's group (a party).
+- **Not measured:** the offline alt's invite (no alt named in this run: `/fp partout alt` holds
+  the name in memory only, so a `/reload` after it forgets it), and B in **another** group (needs
+  a third character, which the owner doesn't have).
+- No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the inv procedure, M6 (2026-12-08, build 71309)
+
+Run #682 on A, outside an instance; B whispered from an alt in the guild, then from its main.
+Both passes the same:
+- **`CHAT_MSG_WHISPER`'s payload is plain:** the text (3 characters, "inv"), the sender (a plain
+  "First Surname", 16 and 17 characters) and the 12th argument, the GUID (20 characters): none
+  secret. This answers the owner procedure's open row "A whisper's payload outside an instance".
+- **Matched and resolved:** "inv" read as the whole word; the GUID found the roster row, and that
+  row's name was the whisper's sender.
+- **An invite from the whisper's handler** (an event, no click) went without an error, and each
+  of B's characters got it (the owner declined both).
+- No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the probe closed (2026-12-08)
+
+The owner closed the core invites' probe after M6: "we'll test it live". **Not run:** M7, the
+`suggestions` and `suggerer` procedures (no third character; B's rights in a party, a raid and as
+assistant weren't read either). **Left open:** a whisper and an invite to a character that isn't
+logged in (M3, M4), and a target already in another group (M4). Each is checked live, in the
+plugin's in-game checklist (CORE-INVITE.md section 9, "Closed"). PartoutProbe was taken out of the
+owner's client (`Remove-Probe.ps1`).

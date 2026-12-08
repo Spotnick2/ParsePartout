@@ -218,9 +218,16 @@ attributable failure (5), or when it expires (the expiry M4 measures). Every roo
 the pending entries not in the group, whatever run sent them; a target with a pending entry is
 never invited again, and a new run lists it as "invitation en attente", unticked. A cancel, a new
 run, the end of a run or a loading screen doesn't clear the table (Codex F6); only a `/reload`
-does, since nothing is saved (M4 checks what a pending invite does across a `/reload`). An entry's
-outcome is matched by GUID or name against the table, not against a row, so a late decline still
-clears it after its row became `no answer`.
+(or a logout) does, since no name is saved. An entry's outcome is matched by GUID or name against
+the table, not against a row, so a late decline still clears it after its row became `no answer`.
+
+**Across a `/reload`** (M4, run #681: a pending invite survives it, and its target can still
+join; Codex on #110): the table is gone, so a new run can't know those seats. One number is
+saved instead, no name: `coreInviteHoldUntil`, a `time()` value, set at each invite to the later
+of itself and the send time + **90 s** (the measured expiry, about 60 s, plus a margin). After a
+load, while `time()` is before it, a new run's start is refused: the page says the earlier
+invitations may still be accepted and counts the seconds left, then allows it. The hold never
+outlasts the last invite by more than 90 s, and costs nothing when no run invited anyone.
 
 **When a batch is weighed** (Codex F12): at the countdown's end, at every `GROUP_ROSTER_UPDATE`,
 and whenever a pending entry leaves the table (its expiry, an attributable failure), so a slot
@@ -384,9 +391,28 @@ the rows' `joined` and the pending table; nothing is invited early.
   `PLAYER_REGEN_DISABLED` (no warning, invite or convert sent) and resumes at
   `PLAYER_REGEN_ENABLED` with the same rows, sending only `waiting` ones, after a fresh group read
   and the leader check (Codex F6). The deadline keeps running.
-- Nothing is saved but the settings and `coreInviteTeam`: no names, no results.
+- Nothing is saved but the settings, `coreInviteTeam` and `coreInviteHoldUntil` (a time): no
+  names, no results.
 
-## 9. To measure first (PartoutProbe, procedure `invitations`)
+## 9. To measure first (PartoutProbe, `Invitations.lua`)
+
+One procedure per measurement, so each run is short: `invitations` (M1, M2, M4), `avertir` (M3),
+`inv` (M6), `social` (M5), `suggestions` on A with `suggerer` on B (M7). `docs/FOREVER-PROBE.md`
+says what each does.
+
+**Closed (the owner, 2026-12-08: "we'll test it live").** M1, M2, M3, M5 and M6 measured, M4 but
+for two cases; M7 not run. What stays unmeasured is checked live, in PR D's in-game checklist:
+- a warning whisper to a target that isn't logged in, and its invite: what comes back, and that
+  the row reads it as 5 says (else the row stays `no answer`, the safe side);
+- a target already in another group (M4): the row stays `no answer` unless a line ties it;
+- the raider page's label: section 13's **role rule** is the one source (solo, the group's
+  leader, or a raid assistant: **Inviter**; otherwise **Suggérer**). The first live run also
+  reads `C_PartyInfo.CanInvite()` (`/dump`) in a party, a raid and as assistant; a state where
+  the two disagree is an issue fixed before the release, the role rule staying meanwhile (the
+  click is right either way: the client makes it an invite or a suggestion). And Suggérer's click
+  (the client's own suggestion; 6.9's auto-accept is not offered, M7 not run);
+- a `/reload` with an invite pending, then **Démarrer**: refused until `coreInviteHoldUntil` (6,
+  "Across a `/reload`"), then a run that doesn't invite that target twice or overfill the group.
 
 The owner's two clients, A (the leader) and B; out of combat and instances. Each send is judged
 on A (the call's error or return, `ADDON_ACTION_BLOCKED`/`_FORBIDDEN`, the events) and B (what
@@ -413,7 +439,10 @@ refuses any other chat type, and its test checks that.
   every 0.2 s. Then 1 to the owner's own offline character (what comes back, and on which event,
   since it may land during the invites). #90's `question` procedure covers one whisper from a
   timer: run it first, and fold its result in (it answers a guild line with a whisper and
-  sends nothing to GUILD itself). The result picks 6.2's (a) or (b), and the burst. The GUILD line
+  sends nothing to GUILD itself). The result picks 6.2's (a) or (b), and the burst. **Measured
+  (run #676, 2026-12-08): (b).** From one click only 5 of 10 whispers arrived, the rest dropped
+  with no error or line; from a timer, 10 paced 0.2 s apart all arrived (FOREVER-PROBE.md). The
+  offline whisper is still open. The GUILD line
   itself stays unmeasured: the feature always sends it first, inside the click, and the in-game
   checklist's first real run (a lead's, with the guild told) confirms it.
 - **M4** The system lines (logged by shape only): invited, declined (B declines), not found (an
@@ -423,12 +452,22 @@ refuses any other chat type, and its test checks that.
   it matches, and whether it carries the target's full name. "Already in a group" needs B in
   **another** group: a consenting third character if one is at hand, else left unverified (and
   the row stays `no answer`). Joined and converted are not parsed (the group says them).
+  **Measured (runs #677, #680, 2026-12-08, FOREVER-PROBE.md):** M1 both paths and M2 work without
+  a click (a raid 0.2 s after the convert). A decline and an expiry give the **same** line,
+  `ERR_DECLINE_GROUP_S`, the expiry about 60 s after the invite, so a `failed` reason says
+  "declined or expired". A second invite to a target with one pending gives
+  `ERR_ALREADY_IN_GROUP_S` (the pending table already prevents it). A pending invite survives A's
+  `/reload`: the target can still join, so a new run waits out `coreInviteHoldUntil` (6, "Across a
+  `/reload`"). Unknown name: `ERR_BAD_PLAYER_NAME_S`. Still open: the offline alt, and a target
+  in another group (no third character).
 - **M6** B whispers `inv` to A from an alt in the guild, then from its main: `CHAT_MSG_WHISPER`'s
   text, sender and 12th argument (the GUID): each present, secret or not; whether A could match
   the whole word and resolve the GUID to the expected roster character (Codex F6). Then A invites
   B from that handler (an event path, as M1's), and B confirms the invite arrived. Logged by shape
   only (yes/no, never the words). The open row "A whisper's payload" in this file's owner
-  procedure is the same question.
+  procedure is the same question. **Measured (run #682, 2026-12-08):** from an alt and from a
+  main, the text, sender and GUID were all plain; the whole word matched, the GUID resolved to
+  the sender's roster row, and the invite from the handler reached B (FOREVER-PROBE.md).
 - **M7** Suggestions: B in A's party, A leading. B's `C_PartyInfo.CanInvite()` and
   `UnitIsGroupAssistant` (party, then raid with and without assist). A suggestion needs a third
   online character, not in the group: a consenting guildmate asked by whisper (never in guild
@@ -438,7 +477,9 @@ refuses any other chat type, and its test checks that.
   true)` from the event, no click, on the queue's head read once. **M7 passes** only if C is
   invited, Blizzard's popup for the answered invite closes (or never shows), and a second pending
   confirmation queued behind it still gets its own popup for A to decide (Codex F3); else 6.9's
-  setting is not offered. **Without a third character, M7 isn't run:** the raider page's **Suggérer** (a click, the
+  setting is not offered. **The owner has no third character** (2026-12-08: two accounts, a relog
+  is the only other character): the procedures pass over the steps that need C (Skip on the
+  third's step) and still read B's rights. **Without a third character, M7 isn't run:** the raider page's **Suggérer** (a click, the
   client's own behaviour) ships checked by the in-game checklist with a guildmate, and 6.9's
   setting is not offered.
 - **Not measurable with two clients:** whether pending invites count against the party's 5 (6.4
@@ -473,6 +514,9 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
 - `package-check.yml`'s exact-file and version steps (both TOCs), `test_toc`, the deploy.
 - The `PLUGIN_API` mismatch runs **all three** plugin files and sees no hook, event or
   `PP.CoreLead` (Codex F10).
+- The hold across a `/reload` (Codex on #110): an invite sets `coreInviteHoldUntil` to its time +
+  90 s, a later one pushes it, an earlier one never pulls it back; after a load, the start refused
+  before it (the page's seconds left) and allowed after; no name saved.
 - The core: pending invites across a cancel and a new run (no slot reused, no target invited
   twice), a whisper-failure line during the invites leaving its row alone, a cancel during the
   warnings then **Inviter les restants** warning again (Codex F6, F7, F11); a loading screen
@@ -546,8 +590,8 @@ A raider whose note names a team (section 2's raider mode) gets the same tab and
 - one button per online row not in the group: **Inviter** when I can invite (solo, I lead the
   group, or I'm an assistant in a raid: `UnitIsGroupLeader`, `UnitIsGroupAssistant`), **whatever
   my guild rank** (the owner, 2026-12-07); **Suggérer** otherwise. The label follows the group
-  role at every redraw (`GROUP_ROSTER_UPDATE`, `PARTY_LEADER_CHANGED`), and M7 checks that
-  `C_PartyInfo.CanInvite()` agrees. Its click calls `InviteUnit` once for that row's character
+  role at every redraw (`GROUP_ROSTER_UPDATE`, `PARTY_LEADER_CHANGED`); this rule is the one
+  source, and the live checklist compares it with `C_PartyInfo.CanInvite()` (section 9, "Closed"). Its click calls `InviteUnit` once for that row's character
   (P4: from a click, it works); the client itself makes it an invite or a suggestion to the
   group's leader, so a role changed between the redraw and the click still does the right thing.
   The row then says "invité" or "suggéré" until the group shows them, or for 120 s;

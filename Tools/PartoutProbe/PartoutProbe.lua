@@ -55,6 +55,8 @@ local EDIT_PUBLIC_NOTE = 10
 local state = {
     target = nil,        -- the officer procedure's non-member, /fp partout target <name>
     whisperer = nil,     -- who last whispered us (owner procedure), for the whisper back
+    alt = nil,           -- the owner's offline character, /fp partout alt <name> (core invites, #107)
+    third = nil,         -- a consenting third character, /fp partout tiers <name> (suggestions, #107)
     pongs = {},          -- { { from, channel, n } } answers to our pings
     pingN = 0,
     attempt = nil,       -- { what, name, t, lines } the action being watched
@@ -214,7 +216,8 @@ local function rosterRow(name)
     for i = 1, n do
         local r = Probe.Pack(Probe:Try("GetGuildRosterInfo", get("GetGuildRosterInfo"), i))
         if r[1] and plainString(r[2]) and r[2] == name then
-            return { index = i, name = r[2], rankIndex = r[4], publicNote = r[8], officerNote = r[9], guid = r[18] }
+            return { index = i, name = r[2], rankIndex = r[4], publicNote = r[8], officerNote = r[9], online = r[10],
+                     guid = r[18] }
         end
     end
     return nil
@@ -249,13 +252,16 @@ local function who(name)
     if name == NOBODY or name == playerName() or name == guildName() then return show(name) end
     local base = name:match("^(.-)%-") or name
     local label = ((base == state.whisperer or name == state.whisperer) and "the whisperer")
-        or ((base == state.target or name == state.target) and "the target") or "a name"
+        or ((base == state.target or name == state.target) and "the target")
+        or ((base == state.alt or name == state.alt) and "the offline alt")
+        or ((base == state.third or name == state.third) and "the third") or "a name"
     return label .. " [" .. nameShape(name) .. "]"
 end
 
 -- A line with the whisperer's and the target's names replaced by labels.
 local function redact(text)
-    for _, e in ipairs({ { state.target, "<target>" }, { state.whisperer, "<whisperer>" } }) do
+    for _, e in ipairs({ { state.target, "<target>" }, { state.whisperer, "<whisperer>" },
+                         { state.alt, "<alt>" }, { state.third, "<third>" } }) do
         if plainString(e[1]) and e[1] ~= "" then text = (text:gsub(e[1]:gsub("%p", "%%%0"), e[2])) end
     end
     return text
@@ -387,7 +393,7 @@ local function rosterRowByGuid(guid)
     for i = 1, n do
         local r = Probe.Pack(Probe:Try("GetGuildRosterInfo", get("GetGuildRosterInfo"), i))
         if r[1] and plainString(r[18]) and r[18] == guid then
-            return { index = i, rankIndex = r[4], publicNote = r[8], guid = r[18] }
+            return { index = i, name = r[2], rankIndex = r[4], publicNote = r[8], guid = r[18] }
         end
     end
     return nil
@@ -516,6 +522,8 @@ local function unrecognized(text)
     local plain, said = redact(Probe.Plain(text)), {}
     if plain:find("<target>", 1, true) then said[#said + 1] = "the target" end
     if plain:find("<whisperer>", 1, true) then said[#said + 1] = "the whisperer" end
+    if plain:find("<alt>", 1, true) then said[#said + 1] = "the offline alt" end
+    if plain:find("<third>", 1, true) then said[#said + 1] = "the third" end
     if plain:find(NOBODY, 1, true) then said[#said + 1] = "the made-up name" end
     return "unrecognized line " .. Probe.Shape(text) .. (#said > 0 and (", naming " .. table.concat(said, " and ")) or "")
 end
@@ -818,6 +826,17 @@ Probe:Command("target", function(args)
     state.target = name ~= "" and name or nil
     say("target = " .. who(state.target))
 end, "<First Surname>: the non-member for the officer procedure")
+-- Core invites (#107): names kept in memory only, never saved or logged.
+Probe:Command("alt", function(args)
+    local name = (args or ""):match("^%s*(.-)%s*$")
+    state.alt = name ~= "" and name or nil
+    say("offline alt = " .. who(state.alt))
+end, "<First Surname>: your offline character, for the invitations' offline cases (#107)")
+Probe:Command("tiers", function(args)
+    local name = (args or ""):match("^%s*(.-)%s*$")
+    state.third = name ~= "" and name or nil
+    say("third = " .. who(state.third))
+end, "<First Surname>: a consenting third character, for the suggestions (#107)")
 Probe:Command("ping", function(args)
     local name = (args or ""):match("^%s*(.-)%s*$")
     ping(name ~= "" and name or nil)
@@ -1005,7 +1024,8 @@ end
 -- the helpers, the test prefix and the pings' state (its peer is a pong's sender).
 NS.lib = { get = get, secret = secret, plainString = plainString, stimulus = stimulus, nameShape = nameShape,
     playerName = playerName, rosterRow = rosterRow, sendAddon = sendAddon, ping = ping, state = state,
-    PREFIX = PREFIX, onBlocked = onBlocked }
+    PREFIX = PREFIX, onBlocked = onBlocked, whichAny = whichAny, who = who, unrecognized = unrecognized,
+    rosterRowByGuid = rosterRowByGuid, NOBODY = NOBODY }
 
 NS._test = { Probe = Probe, state = state, toPattern = toPattern, whichGlobal = whichGlobal, whichAny = whichAny,
     PREFIX = PREFIX, invite = invite, whisper = whisper, readNotes = readNotes, writeNote = writeNote,
