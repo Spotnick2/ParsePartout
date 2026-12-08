@@ -321,6 +321,21 @@ case({ r("Mila Sauge"), ava("Mila Orange Bleu") }, "Ava Ash", "bleu", "'Mila Ora
 case({ r("Rex Oak"), ava("Orange/Bleu Rex") }, "Ava Ash", "bleu", "'Orange/Bleu Rex': Parse Bleu, no link")
 eq(D.TeamOf("Orange/Bleu Rex"), nil, "  where TeamOf alone sees two teams")
 case({ ava("Vert/Orange") }, "Ava Ash", "orange", "'Vert/Orange': one team")
+-- Parse Rouge (#114), new since v1.0.0: its word reads as `orange` does.
+eq(D.TeamOf("Parse Rouge"), "rouge", "'Parse Rouge' names Parse Rouge (#114)")
+eq(D.TeamOf("rouge"), "rouge", "  'rouge' alone, lower case")
+eq(D.TeamOf("Parse Rouge/Bleu"), nil, "  'Parse Rouge/Bleu': two teams, none")
+eq(D.TeamOf("Rougeaud"), nil, "  'Rougeaud' names no team")
+case({ r("Orange Tank"), ava("Parse Rouge - Tank") }, "Ava Ash", "rouge", "  'Parse Rouge - Tank': the team")
+case({ r("Rex Oak"), ava("Rouge - Heal") }, "Ava Ash", "rouge", "  'Rouge - Heal' without a Rouge Heal: the team")
+case({ r("Rex Rouge"), ava("Rex Rouge") }, "Ava Ash", "alt of Rex Rouge",
+     "  a note that is only 'Rex Rouge', beside Rex Rouge: a link to him, not a team")
+case({ r("Rex Oak"), ava("Alt de Rex Rouge") }, "Ava Ash", "alt of Rex Oak", "  'Alt de Rex Rouge': Rex by first name")
+case({ r("Mila Sauge"), ava("Mila Rouge Bleu") }, "Ava Ash", "bleu", "  'Mila Rouge Bleu': Parse Bleu, as v1.0.0 read it")
+eq(D.SECTIONS[7], "rouge", "  its section last of the teams, after Parse Noir")
+local red, brick = D.SECTION_COLORS.rouge, D.SECTION_COLORS.unlinked
+check(red[1] > 0.85 and red[2] < 0.3 and math.abs(red[1] - brick[1]) + math.abs(red[2] - brick[2]) > 0.25,
+      "  a clear red, apart from the brick of Alts à relier")
 -- Cycles break on the settled team, in either order.
 for _, order in ipairs({ { 1, 2 }, { 2, 1 } }) do
     local rows = { r("Zane Oak", "Main: Rex Orange"), r("Rex Orange", "Main: Zane Oak") }
@@ -353,7 +368,7 @@ local function header(items, k)
 end
 
 local closed = D.Flatten(model, {})
-eq(kinds(closed), "#direction|#gris|#orange|#bleu|#mauve|#noir|#noteam|#friends|#unknown|#unlinked",
+eq(kinds(closed), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#noteam|#friends|#unknown|#unlinked",
     "every header, closed; the optional ones because they have someone")
 local orange = header(closed, "orange")
 eq(orange.online .. "/" .. orange.total, "2/3", "Parse Orange: Kira online, Mila online through Nox, Max offline")

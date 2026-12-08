@@ -3,6 +3,16 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## Unreleased
+
+- **Annuaire** : bienvenue à **Parse Rouge**, le nouveau core de la guilde ! Une note « Parse
+  Rouge » range son raideur dans sa section, en rouge, après Parse Noir.
+
+---
+
+- **Directory**: welcome to **Parse Rouge**, the guild's new core! A "Parse Rouge" note puts its
+  raider in its section, in red, after Parse Noir.
+
 ## v1.3.1
 
 - **Plus léger, encore** : la page des artisans ouverte ne se redessine plus chaque fois que le

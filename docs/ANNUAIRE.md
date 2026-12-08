@@ -33,7 +33,9 @@ plan, which Codex reviewed to consensus (2026-12-02).
   other rank goes to **Rangs non reconnus**, never mapped silently: a leader rank authorizes the
   version check, so `Côre Lead` is not `Core Lead` (only search and alt notes fold accents).
 - **Teams**: a note names a team when exactly one distinct team word (`gris`, `orange`, `bleu`,
-  `mauve`, `noir`) is among its words. Punctuation, UTF-8 dashes and quotes split words; case and
+  `mauve`, `noir`, `rouge`) is among its words. Parse Rouge is new since v1.0.0 (#114, 2026-12-08):
+  `rouge` reads as `orange` does (Codex, #38), a team in a "Parse Rouge" label or in a note with
+  none of v1.0.0's team words that isn't a member's whole name ("Rex Rouge" stays a link). Punctuation, UTF-8 dashes and quotes split words; case and
   accents are dropped (`Directory.Fold`). `Orangeade`, `Noirâtre` and `Parse Orange/Bleu` name
   none. A team's former name still names it (`Directory.OLD_TEAMS`): `vert` reads as Parse
   Orange since the rename (#37, 2026-12-02), and a choice saved for `vert` moves to `orange`.
