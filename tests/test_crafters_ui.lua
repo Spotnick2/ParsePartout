@@ -477,6 +477,9 @@ WoW.spells[5004].cold = nil
 local textRedraws, realRedrawT = 0, Panel.Redraw
 Panel.Redraw = function(...) textRedraws = textRedraws + 1; return realRedrawT(...) end
 WoW.fire("SPELL_TEXT_UPDATE", 5004)
+eq(drawn_()[1].kind, "needs", "  its text came: drawn on the next frame, not inside the event")
+WoW.fire("SPELL_TEXT_UPDATE", 5004)
+WoW.advance(0)
 Panel.Redraw = realRedrawT
 eq(textRedraws, 0, "  the drawer alone, not the list")
 eq(drawn_()[1].kind .. " " .. drawn_()[2].kind, "desc needs", "  its text came: the drawer draws it, above Requiert")
@@ -487,11 +490,31 @@ eq(duN.tops[2], duN.heights[1], "  Requiert right under it")
 eq(drawn_()[1]:GetHeight(), duN.heights[1], "  its frame as tall")
 -- SPELL_DATA_LOAD_RESULT brings it too (the enchantment's).
 WoW.spells[5003].cold, WoW.spells[5003].desc = true, "Augmente l'Esprit de 3."
+local textDraws = 0
+Live.OnChange(function(what) if what == "text" then textDraws = textDraws + 1 end end)
 Panel.Select(enchant)
 eq(drawn_()[1].kind, "section", "the enchantment's description not loaded: its materials first")
 WoW.answerItems()
+WoW.advance(0)
 eq(drawn_()[1].kind, "desc", "  its data loaded: the description drawn")
 eq(drawn_()[1].text:GetText(), "Augmente l'Esprit de 3.", "  its text")
+eq(textDraws, 1, "  once for the load result and its text update")
+-- The client answering inside the request, which the drawer makes while it
+-- draws (Codex on #113): that draw ends whole, one set of rows; the
+-- description comes on the next frame.
+WoW.spells[5003].cold = true
+Live._test.described()[5003] = nil
+WoW.answerAtOnce = true
+Panel.DrawDrawer()
+WoW.answerAtOnce = nil
+local duA = Panel._du()
+eq(#duA.tops, #Panel._used(), "  answered inside the request: one row per frame drawn")
+local rising = true
+for i = 2, #duA.tops do if duA.tops[i] <= duA.tops[i - 1] then rising = false end end
+check(rising, "  and no row drawn over another")
+eq(drawn_()[1].kind, "section", "  the description not in that draw")
+WoW.advance(0)
+eq(drawn_()[1].kind, "desc", "  but on the next frame")
 
 -- The option, under the module's switch: off, neither line, nothing asked.
 PP.Settings.SetCraftersNeeds(false)

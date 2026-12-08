@@ -262,7 +262,9 @@ its details in the list's inset:
     tooltip being theirs). `C_Spell.GetSpellDescription` answers "" while the spell's data
     isn't loaded, even with its name known (the API's documentation; AltStable #643's review):
     then the load is asked for once (`IsSpellDataCached` false, `RequestLoadSpellData`), and
-    `SPELL_TEXT_UPDATE` or `SPELL_DATA_LOAD_RESULT` for it draws the drawer again, alone.
+    `SPELL_TEXT_UPDATE` or `SPELL_DATA_LOAD_RESULT` for it draws the drawer again, alone, on the
+    next frame and once for both: the client can answer inside the request, which the drawer
+    makes while it draws (Codex on #113).
     Nothing shows meanwhile: no blank row, no "Chargement…";
   - **Requiert :** the station, the tools in the library's order, then the tool items by their
     item names (`Live.ItemName`), e.g. "Requiert : Enclume, Marteau de forgeron, Clé plate".
@@ -629,7 +631,7 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
    bandage) scrolls smoothly with Masquer hors ligne off.
 11. **What a recipe needs (#112)**, at the owner's UI scale (0.64), in French, then with the
    addon in English on the French client:
-   - Goblin Land Mine (recipe 3955): "Requiert : Enclume, Marteau de forgeron, Clé plate";
+   - Goblin Land Mine (recipe 3968): "Requiert : Enclume, Marteau de forgeron, Clé plate";
    - Gold Bar: Smelt Gold under its title with Forge, the transmute with Pierre philosophale;
    - an enchantment (Enchant Boots - Greater Agility, 20023): its description, then its rod;
      one whose description wasn't loaded appears in the drawer a moment after it opens;

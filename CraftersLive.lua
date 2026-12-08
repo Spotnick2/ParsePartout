@@ -32,6 +32,7 @@ local redrawToken, redrawQueued = 0, false
 local expiryToken = 0
 local armExpiry             -- set with Live.Shown
 local described = {}        -- spell -> true: its data asked for, for its description (#112)
+local textToken, textQueued = 0, false
 local events = CreateFrame("Frame")
 
 local function plain(v) if not API.IsSecret(v) then return v end end
@@ -238,6 +239,22 @@ local function redrawSoon()
     end)
 end
 
+-- A description came (#112): the drawer is drawn again on the next frame,
+-- once for any number of them. Never at once: the client can answer the
+-- load inside the request (ITEM_DATA_LOAD_RESULT did, 2026-12-05), and the
+-- request is made while the drawer draws (Live.Description), so a draw at
+-- once would nest in it (Codex on #113).
+local function textSoon()
+    if textQueued then return end
+    textQueued = true
+    local token = textToken
+    C_Timer.After(0, function()
+        if token ~= textToken then return end
+        textQueued = false
+        if Live.NeedsOn() then notify("text") end
+    end)
+end
+
 local start
 -- The queue is drained by one loop at a time: the client can answer a request
 -- inside the call (ITEM_DATA_LOAD_RESULT fired before RequestLoadItemDataByID
@@ -331,14 +348,14 @@ events:SetScript("OnEvent", function(_, event, id, ok)
     if API.IsSecret(id) then return end
     -- A description asked for (#112) came: the drawer is drawn again.
     if event == "SPELL_TEXT_UPDATE" then
-        if described[id] and Live.NeedsOn() then notify("text") end
+        if described[id] and Live.NeedsOn() then textSoon() end
         return
     end
     if event == "ITEM_DATA_LOAD_RESULT" then
         finish("i" .. tostring(id), not API.IsSecret(ok) and ok == true)
     elseif event == "SPELL_DATA_LOAD_RESULT" then
         finish("e" .. tostring(id), not API.IsSecret(ok) and ok == true)
-        if described[id] and Live.NeedsOn() then notify("text") end
+        if described[id] and Live.NeedsOn() then textSoon() end
     end
 end)
 
@@ -608,7 +625,7 @@ function Live.Toggled()
         cache.release()
         placed, people, counts, countsFor = nil, nil, {}, nil
         names, retired, pending, queue, queued, nPending, draining = {}, {}, {}, {}, {}, 0, false
-        described = {}
+        described, textToken, textQueued = {}, textToken + 1, false
         redrawToken, redrawQueued = redrawToken + 1, false
         expiryToken = expiryToken + 1
         generation = generation + 1
@@ -643,7 +660,7 @@ Live._test = {
         cache.release()
         placed, people, counts, countsFor = nil, nil, {}, nil
         names, retired, pending, queue, queued, nPending, draining = {}, {}, {}, {}, {}, 0, false
-        described = {}
+        described, textToken, textQueued = {}, textToken + 1, false
         redrawToken, redrawQueued = redrawToken + 1, false
         expiryToken, generation = expiryToken + 1, generation + 1
     end,
