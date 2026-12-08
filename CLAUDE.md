@@ -49,8 +49,10 @@ guild club's per-member read on every roster read, the owner's call).
 Guild invite requests (#9) are shelved.
 Core invites (#107: a core lead warns, then invites the core's online raiders; raiders suggest
 invites) are planned as a load-on-demand plugin, `ParsePartout_CoreLead`, in the same zip:
-`docs/CORE-INVITE.md` (reviewed with Codex to consensus). Next: its measurements, a probe that
-never writes in guild chat (the owner, 2026-12-07).
+`docs/CORE-INVITE.md` (reviewed with Codex to consensus). Its measurements are done (PR A, #110;
+`docs/FOREVER-PROBE.md`); PR B is the plugin's frame (the gate, the contract, the Meneurs page),
+listed and loaded only in a dev build until PR D (`CoreLeadGate.LIVE`). Then C (the core) and D
+(the tab, the page, the live wiring).
 Other guild features come as issues, one at a time.
 
 The name is a pun on *passe-partout* (a master key): the emblem (`docs/images/logo.png`) is a glass
@@ -102,7 +104,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `Levels.lua` → `Accounts.lua` → `Comm.lua` →
+`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `Levels.lua` → `CoreLeadGate.lua` → `Accounts.lua` → `Comm.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `Drawers.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
@@ -203,6 +205,17 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   (`API.AddOnLoaded`, checked when it would speak). A level gained fires no roster event, nor may
   the request, so it asks for the roster every 60 s and reads it 5 s later (GuildSpy's poll),
   also with both announcements off, to keep the levels current; not with GuildSpy loaded.
+- **The core leads' plugin (#107), `docs/CORE-INVITE.md`:** a load-on-demand addon,
+  `ParsePartout_CoreLead`, from **`Plugins\CoreLead\`** (its own TOC and Lua; `.pkgmeta`'s
+  `move-folders` makes it a second folder in the same zip, the deploy copies it as one, and CI's
+  package check lists its files and both TOCs' versions). Its settings and strings are Parse
+  Partout's. **`CoreLeadGate.lua`** loads it: `PP.PLUGIN_API`, the start gate (`coreInvite` on,
+  `Roster.Home()`, a complete read, the player's own row a leader rank, "lead", or the raider rank
+  with a team, "raider"), out of combat, once (a refusal goes to `/pp erreurs`, never retried),
+  then `PP.CoreLead.Refresh()` on every roster notification and switch change. The plugin's first
+  file, `Contract.lua`, sets `ns.ok` only when the API matches; **every other plugin file starts
+  `if not ns.ok then return end`**. Until the plugin works (PR D), `CoreLeadGate.LIVE` is false:
+  only a dev build lists the Meneurs page or loads the plugin.
 - **`Window.lua`**: the standalone window (`ParsePartoutWindow`), a native `PortraitFrameTemplate`
   (a plain fallback when the template is missing), movable, its place saved, closed by Esc
   (`UISpecialFrames`). It hosts the Annuaire's panel; the guild tab borrows the same panel.
@@ -218,7 +231,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Groupes, Artisans, Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Groupes, Meneurs (#107; a dev build only until its PR D), Artisans, Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
   Choices are radio groups (`radios`), not dropdowns.
 - **`Minimap.lua`** (#22): the minimap button and the addon compartment's entry, GuildSpy's

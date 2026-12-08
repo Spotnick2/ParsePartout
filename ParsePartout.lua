@@ -29,6 +29,11 @@ local DEFAULTS = {
     crafters = true,     -- the guild crafters (CraftersLive.lua, #8): its switch; off, no tab, nothing computed
     craftersHideOffline = false,  -- ...and under it, the drawer's "Masquer hors ligne"
     craftersNeeds = true,         -- ...and the drawer's description and Requiert line (#112)
+    coreInvite = true,   -- the core leads' plugin (#107, CoreLeadGate.lua): its switch; off, never loaded, inert
+    coreInviteDelay = 5,          -- ...and under it, a lead's: the seconds between the warnings and the invites
+    coreInviteWhisper = true,     -- ...a whisper to each one invited
+    coreInviteGuild = true,       -- ...a line in guild chat
+    coreInviteSwap = true,        -- ...the notice to someone on an alt, with "inv" (6.8)
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -235,6 +240,26 @@ local function listedChanged()
     PP.Options.Refresh()
 end
 function Settings.SetGroupListedChat(on) setOnByDefault("groupListedChat", on); listedChanged() end
+-- The core leads' plugin (#107, docs/CORE-INVITE.md section 3): its switch,
+-- then a lead's settings under it.
+function Settings.SetCoreInvite(on)
+    setOnByDefault("coreInvite", on)
+    PP.CoreLeadGate.Toggled()
+    PP.Options.Refresh()
+end
+Settings.CORE_INVITE_DELAYS = { 0, 3, 5, 10 }
+-- False for a delay that isn't one of the choices; the setting is left as it was.
+function Settings.SetCoreInviteDelay(seconds)
+    local ok = false
+    for _, v in ipairs(Settings.CORE_INVITE_DELAYS) do if v == seconds then ok = true end end
+    if not ok then return false end
+    if seconds == DEFAULTS.coreInviteDelay then PP.db.coreInviteDelay = nil else PP.db.coreInviteDelay = seconds end
+    PP.Options.Refresh()
+    return true
+end
+function Settings.SetCoreInviteWhisper(on) setOnByDefault("coreInviteWhisper", on); PP.Options.Refresh() end
+function Settings.SetCoreInviteGuild(on) setOnByDefault("coreInviteGuild", on); PP.Options.Refresh() end
+function Settings.SetCoreInviteSwap(on) setOnByDefault("coreInviteSwap", on); PP.Options.Refresh() end
 function Settings.SetGroupListedToast(on) setOnByDefault("groupListedToast", on); listedChanged() end
 function Settings.SetGroupListedCombat(on) setOnByDefault("groupListedCombat", on); listedChanged() end
 -- A rank muted by its key (Directory.RankKey), in ParsePartoutDB.groups.muteRanks:

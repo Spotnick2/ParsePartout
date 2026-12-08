@@ -36,6 +36,7 @@ Crafters.lua
 Roster.lua
 Armory.lua
 Levels.lua
+CoreLeadGate.lua
 Accounts.lua
 Comm.lua
 GroupesLive.lua

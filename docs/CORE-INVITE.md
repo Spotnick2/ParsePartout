@@ -564,7 +564,10 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
 
 1. **A: the measurements** (PartoutProbe `invitations`, section 9). Its results may change 6.
 2. **B: the plugin's frame**: the folder, TOC, packaging, deploy, the load gate and the contract,
-   the Options page and settings; the plugin loads and does nothing yet.
+   the Options page and settings; the plugin loads and does nothing yet. A release between B and
+   D would show an Options page for nothing, so until D only a dev build lists the page and loads
+   the plugin (`CoreLeadGate.LIVE = false`; D sets it). The zip carries the inert plugin folder
+   from B on.
 3. **C: the core and its tests** (`CoreInvite.lua`).
 4. **D: the tab, the page and the live wiring**, then the in-game checklist (two clients).
 

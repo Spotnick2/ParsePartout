@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cffe8b03aParse|r Partout : Meneurs de core
+## Notes: Parse Partout's core invites: a core lead warns their core, then invites it in one go. Loaded by Parse Partout for its leadership and core raiders only.
+## Notes-frFR: Les invitations de core de Parse Partout : un meneur prévient son core, puis l'invite d'un coup. Chargé par Parse Partout pour sa direction et les raiders d'un core seulement.
+## Author: Spotnick
+## IconTexture: Interface\AddOns\ParsePartout\Media\Logo
+## Version: @project-version@
+## X-License: MIT
+## Dependencies: ParsePartout
+## LoadOnDemand: 1
+
+Contract.lua
+CoreLead.lua
