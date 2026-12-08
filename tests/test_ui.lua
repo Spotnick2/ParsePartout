@@ -322,7 +322,8 @@ local emma = personRow("Emma Sapin")
 eq(emma.info:GetText(), "|cffffd100Conclave|r · " .. A.TeamText("orange"), "a leader: rank and team")
 check(A.TeamText("orange"):find("Orange|r", 1, true) and not A.TeamText("orange"):find("Parse", 1, true),
     "  the team's short name")
-eq(A.TeamText("noir"), "|cffb8b8ccNoir|r", "Parse Noir's name lighter than its bar's grey")
+eq(A.TeamText("noir"), "|cffe0e0f5Noir|r", "Parse Noir's name in silver, lighter than its bar")
+eq(A.TeamText("gris"), "|cff9d9d9dGris|r", "  Parse Gris's in the poor-item grey, apart from Noir's (#117)")
 click(headerRow("direction"))
 eq(ParsePartoutDB.annuaire.expanded.direction, false, "  closing a section is saved too")
 
