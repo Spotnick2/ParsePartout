@@ -37,6 +37,11 @@
         pwsh Tools/deploy.ps1 -ProbeOnly -Pack <dir>\ParsePartout_Armory   # ...and an Armory pack (#36)
         pwsh Tools/deploy.ps1 -RemovePack   # take the Armory pack out of AddOns, nothing else
 
+    The core leads' plugin (#107, docs/CORE-INVITE.md section 2) is its own
+    load-on-demand addon: Plugins\CoreLead goes to AddOns\ParsePartout_CoreLead
+    (what the packager's move-folders does), its TOC stamped like ours, its
+    files the ones its TOC lists. Plugins\ never goes into AddOns\ParsePartout.
+
     -Pack copies a built Armory pack folder (docs/ARMORY.md; today the probe's
     dummy, Tools\PartoutProbe\dummy_pack.py) to AddOns\ParsePartout_Armory,
     whole, removing what the folder no longer has. It refuses a folder whose
@@ -217,29 +222,44 @@ $lua = @(Get-Content -LiteralPath (Join-Path $RepoRoot "ParsePartout.toc") | For
 $media = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot "Media") -Filter *.tga -File -ErrorAction SilentlyContinue |
     ForEach-Object { "Media\" + $_.Name })
 $files = @("ParsePartout.toc", "LICENSE") + $lua + $media
-foreach ($f in $files) {
-    $src = Join-Path $RepoRoot $f
-    $to = Join-Path $dest $f
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
-    if ($f -like "*.toc") {
-        $toc = (Get-Content -LiteralPath $src -Raw) -replace '## Version: @project-version@', "## Version: $Version"
-        $toc = $toc -replace '(## Version: [^\r\n]*)(\r?\n)', '$1$2## X-Dev: 1$2'
-        Set-Content -LiteralPath $to -Value $toc -NoNewline
-    } else {
-        Copy-Item -LiteralPath $src -Destination $to -Force
-    }
-    Write-Host "  $f"
-}
-# A file removed from the repo must not linger where the client finds it.
-$keep = $files | ForEach-Object { $_.Replace("/", "\") }
-Get-ChildItem -LiteralPath $dest -File -Recurse | Where-Object { $_.FullName -notlike (Join-Path $dest "Libs\*") } |
-    ForEach-Object {
-        $rel = $_.FullName.Substring($dest.Length + 1)
-        if ($keep -notcontains $rel) {
-            Write-Host "  removing stale $rel" -ForegroundColor DarkYellow
-            Remove-Item -LiteralPath $_.FullName -Force
+
+# Copies $files from $from to $to (a TOC stamped with the version and X-Dev),
+# then removes what $to holds that $files doesn't (outside $to\Libs): a file
+# removed from the repo must not linger where the client finds it.
+function Copy-AddOn($from, $to, $files) {
+    New-Item -ItemType Directory -Force -Path $to | Out-Null
+    foreach ($f in $files) {
+        $src = Join-Path $from $f
+        $out = Join-Path $to $f
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $out) | Out-Null
+        if ($f -like "*.toc") {
+            $toc = (Get-Content -LiteralPath $src -Raw) -replace '## Version: @project-version@', "## Version: $Version"
+            $toc = $toc -replace '(## Version: [^\r\n]*)(\r?\n)', '$1$2## X-Dev: 1$2'
+            Set-Content -LiteralPath $out -Value $toc -NoNewline
+        } else {
+            Copy-Item -LiteralPath $src -Destination $out -Force
         }
+        Write-Host "  $f"
     }
+    $keep = $files | ForEach-Object { $_.Replace("/", "\") }
+    Get-ChildItem -LiteralPath $to -File -Recurse | Where-Object { $_.FullName -notlike (Join-Path $to "Libs\*") } |
+        ForEach-Object {
+            $rel = $_.FullName.Substring($to.Length + 1)
+            if ($keep -notcontains $rel) {
+                Write-Host "  removing stale $rel" -ForegroundColor DarkYellow
+                Remove-Item -LiteralPath $_.FullName -Force
+            }
+        }
+}
+Copy-AddOn $RepoRoot $dest $files
+
+# The core leads' plugin (#107): its TOC and the Lua it lists, nothing else.
+$pluginName = "ParsePartout_CoreLead"
+$pluginSrc = Join-Path $RepoRoot "Plugins\CoreLead"
+$pluginLua = @(Get-Content -LiteralPath (Join-Path $pluginSrc "$pluginName.toc") | ForEach-Object { $_.Trim() } |
+    Where-Object { $_ -notmatch "^#" -and $_ -match "[.]lua$" })
+Write-Host "Deploying $pluginName -> $(Join-Path $AddOnsPath $pluginName)" -ForegroundColor Cyan
+Copy-AddOn $pluginSrc (Join-Path $AddOnsPath $pluginName) (@("$pluginName.toc") + $pluginLua)
 
 Deploy-Recipes $recipesFiles
 

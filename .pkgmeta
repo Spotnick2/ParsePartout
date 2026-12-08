@@ -17,6 +17,13 @@ externals:
     url: https://github.com/Spotnick2/LibForeverRecipes
     tag: r4
 
+# The core leads' plugin (#107, docs/CORE-INVITE.md section 2): its own
+# load-on-demand addon folder beside ParsePartout in the same zip (AltStable's
+# pattern; the packager leaves an empty ParsePartout/Plugins, which the client
+# ignores).
+move-folders:
+  ParsePartout/Plugins/CoreLead: ParsePartout_CoreLead
+
 manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown

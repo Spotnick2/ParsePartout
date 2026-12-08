@@ -51,9 +51,26 @@ for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.l
                         { "GroupesNotify.lua", "GroupesToast.lua" }, { "GroupesToast.lua", "Options.lua" },
                         { "Crafters.lua", "CraftersLive.lua" }, { "CraftersData.lua", "CraftersLive.lua" }, { "CraftersSlots.lua", "CraftersLive.lua" }, { "CraftersNeeds.lua", "CraftersLive.lua" }, { "Roster.lua", "CraftersLive.lua" },
                         { "Armory.lua", "CraftersLive.lua" }, { "CraftersLive.lua", "CraftersTab.lua" }, { "CraftersTab.lua", "CraftersPanel.lua" },
-                        { "Annuaire.lua", "CraftersPanel.lua" }, { "CraftersPanel.lua", "Options.lua" } }) do
+                        { "Annuaire.lua", "CraftersPanel.lua" }, { "CraftersPanel.lua", "Options.lua" },
+                        { "Roster.lua", "CoreLeadGate.lua" }, { "CoreLeadGate.lua", "Options.lua" } }) do
     check(at[pair[1]] and at[pair[2]] and at[pair[1]] < at[pair[2]], pair[1] .. " loads before " .. pair[2])
 end
+
+-- The core leads' plugin's TOC (#107): load-on-demand, after Parse Partout, our version token,
+-- no saved variables of its own.
+local PLUGIN_DIR, PLUGIN_TOC = "Plugins/CoreLead/", "ParsePartout_CoreLead.toc"
+Kit.checkToc(PLUGIN_TOC, { dir = PLUGIN_DIR })
+local ptoc = io.open(PLUGIN_DIR .. PLUGIN_TOC):read("*a")
+for _, line in ipairs({ "## Interface: 16001", "## Dependencies: ParsePartout", "## LoadOnDemand: 1",
+                        "## Version: @project-version@", "## IconTexture: Interface\\AddOns\\ParsePartout\\Media\\Logo" }) do
+    check(ptoc:find("\n" .. line:gsub("%p", "%%%0") .. "\r?\n") or ptoc:find("^" .. line:gsub("%p", "%%%0")), "plugin TOC: " .. line)
+end
+check(not ptoc:find("SavedVariables", 1, true), "  no saved variables: its settings are Parse Partout's")
+check(ptoc:find("\n## Notes%-frFR: "), "  its French notes")
+-- Packaged as its own folder, beside ParsePartout.
+local pkgmeta = io.open(".pkgmeta"):read("*a")
+check(pkgmeta:find("\nmove%-folders:\r?\n  ParsePartout/Plugins/CoreLead: ParsePartout_CoreLead\r?\n"),
+    ".pkgmeta moves the plugin to its own folder")
 
 loadAddon()
 

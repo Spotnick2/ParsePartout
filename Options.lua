@@ -8,7 +8,7 @@
 -- One page ran past the bottom of the Settings panel (#67), so the main page
 -- holds what belongs to the whole addon (the window, What's new, the minimap
 -- button, the languages) and each feature module has a page of its own, as
--- GlassChat does: Annuaire, Groupes, Versions, Niveau 60. A new module adds its
+-- GlassChat does: Annuaire, Groupes, Meneurs, Artisans, Versions, Niveau 60. A new module adds its
 -- page to PAGES. Every control of every page is built on the first show of any
 -- of them. The list's names are read in the language at login: a category's
 -- name is Blizzard's field, never written after registration, so a language
@@ -140,13 +140,14 @@ local function boardOn() return PP.db.groupBoard ~= false end
 local function levelCap() return API.LevelCap() end
 
 -- The pages: the main one first, then each module's, in the list's order.
--- key: the locale key of its name and title (arg() its argument).
+-- key: the locale key of its name and title (arg() its argument). listed(),
+-- when given, says at login whether the page is registered at all.
 local PAGES = {}
 
-local function page(key, build, arg)
+local function page(key, build, arg, listed)
     local frame = key and CreateFrame("Frame") or panel
     frame:Hide()
-    PAGES[#PAGES + 1] = { frame = frame, key = key, arg = arg, build = build }
+    PAGES[#PAGES + 1] = { frame = frame, key = key, arg = arg, build = build, listed = listed }
 end
 
 local function pageName(p) return p.arg and L(p.key, p.arg()) or L(p.key) end
@@ -303,6 +304,46 @@ PP.Roster.OnChange(function()
     end
 end)
 
+-- The core leads (#107, docs/CORE-INVITE.md section 3): the switch, then a
+-- lead's settings under it, greyed out while it is off. Only a leadership rank
+-- sees them (CoreLeadGate.Mode); anyone else, a line saying so. Listed only
+-- where the plugin may load (CoreLeadGate.Available: a dev build until #107's
+-- PR D).
+page("OPTIONS_CORELEAD", function(f, p)
+    local head = title(p)
+    local switch = check(f, head, -4, -16, "coreInvite", "OPTIONS_COREINV_ON", on("coreInvite"),
+        PP.Settings.SetCoreInvite)
+    local switchHint = hint(f, switch, "OPTIONS_COREINV_HINT")
+    local member = note(f, "OPTIONS_COREINV_MEMBER")
+    member:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -12)
+    Options._test.coreInviteMember = member
+    local lead = {}
+    local delay = label(f, "OPTIONS_COREINV_DELAY", "GameFontNormal")
+    delay:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -12)
+    lead[#lead + 1] = delay
+    local choices = {}
+    for _, v in ipairs(PP.Settings.CORE_INVITE_DELAYS) do choices[#choices + 1] = { v, "OPTIONS_COREINV_DELAY_" .. v } end
+    local last, group = radios(f, delay, choices, function() return PP.db.coreInviteDelay end,
+        PP.Settings.SetCoreInviteDelay)
+    Options._test.coreInviteDelayRadios = group
+    for _, rb in ipairs(group) do lead[#lead + 1] = rb; lead[#lead + 1] = rb.label end
+    local whisper = check(f, last, -4, -12, "coreInviteWhisper", "OPTIONS_COREINV_WHISPER", on("coreInviteWhisper"),
+        PP.Settings.SetCoreInviteWhisper, on("coreInvite"))
+    local guild = check(f, whisper, 0, -4, "coreInviteGuild", "OPTIONS_COREINV_GUILD", on("coreInviteGuild"),
+        PP.Settings.SetCoreInviteGuild, on("coreInvite"))
+    local swap = check(f, guild, 0, -4, "coreInviteSwap", "OPTIONS_COREINV_SWAP", on("coreInviteSwap"),
+        PP.Settings.SetCoreInviteSwap, on("coreInvite"))
+    local swapHint = hint(f, swap, "OPTIONS_COREINV_SWAP_HINT")
+    for _, w in ipairs({ whisper, guild, swap, swapHint }) do lead[#lead + 1] = w end
+    refreshers[#refreshers + 1] = function()
+        local isLead = PP.CoreLeadGate.Mode() == "lead"
+        local enabled = PP.db.coreInvite ~= false
+        for _, w in ipairs(lead) do w:SetShown(isLead) end
+        for _, rb in ipairs(group) do if enabled then rb:Enable() else rb:Disable() end end
+        member:SetShown(not isLead)
+    end
+end, nil, function() return PP.CoreLeadGate.Available() end)
+
 -- The guild crafters (#8): their switch, then under it Masquer hors ligne and
 -- the recipes' description and Requiert line (#112).
 page("OPTIONS_CRAFTERS", function(f, p)
@@ -368,9 +409,11 @@ function Options.Register()
     end
     for i = 2, #PAGES do
         local p = PAGES[i]
-        p.frame.name = pageName(p)
-        local ok, err = pcall(Settings.RegisterCanvasLayoutSubcategory, category, p.frame, p.frame.name)
-        if not ok then API.Fail("options pages", err) end
+        if not p.listed or p.listed() then
+            p.frame.name = pageName(p)
+            local ok, err = pcall(Settings.RegisterCanvasLayoutSubcategory, category, p.frame, p.frame.name)
+            if not ok then API.Fail("options pages", err) end
+        end
     end
 end
 
