@@ -826,3 +826,27 @@ Read from both accounts' logs and B's chat (the owner's screenshot).
   character, online, so the whisper reached B. The probe now refuses an alt that is B or is
   online in the roster (`hasAlt`), and its first step says "a character that is NOT logged in".
 - No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the invitations procedure, first run, M1 M2 M4 (2026-12-08, build 71309)
+
+Run #677 on A, the owner's two accounts. **B accepted every invite by itself**, 0.5 s after it:
+GlassPearls' Social pearl ("Accept group invites from people you know", on by default) was on
+on both accounts. So the cases that need B not to answer are left for a rerun with it off.
+- **M1, an invite from a timer** (`C_PartyInfo.InviteUnit` 5 s after the click): it went, and B
+  joined after it. **From `GROUP_ROSTER_UPDATE`** (B left; A invited again from the event, no
+  click): it went too, and B joined. Neither needs a click.
+- **M2, the convert from `GROUP_ROSTER_UPDATE`** (`C_PartyInfo.ConvertToRaid`, no click) on B's
+  join: a raid 0.21 s after the call, with `ERR_PARTY_CONVERTED_TO_RAID`.
+- **M4, the lines measured** (by the global they match):
+  - the invite sent: "You have invited %s to join %s", which the probe's matcher names
+    `ERR_ARENA_TEAM_INVITE_SS` (the first global of that shape): the plugin matches the group's
+    own global, never a shape;
+  - B joining: `ERR_JOINED_GROUP_S`, then `ERR_SET_LOOT_GROUP` and `ERR_SET_LOOT_THRESHOLD_S`;
+  - B already in the group: `ERR_ALREADY_IN_GROUP_S`, 0.2 s after the call;
+  - a made-up name: `ERR_BAD_PLAYER_NAME_S`, 0.3 s after.
+- **Not measured, B accepting by itself:** the decline (`ERR_DECLINE_GROUP_S`), the invite left
+  to expire, a second invite while one is pending (the second met B already in the group), and a
+  pending invite across A's `/reload`. The owner also saw an invite popup on B while it was
+  already in the group, a step before: its cause isn't known (Social's accept, a second invite).
+- **Not measured, no alt named:** the offline alt's invite.
+- No Parse Partout or PartoutProbe error in Bugsy.
