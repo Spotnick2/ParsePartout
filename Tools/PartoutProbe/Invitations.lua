@@ -1048,6 +1048,16 @@ local function thirdSet()
     if not thirdGuid() then return false, "the third isn't in the guild's roster" end
     return true, "B and the third set"
 end
+-- M7 without a third character (the owner has two accounts, 2026-12-08): a
+-- step that needs C is passed over when none was named, its own `when` (if
+-- any) asked only when one was.
+local function withThird(fn)
+    return function()
+        if not plainString(L.state.third) then return false, "no third character C" end
+        if fn then return fn() end
+        return true
+    end
+end
 
 -- On B: C suggested from a timer.
 local function suggestTimer()
@@ -1214,27 +1224,31 @@ local INV = steps("inv", {
 
 local SUGGESTIONS = steps("suggestions", {
     title = "Core invites (#107): M7 a suggested invite, answered from the event",
-    rev = 3,
-    { text = "Needs a third character C, online, not in a group, who agreed (asked by whisper, never in guild chat).\n"
-        .. "Here and on B: /fp partout tiers <C's First Surname>.\nFrom B, whisper this character: test",
-      when = armPeer, wait = thirdSet, timeout = 900, leave = endAwait },
+    rev = 4,
+    { text = "From B, whisper this character: test", when = armPeer, wait = peerSet, timeout = 600, leave = endAwait },
+    { text = "A third character C, online, not in a group, who agreed (asked by whisper, never in guild chat)?\n"
+        .. "Here and on B: /fp partout tiers <C's First Surname>.\n"
+        .. "No C: press Skip. The steps that need C are passed over; B's rights are still read.",
+      wait = thirdSet, timeout = 900 },
     { text = "Press Invite (this click). On B, accept.", button = "Invite", run = inviteB("group") },
     { text = "Waiting for B in the group.", wait = waitFor(grouped, "B in the group"), timeout = 120 },
     { text = "B's role as this client sees it.", auto = true, run = readPeerRole },
     { text = "On B: /fp steps partout suggerer, then press Read there. Then Next here." },
-    { text = "On B: press Suggest (from a click). Don't answer the popup here yet.", when = markConfirmations,
+    { text = "On B: press Suggest (from a click). Don't answer the popup here yet.", when = withThird(markConfirmations),
       wait = confirmations(1), timeout = 300, check = confirmations(1) },
-    { text = "Did Blizzard's popup show here, asking to invite C?", ask = true, screenshot = "suggestion popup" },
-    { text = "Ask C by whisper: did C get an invite before you answered? (Yes: C got one already)", ask = true },
-    { text = "Decline the popup here. Then Next." },
-    { text = "Auto-answer armed. On B: press Suggest in 5 s (a timer).", when = armAuto, wait = confirmations(1),
+    { text = "Did Blizzard's popup show here, asking to invite C?", ask = true, screenshot = "suggestion popup",
+      when = withThird() },
+    { text = "Ask C by whisper: did C get an invite before you answered? (Yes: C got one already)", ask = true,
+      when = withThird() },
+    { text = "Decline the popup here. Then Next.", when = withThird() },
+    { text = "Auto-answer armed. On B: press Suggest in 5 s (a timer).", when = withThird(armAuto), wait = confirmations(1),
       timeout = 300, leave = disarmAuto, check = autoAnswered },
-    { text = "Did the popup here close by itself, or never show?", ask = true },
-    { text = "Ask C: did the invite arrive? (C declines it)", ask = true },
+    { text = "Did the popup here close by itself, or never show?", ask = true, when = withThird() },
+    { text = "Ask C: did the invite arrive? (C declines it)", ask = true, when = withThird() },
     { text = "Optional, with a fourth character D who agreed (Skip otherwise): on B press Suggest (C), then type /invite D.\n"
         .. "C's is held here until a later confirmation, then answered by itself; D's popup must stay for you.",
-      when = armQueue, wait = queueDone, timeout = 300, check = queueCheck, leave = disarmAuto },
-    { text = "Did D's popup stay up for you to decide? (Decline it)", ask = true },
+      when = withThird(armQueue), wait = queueDone, timeout = 300, check = queueCheck, leave = disarmAuto },
+    { text = "Did D's popup stay up for you to decide? (Decline it)", ask = true, when = withThird() },
     { text = "Press Convert (this click).", button = "Convert", run = function() convert("click"); return true end },
     { text = "Waiting for the raid.", wait = convertVerdict, timeout = 30, check = convertVerdict },
     { text = "On B: press Read (a raid, not assistant). Then Next." },
@@ -1245,16 +1259,17 @@ local SUGGESTIONS = steps("suggestions", {
 
 local SUGGERER = steps("suggerer", {
     title = "Core invites (#107): M7 on B, the suggestions and B's rights",
-    rev = 3,
-    { text = "Name C here: /fp partout tiers <C's First Surname>. In A's party, press Read.", when = begin,
+    rev = 4,
+    { text = "With a third character C, name it here first: /fp partout tiers <C's First Surname> (none: the\n"
+        .. "suggestion steps are passed over). In A's party, press Read.", when = begin,
       button = "Read", run = function() return readRights("party") end },
-    { text = "Press Suggest: InviteUnit(C) from this click.", button = "Suggest",
+    { text = "Press Suggest: InviteUnit(C) from this click.", button = "Suggest", when = withThird(),
       run = function() return invite(L.state.third, "suggest-click", "click") end, produces = "suggest-click" },
-    { text = "Press Suggest in 5 s: from a timer.", button = "Suggest in 5 s", run = suggestTimer,
+    { text = "Press Suggest in 5 s: from a timer.", button = "Suggest in 5 s", run = suggestTimer, when = withThird(),
       produces = "suggest-timer" },
     { text = "Waiting for the timed suggestion to go.", wait = suggestSent, timeout = SUGGEST_WAIT, check = suggestSent,
-      leave = cancelTimers },
-    { text = "Optional (D): press Suggest, then type /invite D. Skip otherwise.", button = "Suggest",
+      leave = cancelTimers, when = withThird() },
+    { text = "Optional (D): press Suggest, then type /invite D. Skip otherwise.", button = "Suggest", when = withThird(),
       run = function() return invite(L.state.third, "suggest-queue", "click") end, produces = "suggest-queue" },
     { text = "When A has converted to a raid: press Read.", button = "Read", run = function() return readRights("raid") end },
     { text = "When A has made you an assistant: press Read.", button = "Read",
@@ -1314,7 +1329,7 @@ local SOCIAL = steps("social", {
 })
 
 NS._test = NS._test or {}
-NS._test.invitations = { I = I, S = S, chat = chat, invite = invite, collected = collected, onRoster = onRoster,
+NS._test.invitations = { I = I, S = S, chat = chat, withThird = withThird, invite = invite, collected = collected, onRoster = onRoster,
     timerInvite = timerInvite, armReinvite = armReinvite, armInv = armInv, invCheck = invCheck, armAuto = armAuto,
     markConfirmations = markConfirmations, confirmations = confirmations, warnClick = warnClick, warnTimer = warnTimer,
     burstVerdict = burstVerdict, convertCheck = convertCheck, convertVerdict = convertVerdict, slotY = slotY, isInv = isInv,

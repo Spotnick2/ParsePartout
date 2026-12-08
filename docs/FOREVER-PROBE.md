@@ -290,8 +290,10 @@ earlier evidence aside and puts the taint log back.
   no-op; a saved value is restored on Stop, Back, a skipped Taint off and the probe's next load
   (a `/reload` mid-exercise). Its counts (rebuilds, `FeatureAvailabilityChanged`, open requests)
   end the procedure; the session reads `Logs\taint.log`.
-- **suggestions** on A and **suggerer** on B (M7): run only with a consenting third character
-  C (asked by whisper, never in guild chat). B suggests C from a click (the popup decides), then
+- **suggestions** on A and **suggerer** on B (M7): the suggestion needs a consenting third
+  character C (asked by whisper, never in guild chat). The owner has none (2026-12-08): with no
+  C named (Skip on the third's step), every step that needs C is passed over, and B's rights in
+  a party, a raid and as assistant are still read. B suggests C from a click (the popup decides), then
   from a timer with A's auto-answer armed (only a SUGGEST whose GUID is C's roster GUID, the
   queue's head, once per event); B's panel waits for its timed suggestion to go before moving on.
   Optionally a fourth character D's suggestion behind it: C's is held until a later

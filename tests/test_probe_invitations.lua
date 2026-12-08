@@ -338,6 +338,32 @@ for name, def in pairs(P) do
     end
 end
 check(every, "every step of the six procedures has the leave")
+-- M7 without a third character (the owner, 2026-12-08): the steps that need
+-- C are passed over, their own `when` never asked; B's rights still read.
+local savedThird, asked = T.state.third, false
+T.state.third = nil
+local function passed(def, from, to)
+    local all = true
+    for i = from, to do
+        if type(def[i].when) ~= "function" or def[i].when() then all = false; print("not passed: " .. i) end
+    end
+    return all
+end
+check(passed(P.suggestions, 7, 15), "no C: suggestions' C steps passed over")
+check(passed(P.suggerer, 2, 5), "  and suggerer's")
+for i = 16, #P.suggestions do
+    check(P.suggestions[i].when == nil, "  suggestions' step " .. i .. " (the convert, B's rights) still runs")
+end
+for i = 6, #P.suggerer do
+    check(P.suggerer[i].when == nil, "  suggerer's step " .. i .. " still runs")
+end
+check(P.suggestions[2].wait and not P.suggestions[2].when, "  the third's step: a wait the owner skips")
+eq(P.suggestions[1].wait, P.invitations[1].wait, "  B's \"test\" its own step, as in invitations")
+check(not V.withThird(function() asked = true; return true end)(), "  no C: false")
+check(not asked, "  the step's own when not asked")
+T.state.third = savedThird
+check(V.withThird(function() asked = true; return true end)(), "a C named: the step's own when decides")
+check(asked, "  asked")
 
 -- M1: each path recorded; B absent after one gets a click invite, and the
 -- grouped M4 case needs B in the group (Codex, #110).

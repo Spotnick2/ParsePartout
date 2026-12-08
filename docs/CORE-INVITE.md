@@ -442,7 +442,9 @@ refuses any other chat type, and its test checks that.
   true)` from the event, no click, on the queue's head read once. **M7 passes** only if C is
   invited, Blizzard's popup for the answered invite closes (or never shows), and a second pending
   confirmation queued behind it still gets its own popup for A to decide (Codex F3); else 6.9's
-  setting is not offered. **Without a third character, M7 isn't run:** the raider page's **Suggérer** (a click, the
+  setting is not offered. **The owner has no third character** (2026-12-08: two accounts, a relog
+  is the only other character): the procedures pass over the steps that need C (Skip on the
+  third's step) and still read B's rights. **Without a third character, M7 isn't run:** the raider page's **Suggérer** (a click, the
   client's own behaviour) ships checked by the in-game checklist with a guildmate, and 6.9's
   setting is not offered.
 - **Not measurable with two clients:** whether pending invites count against the party's 5 (6.4
