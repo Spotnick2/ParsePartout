@@ -662,7 +662,11 @@ end
 --------------------------------------------------------------------------------
 
 Panel.H = { section = 26, recipe = 20, info = 18, reagent = 22, summary = 26, person = 24, alt = 38, mine = 26,
-            offline = 20, note = 48 }
+            offline = 20, note = 48, desc = 20, needs = 20 }
+-- The kinds whose text wraps: their height is their text's, at least Panel.H's
+-- (#112: a description, the Requiert line).
+Panel.WRAPS = { desc = true, needs = true }
+Panel.LABEL = "|cffffd100"     -- the Requiert line's label, the game's gold
 Panel.WHISPER_W = 74       -- Chuchoter, right of each crafter playing
 Panel.SKILL_W = 32         -- the skill column, left of it
 Panel.SKILL_X = Panel.WHISPER_W + 6
@@ -701,6 +705,17 @@ function BUILD.info(f)
     f.text:SetPoint("RIGHT", f, "RIGHT", 0, 0)
     f.text:SetWordWrap(false)
 end
+-- A wrapping line (#112): its text from the top, at the content's width
+-- (Panel.WrapHeight).
+local function wrapping(f, object)
+    f.text = font(f, object, "LEFT")
+    f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -3)
+    f.text:SetWordWrap(true)
+end
+-- The recipe spell's description, in the game's tooltip gold.
+function BUILD.desc(f) wrapping(f, "GameFontNormal") end
+-- Requiert : the station and the tools.
+function BUILD.needs(f) wrapping(f, "GameFontHighlight") end
 function BUILD.reagent(f)
     f.icon = f:CreateTexture(nil, "ARTWORK")
     f.icon:SetSize(18, 18)
@@ -997,6 +1012,14 @@ function Panel.DetailElements(row, detail)
             local info = Panel.RecipeInfo(r.spell)
             if info then add({ kind = "info", text = info }) end
         end
+        -- What the recipe does and needs besides its materials (#112): its
+        -- description when the game has one, then Requiert.
+        local desc = Live.Description(r.spell)
+        if desc then add({ kind = "desc", text = desc }) end
+        local needs = Live.Needs(r.spell)
+        if #needs > 0 then
+            add({ kind = "needs", text = Panel.LABEL .. L("CRAFTERS_NEEDS") .. "|r " .. table.concat(needs, ", ") })
+        end
         add({ kind = "section", text = L("CRAFTERS_MATERIALS"), right = L("CRAFTERS_BAGS_NEED"), tip = "CRAFTERS_HAVE_TIP" })
         for _, rg in ipairs(r.reagents) do
             add({ kind = "reagent", item = rg.item, count = Panel.HaveText(rg.have, rg.need) })
@@ -1163,7 +1186,7 @@ local function drawElement(f, el)
         f.right:ClearAllPoints()
         f.right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -(el.rightX or 0), 6)
         f:EnableMouse(el.tip ~= nil)
-    elseif el.kind == "recipe" or el.kind == "note" or el.kind == "info" then
+    elseif el.kind == "recipe" or el.kind == "note" or el.kind == "info" or el.kind == "desc" or el.kind == "needs" then
         f.text:SetText(el.text)
     elseif el.kind == "reagent" then
         f.icon:SetTexture(itemIcon(el.item) or 134400)
@@ -1204,6 +1227,13 @@ local function drawElement(f, el)
         f.label:SetText(el.here and L("CRAFTERS_MINE_HERE")
                         or L("CRAFTERS_MINE_ALT") .. (el.guess and " " .. Panel.GUESS or ""))
     end
+end
+
+-- A wrapping line's height (#112): its text's at the content's width, with
+-- its margins, never less than its kind's.
+function Panel.WrapHeight(f, min)
+    f.text:SetWidth(du.content:GetWidth() or 0)
+    return math.max(min, math.ceil((f.text:GetStringHeight() or 0) + 6))
 end
 
 function Panel.DrawDrawer()
@@ -1256,6 +1286,10 @@ function Panel.DrawDrawer()
         f:SetHeight(h)
         f.el = el
         drawElement(f, el)
+        if Panel.WRAPS[el.kind] then
+            h = Panel.WrapHeight(f, h)
+            f:SetHeight(h)
+        end
         du.tops[#du.tops + 1] = y
         du.heights[#du.heights + 1], du.kinds[#du.kinds + 1], du.frames[#du.frames + 1] = h, el.kind, f
         y = y + h
@@ -1440,6 +1474,12 @@ end)
 Live.OnChange(function(what)
     if what == "toggle" then
         if not Live.On() then view.selected = nil end
+        return
+    end
+    -- A recipe's description came (#112): the drawer alone.
+    if what == "text" then
+        local page = PP.CraftersTab.Page()
+        if page and page:IsVisible() and ui then Panel.DrawDrawer() end
         return
     end
     -- The bags change the materials' counts: the drawer alone, unless the

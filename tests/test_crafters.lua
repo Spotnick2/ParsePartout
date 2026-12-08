@@ -316,4 +316,31 @@ for spell, slot in pairs(SLOTS) do
 end
 eq(table.concat(stray, ","), "", "  every slotted spell is one of its enchantments, on a known slot")
 
+-- CraftersNeeds.lua (Tools/crafters_needs.py, #112) names every station and
+-- tool the library's recipes need, in both languages: a library with a new
+-- one goes red here until the file is generated again. Each of its ids is one
+-- the library uses.
+local NEEDS = ParsePartout.CraftersNeeds
+local usedStations, usedTools, unnamed, withNeeds = {}, {}, {}, 0
+local function named(e) return type(e) == "table" and type(e.en) == "string" and e.en ~= ""
+                                and type(e.fr) == "string" and e.fr ~= "" end
+for spell, r in lib:Recipes() do
+    if r.station or r.tools then withNeeds = withNeeds + 1 end
+    if r.station then
+        usedStations[r.station] = true
+        if not named(NEEDS.STATIONS[r.station]) then unnamed[#unnamed + 1] = "station " .. r.station end
+    end
+    for _, c in ipairs(r.tools or {}) do
+        usedTools[c] = true
+        if not named(NEEDS.TOOLS[c]) then unnamed[#unnamed + 1] = "tool " .. c end
+    end
+end
+check(withNeeds > 1000, "the library gives stations and tools (r4): " .. withNeeds .. " recipes")
+eq(table.concat(unnamed, ","), "", "  each named in English and French")
+local strayNeeds = {}
+for id in pairs(NEEDS.STATIONS) do if not usedStations[id] then strayNeeds[#strayNeeds + 1] = "station " .. id end end
+for id in pairs(NEEDS.TOOLS) do if not usedTools[id] then strayNeeds[#strayNeeds + 1] = "tool " .. id end end
+eq(table.concat(strayNeeds, ","), "", "  and every name is one a recipe needs")
+eq(NEEDS.STATIONS[1].fr, "Enclume", "  the client's French: the anvil")
+
 done("test_crafters")

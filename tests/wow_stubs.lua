@@ -802,6 +802,14 @@ C_Spell = {
         if s and not s.cold then return s.name end
     end,
     GetSpellTexture = function(id) local s = WoW.spells[id]; return s and (s.icon or 136243) end,
+    -- A spell's description (#112): "" while its data isn't loaded (the API's
+    -- documentation: SpellDocumentation.lua), nil for no spell.
+    GetSpellDescription = function(id)
+        local s = WoW.spells[id]
+        if not s then return nil end
+        return (not s.cold and s.desc) or ""
+    end,
+    IsSpellDataCached = function(id) local s = WoW.spells[id]; return s ~= nil and not s.cold end,
     RequestLoadSpellData = function(id)
         table.insert(WoW.spellRequests, id)
         WoW.answerNow()

@@ -1,0 +1,160 @@
+"""Generates CraftersNeeds.lua: the names of the stations and tools the recipes
+of LibForeverRecipes need (#112; docs/CRAFTERS.md, "The detail drawer"), in
+English and in French.
+
+The library (r4 and later) gives each recipe's station (a SpellFocusObject id)
+and tools (TotemCategory ids), ids only. The names are the client's own, from
+those two tables in enUS and frFR (References/Forever/db and its frFR folder,
+saved by the shared wago.py, never the site):
+
+    python References/Tools/Wago/wago.py get SpellFocusObject TotemCategory --build <build>
+    python References/Tools/Wago/wago.py get SpellFocusObject TotemCategory --build <build> --locale frFR
+
+Only the ids the library uses are written. The library is $LIBFOREVERRECIPES,
+else ../LibForeverRecipes.
+
+    python Tools/crafters_needs.py [--build 1.60.1.71309] [--check]
+
+--check exits 1 when CraftersNeeds.lua differs from what it would write. An id
+the tables don't name stops the run: the drawer would show "Poste nº N".
+"""
+import argparse
+import csv
+import glob
+import os
+import re
+import sys
+
+DB = 'C:/Projects/WoW/References/Forever/db'
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(REPO, 'CraftersNeeds.lua')
+
+# A record's fields (LibForeverRecipes.lua's header): line, learn, orange,
+# yellow, green, grey, makes, level, reagents, src, enchant, station, tools,
+# toolitems. Counted from 0.
+STATION, TOOLS = 11, 12
+
+
+def library_path():
+    env = os.environ.get('LIBFOREVERRECIPES')
+    base = env if env else os.path.join(os.path.dirname(REPO), 'LibForeverRecipes')
+    if not os.path.isfile(os.path.join(base, 'LibForeverRecipes.lua')):
+        # A worktree: the library is beside the main checkout.
+        base = os.path.join(REPO.split(os.sep + '.claude' + os.sep)[0], '..', 'LibForeverRecipes')
+    return os.path.join(base, 'LibForeverRecipes.lua')
+
+
+def fields_of(body):
+    """A record's top-level fields, a {...} field kept whole."""
+    out, depth, cur = [], 0, ''
+    for ch in body:
+        if ch == ',' and depth == 0:
+            out.append(cur.strip())
+            cur = ''
+            continue
+        if ch == '{':
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+        cur += ch
+    out.append(cur.strip())
+    return out
+
+
+def library_needs(path):
+    """The station ids and tool ids the library's recipes use."""
+    stations, tools = set(), set()
+    with open(path, encoding='utf-8') as f:
+        for line in f:
+            m = re.match(r'^\[(\d+)\]=\{(.*)\},?\s*$', line)
+            if not m:
+                continue
+            fields = fields_of(m.group(2))
+            if len(fields) > STATION and fields[STATION] not in ('', 'nil'):
+                stations.add(int(fields[STATION]))
+            if len(fields) > TOOLS and fields[TOOLS].startswith('{'):
+                for t in fields[TOOLS].strip('{}').split(','):
+                    if t.strip():
+                        tools.add(int(t))
+    return stations, tools
+
+
+def newest_build():
+    files = glob.glob(os.path.join(DB, 'frFR', 'forever-totemcategory-*.csv'))
+    if not files:
+        sys.exit('no frFR TotemCategory table: python References/Tools/Wago/wago.py get '
+                 'SpellFocusObject TotemCategory --locale frFR')
+    def key(p):
+        return [int(x) for x in re.search(r'-(\d+(?:\.\d+)+)\.csv$', p).group(1).split('.')]
+    return re.search(r'-(\d+(?:\.\d+)+)\.csv$', max(files, key=key)).group(1)
+
+
+def names(table, build, locale):
+    folder = os.path.join(DB, 'frFR') if locale == 'frFR' else DB
+    path = os.path.join(folder, 'forever-%s-%s.csv' % (table, build))
+    if not os.path.isfile(path):
+        sys.exit('missing %s: python References/Tools/Wago/wago.py get %s --build %s%s'
+                 % (path, table, build, ' --locale frFR' if locale == 'frFR' else ''))
+    with open(path, encoding='utf-8', newline='') as f:
+        return {int(r['ID']): r['Name_lang'] for r in csv.DictReader(f)}
+
+
+def lua_string(s):
+    return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+
+def block(label, ids, en, fr):
+    lines = ['    %s = {' % label]
+    missing = []
+    for i in sorted(ids):
+        e, f = en.get(i, ''), fr.get(i, '')
+        if not e or not f:
+            missing.append(i)
+            continue
+        lines.append('        [%d] = { en = %s, fr = %s },' % (i, lua_string(e), lua_string(f)))
+    lines.append('    },')
+    return lines, missing
+
+
+def build_text(build, stations, tools):
+    s_lines, s_missing = block('STATIONS', stations, names('spellfocusobject', build, 'enUS'),
+                               names('spellfocusobject', build, 'frFR'))
+    t_lines, t_missing = block('TOOLS', tools, names('totemcategory', build, 'enUS'),
+                               names('totemcategory', build, 'frFR'))
+    if s_missing or t_missing:
+        sys.exit('no name at %s for stations %s, tools %s' % (build, s_missing, t_missing))
+    lines = [
+        '-- Generated by Tools/crafters_needs.py from SpellFocusObject and TotemCategory',
+        '-- %s (enUS, frFR): never edit by hand. The names of the stations and tools' % build,
+        '-- the recipes of LibForeverRecipes need (#112; docs/CRAFTERS.md, "The detail',
+        '-- drawer"); an id not here shows "Poste nº N" / "Outil nº N".',
+        'ParsePartout = ParsePartout or {}',
+        'ParsePartout.CraftersNeeds = {',
+        '    BUILD = "%s",' % build,
+    ] + s_lines + t_lines + ['}', '']
+    return '\n'.join(lines)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--build')
+    ap.add_argument('--check', action='store_true')
+    a = ap.parse_args()
+    build = a.build or newest_build()
+    stations, tools = library_needs(library_path())
+    if not stations:
+        sys.exit('the library has no stations: LibForeverRecipes r4 or later is needed')
+    text = build_text(build, stations, tools)
+    if a.check:
+        with open(OUT, encoding='utf-8', newline='') as f:
+            same = f.read().replace('\r\n', '\n') == text
+        print('CraftersNeeds.lua is %s' % ('current' if same else 'OUT OF DATE'))
+        return 0 if same else 1
+    with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text)
+    print('%d stations, %d tools, SpellFocusObject and TotemCategory %s' % (len(stations), len(tools), build))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
