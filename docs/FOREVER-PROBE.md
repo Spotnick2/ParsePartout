@@ -784,3 +784,26 @@ branch, `crafters-same-read` cf86638. With the crafters' page open 1 min:
 - Run #909's crafters step also showed #97 (the drawer's thumb held still: 1,996
   `CraftersPanel.ClipDrawer` calls, against 361 in #907).
 - No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the social procedure, M5 (2026-12-08, build 71309)
+
+Run #675, one client (A), the owner's English client at UI scale 0.64, PartoutProbe `fea509b`
+(the social procedure is the same in `ec0d013`). Every check passed.
+- **The tab:** under the Social window's 4 pooled side tabs, 3.0 px below the lowest (our slot
+  at -354 from the window's top, each tab 55 high). The same after Esc and `O` again (the window
+  reopened). The screenshots show it in line with Blizzard's tabs.
+- **The page:** level 8, over Blizzard's content at 7. It covers the whole content area (the
+  owner: yes), and the window's tabs stay clickable. The window's title stays Blizzard's
+  ("Friends") under our page: ours to draw if the plugin wants its own.
+- **What closes it:** a pooled tab's click, the selected one included (ours hides, the page
+  under it shows); another pooled tab; the Raid key, through `OpenToTabRequested` with tab 4 (the
+  window went to its Raid page: yes); one Esc closes the whole window (yes).
+- **The taint log** (`taintLog` 1, then back to 0, each read back): Blizzard's Raid page used
+  under ours (its buttons, Raid Info) wrote **no line**: `Logs	aint.log` is unchanged since
+  2026-12-04, and that session shows the client writes it live (its lines' times match the file's).
+- **The counts:** the window shown 3 times, pooled clicks 3, placements 3, open requests 1;
+  no rebuild while shown and no `FeatureAvailabilityChanged`. Each show's `Reset()` rebuilds the
+  pool, and the tab was in its slot after each, but **a rebuild while the window shows** (the
+  callback, e.g. Quick Join's list changing) **isn't measured**: nothing in the session caused
+  one. The plugin places its tab on that callback too (CORE-INVITE.md section 5).
+- No Parse Partout or PartoutProbe error in Bugsy.
