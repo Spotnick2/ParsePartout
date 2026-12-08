@@ -548,6 +548,7 @@ end
 local function resetGroup()
     WoW.group, WoW.roles, WoW.level = nil, { true, true, true }, 40
     WoW.partyInvites, WoW.inviteThrows = {}, nil
+    WoW.converts, WoW.convertRefused = 0, nil
     WoW.finderStyle, WoW.canUseFinder = 2, true      -- Vanilla, usable
     WoW.activities = {}
 end
@@ -576,6 +577,8 @@ function IsInGroup() return WoW.group ~= nil end
 function IsInRaid() return WoW.group ~= nil and WoW.group.raid == true end
 function GetNumGroupMembers() return WoW.group and #WoW.group.units + 1 or 0 end
 function UnitIsGroupLeader(unit) return unit == "player" and WoW.group ~= nil and WoW.group.leader == true end
+-- The core invites (#107): a raid assistant (WoW.group.assistant).
+function UnitIsGroupAssistant(unit) return unit == "player" and WoW.group ~= nil and WoW.group.assistant == true end
 function UnitGUID(unit)
     if unit == "player" then return playerGuid() end
     local u = unitOf(unit)
@@ -594,6 +597,12 @@ C_PartyInfo = {
     InviteUnit = function(name)
         if WoW.inviteThrows then error(WoW.inviteThrows) end
         table.insert(WoW.partyInvites, name)
+    end,
+    -- The core invites (#107): each call counted in WoW.converts; the group
+    -- becomes a raid unless WoW.convertRefused (M2: 0.2 s later, an event).
+    ConvertToRaid = function()
+        WoW.converts = (WoW.converts or 0) + 1
+        if WoW.group and not WoW.convertRefused then WoW.group.raid = true end
     end,
 }
 

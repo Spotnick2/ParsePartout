@@ -4,8 +4,9 @@
 -- leader rank or the raider rank with a team), out of combat (else at the
 -- combat's end, the gate read again), and once: a refusal is recorded, never
 -- retried. Loaded, it hears every roster notification and switch change. A
--- PLUGIN_API mismatch installs nothing. A release lists no Meneurs page and
--- loads nothing until the plugin works (CoreLeadGate.LIVE). The plugin's TOC
+-- PLUGIN_API mismatch installs nothing. A release lists the Meneurs page and
+-- loads the plugin since PR D; without CoreLeadGate.LIVE, only a dev build
+-- does (checked with LIVE turned off). The plugin's TOC
 -- and packaging: test_toc. Every name is
 -- invented.
 dofile("tests/wow_stubs.lua")
@@ -57,7 +58,7 @@ C_AddOns.LoadAddOn = function(name)
     return true, nil
 end
 
--- A release first: no Meneurs page, nothing loaded, even for a leader.
+-- A release first: LIVE, so the Meneurs page and the plugin for a leader.
 as("lead", "Lead Orange")
 WoW.addonVersion = "1.5.0"
 local PP = loadAddon()
@@ -67,10 +68,10 @@ local function names()
     for i = 2, #WoW.categories do out[#out + 1] = WoW.categories[i].name end
     return table.concat(out, ", ")
 end
-eq(names(), "Annuaire, Groupes, Artisans, Versions, Niveau 60", "a release lists no Meneurs page")
+eq(names(), "Annuaire, Groupes, Meneurs, Artisans, Versions, Niveau 60", "a release lists the Meneurs page (LIVE)")
 PP.Roster.Update()
 eq(Gate.Mode(), "lead", "  a leader rank is the lead mode")
-eq(loads, 0, "  and a release loads nothing (CoreLeadGate.LIVE)")
+eq(loads, 1, "  and a release loads the plugin (CoreLeadGate.LIVE)")
 WoW.addonVersion = "dev"
 
 -- From here a dev build. A fresh session: the gate idle, no plugin.
@@ -203,11 +204,13 @@ PP.db.coreInvite = nil
 WoW.combat = true
 PP.Roster.Update()
 eq(Gate.Status(), "waiting", "waiting once more")
-WoW.addonVersion = "1.5.0"   -- a release, unnoticed until the gate is read
+WoW.addonVersion = "1.5.0"   -- a release before LIVE, unnoticed until the gate is read
+Gate.LIVE = false
 WoW.combat = false
 WoW.fire("PLAYER_REGEN_ENABLED")
 eq(loads, 0, "  a gate that no longer holds at the combat's end: nothing loads")
 WoW.addonVersion = "dev"
+Gate.LIVE = true
 
 -- A roster event's read queued as the combat ends (Codex, #119): the gate
 -- waits for it, and a demotion it brings means nothing loads.
@@ -353,8 +356,11 @@ PP.PLUGIN_API = 1
 fresh()
 state("pas encore chargé", "the gate holds, no read heard yet")
 WoW.addonVersion = "1.5.0"
+Gate.LIVE = false
 state(nil, "a release before LIVE: no line")
 check(not erreurs("Meneurs"), "  /pp erreurs says nothing of it")
+Gate.LIVE = true
+state("pas encore chargé", "  a release with LIVE: the line")
 WoW.addonVersion = "dev"
 
 -- /pp meneur: the state; in a dev build, a test mode that makes the logged-in
@@ -408,6 +414,7 @@ eq(Gate.Mode(), nil, "  and sets nothing")
 check(has(pp("meneur"), "Meneurs : chargé"), "  /pp meneur still says where it stands")
 Gate.LIVE = false
 check(not has(pp("meneur"), "Meneurs"), "a release before LIVE: /pp meneur isn't a command")
+Gate.LIVE = true
 WoW.addonVersion = "dev"
 pp("meneur essai non")
 

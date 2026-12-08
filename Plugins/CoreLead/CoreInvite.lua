@@ -40,7 +40,44 @@ function CoreInvite.CanInvite(g)
 end
 
 local function snap(c)
-    return { guid = c.guid, name = c.name, class = c.class, level = c.level, online = c.online == true }
+    return { guid = c.guid, name = c.name, class = c.class, classToken = c.classToken, level = c.level,
+             online = c.online == true }
+end
+
+-- A Lua pattern for a client format string: each %s or %N$s captures a name.
+function CoreInvite.LinePattern(fmt)
+    local out, i = {}, 1
+    while i <= #fmt do
+        local s, e = fmt:find("^%%%d%$s", i)
+        if not s then s, e = fmt:find("^%%s", i) end
+        if s then
+            out[#out + 1] = "(.+)"
+            i = e + 1
+        else
+            local c = fmt:sub(i, i)
+            out[#out + 1] = c:find("^[%^%$%(%)%%%.%[%]%*%+%-%?]") and "%" .. c or c
+            i = i + 1
+        end
+    end
+    return "^" .. table.concat(out) .. "$"
+end
+
+-- A system line against the run's formats ({ kind, fmt } in order): the
+-- kind and the name it gives; for a format naming nobody, the line itself as
+-- the kind (shown as the client wrote it). nil for any other line.
+function CoreInvite.ParseLine(text, formats)
+    if type(text) ~= "string" then return nil end
+    for _, f in ipairs(formats) do
+        if type(f.fmt) == "string" then
+            if f.kind then
+                local name = text:match(CoreInvite.LinePattern(f.fmt))
+                if name then return f.kind, name end
+            elseif text == f.fmt then
+                return text
+            end
+        end
+    end
+    return nil
 end
 
 -- The team's people, frozen (section 4, 6.8): its leaders and raiders but the

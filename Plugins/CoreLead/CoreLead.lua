@@ -1,6 +1,8 @@
 -- CoreLead.lua: what Parse Partout calls on the plugin, PP.CoreLead (#107,
--- docs/CORE-INVITE.md section 2). PR B's frame: Refresh() reads the gate and
--- keeps the mode; the tab, the page and the runs come with PR C and D.
+-- docs/CORE-INVITE.md section 2). Refresh() reads the gate and keeps the
+-- mode; a change of mode or of the raider's team is an authority change
+-- (section 3): any run ends, the row feedback goes, the page is rebuilt.
+-- The run is live (CoreInviteLive) in the lead mode only.
 
 local _, ns = ...
 if not ns.ok then return end
@@ -18,11 +20,19 @@ local mode, team
 -- or a complete read where the player's row has no mode; an incomplete read
 -- changes nothing.
 function CoreLead.Refresh()
+    local was, wasTeam = mode, team
     if not (Gate.Enabled() and PP.Roster.Home()) then
         mode, team = nil, nil
     elseif PP.Roster.CompleteRows() then
         mode, team = Gate.Mode()
     end
+    if mode ~= was or team ~= wasTeam then PP.CoreInviteTab.Reset() end
+    -- Only the lead mode is live: leaving it ends a run going, with its line.
+    PP.CoreInviteLive.SetActive(mode == "lead")
+    PP.CoreInviteTab.Refresh()
 end
 
 function CoreLead.Mode() return mode, team end
+
+-- /pp meneur: the page. Prints why when it can't open.
+function CoreLead.Open() return PP.CoreInviteTab.Open() end

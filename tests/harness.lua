@@ -196,6 +196,102 @@ function newLFGParentFrame(opts)
     return f, fx
 end
 
+-- Blizzard's Social window as far as the core invites' tab uses it
+-- (Blizzard_SocialUI, forever 71309: SocialUI.lua, SocialUI.xml,
+-- SocialUITemplates.lua; the social run, M5): SocialUIFrame (410 x 675), its
+-- BattleNetBar, its content frames at level 7, its side tabs from a pool (55
+-- high, the first at TOPRIGHT (0, -122), each next 3 px under the previous),
+-- rebuilt at every Reset() (the show, SOCIAL_UI_SYSTEM_STATUS_UPDATED, the
+-- FeatureAvailabilityChanged callback), a released button reused by the next
+-- acquire with its OnClick kept; its callback registry (RegisterCallback,
+-- TriggerEvent) and ToggleSocialUI. The frame and its tabs are guarded.
+-- Returns the frame and its driver:
+--   click(i)        the i-th pooled tab's click (SelectTab)
+--   setCount(n)     how many tabs the next Reset() makes
+--   feature()       a feature's availability changed: Reset(), then the callback
+--   status()        SOCIAL_UI_SYSTEM_STATUS_UPDATED: Reset(), then the event
+--   openTo(type)    SocialUIControl.OpenToTab: OpenToTabRequested
+--   tabs()          the pooled tabs now
+function newSocialUIFrame(opts)
+    opts = opts or {}
+    local f = CreateFrame("Frame", "SocialUIFrame", UIParent)
+    f:SetFrameStrata("MEDIUM")
+    f:SetFrameLevel(1)
+    f:SetSize(410, 675)
+    f.BattleNetBar = CreateFrame("Frame", nil, f)
+    for _, key in ipairs({ "FriendsList", "RaidFrame" }) do
+        f[key] = CreateFrame("Frame", nil, f)
+        f[key]:SetFrameLevel(7)
+    end
+    f.Event = { FeatureAvailabilityChanged = "FeatureAvailabilityChanged", OpenToTabRequested = "OpenToTabRequested",
+                OpenToTabAndSideWindowRequested = "OpenToTabAndSideWindowRequested" }
+    local callbacks = {}
+    function f:RegisterCallback(event, fn, owner)
+        callbacks[event] = callbacks[event] or {}
+        table.insert(callbacks[event], { fn = fn, owner = owner })
+    end
+    function f:TriggerEvent(event, ...)
+        for _, c in ipairs(callbacks[event] or {}) do c.fn(c.owner, ...) end
+    end
+    local active, spare, made = {}, {}, {}
+    local count = opts.tabs or 4
+    local B
+    function f:EnumerateTabs()
+        local i = 0
+        return function()
+            i = i + 1
+            return active[i]
+        end
+    end
+    local function reset()
+        for _, t in ipairs(active) do
+            t:Hide()
+            spare[#spare + 1] = t
+        end
+        active = {}
+        for i = 1, count do
+            local t = table.remove(spare, 1)
+            if not t then
+                t = CreateFrame("Button", nil, f, "LargeSideTabButtonTemplate")
+                t:SetSize(43, 55)
+                t:SetScript("OnClick", function(self) B.selectedTab = self._index end)
+                made[#made + 1] = t
+                guard(t, "SocialUIFrame tab " .. #made)
+            end
+            t._index = i
+            t:ClearAllPoints()
+            if i == 1 then t:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -122) else t:SetPoint("TOPLEFT", active[i - 1], "BOTTOMLEFT", 0, -3) end
+            t:Show()
+            active[i] = t
+        end
+    end
+    f:SetScript("OnShow", function() reset() end)
+    f:Hide()
+    WoW.loadedAddOns["Blizzard_SocialUI"] = true
+    B = guard(f, "SocialUIFrame")
+    _G.ToggleSocialUI = function()
+        if f:IsShown() then HideUIPanel(f) else ShowUIPanel(f) end
+    end
+
+    local fx = { B = B }
+    function fx.click(i)
+        local t = active[i]
+        t._scripts.OnClick(t, "LeftButton")
+    end
+    function fx.setCount(n) count = n end
+    function fx.feature()
+        reset()
+        f:TriggerEvent("FeatureAvailabilityChanged")
+    end
+    function fx.status()
+        reset()
+        WoW.fire("SOCIAL_UI_SYSTEM_STATUS_UPDATED")
+    end
+    function fx.openTo(tabType) f:TriggerEvent("OpenToTabRequested", tabType) end
+    function fx.tabs() return active end
+    return f, fx
+end
+
 -- Blizzard's profession window as far as the crafters' tab uses it
 -- (Blizzard_Professions, forever 71139: ProfessionsFrame.xml; the artisans
 -- runs #645 and #647): ProfessionsFrame (MEDIUM, 673 x 594), the overview

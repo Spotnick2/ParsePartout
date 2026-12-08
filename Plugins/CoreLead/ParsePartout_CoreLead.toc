@@ -11,4 +11,6 @@
 
 Contract.lua
 CoreInvite.lua
+CoreInviteLive.lua
+CoreInviteTab.lua
 CoreLead.lua
