@@ -846,7 +846,26 @@ on both accounts. So the cases that need B not to answer are left for a rerun wi
   - a made-up name: `ERR_BAD_PLAYER_NAME_S`, 0.3 s after.
 - **Not measured, B accepting by itself:** the decline (`ERR_DECLINE_GROUP_S`), the invite left
   to expire, a second invite while one is pending (the second met B already in the group), and a
-  pending invite across A's `/reload`. The owner also saw an invite popup on B while it was
+  pending invite across A's `/reload`: measured in the rerun below. The owner also saw an invite popup on B while it was
   already in the group, a step before: its cause isn't known (Social's accept, a second invite).
 - **Not measured, no alt named:** the offline alt's invite.
+- No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the invitations procedure, the rerun (2026-12-08, build 71309)
+
+Runs #680 and #681 (A's `/reload`) on A, PartoutProbe `70a11db`, B with GlassPearls' Social
+automation off: B answered each invite by hand. M1 and M2 again as in run #677 (the timer's and
+the event's invites both went; the raid 0.23 s after the convert from the event).
+- **Declined:** `ERR_DECLINE_GROUP_S` naming B, 2.8 s after the invite (B's click).
+- **Left unanswered:** B's popup went away by itself, and A got **`ERR_DECLINE_GROUP_S`** naming
+  B **60.5 s** after the invite. **An expired invite reads on A exactly as a decline**: the same
+  line, only the time differs. The expiry is about 60 s.
+- **A second invite while one is pending:** `ERR_ALREADY_IN_GROUP_S` naming B, 0.2 s after the
+  call, and B still had **one** popup. The line can't tell "pending from us" from "in another
+  group".
+- **Across A's `/reload`:** an invite sent before the reload stays live. B accepted it after A's
+  loading screen and joined A's group (a party).
+- **Not measured:** the offline alt's invite (no alt named in this run: `/fp partout alt` holds
+  the name in memory only, so a `/reload` after it forgets it), and B in **another** group (needs
+  a third character, which the owner doesn't have).
 - No Parse Partout or PartoutProbe error in Bugsy.

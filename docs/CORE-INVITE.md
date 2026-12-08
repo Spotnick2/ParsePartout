@@ -430,6 +430,14 @@ refuses any other chat type, and its test checks that.
   it matches, and whether it carries the target's full name. "Already in a group" needs B in
   **another** group: a consenting third character if one is at hand, else left unverified (and
   the row stays `no answer`). Joined and converted are not parsed (the group says them).
+  **Measured (runs #677, #680, 2026-12-08, FOREVER-PROBE.md):** M1 both paths and M2 work without
+  a click (a raid 0.2 s after the convert). A decline and an expiry give the **same** line,
+  `ERR_DECLINE_GROUP_S`, the expiry about 60 s after the invite, so a `failed` reason says
+  "declined or expired". A second invite to a target with one pending gives
+  `ERR_ALREADY_IN_GROUP_S` (the pending table already prevents it). A pending invite survives A's
+  `/reload`: the target can still join, which a new run's room count must allow for, since the
+  table is gone. Unknown name: `ERR_BAD_PLAYER_NAME_S`. Still open: the offline alt, and a target
+  in another group (no third character).
 - **M6** B whispers `inv` to A from an alt in the guild, then from its main: `CHAT_MSG_WHISPER`'s
   text, sender and 12th argument (the GUID): each present, secret or not; whether A could match
   the whole word and resolve the GUID to the expected roster character (Codex F6). Then A invites
