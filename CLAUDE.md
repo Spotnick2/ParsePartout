@@ -52,7 +52,8 @@ invites) are planned as a load-on-demand plugin, `ParsePartout_CoreLead`, in the
 `docs/CORE-INVITE.md` (reviewed with Codex to consensus). Its measurements are done (PR A, #110;
 `docs/FOREVER-PROBE.md`); PR B is the plugin's frame (the gate, the contract, the Meneurs page),
 listed and loaded only in a dev build until PR D (`CoreLeadGate.LIVE`). Then C (the core) and D
-(the tab, the page, the live wiring).
+(the tab, the page, the live wiring). PR C's core is `Plugins\CoreLead\CoreInvite.lua` (pure,
+every client call injected, `tests\test_core_invite.lua`).
 Other guild features come as issues, one at a time.
 
 The name is a pun on *passe-partout* (a master key): the emblem (`docs/images/logo.png`) is a glass
