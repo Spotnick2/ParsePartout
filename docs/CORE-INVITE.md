@@ -570,7 +570,19 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
    from B on. To see it from any character, a dev build's `/pp meneur essai meneur` (or
    `raider <équipe>`, `non`) sets the mode for the session whatever the rank; `/pp meneur` and
    `/pp erreurs` say where the plugin stands.
-3. **C: the core and its tests** (`CoreInvite.lua`).
+3. **C: the core and its tests** (`Plugins/CoreLead/CoreInvite.lua`, `tests/test_core_invite.lua`).
+   What the measurements settled is built in: M1, M2 and M6 confirmed invites from a timer or
+   an event and the convert from an event, so there is no **Inviter** or **Inviter les
+   suivants** click (6.3, 6.4) and an `inv` is weighed at once (6.8); the warnings leave from a
+   timer, 0.2 s apart (M3 (b)); a decline and an expiry are one reason (M4). 6.9 (accepting
+   suggestions) isn't in it: M7 wasn't run. **Passer en raid** stays (a convert not seen after
+   5 s). The pending table's own expiry is 75 s (M4's ~60 s and a margin; the decline line
+   usually clears an entry first). The system lines reach the core already parsed by shape
+   (`declined`, `grouped`, `notfound`, or a kind with no name); the parsing is D's. After Codex on
+   #120: `grouped` fails its row but keeps the seat reserved (a duplicate invite to a pending
+   target gives the same line, M4); `notfound` counts only against a row whose warning whisper
+   went out; a guild line that fails with whispers off leaves the ticked rows `not warned` even
+   when swap notices go on; a raid seen while **Passer en raid** waits ends the wait.
 4. **D: the tab, the page and the live wiring**, then the in-game checklist (two clients).
 
 ## 12. The owner's decisions (2026-12-07)

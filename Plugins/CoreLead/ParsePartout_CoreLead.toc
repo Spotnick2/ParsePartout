@@ -10,4 +10,5 @@
 ## LoadOnDemand: 1
 
 Contract.lua
+CoreInvite.lua
 CoreLead.lua
