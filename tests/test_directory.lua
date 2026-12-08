@@ -334,8 +334,10 @@ case({ r("Rex Oak"), ava("Alt de Rex Rouge") }, "Ava Ash", "alt of Rex Oak", "  
 case({ r("Mila Sauge"), ava("Mila Rouge Bleu") }, "Ava Ash", "bleu", "  'Mila Rouge Bleu': Parse Bleu, as v1.0.0 read it")
 eq(D.SECTIONS[7], "rouge", "  its section last of the teams, after Parse Noir")
 local red, brick = D.SECTION_COLORS.rouge, D.SECTION_COLORS.unlinked
-check(red[1] > 0.85 and red[2] < 0.3 and math.abs(red[1] - brick[1]) + math.abs(red[2] - brick[2]) > 0.25,
-      "  a clear red, apart from the brick of Alts à relier")
+local orange = D.SECTION_COLORS.orange
+check(red[1] > 0.85 and red[2] < 0.35 and math.abs(red[1] - brick[1]) + math.abs(red[2] - brick[2]) + math.abs(red[3] - brick[3]) > 0.3
+      and math.abs(red[2] - orange[2]) + math.abs(red[3] - orange[3]) > 0.3,
+      "  a clear red (the Discord dot's), apart from Alts à relier's brick and from Orange")
 -- Cycles break on the settled team, in either order.
 for _, order in ipairs({ { 1, 2 }, { 2, 1 } }) do
     local rows = { r("Zane Oak", "Main: Rex Orange"), r("Rex Orange", "Main: Zane Oak") }

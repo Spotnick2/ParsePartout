@@ -38,7 +38,7 @@ Directory.TEAMS = {
     { key = "bleu",  color = { 0.26, 0.50, 0.92 }, text = { 0.40, 0.62, 1.00 } },
     { key = "mauve", color = { 0.62, 0.40, 0.88 } },
     { key = "noir",  color = { 0.36, 0.36, 0.40 }, text = { 0.72, 0.72, 0.80 } },
-    { key = "rouge", color = { 0.90, 0.20, 0.20 } },
+    { key = "rouge", color = { 0.96, 0.28, 0.37 } },   -- the Discord category's dot (#114)
 }
 -- A team's former names: a note that still says one names that team, while
 -- officers edit the notes one by one (#37: Parse Vert became Parse Orange,
