@@ -8,7 +8,8 @@
 -- character's own row in it eligible for a mode: a leader rank ("lead"), or
 -- the raider rank with a team ("raider", the person's team). Out of combat,
 -- else at PLAYER_REGEN_ENABLED, where the whole gate is read again. Checked at
--- every roster notification and when the switch changes.
+-- every roster notification and when the switch changes; never while a
+-- roster event's read is queued (its notification reads the gate again).
 --
 -- A refused load (disabled, missing) or one that raised is recorded once in
 -- /pp erreurs and not tried again this session. Once loaded, every roster
@@ -97,6 +98,10 @@ function Gate.Check()
     if status == "loaded" then return refresh() end
     if status == "refused" then return end
     if not (Gate.Available() and Gate.Enabled() and Gate.Mode()) then return stopWaiting() end
+    -- A roster event's read is queued (Roster.Changed's second): the newest
+    -- read may be out of date (a demotion, a note edited), so the plugin waits
+    -- for it, and its notification reads the gate again (Codex, #119).
+    if PP.Roster.Pending() then return stopWaiting() end
     if API.InCombat() then
         if status == "waiting" then return end
         status = "waiting"

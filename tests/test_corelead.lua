@@ -209,6 +209,34 @@ WoW.fire("PLAYER_REGEN_ENABLED")
 eq(loads, 0, "  a gate that no longer holds at the combat's end: nothing loads")
 WoW.addonVersion = "dev"
 
+-- A roster event's read queued as the combat ends (Codex, #119): the gate
+-- waits for it, and a demotion it brings means nothing loads.
+fresh()
+as("lead", "Lead Orange")
+WoW.combat = true
+PP.Roster.Update()
+eq(Gate.Status(), "waiting", "a lead in combat: waiting")
+as("member")
+PP.Roster.Changed()                     -- the demotion's event, its read a second away
+check(PP.Roster.Pending(), "  a read queued")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(loads, 0, "  the combat over with a read queued: nothing loads yet")
+WoW.advance(PP.Roster.COALESCE)
+check(not PP.Roster.Pending(), "  the read lands")
+eq(loads, 0, "  and its demotion: never loaded")
+eq(Gate.Status(), "idle", "  idle")
+-- The same with no change: the queued read's notification loads it.
+as("lead", "Lead Orange")
+PP.Roster.Update()
+fresh()
+PP.Roster.Changed()
+S.SetCoreInvite(false)
+S.SetCoreInvite(true)
+eq(loads, 0, "the switch on with a read queued: it waits for the read")
+WoW.advance(PP.Roster.COALESCE)
+eq(loads, 1, "  the read lands, the gate holds: loaded")
+
 -- A refused load: recorded once with the client's reason, never tried again.
 fresh()
 refuse = "DISABLED"

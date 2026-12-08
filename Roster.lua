@@ -208,6 +208,10 @@ function Roster.Changed()
     end)
 end
 
+-- Whether a roster event's read is queued (Changed): the newest read may be
+-- out of date until it lands and notifies. CoreLeadGate waits for it (#107).
+function Roster.Pending() return pending == true end
+
 -- Asks the server for a fresh roster, at most every REQUEST_GAP seconds in one
 -- guild, and only in the guild the addon is for.
 function Roster.Request()
