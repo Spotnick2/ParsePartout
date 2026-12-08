@@ -3,6 +3,16 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## Unreleased
+
+- **Annuaire** : dans la colonne Rang · Équipe, Gris et Noir ne se ressemblent plus : Gris en gris,
+  Noir en argent.
+
+---
+
+- **Directory**: in the Rank · Team column, Gris and Noir no longer look alike: Gris in grey, Noir
+  in silver.
+
 ## v1.4.0
 
 - **Annuaire** : bienvenue à **Parse Rouge**, le nouveau core de la guilde ! Une note « Parse

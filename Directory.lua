@@ -35,13 +35,14 @@ Directory.RANKS = {
 -- Gris, Orange, Bleu and Mauve are Warcraft Logs' parse colours (#666666,
 -- #ff8000, #0070ff, #a335ee: the guild's name and its teams come from them;
 -- the owner, #114). Noir and Rouge are their Discord categories' dots; Noir
--- near-black, so it stays apart from the parse grey.
+-- near-black, so it stays apart from the parse grey. In a row, Gris is WoW's
+-- poor-item grey and Noir a bright silver, told apart at a glance (#117).
 Directory.TEAMS = {
-    { key = "gris",  color = { 102 / 255, 102 / 255, 102 / 255 }, text = { 0.82, 0.83, 0.86 } },   -- #666666
+    { key = "gris",  color = { 102 / 255, 102 / 255, 102 / 255 }, text = { 157 / 255, 157 / 255, 157 / 255 } },   -- #666666; text #9d9d9d
     { key = "orange", color = { 1, 128 / 255, 0 } },                               -- #ff8000
     { key = "bleu",  color = { 0, 112 / 255, 1 }, text = { 0.40, 0.62, 1.00 } },   -- #0070ff
     { key = "mauve", color = { 163 / 255, 53 / 255, 238 / 255 } },              -- #a335ee
-    { key = "noir",  color = { 0.17, 0.16, 0.19 }, text = { 0.72, 0.72, 0.80 } },
+    { key = "noir",  color = { 0.17, 0.16, 0.19 }, text = { 0.88, 0.88, 0.96 } },   -- text: silver (#117)
     { key = "rouge", color = { 0.96, 0.28, 0.37 } },   -- the Discord category's dot (#114)
 }
 -- A team's former names: a note that still says one names that team, while
