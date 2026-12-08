@@ -5,6 +5,21 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.4.0",
+        fr = {
+            "• |cffe8b03aAnnuaire|r : bienvenue à |cffe8b03aParse Rouge|r, le nouveau core de la guilde ! Une note « Parse Rouge » range son raideur dans sa section, en rouge, après Parse Noir.",
+            "• |cffe8b03aAnnuaire|r : les équipes prennent les couleurs des parses de Warcraft Logs : Parse Gris en gris, Parse Bleu en bleu, Parse Mauve en mauve, Parse Orange en orange. Parse Noir passe au presque noir.",
+            "• |cffe8b03aArtisans|r : les détails d'une recette disent ce qu'elle fait (sa description, quand le jeu en a une : les enchantements, la fonte) et ce qu'elle requiert en plus des composants : l'enclume, la forge, le métier à tisser, le marteau de forgeron, le bâtonnet runique… Une option les masque (Options > Artisans).",
+            "• |cffe8b03aArtisans|r : le niveau de compétence où s'apprend une recette vient maintenant des données du jeu lui-même. Beaucoup sont plus bas qu'avant.",
+        },
+        en = {
+            "• |cffe8b03aDirectory|r: welcome to |cffe8b03aParse Rouge|r, the guild's new core! A \"Parse Rouge\" note puts its raider in its section, in red, after Parse Noir.",
+            "• |cffe8b03aDirectory|r: the teams wear Warcraft Logs' parse colours: Parse Gris in grey, Parse Bleu in blue, Parse Mauve in purple, Parse Orange in orange. Parse Noir turns near-black.",
+            "• |cffe8b03aCrafters|r: a recipe's details say what it does (its description, when the game has one: enchantments, smelting) and what it needs besides its materials: the anvil, the forge, the loom, the blacksmith hammer, the runed rod… An option hides them (Options > Crafters).",
+            "• |cffe8b03aCrafters|r: the skill a recipe is learned at now comes from the game's own data. Many are lower than before.",
+        },
+    },
+    {
         version = "1.3.1",
         fr = {
             "• |cffe8b03aPlus léger, encore|r : la page des artisans ouverte ne se redessine plus chaque fois que le jeu relit la liste de la guilde sans que rien n'ait changé.",
