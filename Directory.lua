@@ -32,15 +32,16 @@ Directory.RANKS = {
 -- the displayed names ("Parse Orange") are Locale.lua's SECTION_<key>.
 -- `color` tints a team's header bar; `text`, when given, is its name's colour
 -- in a row, lighter than the offline grey (a dark grey reads as disabled).
--- Orange, Bleu and Mauve are Warcraft Logs' parse colours (#ff8000, #0070ff,
--- #a335ee: the guild's name and its teams come from them; the owner, #114);
--- Rouge is its Discord category's red.
+-- Gris, Orange, Bleu and Mauve are Warcraft Logs' parse colours (#666666,
+-- #ff8000, #0070ff, #a335ee: the guild's name and its teams come from them;
+-- the owner, #114). Noir and Rouge are their Discord categories' dots; Noir
+-- near-black, so it stays apart from the parse grey.
 Directory.TEAMS = {
-    { key = "gris",  color = { 0.62, 0.63, 0.66 }, text = { 0.82, 0.83, 0.86 } },
+    { key = "gris",  color = { 102 / 255, 102 / 255, 102 / 255 }, text = { 0.82, 0.83, 0.86 } },   -- #666666
     { key = "orange", color = { 1, 128 / 255, 0 } },                               -- #ff8000
     { key = "bleu",  color = { 0, 112 / 255, 1 }, text = { 0.40, 0.62, 1.00 } },   -- #0070ff
     { key = "mauve", color = { 163 / 255, 53 / 255, 238 / 255 } },              -- #a335ee
-    { key = "noir",  color = { 0.36, 0.36, 0.40 }, text = { 0.72, 0.72, 0.80 } },
+    { key = "noir",  color = { 0.17, 0.16, 0.19 }, text = { 0.72, 0.72, 0.80 } },
     { key = "rouge", color = { 0.96, 0.28, 0.37 } },   -- the Discord category's dot (#114)
 }
 -- A team's former names: a note that still says one names that team, while
@@ -233,9 +234,18 @@ end
 -- except for a new team word: it counts in a "Parse Orange" label, and in a
 -- note with none of v1.0.0's team words that isn't a name (`asName`: an
 -- explicit link, or a whole name found for a `wholeOnly` note).
+-- A note of team words alone ("Rouge/Bleu", "Orange - Bleu") names no name:
+-- it is read with every team word, so two teams are none (Codex on #115).
+-- Unless the note is a name (`asName`: "Rouge", a member named Rouge).
+local function onlyTeams(words)
+    for _, w in ipairs(words) do
+        if not TEAM_WORD[w] and w ~= "parse" then return false end
+    end
+    return #words > 0
+end
 function Directory.NoteTeam(note, asName)
     local words = Directory.Words(note)
-    if labelled(words) then return teamIn(words, TEAM_WORD) end
+    if labelled(words) or (not asName and onlyTeams(words)) then return teamIn(words, TEAM_WORD) end
     if asName or hasLegacy(words) then return teamIn(words, LEGACY_WORD) end
     return teamIn(words, TEAM_WORD)
 end

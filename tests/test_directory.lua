@@ -325,6 +325,15 @@ case({ ava("Vert/Orange") }, "Ava Ash", "orange", "'Vert/Orange': one team")
 eq(D.TeamOf("Parse Rouge"), "rouge", "'Parse Rouge' names Parse Rouge (#114)")
 eq(D.TeamOf("rouge"), "rouge", "  'rouge' alone, lower case")
 eq(D.TeamOf("Parse Rouge/Bleu"), nil, "  'Parse Rouge/Bleu': two teams, none")
+-- The roster's path (NoteTeam, Codex on #115): a note of team words alone
+-- with two teams is none, a new word among them or not.
+case({ r("Rex Oak"), ava("Rouge/Bleu") }, "Ava Ash", "noteam", "  'Rouge/Bleu' in the roster: two teams, none")
+case({ r("Rex Oak"), ava("Bleu - Rouge") }, "Ava Ash", "noteam", "  'Bleu - Rouge': none")
+case({ r("Rex Oak"), ava("Orange/Bleu") }, "Ava Ash", "noteam", "  'Orange/Bleu': none too")
+case({ r("Rex Oak"), ava("Rouge") }, "Ava Ash", "rouge", "  'Rouge' alone: the team")
+case({ r("Rex Oak"), ava("Bleu Bleu") }, "Ava Ash", "bleu", "  one team twice: the team")
+eq(D.NoteTeam("Rouge", true), nil, "  'Rouge' read as a member's name: no team, as v1.0.0 read it")
+eq(D.NoteTeam("Rouge/Bleu", true), "bleu", "  a name's note keeps v1.0.0's reading")
 eq(D.TeamOf("Rougeaud"), nil, "  'Rougeaud' names no team")
 case({ r("Orange Tank"), ava("Parse Rouge - Tank") }, "Ava Ash", "rouge", "  'Parse Rouge - Tank': the team")
 case({ r("Rex Oak"), ava("Rouge - Heal") }, "Ava Ash", "rouge", "  'Rouge - Heal' without a Rouge Heal: the team")
@@ -333,11 +342,13 @@ case({ r("Rex Rouge"), ava("Rex Rouge") }, "Ava Ash", "alt of Rex Rouge",
 case({ r("Rex Oak"), ava("Alt de Rex Rouge") }, "Ava Ash", "alt of Rex Oak", "  'Alt de Rex Rouge': Rex by first name")
 case({ r("Mila Sauge"), ava("Mila Rouge Bleu") }, "Ava Ash", "bleu", "  'Mila Rouge Bleu': Parse Bleu, as v1.0.0 read it")
 eq(D.SECTIONS[7], "rouge", "  its section last of the teams, after Parse Noir")
--- Orange, Bleu and Mauve in Warcraft Logs' parse colours (the owner, #114).
+-- Gris, Orange, Bleu and Mauve in Warcraft Logs' parse colours (the owner, #114).
 local function hex(c) return string.format("%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
                                            math.floor(c[3] * 255 + 0.5)) end
-eq(hex(D.SECTION_COLORS.orange) .. " " .. hex(D.SECTION_COLORS.bleu) .. " " .. hex(D.SECTION_COLORS.mauve),
-   "ff8000 0070ff a335ee", "Orange, Bleu, Mauve: the parse colours")
+eq(hex(D.SECTION_COLORS.gris) .. " " .. hex(D.SECTION_COLORS.orange) .. " " .. hex(D.SECTION_COLORS.bleu) .. " "
+   .. hex(D.SECTION_COLORS.mauve), "666666 ff8000 0070ff a335ee", "Gris, Orange, Bleu, Mauve: the parse colours")
+local gris, noir = D.SECTION_COLORS.gris, D.SECTION_COLORS.noir
+check(gris[1] - noir[1] > 0.15 and gris[2] - noir[2] > 0.15, "  Noir darker than the parse grey, apart from it")
 local red, brick = D.SECTION_COLORS.rouge, D.SECTION_COLORS.unlinked
 local orange = D.SECTION_COLORS.orange
 check(red[1] > 0.85 and red[2] < 0.35 and math.abs(red[1] - brick[1]) + math.abs(red[2] - brick[2]) + math.abs(red[3] - brick[3]) > 0.3
