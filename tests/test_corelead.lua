@@ -258,6 +258,77 @@ for i = 2, #files do
     eq(first, "if not ns.ok then return end", "  " .. files[i] .. " starts with the guard")
 end
 
+-- /pp erreurs says where the plugin stands: loaded and how, or why not, the
+-- first reason found, in French.
+local function state(text, why)
+    eq(Gate.StateText(), text, why)
+end
+-- What /pp erreurs prints now (newChat: only the new lines), found as plain text.
+local function erreurs(text)
+    newChat()
+    SlashCmdList.PARSEPARTOUT("erreurs")
+    for _, line in ipairs(newChat()) do
+        if line:find(text, 1, true) then return true end
+    end
+    return false
+end
+local function said(text, why) check(erreurs("Meneurs : " .. text), why) end
+fresh()
+S.SetCoreInvite(false)
+state("non chargé : désactivé dans les options", "the switch off")
+WoW.guild.name = "Autre Guilde"
+as("lead", "Lead Orange")
+PP.Roster.Update()
+S.SetCoreInvite(true)
+state("non chargé : hors de Parse Partout", "another guild")
+WoW.guild.name = "Parse Partout"
+fresh()
+as("member")
+WoW.guild.members[3].guid = nil
+PP.Roster.Update()
+state("non chargé : la liste de la guilde n'est pas encore complète", "an incomplete read")
+WoW.guild.members[3].guid = guidOf(0xC03)
+PP.Roster.Update()
+state("non chargé : le rang Member n'est ni de la direction, ni celui des raiders", "a member's rank, named as the client gives it")
+said("non chargé : le rang Member", "  /pp erreurs says it")
+as("raider", "")
+PP.Roster.Update()
+state("non chargé : raider sans équipe (sa note n'en nomme pas)", "a raider without a team")
+WoW.playerName = "Zoé"
+PP.Roster.Update()
+state("non chargé : ce personnage n'est pas dans la liste de la guilde", "a character not in the roster")
+WoW.playerName = "Aline"
+as("raider", "Orange")
+WoW.combat = true
+PP.Roster.Update()
+state("chargement après le combat", "in combat")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+state("chargé, mode raider (Orange)", "loaded as a raider, the team named")
+said("chargé, mode raider (Orange)", "  /pp erreurs says it")
+as("lead", "Lead Orange")
+PP.Roster.Update()
+state("chargé, mode meneur", "a lead")
+as("member")
+PP.Roster.Update()
+state("chargé, inactif pour ce personnage", "demoted once loaded: inactive")
+fresh()
+as("lead", "Lead Orange")
+refuse = "DISABLED"
+PP.Roster.Update()
+state("non chargé, refusé par le jeu (DISABLED)", "refused, the client's reason")
+fresh()
+PP.PLUGIN_API = 2
+PP.Roster.Update()
+state("chargé, mais d'une autre version que Parse Partout : rien n'est installé", "a mismatched plugin")
+PP.PLUGIN_API = 1
+fresh()
+state("pas encore chargé", "the gate holds, no read heard yet")
+WoW.addonVersion = "1.5.0"
+state(nil, "a release before LIVE: no line")
+check(not erreurs("Meneurs"), "  /pp erreurs says nothing of it")
+WoW.addonVersion = "dev"
+
 -- The settings: the delay one of 0/3/5/10, the default unsaved.
 eq(PP.db.coreInviteDelay, 5, "the delay: 5 s by default")
 eq(S.SetCoreInviteDelay(7), false, "  7 isn't a choice")

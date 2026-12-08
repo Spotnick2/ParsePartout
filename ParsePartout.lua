@@ -319,6 +319,9 @@ local function failures()
     -- The Armory pack's state (#36): a refusal is kept here, never a failure.
     local armory = PP.Armory.StateText()
     if armory then say(L("ARMORY_STATE", armory)) end
+    -- The core leads' plugin (#107): loaded and how, or why not.
+    local lead = PP.CoreLeadGate.StateText()
+    if lead then say(L("COREINV_STATE", lead)) end
 end
 
 -- The command list: /partout aide (or help) prints it.

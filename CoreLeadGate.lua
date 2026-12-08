@@ -17,6 +17,9 @@
 --
 -- Until the plugin does something (#107's PR D), it loads, and its options
 -- page shows, only in a dev build: Gate.LIVE turns that off.
+--
+-- /pp erreurs says where it stands (Gate.StateText): loaded and in which
+-- mode, or the first reason it isn't.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -31,8 +34,10 @@ PP.PLUGIN_API = 1
 Gate.ADDON = "ParsePartout_CoreLead"
 Gate.LIVE = false
 
--- "idle", "waiting" (for the end of combat), "loaded" or "refused".
+-- "idle", "waiting" (for the end of combat), "loaded" or "refused" (and the
+-- client's reason, or the error).
 local status = "idle"
+local refusal
 local waiter
 
 function Gate.Enabled() return PP.db ~= nil and PP.db.coreInvite ~= false end
@@ -77,7 +82,8 @@ local function load()
     else
         -- nil: the call raised; false: the client's refusal (MISSING, DISABLED...).
         status = "refused"
-        API.Fail("corelead", reason or "?")
+        refusal = reason or "?"
+        API.Fail("corelead", refusal)
     end
 end
 
@@ -114,9 +120,43 @@ function Gate.Toggled() Gate.Check() end
 
 PP.Roster.OnChange(function() Gate.Check() end)
 
+-- Why the gate doesn't hold, the first reason found: a locale key and its
+-- argument; nil when it holds.
+local function why()
+    if not Gate.Enabled() then return "COREINV_WHY_OFF" end
+    if not PP.Roster.Home() then return "COREINV_WHY_GUILD" end
+    if not PP.Roster.CompleteRows() then return "COREINV_WHY_READ" end
+    local guid = plain(UnitGUID("player"))
+    local row = guid and PP.Roster.ByGuid(guid)
+    if not row then return "COREINV_WHY_ROW" end
+    local role = PP.Directory.RoleOf(row.rank, row.rankIndex)
+    if role == "raider" and not Gate.Mode() then return "COREINV_WHY_TEAM" end
+    if not Gate.Mode() then return "COREINV_WHY_RANK", PP.Annuaire.Esc(row.rank) end
+    return nil
+end
+
+-- One line for /pp erreurs, in the addon's language; nil where the plugin
+-- isn't offered (a release before Gate.LIVE).
+function Gate.StateText()
+    if not Gate.Available() then return nil end
+    if status == "loaded" then
+        local CoreLead = rawget(PP, "CoreLead")
+        if type(CoreLead) ~= "table" or type(CoreLead.Mode) ~= "function" then return PP.L("COREINV_STATE_MISMATCH") end
+        local mode, team = CoreLead.Mode()
+        if mode == "lead" then return PP.L("COREINV_STATE_LEAD") end
+        if mode == "raider" then return PP.L("COREINV_STATE_RAIDER", PP.L("TEAM_" .. tostring(team))) end
+        return PP.L("COREINV_STATE_INERT")
+    end
+    if status == "waiting" then return PP.L("COREINV_STATE_WAITING") end
+    if status == "refused" then return PP.L("COREINV_STATE_REFUSED", API.Reason(refusal)) end
+    local key, arg = why()
+    if key then return PP.L(key, arg) end
+    return PP.L("COREINV_STATE_PENDING")
+end
+
 Gate._test = {
     reset = function()
         stopWaiting()
-        status = "idle"
+        status, refusal = "idle", nil
     end,
 }
