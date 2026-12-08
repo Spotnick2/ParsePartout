@@ -216,7 +216,8 @@ local function rosterRow(name)
     for i = 1, n do
         local r = Probe.Pack(Probe:Try("GetGuildRosterInfo", get("GetGuildRosterInfo"), i))
         if r[1] and plainString(r[2]) and r[2] == name then
-            return { index = i, name = r[2], rankIndex = r[4], publicNote = r[8], officerNote = r[9], guid = r[18] }
+            return { index = i, name = r[2], rankIndex = r[4], publicNote = r[8], officerNote = r[9], online = r[10],
+                     guid = r[18] }
         end
     end
     return nil

@@ -417,7 +417,10 @@ refuses any other chat type, and its test checks that.
   every 0.2 s. Then 1 to the owner's own offline character (what comes back, and on which event,
   since it may land during the invites). #90's `question` procedure covers one whisper from a
   timer: run it first, and fold its result in (it answers a guild line with a whisper and
-  sends nothing to GUILD itself). The result picks 6.2's (a) or (b), and the burst. The GUILD line
+  sends nothing to GUILD itself). The result picks 6.2's (a) or (b), and the burst. **Measured
+  (run #676, 2026-12-08): (b).** From one click only 5 of 10 whispers arrived, the rest dropped
+  with no error or line; from a timer, 10 paced 0.2 s apart all arrived (FOREVER-PROBE.md). The
+  offline whisper is still open. The GUILD line
   itself stays unmeasured: the feature always sends it first, inside the click, and the in-game
   checklist's first real run (a lead's, with the guild told) confirms it.
 - **M4** The system lines (logged by shape only): invited, declined (B declines), not found (an

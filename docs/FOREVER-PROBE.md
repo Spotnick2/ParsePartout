@@ -807,3 +807,22 @@ Run #675, one client (A), the owner's English client at 3840x2160 with Use UI Sc
   callback, e.g. Quick Join's list changing) **isn't measured**: nothing in the session caused
   one. The plugin places its tab on that callback too (CORE-INVITE.md section 5).
 - No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the avertir procedure, M3 (2026-12-08, build 71309)
+
+Run #676 on A, #985 on B: the owner's two accounts, A and B in a party, PartoutProbe `ec0d013`.
+Read from both accounts' logs and B's chat (the owner's screenshot).
+- **From one click, a PARTY line then 10 whispers** (`SendChatMessage`, synchronously): all 11
+  calls returned without an error, and no system line came back on A (no throttle notice). B got
+  the party line and **only 5 of the 10 whispers**, numbers 1, 2, 5, 6 and 8, within 0.3 s. A saw
+  5 `CHAT_MSG_WHISPER_INFORM`, one per whisper delivered: **the other 5 were dropped silently**,
+  with no error, no system line and no inform.
+- **From a timer, the PARTY line then a whisper every 0.2 s:** all 10 arrived on B, in order,
+  and A saw 10 informs. Sending from a timer works for both chat types: no click is needed.
+- **So:** core invites' warnings take CORE-INVITE.md 6.2's (b), the whispers paced from a timer
+  (0.2 s apart measured for 10), never a burst in the click. The only sign that a whisper left is
+  its `CHAT_MSG_WHISPER_INFORM`; a dropped one gives nothing to catch.
+- **A whisper to an offline character: not measured.** The "offline alt" named was B's own
+  character, online, so the whisper reached B. The probe now refuses an alt that is B or is
+  online in the roster (`hasAlt`), and its first step says "a character that is NOT logged in".
+- No Parse Partout or PartoutProbe error in Bugsy.

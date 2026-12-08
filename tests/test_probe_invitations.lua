@@ -161,6 +161,18 @@ eq(I.received["whisper clic"], 1, "a marked warning is counted")
 whisper("rendez-vous ce soir", "Aline Dubois")
 eq(I.received.whisper, nil, "  another whisper isn't")
 
+-- The offline alt (run #676 named B's own character): not B, not online.
+local savedPeer = I.peer
+check(V.hasAlt(), "the offline alt: named, offline")
+I.peer = T.state.alt
+check(not V.hasAlt(), "  the alt that is B: refused")
+I.peer = savedPeer
+table.insert(WoW.guild.members, { name = ALT, rank = 3, level = 20, class = "MAGE", online = true, guid = "Player-1-0000A17A" })
+check(not V.hasAlt(), "  the alt online in the roster: refused")
+WoW.guild.members[#WoW.guild.members].online = false
+check(V.hasAlt(), "  offline in the roster: kept")
+table.remove(WoW.guild.members)
+
 -- M6: inv.
 check(V.isInv("inv") and V.isInv(" INV ") and not V.isInv("invite") and not V.isInv("inv stp"), "inv, the whole word")
 I.peer = ALT

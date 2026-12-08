@@ -909,7 +909,18 @@ local function solo()
     local ok, v = pcall(get("IsInGroup") or error)
     return ok and v == false
 end
-local function hasAlt() return plainString(L.state.alt), "no offline alt: /fp partout alt <First Surname>" end
+-- The offline alt: named, not B, and not online in the roster (run #676 named
+-- B's own character, so its "offline" whisper reached B: nothing measured).
+local function hasAlt()
+    local alt = L.state.alt
+    if not plainString(alt) then return false, "no offline alt: /fp partout alt <First Surname>" end
+    if same(alt, I.peer) then return false, "the offline alt is B: name a character that isn't logged in" end
+    local row = L.rosterRow(alt)
+    if row and not secret(row.online) and row.online then
+        return false, "the offline alt is online: name a character that isn't logged in"
+    end
+    return true
+end
 local function inviteB(label, how) return function() return invite(I.peer, label, how or "click") end end
 local function begin() freshStart(); return true end
 
@@ -1105,7 +1116,8 @@ end
 --------------------------------------------------------------------------------
 
 local SETUP = "Both accounts: deploy with -Probe and /reload. B on its main, in the guild. Nobody in a group, "
-    .. "out of combat and instances.\nOptional: /fp partout alt <First Surname> names your offline alt (the offline cases).\n"
+    .. "out of combat and instances.\nOptional: /fp partout alt <First Surname> names a character of yours that is NOT\n"
+    .. "logged in (not B, either account), for the offline cases; skipped if it is B or online.\n"
     .. "From B, whisper this character: test"
 
 local function grouped_(what) return function() return peerInGroup(), "B isn't in the group: " .. what end end
@@ -1329,7 +1341,7 @@ local SOCIAL = steps("social", {
 })
 
 NS._test = NS._test or {}
-NS._test.invitations = { I = I, S = S, chat = chat, withThird = withThird, invite = invite, collected = collected, onRoster = onRoster,
+NS._test.invitations = { I = I, S = S, chat = chat, withThird = withThird, hasAlt = hasAlt, invite = invite, collected = collected, onRoster = onRoster,
     timerInvite = timerInvite, armReinvite = armReinvite, armInv = armInv, invCheck = invCheck, armAuto = armAuto,
     markConfirmations = markConfirmations, confirmations = confirmations, warnClick = warnClick, warnTimer = warnTimer,
     burstVerdict = burstVerdict, convertCheck = convertCheck, convertVerdict = convertVerdict, slotY = slotY, isInv = isInv,
