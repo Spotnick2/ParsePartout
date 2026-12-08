@@ -787,7 +787,7 @@ branch, `crafters-same-read` cf86638. With the crafters' page open 1 min:
 
 ### Core invites (#107): the social procedure, M5 (2026-12-08, build 71309)
 
-Run #675, one client (A), the owner's English client at UI scale 0.64, PartoutProbe `fea509b`
+Run #675, one client (A), the owner's English client at 3840x2160 with Use UI Scale off (effective scale 0.64), PartoutProbe `fea509b`
 (the social procedure is the same in `ec0d013`). Every check passed.
 - **The tab:** under the Social window's 4 pooled side tabs, 3.0 px below the lowest (our slot
   at -354 from the window's top, each tab 55 high). The same after Esc and `O` again (the window
