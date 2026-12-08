@@ -567,7 +567,9 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
    the Options page and settings; the plugin loads and does nothing yet. A release between B and
    D would show an Options page for nothing, so until D only a dev build lists the page and loads
    the plugin (`CoreLeadGate.LIVE = false`; D sets it). The zip carries the inert plugin folder
-   from B on.
+   from B on. To see it from any character, a dev build's `/pp meneur essai meneur` (or
+   `raider <équipe>`, `non`) sets the mode for the session whatever the rank; `/pp meneur` and
+   `/pp erreurs` say where the plugin stands.
 3. **C: the core and its tests** (`CoreInvite.lua`).
 4. **D: the tab, the page and the live wiring**, then the in-game checklist (two clients).
 

@@ -215,7 +215,11 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   then `PP.CoreLead.Refresh()` on every roster notification and switch change. The plugin's first
   file, `Contract.lua`, sets `ns.ok` only when the API matches; **every other plugin file starts
   `if not ns.ok then return end`**. Until the plugin works (PR D), `CoreLeadGate.LIVE` is false:
-  only a dev build lists the Meneurs page or loads the plugin.
+  only a dev build lists the Meneurs page or loads the plugin. `/pp meneur` (`/pp lead`) says
+  where it stands, as `/pp erreurs` does; in a dev build `/pp meneur essai meneur | raider
+  <équipe> | non` makes the logged-in character that mode whatever its rank, for the session
+  (the owner's characters aren't all leaders). The gate never loads while a roster event's read
+  is queued (`Roster.Pending()`, Codex on #119).
 - **`Window.lua`**: the standalone window (`ParsePartoutWindow`), a native `PortraitFrameTemplate`
   (a plain fallback when the template is missing), movable, its place saved, closed by Esc
   (`UISpecialFrames`). It hosts the Annuaire's panel; the guild tab borrows the same panel.

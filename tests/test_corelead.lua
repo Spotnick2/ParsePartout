@@ -357,6 +357,60 @@ state(nil, "a release before LIVE: no line")
 check(not erreurs("Meneurs"), "  /pp erreurs says nothing of it")
 WoW.addonVersion = "dev"
 
+-- /pp meneur: the state; in a dev build, a test mode that makes the logged-in
+-- character a lead or a team's raider whatever its rank, for the session.
+local function pp(msg)
+    newChat()
+    SlashCmdList.PARSEPARTOUT(msg)
+    return table.concat(newChat(), "\n")
+end
+local function has(out, text) return out:find(text, 1, true) ~= nil end
+fresh()
+as("member")
+PP.Roster.Update()
+check(has(pp("meneur"), "Meneurs : non chargé : le rang Member"), "/pp meneur: the state")
+local out = pp("meneur essai meneur")
+check(has(out, "Mode d'essai : ce personnage compte comme meneur jusqu'au prochain /reload"), "the test mode as a lead: said")
+check(has(out, "Meneurs : chargé, mode meneur (essai)"), "  loaded, marked as a test")
+eq(loads, 1, "  the plugin loaded for a Member")
+eq(Gate.Mode(), "lead", "  the gate's mode")
+eq(PP.CoreLead.Mode(), "lead", "  the plugin's")
+eq(rawget(PP.db, "coreInviteTrial"), nil, "  nothing saved")
+out = pp("meneur essai raider Orange")
+check(has(out, "compte comme raider Orange"), "as an Orange raider: said")
+local tm, tt = PP.CoreLead.Mode()
+check(tm == "raider" and tt == "orange", "  the plugin's mode and team")
+pp("meneur essai raider rouge")
+eq(select(2, Gate.Mode()), "rouge", "  another team: Rouge")
+pp("meneur essai raider Orange")
+check(has(pp("meneur essai raider vert"), "/pp meneur essai meneur, essai raider <équipe>, essai non"),
+    "an unknown team: the usage")
+eq(select(2, Gate.Mode()), "orange", "  the test mode unchanged")
+out = pp("lead test off")
+check(has(out, "Mode d'essai terminé"), "the English words: test off")
+eq(Gate.Mode(), nil, "  the rank counts again")
+eq(PP.CoreLead.Mode(), nil, "  the plugin inert")
+check(has(out, "chargé, inactif pour ce personnage"), "  and it says so")
+pp("lead test lead")
+eq(Gate.Mode(), "lead", "test lead: a lead")
+-- The test mode needs Parse Partout and a complete read like the rest.
+WoW.guild.name = "Autre Guilde"
+PP.Roster.Update()
+eq(Gate.Mode(), nil, "another guild: no mode, test or not")
+WoW.guild.name = "Parse Partout"
+PP.Roster.Update()
+-- A release ignores it, even with LIVE on: the rank counts, the command is refused.
+WoW.addonVersion = "1.5.0"
+Gate.LIVE = true
+eq(Gate.Mode(), nil, "a release: the test mode ignored")
+check(has(pp("meneur essai meneur"), "/pp meneur essai meneur"), "  its command gives the usage")
+eq(Gate.Mode(), nil, "  and sets nothing")
+check(has(pp("meneur"), "Meneurs : chargé"), "  /pp meneur still says where it stands")
+Gate.LIVE = false
+check(not has(pp("meneur"), "Meneurs"), "a release before LIVE: /pp meneur isn't a command")
+WoW.addonVersion = "dev"
+pp("meneur essai non")
+
 -- The settings: the delay one of 0/3/5/10, the default unsaved.
 eq(PP.db.coreInviteDelay, 5, "the delay: 5 s by default")
 eq(S.SetCoreInviteDelay(7), false, "  7 isn't a choice")

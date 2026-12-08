@@ -348,6 +348,7 @@ local COMMANDS = {
     nouveautes = "whatsnew", ["nouveautés"] = "whatsnew", whatsnew = "whatsnew",
     groupes = "groups", groups = "groups",
     ["démo"] = "demo", demo = "demo",
+    meneur = "lead", lead = "lead",
 }
 
 local function slash(msg)
@@ -370,6 +371,8 @@ local function slash(msg)
         PP.FinderTab.Open()
     elseif cmd == "demo" and PP.IsDev() then
         PP.GroupesDemo.Start(arg)
+    elseif cmd == "lead" and PP.CoreLeadGate.Available() then
+        for _, line in ipairs(PP.CoreLeadGate.Command(arg)) do say(line) end
     else
         for _, line in ipairs(helpLines()) do say(line) end
     end

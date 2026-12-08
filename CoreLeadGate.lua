@@ -19,8 +19,13 @@
 -- Until the plugin does something (#107's PR D), it loads, and its options
 -- page shows, only in a dev build: Gate.LIVE turns that off.
 --
--- /pp erreurs says where it stands (Gate.StateText): loaded and in which
--- mode, or the first reason it isn't.
+-- /pp erreurs and /pp meneur say where it stands (Gate.StateText): loaded
+-- and in which mode, or the first reason it isn't.
+--
+-- A dev build has a test mode (/pp meneur essai meneur | raider <équipe> |
+-- non): the logged-in character counts as that mode whatever its rank, for
+-- the session only (never saved), so the owner can see the plugin from any
+-- character. Parse Partout and a complete read are still required.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -40,6 +45,7 @@ Gate.LIVE = false
 local status = "idle"
 local refusal
 local waiter
+local trial   -- the test mode: { mode, team }, dev builds only, this session
 
 function Gate.Enabled() return PP.db ~= nil and PP.db.coreInvite ~= false end
 function Gate.Available() return Gate.LIVE or PP.IsDev() end
@@ -55,6 +61,7 @@ end
 -- rank decides (not its main's); a raider's team is its person's.
 function Gate.Mode()
     if not PP.Roster.Home() or not PP.Roster.CompleteRows() then return nil end
+    if trial and PP.IsDev() then return trial[1], trial[2] end
     local guid = plain(UnitGUID("player"))
     local row = guid and PP.Roster.ByGuid(guid)
     if not row then return nil end
@@ -148,8 +155,9 @@ function Gate.StateText()
         local CoreLead = rawget(PP, "CoreLead")
         if type(CoreLead) ~= "table" or type(CoreLead.Mode) ~= "function" then return PP.L("COREINV_STATE_MISMATCH") end
         local mode, team = CoreLead.Mode()
-        if mode == "lead" then return PP.L("COREINV_STATE_LEAD") end
-        if mode == "raider" then return PP.L("COREINV_STATE_RAIDER", PP.L("TEAM_" .. tostring(team))) end
+        local suffix = (trial and PP.IsDev() and mode) and PP.L("COREINV_TEST_SUFFIX") or ""
+        if mode == "lead" then return PP.L("COREINV_STATE_LEAD") .. suffix end
+        if mode == "raider" then return PP.L("COREINV_STATE_RAIDER", PP.L("TEAM_" .. tostring(team))) .. suffix end
         return PP.L("COREINV_STATE_INERT")
     end
     if status == "waiting" then return PP.L("COREINV_STATE_WAITING") end
@@ -159,9 +167,55 @@ function Gate.StateText()
     return PP.L("COREINV_STATE_PENDING")
 end
 
+-- A team's key from what the player typed: its key or its name in either
+-- language, any case.
+local function teamKey(word)
+    for _, t in ipairs(PP.Directory.TEAMS) do
+        if word == t.key then return t.key end
+        for _, lang in ipairs({ "fr", "en" }) do
+            local name = PP.Locale.STRINGS[lang]["TEAM_" .. t.key]
+            if name and word == name:lower() then return t.key end
+        end
+    end
+    return nil
+end
+
+local TRIAL_WORDS = { essai = true, test = true }
+local LEAD_WORDS = { meneur = "lead", lead = "lead", raider = "raider", non = "off", off = "off" }
+
+-- /pp meneur (or lead), arg lowercased: the lines to print. Nothing but the
+-- state, except the test mode in a dev build.
+function Gate.Command(arg)
+    local word, what, team = (arg or ""):match("^(%S*)%s*(%S*)%s*(.-)$")
+    if word == "" then return { PP.L("COREINV_STATE", Gate.StateText()) } end
+    if not (TRIAL_WORDS[word] and PP.IsDev()) then return { PP.L("COREINV_USAGE") } end
+    local mode = LEAD_WORDS[what]
+    local key = mode == "raider" and teamKey(team) or nil
+    if mode == "off" then
+        trial = nil
+    elseif mode == "lead" then
+        trial = { "lead" }
+    elseif key then
+        trial = { "raider", key }
+    else
+        return { PP.L("COREINV_USAGE") }
+    end
+    Gate.Check()
+    PP.Options.Refresh()
+    local line
+    if not trial then
+        line = PP.L("COREINV_TEST_OFF")
+    elseif trial[1] == "lead" then
+        line = PP.L("COREINV_TEST_ON", PP.L("COREINV_TEST_LEAD"))
+    else
+        line = PP.L("COREINV_TEST_ON", PP.L("COREINV_TEST_RAIDER", PP.L("TEAM_" .. trial[2])))
+    end
+    return { line, PP.L("COREINV_STATE", Gate.StateText()) }
+end
+
 Gate._test = {
     reset = function()
         stopWaiting()
-        status, refusal = "idle", nil
+        status, refusal, trial = "idle", nil, nil
     end,
 }
