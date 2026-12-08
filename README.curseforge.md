@@ -43,8 +43,9 @@ out: just ask an officer.
 A **Guild crafters** tab in the game's profession window lists everything the professions make,
 sorted as at the auction house, enchantments by slot. Pick an item: its materials, what your bags
 hold, and every guildmate who knows the recipe, online first, with their skill and a **Whisper**
-button. Your own characters come first, so you know when you can make it yourself. The crafters
-come from the Parse Partout Armurerie pack.
+button. Your own characters come first, so you know when you can make it yourself. It also says
+what the recipe does and what it requires besides its materials: the anvil, the forge, the tools.
+The crafters come from the Parse Partout Armurerie pack.
 
 ## A group, without leaving the guild
 
@@ -80,12 +81,14 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.3.1
+## New in 1.4.0
 
-A smoother **Guild crafters** list: a new category, search, filter or sort starts at the top, and
-an open page no longer redraws when nothing in the guild changed.
+Welcome to **Parse Rouge**, the guild's new core, in the directory! The teams now wear Warcraft
+Logs' parse colours. In **Guild crafters**, a recipe's details say what it does and what it
+requires besides its materials (the anvil, the forge, the blacksmith hammer…), and the skill a
+recipe is learned at comes from the game's own data.
 
-1.3.0 brought **Guild crafters** in the profession window; the **Armory** pack, with real
+1.3.1 made the crafters list smoother. 1.3.0 brought **Guild crafters** in the profession window; the **Armory** pack, with real
 profession skill in the directory; the race in the directory's tooltip; a notice, if you want one,
 when a guildmate posts a group you can join; and a lighter addon in big guilds.
 
@@ -144,8 +147,9 @@ Un onglet **Artisans de la guilde** dans la fenêtre des métiers du jeu liste t
 métiers fabriquent, rangé comme à l'hôtel des ventes, les enchantements par emplacement. Choisissez
 un objet : ses composants, ce que vos sacs en contiennent, et chaque membre qui connaît la
 recette, ceux en ligne d'abord, avec leur compétence et un bouton **Chuchoter**. Vos propres
-personnages viennent en tête : vous savez quand vous pouvez le fabriquer vous-même. Les artisans
-viennent du pack Parse Partout Armurerie.
+personnages viennent en tête : vous savez quand vous pouvez le fabriquer vous-même. Il dit aussi ce
+que fait la recette et ce qu'elle requiert en plus des composants : l'enclume, la forge, les
+outils. Les artisans viennent du pack Parse Partout Armurerie.
 
 ## Un groupe, sans quitter la guilde
 
@@ -181,13 +185,15 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.3.1
+## Nouveau dans la 1.4.0
 
-Une liste des **artisans de la guilde** plus agréable : une autre catégorie, une recherche, un
-filtre ou un tri repart du haut, et la page ouverte ne se redessine plus quand rien n'a changé
-dans la guilde.
+Bienvenue à **Parse Rouge**, le nouveau core de la guilde, dans l'annuaire ! Les équipes portent
+maintenant les couleurs des parses de Warcraft Logs. Dans les **artisans de la guilde**, les
+détails d'une recette disent ce qu'elle fait et ce qu'elle requiert en plus des composants
+(l'enclume, la forge, le marteau de forgeron…), et le niveau où s'apprend une recette vient des
+données du jeu.
 
-La 1.3.0 a apporté les **artisans de la guilde** dans la fenêtre des métiers ; le pack de
+La 1.3.1 a rendu la liste des artisans plus agréable. La 1.3.0 a apporté les **artisans de la guilde** dans la fenêtre des métiers ; le pack de
 l'**Armurerie**, avec les vrais niveaux de métier dans l'annuaire ; la race dans l'infobulle de
 l'annuaire ; un avis, si vous le voulez, quand un membre publie un groupe que vous pouvez
 rejoindre ; et un addon plus léger dans les grandes guildes.

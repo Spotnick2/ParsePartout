@@ -181,6 +181,12 @@ vos sacs en contiennent, et ce qu'il faut) et ses artisans, avec leur compétenc
   (« En ligne sur … » : Chuchoter s'adresse à ce personnage) ; puis ceux hors ligne, que
   **Masquer hors ligne** cache.
 
+Avant les composants, le tiroir dit ce que fait la recette (sa description, quand le jeu en a une :
+les enchantements, la fonte) et ce qu'elle **requiert** en plus : le poste (enclume, forge, métier
+à tisser…) et les outils (« Requiert : Enclume, Marteau de forgeron »). Les outils ne comptent pas
+dans les composants : ils ne s'usent pas. L'option **Description et outils des recettes** (page
+Artisans) les retire.
+
 Les recettes viennent de l'Armurerie, relue une fois par jour : une recette apprise depuis n'y est
 pas encore, ni un personnage que l'Armurerie ne montre pas. Sans le pack, la liste montre quand
 même les objets et leurs composants, sans les artisans. L'option **Artisans de la guilde** (page
@@ -305,6 +311,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Venant des rangs :** une case par rang de la guilde | cochées |
 | Artisans | **Artisans de la guilde** | coché |
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
+| | **Description et outils des recettes** | coché |
 | Versions | **Partager la version de l'addon avec la guilde** | coché |
 | | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
 | Niveau 60 | **Annoncer dans la discussion qui atteint le niveau 60** | coché |
@@ -554,6 +561,11 @@ hold, and what it takes) and its crafters, with their skill:
   nothing is sent by itself); those playing another of their characters ("Online as …": Whisper
   goes to that character); then those offline, which **Hide offline** hides.
 
+Before the materials, the drawer says what the recipe does (its description, when the game has
+one: enchantments, smelting) and what else it **requires**: the station (anvil, forge, loom…) and
+the tools ("Requires: Anvil, Blacksmith Hammer"). The tools don't count among the materials: they
+aren't used up. The **Recipe descriptions and tools** option (Crafters page) removes them.
+
 The recipes come from the Armory, read once a day: a recipe learned since isn't there yet, nor a
 character the Armory doesn't show. Without the pack, the list still shows the items and their
 materials, without the crafters. The **Guild crafters** option (Crafters page) removes the tab:
@@ -672,6 +684,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **From the ranks:** one box per guild rank | ticked |
 | Crafters | **Guild crafters** | ticked |
 | | **Hide offline crafters** (also in the drawer) | unticked |
+| | **Recipe descriptions and tools** | ticked |
 | Versions | **Share the addon's version with the guild** | ticked |
 | | **Tell me when a newer version of the addon is out** | ticked |
 | Level 60 | **Say in chat who reaches level 60** | ticked |

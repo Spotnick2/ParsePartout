@@ -10,7 +10,10 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.3.1** (2026-12-06: the crafters list's fixes, #92 (an open page no longer redraws
+**Status: v1.4.0** (2026-12-08: Parse Rouge, the guild's sixth core, #114, and the teams in Warcraft
+Logs' parse colours, PR #115; the crafters' drawer says what a recipe does and requires (its
+description, its station and tools), #112, PR #113; LibForeverRecipes-1.0 r4, #108).
+v1.3.1 (2026-12-06: the crafters list's fixes, #92 (an open page no longer redraws
 on an unchanged roster read, PR #96), #97 and #99 (a new query starts at the top, the drawer's
 held thumb); the deploy ships the libraries at their pins, #101, #103).
 v1.3.0 (2026-12-05: the guild crafters, #8, a tab in the profession window; the
