@@ -15,7 +15,7 @@ externals:
   # The profession recipes (#8, docs/CRAFTERS.md section 3).
   Libs/LibForeverRecipes-1.0:
     url: https://github.com/Spotnick2/LibForeverRecipes
-    tag: r4
+    tag: r5
 
 # The core leads' plugin (#107, docs/CORE-INVITE.md section 2): its own
 # load-on-demand addon folder beside ParsePartout in the same zip (AltStable's
@@ -56,3 +56,5 @@ ignore:
   - Libs/LibForeverRecipes-1.0/Tools
   - Libs/LibForeverRecipes-1.0/CLAUDE.md
   - Libs/LibForeverRecipes-1.0/README.md
+  # r5 (#121) brought its probe notes.
+  - Libs/LibForeverRecipes-1.0/docs
