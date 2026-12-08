@@ -216,11 +216,17 @@ function CoreInvite.New(d)
     -- The run's rows against the group read now: joined from its GUIDs; the
     -- waiting rows invited up to the room, a party converted once when more
     -- wait. Only once the run may invite: its warnings out, its countdown
-    -- over, out of combat, no Passer en raid waiting.
+    -- over, out of combat, no Passer en raid waiting. A raid seen while it
+    -- waits (a late convert, or one through Blizzard's UI) ends the wait
+    -- (Codex on #120).
     weigh = function()
         local run = current
-        if not live(run) or run.phase ~= "inviting" or run.convertClick or d.inCombat() then return end
+        if not live(run) or run.phase ~= "inviting" or d.inCombat() then return end
         local g = group()
+        if run.convertClick then
+            if not g.isRaid then return end
+            run.convertClick = false
+        end
         for _, r in ipairs(run.rows) do
             if g.guids[r.guid] then r.state = "joined" end
         end
@@ -281,6 +287,8 @@ function CoreInvite.New(d)
         if not ok then
             d.fail("corelead whisper", err)
             if item.row then warnFailed(run, item.row) end
+        elseif item.row then
+            item.row.whispered = true    -- a whisper-failure line may now name it
         end
         d.after(C.PACE, function() sendNext(run) end)
     end
@@ -364,9 +372,14 @@ function CoreInvite.New(d)
             if not ok then
                 d.fail("corelead guild", err)
                 run.guildFailed = true
-                if not s.whisper and #notices == 0 then
-                    finish(run, "guild")
-                    return false, "guild"
+                -- It was the ticked rows' only warning: none is invited; swap
+                -- notices still go to the people on an alt (Codex on #120).
+                if not s.whisper then
+                    for _, r in ipairs(rows) do r.state = "notwarned" end
+                    if #notices == 0 then
+                        finish(run, "guild")
+                        return false, "guild"
+                    end
                 end
             end
         end
@@ -401,10 +414,13 @@ function CoreInvite.New(d)
     end
 
     -- A system line, already parsed by shape (5): kind "declined" (a decline or
-    -- an expiry, ERR_DECLINE_GROUP_S), "grouped" (ERR_ALREADY_IN_GROUP_S), both
-    -- an invite's outcome; "notfound" (the whisper-failure format, an offline
-    -- or unknown name): a warning's failure before that target's invite, else
-    -- nobody's; with no name, a line shown once on the page.
+    -- an expiry, ERR_DECLINE_GROUP_S): the invite ended, its seat freed;
+    -- "grouped" (ERR_ALREADY_IN_GROUP_S): the row failed, but the seat stays
+    -- reserved until a join, a decline or the expiry, since a second invite to
+    -- a target still pending gives the same line (M4; Codex on #120);
+    -- "notfound" (the whisper-failure format, an offline or unknown name): the
+    -- failure of a warning whisper this run sent, before that target's
+    -- invite, else nobody's; with no name, a line shown once on the page.
     function core.SystemLine(kind, name)
         if type(name) ~= "string" or name == "" then
             local run = current or shown
@@ -421,8 +437,10 @@ function CoreInvite.New(d)
         end
         if kind == "declined" or kind == "grouped" then
             local freed = false
-            for guid, e in pairs(pending) do
-                if key(e.name) == k then freed = leave(guid) or freed end
+            if kind == "declined" then
+                for guid, e in pairs(pending) do
+                    if key(e.name) == k then freed = leave(guid) or freed end
+                end
             end
             for _, x in ipairs(rows) do
                 if x.row.state == "invited" then x.row.state, x.row.reason = "failed", kind end
@@ -432,7 +450,9 @@ function CoreInvite.New(d)
         elseif kind == "notfound" then
             local run = current
             for _, x in ipairs(rows) do
-                if x.run == run and live(run) and x.row.state == "waiting" then warnFailed(run, x.row) end
+                if x.run == run and live(run) and x.row.state == "waiting" and x.row.whispered then
+                    warnFailed(run, x.row)
+                end
             end
             if run then checkEnd(run) end
         end

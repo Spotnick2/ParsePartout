@@ -298,6 +298,20 @@ eq(W.converts, 2, "  converts")
 core.GroupChanged()
 eq(invitedNames(), "Bram Tilleul, Cora Vallon", "  and the run goes on")
 
+-- Passer en raid showing, then the raid appears anyway (a late convert, or
+-- Blizzard's UI): the next roster event goes on, no click (Codex on #120).
+fresh()
+W.settings.swap, W.settings.delay = false, 0
+W.convertWorks = false
+W.group = { inGroup = true, isRaid = false, isLeader = true, size = 5, guids = { a = true, b = true, c = true, d = true } }
+core.Start("orange", people(), { [G["Bram Tilleul"]] = true })
+advance(6)
+check(core.Current().convertClick, "Passer en raid")
+W.group.isRaid = true
+core.GroupChanged()
+eq(invitedNames(), "Bram Tilleul", "a raid seen while it waits: invited")
+check(not core.Current().convertClick, "  the button gone")
+
 -- A party of three with one invite out: room 5 - 3 - 1 = 1, then the convert.
 fresh()
 W.settings.swap, W.settings.delay, W.settings.whisper, W.settings.guild = false, 0, false, false
@@ -367,6 +381,7 @@ core.SystemLine("full")
 eq(core.Shown().lines[1], "full", "a line naming nobody: kept for the page, once")
 core.SystemLine("grouped", "Cora Vallon")
 eq(rowOf("Cora Vallon").reason, "grouped", "already in a group: failed, grouped")
+check(core.Pending(G["Cora Vallon"]), "  the seat still reserved (a duplicate invite gives the same line)")
 join("Cora Vallon")
 eq(rowOf("Cora Vallon").state, "joined", "a seen GUID beats any line")
 
@@ -380,6 +395,17 @@ advance(1)
 eq(#W.invites, 4, "solo, five ticked: four out")
 core.SystemLine("declined", "Cora Vallon")
 eq(#W.invites, 5, "a decline frees the seat: the fifth invited at once")
+-- ERR_ALREADY_IN_GROUP_S frees nothing: a solo run with four out never asks a fifth.
+fresh()
+W.settings.swap, W.settings.delay, W.settings.whisper, W.settings.guild = false, 0, false, false
+core.Start("orange", people(), { [G["Bram Tilleul"]] = true, [G["Cora Vallon"]] = true, [G["Dino Pré"]] = true,
+    [G["Élie Morin"]] = true, [G["Fay Lunel"]] = true })
+advance(1)
+core.SystemLine("grouped", "Cora Vallon")
+eq(#W.invites, 4, "an already-in-a-group line: no fifth invite")
+check(core.Pending(G["Cora Vallon"]), "  the seat kept")
+advance(CI.PENDING_EXPIRY)
+eq(#W.invites, 5, "  freed by the expiry")
 
 -- The raid's room counts pending invites from an earlier run.
 fresh()
@@ -502,6 +528,28 @@ advance(1)
 core.SystemLine("notfound", "Cora Vallon")
 advance(10)
 eq(invitedNames(), "Bram Tilleul", "a whisper-failure line before the invite: not warned, never invited")
+-- A whisper-failure line for a row never whispered (both warnings off: a
+-- manual whisper of the leader's failing): ignored (Codex on #120).
+fresh()
+W.settings.swap, W.settings.whisper, W.settings.guild = false, false, false
+core.Start("orange", people(), { [G["Bram Tilleul"]] = true })
+advance(1)
+core.SystemLine("notfound", "Bram Tilleul")
+advance(10)
+eq(invitedNames(), "Bram Tilleul", "a notfound line for a row with no warning whisper: still invited")
+-- Whispers off, the guild line raising, swap notices out: the ticked rows
+-- weren't warned, never invited; the notices still go (Codex on #120).
+fresh()
+W.settings.whisper = false
+W.raise.guild = true
+check(core.Start("orange", people(), { [G["Bram Tilleul"]] = true }), "the guild line raising with a notice to send: the start goes on")
+eq(rowOf("Bram Tilleul").state, "notwarned", "  the ticked row not warned")
+advance(10)
+eq(#W.invites, 0, "  never invited")
+eq(whisperedTo("Iris Seconde").text, "COREINV_MSG_SWAP|SECTION_orange", "  the notice sent")
+check(core.Whisper("inv", G["Iris Caron"], "Iris Caron"), "  and inv still answered")
+eq(invitedNames(), "Iris Caron", "  its whisperer invited")
+
 -- The guild line raising: the whispers still go; alone, the run ends with nobody invited.
 fresh()
 W.settings.swap = false

@@ -578,7 +578,11 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
    suggestions) isn't in it: M7 wasn't run. **Passer en raid** stays (a convert not seen after
    5 s). The pending table's own expiry is 75 s (M4's ~60 s and a margin; the decline line
    usually clears an entry first). The system lines reach the core already parsed by shape
-   (`declined`, `grouped`, `notfound`, or a kind with no name); the parsing is D's.
+   (`declined`, `grouped`, `notfound`, or a kind with no name); the parsing is D's. After Codex on
+   #120: `grouped` fails its row but keeps the seat reserved (a duplicate invite to a pending
+   target gives the same line, M4); `notfound` counts only against a row whose warning whisper
+   went out; a guild line that fails with whispers off leaves the ticked rows `not warned` even
+   when swap notices go on; a raid seen while **Passer en raid** waits ends the wait.
 4. **D: the tab, the page and the live wiring**, then the in-game checklist (two clients).
 
 ## 12. The owner's decisions (2026-12-07)
