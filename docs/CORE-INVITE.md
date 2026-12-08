@@ -9,7 +9,9 @@ consensus on 2026-12-07 (F1-F13, every one taken; the one refusal: an incomplete
 doesn't end a run, section 3), then the owner's swap notice and `inv` (6.8) in a second consult,
 three rounds to consensus (F1-F6, every one taken), then the owner's suggested invites (6.1, 6.9,
 13) in a third, three rounds to consensus (F1-F6, every one taken: the bulk suggesting run
-dropped). Next: the measurements (section 9). Nothing is coded.
+dropped). Measured (section 9, PR A #110), then coded: the plugin's frame (PR B #119), the core
+(PR C #120), the tab, the page and the live wiring (PR D, `CoreLeadGate.LIVE` on). Next: the
+in-game checklist (section 14) and the owner's UX pass.
 
 ## 1. Scope
 
@@ -583,7 +585,18 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
    target gives the same line, M4); `notfound` counts only against a row whose warning whisper
    went out; a guild line that fails with whispers off leaves the ticked rows `not warned` even
    when swap notices go on; a raid seen while **Passer en raid** waits ends the wait.
-4. **D: the tab, the page and the live wiring**, then the in-game checklist (two clients).
+4. **D: the tab, the page and the live wiring**, then the in-game checklist (two clients,
+   section 14). `CoreInviteLive.lua` feeds the core: the group read through `API.IsSecret`, the
+   system lines by the client's globals (`ERR_DECLINE_GROUP_S` declined, `ERR_ALREADY_IN_GROUP_S`
+   grouped, `ERR_CHAT_PLAYER_NOT_FOUND_S` and `ERR_BAD_PLAYER_NAME_S` not found, `ERR_GROUP_FULL`
+   and `ERR_RAID_GROUP_FULL` naming nobody, a missing global skipped), `inv` from
+   `CHAT_MSG_WHISPER`'s 12th argument, combat's end, loading screens; live in the lead mode only.
+   `CoreInviteTab.lua` is the tab and the page (section 5's rules; `tests/test_core_invite_ui.lua`
+   with a fake `SocialUIFrame`, `harness.lua`'s `newSocialUIFrame`). Decided while building:
+   the lead's page in a group they can't invite to shows section 13's per-row buttons instead of
+   the last run's results (its **Réinviter** needs rights the player no longer has); `/pp meneur`
+   opens the page when the plugin has a mode, else says where it stands; the page's **Options**
+   opens the Meneurs page itself (`Options.Open(key)`).
 
 ## 12. The owner's decisions (2026-12-07)
 
@@ -598,6 +611,35 @@ Findings go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide
 - Whoever leads the group or assists in the raid invites, whatever their guild rank: the raider
   page's button says **Inviter** for them (13).
 - The probe writes nothing in guild chat or any channel (section 9).
+
+## 14. The in-game checklist (PR D)
+
+Two accounts (A a lead, B a raider of A's core; `/pp meneur essai ...` in a dev build when the
+ranks don't fit), the guild told before the first real run. `/console scriptErrors 1`; Bugsy read
+after each `/reload`.
+1. **The tab:** in its slot under Blizzard's side tabs on `O`, after the window closes and opens
+   again, and after Quick Join's list changes; its tooltip. **The page:** over each Blizzard page,
+   closed by each side tab (the selected one too), the Raid key, Esc, the window's close; the
+   taint log after Blizzard's Raid page is used under ours.
+2. **The list:** A's core, the player left out; B online ticked; B on an alt listed under the alt,
+   unticked; offline greyed with no box; "Dans le groupe"; ticking past the raid's room refused.
+3. **A run solo, delay 5:** the guild line in the click, B's whisper, the countdown, B's invite,
+   B joins ("Dans le groupe"); **Annuler** during the warnings, then **Inviter les restants**.
+4. **Results:** B declines ("Refusé ou expiré", then **Réinviter**); B leaves the invite to expire
+   (the same, after about 60 s); B already in another group or pending (`ERR_ALREADY_IN_GROUP_S`:
+   "Déjà dans un groupe", the seat kept); a whisper and an invite to an offline alt (still open
+   from M3, M4: what comes back, and the row's state).
+5. **The convert:** A and B in a party with more ticked than its room: the convert, then the rest;
+   **Passer en raid** if no raid is seen 5 s after.
+6. **`inv`:** B on an alt, unticked, gets the swap notice; B logs on to the main and whispers `inv`:
+   one row, invited at once; a second `inv` ignored.
+7. **Combat** during the warnings pauses them, its end resumes; a `/reload` after an invite holds
+   the next start, the seconds counted.
+8. **The raider page (B):** **Inviter** solo or leading, **Suggérer** in A's party; `/dump
+   C_PartyInfo.CanInvite()` in each state against the label (section 9, "Closed"); a suggestion
+   reaches A's popup.
+9. **The switch** off with a run going: the run ends, the chat line says why, the tab goes.
+10. **Both languages:** the page, the guild line and the whisper in `PP.LComm`'s language.
 
 ## 13. The raider page
 

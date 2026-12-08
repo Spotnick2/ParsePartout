@@ -7,11 +7,31 @@ Release notes are in French first, then English.
 
 - **Annuaire** : dans la colonne Rang · Équipe, Gris et Noir ne se ressemblent plus : Gris en gris,
   Noir en argent.
+- **Nouveau : les invitations de core.** Dans la fenêtre Social (touche O), un onglet Parse
+  Partout pour les meneurs de core et les raiders d'un core (`/pp meneur`).
+  - Un meneur coche les siens et clique sur « Lancer les invitations » : une ligne en guilde, un
+    chuchotement à chacun, quelques secondes d'attente, puis les invitations, avec le passage en
+    raid. Chaque ligne dit ce qui est arrivé (dans le groupe, refusé, pas de réponse), avec
+    « Réinviter » et « Inviter les restants ».
+  - Ceux qui jouent un alt reçoivent un mot : ils se connectent sur leur perso principal et
+    chuchotent « inv » pour être invités.
+  - Un raider d'un core invite ou suggère les siens, un à la fois.
+  - Le délai et les avertissements se règlent dans Options > Parse Partout > Meneurs, qui permet
+    aussi de tout désactiver.
 
 ---
 
 - **Directory**: in the Rank · Team column, Gris and Noir no longer look alike: Gris in grey, Noir
   in silver.
+- **New: core invites.** In the Social window (the O key), a Parse Partout tab for core leads
+  and a core's raiders (`/pp lead`).
+  - A lead ticks their people and clicks "Send the invites": a guild line, a whisper to each, a
+    few seconds' wait, then the invites, with the convert to a raid. Each row says what happened
+    (in the group, declined, no answer), with "Invite again" and "Invite the rest".
+  - Those playing an alt get a word: they log on to their main and whisper "inv" to be invited.
+  - A core's raider invites or suggests theirs, one at a time.
+  - The delay and the warnings are set in Options > Parse Partout > Core leads, which can also
+    turn it all off.
 
 ## v1.4.0
 
