@@ -81,6 +81,11 @@ guides (Skilled's job).
   Parse Partout names them (the detail drawer, below). r3 took `learn` and the thresholds from
   the client's own tables.
 
+  **r5 (#121) appends `yield`** (how many of `makes` one craft makes; 1,993 of the 2,000 item
+  recipes) **and `yieldrange`** (`{ min, max }`, on the 7 whose count varies). Nothing here
+  reads them yet; Glass House's craft cost reads the copy Parse Partout loads, so the pin
+  matters to it.
+
   Not in r1: how many items one craft makes, the teaching items, Merchant's Favor prices,
   cooldown groups. AltStable keeps those until its own move to the library, whose contract is
   settled then. Positional fields keep the file small. The API hides the layout.
