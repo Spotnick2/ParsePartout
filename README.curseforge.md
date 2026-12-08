@@ -12,8 +12,8 @@ Forever**.
 
 ![The guild directory in the Guild & Communities window: the leadership, then a raid team, with each player's level, rank and team, zone and professions](https://media.forgecdn.net/attachments/2322/166/annuaire-jpg.jpg)
 
-The **directory** sorts every player into the leadership, the five raid teams (Gris, Orange, Bleu,
-Mauve and Noir), the raiders without a team and the friends of the guild. Each row has the level,
+The **directory** sorts every player into the leadership, the six raid teams (Gris, Orange, Bleu,
+Mauve, Noir and Rouge), the raiders without a team and the friends of the guild. Each row has the level,
 rank and team, zone and both professions. Your own team is open first.
 
 ## Every main, every alt
@@ -113,8 +113,8 @@ Partout** sur **World of Warcraft: Forever**.
 
 ## Toute la guilde, en ordre
 
-L'**annuaire** range chaque joueur : la direction, les cinq équipes de raid (Gris, Orange, Bleu,
-Mauve et Noir), les raideurs sans équipe et les amis de la guilde. Chaque ligne donne le niveau,
+L'**annuaire** range chaque joueur : la direction, les six équipes de raid (Gris, Orange, Bleu,
+Mauve, Noir et Rouge), les raideurs sans équipe et les amis de la guilde. Chaque ligne donne le niveau,
 le rang et l'équipe, la zone et les deux métiers. Votre équipe est ouverte d'abord.
 
 ## Chaque main, chaque alt

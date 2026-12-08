@@ -41,8 +41,8 @@ L'annuaire s'ouvre à deux endroits :
 - sa propre fenêtre, avec `/pp`, le bouton de la minicarte ou la page d'options. Elle se déplace,
   se ferme avec Échap et s'agrandit avec son bouton d'agrandissement.
 
-**Les sections.** La liste groupe les joueurs : **Direction**, les cinq équipes (**Parse Gris**,
-**Parse Orange**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**), **Raideurs sans équipe**, **Amis
+**Les sections.** La liste groupe les joueurs : **Direction**, les six équipes (**Parse Gris**,
+**Parse Orange**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**, **Parse Rouge**), **Raideurs sans équipe**, **Amis
 de la guilde**, puis, s'il y en a, **Rangs non reconnus** et **Alts à relier**. Au premier
 affichage, seule votre équipe est ouverte (celle de votre main si vous jouez un alt). Ce que vous
 ouvrez ou fermez est gardé d'une session à l'autre.
@@ -421,8 +421,8 @@ The directory opens in two places:
 - its own window, with `/pp`, the minimap button or the options page. It moves, closes with Esc,
   and maximizes with its maximize button.
 
-**Sections.** Players are grouped into **Leadership**, the five teams (**Parse Gris**, **Parse
-Orange**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**), **Raiders without a team**, **Friends of
+**Sections.** Players are grouped into **Leadership**, the six teams (**Parse Gris**, **Parse
+Orange**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**, **Parse Rouge**), **Raiders without a team**, **Friends of
 the guild**, then, when there are any, **Unrecognized ranks** and **Alts to link**. On first open
 only your team is open (your main's, when you play an alt). What you open or close is kept
 between sessions.

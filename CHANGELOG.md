@@ -11,6 +11,8 @@ Release notes are in French first, then English.
   option les masque (Options > Artisans).
 - **Artisans** : le niveau de compétence où s'apprend une recette vient maintenant des données
   du jeu lui-même. Beaucoup sont plus bas qu'avant.
+- **Annuaire** : bienvenue à **Parse Rouge**, le nouveau core de la guilde ! Une note « Parse
+  Rouge » range son raideur dans sa section, en rouge, après Parse Noir.
 
 ---
 
@@ -19,6 +21,8 @@ Release notes are in French first, then English.
   loom, the blacksmith hammer, the runed rod… An option hides them (Options > Crafters).
 - **Crafters**: the skill a recipe is learned at now comes from the game's own data. Many are
   lower than before.
+- **Directory**: welcome to **Parse Rouge**, the guild's new core! A "Parse Rouge" note puts its
+  raider in its section, in red, after Parse Noir.
 
 ## v1.3.1
 

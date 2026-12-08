@@ -28,21 +28,29 @@ Directory.RANKS = {
     ["member"] = "friend",
 }
 
--- The five raid teams, in the guild's order. `key` is the word a note names;
+-- The six raid teams, in the guild's order (Parse Rouge last, #114). `key` is the word a note names;
 -- the displayed names ("Parse Orange") are Locale.lua's SECTION_<key>.
 -- `color` tints a team's header bar; `text`, when given, is its name's colour
 -- in a row, lighter than the offline grey (a dark grey reads as disabled).
+-- Gris, Orange, Bleu and Mauve are Warcraft Logs' parse colours (#666666,
+-- #ff8000, #0070ff, #a335ee: the guild's name and its teams come from them;
+-- the owner, #114). Noir and Rouge are their Discord categories' dots; Noir
+-- near-black, so it stays apart from the parse grey.
 Directory.TEAMS = {
-    { key = "gris",  color = { 0.62, 0.63, 0.66 }, text = { 0.82, 0.83, 0.86 } },
-    { key = "orange", color = { 0.95, 0.50, 0.12 } },
-    { key = "bleu",  color = { 0.26, 0.50, 0.92 }, text = { 0.40, 0.62, 1.00 } },
-    { key = "mauve", color = { 0.62, 0.40, 0.88 } },
-    { key = "noir",  color = { 0.36, 0.36, 0.40 }, text = { 0.72, 0.72, 0.80 } },
+    { key = "gris",  color = { 102 / 255, 102 / 255, 102 / 255 }, text = { 0.82, 0.83, 0.86 } },   -- #666666
+    { key = "orange", color = { 1, 128 / 255, 0 } },                               -- #ff8000
+    { key = "bleu",  color = { 0, 112 / 255, 1 }, text = { 0.40, 0.62, 1.00 } },   -- #0070ff
+    { key = "mauve", color = { 163 / 255, 53 / 255, 238 / 255 } },              -- #a335ee
+    { key = "noir",  color = { 0.17, 0.16, 0.19 }, text = { 0.72, 0.72, 0.80 } },
+    { key = "rouge", color = { 0.96, 0.28, 0.37 } },   -- the Discord category's dot (#114)
 }
 -- A team's former names: a note that still says one names that team, while
 -- officers edit the notes one by one (#37: Parse Vert became Parse Orange,
 -- 2026-12-02). Saved view state follows too (Annuaire.lua).
 Directory.OLD_TEAMS = { vert = "orange" }
+-- A team new since v1.0.0 (#114: Parse Rouge, 2026-12-08): its word, like a
+-- renamed team's, was an ordinary word before.
+Directory.NEW_TEAMS = { rouge = true }
 local TEAM = {}
 for _, t in ipairs(Directory.TEAMS) do TEAM[t.key] = t end
 Directory.TEAM = TEAM
@@ -50,19 +58,22 @@ Directory.TEAM = TEAM
 local TEAM_WORD = {}
 for key in pairs(TEAM) do TEAM_WORD[key] = key end
 for old, key in pairs(Directory.OLD_TEAMS) do TEAM_WORD[old] = key end
--- A renamed team's new word (orange) was an ordinary word before: part of a
--- member's name, maybe ("Rex Orange"). Notes are read as v1.0.0 read them,
--- with LEGACY_WORD, v1.0.0's team words (`vert` now meaning orange); a new
--- word counts as a team word only where NoteTeam says (Codex, #38).
+-- A renamed team's new word (orange) and a new team's (rouge, #114) were
+-- ordinary words before: part of a member's name, maybe ("Rex Orange",
+-- "Rex Rouge"). Notes are read as v1.0.0 read them, with LEGACY_WORD,
+-- v1.0.0's team words (`vert` now meaning orange); a new word counts as a
+-- team word only where NoteTeam says (Codex, #38).
 local RENAMED = {}
 for _, key in pairs(Directory.OLD_TEAMS) do RENAMED[key] = true end
+for key in pairs(Directory.NEW_TEAMS) do RENAMED[key] = true end
 local LEGACY_WORD = {}
 for w, key in pairs(TEAM_WORD) do
     if not RENAMED[w] then LEGACY_WORD[w] = key end
 end
 
 -- The sections, in order. Optional ones show only when someone is in them.
-Directory.SECTIONS = { "direction", "gris", "orange", "bleu", "mauve", "noir", "noteam", "friends", "unknown", "unlinked" }
+Directory.SECTIONS = { "direction", "gris", "orange", "bleu", "mauve", "noir", "rouge", "noteam", "friends", "unknown",
+                       "unlinked" }
 Directory.OPTIONAL = { noteam = true, unknown = true, unlinked = true }
 Directory.SECTION_COLORS = {
     direction = { 0.90, 0.69, 0.23 }, friends = { 0.74, 0.56, 0.30 },
@@ -223,9 +234,18 @@ end
 -- except for a new team word: it counts in a "Parse Orange" label, and in a
 -- note with none of v1.0.0's team words that isn't a name (`asName`: an
 -- explicit link, or a whole name found for a `wholeOnly` note).
+-- A note of team words alone ("Rouge/Bleu", "Orange - Bleu") names no name:
+-- it is read with every team word, so two teams are none (Codex on #115).
+-- Unless the note is a name (`asName`: "Rouge", a member named Rouge).
+local function onlyTeams(words)
+    for _, w in ipairs(words) do
+        if not TEAM_WORD[w] and w ~= "parse" then return false end
+    end
+    return #words > 0
+end
 function Directory.NoteTeam(note, asName)
     local words = Directory.Words(note)
-    if labelled(words) then return teamIn(words, TEAM_WORD) end
+    if labelled(words) or (not asName and onlyTeams(words)) then return teamIn(words, TEAM_WORD) end
     if asName or hasLegacy(words) then return teamIn(words, LEGACY_WORD) end
     return teamIn(words, TEAM_WORD)
 end
