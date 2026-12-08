@@ -32,11 +32,14 @@ Directory.RANKS = {
 -- the displayed names ("Parse Orange") are Locale.lua's SECTION_<key>.
 -- `color` tints a team's header bar; `text`, when given, is its name's colour
 -- in a row, lighter than the offline grey (a dark grey reads as disabled).
+-- Orange, Bleu and Mauve are Warcraft Logs' parse colours (#ff8000, #0070ff,
+-- #a335ee: the guild's name and its teams come from them; the owner, #114);
+-- Rouge is its Discord category's red.
 Directory.TEAMS = {
     { key = "gris",  color = { 0.62, 0.63, 0.66 }, text = { 0.82, 0.83, 0.86 } },
-    { key = "orange", color = { 0.95, 0.50, 0.12 } },
-    { key = "bleu",  color = { 0.26, 0.50, 0.92 }, text = { 0.40, 0.62, 1.00 } },
-    { key = "mauve", color = { 0.62, 0.40, 0.88 } },
+    { key = "orange", color = { 1, 128 / 255, 0 } },                               -- #ff8000
+    { key = "bleu",  color = { 0, 112 / 255, 1 }, text = { 0.40, 0.62, 1.00 } },   -- #0070ff
+    { key = "mauve", color = { 163 / 255, 53 / 255, 238 / 255 } },              -- #a335ee
     { key = "noir",  color = { 0.36, 0.36, 0.40 }, text = { 0.72, 0.72, 0.80 } },
     { key = "rouge", color = { 0.96, 0.28, 0.37 } },   -- the Discord category's dot (#114)
 }

@@ -333,6 +333,11 @@ case({ r("Rex Rouge"), ava("Rex Rouge") }, "Ava Ash", "alt of Rex Rouge",
 case({ r("Rex Oak"), ava("Alt de Rex Rouge") }, "Ava Ash", "alt of Rex Oak", "  'Alt de Rex Rouge': Rex by first name")
 case({ r("Mila Sauge"), ava("Mila Rouge Bleu") }, "Ava Ash", "bleu", "  'Mila Rouge Bleu': Parse Bleu, as v1.0.0 read it")
 eq(D.SECTIONS[7], "rouge", "  its section last of the teams, after Parse Noir")
+-- Orange, Bleu and Mauve in Warcraft Logs' parse colours (the owner, #114).
+local function hex(c) return string.format("%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
+                                           math.floor(c[3] * 255 + 0.5)) end
+eq(hex(D.SECTION_COLORS.orange) .. " " .. hex(D.SECTION_COLORS.bleu) .. " " .. hex(D.SECTION_COLORS.mauve),
+   "ff8000 0070ff a335ee", "Orange, Bleu, Mauve: the parse colours")
 local red, brick = D.SECTION_COLORS.rouge, D.SECTION_COLORS.unlinked
 local orange = D.SECTION_COLORS.orange
 check(red[1] > 0.85 and red[2] < 0.35 and math.abs(red[1] - brick[1]) + math.abs(red[2] - brick[2]) + math.abs(red[3] - brick[3]) > 0.3
