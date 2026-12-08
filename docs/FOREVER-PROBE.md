@@ -47,7 +47,7 @@ timeout records a FAIL).
 | Can a member who can't invite read the rank flags (`C_GuildInfo.GuildControlGetRankFlags`)? | Only informative: each client decides with its own `CanGuildInvite()`. | owner procedure, `state` |
 | GUILD addon messages between two of the owner's clients, and an addon whisper to "First Surname" | The relay and sync transport (#3's base). | owner procedure |
 | A whisper sent from a click, from a timer (no click) and from a chat link's click, to "First Surname" | The [Bienvenue] link, the [Répondre] link; whether anything can be sent without a click. | owner procedure |
-| A whisper's payload outside an instance: text, sender, GUID (arg 12), secret or not | Detection and the requester's GUID. | owner procedure (shape only) |
+| A whisper's payload outside an instance: text, sender, GUID (arg 12), secret or not. **Answered by M6 (run #682, 71309): all plain.** | Detection and the requester's GUID. | owner procedure (shape only) |
 | The join line in this client's language | Closing requests on a join. Measured enUS on 70338 (GuildSpy); French not yet. | `globals`, and passively: the probe logs every guild system line it recognizes |
 | Is the roster complete with "Show offline members" on, and with it off: rows = `GetNumGuildMembers()`, distinct GUIDs, no row without a name, rank name or GUID? The census logs both the legacy flag and the `communitiesShowOffline` CVar the checkbox writes (it never sets the legacy flag, `CommunitiesMemberList.lua:574-582`). | The Annuaire (#18) trusts only a complete read: whether Blizzard's checkbox can make the roster API drop offline rows. | annuaire procedure, `census` |
 | `C_GuildInfo.GetInfoText` from a click: does it work, is it secret, and is the Annuaire's marker (`Annuaire=x.y.z`, or `ParsePartout=x.y.z`) read back? | The version check's target version (#18). | annuaire procedure (length and marker only) |
@@ -868,4 +868,17 @@ the event's invites both went; the raid 0.23 s after the convert from the event)
 - **Not measured:** the offline alt's invite (no alt named in this run: `/fp partout alt` holds
   the name in memory only, so a `/reload` after it forgets it), and B in **another** group (needs
   a third character, which the owner doesn't have).
+- No Parse Partout or PartoutProbe error in Bugsy.
+
+### Core invites (#107): the inv procedure, M6 (2026-12-08, build 71309)
+
+Run #682 on A, outside an instance; B whispered from an alt in the guild, then from its main.
+Both passes the same:
+- **`CHAT_MSG_WHISPER`'s payload is plain:** the text (3 characters, "inv"), the sender (a plain
+  "First Surname", 16 and 17 characters) and the 12th argument, the GUID (20 characters): none
+  secret. This answers the owner procedure's open row "A whisper's payload outside an instance".
+- **Matched and resolved:** "inv" read as the whole word; the GUID found the roster row, and that
+  row's name was the whisper's sender.
+- **An invite from the whisper's handler** (an event, no click) went without an error, and each
+  of B's characters got it (the owner declined both).
 - No Parse Partout or PartoutProbe error in Bugsy.

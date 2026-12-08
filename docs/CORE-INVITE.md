@@ -443,7 +443,9 @@ refuses any other chat type, and its test checks that.
   the whole word and resolve the GUID to the expected roster character (Codex F6). Then A invites
   B from that handler (an event path, as M1's), and B confirms the invite arrived. Logged by shape
   only (yes/no, never the words). The open row "A whisper's payload" in this file's owner
-  procedure is the same question.
+  procedure is the same question. **Measured (run #682, 2026-12-08):** from an alt and from a
+  main, the text, sender and GUID were all plain; the whole word matched, the GUID resolved to
+  the sender's roster row, and the invite from the handler reached B (FOREVER-PROBE.md).
 - **M7** Suggestions: B in A's party, A leading. B's `C_PartyInfo.CanInvite()` and
   `UnitIsGroupAssistant` (party, then raid with and without assist). A suggestion needs a third
   online character, not in the group: a consenting guildmate asked by whisper (never in guild
