@@ -303,14 +303,18 @@ PP.Roster.OnChange(function()
     end
 end)
 
--- The guild crafters (#8): their switch, then under it Masquer hors ligne.
+-- The guild crafters (#8): their switch, then under it Masquer hors ligne and
+-- the recipes' description and Requiert line (#112).
 page("OPTIONS_CRAFTERS", function(f, p)
     local head = title(p)
     local crafters = check(f, head, -4, -16, "crafters", "OPTIONS_CRAFTERS_ON", on("crafters"), PP.Settings.SetCrafters)
     local craftersHint = hint(f, crafters, "OPTIONS_CRAFTERS_HINT")
     local offline = check(f, craftersHint, -4, -4, "craftersHideOffline", "OPTIONS_CRAFTERS_HIDE_OFFLINE",
         function() return PP.db.craftersHideOffline == true end, PP.Settings.SetCraftersHideOffline, on("crafters"))
-    hint(f, offline, "OPTIONS_CRAFTERS_HIDE_OFFLINE_HINT")
+    local offlineHint = hint(f, offline, "OPTIONS_CRAFTERS_HIDE_OFFLINE_HINT")
+    local needs = check(f, offlineHint, -4, -4, "craftersNeeds", "OPTIONS_CRAFTERS_NEEDS", on("craftersNeeds"),
+        PP.Settings.SetCraftersNeeds, on("crafters"))
+    hint(f, needs, "OPTIONS_CRAFTERS_NEEDS_HINT")
 end)
 
 -- The hello (#3): its switch, then under it the out-of-date notice.

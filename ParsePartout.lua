@@ -28,6 +28,7 @@ local DEFAULTS = {
     groupListedCombat = true,  -- ...both held until combat ends
     crafters = true,     -- the guild crafters (CraftersLive.lua, #8): its switch; off, no tab, nothing computed
     craftersHideOffline = false,  -- ...and under it, the drawer's "Masquer hors ligne"
+    craftersNeeds = true,         -- ...and the drawer's description and Requiert line (#112)
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -161,6 +162,14 @@ end
 function Settings.SetCraftersHideOffline(on)
     on = on == true
     if on == DEFAULTS.craftersHideOffline then PP.db.craftersHideOffline = nil else PP.db.craftersHideOffline = on end
+    PP.CraftersLive.Changed("setting")
+    PP.Options.Refresh()
+end
+
+-- The drawer's description and Requiert line (#112).
+function Settings.SetCraftersNeeds(on)
+    on = on == true
+    if on == DEFAULTS.craftersNeeds then PP.db.craftersNeeds = nil else PP.db.craftersNeeds = on end
     PP.CraftersLive.Changed("setting")
     PP.Options.Refresh()
 end

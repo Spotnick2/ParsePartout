@@ -433,6 +433,103 @@ eq(table.concat(kinds, " "), "section reagent section summary info", "  the offl
 eq(drawn_()[5].text:GetText(), "1 artisan hors ligne masqué", "  a muted line, not an empty section")
 PP.Settings.SetCraftersHideOffline(false)
 
+-- What a recipe needs besides its materials (#112): Requiert, before them:
+-- the station, the tools in the library's order, then the tool items by their
+-- item names. The names are CraftersNeeds.lua's (the client's own), in the
+-- addon's language; an id it doesn't name says its number.
+RECIPES[5004].station, RECIPES[5004].tools, RECIPES[5004].toolitems = 1, { 162, 999 }, { 7106 }
+WoW.items[7106] = { name = "Silex et amadou", class = 7, sub = 11 }
+-- Its spell is the client's, loaded, without a description (most item recipes).
+WoW.spells[5004] = { name = "Cuirasse d'ardoise" }
+local function kindsNow()
+    local out = {}
+    for _, f in ipairs(drawn_()) do out[#out + 1] = f.kind end
+    return table.concat(out, " ")
+end
+Panel.Select(cuirass)
+eq(kindsNow():sub(1, 23), "needs section reagent s", "the cuirass's Requiert line, before its materials")
+eq(drawn_()[1].text:GetText(), "|cffffd100Requiert :|r Enclume, Marteau de forgeron, Outil nº 999, Silex et amadou",
+    "  the station, the tools in order, one unnamed by its number, the tool item by its name")
+PP.db.language = "en"
+Panel.DrawDrawer()
+eq(drawn_()[1].text:GetText(), "|cffffd100Requires:|r Anvil, Blacksmith Hammer, Tool #999, Silex et amadou",
+    "  in English: the client's English names")
+PP.db.language = nil
+Panel.Select(potion)
+check(not kindsNow():find("needs", 1, true), "  a recipe that needs nothing more: no Requiert line")
+
+-- Its description: "" until the spell's data is loaded, then asked for once;
+-- nothing shows meanwhile. SPELL_TEXT_UPDATE draws the drawer again with it.
+local DESC = string.rep("Fond l'ardoise en une cuirasse. ", 5)
+WoW.spells[5004].cold, WoW.spells[5004].desc = true, DESC
+WoW.spellRequests = {}
+local function asked(id)
+    local n = 0
+    for _, s in ipairs(WoW.spellRequests) do if s == id then n = n + 1 end end
+    return n
+end
+Panel.Select(cuirass)
+eq(drawn_()[1].kind, "needs", "a description not loaded yet: no line, no Chargement…")
+eq(asked(5004), 1, "  its spell's data asked for")
+Panel.DrawDrawer()
+eq(asked(5004), 1, "  once")
+WoW.spells[5004].cold = nil
+local textRedraws, realRedrawT = 0, Panel.Redraw
+Panel.Redraw = function(...) textRedraws = textRedraws + 1; return realRedrawT(...) end
+WoW.fire("SPELL_TEXT_UPDATE", 5004)
+eq(drawn_()[1].kind, "needs", "  its text came: drawn on the next frame, not inside the event")
+WoW.fire("SPELL_TEXT_UPDATE", 5004)
+WoW.advance(0)
+Panel.Redraw = realRedrawT
+eq(textRedraws, 0, "  the drawer alone, not the list")
+eq(drawn_()[1].kind .. " " .. drawn_()[2].kind, "desc needs", "  its text came: the drawer draws it, above Requiert")
+eq(drawn_()[1].text:GetText(), DESC, "  the game's own text")
+local duN = Panel._du()
+check(duN.heights[1] > Panel.H.desc, "  a long one wraps: its height is its lines' (" .. duN.heights[1] .. ")")
+eq(duN.tops[2], duN.heights[1], "  Requiert right under it")
+eq(drawn_()[1]:GetHeight(), duN.heights[1], "  its frame as tall")
+-- SPELL_DATA_LOAD_RESULT brings it too (the enchantment's).
+WoW.spells[5003].cold, WoW.spells[5003].desc = true, "Augmente l'Esprit de 3."
+local textDraws = 0
+Live.OnChange(function(what) if what == "text" then textDraws = textDraws + 1 end end)
+Panel.Select(enchant)
+eq(drawn_()[1].kind, "section", "the enchantment's description not loaded: its materials first")
+WoW.answerItems()
+WoW.advance(0)
+eq(drawn_()[1].kind, "desc", "  its data loaded: the description drawn")
+eq(drawn_()[1].text:GetText(), "Augmente l'Esprit de 3.", "  its text")
+eq(textDraws, 1, "  once for the load result and its text update")
+-- The client answering inside the request, which the drawer makes while it
+-- draws (Codex on #113): that draw ends whole, one set of rows; the
+-- description comes on the next frame.
+WoW.spells[5003].cold = true
+Live._test.described()[5003] = nil
+WoW.answerAtOnce = true
+Panel.DrawDrawer()
+WoW.answerAtOnce = nil
+local duA = Panel._du()
+eq(#duA.tops, #Panel._used(), "  answered inside the request: one row per frame drawn")
+local rising = true
+for i = 2, #duA.tops do if duA.tops[i] <= duA.tops[i - 1] then rising = false end end
+check(rising, "  and no row drawn over another")
+eq(drawn_()[1].kind, "section", "  the description not in that draw")
+WoW.advance(0)
+eq(drawn_()[1].kind, "desc", "  but on the next frame")
+
+-- The option, under the module's switch: off, neither line, nothing asked.
+PP.Settings.SetCraftersNeeds(false)
+eq(rawget(PP.db, "craftersNeeds"), false, "the option off is saved")
+eq(kindsNow():sub(1, 7), "section", "  the enchantment: neither line")
+Panel.Select(cuirass)
+check(not kindsNow():find("needs", 1, true) and not kindsNow():find("desc", 1, true), "  the cuirass: neither line")
+eq(Live.Description(5004), nil, "  no description read")
+eq(#Live.Needs(5004), 0, "  no requirement")
+PP.Settings.SetCraftersNeeds(true)
+eq(rawget(PP.db, "craftersNeeds"), nil, "  on again: the default, nothing saved")
+eq(drawn_()[1].kind, "desc", "  both lines back")
+RECIPES[5004].station, RECIPES[5004].tools, RECIPES[5004].toolitems = nil, nil, nil
+WoW.spells[5004], WoW.spells[5003].desc = nil, nil
+
 -- Favourites: a right-click.
 local rowsDrawn
 _, rowsDrawn = WoW.drawList(ui.list)
@@ -1185,6 +1282,7 @@ Tab.Hide()
 WoW.bags[7101] = 1
 WoW.fire("BAG_UPDATE_DELAYED")
 check(not Live._test.events:IsEventRegistered("BAG_UPDATE_DELAYED"), "  the page hidden: the bags no longer followed")
+check(not Live._test.events:IsEventRegistered("SPELL_TEXT_UPDATE"), "  nor the descriptions (#112)")
 WoW.bags[7101] = 2
 
 -- The pack arriving after the page opened (the Armory switch turned on): its
@@ -1207,6 +1305,7 @@ PP.Settings.SetCrafters(false)
 check(not tab:IsShown() and not page:IsShown() and not Tab.DrawerShown(), "off: the tab, the page and the drawer go")
 check(not T.events:IsEventRegistered("TRADE_SKILL_SHOW"), "  no event")
 check(not Live._test.events:IsEventRegistered("ITEM_DATA_LOAD_RESULT"), "  no name asked for")
+eq(next(Live._test.described()), nil, "  the descriptions asked for forgotten (#112)")
 eq(#Live.Rows({}), 0, "  nothing listed")
 eq(Live.Catalogue(), nil, "  the catalogue released")
 fx.close()
