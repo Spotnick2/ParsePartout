@@ -512,7 +512,9 @@ local function drawRow(r, e, ctx)
     local g, kind, live = ctx.g, ctx.kind, ctx.live
     local status = statusOf(e, g)
     local line = ctx.run and ctx.run[e.key]
-    if line and status == "group" then line = nil end
+    -- In the group, the live state says so; a run's "joined" line is only
+    -- ever stale (someone who left or logged off since, #127).
+    if line and (status == "group" or line.state == "joined") then line = nil end
     r.entry, r.onAction, r.tip, r.tips, r.hover = e, nil, nil, {}, nil
     r.action:Hide()
     r.box:Hide()
