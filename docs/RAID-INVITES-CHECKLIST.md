@@ -57,9 +57,10 @@ elle rejoint le groupe sans jamais refuser ni laisser expirer.
    **Déjà dans un groupe**. Une fois le départ terminé (et environ une minute plus tard, le temps
    que l'invitation expire), **Réinviter** pour quand elle l'aura quitté.
 5. **Déconnectée avant son tour.** Cochée, elle se déconnecte juste après **Lancer les
-   invitations**, avant son chuchotement ou son invitation. Attendu : pas d'erreur Lua, et sa
-   ligne finit sur **Pas prévenu**, **Erreur d'invitation** ou **Pas de réponse**. Notez laquelle
-   dans votre retour : ce cas n'a jamais été mesuré.
+   invitations**, avant son chuchotement ou son invitation. Attendu : pas d'erreur Lua. Notez
+   dans votre retour ce que dit sa ligne **pendant** le départ (par exemple **Pas prévenu**,
+   **Erreur d'invitation**) et **à la fin** (par exemple **Pas invité**, **Pas de réponse**) :
+   ce cas n'a jamais été mesuré.
 6. **Annuler après les invitations.** **Annuler** une fois les invitations parties : plus rien
    n'est envoyé, mais une invitation déjà partie peut encore être acceptée.
 
@@ -120,7 +121,8 @@ declining or letting it expire.
    in a group**. Once the start has ended (and about a minute later, while the invite expires),
    **Invite again** for once they've left it.
 5. **Logged off before their turn.** Ticked, they log off right after **Start invites**, before
-   their whisper or invite. Expected: no Lua error, and their row ends on **Not warned**,
-   **Invite error** or **No answer**. Say which in your report: this case was never measured.
+   their whisper or invite. Expected: no Lua error. In your report, note what their row says
+   **during** the start (say **Not warned**, **Invite error**) and **at the end** (say **Not
+   invited**, **No answer**): this case was never measured.
 6. **Cancel after the invites.** **Cancel** once the invites are out: nothing more is sent, but
    an invite already out can still be accepted.

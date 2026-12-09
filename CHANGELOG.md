@@ -15,8 +15,9 @@ Release notes are in French first, then English.
   - Ceux qui jouent un alt reçoivent un mot : ils se connectent sur leur perso principal et
     chuchotent « inv » pour être invités. Un alt coché est invité tel quel. Un meneur peut aussi
     inviter une seule personne tout de suite : « Inviter » apparaît au survol de sa ligne.
-  - Un raider d'un core invite d'un clic les mains en ligne de son core, « Tout inviter », sans
-    annonce ni chuchotement, ou un à la fois. Sans le droit d'inviter (dans le groupe d'un autre,
+  - Un raider d'un core invite d'un clic les mains en ligne de son core (« Tout inviter », ou
+    « Inviter les principaux » quand quelqu'un joue un alt), sans annonce ni chuchotement, ou un à
+    la fois. Sans le droit d'inviter (dans le groupe d'un autre,
     sauf assistant d'un raid), on suggère au chef du groupe.
   - Les avertissements et le délai se règlent dans Options > Parse Partout > Invitations de raid,
     qui permet aussi de tout désactiver.
@@ -35,8 +36,8 @@ Release notes are in French first, then English.
   - Those playing an alt get a word: they log on to their main and whisper "inv" to be invited. A
     ticked alt is invited as it is. A lead can also invite one person right away: "Invite"
     shows when hovering their row.
-  - A core's raider invites their core's online mains in one click, "Invite all", with no
-    announcement or whisper, or one at a time. Without invite rights (in someone else's group,
+  - A core's raider invites their core's online mains in one click ("Invite all", or "Invite
+    mains" when someone is on an alt), with no announcement or whisper, or one at a time. Without invite rights (in someone else's group,
     unless a raid assistant), you suggest to its leader.
   - The warnings and the delay are set in Options > Parse Partout > Raid invitations, which can
     also turn it all off.
