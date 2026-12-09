@@ -3,15 +3,15 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.5.1
 
 - Invitations de raid : un membre invité lors d'un départ précédent n'est plus dit « Dans le
-  groupe » une fois parti du groupe ou déconnecté.
+  groupe » une fois qu'il a quitté le groupe.
 
 ---
 
 - Raid invites: a member invited in an earlier start is no longer shown "In the group" once
-  they've left the group or logged off.
+  they've left the group.
 
 ## v1.5.0
 

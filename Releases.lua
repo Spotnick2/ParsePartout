@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.5.1",
+        fr = {
+            "• Invitations de raid : un membre invité lors d'un départ précédent n'est plus dit « Dans le groupe » une fois qu'il a quitté le groupe.",
+        },
+        en = {
+            "• Raid invites: a member invited in an earlier start is no longer shown \"In the group\" once they've left the group.",
+        },
+    },
+    {
         version = "1.5.0",
         fr = {
             "• |cffe8b03aNouveau : les invitations de raid.|r Dans la fenêtre Social (touche O), un onglet Parse Partout pour les meneurs de core et les raiders d'un core (|cffa8d8f0/pp meneur|r). Le core en ligne d'abord, les hors ligne dans une section qu'on replie. - Un meneur coche les siens (ou « Tout sélectionner ») et clique sur « Lancer les invitations » : une ligne en guilde, un chuchotement à chacun, quelques secondes d'attente, puis les invitations, avec le passage en raid. Chaque ligne dit ce qui est arrivé (dans le groupe, refusé, pas de réponse), avec « Réinviter » et « Inviter les restants ». - Ceux qui jouent un alt reçoivent un mot : ils se connectent sur leur perso principal et chuchotent « inv » pour être invités. Un alt coché est invité tel quel. Un meneur peut aussi inviter une seule personne tout de suite : « Inviter » apparaît au survol de sa ligne. - Un raider d'un core invite d'un clic les mains en ligne de son core (« Tout inviter », ou « Inviter les principaux » quand quelqu'un joue un alt), sans annonce ni chuchotement, ou un à la fois. Sans le droit d'inviter (dans le groupe d'un autre, sauf assistant d'un raid), on suggère au chef du groupe. - Les avertissements et le délai se règlent dans Options > Parse Partout > Invitations de raid, qui permet aussi de tout désactiver.",

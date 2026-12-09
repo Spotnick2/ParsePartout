@@ -277,8 +277,8 @@ le départ : « 3 sélectionné(s) · 1 rappel ». **Lancer les invitations** :
 
 Un membre sur un alt non coché reçoit un **rappel** : se connecter sur son main et vous chuchoter
 **inv**, qui l'invite aussitôt pendant quelques minutes. Un alt coché est invité tel quel. Chaque
-ligne dit ce qui est arrivé : **Dans le groupe**, **Refusé ou expiré**, **Pas de réponse**,
-**Déjà dans un groupe**, avec **Réinviter**. Ensuite, **Inviter les restants** reprend ceux que
+ligne dit ce qui est arrivé : **Dans le groupe** (tant qu'il y est), **Refusé ou expiré**, **Pas
+de réponse**, **Déjà dans un groupe**, avec **Réinviter**. Ensuite, **Inviter les restants** reprend ceux que
 le départ n'a pas invités. **Annuler** arrête le départ : plus rien n'est envoyé, mais les
 invitations déjà parties restent valables jusqu'à leur réponse ou leur expiration. Le combat met
 les avertissements en pause.
@@ -718,8 +718,8 @@ untick it, or **Select all**. At the top right, what a start will do: "3 selecte
 
 A member on an unticked alt gets a **reminder**: log on to their main and whisper you **inv**,
 which invites them at once for a few minutes. A ticked alt is invited as it is. Each row says
-what happened: **In the group**, **Declined or expired**, **No answer**, **Already in a group**,
-with **Invite again**. Then **Invite the rest** takes up those the start didn't invite.
+what happened: **In the group** (while they're in it), **Declined or expired**, **No answer**,
+**Already in a group**, with **Invite again**. Then **Invite the rest** takes up those the start didn't invite.
 **Cancel** ends the start: nothing more is sent, but invites already out stay valid until
 answered or expired. Combat pauses the warnings. For one person, right away and with no
 announcement: **Invite** shows when you hover their row.
