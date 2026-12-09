@@ -48,13 +48,13 @@ makes, `yield`, #121: Parse Partout doesn't read it yet, but Glass House reads t
 Open follow-up: #93 (the
 guild club's per-member read on every roster read, the owner's call).
 Guild invite requests (#9) are shelved.
-Core invites (#107: a core lead warns, then invites the core's online raiders; raiders suggest
-invites) are planned as a load-on-demand plugin, `ParsePartout_CoreLead`, in the same zip:
-`docs/CORE-INVITE.md` (reviewed with Codex to consensus). Its measurements are done (PR A, #110;
-`docs/FOREVER-PROBE.md`); PR B is the plugin's frame (the gate, the contract, the Meneurs page),
-listed and loaded only in a dev build until PR D (`CoreLeadGate.LIVE`). Then C (the core) and D
-(the tab, the page, the live wiring). PR C's core is `Plugins\CoreLead\CoreInvite.lua` (pure,
-every client call injected, `tests\test_core_invite.lua`).
+Core invites (#107: a core lead warns, then invites the core's online raiders; raiders invite
+or suggest theirs) are a load-on-demand plugin, `ParsePartout_CoreLead`, in the same zip:
+`docs/CORE-INVITE.md` (reviewed with Codex to consensus). Measured (PR A, #110), the plugin's
+frame (PR B, #119), the core (PR C, #120: `Plugins\CoreLead\CoreInvite.lua`, pure, every client
+call injected, `tests\test_core_invite.lua`), then PR D: the Social window's tab and page
+(`CoreInviteTab.lua`) and the live wiring (`CoreInviteLive.lua`), `tests\test_core_invite_ui.lua`,
+`CoreLeadGate.LIVE` on. Its in-game checklist is the plan's section 14.
 Other guild features come as issues, one at a time.
 
 The name is a pun on *passe-partout* (a master key): the emblem (`docs/images/logo.png`) is a glass
@@ -208,7 +208,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   the request, so it asks for the roster every 60 s and reads it 5 s later (GuildSpy's poll),
   also with both announcements off, to keep the levels current; not with GuildSpy loaded.
 - **The core leads' plugin (#107), `docs/CORE-INVITE.md`:** a load-on-demand addon,
-  `ParsePartout_CoreLead`, from **`Plugins\CoreLead\`** (its own TOC and Lua; `.pkgmeta`'s
+  `ParsePartout_CoreLead`, from **`Plugins\CoreLead\`** (`Contract.lua`, `CoreInvite.lua` the
+  core, `CoreInviteLive.lua` the client's side, `CoreInviteTab.lua` the tab and page on
+  `SocialUIFrame`, FinderTab's rule, `CoreLead.lua`; its own TOC; `.pkgmeta`'s
   `move-folders` makes it a second folder in the same zip, the deploy copies it as one, and CI's
   package check lists its files and both TOCs' versions). Its settings and strings are Parse
   Partout's. **`CoreLeadGate.lua`** loads it: `PP.PLUGIN_API`, the start gate (`coreInvite` on,
@@ -216,9 +218,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   with a team, "raider"), out of combat, once (a refusal goes to `/pp erreurs`, never retried),
   then `PP.CoreLead.Refresh()` on every roster notification and switch change. The plugin's first
   file, `Contract.lua`, sets `ns.ok` only when the API matches; **every other plugin file starts
-  `if not ns.ok then return end`**. Until the plugin works (PR D), `CoreLeadGate.LIVE` is false:
-  only a dev build lists the Meneurs page or loads the plugin. `/pp meneur` (`/pp lead`) says
-  where it stands, as `/pp erreurs` does; in a dev build `/pp meneur essai meneur | raider
+  `if not ns.ok then return end`**. `CoreLeadGate.LIVE` (on since PR D) offers it in a release;
+  off, only a dev build would. `/pp meneur` (`/pp lead`) opens the page when the plugin has a
+  mode, else says where it stands, as `/pp erreurs` does; in a dev build `/pp meneur essai meneur | raider
   <équipe> | non` makes the logged-in character that mode whatever its rank, for the session
   (the owner's characters aren't all leaders). The gate never loads while a roster event's read
   is queued (`Roster.Pending()`, Codex on #119).

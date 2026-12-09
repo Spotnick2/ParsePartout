@@ -16,10 +16,11 @@
 -- notification and switch change calls PP.CoreLead.Refresh(), in either
 -- direction: the plugin reads the gate itself and stays inert when it fails.
 --
--- Until the plugin does something (#107's PR D), it loads, and its options
--- page shows, only in a dev build: Gate.LIVE turns that off.
+-- Gate.LIVE: the plugin is offered in a release (PR D, #107). Off, it loads,
+-- and its options page shows, only in a dev build.
 --
--- /pp erreurs and /pp meneur say where it stands (Gate.StateText): loaded
+-- /pp meneur opens its page (the Social window's tab) when it has a mode;
+-- otherwise it, and /pp erreurs, say where it stands (Gate.StateText): loaded
 -- and in which mode, or the first reason it isn't.
 --
 -- A dev build has a test mode (/pp meneur essai meneur | raider <équipe> |
@@ -38,7 +39,7 @@ PP.CoreLeadGate = Gate
 PP.PLUGIN_API = 1
 
 Gate.ADDON = "ParsePartout_CoreLead"
-Gate.LIVE = false
+Gate.LIVE = true
 
 -- "idle", "waiting" (for the end of combat), "loaded" or "refused" (and the
 -- client's reason, or the error).
@@ -183,11 +184,20 @@ end
 local TRIAL_WORDS = { essai = true, test = true }
 local LEAD_WORDS = { meneur = "lead", lead = "lead", raider = "raider", non = "off", off = "off" }
 
--- /pp meneur (or lead), arg lowercased: the lines to print. Nothing but the
--- state, except the test mode in a dev build.
+-- /pp meneur (or lead), arg lowercased: the lines to print. Alone, it opens
+-- the page when the plugin has a mode, else says where it stands; the test
+-- mode in a dev build.
 function Gate.Command(arg)
     local word, what, team = (arg or ""):match("^(%S*)%s*(%S*)%s*(.-)$")
-    if word == "" then return { PP.L("COREINV_STATE", Gate.StateText()) } end
+    if word == "" then
+        local CoreLead = status == "loaded" and rawget(PP, "CoreLead")
+        if type(CoreLead) == "table" and type(CoreLead.Open) == "function" and Gate.Mode() and CoreLead.Mode() then
+            local ok, err = pcall(CoreLead.Open)     -- it prints why it can't open
+            if ok then return {} end
+            API.Fail("corelead open", err)
+        end
+        return { PP.L("COREINV_STATE", Gate.StateText()) }
+    end
     if not (TRIAL_WORDS[word] and PP.IsDev()) then return { PP.L("COREINV_USAGE") } end
     local mode = LEAD_WORDS[what]
     local key = mode == "raider" and teamKey(team) or nil

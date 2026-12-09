@@ -54,6 +54,9 @@ local function ensureDefaults()
     if type(rawget(db, "minimap")) ~= "table" then rawset(db, "minimap", {}) end
     -- The guild crafters' favourites (#8): { [row key] = true }, "i<item>" or "e<spell>".
     if type(rawget(db, "craftersFavorites")) ~= "table" then rawset(db, "craftersFavorites", {}) end
+    -- A core lead's last team picked (#107, CORE-INVITE.md section 4), per
+    -- character: { [GUID] = team key }, saved only when picked.
+    if type(rawget(db, "coreInviteTeam")) ~= "table" then rawset(db, "coreInviteTeam", {}) end
     -- The account's own characters, for the crafters' Vos personnages (#82):
     -- { [GUID] = true }, each one that opened the page with the module on.
     if type(rawget(db, "craftersOwn")) ~= "table" then rawset(db, "craftersOwn", {}) end
@@ -76,6 +79,7 @@ function Settings.SetLanguage(choice)
     PP.FinderTab.Refresh()
     PP.GroupesPanel.Refresh()
     PP.CraftersTab.Refresh()
+    PP.CoreLeadGate.Check()     -- the core invites' page, when loaded
     return true
 end
 
@@ -254,12 +258,24 @@ function Settings.SetCoreInviteDelay(seconds)
     for _, v in ipairs(Settings.CORE_INVITE_DELAYS) do if v == seconds then ok = true end end
     if not ok then return false end
     if seconds == DEFAULTS.coreInviteDelay then PP.db.coreInviteDelay = nil else PP.db.coreInviteDelay = seconds end
+    PP.CoreLeadGate.Check()     -- the page's summary line
     PP.Options.Refresh()
     return true
 end
-function Settings.SetCoreInviteWhisper(on) setOnByDefault("coreInviteWhisper", on); PP.Options.Refresh() end
-function Settings.SetCoreInviteGuild(on) setOnByDefault("coreInviteGuild", on); PP.Options.Refresh() end
-function Settings.SetCoreInviteSwap(on) setOnByDefault("coreInviteSwap", on); PP.Options.Refresh() end
+function Settings.SetCoreInviteWhisper(on) setOnByDefault("coreInviteWhisper", on); PP.CoreLeadGate.Check(); PP.Options.Refresh() end
+function Settings.SetCoreInviteGuild(on) setOnByDefault("coreInviteGuild", on); PP.CoreLeadGate.Check(); PP.Options.Refresh() end
+function Settings.SetCoreInviteSwap(on) setOnByDefault("coreInviteSwap", on); PP.CoreLeadGate.Check(); PP.Options.Refresh() end
+-- The team a lead with none in their note picked, for that character (a
+-- GUID, never a name). False for anything but a team's key.
+function Settings.SetCoreInviteTeam(guid, key)
+    if type(guid) ~= "string" or guid == "" or not PP.Directory.TEAM[key] then return false end
+    PP.db.coreInviteTeam[guid] = key
+    return true
+end
+-- The hold across a /reload (CORE-INVITE.md section 6): a time() value, or nil.
+function Settings.SetCoreInviteHold(t)
+    PP.db.coreInviteHoldUntil = type(t) == "number" and t or nil
+end
 function Settings.SetGroupListedToast(on) setOnByDefault("groupListedToast", on); listedChanged() end
 function Settings.SetGroupListedCombat(on) setOnByDefault("groupListedCombat", on); listedChanged() end
 -- A rank muted by its key (Directory.RankKey), in ParsePartoutDB.groups.muteRanks:
@@ -326,7 +342,7 @@ end
 
 -- The command list: /partout aide (or help) prints it.
 local function helpLines()
-    return {
+    local lines = {
         L("HELP_TOGGLE"),
         L("HELP_LANGUAGE", L("LANGUAGE_" .. PP.db.language)),
         L("HELP_OPTIONS"),
@@ -335,6 +351,9 @@ local function helpLines()
         L("HELP_WHATSNEW"),
         L("HELP_GROUPS"),
     }
+    -- The core invites (#107): only for a character the plugin has a mode for.
+    if PP.CoreLeadGate.Available() and PP.CoreLeadGate.Mode() then lines[#lines + 1] = L("HELP_LEAD") end
+    return lines
 end
 PP.HelpLines = helpLines
 

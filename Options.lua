@@ -411,16 +411,21 @@ function Options.Register()
         local p = PAGES[i]
         if not p.listed or p.listed() then
             p.frame.name = pageName(p)
-            local ok, err = pcall(Settings.RegisterCanvasLayoutSubcategory, category, p.frame, p.frame.name)
-            if not ok then API.Fail("options pages", err) end
+            local ok, sub = pcall(Settings.RegisterCanvasLayoutSubcategory, category, p.frame, p.frame.name)
+            if ok then p.category = sub else API.Fail("options pages", sub) end
         end
     end
 end
 
--- Open the main page; false when the Settings framework can't.
-function Options.Open()
+-- Open the main page, or a module's by its title's key (OPTIONS_CORELEAD);
+-- false when the Settings framework can't.
+function Options.Open(key)
     if not (category and Settings and Settings.OpenToCategory) then return false end
-    return pcall(Settings.OpenToCategory, category:GetID()) and true or false
+    local target = category
+    for _, p in ipairs(PAGES) do
+        if key and p.key == key and type(p.category) == "table" and p.category.GetID then target = p.category end
+    end
+    return pcall(Settings.OpenToCategory, target:GetID()) and true or false
 end
 
 Options._test = { panel = panel, refreshers = refreshers, pages = PAGES, notes = notes }
