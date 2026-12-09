@@ -274,7 +274,7 @@ PP.Settings.SetCoreInviteSwap(false)
 eq(page().count:GetText(), "Aucun sélectionné", "  no reminders: nothing")
 check(not primary():IsEnabled(), "  nothing to start")
 PP.Settings.SetCoreInviteSwap(true)
-Tab._test.view.ticked = {}
+Tab._test.view.ticked, Tab._test.view.touched = {}, true   -- the defaults, as after a box changed
 Tab.Redraw()
 -- Hors ligne folded, saved, open again.
 click(page().hOff)
@@ -463,7 +463,7 @@ check(PP.db.coreInviteHoldUntil > time(), "the hold runs past now")
 local old = Live.Core()
 Live._test.reset()
 Live.SetActive(true)
-Tab._test.view.ticked = {}
+Tab._test.view.ticked, Tab._test.view.touched = {}, true   -- the defaults, as after a box changed
 Tab.Redraw()
 check(has(footText(), "avant le /reload"), "a new session's core: the hold said")
 check(not primary():IsEnabled(), "  the button disabled")
@@ -496,7 +496,7 @@ WoW.fire("LOADING_SCREEN_ENABLED")
 check(has(footText(), "écran de chargement"), "a loading screen: the run stopped")
 -- Combat pauses the warnings; its end resumes them.
 local whispers = #sent("WHISPER")
-Tab._test.view.ticked = {}
+Tab._test.view.ticked, Tab._test.view.touched = {}, true   -- the defaults, as after a box changed
 Tab._test.view.touched = true
 Tab.Redraw()
 click(primary())
@@ -517,7 +517,7 @@ for i = 1, 4 do WoW.group.units[i] = { guid = string.format("Player-1-%08X", 0xE
 WoW.fire("GROUP_ROSTER_UPDATE")
 WoW.convertRefused = true
 PP.Settings.SetCoreInviteDelay(0)
-Tab._test.view.ticked = {}
+Tab._test.view.ticked, Tab._test.view.touched = {}, true   -- the defaults, as after a box changed
 Tab.Redraw()
 local invites, converts = #WoW.partyInvites, WoW.converts
 click(primary())
@@ -551,6 +551,21 @@ click(primary())
 eq(primary():GetText(), "Inviter les restants (1)", "cancelled in its warnings: the rest is Bram")
 check(rowOf("Bram Tilleul").box:GetChecked(), "  Bram ticked")
 check(not rowOf("Cora Vallon").box:GetChecked(), "  Cora, left out by the lead, still out")
+-- The choice is the person's (Codex on #125): Iris, left out on her alt,
+-- logs on to her main and stays out.
+check(not rowOf("Iris Seconde").box:GetChecked(), "  Iris on her alt: out")
+WoW.guild.members[5].online, WoW.guild.members[6].online = true, false
+PP.Roster.Update()
+check(rowOf("Iris Caron") and not rowOf("Iris Caron").box:GetChecked(), "  on her main now: still out")
+eq(primary():GetText(), "Inviter les restants (1)", "  the rest still Bram")
+-- Someone new to the core since the run: out too, until a box changes.
+local paulRow = WoW.guild.members[8]
+paulRow.note = "Orange"
+PP.Roster.Update()
+check(rowOf("Paul Ombre") and not rowOf("Paul Ombre").box:GetChecked(), "  a newcomer to the core: out")
+paulRow.note = "Bleu"
+WoW.guild.members[5].online, WoW.guild.members[6].online = false, true
+PP.Roster.Update()
 -- Nobody ticked, a reminder left: the start sends it alone (6.8).
 click(rowOf("Bram Tilleul"))
 eq(primary():GetText(), "Envoyer les rappels (1)", "Bram unticked too: the reminder alone")
@@ -561,6 +576,15 @@ eq(#sent("WHISPER"), remindWhispers + 1, "  its click: one whisper")
 eq(sent("WHISPER")[#sent("WHISPER")].target, "Iris Seconde", "  to the alt")
 eq(#WoW.partyInvites, remindInvites, "  no invite")
 click(primary())
+WoW.advance(300)
+-- A ticked alt never invited is in the rest: the person's key, whichever
+-- character the run took (Codex on #125).
+Tab._test.view.ticked, Tab._test.view.touched = {}, true
+Tab.Redraw()
+click(rowOf("Iris Seconde"))
+click(primary())
+click(primary())
+check(rowOf("Iris Seconde").box:GetChecked(), "a ticked alt, cancelled before its invite: in the rest")
 WoW.advance(300)
 Tab._test.view.ticked, Tab._test.view.touched = {}, false
 
@@ -604,7 +628,7 @@ check(tab:IsShown(), "on again: the tab")
 -- A run going when the switch goes off: ended, and a chat line says so.
 SlashCmdList.PARSEPARTOUT("meneur")
 WoW.advance(0)
-Tab._test.view.ticked = {}
+Tab._test.view.ticked, Tab._test.view.touched = {}, true   -- the defaults, as after a box changed
 Tab.Redraw()
 click(primary())
 check(Live.Core().Current() ~= nil, "a run")
@@ -618,7 +642,7 @@ WoW.advance(300)
 -- A lead's note naming another team during a run: ended too (Codex on #125).
 SlashCmdList.PARSEPARTOUT("meneur")
 WoW.advance(0)
-Tab._test.view.ticked = {}
+Tab._test.view.ticked, Tab._test.view.touched = {}, true   -- the defaults, as after a box changed
 Tab.Redraw()
 click(primary())
 check(Live.Core().Current() ~= nil and Live.Core().Current().team == "orange", "Orange's run")
@@ -635,7 +659,7 @@ WoW.advance(300)
 -- A run going when the player becomes a raider: ended too (an authority change).
 SlashCmdList.PARSEPARTOUT("meneur")
 WoW.advance(0)
-Tab._test.view.ticked = {}
+Tab._test.view.ticked, Tab._test.view.touched = {}, true   -- the defaults, as after a box changed
 Tab.Redraw()
 click(primary())
 check(Live.Core().Current() ~= nil, "a lead's run")
@@ -742,17 +766,33 @@ eq(#choices, #PP.Directory.TEAMS, "  every team in it")
 check(has(choices[3].text, "Parse Bleu") and has(choices[3].text, "|cff"), "  each in its colour")
 -- Orange's run cancelled, then Bleu picked: no Inviter les restants for Bleu
 -- from Orange's results (Codex on #123).
+-- Orange picked while the roster read is incomplete: the plugin's team is
+-- learnt only at the next complete read, which then names the run's own team.
+local complete = PP.Roster.CompleteRows
+PP.Roster.CompleteRows = function() return nil end
 choices[2].pick()
-Tab._test.view.ticked = {}
+PP.Roster.CompleteRows = complete
+Tab._test.view.ticked, Tab._test.view.touched = {}, true   -- the defaults, as after a box changed
 Tab.Redraw()
 click(primary())
 check(not page().pick:IsEnabled(), "a run going: the dropdown disabled")
+-- A roster read after the pick: the run is the picked team's, it goes on
+-- (Codex on #125).
+PP.Roster.Update()
+check(Live.Core().Current() ~= nil, "a roster read after a pick and a start: the run goes on")
+
 click(primary())
 check(page().pick:IsEnabled(), "  enabled again")
 check(has(primary():GetText(), "Inviter les restants"), "Orange cancelled during its warnings: Inviter les restants")
 choices[3].pick()
 eq(PP.db.coreInviteTeam[me.guid], "bleu", "Bleu picked: saved for this character, by GUID")
 eq(shownNames(), "Noé Carde, Paul Ombre", "  its people")
+-- The pick is the plugin's team at once: a roster read after it keeps the
+-- page's selection (Codex on #125).
+click(rowOf("Noé Carde"))
+PP.Roster.Update()
+check(not rowOf("Noé Carde").box:GetChecked(), "  a box changed, then a roster read: kept")
+click(rowOf("Noé Carde"))
 check(has(primary():GetText(), "Lancer les invitations"), "  no Inviter les restants from Orange's run")
 me.rank, me.note = RANK.lead, "Lead Orange"
 WoW.guild.myRank = RANK.lead

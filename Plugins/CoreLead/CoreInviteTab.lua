@@ -180,9 +180,19 @@ end
 local function online(status) return status == "main" or status == "alt" end
 
 -- Ticked now: the player's own choice, else the default (an online main).
+-- The choice is the person's, whichever character they're on (Codex on
+-- #125: someone left out who logs on to their main stays out). After a run,
+-- until a box changes, nobody it didn't seed is ticked (Inviter les restants
+-- is exactly the run's rest).
+-- The page's run seeds the boxes at every redraw, before any is read.
+local function restants()
+    local run = Live.Core().Shown()
+    return run ~= nil and not view.touched and view.drawn ~= nil and run.team == view.drawn.team
+end
 local function isTicked(e, g)
     local status = statusOf(e, g)
-    local v = view.ticked[e.shown.guid]
+    local v = view.ticked[e.key]
+    if v == nil and restants() then return false end
     if v ~= nil then return v and online(status) end
     return status == "main"
 end
@@ -275,9 +285,14 @@ function Tab.Convert()
     Tab.Redraw()
 end
 
+-- A team picked: the plugin's tracked team follows at once, so a later
+-- roster read sees no change (Codex on #125); the page starts afresh.
 function Tab.Pick(key)
     local me = meGuid()
-    if me and PP.Settings.SetCoreInviteTeam(me, key) then view.ticked, view.message = {}, nil end
+    if me and PP.Settings.SetCoreInviteTeam(me, key) then
+        view.ticked, view.message = {}, nil
+        return PP.CoreLead.Refresh()
+    end
     Tab.Redraw()
 end
 
@@ -292,7 +307,7 @@ function Tab.Toggle(e, on)
             return Tab.Redraw()
         end
     end
-    view.ticked[e.shown.guid] = on == true
+    view.ticked[e.key] = on == true
     view.message, view.touched = nil, true
     Tab.Redraw()
 end
@@ -310,7 +325,7 @@ function Tab.SelectAll(on)
         view.message = L("COREINV_NO_ROOM_ALL", Live.Core().Room(g))
         return Tab.Redraw()
     end
-    for _, e in ipairs(eligible) do view.ticked[e.shown.guid] = on == true end
+    for _, e in ipairs(eligible) do view.ticked[e.key] = on == true end
     view.message, view.touched = nil, true
     Tab.Redraw()
 end
@@ -674,15 +689,15 @@ end
 -- nobody else of it (the UX pass: Inviter les restants is that selection;
 -- someone who declined isn't ticked again by default).
 local function seed(run, list)
-    if view.seeded == run.id then return end
-    view.seeded, view.touched = run.id, false
+    if view.seeded == run then return end
+    view.seeded, view.touched = run, false   -- the run itself: ids restart with a new core
     local left = Live.Core().Remaining()
     -- Exclusively: a main the lead left out of the run stays out (Codex on
     -- #125), and so does anyone else of the team, until a box changes.
     for _, e in ipairs(list) do
         local again = false
         for guid in pairs(e.guids) do if left[guid] then again = true end end
-        view.ticked[e.shown.guid] = again
+        view.ticked[e.key] = again
     end
 end
 
@@ -721,7 +736,7 @@ local function footer(m, kind, team, list, g, run, nTicked, nReminders)
         local hold = c.HoldLeft()
         local blocked = API.InCombat() or hold > 0
         if kind == "lead" then
-            local remaining = run and run.phase == "ended" and view.seeded == run.id and not view.touched
+            local remaining = run and run.phase == "ended" and view.seeded == run and not view.touched
             if remaining then text = results(run) else text = summary() end
             -- With nobody ticked, the reminders alone are a start (6.8: a
             -- core all on alts; Codex on #125); the button says what it sends.

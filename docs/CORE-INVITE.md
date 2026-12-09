@@ -775,5 +775,11 @@ Screenshots of the UX pass and a review with a mockup; again ours are the French
   says "Aucun sélectionné · 1 rappel". `CoreLead.Refresh` compares the lead's effective team
   (their note, else their pick) as it compares a raider's: a note naming another team mid-run
   ends the run, with its line.
+- **Codex's follow-up on #125:** the boxes are keyed by the person (`e.key`), not the character
+  shown, so someone left out on an alt who logs on to their main stays out, and a ticked alt
+  never invited stays in the rest. After a run, until a box changes, nobody it didn't seed is
+  ticked (a newcomer to the core included). The seed compares the run itself (run ids restart
+  with a new core). A pick refreshes the plugin's tracked team at once, and a team change ends
+  only a run whose team is no longer the player's.
 - The owner's next UX pass, later: the countdown, the invitation progress, partial failures and
   the completed results.

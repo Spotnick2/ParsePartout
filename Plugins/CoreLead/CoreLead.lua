@@ -33,8 +33,11 @@ function CoreLead.Refresh()
     end
     if mode ~= was or effective ~= wasTeam then
         PP.CoreInviteTab.Reset()
-        -- An authority change ends a run going, with its line.
-        if was ~= nil then PP.CoreInviteLive.EndRun() end
+        -- An authority change ends a run going, with its line: a new mode,
+        -- or a run for a team that's no longer this player's (never the run
+        -- of the team they now have: Codex on #125).
+        local cur = PP.CoreInviteLive.Core().Current()
+        if was ~= nil and (mode ~= was or (cur and cur.team ~= effective)) then PP.CoreInviteLive.EndRun() end
     end
     PP.CoreInviteLive.SetActive(mode ~= nil)
     PP.CoreInviteTab.Refresh()
