@@ -677,14 +677,12 @@ local function seed(run, list)
     if view.seeded == run.id then return end
     view.seeded, view.touched = run.id, false
     local left = Live.Core().Remaining()
+    -- Exclusively: a main the lead left out of the run stays out (Codex on
+    -- #125), and so does anyone else of the team, until a box changes.
     for _, e in ipairs(list) do
-        local inRun = false
-        for _, r in ipairs(run.rows) do if r.key == e.key then inRun = true end end
-        if inRun then
-            local again = false
-            for guid in pairs(e.guids) do if left[guid] then again = true end end
-            view.ticked[e.shown.guid] = again
-        end
+        local again = false
+        for guid in pairs(e.guids) do if left[guid] then again = true end end
+        view.ticked[e.shown.guid] = again
     end
 end
 
@@ -697,7 +695,7 @@ local function ticking()
     return false
 end
 
-local function footer(m, kind, team, list, g, run, nTicked)
+local function footer(m, kind, team, list, g, run, nTicked, nReminders)
     local f = page.foot
     local c = Live.Core()
     local cur = c.Current()
@@ -725,8 +723,12 @@ local function footer(m, kind, team, list, g, run, nTicked)
         if kind == "lead" then
             local remaining = run and run.phase == "ended" and view.seeded == run.id and not view.touched
             if remaining then text = results(run) else text = summary() end
-            local label = (remaining and nTicked > 0) and "COREINV_REMAINING" or "COREINV_LAUNCH"
-            primary = { L(label, nTicked), Tab.Launch, nTicked > 0 and not blocked }
+            -- With nobody ticked, the reminders alone are a start (6.8: a
+            -- core all on alts; Codex on #125); the button says what it sends.
+            local label, count = "COREINV_LAUNCH", nTicked
+            if remaining and nTicked > 0 then label = "COREINV_REMAINING"
+            elseif nTicked == 0 and nReminders > 0 then label, count = "COREINV_REMIND", nReminders end
+            primary = { L(label, count), Tab.Launch, count > 0 and not blocked }
             secondary = options
         else
             local _, n = mainsSet(list, g)
@@ -829,14 +831,10 @@ function Tab.Redraw()
     -- "Aucun sélectionné".
     local countText = ""
     if team and not live and kind == "lead" then
-        if nTicked == 0 then
-            countText = L("COREINV_NONE_SELECTED")
-        else
-            countText = L("COREINV_SELECTED", nTicked)
-            if nReminders > 0 then
-                countText = countText .. " · " .. L(nReminders == 1 and "COREINV_REMINDER_ONE" or "COREINV_REMINDERS",
-                                                    nReminders)
-            end
+        countText = nTicked == 0 and L("COREINV_NONE_SELECTED") or L("COREINV_SELECTED", nTicked)
+        if nReminders > 0 then
+            countText = countText .. " · " .. L(nReminders == 1 and "COREINV_REMINDER_ONE" or "COREINV_REMINDERS",
+                                                nReminders)
         end
     end
     page.count:SetText(countText)
@@ -915,7 +913,7 @@ function Tab.Redraw()
     end
     for i = used + 1, #rows do rows[i]:Hide(); rows[i].entry = nil end
     page.content:SetHeight(math.max(1, y))
-    footer(m, kind, team, list, g, run, nTicked)
+    footer(m, kind, team, list, g, run, nTicked, nReminders)
     -- The scroll bar's gutter only when the list scrolls: else the headers
     -- reach the footer's right margin (the polish pass).
     local fits = y <= (page.scroll:GetHeight() or 0)

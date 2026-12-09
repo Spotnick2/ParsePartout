@@ -768,5 +768,12 @@ Screenshots of the UX pass and a review with a mockup; again ours are the French
 - **The header's right says what a start does:** "3 sélectionné(s)", "3 sélectionné(s) · 1
   rappel" (the online alts left unticked, with the notice on: exactly the core's `notices`),
   "Aucun sélectionné".
+- **Codex on #125:** the seed after a run is exclusive: every person of the team gets a box
+  value, ticked only if the run never invited them, so a main the lead left out stays out of
+  **Inviter les restants**. With nobody ticked and reminders due, the start is **Envoyer les
+  rappels (N)** (the core accepts a reminder-only run, 6.8: a core all on alts), and the header
+  says "Aucun sélectionné · 1 rappel". `CoreLead.Refresh` compares the lead's effective team
+  (their note, else their pick) as it compares a raider's: a note naming another team mid-run
+  ends the run, with its line.
 - The owner's next UX pass, later: the countdown, the invitation progress, partial failures and
   the completed results.

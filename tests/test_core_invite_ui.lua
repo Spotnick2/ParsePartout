@@ -266,9 +266,14 @@ check(page().all:GetChecked(), "  and it stays checked")
 check(not page().allPartial:IsShown(), "  no dash")
 page().all:SetChecked(false)
 click(page().all)
-eq(page().count:GetText(), "Aucun sélectionné", "  unchecked: none, said so")
+eq(page().count:GetText(), "Aucun sélectionné · 1 rappel", "  unchecked: none, said so, the alt's reminder left")
 check(not page().all:GetChecked() and not page().allPartial:IsShown(), "  an empty box, no dash")
+eq(primary():GetText(), "Envoyer les rappels (1)", "  the reminder alone: a start, said (Codex on #125)")
+check(primary():IsEnabled(), "  enabled")
+PP.Settings.SetCoreInviteSwap(false)
+eq(page().count:GetText(), "Aucun sélectionné", "  no reminders: nothing")
 check(not primary():IsEnabled(), "  nothing to start")
+PP.Settings.SetCoreInviteSwap(true)
 Tab._test.view.ticked = {}
 Tab.Redraw()
 -- Hors ligne folded, saved, open again.
@@ -535,6 +540,30 @@ WoW.group = nil
 WoW.fire("GROUP_ROSTER_UPDATE")
 WoW.advance(CI.HOLD + 1)
 
+-- A main the lead left out stays out of Inviter les restants (Codex on #125).
+Tab._test.view.ticked, Tab._test.view.sent, Tab._test.view.touched = {}, {}, true
+Tab.Redraw()
+click(rowOf("Cora Vallon"))
+check(rowOf("Bram Tilleul").box:GetChecked() and not rowOf("Cora Vallon").box:GetChecked(), "Cora left out")
+click(primary())
+check(Live.Core().Current() ~= nil, "  a run for Bram")
+click(primary())
+eq(primary():GetText(), "Inviter les restants (1)", "cancelled in its warnings: the rest is Bram")
+check(rowOf("Bram Tilleul").box:GetChecked(), "  Bram ticked")
+check(not rowOf("Cora Vallon").box:GetChecked(), "  Cora, left out by the lead, still out")
+-- Nobody ticked, a reminder left: the start sends it alone (6.8).
+click(rowOf("Bram Tilleul"))
+eq(primary():GetText(), "Envoyer les rappels (1)", "Bram unticked too: the reminder alone")
+local remindWhispers, remindInvites = #sent("WHISPER"), #WoW.partyInvites
+click(primary())
+WoW.advance(0)
+eq(#sent("WHISPER"), remindWhispers + 1, "  its click: one whisper")
+eq(sent("WHISPER")[#sent("WHISPER")].target, "Iris Seconde", "  to the alt")
+eq(#WoW.partyInvites, remindInvites, "  no invite")
+click(primary())
+WoW.advance(300)
+Tab._test.view.ticked, Tab._test.view.touched = {}, false
+
 --------------------------------------------------------------------------------
 -- A lead who can't invite: Suggérer per row (section 8)
 --------------------------------------------------------------------------------
@@ -556,7 +585,8 @@ eq(rowOf("Bram Tilleul").state:GetText(), "|cffffd100Suggéré|r", "  the row sa
 check(not rowOf("Bram Tilleul").action:IsShown(), "  no second button")
 WoW.group.raid, WoW.group.assistant = true, true
 WoW.fire("GROUP_ROSTER_UPDATE")
-check(primary():IsShown() and has(primary():GetText(), "Lancer les invitations"), "an assistant in a raid: the start again")
+check(primary():IsShown() and primary():IsEnabled() and primary():GetText() ~= "Annuler",
+      "an assistant in a raid: the start again")
 WoW.group = nil
 WoW.fire("GROUP_ROSTER_UPDATE")
 
@@ -583,6 +613,23 @@ PP.Settings.SetCoreInvite(false)
 check(not Live.Core().Current(), "the switch off: the run ended")
 check(chatHas("Invitations de raid arrêtées"), "  and a line says why")
 PP.Settings.SetCoreInvite(true)
+WoW.advance(300)
+
+-- A lead's note naming another team during a run: ended too (Codex on #125).
+SlashCmdList.PARSEPARTOUT("meneur")
+WoW.advance(0)
+Tab._test.view.ticked = {}
+Tab.Redraw()
+click(primary())
+check(Live.Core().Current() ~= nil and Live.Core().Current().team == "orange", "Orange's run")
+newChat()
+me.note = "Lead Bleu"
+PP.Roster.Update()
+check(not Live.Core().Current(), "the note now Lead Bleu: Orange's run ended")
+check(chatHas("Invitations de raid arrêtées"), "  said")
+eq(shownNames(), "Noé Carde, Paul Ombre", "  the page on Bleu")
+me.note = "Lead Orange"
+PP.Roster.Update()
 WoW.advance(300)
 
 -- A run going when the player becomes a raider: ended too (an authority change).
