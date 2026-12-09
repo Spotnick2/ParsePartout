@@ -193,9 +193,11 @@ end
 --------------------------------------------------------------------------------
 
 -- The gate again at a click (section 13, Codex F4): the page's mode and team
--- still hold on a complete read, out of combat; else the page is redrawn.
+-- still hold on a complete read with no roster event's read still queued (a
+-- demotion may be in it; Codex on #123); else the page is redrawn.
 local function stillHolds()
-    if not (view.drawn and PP.CoreLeadGate.Enabled() and PP.Roster.Home() and PP.Roster.CompleteRows()) then
+    if not (view.drawn and PP.CoreLeadGate.Enabled() and PP.Roster.Home() and PP.Roster.CompleteRows())
+        or PP.Roster.Pending() then
         return false
     end
     local m, t = mode()
@@ -229,7 +231,12 @@ function Tab.Launch()
     start()
 end
 
-function Tab.Remaining() start(Live.Core().Remaining()) end
+-- Inviter les restants: only for the team the shown run was for (Codex on #123).
+function Tab.Remaining()
+    local run = Live.Core().Shown()
+    if not (view.drawn and run and run.team == view.drawn.team) then return Tab.Redraw() end
+    start(Live.Core().Remaining())
+end
 
 function Tab.Convert()
     Live.Core().ConvertClick()
@@ -259,6 +266,10 @@ end
 
 -- Réinviter on a row of the last run (6.7).
 function Tab.Retry(row)
+    if not stillHolds() then
+        view.message = L("COREINV_NO_READ")
+        return Tab.Redraw()
+    end
     local ok, why = Live.Core().Retry(row)
     view.message = (not ok and why) and L(REFUSALS[why] or "COREINV_NO_RIGHTS") or nil
     Tab.Redraw()
@@ -347,19 +358,37 @@ local FAILS = { declined = "COREINV_ROW_DECLINED", grouped = "COREINV_ROW_GROUPE
 local STATUSES = { main = "COREINV_ST_ONLINE", alt = "COREINV_ST_ALT", offline = "COREINV_ST_OFFLINE",
                    group = "COREINV_ST_GROUP", pending = "COREINV_ST_PENDING" }
 
+-- The character a run's line is about: the one it froze, not always the one
+-- shown now (an alt invited, the main online since; Codex on #123).
+local function frozen(e, line)
+    if line.guid == e.shown.guid then return e.shown, e.where ~= "offline" end
+    for _, s in ipairs({ e.main, unpack(e.alts) }) do
+        if s.guid == line.guid then return s, s.online end
+    end
+    return { name = line.name }, false
+end
+
 local function drawRow(r, e, g, m, perRow, run, live)
     local c = Live.Core()
     local status = statusOf(e, g, m)
+    local line = run and run[e.key]
+    if line and status == "group" then line = nil end
+    local who, on = e.shown, e.where ~= "offline"
+    if line then who, on = frozen(e, line) end
     r.entry = e
-    r.name:SetText(PP.Annuaire.Name(e.shown, e.where ~= "offline"))
-    r.level:SetText(e.shown.level or "")
+    r.name:SetText(PP.Annuaire.Name(who, on))
+    r.level:SetText(who.level or "")
     r.onAction = nil
     r.action:Hide()
     r.box:Hide()
-    local line = run and run[e.key]
-    if line and status ~= "group" then
+    if line then
         local key = line.state == "failed" and FAILS[line.reason or "error"] or ROW_STATES[line.state]
         r.state:SetText(L(key or "COREINV_ROW_WAITING"))
+        -- The next batch's choice stays beside the result (Codex on #123).
+        if not live and online(status) then
+            r.box:SetChecked(isTicked(e, g))
+            r.box:Show()
+        end
         if not live and (line.state == "failed" or line.state == "noanswer") then
             if c.CanRetry(line) then
                 r.action:SetText(L("COREINV_RETRY"))
@@ -503,7 +532,7 @@ function Tab.Redraw()
     local cur = c.Current()
     page.convert:SetShown(cur ~= nil and cur.convertClick == true)
     page.convert:SetText(L("COREINV_CONVERT"))
-    page.remaining:SetShown(lead and not live and next(c.Remaining()) ~= nil)
+    page.remaining:SetShown(lead and not live and run ~= nil and next(c.Remaining()) ~= nil)
     page.remaining:SetText(L("COREINV_REMAINING"))
     page.ticking = ticking()
 end

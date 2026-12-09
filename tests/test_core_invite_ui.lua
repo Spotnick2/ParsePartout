@@ -38,6 +38,7 @@ WoW.guild = {
         member("Paul Ombre", RANK.raider, "Bleu"),
     },
 }
+WoW.guild.members[5].level = 58       -- Iris Caron: her own level on her run's line
 local G = {}
 for _, m in ipairs(WoW.guild.members) do G[m.name] = m.guid end
 local me = WoW.guild.members[1]
@@ -231,6 +232,15 @@ eq(rowOf("Cora Vallon").state:GetText(), "Refusé ou expiré", "a decline line: 
 -- Iris logs on to her main and whispers inv.
 WoW.fire("CHAT_MSG_WHISPER", "inv", "Iris Caron", "", "", "Iris Caron", "", 0, 0, "", 0, 1, G["Iris Caron"])
 eq(WoW.partyInvites[3], "Iris Caron", "inv from the main: invited at once")
+check(rowOf("Iris Seconde").name:GetText():find("Iris Caron", 1, true) ~= nil,
+      "  the row names the character invited, not the alt shown (Codex on #123)")
+eq(tostring(rowOf("Iris Seconde").level:GetText()), "58", "  with that character's level")
+-- In the group on another character: the group wins over the run's line.
+WoW.group.units[2] = { guid = G["Iris Seconde"], name = "Iris Seconde" }
+WoW.fire("GROUP_ROSTER_UPDATE")
+eq(rowOf("Iris Seconde").state:GetText(), "Dans le groupe", "the alt in the group: the row says so")
+WoW.group.units[2] = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
 -- A line naming nobody: shown as the client wrote it.
 WoW.fire("CHAT_MSG_SYSTEM", "Your party is full.")
 eq(page().line:GetText(), "Your party is full.", "a line naming nobody: shown")
@@ -241,7 +251,20 @@ click(page().launch)
 check(page().status:GetText():find("Annulé", 1, true) ~= nil, "Annuler: ended")
 local cora = rowOf("Cora Vallon")
 check(cora.action:IsShown() and cora.action:GetText() == "Réinviter", "a declined row: Réinviter")
+-- The next batch's choice beside the result (Codex on #123): shown, editable.
+check(cora.box:IsShown() and cora.box:GetChecked(), "  her box beside it, ticked: an online main")
+cora.box:SetChecked(false)
+click(cora.box)
+check(rowOf("Cora Vallon").box:IsShown() and not rowOf("Cora Vallon").box:GetChecked(), "  unticked by a click")
+rowOf("Cora Vallon").box:SetChecked(true)
+click(rowOf("Cora Vallon").box)
+cora = rowOf("Cora Vallon")
+-- A roster event's read still queued: Réinviter waits for it (Codex on #123).
+PP.Roster.Changed()
 click(cora.action)
+eq(#WoW.partyInvites, 3, "a roster read queued: Réinviter sends nothing")
+WoW.advance(PP.Roster.COALESCE)
+click(rowOf("Cora Vallon").action)
 eq(WoW.partyInvites[4], "Cora Vallon", "  its click invites again")
 
 -- The hold after a /reload: the start refused, the seconds counted.
@@ -260,6 +283,11 @@ check(not old.Current(), "the retry's run ended by its time")
 
 -- A cancel during the warnings: Inviter les restants warns them again.
 local guilds = #sent("GUILD")
+PP.Roster.Changed()
+click(page().launch)
+eq(#sent("GUILD"), guilds, "a roster read queued: no start")
+check(not Live.Core().Current(), "  no run")
+WoW.advance(PP.Roster.COALESCE)
 click(page().launch)
 click(page().launch)
 check(page().remaining:IsShown(), "cancelled during the warnings: Inviter les restants")
@@ -391,6 +419,20 @@ WoW.advance(0)
 eq(page().team:GetText(), "Choisissez un core :", "an officer with no team: the picker first")
 check(Tab._test.pickers[3]:IsShown(), "  its buttons")
 eq(shownNames(), "", "  nobody listed yet")
+-- Orange's run cancelled, then Bleu picked: no Inviter les restants for Bleu
+-- from Orange's results (Codex on #123).
+click(Tab._test.pickers[2])
+click(page().launch)
+click(page().launch)
+check(page().remaining:IsShown(), "Orange cancelled during its warnings: Inviter les restants")
+click(Tab._test.pickers[3])
+check(not page().remaining:IsShown(), "  Bleu picked: hidden")
+local core, starts = Live.Core(), 0
+local realStart = core.Start
+core.Start = function(...) starts = starts + 1; return realStart(...) end
+Tab.Remaining()
+eq(starts, 0, "  and its call starts nothing for Bleu")
+core.Start = realStart
 click(Tab._test.pickers[3])
 eq(PP.db.coreInviteTeam[me.guid], "bleu", "Bleu picked: saved for this character, by GUID")
 eq(shownNames(), "Noé Carde, Paul Ombre", "  its people")
