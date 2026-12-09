@@ -450,6 +450,23 @@ check(not iris.action:IsShown() and not has(iris.sub:GetText(), "Pas de réponse
 eq(iris.state:GetText(), "|cff20ff20Dans le groupe|r", "  in the group")
 WoW.group.units[2] = nil
 WoW.fire("GROUP_ROSTER_UPDATE")
+-- The run ended, Bram leaves the group and logs off: no "Dans le groupe"
+-- left from the run (#127).
+local bramUnit = WoW.group.units[1]
+WoW.group.units[1] = nil
+WoW.fire("GROUP_ROSTER_UPDATE")
+eq(Live.Core().Shown().rows[1].state, "joined", "#127: the run's row still says joined")
+check(not has(rowOf("Bram Tilleul").state:GetText(), "Dans le groupe"), "#127: left the group: not said in it")
+WoW.guild.members[2].online = false
+PP.Roster.Update()
+local bram = rowOf("Bram Tilleul")
+check(not has(bram.state:GetText(), "Dans le groupe") and not has(bram.sub:GetText(), "Dans le groupe"),
+      "#127: offline too: not said in it")
+WoW.guild.members[2].online = true
+PP.Roster.Update()
+WoW.group.units[1] = bramUnit
+WoW.fire("GROUP_ROSTER_UPDATE")
+eq(rowOf("Bram Tilleul").state:GetText(), "|cff20ff20Dans le groupe|r", "#127: back in the group: said again")
 -- A roster event's read still queued: Réinviter waits for it (Codex on #123).
 PP.Roster.Changed()
 click(cora.action)

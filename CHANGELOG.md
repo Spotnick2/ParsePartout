@@ -3,6 +3,16 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## Unreleased
+
+- Invitations de raid : un membre invité lors d'un départ précédent n'est plus dit « Dans le
+  groupe » une fois parti du groupe ou déconnecté.
+
+---
+
+- Raid invites: a member invited in an earlier start is no longer shown "In the group" once
+  they've left the group or logged off.
+
 ## v1.5.0
 
 - **Nouveau : les invitations de raid.** Dans la fenêtre Social (touche O), un onglet Parse
