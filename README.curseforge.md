@@ -97,7 +97,7 @@ accounts, for its mains. French first, English too: it follows your game's langu
 ## New in 1.5.1
 
 A fix to the **raid invites**: someone invited in an earlier start no longer shows "In the group"
-once they've left the group or logged off.
+once they've left the group.
 
 1.5.0 brought **raid invites**, for the core leads and their raiders: a tab in the Social window
 (`/pp lead`) that warns the core, then invites it. In the directory, Gris and Noir no longer look
@@ -214,7 +214,7 @@ donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il su
 ## Nouveau dans la 1.5.1
 
 Une correction des **invitations de raid** : un membre invité lors d'un départ précédent n'est
-plus dit « Dans le groupe » une fois parti du groupe ou déconnecté.
+plus dit « Dans le groupe » une fois qu'il a quitté le groupe.
 
 La 1.5.0 a apporté les **invitations de raid**, pour les meneurs de core et leurs raiders : un
 onglet dans la fenêtre Social (`/pp meneur`) qui avertit le core, puis l'invite. Dans l'annuaire,
