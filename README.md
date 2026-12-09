@@ -7,8 +7,8 @@
 L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 *The Parse Partout guild's addon, for World of Warcraft: Forever. [English below](#english).*
 
-> L'**annuaire de la guilde**, les **groupes de la guilde** et les **artisans de la guilde**, dans
-> les fenêtres du jeu. D'autres fonctions arriveront une à une.
+> L'**annuaire de la guilde**, les **groupes de la guilde**, les **artisans de la guilde** et les
+> **invitations de raid**, dans les fenêtres du jeu. D'autres fonctions arriveront une à une.
 
 ## Ce que fait Parse Partout
 
@@ -20,6 +20,8 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
   guilde, sait fabriquer un objet, et lui chuchoter.
 - **Les groupes de la guilde** : un onglet dans la recherche de groupe du jeu, pour monter un
   groupe entre membres de la guilde avant d'aller chercher ailleurs.
+- **Les invitations de raid** : un onglet dans la fenêtre Social, pour qu'un meneur avertisse puis
+  invite son core, et qu'un raider invite les siens d'un clic.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
 - **Les mises à jour** : une ligne quand une version plus récente est sortie, et une fenêtre des
@@ -247,6 +249,44 @@ Tout reste dans la guilde : rien n'apparaît dans la recherche de groupe publiqu
 membres qui ont l'addon voient le tableau. L'option **Tableau des groupes de la guilde** arrête
 tout : rien n'est envoyé ni reçu.
 
+## Les invitations de raid
+
+Pour monter le raid d'un core sans tout faire à la main. Un onglet Parse Partout dans la fenêtre
+**Social** (touche O), sous les onglets de Blizzard, ou `/pp meneur`. Il n'apparaît que pour un
+rang de la direction (Guild Master, Conclave, Officier, Core Lead) ou un **Raider** dont la note
+nomme une équipe.
+
+**La page.** Le core : le nom de l'équipe, son nombre de membres, puis **En ligne** et **Hors
+ligne**, deux sections qui se replient. Chaque ligne a l'icône de classe et le nom ; un membre sur
+un alt montre l'alt, avec « Alt de *son main* » dessous. Vous n'y êtes pas.
+
+**Un meneur.** Un rang de la direction voit le core que nomme sa note (`Parse Orange`), sinon il
+le choisit dans un menu, retenu pour ce personnage. Les mains en ligne sont cochés ; cliquez sur
+une ligne pour la cocher ou la décocher, ou **Tout sélectionner**. En haut à droite, ce que fera
+le départ : « 3 sélectionné(s) · 1 rappel ». **Lancer les invitations** :
+- une ligne dans la discussion de guilde (« Invitations pour Parse Orange dans 5 s : quittez vos
+  groupes. »), dans la langue des communications de la guilde ;
+- un chuchotement à chaque personne cochée ;
+- quelques secondes d'attente (0, 3, 5 ou 10), le compte à rebours en bas de la page ;
+- les invitations, avec le passage en raid quand le groupe en a besoin, jamais plus que la place
+  qui reste.
+
+Un membre sur un alt non coché reçoit un **rappel** : se connecter sur son main et vous chuchoter
+**inv**, qui l'invite aussitôt pendant quelques minutes. Un alt coché est invité tel quel. Chaque
+ligne dit ce qui est arrivé : **Dans le groupe**, **Refusé ou expiré**, **Pas de réponse**,
+**Déjà dans un groupe**, avec **Réinviter**. Ensuite, **Inviter les restants** reprend ceux que
+le départ n'a pas invités. **Annuler** arrête tout ; le combat met les avertissements en pause.
+Pour une seule personne, tout de suite et sans annonce : **Inviter** apparaît au survol de sa
+ligne.
+
+**Un raider.** Son propre core, avec **Inviter** sur chaque ligne et **Tout inviter**, qui invite
+les mains en ligne d'un coup, sans annonce ni chuchotement. Dans le groupe de quelqu'un d'autre,
+le bouton devient **Suggérer** : la suggestion va au chef du groupe.
+
+Les réglages d'un meneur (la ligne de guilde, les chuchotements, le délai, le rappel aux alts)
+sont sur la page d'options **Invitations de raid**, avec l'option qui arrête tout : décochée,
+rien n'est chargé ni envoyé.
+
 ## Versions (la direction)
 
 Le bouton **Versions** n'apparaît que pour les rangs de la direction. **Vérifier** demande sa
@@ -309,6 +349,11 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Quand un groupe est publié** : **Une ligne dans la discussion**, **Une petite fenêtre** | décochées |
 | | **Attendre la fin du combat** | coché |
 | | **Venant des rangs :** une case par rang de la guilde | cochées |
+| Invitations de raid | **Activer les invitations de raid** | coché |
+| | **Annoncer les invitations dans la discussion de guilde** (un meneur) | coché |
+| | **Chuchoter aux joueurs sélectionnés avant de les inviter** (un meneur) | coché |
+| | **Délai avant les invitations** : 0, 3, 5 ou 10 secondes (un meneur) | 5 secondes |
+| | **Demander à ceux sur un alt de passer sur leur personnage principal** (un meneur) | coché |
 | Artisans | **Artisans de la guilde** | coché |
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
 | | **Description et outils des recettes** | coché |
@@ -323,12 +368,13 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | `/pp langue auto/fr/en` | la langue de l'addon (`auto` : celle du jeu) |
 | `/pp options` | ouvrir la page d'options |
 | `/pp groupes` | ouvrir les groupes de la guilde, dans la recherche de groupe |
+| `/pp meneur` | ouvrir les invitations de raid, dans la fenêtre Social |
 | `/pp nouveautes` | rouvrir la fenêtre des nouveautés |
 | `/pp version` | la version de l'addon et celle du jeu |
 | `/pp erreurs` | ce qui n'a pas pu se construire ou s'enregistrer, et l'état de l'Armurerie (utile dans un rapport de bogue) |
 | `/pp aide` | toutes les commandes |
 
-Chaque commande a aussi son nom anglais (`help`, `language`, `groups`, `whatsnew`, `failures`).
+Chaque commande a aussi son nom anglais (`help`, `language`, `groups`, `lead`, `whatsnew`, `failures`).
 
 Le **bouton de la minicarte** (aussi dans la liste des addons de la minicarte) : clic gauche ouvre
 ou ferme l'annuaire, ou, quand un nombre s'y affiche, ce qu'il annonce dans les groupes de la
@@ -368,6 +414,16 @@ autre client en anglais. Les noms des pages d'options changent de langue au `/re
   disparaît quand la liste de la guilde le montre hors ligne, et au plus tard sept minutes après.
 - **Postuler a ses limites** : cinq candidatures ouvertes à la fois, dix secondes entre deux
   candidatures au même chef, et une candidature sans réponse se ferme après 30 minutes.
+- **Les invitations de raid lisent les notes et les rangs.** Le core d'un meneur ou d'un raider
+  vient de sa note ; un changement de rang ou d'équipe arrête un départ en cours, et une ligne le
+  dit.
+- **« Refusé ou expiré ».** Le jeu dit la même chose pour un refus et pour une invitation laissée
+  sans réponse (environ une minute) : l'addon ne peut pas les distinguer.
+- **Après un `/reload`, un instant d'attente.** Une invitation envoyée reste valable après un
+  `/reload` ; pour ne pas inviter deux fois, un nouveau départ attend jusqu'à 90 secondes après
+  la dernière invitation, et la page compte les secondes.
+- **Pas en combat.** Les avertissements s'arrêtent pendant un combat et reprennent à sa fin ; la
+  fenêtre Social ne s'ouvre pas en combat avec `/pp meneur`.
 
 ## Installer
 
@@ -400,8 +456,8 @@ par Blizzard Entertainment.
 
 The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 
-> The **guild directory**, **guild groups** and **guild crafters**, in the game's own windows.
-> Other features will land one at a time.
+> The **guild directory**, **guild groups**, **guild crafters** and **raid invites**, in the
+> game's own windows. Other features will land one at a time.
 
 ### What Parse Partout does
 
@@ -413,6 +469,8 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
   and whisper them.
 - **Guild groups**: a tab in the game's group finder, to fill a group within the guild before
   looking anywhere else.
+- **Raid invites**: a tab in the Social window, for a core lead to warn then invite their core,
+  and for a raider to invite theirs in one click.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
 - **Updates**: a line when a newer version is out, and a What's new window after each update.
@@ -623,6 +681,42 @@ Everything stays in the guild: nothing shows in the public group finder, and onl
 the addon see the board. The option **Guild group board** turns it all off: nothing is sent or
 received.
 
+### Raid invites
+
+To get a core's raid together without doing it all by hand. A Parse Partout tab in the **Social**
+window (the O key), under Blizzard's tabs, or `/pp lead`. It shows only for a leadership rank
+(Guild Master, Conclave, Officier, Core Lead) or a **Raider** whose note names a team.
+
+**The page.** The core: the team's name, how many members it has, then **Online** and
+**Offline**, two sections that fold. Each row has the class icon and the name; a member on an alt
+shows the alt, with "Alt of *their main*" under it. You aren't listed.
+
+**A lead.** A leadership rank sees the core their note names (`Parse Orange`), else picks it from
+a menu, remembered for that character. The online mains are ticked; click a row to tick or
+untick it, or **Select all**. At the top right, what a start will do: "3 selected · 1 reminder".
+**Start invites**:
+- a line in guild chat ("Invites for Parse Orange in 5 s: leave your groups."), in the guild's
+  communications language;
+- a whisper to each ticked player;
+- a few seconds' wait (0, 3, 5 or 10), the countdown at the bottom of the page;
+- the invites, with the convert to a raid when the group needs it, never more than the room
+  left.
+
+A member on an unticked alt gets a **reminder**: log on to their main and whisper you **inv**,
+which invites them at once for a few minutes. A ticked alt is invited as it is. Each row says
+what happened: **In the group**, **Declined or expired**, **No answer**, **Already in a group**,
+with **Invite again**. Then **Invite the rest** takes up those the start didn't invite.
+**Cancel** stops it all; combat pauses the warnings. For one person, right away and with no
+announcement: **Invite** shows when you hover their row.
+
+**A raider.** Their own core, with **Invite** on each row and **Invite all**, which invites the
+online mains at once, with no announcement or whisper. In someone else's group the button becomes
+**Suggest**: the suggestion goes to the group's leader.
+
+A lead's settings (the guild line, the whispers, the delay, the alts' reminder) are on the
+**Raid invitations** options page, with the option that turns it all off: unticked, nothing is
+loaded or sent.
+
 ### Versions (the leadership)
 
 The **Versions** button shows only for the leadership's ranks. **Check** asks every online member
@@ -682,6 +776,11 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **When a group is listed**: **A line in chat**, **A small window** | unticked |
 | | **Wait until combat ends** | ticked |
 | | **From the ranks:** one box per guild rank | ticked |
+| Raid invitations | **Enable raid invitations** | ticked |
+| | **Announce the invites in guild chat** (a lead) | ticked |
+| | **Whisper the selected players before inviting them** (a lead) | ticked |
+| | **Delay before the invites**: 0, 3, 5 or 10 seconds (a lead) | 5 seconds |
+| | **Ask players on an alt to switch to their main** (a lead) | ticked |
 | Crafters | **Guild crafters** | ticked |
 | | **Hide offline crafters** (also in the drawer) | unticked |
 | | **Recipe descriptions and tools** | ticked |
@@ -696,12 +795,13 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | `/pp language auto/fr/en` | the addon's language (`auto`: the game's) |
 | `/pp options` | open the options page |
 | `/pp groups` | open guild groups, in the group finder |
+| `/pp lead` | open raid invites, in the Social window |
 | `/pp whatsnew` | open the What's new window again |
 | `/pp version` | the addon's version and the game's build |
 | `/pp failures` | what failed to build or register, and the Armory's state (useful in a bug report) |
 | `/pp help` | every command |
 
-Each command also has its French name (`aide`, `langue`, `groupes`, `nouveautes`, `erreurs`).
+Each command also has its French name (`aide`, `langue`, `groupes`, `meneur`, `nouveautes`, `erreurs`).
 
 The **minimap button** (also in the minimap's addon list): left-click opens or closes the
 directory, or, when it shows a number, what that number announces in guild groups; Shift +
@@ -740,6 +840,15 @@ names change language at the next `/reload`.
   roster shows them offline, and at the latest seven minutes later.
 - **Applying has limits**: five open applications at a time, ten seconds between two applications
   to the same leader, and an unanswered application closes after 30 minutes.
+- **Raid invites read the notes and ranks.** A lead's or raider's core comes from their note; a
+  change of rank or team stops a start in progress, and a line says so.
+- **"Declined or expired".** The game says the same for a decline and for an invite left
+  unanswered (about a minute): the addon can't tell them apart.
+- **After a `/reload`, a short wait.** An invite sent stays valid across a `/reload`; so as not to
+  invite twice, a new start waits up to 90 seconds after the last invite, and the page counts the
+  seconds.
+- **Not in combat.** The warnings pause during a fight and resume when it ends; `/pp lead` doesn't
+  open the Social window in combat.
 
 ### Install
 

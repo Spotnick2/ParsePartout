@@ -3,10 +3,8 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.5.0
 
-- **Annuaire** : dans la colonne Rang · Équipe, Gris et Noir ne se ressemblent plus : Gris en gris,
-  Noir en argent.
 - **Nouveau : les invitations de raid.** Dans la fenêtre Social (touche O), un onglet Parse
   Partout pour les meneurs de core et les raiders d'un core (`/pp meneur`). Le core en ligne
   d'abord, les hors ligne dans une section qu'on replie.
@@ -21,11 +19,11 @@ Release notes are in French first, then English.
     chuchotement, ou un à la fois. Dans le groupe d'un autre, on suggère au chef du groupe.
   - Les avertissements et le délai se règlent dans Options > Parse Partout > Invitations de raid,
     qui permet aussi de tout désactiver.
+- **Annuaire** : dans la colonne Rang · Équipe, Gris et Noir ne se ressemblent plus : Gris en gris,
+  Noir en argent.
 
 ---
 
-- **Directory**: in the Rank · Team column, Gris and Noir no longer look alike: Gris in grey, Noir
-  in silver.
 - **New: raid invites.** In the Social window (the O key), a Parse Partout tab for core leads
   and a core's raiders (`/pp lead`). The core online first, the offline ones in a section that
   folds.
@@ -40,6 +38,8 @@ Release notes are in French first, then English.
     or one at a time. In someone else's group, you suggest to its leader.
   - The warnings and the delay are set in Options > Parse Partout > Raid invitations, which can
     also turn it all off.
+- **Directory**: in the Rank · Team column, Gris and Noir no longer look alike: Gris in grey, Noir
+  in silver.
 
 ## v1.4.0
 
