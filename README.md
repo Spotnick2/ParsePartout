@@ -251,6 +251,10 @@ tout : rien n'est envoyé ni reçu.
 
 ## Les invitations de raid
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/raid-invites.png" alt="Les invitations de raid dans la fenêtre Social (un client anglais, les noms masqués) : le core Parse Orange choisi dans le menu, 13 membres, 3 sélectionnés ; En ligne, avec les cases, les icônes de classe et un alt qui sera seulement averti ; Hors ligne ; en bas, les réglages et Lancer les invitations" width="430">
+</p>
+
 Pour monter le raid d'un core sans tout faire à la main. Un onglet Parse Partout dans la fenêtre
 **Social** (touche O), sous les onglets de Blizzard, ou `/pp meneur`. Il n'apparaît que pour un
 rang de la direction (Guild Master, Conclave, Officier, Core Lead) ou un **Raider** dont la note
@@ -682,6 +686,10 @@ the addon see the board. The option **Guild group board** turns it all off: noth
 received.
 
 ### Raid invites
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/raid-invites.png" alt="Raid invites in the Social window (an English client, names hidden): the Parse Orange core picked from the menu, 13 members, 3 selected; Online, with the boxes, the class icons and an alt to be notified only; Offline; at the bottom, the settings and Start invites" width="430">
+</p>
 
 To get a core's raid together without doing it all by hand. A Parse Partout tab in the **Social**
 window (the O key), under Blizzard's tabs, or `/pp lead`. It shows only for a leadership rank
