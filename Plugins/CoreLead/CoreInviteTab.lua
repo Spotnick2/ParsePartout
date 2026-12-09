@@ -288,6 +288,9 @@ end
 -- A team picked: the plugin's tracked team follows at once, so a later
 -- roster read sees no change (Codex on #125); the page starts afresh.
 function Tab.Pick(key)
+    -- The menu calls the selected radio's responder too: the team already
+    -- shown keeps its page, Inviter les restants included (Codex on #125).
+    if view.drawn and view.drawn.team == key then return Tab.Redraw() end
     local me = meGuid()
     if me and PP.Settings.SetCoreInviteTeam(me, key) then
         view.ticked, view.message = {}, nil

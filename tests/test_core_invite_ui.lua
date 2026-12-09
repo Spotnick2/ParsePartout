@@ -784,6 +784,11 @@ check(Live.Core().Current() ~= nil, "a roster read after a pick and a start: the
 click(primary())
 check(page().pick:IsEnabled(), "  enabled again")
 check(has(primary():GetText(), "Inviter les restants"), "Orange cancelled during its warnings: Inviter les restants")
+-- Orange picked again (the menu calls the selected radio too): the rest kept
+-- (Codex on #125).
+local rest = primary():GetText()
+choices[2].pick()
+eq(primary():GetText(), rest, "  Orange picked again: the rest kept")
 choices[3].pick()
 eq(PP.db.coreInviteTeam[me.guid], "bleu", "Bleu picked: saved for this character, by GUID")
 eq(shownNames(), "Noé Carde, Paul Ombre", "  its people")
