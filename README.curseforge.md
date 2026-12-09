@@ -60,7 +60,7 @@ guildmate posts a group you can join? Turn on a chat line or a small window.
 
 ## Get the raid together
 
-![Raid invites in the Social window (an English client, names hidden): the Parse Orange core picked from the menu, 13 members, 3 selected; Online, with the boxes, the class icons and an alt to be notified only; Offline; at the bottom, the settings and Start invites](https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/raid-invites.png)
+![Raid invites in the Social window (an English client, names hidden): the Parse Orange core picked from the menu, 13 members, 3 selected; Online, with the boxes, the class icons and an alt to be notified only; Offline; at the bottom, the settings and Start invites](https://media.forgecdn.net/attachments/2364/42/raid-invites-png.png)
 
 A **Raid invites** tab in the Social window, for the core leads and their raiders. A lead ticks
 their core's online players and clicks **Start invites**: a line in guild chat, a whisper to each,
