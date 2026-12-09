@@ -38,7 +38,7 @@ WoW.guild = {
         member("Paul Ombre", RANK.raider, "Bleu"),
     },
 }
-WoW.guild.members[5].level = 58       -- Iris Caron: her own level on her run's line
+WoW.guild.members[5].level = 58       -- Iris Caron: a level apart from her alt's
 local G = {}
 for _, m in ipairs(WoW.guild.members) do G[m.name] = m.guid end
 local me = WoW.guild.members[1]
@@ -232,9 +232,11 @@ eq(rowOf("Cora Vallon").state:GetText(), "Refusé ou expiré", "a decline line: 
 -- Iris logs on to her main and whispers inv.
 WoW.fire("CHAT_MSG_WHISPER", "inv", "Iris Caron", "", "", "Iris Caron", "", 0, 0, "", 0, 1, G["Iris Caron"])
 eq(WoW.partyInvites[3], "Iris Caron", "inv from the main: invited at once")
-check(rowOf("Iris Seconde").name:GetText():find("Iris Caron", 1, true) ~= nil,
-      "  the row names the character invited, not the alt shown (Codex on #123)")
-eq(tostring(rowOf("Iris Seconde").level:GetText()), "58", "  with that character's level")
+-- The row's name is the character a start would invite (the alt shown); the
+-- run's line names the one it invited (Codex on #123).
+check(rowOf("Iris Seconde").name:GetText():find("Iris Seconde", 1, true) ~= nil, "  the row: the alt shown")
+eq(tostring(rowOf("Iris Seconde").level:GetText()), "60", "  at the alt's level")
+eq(rowOf("Iris Seconde").state:GetText(), "Iris Caron : Invité", "  its state names the main invited")
 -- In the group on another character: the group wins over the run's line.
 WoW.group.units[2] = { guid = G["Iris Seconde"], name = "Iris Seconde" }
 WoW.fire("GROUP_ROSTER_UPDATE")
@@ -251,6 +253,13 @@ click(page().launch)
 check(page().status:GetText():find("Annulé", 1, true) ~= nil, "Annuler: ended")
 local cora = rowOf("Cora Vallon")
 check(cora.action:IsShown() and cora.action:GetText() == "Réinviter", "a declined row: Réinviter")
+eq(rowOf("Iris Seconde").state:GetText(), "Iris Caron : Invitation en attente", "ended, the main's invite still out: said, naming the main")
+WoW.fire("CHAT_MSG_SYSTEM", "Iris Caron declines your group invitation.")
+local iris = rowOf("Iris Seconde")
+check(iris.name:GetText():find("Iris Seconde", 1, true) ~= nil and iris.box:IsShown(),
+      "ended, the main's invite declined: the box beside the alt a start would invite")
+eq(iris.state:GetText(), "Iris Caron : Pas de réponse", "  the line names the main (no answer by the cancel)")
+eq(iris.action:GetText(), "Réinviter", "  whom Réinviter invites again")
 -- The next batch's choice beside the result (Codex on #123): shown, editable.
 check(cora.box:IsShown() and cora.box:GetChecked(), "  her box beside it, ticked: an online main")
 cora.box:SetChecked(false)

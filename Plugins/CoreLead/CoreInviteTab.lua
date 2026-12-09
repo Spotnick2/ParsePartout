@@ -358,32 +358,28 @@ local FAILS = { declined = "COREINV_ROW_DECLINED", grouped = "COREINV_ROW_GROUPE
 local STATUSES = { main = "COREINV_ST_ONLINE", alt = "COREINV_ST_ALT", offline = "COREINV_ST_OFFLINE",
                    group = "COREINV_ST_GROUP", pending = "COREINV_ST_PENDING" }
 
--- The character a run's line is about: the one it froze, not always the one
--- shown now (an alt invited, the main online since; Codex on #123).
-local function frozen(e, line)
-    if line.guid == e.shown.guid then return e.shown, e.where ~= "offline" end
-    for _, s in ipairs({ e.main, unpack(e.alts) }) do
-        if s.guid == line.guid then return s, s.online end
-    end
-    return { name = line.name }, false
-end
-
 local function drawRow(r, e, g, m, perRow, run, live)
     local c = Live.Core()
     local status = statusOf(e, g, m)
     local line = run and run[e.key]
     if line and status == "group" then line = nil end
-    local who, on = e.shown, e.where ~= "offline"
-    if line then who, on = frozen(e, line) end
+    -- The name is the character shown now, the one the box and a start would
+    -- invite; a run's line about another one (an alt invited, the main online
+    -- since) names that character, the one Réinviter targets (Codex on #123).
     r.entry = e
-    r.name:SetText(PP.Annuaire.Name(who, on))
-    r.level:SetText(who.level or "")
+    r.name:SetText(PP.Annuaire.Name(e.shown, e.where ~= "offline"))
+    r.level:SetText(e.shown.level or "")
     r.onAction = nil
     r.action:Hide()
     r.box:Hide()
     if line then
         local key = line.state == "failed" and FAILS[line.reason or "error"] or ROW_STATES[line.state]
-        r.state:SetText(L(key or "COREINV_ROW_WAITING"))
+        local function say(k)
+            local text = L(k)
+            if line.guid ~= e.shown.guid then text = L("COREINV_ROW_OTHER", PP.Annuaire.Esc(line.name), text) end
+            r.state:SetText(text)
+        end
+        say(key or "COREINV_ROW_WAITING")
         -- The next batch's choice stays beside the result (Codex on #123).
         if not live and online(status) then
             r.box:SetChecked(isTicked(e, g))
@@ -395,7 +391,7 @@ local function drawRow(r, e, g, m, perRow, run, live)
                 r.onAction = function() Tab.Retry(line) end
                 r.action:Show()
             elseif c.Pending(line.guid) then
-                r.state:SetText(L("COREINV_ST_PENDING"))
+                say("COREINV_ST_PENDING")
             end
         end
         return
