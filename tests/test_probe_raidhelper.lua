@@ -6,6 +6,7 @@ dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
 rawset(_G, "debugprofilestop", function() return os.clock() * 1000 end)
+rawset(_G, "ChatFontNormal", rawget(_G, "ChatFontNormal") or {})   -- a font object of the client's Fonts.xml
 
 WoW.reset({ releaseNames = true })
 ParsePartout, ParsePartoutDB = nil, nil
@@ -88,6 +89,53 @@ table.remove(v.signUps, 1)
 local bareText = text:gsub('"userId":"(%d+)"', '"userId":%1', 1)
 check(not RH.analyze(bareText, v), "  even when every quoted id matches")
 check(not RH.analyze(text, "x"), "a decode that isn't a table fails it")
+
+-- The escapes case feeds the decoder JSON escapes, not the characters (Codex on #130).
+local esc
+for _, c in ipairs(RH.CASES) do if c[1] == "escapes" then esc = c[2] end end
+check(esc:find("\\u00e4", 1, true) and esc:find("\\ud83d\\ude00", 1, true), "the escapes case holds \\u00e4 and a surrogate pair")
+check(not esc:find("[\128-\255]"), "  and no character beyond ASCII")
+
+-- R2c names only the expected sample; anything else is counts (Codex on #130).
+local okS, howS = RH.classifyOutside("a|b \195\164\r\n")
+check(okS and howS:find("as is", 1, true), "the sample pasted as is is named so")
+local okD, howD = RH.classifyOutside("a||b \195\164")
+check(okD and howD:find("doubled", 1, true), "  with its pipe doubled, too")
+local okX, howX = RH.classifyOutside(text)
+check(not okX, "an export still on the clipboard fails the step")
+check(not howX:find("Essai", 1, true) and not howX:find(signups[1].id, 1, true), "  and its line holds no name and no id")
+
+-- R3 never logs the decoder's message, which may quote the paste (Codex on #130).
+local secret = "Essai 077 " .. signups[7].id
+local savedEU = rawget(_G, "C_EncodingUtil")
+rawset(_G, "C_EncodingUtil", { DeserializeJSON = function() error("bad JSON near " .. secret, 0) end })
+RH.R.b = { GetText = function() return '{"name":"' .. secret .. '"' end }
+local okR, lineR = RH.exportResult()
+check(not okR and lineR:find("it raised", 1, true), "an export the decoder refuses fails R3")
+local logged = table.concat(PartoutProbeDB.log, "\n")
+check(not logged:find(secret, 1, true), "  and neither the log nor the step holds the decoder's message")
+check(not lineR:find(secret, 1, true), "  (the step's line)")
+rawset(_G, "C_EncodingUtil", savedEU)
+
+-- The paste's frames: only the frames right after a change in the bottom box count.
+RH.R.b = nil
+local okW, w = pcall(RH.window)
+check(okW, "the window builds: " .. tostring(w))
+if okW then
+    local onUpdate, onChanged = w:GetScript("OnUpdate"), RH.R.b:GetScript("OnTextChanged")
+    RH.R.watch, RH.R.maxGap, RH.R.changes, RH.R.after = true, 0, 0, 0
+    onUpdate(w, 3.0)                            -- the owner waiting: not the paste
+    eq(RH.R.maxGap, 0, "a long frame before the paste isn't counted")
+    onChanged(RH.R.b, true)
+    onUpdate(w, 0.4)
+    onUpdate(w, 0.2)
+    onUpdate(w, 2.5)                            -- after the paste's frames
+    eq(RH.R.maxGap, 0.4, "  the longest of the two frames after the paste is")
+    eq(RH.R.changes, 1, "  one typing event")
+    onChanged(RH.R.b, false)
+    onUpdate(w, 0.9)
+    eq(RH.R.maxGap, 0.4, "  a change from code arms nothing")
+end
 
 eq(#newChat(), 0, "nothing in chat")
 done("test_probe_raidhelper")

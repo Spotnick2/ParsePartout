@@ -308,16 +308,21 @@ earlier evidence aside and puts the taint log back.
 **raidhelper** (#111, the plan's section 9; one client, out of combat, nothing sent). R1 runs on
 arrival: 17 made-up cases through `C_EncodingUtil.DeserializeJSON` (the six malformed ones must
 be refused, by a raise or nil, never half read; the quoted ids, the object and the escapes must
-come back exact), then a 60 KB made-up export, timed. R2: `SetText` at three sizes on arrival;
-then a window of two boxes opens, the top one holding the made-up export (its one pipe doubled,
-as a box stores it) selected: the owner copies it and pastes it into the bottom one, and the
-step compares what came back with the source, as is, with its pipe doubled, or once `||` is read
-as `|`; the longest frame and the typing events while it landed. Then `a|b ä` typed outside the
-game, pasted, logged as hex (the owner's own test text). R3: a real export pasted, decoded,
-logged by shape only (`analyze`: key names, types, digit counts, className and specName counts,
-the names' accents and pipes as counts). Nothing pasted is saved; the boxes are emptied as the
-procedure leaves them, and the window closes on Stop and at the end. Its tests,
-`tests/test_probe_raidhelper.lua`, check that the shape reader logs no name and no id.
+come back exact; the escapes case holds `\u` escapes, built from a backslash variable so no
+editor turns them into the characters), then a 60 KB made-up export, timed. R2: `SetText` at
+three sizes on arrival; then a window of two boxes opens, the top one holding the made-up export
+(its one pipe doubled, as a box stores it) selected: the owner copies it and pastes it into the
+bottom one, and the step compares what came back with the source, as is, with its pipe doubled,
+or once `||` is read as `|`; the typing events, and the longest of the two frames after each
+typed or pasted change (so a stall while the owner copies or waits isn't counted). Then `a|b ä`
+typed outside the game and pasted: named only when it's that sample, as is or with its pipe
+doubled; anything else (an export still on the clipboard) is logged as its length and pipe
+counts. R3: a real export pasted, decoded, logged by shape only (`analyze`: key names, types,
+digit counts, className and specName counts, the names' accents and pipes as counts); a failed
+decode is logged as "it raised" or the type returned, never the decoder's message, which may
+quote the paste. Nothing pasted is saved; the boxes are emptied as the procedure leaves them,
+and the window closes on Stop and at the end. Its tests, `tests/test_probe_raidhelper.lua`,
+check that no name, id or decoder message reaches the log.
 
 ## Measured
 

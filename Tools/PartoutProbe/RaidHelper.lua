@@ -8,7 +8,7 @@
 --         60 KB made-up export, timed (automatic)
 --     R2  a long text in a multi-line EditBox (SetMaxLetters(0)): SetText's
 --         ceiling (automatic), then a 60 KB paste through the clipboard, the
---         longest frame while it lands, and what a pasted | and accents become
+--         longest of the paste's own frames, and what a pasted | and accents become
 --     R3  the owner's own Raid-Helper export pasted, decoded by the client,
 --         read by shape only
 --
@@ -25,11 +25,14 @@ local PIPE = "|"
 local AE = "\195\164"                 -- a with a diaeresis, U+00E4
 local WHEEL = "\226\153\191"          -- U+267F, a symbol a Discord name had
 local EMOJI = "\240\159\152\128"      -- U+1F600
+local BS = "\92"                      -- a backslash
 local TARGET = 60 * 1024              -- bytes: the made-up export
 local LIMITS = { 60 * 1024, 256 * 1024, 1024 * 1024 }
 local EXCLUDED = { Absence = true, Bench = true, Late = true, Tentative = true }
 
-local R = { win = nil, a = nil, b = nil, watch = false, maxGap = 0, changes = 0, src = nil }
+local PASTE_FRAMES = 2                -- frames sampled after a change in the bottom box
+
+local R = { win = nil, a = nil, b = nil, watch = false, maxGap = 0, changes = 0, after = 0, src = nil }
 
 --------------------------------------------------------------------------------
 -- Pure helpers (NS._test.raidhelper)
@@ -210,7 +213,10 @@ local CASES = {
               "[] " .. type(v.a) .. " empty " .. show(type(v.a) == "table" and next(v.a) == nil)
               .. ", {} " .. type(v.b) .. ", metatables " .. show(getmetatable(v.a) ~= nil) .. "/" .. show(getmetatable(v.b) ~= nil)
       end },
-    { "escapes", [[{"q":"a\"b","bs":"a\\b","sl":"a\/b","nl":"a\nb","tab":"a\tb","u":"ä","em":"😀"}]],
+    -- The \u escapes are built from BS so no editor turns them into the
+    -- characters themselves (one did, Codex on #130).
+    { "escapes", [[{"q":"a\"b","bs":"a\\b","sl":"a\/b","nl":"a\nb","tab":"a\tb","u":"]] .. BS .. [[u00e4","em":"]]
+        .. BS .. [[ud83d]] .. BS .. [[ude00"}]],
       function(v)
           local want = { q = 'a"b', bs = "a\\b", sl = "a/b", nl = "a\nb", tab = "a\tb", u = AE, em = EMOJI }
           local all, out = true, {}
@@ -221,7 +227,7 @@ local CASES = {
           end
           return all, table.concat(out, ", ")
       end },
-    { "lone surrogate", [[{"x":"\ud83d"}]],
+    { "lone surrogate", [[{"x":"]] .. BS .. [[ud83d"}]],
       function(v) return true, "x " .. (type(v.x) == "string" and hex(v.x) or type(v.x)) end },
     { "raw UTF-8 and a pipe", '{"x":"' .. AE .. WHEEL .. PIPE .. '"}',
       function(v) return v.x == AE .. WHEEL .. PIPE, "x " .. (type(v.x) == "string" and hex(v.x) or type(v.x)) end },
@@ -347,11 +353,21 @@ local function window()
     title:SetText("PartoutProbe: Raid-Helper paste (top: copy from; bottom: paste into)")
     R.a = box(w, -30)
     R.b = box(w, -180)
+    -- The paste's frames only (Codex on #130): a typed or pasted change arms
+    -- the next PASTE_FRAMES frames, whose intervals include its handling and
+    -- the new text's first draw. A stall while the owner copies or waits
+    -- isn't counted.
     R.b:SetScript("OnTextChanged", function(_, userInput)
-        if R.watch and userInput then R.changes = R.changes + 1 end
+        if R.watch and userInput then
+            R.changes = R.changes + 1
+            R.after = PASTE_FRAMES
+        end
     end)
     w:SetScript("OnUpdate", function(_, elapsed)
-        if R.watch and elapsed > R.maxGap then R.maxGap = elapsed end
+        if R.after > 0 then
+            R.after = R.after - 1
+            if elapsed > R.maxGap then R.maxGap = elapsed end
+        end
     end)
     R.win = w
     return w
@@ -370,7 +386,7 @@ local function closeWindow()
 end
 
 local function watch()
-    R.watch, R.maxGap, R.changes = true, 0, 0
+    R.watch, R.maxGap, R.changes, R.after = true, 0, 0, 0
 end
 
 -- R2a: SetText's ceiling, no owner action.
@@ -424,18 +440,30 @@ local function pasteResult()
         or "NEITHER"
     local r, dms = decodeWith(decoder(), unescapePipes(got))
     local decoded = r[1] and type(r[2]) == "table" and type(r[2].signUps) == "table"
-    local line = string.format("R2 pasted %d bytes (source %d): %s; GetText %.1f ms; %d typing events; longest frame %.0f ms; decoded %s (%.1f ms)",
+    local line = string.format("R2 pasted %d bytes (source %d): %s; GetText %.1f ms; %d typing events; longest of the paste's frames %.0f ms; decoded %s (%.1f ms)",
         #got, #src, how, ms, R.changes, R.maxGap * 1000, decoded and "yes" or "NO", dms)
     say(line)
     return #got > 0 and how ~= "NEITHER" and decoded, line
 end
 
--- R2c: a pipe and an accent copied from outside the game.
+-- R2c: a pipe and an accent copied from outside the game. Only the expected
+-- sample is named; anything else (an export still on the clipboard, say) is
+-- logged as counts, never its text (Codex on #130).
+local OUTSIDE = "a|b " .. AE
+local function classifyOutside(got)
+    local s = got:match("^%s*(.-)%s*$")
+    if s == OUTSIDE then return true, "the sample as is: a pasted | stays one |" end
+    if s == escapePipes(OUTSIDE) then return true, "the sample with its | doubled: a pasted | is stored as ||, as a typed one" end
+    local pipes, doubled = 0, 0
+    for _ in s:gmatch("|") do pipes = pipes + 1 end
+    for _ in s:gmatch("||") do doubled = doubled + 1 end
+    return false, string.format("NOT the sample: %d bytes, %d pipes, %d \"||\"", #s, pipes, doubled)
+end
 local function outsideResult()
-    local got = R.b:GetText()
-    local line = "R2 from outside: " .. #got .. " bytes, " .. hex(got)
+    local ok, how = classifyOutside(R.b:GetText())
+    local line = "R2 from outside: " .. how
     say(line)
-    return #got > 0, line
+    return ok, line
 end
 
 -- R3: the owner's export, by shape only.
@@ -447,11 +475,13 @@ local function exportResult()
     local doubled = 0
     for _ in got:gmatch("||") do doubled = doubled + 1 end
     local text = unescapePipes(got)
-    say(string.format("R3 pasted %d bytes, %d \"||\"; GetText %.1f ms; %d typing events; longest frame %.0f ms",
+    say(string.format("R3 pasted %d bytes, %d \"||\"; GetText %.1f ms; %d typing events; longest of the paste's frames %.0f ms",
         #got, doubled, ms, R.changes, R.maxGap * 1000))
     local r, dms = decodeWith(decoder(), text)
     if not r[1] or type(r[2]) ~= "table" then
-        local line = "R3 NOT decoded: " .. (r[1] and ("returned " .. type(r[2])) or ("raised " .. show(r[2])))
+        -- Never the decoder's message: it may quote the pasted text (Codex on #130).
+        local line = "R3 NOT decoded: " .. (r[1] and ("returned " .. type(r[2])) or "it raised")
+            .. string.format(" (%.1f ms)", dms)
         say(line)
         return false, line
     end
@@ -467,7 +497,7 @@ end
 
 Probe:Steps("raidhelper", {
     title = "The Raid-Helper paste and the client's JSON reader (#111)",
-    rev = 1,
+    rev = 2,
     { text = "Out of combat. Testing the client's JSON reader on made-up text (a moment's freeze is possible).",
       auto = true,
       run = function() return true end,
@@ -500,4 +530,5 @@ Probe:Steps("raidhelper", {
 NS._test = NS._test or {}
 NS._test.raidhelper = { makeExport = makeExport, rawIds = rawIds, analyze = analyze, runDecoder = runDecoder,
                         escapePipes = escapePipes, unescapePipes = unescapePipes, refused = refused,
-                        decodeWith = decodeWith, R = R, TARGET = TARGET }
+                        decodeWith = decodeWith, R = R, TARGET = TARGET, CASES = CASES,
+                        classifyOutside = classifyOutside, exportResult = exportResult, window = window }
