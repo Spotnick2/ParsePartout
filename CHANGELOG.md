@@ -3,10 +3,8 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.5.0
 
-- **Annuaire** : dans la colonne Rang · Équipe, Gris et Noir ne se ressemblent plus : Gris en gris,
-  Noir en argent.
 - **Nouveau : les invitations de raid.** Dans la fenêtre Social (touche O), un onglet Parse
   Partout pour les meneurs de core et les raiders d'un core (`/pp meneur`). Le core en ligne
   d'abord, les hors ligne dans une section qu'on replie.
@@ -17,15 +15,17 @@ Release notes are in French first, then English.
   - Ceux qui jouent un alt reçoivent un mot : ils se connectent sur leur perso principal et
     chuchotent « inv » pour être invités. Un alt coché est invité tel quel. Un meneur peut aussi
     inviter une seule personne tout de suite : « Inviter » apparaît au survol de sa ligne.
-  - Un raider d'un core invite les siens d'un clic, « Tout inviter », sans annonce ni
-    chuchotement, ou un à la fois. Dans le groupe d'un autre, on suggère au chef du groupe.
+  - Un raider d'un core invite d'un clic les mains en ligne de son core (« Tout inviter », ou
+    « Inviter les principaux » quand quelqu'un joue un alt), sans annonce ni chuchotement, ou un à
+    la fois. Sans le droit d'inviter (dans le groupe d'un autre,
+    sauf assistant d'un raid), on suggère au chef du groupe.
   - Les avertissements et le délai se règlent dans Options > Parse Partout > Invitations de raid,
     qui permet aussi de tout désactiver.
+- **Annuaire** : dans la colonne Rang · Équipe, Gris et Noir ne se ressemblent plus : Gris en gris,
+  Noir en argent.
 
 ---
 
-- **Directory**: in the Rank · Team column, Gris and Noir no longer look alike: Gris in grey, Noir
-  in silver.
 - **New: raid invites.** In the Social window (the O key), a Parse Partout tab for core leads
   and a core's raiders (`/pp lead`). The core online first, the offline ones in a section that
   folds.
@@ -36,10 +36,13 @@ Release notes are in French first, then English.
   - Those playing an alt get a word: they log on to their main and whisper "inv" to be invited. A
     ticked alt is invited as it is. A lead can also invite one person right away: "Invite"
     shows when hovering their row.
-  - A core's raider invites theirs in one click, "Invite all", with no announcement or whisper,
-    or one at a time. In someone else's group, you suggest to its leader.
+  - A core's raider invites their core's online mains in one click ("Invite all", or "Invite
+    mains" when someone is on an alt), with no announcement or whisper, or one at a time. Without invite rights (in someone else's group,
+    unless a raid assistant), you suggest to its leader.
   - The warnings and the delay are set in Options > Parse Partout > Raid invitations, which can
     also turn it all off.
+- **Directory**: in the Rank · Team column, Gris and Noir no longer look alike: Gris in grey, Noir
+  in silver.
 
 ## v1.4.0
 

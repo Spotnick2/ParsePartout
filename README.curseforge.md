@@ -58,6 +58,19 @@ hour. A number on the tab and on the minimap button shows what's new, a line in 
 when someone applies, and nothing ever shows in the public group finder. Want to hear when a
 guildmate posts a group you can join? Turn on a chat line or a small window.
 
+## Get the raid together
+
+![Raid invites in the Social window (an English client, names hidden): the Parse Orange core picked from the menu, 13 members, 3 selected; Online, with the boxes, the class icons and an alt to be notified only; Offline; at the bottom, the settings and Start invites](https://media.forgecdn.net/attachments/2364/42/raid-invites-png.png)
+
+A **Raid invites** tab in the Social window, for the core leads and their raiders. A lead ticks
+their core's online players and clicks **Start invites**: a line in guild chat, a whisper to each,
+a few seconds to leave their groups, then the invites, converting to a raid when needed. Someone
+on an alt gets a reminder to log on to their main and whisper you **inv**. Each row says who
+joined, declined or didn't answer, with **Invite again** and **Invite the rest**. A raider
+invites their core's online mains in one click, with no announcement, or one at a time. Without
+invite rights (in someone else's group, unless a raid assistant), you suggest to its leader
+instead.
+
 ## Ding! Level 60
 
 When a guildmate reaches level 60, the fanfare plays and your chat says who. Already running
@@ -81,14 +94,14 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.4.0
+## New in 1.5.0
 
-Welcome to **Parse Rouge**, the guild's new core, in the directory! The teams now wear Warcraft
-Logs' parse colours. In **Guild crafters**, a recipe's details say what it does and what it
-requires besides its materials (the anvil, the forge, the blacksmith hammer…), and the skill a
-recipe is learned at comes from the game's own data.
+**Raid invites**, for the core leads and their raiders: a tab in the Social window (`/pp lead`)
+that warns the core, then invites it. In the directory, Gris and Noir no longer look alike.
 
-1.3.1 made the crafters list smoother. 1.3.0 brought **Guild crafters** in the profession window; the **Armory** pack, with real
+1.4.0 welcomed **Parse Rouge**, the guild's new core, gave the teams Warcraft Logs' parse
+colours, and told what a recipe requires in **Guild crafters**. 1.3.1 made the crafters list
+smoother. 1.3.0 brought **Guild crafters** in the profession window; the **Armory** pack, with real
 profession skill in the directory; the race in the directory's tooltip; a notice, if you want one,
 when a guildmate posts a group you can join; and a lighter addon in big guilds.
 
@@ -96,8 +109,8 @@ when a guildmate posts a group you can join; and a lighter addon in big guilds.
 
 Install Parse Partout, log in on your Parse Partout character, and open the guild window: the
 **Annuaire** tab is right under Chat (or under the last tab, with some UI skins). Or just type
-**`/pp`**, and **`/pp groups`** for guild groups. The **Guild crafters** tab is in your
-profession window.
+**`/pp`**, **`/pp groups`** for guild groups, and **`/pp lead`** for raid invites. The **Guild
+crafters** tab is in your profession window.
 
 **For members of the Parse Partout guild on WoW Forever.** Anywhere else, it stays quiet.
 
@@ -161,6 +174,17 @@ montre ce qui est nouveau, une ligne dans la discussion vous dit quand quelqu'un
 n'apparaît dans la recherche de groupe publique. Vous voulez savoir quand un membre publie un
 groupe que vous pouvez rejoindre ? Activez une ligne dans la discussion ou une petite fenêtre.
 
+## Le raid, rassemblé
+
+Un onglet **Invitations de raid** dans la fenêtre Social, pour les meneurs de core et leurs
+raiders. Un meneur coche les joueurs en ligne de son core et clique sur **Lancer les
+invitations** : une ligne en guilde, un chuchotement à chacun, quelques secondes pour quitter leurs
+groupes, puis les invitations, avec le passage en raid au besoin. Celui qui joue un alt reçoit un
+rappel : se connecter sur son main et vous chuchoter **inv**. Chaque ligne dit qui a rejoint,
+refusé ou n'a pas répondu, avec **Réinviter** et **Inviter les restants**. Un raider invite d'un
+clic les mains en ligne de son core, sans annonce, ou un à la fois. Sans le droit d'inviter (dans
+le groupe de quelqu'un d'autre, sauf assistant d'un raid), on suggère plutôt au chef du groupe.
+
 ## Ding ! Niveau 60
 
 Quand un membre atteint le niveau 60, la fanfare joue et votre discussion dit qui. GuildSpy est
@@ -185,15 +209,15 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.4.0
+## Nouveau dans la 1.5.0
 
-Bienvenue à **Parse Rouge**, le nouveau core de la guilde, dans l'annuaire ! Les équipes portent
-maintenant les couleurs des parses de Warcraft Logs. Dans les **artisans de la guilde**, les
-détails d'une recette disent ce qu'elle fait et ce qu'elle requiert en plus des composants
-(l'enclume, la forge, le marteau de forgeron…), et le niveau où s'apprend une recette vient des
-données du jeu.
+Les **invitations de raid**, pour les meneurs de core et leurs raiders : un onglet dans la
+fenêtre Social (`/pp meneur`) qui avertit le core, puis l'invite. Dans l'annuaire, Gris et Noir ne
+se ressemblent plus.
 
-La 1.3.1 a rendu la liste des artisans plus agréable. La 1.3.0 a apporté les **artisans de la guilde** dans la fenêtre des métiers ; le pack de
+La 1.4.0 a accueilli **Parse Rouge**, le nouveau core de la guilde, donné aux équipes les couleurs
+des parses de Warcraft Logs, et dit ce qu'une recette requiert dans les **artisans de la
+guilde**. La 1.3.1 a rendu la liste des artisans plus agréable. La 1.3.0 a apporté les **artisans de la guilde** dans la fenêtre des métiers ; le pack de
 l'**Armurerie**, avec les vrais niveaux de métier dans l'annuaire ; la race dans l'infobulle de
 l'annuaire ; un avis, si vous le voulez, quand un membre publie un groupe que vous pouvez
 rejoindre ; et un addon plus léger dans les grandes guildes.
@@ -203,8 +227,8 @@ rejoindre ; et un addon plus léger dans les grandes guildes.
 Installez Parse Partout, connectez-vous sur votre personnage de Parse Partout, et ouvrez la
 fenêtre de guilde : l'onglet **Annuaire** est juste sous la discussion (ou sous le dernier onglet,
 avec certaines interfaces). Ou tapez simplement
-**`/pp`**, et **`/pp groupes`** pour les groupes de la guilde. L'onglet **Artisans de la
-guilde** est dans votre fenêtre des métiers.
+**`/pp`**, **`/pp groupes`** pour les groupes de la guilde, et **`/pp meneur`** pour les
+invitations de raid. L'onglet **Artisans de la guilde** est dans votre fenêtre des métiers.
 
 **Pour les membres de la guilde Parse Partout sur WoW Forever.** Ailleurs, il reste discret.
 

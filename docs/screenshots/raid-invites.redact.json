@@ -1,0 +1,14 @@
+{
+  "size": [901, 1374],
+  "out": "raid-invites.png",
+  "crop": [15, 62, 860, 1250],
+  "regions": [
+    {"rect": [318, 143, 225, 34], "mode": "fill", "note": "the BattleTag"},
+    {"rect": [131, 356, 255, 32], "note": "online name"},
+    {"rect": [131, 399, 255, 32], "note": "online name"},
+    {"rect": [131, 440, 190, 28], "note": "online alt's name"},
+    {"rect": [131, 468, 185, 26], "note": "its main's name"},
+    {"rect": [131, 510, 210, 32], "note": "online name"},
+    {"rect": [131, 594, 220, 322], "note": "the offline names"}
+  ]
+}
