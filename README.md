@@ -279,13 +279,19 @@ Un membre sur un alt non coché reçoit un **rappel** : se connecter sur son mai
 **inv**, qui l'invite aussitôt pendant quelques minutes. Un alt coché est invité tel quel. Chaque
 ligne dit ce qui est arrivé : **Dans le groupe**, **Refusé ou expiré**, **Pas de réponse**,
 **Déjà dans un groupe**, avec **Réinviter**. Ensuite, **Inviter les restants** reprend ceux que
-le départ n'a pas invités. **Annuler** arrête tout ; le combat met les avertissements en pause.
+le départ n'a pas invités. **Annuler** arrête le départ : plus rien n'est envoyé, mais les
+invitations déjà parties restent valables jusqu'à leur réponse ou leur expiration. Le combat met
+les avertissements en pause.
 Pour une seule personne, tout de suite et sans annonce : **Inviter** apparaît au survol de sa
 ligne.
 
 **Un raider.** Son propre core, avec **Inviter** sur chaque ligne et **Tout inviter**, qui invite
-les mains en ligne d'un coup, sans annonce ni chuchotement. Dans le groupe de quelqu'un d'autre,
-le bouton devient **Suggérer** : la suggestion va au chef du groupe.
+les mains en ligne d'un coup, sans annonce ni chuchotement. Quand un membre est sur un alt, le
+bouton dit **Inviter les principaux** : l'alt s'invite par sa propre ligne.
+
+**Sans le droit d'inviter.** Seul, chef du groupe ou assistant d'un raid, on invite. Ailleurs
+(dans le groupe de quelqu'un d'autre), meneur ou raider, chaque ligne a **Suggérer** : la
+suggestion va au chef du groupe, une à la fois.
 
 Les réglages d'un meneur (la ligne de guilde, les chuchotements, le délai, le rappel aux alts)
 sont sur la page d'options **Invitations de raid**, avec l'option qui arrête tout : décochée,
@@ -714,12 +720,17 @@ A member on an unticked alt gets a **reminder**: log on to their main and whispe
 which invites them at once for a few minutes. A ticked alt is invited as it is. Each row says
 what happened: **In the group**, **Declined or expired**, **No answer**, **Already in a group**,
 with **Invite again**. Then **Invite the rest** takes up those the start didn't invite.
-**Cancel** stops it all; combat pauses the warnings. For one person, right away and with no
+**Cancel** ends the start: nothing more is sent, but invites already out stay valid until
+answered or expired. Combat pauses the warnings. For one person, right away and with no
 announcement: **Invite** shows when you hover their row.
 
 **A raider.** Their own core, with **Invite** on each row and **Invite all**, which invites the
-online mains at once, with no announcement or whisper. In someone else's group the button becomes
-**Suggest**: the suggestion goes to the group's leader.
+online mains at once, with no announcement or whisper. When a member is on an alt, the button
+says **Invite mains**: the alt is invited from its own row.
+
+**Without invite rights.** Solo, leading the group or a raid assistant, you invite. Anywhere else
+(in someone else's group), lead or raider, each row has **Suggest**: the suggestion goes to the
+group's leader, one at a time.
 
 A lead's settings (the guild line, the whispers, the delay, the alts' reminder) are on the
 **Raid invitations** options page, with the option that turns it all off: unticked, nothing is

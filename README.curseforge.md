@@ -67,7 +67,8 @@ their core's online players and clicks **Start invites**: a line in guild chat, 
 a few seconds to leave their groups, then the invites, converting to a raid when needed. Someone
 on an alt gets a reminder to log on to their main and whisper you **inv**. Each row says who
 joined, declined or didn't answer, with **Invite again** and **Invite the rest**. A raider
-invites their core's online players in one click, **Invite all**, with no announcement.
+invites their core's online mains in one click, **Invite all**, with no announcement, or one at a
+time. In someone else's group, you suggest to its leader instead.
 
 ## Ding! Level 60
 
@@ -179,8 +180,9 @@ raiders. Un meneur coche les joueurs en ligne de son core et clique sur **Lancer
 invitations** : une ligne en guilde, un chuchotement à chacun, quelques secondes pour quitter leurs
 groupes, puis les invitations, avec le passage en raid au besoin. Celui qui joue un alt reçoit un
 rappel : se connecter sur son main et vous chuchoter **inv**. Chaque ligne dit qui a rejoint,
-refusé ou n'a pas répondu, avec **Réinviter** et **Inviter les restants**. Un raider invite les
-joueurs en ligne de son core d'un clic, **Tout inviter**, sans annonce.
+refusé ou n'a pas répondu, avec **Réinviter** et **Inviter les restants**. Un raider invite d'un
+clic les mains en ligne de son core, **Tout inviter**, sans annonce, ou un à la fois. Dans le
+groupe de quelqu'un d'autre, on suggère plutôt au chef du groupe.
 
 ## Ding ! Niveau 60
 
