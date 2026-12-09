@@ -2,7 +2,8 @@
 -- docs/CORE-INVITE.md section 2). Refresh() reads the gate and keeps the
 -- mode; a change of mode or of the raider's team is an authority change
 -- (section 3): any run ends, the row feedback goes, the page is rebuilt.
--- The run is live (CoreInviteLive) in the lead mode only.
+-- The run is live (CoreInviteLive) in both modes: a raider's Tout inviter is
+-- a run too (the UX pass).
 
 local _, ns = ...
 if not ns.ok then return end
@@ -26,9 +27,12 @@ function CoreLead.Refresh()
     elseif PP.Roster.CompleteRows() then
         mode, team = Gate.Mode()
     end
-    if mode ~= was or team ~= wasTeam then PP.CoreInviteTab.Reset() end
-    -- Only the lead mode is live: leaving it ends a run going, with its line.
-    PP.CoreInviteLive.SetActive(mode == "lead")
+    if mode ~= was or team ~= wasTeam then
+        PP.CoreInviteTab.Reset()
+        -- An authority change ends a run going, with its line.
+        if was ~= nil then PP.CoreInviteLive.EndRun() end
+    end
+    PP.CoreInviteLive.SetActive(mode ~= nil)
     PP.CoreInviteTab.Refresh()
 end
 

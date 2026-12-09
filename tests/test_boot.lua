@@ -26,7 +26,7 @@ PP.db = ParsePartoutDB
 -- right under it, in order (#67: one page ran past the Settings panel), named
 -- in the language at login. Blank-proof: every page hidden at creation, and
 -- the first one shown, whichever it is, builds them all. The stub client is a
--- dev build, so Meneurs is listed (#107: only there until the plugin works;
+-- dev build, so Invitations de raid is listed (#107: only there until the plugin works;
 -- test_corelead checks a release leaves it out).
 eq(#WoW.categories, 7, "the main page and six module pages")
 check(WoW.categories[1].registered, "the main page is an AddOns category")
@@ -38,7 +38,7 @@ for i = 2, #WoW.categories do
     check(not c.registered, "  page " .. i .. " isn't a category of its own")
     names[#names + 1] = c.name
 end
-eq(table.concat(names, ", "), "Annuaire, Groupes, Meneurs, Artisans, Versions, Niveau 60", "  in order, named in French")
+eq(table.concat(names, ", "), "Annuaire, Groupes, Invitations de raid, Artisans, Versions, Niveau 60", "  in order, named in French")
 local pages = PP.Options._test.pages
 local panel = PP.Options._test.panel
 eq(pages[1].frame, panel, "the main page comes first")
@@ -62,7 +62,7 @@ for name, i in pairs(where) do
 end
 -- Every grey line wraps inside the page: the French runs longer (#67).
 local notes = PP.Options._test.notes
-eq(#notes, 21, "twenty-one grey lines")
+eq(#notes, 22, "twenty-two grey lines")
 for i, fs in ipairs(notes) do
     eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
 end

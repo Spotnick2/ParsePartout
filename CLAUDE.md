@@ -54,7 +54,9 @@ or suggest theirs) are a load-on-demand plugin, `ParsePartout_CoreLead`, in the 
 frame (PR B, #119), the core (PR C, #120: `Plugins\CoreLead\CoreInvite.lua`, pure, every client
 call injected, `tests\test_core_invite.lua`), then PR D: the Social window's tab and page
 (`CoreInviteTab.lua`) and the live wiring (`CoreInviteLive.lua`), `tests\test_core_invite_ui.lua`,
-`CoreLeadGate.LIVE` on. Its in-game checklist is the plan's section 14.
+`CoreLeadGate.LIVE` on. Its in-game checklist is the plan's section 14. Then the UX pass (the
+plan's section 15): the page and the options renamed Invitations de raid, sections and
+variable-height rows, the raider's **Tout inviter** (a quiet run of the same core).
 Other guild features come as issues, one at a time.
 
 The name is a pun on *passe-partout* (a master key): the emblem (`docs/images/logo.png`) is a glass
@@ -239,9 +241,10 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Groupes, Meneurs (#107; a dev build only until its PR D), Artisans, Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Groupes, Invitations de raid (#107), Artisans, Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
-  Choices are radio groups (`radios`), not dropdowns.
+  Choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
+  delay, a `WowStyle1DropdownTemplate` (#107's UX pass, the owner's spec).
 - **`Minimap.lua`** (#22): the minimap button and the addon compartment's entry, GuildSpy's
   recipe: a LibDataBroker launcher shown by LibDBIcon, its table `ParsePartoutDB.minimap` (made
   once, never replaced), `PP.Settings.SetMinimapButton`, the TOC's `AddonCompartmentFunc*`

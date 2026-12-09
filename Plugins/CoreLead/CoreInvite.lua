@@ -321,12 +321,14 @@ function CoreInvite.New(d)
         local item = table.remove(run.queue, 1)
         if not item then return startCountdown(run) end
         local ok, err = pcall(d.whisper, item.name, item.text)
+        run.warned = run.warned + 1
         if not ok then
             d.fail("corelead whisper", err)
             if item.row then warnFailed(run, item.row) end
         elseif item.row then
             item.row.whispered = true    -- a whisper-failure line may now name it
         end
+        changed()                        -- the footer's count (the UX pass)
         d.after(C.PACE, function() sendNext(run) end)
     end
 
@@ -336,7 +338,8 @@ function CoreInvite.New(d)
 
     local function newRun(fields)
         ids = ids + 1
-        local run = { id = ids, rows = {}, claimed = {}, personOf = {}, notices = 0, queue = {}, lines = {} }
+        local run = { id = ids, rows = {}, claimed = {}, personOf = {}, notices = 0, queue = {}, lines = {},
+                      warned = 0, warnTotal = 0 }
         for k, v in pairs(fields) do run[k] = v end
         run.deadline = now() + (run.notices > 0 and C.RUN_LIMIT_SWAP or C.RUN_LIMIT)
         return run
@@ -368,15 +371,17 @@ function CoreInvite.New(d)
 
     -- The click: people from People (frozen now), ticked = { [shown guid] = true }.
     -- true, or false and why ("running", "combat", "hold" and the seconds left,
-    -- "rights", "empty", "room" and the room, "lockdown").
-    function core.Start(teamKey, people, ticked)
+    -- "rights", "empty", "room" and the room, "lockdown"). quiet: a raider's
+    -- Tout inviter (the UX pass): the same run with no guild line, no whisper,
+    -- no notice to an alt and no delay, whatever the lead's settings.
+    function core.Start(teamKey, people, ticked, quiet)
         if live(current) then return false, "running" end
         if d.inCombat() then return false, "combat" end
         local left = core.HoldLeft()
         if left > 0 then return false, "hold", math.ceil(left) end
         local g = group()
         if not C.CanInvite(g) then return false, "rights" end
-        local s = d.settings()
+        local s = quiet and { delay = 0 } or d.settings()
         local rows, notices, personOf, claimed = {}, {}, {}, {}
         for _, e in ipairs(people) do
             for guid in pairs(e.guids) do personOf[guid] = e.key end
@@ -398,7 +403,8 @@ function CoreInvite.New(d)
 
         local team = d.text("SECTION_" .. teamKey)
         local run = newRun({ team = teamKey, delay = s.delay or 0, swap = s.swap == true, phase = "warning",
-                             rows = rows, claimed = claimed, personOf = personOf, notices = #notices })
+                             rows = rows, claimed = claimed, personOf = personOf, notices = #notices,
+                             quiet = quiet == true })
         current, shown = run, run
         armDeadline(run)
         -- The guild line first, inside the click (6.2), isolated.
@@ -426,6 +432,7 @@ function CoreInvite.New(d)
         end
         local notice = d.text("COREINV_MSG_SWAP", team)
         for _, c in ipairs(notices) do run.queue[#run.queue + 1] = { name = c.name, text = notice } end
+        run.warnTotal = #run.queue      -- the footer's "2/4" (the UX pass)
         changed()
         d.after(0, function() sendNext(run) end)
         return true

@@ -1,7 +1,8 @@
 -- CoreInviteLive.lua: the core invites' run fed by the client (#107,
 -- docs/CORE-INVITE.md sections 6 and 8). CoreInvite.lua is the logic; this
 -- file gives it the client's calls, its events and the saved hold, and keeps
--- them live only in the lead mode with the switch on.
+-- them live while the plugin has a mode (a lead's run or a raider's Tout
+-- inviter, the UX pass) with the switch on.
 --
 -- What it reads, measured on 71309 (docs/FOREVER-PROBE.md):
 --   - the group: IsInGroup, IsInRaid, UnitIsGroupLeader/Assistant, the GUIDs
@@ -154,9 +155,18 @@ frame:SetScript("OnEvent", function(_, event, ...)
     end
 end)
 
--- Live in the lead mode only. Turned off with a run going (the switch, the
--- rank, another guild): the run ends and a chat line says why, since the
+-- Live while the plugin has a mode. Turned off with a run going (the switch,
+-- the rank, another guild): the run ends and a chat line says why, since the
 -- page is gone (section 3).
+-- An authority change (a new mode or team, the switch off): a run going
+-- ends, and a chat line says so.
+function Live.EndRun()
+    if core and core.Current() then
+        core.AuthorityLost()
+        API.Print(PP.L("COREINV_AUTHORITY_LOST"))
+    end
+end
+
 function Live.SetActive(on)
     on = on == true
     if on == active then return end
@@ -166,10 +176,7 @@ function Live.SetActive(on)
         return
     end
     frame:UnregisterAllEvents()
-    if core and core.Current() then
-        core.AuthorityLost()
-        API.Print(PP.L("COREINV_AUTHORITY_LOST"))
-    end
+    Live.EndRun()
 end
 function Live.Active() return active end
 

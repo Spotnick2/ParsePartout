@@ -39,7 +39,18 @@ Tab.CONTENT = { "FriendsList", "RecentAlliesList", "QuickJoinFrame", "FriendRequ
                 "RaidFrame" }
 Tab.MAX_LEVEL = 9000
 Tab.WALK_DEPTH = 8
-Tab.ROW_H = 20
+Tab.ROW_H = 24              -- an online row (the UX pass, section 3)
+Tab.ROW_TWO = 38            -- ...with a second line (an alt's main, a result)
+Tab.ROW_OFF = 20            -- an offline row
+Tab.HEAD_H = 24             -- a section's header
+Tab.FOOT_H = 40             -- the footer with its buttons only (the polish pass)
+Tab.PAD = 8                 -- the footer's margins and the gap above its buttons
+Tab.HEAD_ALPHA = 0.55       -- the section headers' bar, quieter than a selected row
+Tab.CLASS_ICON = 16         -- a row's class icon
+Tab.BOX_W = 28              -- the boxes' column: a lead's names all start after it
+Tab.ACTION_W = 92           -- a row's button
+Tab.PICK_W = 150            -- the team dropdown
+Tab.CONTENT_W = 300         -- the list's width until the scroll frame has its own
 Tab.SENT_FOR = 120          -- s a row says "invité" or "suggéré" after its button (section 13)
 Tab.TICK = 0.25             -- s between two redraws while something counts down
 Tab.BG = { 0.06, 0.05, 0.04, 1 }
@@ -48,11 +59,11 @@ local tab, page
 local attached = false
 local hooked = setmetatable({}, { __mode = "k" })
 local rows = {}             -- the list's row widgets, reused
-local pickers = {}          -- the team picker's buttons
 -- The page's own state: ticks the player changed ({ [guid] = bool }), the
--- raider buttons' sends ({ [guid] = { at, what } }), the last refusal, and
--- the mode and team the page was drawn for (checked again at a click).
-local view = { ticked = {}, sent = {}, message = nil, drawn = nil }
+-- rows' own sends ({ [guid] = { at, what } }), the last refusal, the mode
+-- and team the page was drawn for (checked again at a click), the ended run
+-- the boxes were set from (seeded) and whether the player changed one since.
+local view = { ticked = {}, sent = {}, message = nil, drawn = nil, seeded = nil, touched = false }
 
 local function social()
     local f = rawget(_G, "SocialUIFrame")
@@ -155,14 +166,12 @@ local function people(team)
     return CI.People(PP.Roster.Model(), team, meGuid())
 end
 
--- A person's state for the list: "group", "pending", "sent" (a raider's button
--- used), or their presence ("main", "alt", "offline").
-local function statusOf(e, g, m)
+-- A person's state for the list: "group", "pending" (an invite of a run still
+-- out), "sent" (a row's own button used), or their presence ("main", "alt",
+-- "offline").
+local function statusOf(e, g)
     for guid in pairs(e.guids) do if g.guids[guid] then return "group" end end
-    if m == "lead" then
-        local s = Live.Core().Status(e, g)
-        if s ~= e.where then return s end
-    end
+    if Live.Core().Status(e, g) == "pending" then return "pending" end
     local sent = view.sent[e.shown.guid]
     if sent and GetTime() - sent.at < Tab.SENT_FOR then return "sent" end
     return e.where
@@ -172,9 +181,10 @@ local function online(status) return status == "main" or status == "alt" end
 
 -- Ticked now: the player's own choice, else the default (an online main).
 local function isTicked(e, g)
+    local status = statusOf(e, g)
     local v = view.ticked[e.shown.guid]
-    if v ~= nil then return v and online(Live.Core().Status(e, g)) end
-    return Live.Core().TickedByDefault(e, g)
+    if v ~= nil then return v and online(status) end
+    return status == "main"
 end
 
 local function tickedSet(list, g)
@@ -186,6 +196,30 @@ local function tickedSet(list, g)
         end
     end
     return out, n
+end
+
+-- Tout inviter's targets (the UX pass, section 7): the online mains not in
+-- the group, not pending, no button of theirs used lately; never an alt.
+local function mainsSet(list, g)
+    local out, n = {}, 0
+    for _, e in ipairs(list) do
+        if statusOf(e, g) == "main" then
+            out[e.shown.guid] = true
+            n = n + 1
+        end
+    end
+    return out, n
+end
+Tab.MainsSet = mainsSet
+
+-- What the page offers now (the UX pass): "lead" (boxes and a lead's run),
+-- "raider" (a button per row and Tout inviter), "suggest" (a Suggérer per
+-- row). The group's rights decide, never the rank alone (section 8); a run
+-- going keeps its own page.
+local function kindOf(m, g, live)
+    if live then return m end
+    if not CI.CanInvite(g) then return "suggest" end
+    return m
 end
 
 --------------------------------------------------------------------------------
@@ -208,34 +242,32 @@ local REFUSALS = { running = "COREINV_NO_RUNNING", combat = "COREINV_NO_COMBAT",
                    rights = "COREINV_NO_RIGHTS", empty = "COREINV_NO_EMPTY", room = "COREINV_NO_ROOM",
                    lockdown = "COREINV_NO_LOCKDOWN", guild = "COREINV_NO_GUILD" }
 
-local function start(ticked)
+-- A start: a lead's ticked people, or a raider's mains (quiet).
+local function start(quiet)
     if not stillHolds() then view.message = L("COREINV_NO_READ"); return Tab.Redraw() end
     local team = view.drawn.team
     local list = people(team)
-    if not ticked then ticked = tickedSet(list, Live.Group()) end
-    local ok, why, arg = Live.Core().Start(team, list, ticked)
+    local g = Live.Group()
+    local ticked = quiet and mainsSet(list, g) or tickedSet(list, g)
+    local ok, why, arg = Live.Core().Start(team, list, ticked, quiet)
     if ok then
-        view.ticked, view.message = {}, nil
+        view.ticked, view.message, view.touched = {}, nil, false
     else
         view.message = L(REFUSALS[why] or "COREINV_NO_EMPTY", arg)
     end
     Tab.Redraw()
 end
 
+-- The footer's main button: Annuler during a run, else a lead's start
+-- (Lancer les invitations, or Inviter les restants after a run) or a raider's
+-- Tout inviter.
 function Tab.Launch()
     local c = Live.Core()
     if c.Current() then
         c.Cancel()
         return Tab.Redraw()
     end
-    start()
-end
-
--- Inviter les restants: only for the team the shown run was for (Codex on #123).
-function Tab.Remaining()
-    local run = Live.Core().Shown()
-    if not (view.drawn and run and run.team == view.drawn.team) then return Tab.Redraw() end
-    start(Live.Core().Remaining())
+    start(view.drawn ~= nil and view.drawn.mode == "raider")
 end
 
 function Tab.Convert()
@@ -249,7 +281,8 @@ function Tab.Pick(key)
     Tab.Redraw()
 end
 
--- A box clicked: past the raid's room, refused with a line (section 4).
+-- A box clicked, or its row: past the raid's room, refused with a line
+-- (section 4).
 function Tab.Toggle(e, on)
     local g = Live.Group()
     if on then
@@ -260,7 +293,35 @@ function Tab.Toggle(e, on)
         end
     end
     view.ticked[e.shown.guid] = on == true
-    view.message = nil
+    view.message, view.touched = nil, true
+    Tab.Redraw()
+end
+
+-- Tout sélectionner (section 5): every online character, alts included, or
+-- none; never a part of them when the room is short: a line says so.
+function Tab.SelectAll(on)
+    local g = Live.Group()
+    local list = people(view.drawn.team)
+    local eligible = {}
+    for _, e in ipairs(list) do
+        if online(statusOf(e, g)) then eligible[#eligible + 1] = e end
+    end
+    if on and #eligible > Live.Core().Room(g) then
+        view.message = L("COREINV_NO_ROOM_ALL", Live.Core().Room(g))
+        return Tab.Redraw()
+    end
+    for _, e in ipairs(eligible) do view.ticked[e.shown.guid] = on == true end
+    view.message, view.touched = nil, true
+    Tab.Redraw()
+end
+
+-- A section folded or open, saved (En ligne too, the polish pass).
+function Tab.ToggleOffline()
+    PP.Settings.SetCoreInviteOffline(PP.db.coreInviteOffline == false)
+    Tab.Redraw()
+end
+function Tab.ToggleOnline()
+    PP.Settings.SetCoreInviteOnline(PP.db.coreInviteOnline == false)
     Tab.Redraw()
 end
 
@@ -275,15 +336,15 @@ function Tab.Retry(row)
     Tab.Redraw()
 end
 
--- A raider's button (section 13): one InviteUnit for that row's character; the
--- client makes it an invite or a suggestion to the group's leader.
+-- A row's own button (section 13): one InviteUnit for that row's character;
+-- the client makes it an invite or a suggestion to the group's leader.
 function Tab.Send(e)
     if not stillHolds() or API.InCombat() then
         view.message = L(API.InCombat() and "COREINV_NO_COMBAT" or "COREINV_NO_READ")
         return Tab.Redraw()
     end
     local g = Live.Group()
-    if not online(statusOf(e, g, view.drawn.mode)) then return Tab.Redraw() end
+    if not online(statusOf(e, g)) then return Tab.Redraw() end
     local can = CI.CanInvite(g)
     local ok, err = pcall(C_PartyInfo.InviteUnit, e.shown.name)
     if not ok then
@@ -299,6 +360,11 @@ end
 --------------------------------------------------------------------------------
 -- Drawing
 --------------------------------------------------------------------------------
+
+-- The colours (section 11): the client's own font colours.
+local COL = { green = "ff20ff20", gold = "ffffd100", orange = "ffff9933", red = "ffff3333", grey = "ff9d9d9d",
+              white = "ffffffff" }
+local function paint(colour, text) return "|c" .. COL[colour] .. text .. "|r" end
 
 local function font(parent, object, justify)
     local fs = parent:CreateFontString(nil, "ARTWORK", object)
@@ -319,38 +385,87 @@ local function teamText(key)
     return string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, L("SECTION_" .. key))
 end
 
+-- A row: a button (a click ticks its box), its box, its name, a second line
+-- when needed, a state on the right or an action button.
 local function row(i)
     if rows[i] then return rows[i] end
-    local r = CreateFrame("Frame", nil, page.content)
-    r:SetSize(page.content:GetWidth(), Tab.ROW_H)
-    r:SetPoint("TOPLEFT", page.content, "TOPLEFT", 0, -(i - 1) * Tab.ROW_H)
+    local r = CreateFrame("Button", nil, page.content)
+    r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+    r.hl:SetTexture(PP.Annuaire.ART.highlight)
+    r.hl:SetBlendMode("ADD")
+    r.hl:SetAllPoints(r)
     r.box = CreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
     r.box:SetSize(22, 22)
-    r.box:SetPoint("LEFT", r, "LEFT", 0, 0)
+    r.box:SetPoint("LEFT", r, "LEFT", 2, 0)
     r.box:SetScript("OnClick", function(self) if r.entry then Tab.Toggle(r.entry, self:GetChecked() and true) end end)
-    r.name = font(r, "GameFontHighlightSmall", "LEFT")
-    r.name:SetPoint("LEFT", r, "LEFT", 26, 0)
-    r.name:SetWidth(150)
-    r.level = font(r, "GameFontHighlightSmall", "RIGHT")
-    r.level:SetPoint("LEFT", r.name, "RIGHT", 4, 0)
-    r.level:SetWidth(22)
-    r.state = font(r, "GameFontNormalSmall", "LEFT")
-    r.state:SetPoint("LEFT", r.level, "RIGHT", 10, 0)
-    r.state:SetPoint("RIGHT", r, "RIGHT", -88, 0)
-    r.action = button(r, 84, 18)
-    r.action:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+    r:SetScript("OnClick", function()
+        if r.entry and r.box:IsShown() then Tab.Toggle(r.entry, not r.box:GetChecked()) end
+    end)
+    r:SetScript("OnEnter", function(self)
+        if not self.entry then return end
+        local e = self.entry
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(PP.Annuaire.Name(e.shown, e.where ~= "offline"))
+        if e.shown.level then GameTooltip:AddLine(L("COREINV_TIP_LEVEL", e.shown.level), 1, 1, 1) end
+        for _, line in ipairs(self.tips or {}) do GameTooltip:AddLine(line, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    r:HookScript("OnEnter", function(self) Tab.HoverOn(self) end)
+    r:SetScript("OnLeave", function(self)
+        GameTooltip:Hide()
+        Tab.HoverOff(self)
+    end)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetTexture(PP.Annuaire.ART.classes)
+    r.icon:SetSize(Tab.CLASS_ICON, Tab.CLASS_ICON)
+    r.name = font(r, "GameFontHighlight", "LEFT")
+    r.sub = font(r, "GameFontDisableSmall", "LEFT")
+    r.state = font(r, "GameFontNormalSmall", "RIGHT")
+    r.state:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+    r.action = button(r, Tab.ACTION_W, 20)
+    r.action:SetPoint("RIGHT", r, "RIGHT", -4, 0)
     r.action:SetScript("OnClick", function() if r.onAction then r.onAction() end end)
-    -- Réinviter names its whole target: the state column cuts a long name
-    -- (Codex on #123).
+    -- Réinviter names its whole target (Codex on #123).
     r.action:SetScript("OnEnter", function(self)
         if not r.tip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(r.tip)
         GameTooltip:Show()
     end)
-    r.action:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r.action:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+        Tab.HoverOff(r)
+    end)
     rows[i] = r
     return r
+end
+
+-- The name and its second line end where the right side begins: the button,
+-- else the state, else the row's edge.
+local function layoutRight(r)
+    local edge = (r.action:IsShown() and r.action) or (r.state:IsShown() and r.state) or nil
+    for _, fs in ipairs({ r.name, r.sub }) do
+        if edge then fs:SetPoint("RIGHT", edge, "LEFT", -6, 0) else fs:SetPoint("RIGHT", r, "RIGHT", -8, 0) end
+    end
+end
+
+-- A lead's Inviter on hover (the polish pass): one invite now, no warning,
+-- the boxes left as they are. Shown while the pointer is on the row or on the
+-- button itself.
+function Tab.HoverOn(r)
+    if not r.hover then return end
+    r.action:SetText(r.hover[1])
+    r.onAction, r.tip = r.hover[2], r.hover[3]
+    r.action:Show()
+    r.state:Hide()
+    layoutRight(r)
+end
+function Tab.HoverOff(r)
+    if not r.hover or r:IsMouseOver() or r.action:IsMouseOver() then return end
+    r.action:Hide()
+    r.onAction, r.tip = nil, nil
+    r.state:SetShown(r.right ~= nil)
+    layoutRight(r)
 end
 
 -- A person's line in the last run, by their key.
@@ -360,114 +475,214 @@ local function runRows(run)
     return out
 end
 
-local ROW_STATES = { waiting = "COREINV_ROW_WAITING", invited = "COREINV_ROW_INVITED", joined = "COREINV_ROW_JOINED",
-                     notwarned = "COREINV_ROW_NOTWARNED", notinvited = "COREINV_ROW_NOTINVITED",
-                     noanswer = "COREINV_ROW_NOANSWER" }
-local FAILS = { declined = "COREINV_ROW_DECLINED", grouped = "COREINV_ROW_GROUPED", error = "COREINV_ROW_ERROR" }
-local STATUSES = { main = "COREINV_ST_ONLINE", alt = "COREINV_ST_ALT", offline = "COREINV_ST_OFFLINE",
-                   group = "COREINV_ST_GROUP", pending = "COREINV_ST_PENDING" }
+-- A run's row: its text, its colour, and whether it takes the second line.
+local LINE_STATES = {
+    waiting = { "COREINV_ROW_WAITING", "grey" }, invited = { "COREINV_ROW_INVITED", "gold" },
+    joined = { "COREINV_ROW_JOINED", "green" }, noanswer = { "COREINV_ROW_NOANSWER", "orange", true },
+    notwarned = { "COREINV_ROW_NOTWARNED", "grey", true }, notinvited = { "COREINV_ROW_NOTINVITED", "grey", true },
+}
+local FAILS = { declined = { "COREINV_ROW_DECLINED", "orange", true }, grouped = { "COREINV_ROW_GROUPED", "orange", true },
+                error = { "COREINV_ROW_ERROR", "red", true } }
+local function lineState(line)
+    if line.state == "failed" then return FAILS[line.reason or "error"] or FAILS.error end
+    return LINE_STATES[line.state] or LINE_STATES.waiting
+end
 
-local function drawRow(r, e, g, m, perRow, run, live)
+-- One row drawn for the person `e`; its height.
+local function drawRow(r, e, ctx)
     local c = Live.Core()
-    local status = statusOf(e, g, m)
-    local line = run and run[e.key]
+    local g, kind, live = ctx.g, ctx.kind, ctx.live
+    local status = statusOf(e, g)
+    local line = ctx.run and ctx.run[e.key]
     if line and status == "group" then line = nil end
-    -- The name is the character shown now, the one the box and a start would
-    -- invite; a run's line about another one (an alt invited, the main online
-    -- since) names that character, the one Réinviter targets (Codex on #123).
-    r.entry = e
-    r.name:SetText(PP.Annuaire.Name(e.shown, e.where ~= "offline"))
-    r.level:SetText(e.shown.level or "")
-    r.onAction, r.tip = nil, nil
+    r.entry, r.onAction, r.tip, r.tips, r.hover = e, nil, nil, {}, nil
     r.action:Hide()
     r.box:Hide()
+    local sub, right, action
+    -- The second line: an alt's main (section 6), or a run's result about
+    -- this person, naming the character it was about when another one shows
+    -- now (Codex on #123).
+    if e.where == "alt" then
+        sub = paint("grey", L("COREINV_ALT_OF", PP.Annuaire.Esc(e.main.name)))
+        r.tips[#r.tips + 1] = L("COREINV_ALT_OF", PP.Annuaire.Esc(e.main.name))
+    end
     if line then
-        local key = line.state == "failed" and FAILS[line.reason or "error"] or ROW_STATES[line.state]
-        local function say(k)
-            local text = L(k)
-            if line.guid ~= e.shown.guid then text = L("COREINV_ROW_OTHER", PP.Annuaire.Esc(line.name), text) end
-            r.state:SetText(text)
-        end
-        say(key or "COREINV_ROW_WAITING")
-        -- The next batch's choice stays beside the result (Codex on #123).
-        if not live and online(status) then
-            r.box:SetChecked(isTicked(e, g))
-            r.box:Show()
-        end
+        local st = lineState(line)
+        local text = L(st[1])
+        if line.guid ~= e.shown.guid then text = L("COREINV_ROW_OTHER", PP.Annuaire.Esc(line.name), text) end
+        if st[3] then sub = paint(st[2], text) else right = paint(st[2], text) end
+        r.tips[#r.tips + 1] = text
         if not live and (line.state == "failed" or line.state == "noanswer") then
             if c.CanRetry(line) then
-                r.action:SetText(L("COREINV_RETRY"))
-                r.onAction = function() Tab.Retry(line) end
+                action = { L("COREINV_RETRY"), function() Tab.Retry(line) end }
                 r.tip = L("COREINV_RETRY_TIP", PP.Annuaire.Esc(line.name))
-                r.action:Show()
             elseif c.Pending(line.guid) then
-                say("COREINV_ST_PENDING")
+                right = paint("gold", L("COREINV_ST_PENDING"))
             end
         end
-        return
     end
-    if status == "sent" then
+    if status == "group" then
+        right = paint("green", L("COREINV_ST_GROUP"))
+    elseif status == "pending" and not right then
+        right = paint("gold", L("COREINV_ST_PENDING"))
+    elseif status == "sent" then
         local s = view.sent[e.shown.guid]
-        r.state:SetText(L(s.what == "invited" and "COREINV_ROW_INVITED" or "COREINV_ROW_SUGGESTED"))
-        return
-    end
-    r.state:SetText(L(STATUSES[status] or "COREINV_ST_OFFLINE"))
-    if not online(status) then return end
-    if perRow then
-        r.action:SetText(L(CI.CanInvite(g) and "COREINV_INVITE" or "COREINV_SUGGEST"))
-        r.onAction = function() Tab.Send(e) end
-        r.action:Show()
-    elseif not live then
-        r.box:SetChecked(isTicked(e, g))
-        r.box:Show()
-    end
-end
-
-local function counts(run)
-    local n = { joined = 0, failed = 0, noanswer = 0, notinvited = 0 }
-    for _, r in ipairs(run.rows) do
-        local k = r.state == "notwarned" and "notinvited" or r.state
-        if n[k] then n[k] = n[k] + 1 end
-    end
-    return n
-end
-
-local function statusLine(m, run, perRow, nTicked)
-    local c = Live.Core()
-    local cur = c.Current()
-    if m == "raider" then return L("COREINV_RAIDER_HINT") end
-    if cur then
-        if cur.paused or API.InCombat() then return L("COREINV_RUN_PAUSED") end
-        if cur.phase == "warning" then return L("COREINV_RUN_WARNING", #cur.queue) end
-        if cur.phase == "countdown" then
-            return L("COREINV_RUN_COUNTDOWN", math.max(0, math.ceil((cur.inviteAt or 0) - GetTime())))
+        right = paint("gold", L(s.what == "invited" and "COREINV_ROW_INVITED" or "COREINV_ROW_SUGGESTED"))
+    elseif online(status) and not live then
+        if kind == "lead" then
+            local ticked = isTicked(e, g)
+            r.box:SetChecked(ticked)
+            r.box:Show()
+            if status == "alt" and not action then
+                if ticked then
+                    right = paint("gold", L("COREINV_INVITE_ALT"))
+                elseif ctx.swap then
+                    right = paint("grey", L("COREINV_NOTIFY_ONLY"))
+                end
+            end
+            if not action then
+                r.hover = { L("COREINV_INVITE"), function() Tab.Send(e) end,
+                            L("COREINV_INVITE_ONE_TIP", PP.Annuaire.Esc(e.shown.name)) }
+            end
+        elseif not action then
+            action = { L(kind == "suggest" and "COREINV_SUGGEST" or "COREINV_INVITE"), function() Tab.Send(e) end }
         end
-        if cur.convertClick then return L("COREINV_RUN_CONVERT") end
-        return L("COREINV_RUN_INVITING")
     end
-    if perRow then return L("COREINV_NOT_LEADER") end
-    local left = c.HoldLeft()
-    if left > 0 then return L("COREINV_NO_HOLD", math.ceil(left)) end
-    if run and run.phase == "ended" then
-        local n = counts(run)
-        return L("COREINV_END_" .. string.upper(run.why or "done")) .. " " ..
-            L("COREINV_END_COUNTS", n.joined, n.failed, n.noanswer, n.notinvited)
+    if action then
+        r.action:SetText(action[1])
+        r.onAction = action[2]
+        r.action:Show()
+        right = nil
     end
-    return L("COREINV_READY", nTicked)
+    r.right = right
+    r.state:SetText(right or "")
+    r.state:SetShown(right ~= nil)
+    local offline = e.where == "offline" and status ~= "group"
+    r.name:SetText(PP.Annuaire.Name(e.shown, not offline))
+    r.sub:SetText(sub or "")
+    r.sub:SetShown(sub ~= nil)
+    r.hl:SetShown(r.box:IsShown())
+    local h = offline and Tab.ROW_OFF or (sub and Tab.ROW_TWO or Tab.ROW_H)
+    -- The class icon, then the name; a lead's names all after the boxes'
+    -- column, offline ones too (the polish pass).
+    local left = ctx.indent and Tab.BOX_W or 8
+    PP.Annuaire.ClassIcon(r.icon, e.shown.classToken)
+    r.icon:SetDesaturated(offline)
+    r.icon:SetAlpha(offline and 0.5 or 1)
+    r.icon:ClearAllPoints()
+    r.icon:SetPoint("LEFT", r, "LEFT", left, 0)
+    if r.icon:IsShown() then left = left + Tab.CLASS_ICON + 6 end
+    r.name:ClearAllPoints()
+    r.sub:ClearAllPoints()
+    if sub then
+        r.name:SetPoint("TOPLEFT", r, "TOPLEFT", left, -4)
+        r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
+    else
+        r.name:SetPoint("LEFT", r, "LEFT", left, 0)
+    end
+    layoutRight(r)
+    -- A redraw under the pointer keeps the hover's button.
+    if r.hover and r:IsMouseOver() then Tab.HoverOn(r) end
+    return h
 end
 
+-- A section's header: the Annuaire's collapsible-header bar, gold and
+-- quieter (the polish pass); a click folds it.
+local function header(parent, onClick)
+    local h = CreateFrame("Button", nil, parent)
+    h:SetHeight(Tab.HEAD_H)
+    local ART = PP.Annuaire.ART
+    local function part(key, layer)
+        local t = h:CreateTexture(nil, layer)
+        t:SetTexture(ART.header)
+        t:SetTexCoord(unpack(ART[key]))
+        t:SetVertexColor(1, 0.82, 0)
+        t:SetAlpha(Tab.HEAD_ALPHA)
+        return t
+    end
+    h.left = part("left", "BORDER")
+    h.left:SetSize(76, 18)
+    h.left:SetPoint("LEFT", h, "LEFT", 0, 0)
+    h.right = part("right", "BORDER")
+    h.right:SetSize(76, 18)
+    h.right:SetPoint("RIGHT", h, "RIGHT", 0, 0)
+    h.middle = part("middle", "BACKGROUND")
+    h.middle:SetHeight(18)
+    h.middle:SetPoint("LEFT", h.left, "RIGHT", -20, 0)
+    h.middle:SetPoint("RIGHT", h.right, "LEFT", 20, 0)
+    h.text = font(h, "GameFontNormal", "LEFT")
+    h.toggle = h:CreateTexture(nil, "ARTWORK")
+    h.toggle:SetSize(14, 14)
+    h.toggle:SetPoint("LEFT", h, "LEFT", 8, 0)
+    h.text:SetPoint("LEFT", h.toggle, "RIGHT", 6, 0)
+    h:SetScript("OnClick", function() onClick() end)
+    return h
+end
+
+-- A run's results in one line, the empty kinds left out (section 10).
+local RESULTS = { { "joined", "COREINV_SUM_JOINED" }, { "declined", "COREINV_SUM_DECLINED" },
+                  { "grouped", "COREINV_SUM_GROUPED" }, { "error", "COREINV_SUM_ERROR" },
+                  { "noanswer", "COREINV_SUM_NOANSWER" }, { "notinvited", "COREINV_SUM_NOTINVITED" } }
+local function results(run)
+    local n = {}
+    for _, r in ipairs(run.rows) do
+        local k = r.state == "failed" and (r.reason or "error") or (r.state == "notwarned" and "notinvited" or r.state)
+        n[k] = (n[k] or 0) + 1
+    end
+    local parts = {}
+    for _, kv in ipairs(RESULTS) do
+        if (n[kv[1]] or 0) > 0 then parts[#parts + 1] = L(kv[2], n[kv[1]]) end
+    end
+    return L("COREINV_END_" .. string.upper(run.why or "done")) .. "\n" .. table.concat(parts, " · ")
+end
+
+-- The lead's settings in two lines (section 9).
 local function summary()
     local s = Live.Settings()
     local parts = {}
-    if s.whisper then parts[#parts + 1] = L("COREINV_SUM_WHISPER") end
     if s.guild then parts[#parts + 1] = L("COREINV_SUM_GUILD") end
+    if s.whisper then parts[#parts + 1] = L("COREINV_SUM_WHISPER") end
     if s.swap then parts[#parts + 1] = L("COREINV_SUM_SWAP") end
-    local warn = #parts > 0 and table.concat(parts, ", ") or L("COREINV_SUM_NONE")
-    local delay = (s.delay or 0) > 0 and L("COREINV_SUM_DELAY", s.delay) or L("COREINV_SUM_NODELAY")
-    return L("COREINV_SUMMARY", warn, delay)
+    local warn = #parts > 0 and table.concat(parts, " · ") or L("COREINV_SUM_NONE")
+    local delay = (s.delay or 0) > 0 and L("COREINV_SUM_DELAY", paint("gold", L("COREINV_SECONDS", s.delay))) or L("COREINV_SUM_NODELAY")
+    return warn .. "\n" .. delay
 end
 
--- Something counts down (a countdown, the hold, a raider's sent rows): the
+-- The run going, in the footer (section 10).
+local function progress(cur)
+    if cur.paused or API.InCombat() then return L("COREINV_RUN_PAUSED"), "GameFontHighlightSmall" end
+    if cur.convertClick then return L("COREINV_RUN_CONVERT"), "GameFontHighlightSmall" end
+    if cur.phase == "warning" then
+        return L("COREINV_RUN_WARNING", math.min(cur.warned or 0, cur.warnTotal or 0), cur.warnTotal or 0),
+            "GameFontHighlightSmall"
+    end
+    if cur.phase == "countdown" then
+        return L("COREINV_RUN_COUNTDOWN", math.max(0, math.ceil((cur.inviteAt or 0) - GetTime()))), "GameFontNormalLarge"
+    end
+    local sent = 0
+    for _, r in ipairs(cur.rows) do if r.state ~= "waiting" and r.state ~= "notwarned" then sent = sent + 1 end end
+    return L("COREINV_RUN_INVITING", sent, #cur.rows), "GameFontHighlightSmall"
+end
+
+-- After a run of this team ends, the boxes are its people never invited, and
+-- nobody else of it (the UX pass: Inviter les restants is that selection;
+-- someone who declined isn't ticked again by default).
+local function seed(run, list)
+    if view.seeded == run.id then return end
+    view.seeded, view.touched = run.id, false
+    local left = Live.Core().Remaining()
+    for _, e in ipairs(list) do
+        local inRun = false
+        for _, r in ipairs(run.rows) do if r.key == e.key then inRun = true end end
+        if inRun then
+            local again = false
+            for guid in pairs(e.guids) do if left[guid] then again = true end end
+            view.ticked[e.shown.guid] = again
+        end
+    end
+end
+
+-- Something counts down (a countdown, the hold, a row's sent state): the
 -- page redraws a few times a second while shown.
 local function ticking()
     local c = Live.Core()
@@ -476,70 +691,205 @@ local function ticking()
     return false
 end
 
+local function footer(m, kind, team, list, g, run, nTicked)
+    local f = page.foot
+    local c = Live.Core()
+    local cur = c.Current()
+    local text, object = nil, "GameFontHighlightSmall"
+    local primary, secondary   -- { label, fn, enabled, tooltip }
+    local options = { L("COREINV_OPTIONS"), function() PP.Options.Open("OPTIONS_CORELEAD") end, true }
+    if not team then
+        f:Hide()
+        return
+    end
+    f:Show()
+    if cur then
+        text, object = progress(cur)
+        local cancel = { L("COREINV_CANCEL"), Tab.Launch, true }
+        if cur.convertClick then
+            primary, secondary = { L("COREINV_CONVERT"), Tab.Convert, not API.InCombat() }, cancel
+        else
+            primary, secondary = cancel, m == "lead" and options or nil
+        end
+    elseif kind == "suggest" then
+        text = L("COREINV_SUGGEST_FOOT")
+    else
+        local hold = c.HoldLeft()
+        local blocked = API.InCombat() or hold > 0
+        if kind == "lead" then
+            local remaining = run and run.phase == "ended" and view.seeded == run.id and not view.touched
+            if remaining then text = results(run) else text = summary() end
+            local label = (remaining and nTicked > 0) and "COREINV_REMAINING" or "COREINV_LAUNCH"
+            primary = { L(label, nTicked), Tab.Launch, nTicked > 0 and not blocked }
+            secondary = options
+        else
+            local _, n = mainsSet(list, g)
+            local alts = false
+            for _, e in ipairs(list) do if statusOf(e, g) == "alt" then alts = true end end
+            -- No sentence: the button says it, its tooltip says how (the polish pass).
+            primary = { L(alts and "COREINV_INVITE_MAINS" or "COREINV_INVITE_ALL", n), Tab.Launch,
+                        n > 0 and not blocked,
+                        L("COREINV_RAIDER_FOOT") .. (alts and "\n" .. L("COREINV_RAIDER_MAINS") or "") }
+        end
+        if API.InCombat() then text = paint("red", L("COREINV_NO_COMBAT"))
+        elseif hold > 0 then text = L("COREINV_NO_HOLD", math.ceil(hold)) end
+    end
+    -- A client line naming nobody ("Your party is full."), as the client wrote it.
+    local shown = cur or run
+    local last = shown and shown.lines[#shown.lines]
+    if last then
+        local said = paint("orange", PP.Annuaire.Esc(last))
+        text = text and (text .. "\n" .. said) or said
+    end
+    if view.message then text, object = paint("red", view.message), "GameFontHighlightSmall" end
+    f.text:SetFontObject(object)
+    f.text:SetText(text or "")
+    for _, spec in ipairs({ { f.primary, primary }, { f.secondary, secondary } }) do
+        local b, s = spec[1], spec[2]
+        b:SetShown(s ~= nil)
+        if s then
+            b:SetText(s[1])
+            b.fn = s[2]
+            b:SetEnabled(s[3] == true)
+        end
+        b.tip = s and s[4] or nil
+    end
+    f.primary:ClearAllPoints()
+    f.primary:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, Tab.PAD)
+    if secondary then
+        f.primary:SetPoint("RIGHT", f.secondary, "LEFT", -6, 0)
+    else
+        f.primary:SetPoint("RIGHT", f, "RIGHT", -12, 0)
+    end
+    -- As tall as what it holds: the text, then the buttons right under it
+    -- (the polish pass); the list above gives way (section 10).
+    local said = (text or "") ~= ""
+    f.text:SetShown(said)
+    local h = Tab.PAD
+    if said then h = h + (f.text:GetStringHeight() or 0) + Tab.PAD end
+    if primary then h = h + 24 + Tab.PAD end
+    f:SetHeight(math.max(h, Tab.PAD * 2))
+end
+
 function Tab.Redraw()
     if not (page and page:IsShown()) then return end
     local m, t = mode()
     if not m then return Tab.Hide() end
     local team, fromNote = teamFor(m, t)
     view.drawn = { mode = m, team = team }
-    page.title:SetText(L("COREINV_PAGE_TITLE"))
     local c = Live.Core()
     local g = Live.Group()
-    -- The picker: a lead with no team in their note (section 4).
+    local live = c.Current() ~= nil
+    local kind = kindOf(m, g, live)
+    page.title:SetText(L("COREINV_PAGE_TITLE"))
+
+    -- The team: a dropdown for a lead with no team in their note (section 2),
+    -- else its name.
     local picking = m == "lead" and not fromNote
-    for i, p in ipairs(pickers) do
-        local key = PP.Directory.TEAMS[i].key
-        p:SetText(L("TEAM_" .. key))
-        if key == team then p:LockHighlight() else p:UnlockHighlight() end
-        p:SetShown(picking)
-    end
-    page.team:SetText(team and teamText(team) or L("COREINV_PICK"))
-    page.team:ClearAllPoints()
-    if picking then
-        page.team:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -66)
-    else
-        page.team:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -40)
-    end
-    page.scroll:ClearAllPoints()
-    page.scroll:SetPoint("TOPLEFT", page.team, "BOTTOMLEFT", -4, -24)
-    page.scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -30, 96)
+    page.pick:SetShown(picking)
+    page.pick:SetEnabled(not live)
+    if page.pick.SetDefaultText then page.pick:SetDefaultText(L("COREINV_PICK")) end
+    if picking and page.pick.GenerateMenu then page.pick:GenerateMenu() end
+    if not page.pick.SetupMenu then page.pick:SetText(team and teamText(team) or L("COREINV_PICK")) end
+    page.team:SetShown(not picking and team ~= nil)
+    page.team:SetText(team and teamText(team) or "")
 
     local run = c.Shown()
     if run and run.team ~= team then run = nil end
-    local live = c.Current() ~= nil
-    local perRow = m == "raider" or (m == "lead" and not live and not CI.CanInvite(g))
     local list = team and people(team) or {}
-    -- Per-row buttons replace the last run's results: its Réinviter needs
-    -- invite rights the player no longer has.
-    local byKey = (run and not perRow) and runRows(run) or nil
-    for i, e in ipairs(list) do
-        local r = row(i)
-        drawRow(r, e, g, m, perRow, byKey, live)
-        r:Show()
+    if run and run.phase == "ended" and kind == "lead" then seed(run, list) end
+    local byKey = run and runRows(run) or nil
+    if kind == "suggest" then byKey = nil end
+
+    -- The counts (section 2).
+    local on, off = {}, {}
+    for _, e in ipairs(list) do
+        -- A run's people stay where they are while it goes (section 5).
+        if e.where ~= "offline" or (live and byKey and byKey[e.key]) then on[#on + 1] = e else off[#off + 1] = e end
     end
-    for i = #list + 1, #rows do rows[i]:Hide(); rows[i].entry = nil end
-    page.content:SetHeight(math.max(1, #list * Tab.ROW_H))
-    page.empty:SetShown(team ~= nil and #list == 0)
-    page.empty:SetText(L("COREINV_EMPTY_TEAM"))
-
     local _, nTicked = tickedSet(list, g)
-    page.status:SetText(team and statusLine(m, run, perRow, nTicked) or "")
-    local last = run and run.lines[#run.lines]
-    page.line:SetText(view.message and ("|cffff4040" .. view.message .. "|r") or (last and PP.Annuaire.Esc(last) or ""))
+    -- The counts said once each (the polish pass): the core's size here, the
+    -- online in En ligne's header, what a start takes on its button; a
+    -- lead's selection on the right.
+    page.online:SetText(team and L(#list == 1 and "COREINV_MEMBER_ONE" or "COREINV_MEMBERS", #list) or "")
+    page.count:SetText((team and not live and kind == "lead") and L("COREINV_SELECTED", nTicked) or "")
 
-    local lead = m == "lead" and team ~= nil and not perRow
-    page.summary:SetShown(lead)
-    page.options:SetShown(lead)
-    page.summary:SetText(summary())
-    page.options:SetText(L("COREINV_OPTIONS"))
-    page.launch:SetShown(lead or (m == "lead" and live))
-    page.launch:SetText(L(live and "COREINV_CANCEL" or "COREINV_LAUNCH"))
-    page.launch:SetEnabled(live or (not API.InCombat() and c.HoldLeft() == 0))
-    local cur = c.Current()
-    page.convert:SetShown(cur ~= nil and cur.convertClick == true)
-    page.convert:SetText(L("COREINV_CONVERT"))
-    page.remaining:SetShown(lead and not live and run ~= nil and next(c.Remaining()) ~= nil)
-    page.remaining:SetText(L("COREINV_REMAINING"))
+    -- The list.
+    local ctx = { g = g, kind = kind, live = live, run = byKey, swap = Live.Settings().swap, indent = kind == "lead" }
+    local width = page.scroll:GetWidth() or 0
+    if width > 0 then page.content:SetWidth(width) end
+    local y, used = 0, 0
+    local function place(fr, h)
+        fr:ClearAllPoints()
+        fr:SetPoint("TOPLEFT", page.content, "TOPLEFT", 0, -y)
+        fr:SetPoint("TOPRIGHT", page.content, "TOPRIGHT", 0, -y)
+        fr:SetHeight(h)
+        fr:Show()
+        y = y + h
+    end
+    page.hOn:SetShown(team ~= nil and #list > 0)
+    page.hOff:SetShown(team ~= nil and #off > 0)
+    page.empty:Hide()
+    if team and #list > 0 then
+        local openOn = PP.db.coreInviteOnline ~= false
+        page.hOn.text:SetText(L("COREINV_SECTION_ONLINE", #on))
+        page.hOn.toggle:SetTexture(openOn and PP.Annuaire.ART.minus or PP.Annuaire.ART.plus)
+        place(page.hOn, Tab.HEAD_H)
+        local selecting = kind == "lead" and not live
+        page.all:SetShown(selecting)
+        page.allText:SetShown(selecting)
+        if selecting then
+            local eligible, ticked = 0, 0
+            for _, e in ipairs(on) do
+                if online(statusOf(e, g)) then
+                    eligible = eligible + 1
+                    if isTicked(e, g) then ticked = ticked + 1 end
+                end
+            end
+            page.all:SetChecked(eligible > 0 and ticked == eligible)
+            page.all:SetEnabled(eligible > 0)
+            page.allText:SetText(L("COREINV_SELECT_ALL"))
+        end
+        if not openOn then
+            on = {}
+        elseif #on == 0 then
+            page.empty:SetText(L("COREINV_NONE_ONLINE"))
+            page.empty:ClearAllPoints()
+            page.empty:SetPoint("TOPLEFT", page.content, "TOPLEFT", 10, -y - 6)
+            page.empty:Show()
+            y = y + Tab.ROW_H
+        end
+        for _, e in ipairs(on) do
+            used = used + 1
+            local r = row(used)
+            place(r, drawRow(r, e, ctx))
+        end
+        if #off > 0 then
+            local open = PP.db.coreInviteOffline ~= false
+            page.hOff.text:SetText(L("COREINV_SECTION_OFFLINE", #off))
+            page.hOff.toggle:SetTexture(open and PP.Annuaire.ART.minus or PP.Annuaire.ART.plus)
+            place(page.hOff, Tab.HEAD_H)
+            if open then
+                for _, e in ipairs(off) do
+                    used = used + 1
+                    local r = row(used)
+                    place(r, drawRow(r, e, ctx))
+                end
+            end
+        end
+    elseif team then
+        page.empty:SetText(L("COREINV_EMPTY_TEAM"))
+        page.empty:ClearAllPoints()
+        page.empty:SetPoint("TOPLEFT", page.content, "TOPLEFT", 10, -6)
+        page.empty:Show()
+    end
+    for i = used + 1, #rows do rows[i]:Hide(); rows[i].entry = nil end
+    page.content:SetHeight(math.max(1, y))
+    footer(m, kind, team, list, g, run, nTicked)
+    -- The scroll bar's gutter only when the list scrolls: else the headers
+    -- reach the footer's right margin (the polish pass).
+    local fits = y <= (page.scroll:GetHeight() or 0)
+    page.scroll:SetPoint("BOTTOMRIGHT", page.foot, "TOPRIGHT", fits and -12 or -30, 4)
     page.ticking = ticking()
 end
 
@@ -581,48 +931,94 @@ local function build(f)
     page.bg = page:CreateTexture(nil, "BACKGROUND", nil, -8)
     page.bg:SetAllPoints(page)
     page.bg:SetColorTexture(unpack(Tab.BG))
+
+    -- The header (section 2): the title, the team on its right, the counts.
     page.title = font(page, "GameFontNormalLarge", "LEFT")
     page.title:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -14)
-    for i = 1, #PP.Directory.TEAMS do
-        local key = PP.Directory.TEAMS[i].key
-        local p = button(page, 62, 20)
-        p:SetPoint("TOPLEFT", page, "TOPLEFT", 12 + (i - 1) * 64, -40)
-        p:SetScript("OnClick", function() Tab.Pick(key) end)
-        p:Hide()
-        pickers[i] = p
+    local tpl = PP.Annuaire.Template("WowStyle1DropdownTemplate", "UIPanelButtonTemplate")
+    page.pick = CreateFrame(tpl == "UIPanelButtonTemplate" and "Button" or "DropdownButton", nil, page, tpl)
+    page.pick:SetSize(Tab.PICK_W, 22)
+    page.pick:SetPoint("TOPRIGHT", page, "TOPRIGHT", -12, -10)
+    if tpl == "WowStyle1DropdownTemplate" then
+        page.pick:SetupMenu(function(_, root)
+            for _, t2 in ipairs(PP.Directory.TEAMS) do
+                root:CreateRadio(teamText(t2.key), function() return view.drawn ~= nil and view.drawn.team == t2.key end,
+                                 function() Tab.Pick(t2.key) end)
+            end
+        end)
+    else
+        -- No dropdown on this client: the button cycles through the teams.
+        page.pick:SetScript("OnClick", function()
+            local cur = view.drawn and view.drawn.team
+            local teams = PP.Directory.TEAMS
+            for i, t2 in ipairs(teams) do
+                if t2.key == cur then return Tab.Pick(teams[i % #teams + 1].key) end
+            end
+            Tab.Pick(teams[1].key)
+        end)
     end
-    page.team = font(page, "GameFontNormal", "LEFT")
-    page.status = font(page, "GameFontHighlightSmall", "LEFT")
-    page.status:SetPoint("TOPLEFT", page.team, "BOTTOMLEFT", 0, -6)
-    page.status:SetPoint("RIGHT", page, "RIGHT", -14, 0)
+    page.pick:Hide()
+    page.team = font(page, "GameFontNormalLarge", "RIGHT")
+    page.team:SetPoint("TOPRIGHT", page, "TOPRIGHT", -14, -14)
+    page.online = font(page, "GameFontHighlightSmall", "LEFT")
+    page.online:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -40)
+    page.count = font(page, "GameFontHighlightSmall", "RIGHT")
+    page.count:SetPoint("TOPRIGHT", page, "TOPRIGHT", -14, -40)
+    page.count:SetPoint("LEFT", page.online, "RIGHT", 8, 0)
 
+    -- The footer (sections 9, 10): a divider, a text that wraps, the buttons.
+    local foot = CreateFrame("Frame", nil, page)
+    foot:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
+    foot:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+    foot:SetHeight(Tab.FOOT_H)
+    foot.divider = foot:CreateTexture(nil, "ARTWORK")
+    foot.divider:SetColorTexture(1, 0.82, 0, 0.25)
+    foot.divider:SetHeight(1)
+    foot.divider:SetPoint("TOPLEFT", foot, "TOPLEFT", 12, 0)
+    foot.divider:SetPoint("TOPRIGHT", foot, "TOPRIGHT", -12, 0)
+    foot.text = foot:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    foot.text:SetJustifyH("LEFT")
+    foot.text:SetJustifyV("TOP")
+    foot.text:SetWordWrap(true)
+    foot.text:SetPoint("TOPLEFT", foot, "TOPLEFT", 14, -8)
+    foot.text:SetPoint("RIGHT", foot, "RIGHT", -14, 0)
+    foot.secondary = button(foot, 84, 24)
+    foot.secondary:SetPoint("BOTTOMRIGHT", foot, "BOTTOMRIGHT", -12, Tab.PAD)
+    foot.primary = button(foot, 160, 24)
+    for _, b in ipairs({ foot.primary, foot.secondary }) do
+        b:SetScript("OnClick", function(self) if self.fn then self.fn() end end)
+        b:SetScript("OnEnter", function(self)
+            if not self.tip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(self:GetText())
+            GameTooltip:AddLine(self.tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    page.foot = foot
+
+    -- The list, between the header and the footer, as wide as the page.
     page.scroll = CreateFrame("ScrollFrame", nil, page, "ScrollFrameTemplate")
+    page.scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -58)
+    page.scroll:SetPoint("BOTTOMRIGHT", foot, "TOPRIGHT", -30, 4)
     page.content = CreateFrame("Frame", nil, page.scroll)
-    page.content:SetSize(360, 1)
+    page.content:SetSize(Tab.CONTENT_W, 1)
     page.scroll:SetScrollChild(page.content)
+    page.scroll:HookScript("OnSizeChanged", function(_, w)
+        if type(w) == "number" and w > 0 then page.content:SetWidth(w) end
+    end)
     local sb = page.scroll.ScrollBar
     if type(sb) == "table" and sb.SetHideIfUnscrollable then sb:SetHideIfUnscrollable(true) end
-    page.empty = font(page, "GameFontDisable", "CENTER")
-    page.empty:SetPoint("TOP", page.scroll, "TOP", 0, -20)
-
-    page.line = font(page, "GameFontHighlightSmall", "LEFT")
-    page.line:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 14, 74)
-    page.line:SetPoint("RIGHT", page, "RIGHT", -14, 0)
-    page.summary = font(page, "GameFontDisableSmall", "LEFT")
-    page.summary:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 14, 52)
-    page.summary:SetPoint("RIGHT", page, "RIGHT", -84, 0)
-    page.options = button(page, 70, 20)
-    page.options:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, 48)
-    page.options:SetScript("OnClick", function() PP.Options.Open("OPTIONS_CORELEAD") end)
-    page.launch = button(page, 180, 24)
-    page.launch:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 12, 14)
-    page.launch:SetScript("OnClick", function() Tab.Launch() end)
-    page.convert = button(page, 120, 24)
-    page.convert:SetPoint("LEFT", page.launch, "RIGHT", 8, 0)
-    page.convert:SetScript("OnClick", function() Tab.Convert() end)
-    page.remaining = button(page, 150, 24)
-    page.remaining:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, 14)
-    page.remaining:SetScript("OnClick", function() Tab.Remaining() end)
+    page.hOn = header(page.content, function() Tab.ToggleOnline() end)
+    page.all = CreateFrame("CheckButton", nil, page.hOn, "UICheckButtonTemplate")
+    page.all:SetSize(22, 22)
+    page.allText = font(page.hOn, "GameFontNormalSmall", "RIGHT")
+    page.allText:SetPoint("RIGHT", page.hOn, "RIGHT", -8, 0)
+    page.all:SetPoint("RIGHT", page.allText, "LEFT", -2, 0)
+    page.all:SetScript("OnClick", function(self) Tab.SelectAll(self:GetChecked() and true) end)
+    page.hOff = header(page.content, function() Tab.ToggleOffline() end)
+    page.empty = font(page.content, "GameFontDisable", "LEFT")
 
     local elapsed = 0
     page:SetScript("OnUpdate", function(_, dt)
@@ -696,7 +1092,9 @@ function Tab.Refresh()
 end
 
 -- A new mode or team (section 2: an authority change): the row feedback goes.
-function Tab.Reset() view.ticked, view.sent, view.message = {}, {}, nil end
+function Tab.Reset()
+    view.ticked, view.sent, view.message, view.seeded, view.touched = {}, {}, nil, nil, false
+end
 
 Live.OnChange(function() Tab.Redraw() end)
 
@@ -714,7 +1112,7 @@ end)
 API.RegisterEvents(frame, { "SOCIAL_UI_SYSTEM_STATUS_UPDATED", "ADDON_LOADED", "GROUP_ROSTER_UPDATE",
                             "PARTY_LEADER_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" })
 
-Tab._test = { view = view, rows = rows, pickers = pickers, reset = function()
+Tab._test = { view = view, rows = rows, reset = function()
     Tab.Reset()
     view.drawn = nil
 end }

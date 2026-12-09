@@ -4,7 +4,7 @@
 -- leader rank or the raider rank with a team), out of combat (else at the
 -- combat's end, the gate read again), and once: a refusal is recorded, never
 -- retried. Loaded, it hears every roster notification and switch change. A
--- PLUGIN_API mismatch installs nothing. A release lists the Meneurs page and
+-- PLUGIN_API mismatch installs nothing. A release lists the Invitations de raid page and
 -- loads the plugin since PR D; without CoreLeadGate.LIVE, only a dev build
 -- does (checked with LIVE turned off). The plugin's TOC
 -- and packaging: test_toc. Every name is
@@ -58,7 +58,7 @@ C_AddOns.LoadAddOn = function(name)
     return true, nil
 end
 
--- A release first: LIVE, so the Meneurs page and the plugin for a leader.
+-- A release first: LIVE, so the Invitations de raid page and the plugin for a leader.
 as("lead", "Lead Orange")
 WoW.addonVersion = "1.5.0"
 local PP = loadAddon()
@@ -68,7 +68,7 @@ local function names()
     for i = 2, #WoW.categories do out[#out + 1] = WoW.categories[i].name end
     return table.concat(out, ", ")
 end
-eq(names(), "Annuaire, Groupes, Meneurs, Artisans, Versions, Niveau 60", "a release lists the Meneurs page (LIVE)")
+eq(names(), "Annuaire, Groupes, Invitations de raid, Artisans, Versions, Niveau 60", "a release lists the page (LIVE)")
 PP.Roster.Update()
 eq(Gate.Mode(), "lead", "  a leader rank is the lead mode")
 eq(loads, 1, "  and a release loads the plugin (CoreLeadGate.LIVE)")
@@ -303,7 +303,7 @@ local function erreurs(text)
     end
     return false
 end
-local function said(text, why) check(erreurs("Meneurs : " .. text), why) end
+local function said(text, why) check(erreurs("Invitations de raid : " .. text), why) end
 fresh()
 S.SetCoreInvite(false)
 state("non chargé : désactivé dans les options", "the switch off")
@@ -358,7 +358,7 @@ state("pas encore chargé", "the gate holds, no read heard yet")
 WoW.addonVersion = "1.5.0"
 Gate.LIVE = false
 state(nil, "a release before LIVE: no line")
-check(not erreurs("Meneurs"), "  /pp erreurs says nothing of it")
+check(not erreurs("Invitations de raid"), "  /pp erreurs says nothing of it")
 Gate.LIVE = true
 state("pas encore chargé", "  a release with LIVE: the line")
 WoW.addonVersion = "dev"
@@ -374,10 +374,10 @@ local function has(out, text) return out:find(text, 1, true) ~= nil end
 fresh()
 as("member")
 PP.Roster.Update()
-check(has(pp("meneur"), "Meneurs : non chargé : le rang Member"), "/pp meneur: the state")
+check(has(pp("meneur"), "Invitations de raid : non chargé : le rang Member"), "/pp meneur: the state")
 local out = pp("meneur essai meneur")
 check(has(out, "Mode d'essai : ce personnage compte comme meneur jusqu'au prochain /reload"), "the test mode as a lead: said")
-check(has(out, "Meneurs : chargé, mode meneur (essai)"), "  loaded, marked as a test")
+check(has(out, "Invitations de raid : chargé, mode meneur (essai)"), "  loaded, marked as a test")
 eq(loads, 1, "  the plugin loaded for a Member")
 eq(Gate.Mode(), "lead", "  the gate's mode")
 eq(PP.CoreLead.Mode(), "lead", "  the plugin's")
@@ -411,9 +411,9 @@ Gate.LIVE = true
 eq(Gate.Mode(), nil, "a release: the test mode ignored")
 check(has(pp("meneur essai meneur"), "/pp meneur essai meneur"), "  its command gives the usage")
 eq(Gate.Mode(), nil, "  and sets nothing")
-check(has(pp("meneur"), "Meneurs : chargé"), "  /pp meneur still says where it stands")
+check(has(pp("meneur"), "Invitations de raid : chargé"), "  /pp meneur still says where it stands")
 Gate.LIVE = false
-check(not has(pp("meneur"), "Meneurs"), "a release before LIVE: /pp meneur isn't a command")
+check(not has(pp("meneur"), "Invitations de raid"), "a release before LIVE: /pp meneur isn't a command")
 Gate.LIVE = true
 WoW.addonVersion = "dev"
 pp("meneur essai non")
@@ -443,25 +443,36 @@ local O = PP.Options._test
 local meneurs
 for _, p in ipairs(O.pages) do if p.key == "OPTIONS_CORELEAD" then meneurs = p end end
 meneurs.frame:Show()
-local radios = O.coreInviteDelayRadios
-eq(#radios, 4, "the delay: four choices")
-check(radios[3]:GetChecked() and not radios[1]:GetChecked(), "  5 s checked")
-check(radios[1]:IsShown() and O.coreInviteWhisper:IsShown() and O.coreInviteSwap:IsShown(), "a lead sees the lead settings")
+-- The delay: a dropdown of four choices (the UX pass), its radio the saved one.
+local dd = O.coreInviteDelay
+local function menu()
+    local out = {}
+    dd._menu(dd, { CreateRadio = function(_, text, isSelected, pick)
+        out[#out + 1] = { text = text, selected = isSelected(), pick = pick }
+    end })
+    return out
+end
+local items = menu()
+eq(#items, 4, "the delay: four choices")
+eq(items[1].text .. "|" .. items[4].text, "Aucun|10 secondes", "  from none to 10 seconds")
+check(items[3].selected and not items[1].selected, "  5 s selected")
+check(dd:IsShown() and O.coreInviteWhisper:IsShown() and O.coreInviteSwap:IsShown(), "a lead sees the lead settings")
 check(not O.coreInviteMember:IsShown(), "  not the members' note")
-check(radios[1]:IsEnabled() and O.coreInviteGuild:IsEnabled(), "  enabled while on")
+check(dd:IsEnabled() and O.coreInviteGuild:IsEnabled(), "  enabled while on")
 O.coreInvite:SetChecked(false)
 O.coreInvite:GetScript("OnClick")(O.coreInvite)
 eq(rawget(PP.db, "coreInvite"), false, "the page's switch turns it off")
-check(not radios[1]:IsEnabled() and not O.coreInviteGuild:IsEnabled(), "  the lead settings greyed out")
+check(not dd:IsEnabled() and not O.coreInviteGuild:IsEnabled(), "  the lead settings greyed out")
 S.SetCoreInvite(true)
-radios[4]:GetScript("OnClick")(radios[4])
-eq(rawget(PP.db, "coreInviteDelay"), 10, "a radio sets the delay")
-check(radios[4]:GetChecked() and not radios[3]:GetChecked(), "  and the group follows")
+items[4].pick()
+eq(rawget(PP.db, "coreInviteDelay"), 10, "a choice sets the delay")
+items = menu()
+check(items[4].selected and not items[3].selected, "  and the menu follows")
 S.SetCoreInviteDelay(5)
 as("raider", "Orange")
 PP.Roster.Update()
 PP.Options.Refresh()
-check(not radios[1]:IsShown() and not O.coreInviteWhisper:IsShown(), "a raider: no lead settings")
+check(not dd:IsShown() and not O.coreInviteWhisper:IsShown(), "a raider: no lead settings")
 check(O.coreInvite:IsShown() and O.coreInviteMember:IsShown(), "  the switch and the note")
 meneurs.frame:Hide()
 

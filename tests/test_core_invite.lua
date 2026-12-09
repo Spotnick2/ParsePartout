@@ -710,6 +710,33 @@ advance(41)
 check(core.Start("orange", people(), { [G["Bram Tilleul"]] = true }), "  allowed once it's past")
 
 --------------------------------------------------------------------------------
+-- A raider's Tout inviter (the UX pass, section 7): the same run, quiet: no
+-- guild line, no whisper, no notice to an alt, no delay, whatever the lead's
+-- settings; the warning count of a lead's run, for the footer.
+--------------------------------------------------------------------------------
+fresh()
+ppl = people()
+check(core.Start("orange", ppl, tickedDefault(ppl), true), "a quiet start")
+eq(#W.guild, 0, "  no guild line")
+advance(0)
+advance(0)
+eq(#W.whispers, 0, "  no whisper, no notice to the one on an alt")
+eq(core.Current().notices, 0, "  no notice counted")
+check(#W.invites > 0, "  the invites at once, no countdown")
+eq(core.Current().delay, 0, "  no delay")
+fresh()
+ppl = people()
+core.Start("orange", ppl, tickedDefault(ppl))
+local cur = core.Current()
+local nWarn = cur.warnTotal
+check(nWarn > 1, "a lead's run: its warnings counted (" .. nWarn .. ")")
+eq(cur.warned, 0, "  none sent inside the click")
+advance(0)
+eq(cur.warned, 1, "  one from the timer")
+advance(5)
+eq(cur.warned, nWarn, "  all of them")
+
+--------------------------------------------------------------------------------
 -- The messages, in both languages, under 255 bytes (section 7)
 --------------------------------------------------------------------------------
 local L = loadPure("Locale.lua")
