@@ -10,7 +10,8 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.5.0** (2026-12-09: the raid invites, #107, a load-on-demand plugin in the same zip,
+**Status: v1.5.1** (2026-12-09: a finished run's "In the group" no longer stays on someone
+who left, #127, PR #128). v1.5.0 (2026-12-09: the raid invites, #107, a load-on-demand plugin in the same zip,
 `ParsePartout_CoreLead`, and its UX pass, #124; Gris and Noir apart in the directory, #117).
 v1.4.0 (2026-12-08: Parse Rouge, the guild's sixth core, #114, and the teams in Warcraft
 Logs' parse colours, PR #115; the crafters' drawer says what a recipe does and requires (its
