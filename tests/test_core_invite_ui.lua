@@ -259,7 +259,11 @@ local iris = rowOf("Iris Seconde")
 check(iris.name:GetText():find("Iris Seconde", 1, true) ~= nil and iris.box:IsShown(),
       "ended, the main's invite declined: the box beside the alt a start would invite")
 eq(iris.state:GetText(), "Iris Caron : Pas de réponse", "  the line names the main (no answer by the cancel)")
-eq(iris.action:GetText(), "Réinviter", "  whom Réinviter invites again")
+eq(iris.action:GetText(), "Réinviter", "  Réinviter offered")
+iris.action:GetScript("OnEnter")(iris.action)
+eq(GameTooltip._lines[1], "Réinviter Iris Caron", "  its tooltip names its whole target (Codex on #123)")
+iris.action:GetScript("OnLeave")(iris.action)
+check(not GameTooltip._shown, "  gone on leaving")
 -- The next batch's choice beside the result (Codex on #123): shown, editable.
 check(cora.box:IsShown() and cora.box:GetChecked(), "  her box beside it, ticked: an online main")
 cora.box:SetChecked(false)

@@ -340,6 +340,15 @@ local function row(i)
     r.action = button(r, 84, 18)
     r.action:SetPoint("RIGHT", r, "RIGHT", -2, 0)
     r.action:SetScript("OnClick", function() if r.onAction then r.onAction() end end)
+    -- Réinviter names its whole target: the state column cuts a long name
+    -- (Codex on #123).
+    r.action:SetScript("OnEnter", function(self)
+        if not r.tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(r.tip)
+        GameTooltip:Show()
+    end)
+    r.action:SetScript("OnLeave", function() GameTooltip:Hide() end)
     rows[i] = r
     return r
 end
@@ -369,7 +378,7 @@ local function drawRow(r, e, g, m, perRow, run, live)
     r.entry = e
     r.name:SetText(PP.Annuaire.Name(e.shown, e.where ~= "offline"))
     r.level:SetText(e.shown.level or "")
-    r.onAction = nil
+    r.onAction, r.tip = nil, nil
     r.action:Hide()
     r.box:Hide()
     if line then
@@ -389,6 +398,7 @@ local function drawRow(r, e, g, m, perRow, run, live)
             if c.CanRetry(line) then
                 r.action:SetText(L("COREINV_RETRY"))
                 r.onAction = function() Tab.Retry(line) end
+                r.tip = L("COREINV_RETRY_TIP", PP.Annuaire.Esc(line.name))
                 r.action:Show()
             elseif c.Pending(line.guid) then
                 say("COREINV_ST_PENDING")

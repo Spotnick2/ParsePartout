@@ -632,7 +632,10 @@ after each `/reload`.
 5. **The convert:** A and B in a party with more ticked than its room: the convert, then the rest;
    **Passer en raid** if no raid is seen 5 s after.
 6. **`inv`:** B on an alt, unticked, gets the swap notice; B logs on to the main and whispers `inv`:
-   one row, invited at once; a second `inv` ignored.
+   one row, invited at once; a second `inv` ignored. Then B declines and logs back on to the alt:
+   the alt's name and box on the row, its state "<main> : Refusé ou expiré", cut if the name is
+   long (the state column is about 60 wide), and **Réinviter**'s tooltip naming the main whole
+   (Codex on #123).
 7. **Combat** during the warnings pauses them, its end resumes; a `/reload` after an invite holds
    the next start, the seconds counted.
 8. **The raider page (B):** **Inviter** solo or leading, **Suggérer** in A's party; `/dump
