@@ -66,6 +66,9 @@ timeout records a FAIL).
 | **M5** A tab and a page of ours on the Social window: the tab's slot under the pooled tabs, before and after a rebuild; our page's level; a pooled tab's click (the selected one too), the Raid key or `/raidinfo`, Esc; the taint log | The plugin's tab and page (section 5). | social procedure |
 | **M6** An `inv` whisper from B's alt, then its main: text, sender and GUID (arg 12) secret or not, the whole word, the GUID resolved to the roster; an invite from the whisper's handler | The swap notice's `inv` (6.8). | inv procedure |
 | **M7** A suggested invite (B, without invite rights, invites a third character C): A's `GROUP_INVITE_CONFIRMATION`, its queue head, type and GUID; answered from the event with `RespondToInviteConfirmation`; a second suggestion behind it keeps its popup; B's `CanInvite` and assistant in a party, a raid, a raid as assistant | The raider page's Suggérer and the auto-accept setting (6.9), offered only if this passes. Needs a consenting third character. | suggestions procedure (A), suggerer (B) |
+| **R1** `C_EncodingUtil.DeserializeJSON` on made-up JSON: what `null`, `[]` and `{}` become; escapes, `ä` and a surrogate pair; quoted and bare 18-digit ids; whether malformed text raises or returns nil; a 60 KB made-up export, timed, its ids and names kept | The Raid-Helper import (#111): the client's decoder, or one of our own that keeps numbers as their source text (plan section 3). | raidhelper procedure |
+| **R2** A multi-line `EditBox` with `SetMaxLetters(0)`: what `SetText` keeps at 60 KB, 256 KB and 1 MB, and how long `GetText` takes; a 60 KB paste through the clipboard, the longest frame while it lands; a `|` and an accent pasted from outside the game | The paste box: no silent cut, no freeze, and whether a pasted `|` comes back as `||`. | raidhelper procedure |
+| **R3** A real Raid-Helper export pasted and decoded by the client, read by shape only (fields, types, counts; its ids compared with the text's, digit for digit) | The parser's input, decoded in game. The same export, read offline on 2026-12-09, is in #111 (comment 7558806303). | raidhelper procedure |
 
 ## The procedures
 
@@ -301,6 +304,25 @@ earlier evidence aside and puts the taint log back.
   non-C confirmation was pending right after C's answer"; a failed answer or C still at the head
   is negative; an unreadable head is inconclusive; the queue can only be read at its head, so
   D's identity is the owner's answer). B's rights in a party, a raid and as assistant.
+
+**raidhelper** (#111, the plan's section 9; one client, out of combat, nothing sent). R1 runs on
+arrival: 17 made-up cases through `C_EncodingUtil.DeserializeJSON` (the six malformed ones must
+be refused, by a raise or nil, never half read; the quoted ids, the object and the escapes must
+come back exact; the escapes case holds `\u` escapes, built from a backslash variable so no
+editor turns them into the characters), then a 60 KB made-up export, timed. R2: `SetText` at
+three sizes on arrival; then a window of two boxes opens, the top one holding the made-up export
+(its one pipe doubled, as a box stores it) selected: the owner copies it and pastes it into the
+bottom one, and the step compares what came back with the source, as is, with its pipe doubled,
+or once `||` is read as `|`; the typing events, and the longest of the two frames after each
+typed or pasted change (so a stall while the owner copies or waits isn't counted). Then `a|b ä`
+typed outside the game and pasted: named only when it's that sample, as is or with its pipe
+doubled; anything else (an export still on the clipboard) is logged as its length and pipe
+counts. R3: a real export pasted, decoded, logged by shape only (`analyze`: key names, types,
+digit counts, className and specName counts, the names' accents and pipes as counts); a failed
+decode is logged as "it raised" or the type returned, never the decoder's message, which may
+quote the paste. Nothing pasted is saved; the boxes are emptied as the procedure leaves them,
+and the window closes on Stop and at the end. Its tests, `tests/test_probe_raidhelper.lua`,
+check that no name, id or decoder message reaches the log.
 
 ## Measured
 
