@@ -304,42 +304,76 @@ PP.Roster.OnChange(function()
     end
 end)
 
--- The core leads (#107, docs/CORE-INVITE.md section 3): the switch, then a
--- lead's settings under it, greyed out while it is off. Only a leadership rank
--- sees them (CoreLeadGate.Mode); anyone else, a line saying so. Listed only
--- where the plugin may load (CoreLeadGate.Available: a dev build until #107's
--- PR D).
+-- The raid invites (#107, docs/CORE-INVITE.md section 3; the UX pass's three
+-- sections, section 15): Général (the switch), Avant les invitations and
+-- Personnages secondaires, a lead's settings, greyed out while the switch is
+-- off. Only a leadership rank sees them (CoreLeadGate.Mode); anyone else, a
+-- line saying so. Listed only where the plugin may load
+-- (CoreLeadGate.Available).
 page("OPTIONS_CORELEAD", function(f, p)
     local head = title(p)
-    local switch = check(f, head, -4, -16, "coreInvite", "OPTIONS_COREINV_ON", on("coreInvite"),
+    local general = label(f, "OPTIONS_COREINV_GENERAL", "GameFontNormalLarge")
+    general:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -16)
+    local switch = check(f, general, -4, -8, "coreInvite", "OPTIONS_COREINV_ON", on("coreInvite"),
         PP.Settings.SetCoreInvite)
     local switchHint = hint(f, switch, "OPTIONS_COREINV_HINT")
     local member = note(f, "OPTIONS_COREINV_MEMBER")
     member:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -12)
     Options._test.coreInviteMember = member
     local lead = {}
-    local delay = label(f, "OPTIONS_COREINV_DELAY", "GameFontNormal")
-    delay:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -12)
-    lead[#lead + 1] = delay
+    local enabled = on("coreInvite")
+
+    local before = label(f, "OPTIONS_COREINV_BEFORE", "GameFontNormalLarge")
+    before:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -20)
+    local beforeHint = note(f, "OPTIONS_COREINV_BEFORE_HINT")
+    beforeHint:SetPoint("TOPLEFT", before, "BOTTOMLEFT", 0, -4)
+    local guild = check(f, beforeHint, -4, -8, "coreInviteGuild", "OPTIONS_COREINV_GUILD", on("coreInviteGuild"),
+        PP.Settings.SetCoreInviteGuild, enabled)
+    local whisper = check(f, guild, 0, -4, "coreInviteWhisper", "OPTIONS_COREINV_WHISPER", on("coreInviteWhisper"),
+        PP.Settings.SetCoreInviteWhisper, enabled)
+    local delay = label(f, "OPTIONS_COREINV_DELAY", "GameFontHighlight")
+    delay:SetPoint("TOPLEFT", whisper, "BOTTOMLEFT", 4, -10)
+    -- The delay: a dropdown (the UX pass), radios where the client has none.
     local choices = {}
     for _, v in ipairs(PP.Settings.CORE_INVITE_DELAYS) do choices[#choices + 1] = { v, "OPTIONS_COREINV_DELAY_" .. v } end
-    local last, group = radios(f, delay, choices, function() return PP.db.coreInviteDelay end,
-        PP.Settings.SetCoreInviteDelay)
-    Options._test.coreInviteDelayRadios = group
-    for _, rb in ipairs(group) do lead[#lead + 1] = rb; lead[#lead + 1] = rb.label end
-    local whisper = check(f, last, -4, -12, "coreInviteWhisper", "OPTIONS_COREINV_WHISPER", on("coreInviteWhisper"),
-        PP.Settings.SetCoreInviteWhisper, on("coreInvite"))
-    local guild = check(f, whisper, 0, -4, "coreInviteGuild", "OPTIONS_COREINV_GUILD", on("coreInviteGuild"),
-        PP.Settings.SetCoreInviteGuild, on("coreInvite"))
-    local swap = check(f, guild, 0, -4, "coreInviteSwap", "OPTIONS_COREINV_SWAP", on("coreInviteSwap"),
-        PP.Settings.SetCoreInviteSwap, on("coreInvite"))
+    local tpl = PP.Annuaire.Template("WowStyle1DropdownTemplate", nil)
+    local dd, group, last
+    if tpl then
+        dd = CreateFrame("DropdownButton", nil, f, tpl)
+        dd:SetSize(160, 22)
+        dd:SetPoint("LEFT", delay, "RIGHT", 10, 0)
+        dd:SetupMenu(function(_, root)
+            for _, c in ipairs(choices) do
+                root:CreateRadio(L(c[2]), function() return PP.db.coreInviteDelay == c[1] end,
+                                 function() PP.Settings.SetCoreInviteDelay(c[1]) end)
+            end
+        end)
+        Options._test.coreInviteDelay = dd
+        last = delay
+        lead[#lead + 1] = dd
+        refreshers[#refreshers + 1] = function()
+            dd:SetEnabled(enabled())
+            if dd.GenerateMenu then dd:GenerateMenu() end
+        end
+    else
+        last, group = radios(f, delay, choices, function() return PP.db.coreInviteDelay end,
+            PP.Settings.SetCoreInviteDelay)
+        Options._test.coreInviteDelayRadios = group
+        for _, rb in ipairs(group) do lead[#lead + 1] = rb; lead[#lead + 1] = rb.label end
+        refreshers[#refreshers + 1] = function()
+            for _, rb in ipairs(group) do if enabled() then rb:Enable() else rb:Disable() end end
+        end
+    end
+
+    local alts = label(f, "OPTIONS_COREINV_ALTS", "GameFontNormalLarge")
+    alts:SetPoint("TOPLEFT", last, "BOTTOMLEFT", -4, -20)
+    local swap = check(f, alts, -4, -8, "coreInviteSwap", "OPTIONS_COREINV_SWAP", on("coreInviteSwap"),
+        PP.Settings.SetCoreInviteSwap, enabled)
     local swapHint = hint(f, swap, "OPTIONS_COREINV_SWAP_HINT")
-    for _, w in ipairs({ whisper, guild, swap, swapHint }) do lead[#lead + 1] = w end
+    for _, w in ipairs({ before, beforeHint, guild, whisper, delay, alts, swap, swapHint }) do lead[#lead + 1] = w end
     refreshers[#refreshers + 1] = function()
         local isLead = PP.CoreLeadGate.Mode() == "lead"
-        local enabled = PP.db.coreInvite ~= false
         for _, w in ipairs(lead) do w:SetShown(isLead) end
-        for _, rb in ipairs(group) do if enabled then rb:Enable() else rb:Disable() end end
         member:SetShown(not isLead)
     end
 end, nil, function() return PP.CoreLeadGate.Available() end)

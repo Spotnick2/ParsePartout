@@ -621,10 +621,19 @@ after each `/reload`.
    again, and after Quick Join's list changes; its tooltip. **The page:** over each Blizzard page,
    closed by each side tab (the selected one too), the Raid key, Esc, the window's close; the
    taint log after Blizzard's Raid page is used under ours.
-2. **The list:** A's core, the player left out; B online ticked; B on an alt listed under the alt,
-   unticked; offline greyed with no box; "Dans le groupe"; ticking past the raid's room refused.
-3. **A run solo, delay 5:** the guild line in the click, B's whisper, the countdown, B's invite,
-   B joins ("Dans le groupe"); **Annuler** during the warnings, then **Inviter les restants**.
+2. **The list (section 15):** the header (title, team, "N membres", "N sélectionné(s)" for a
+   lead only); A's core, the player left out, En ligne then Hors ligne (each folded, saved across
+   a `/reload`; the bars faded, not like a selected row); the class icons, greyed offline; the
+   names in one column, offline ones too; with no scroll bar, the headers reach the footer's
+   right margin; a lead's hover **Inviter** (one invite, no guild line or whisper, the boxes
+   kept), gone when the pointer leaves the row;
+   B online ticked; B on an alt listed under the alt with "Alt de <main>", unticked, "Avertir
+   seulement"; a row's click ticks it; **Tout sélectionner**; offline greyed, compact, no box;
+   "Dans le groupe" in green; ticking past the raid's room refused, the line in the footer.
+   Long names and the French: nothing overlaps; a row's tooltip (the level).
+3. **A run solo, delay 5:** the guild line in the click, B's whisper, "Avertissement des joueurs…
+   n/m", the countdown in large gold, B's invite ("Invitations envoyées : 1/1"), B joins ("Dans
+   le groupe"); **Annuler** during the warnings, then **Inviter les restants (N)**.
 4. **Results:** B declines ("Refusé ou expiré", then **Réinviter**); B leaves the invite to expire
    (the same, after about 60 s); B already in another group or pending (`ERR_ALREADY_IN_GROUP_S`:
    "Déjà dans un groupe", the seat kept); a whisper and an invite to an offline alt (still open
@@ -633,14 +642,18 @@ after each `/reload`.
    **Passer en raid** if no raid is seen 5 s after.
 6. **`inv`:** B on an alt, unticked, gets the swap notice; B logs on to the main and whispers `inv`:
    one row, invited at once; a second `inv` ignored. Then B declines and logs back on to the alt:
-   the alt's name and box on the row, its state "<main> : Refusé ou expiré", cut if the name is
-   long (the state column is about 60 wide), and **Réinviter**'s tooltip naming the main whole
-   (Codex on #123).
+   the alt's name and box on the row, its second line "<main> · Refusé ou expiré", whole with a
+   long name, and **Réinviter**'s tooltip naming the main (Codex on #123).
 7. **Combat** during the warnings pauses them, its end resumes; a `/reload` after an invite holds
    the next start, the seconds counted.
-8. **The raider page (B):** **Inviter** solo or leading, **Suggérer** in A's party; `/dump
-   C_PartyInfo.CanInvite()` in each state against the label (section 9, "Closed"); a suggestion
-   reaches A's popup.
+8. **The raider page (B):** no Tout sélectionner and no count on the right; no sentence in the
+   footer, **Tout inviter**'s tooltip says how; **Inviter** solo or leading, **Tout inviter (N)** (no guild line,
+   no whisper; its invites paced as a lead's; the convert from a full party B leads; "Inviter
+   les principaux" with someone on an alt), **Suggérer** in A's party with no batch button;
+   `/dump C_PartyInfo.CanInvite()` in each state against the label (section 9, "Closed"); a
+   suggestion reaches A's popup.
+11. **The options page (section 15):** Invitations de raid in the list, its three sections, the
+   delay's dropdown, everything greyed with the switch off; a raider sees the switch and the note.
 9. **The switch** off with a run going: the run ends, the chat line says why, the tab goes.
 10. **Both languages:** the page, the guild line and the whisper in `PP.LComm`'s language.
 
@@ -660,7 +673,113 @@ A raider whose note names a team (section 2's raider mode) gets the same tab and
 - **at the click**, the gate again (Codex F4): the switch on, `Roster.Home()`, a complete read,
   the same mode and team as the page was built for, the target still an online core character
   not in the group, out of combat; else nothing is sent and the page is rebuilt;
-- nothing else: no warning, no guild line, no countdown, no run, no batch, no `inv`, no settings
-  but the module's switch. Never more than one call per click.
+- nothing else: no warning, no guild line, no countdown, no `inv`, no settings but the module's
+  switch. Never more than one call per click. **Since the UX pass (section 15)** a raider who can
+  invite also has **Tout inviter**, a quiet run.
 
 A lead who can't invite (6.1) gets these same buttons.
+
+## 15. The UX pass (after PR D)
+
+The owner's audit of PR D asked for an "Invite all" on the raider page; a spec and mockups followed
+(the owner, 2026-12-09; its French labels aren't meant to be used, ours are in `Locale.lua`). What
+changed, in `CoreInviteTab.lua` unless said:
+- **Names:** the page and the options page are **Invitations de raid** (EN Raid invites, Raid
+  invitations); `/pp erreurs`'s line too. The Locale keys keep their `COREINV_` names.
+- **The header:** the title, the team on its right (a `WowStyle1DropdownTemplate` for a lead with
+  no team in their note, disabled during a run; else the team's name in its colour), then
+  "N en ligne sur M" and, on the right, "N sélectionné(s)" (a lead), "N à inviter" (a raider) or
+  "Les suggestions vont au chef du groupe." (no invite rights). The explanatory sentence is gone.
+- **The list:** as wide as the page; En ligne (N) then Hors ligne (N), the Annuaire's collapsible
+  header art in gold; Hors ligne folds, saved (`coreInviteOffline`). No level (it's in the row's
+  tooltip), no "En ligne" or "Hors ligne" on rows. Rows 24 high, 38 with a second line (an alt's
+  "Alt de <main>", a result, a result about another character "<name> · <result>"), 20 offline.
+  A row's state or its button on the right, the name taking the rest. While a run goes, its
+  people stay under En ligne.
+- **Selecting (a lead):** a row's click ticks it; **Tout sélectionner** in En ligne's header ticks
+  every online character, alts included, or none, and refuses with a line past the raid's room.
+  The client has no partial state for a check button: it's checked only when all are. An
+  unticked alt says "Avertir seulement" when the notice is on, a ticked one "Inviter cet alt".
+- **The footer:** a divider, a text that wraps, the buttons; it grows when the text needs it and
+  the list gives way. A lead: the settings in two lines ("Guilde · Chuchotements · Rappel aux
+  alts", "Délai avant les invitations : 5 s"), **Lancer les invitations (N)** and **Options**.
+  During a run: "Avertissement des joueurs… n/m" (the core counts its warnings), the countdown in
+  large gold, "Invitations envoyées : n/m", the pause; **Annuler** (and Options); **Passer en
+  raid** with Annuler when the convert wasn't seen. After a run: its results in one line, the
+  empty kinds left out. Refusals, combat and the hold replace the text.
+- **Inviter les restants is a selection (my call):** when a run of this team ends, the boxes are
+  set to its people never invited, and nobody else of it; the button reads **Inviter les
+  restants (N)** until a box changes, then **Lancer les invitations (N)**. One button, and
+  someone who declined isn't ticked again by default (Codex's first finding on #123).
+- **The raider's Tout inviter (section 7 of the spec):** `core.Start(..., quiet)`, the same run
+  with no guild line, whisper or notice and no delay, whatever the lead's settings: the same
+  room, pacing, convert, results, hold and cancel, no second engine. Its targets are the online
+  mains not in the group, not pending, no row button of theirs used in the last 120 s; with
+  someone on an alt it reads **Inviter les principaux (N)** and says alts go one at a time. Each
+  row keeps its own **Inviter**. The run's events are therefore live in both modes
+  (`CoreLead.Refresh`: `SetActive(mode ~= nil)`), and a change of mode or team ends a run going,
+  with its chat line (`Live.EndRun`).
+- **Suggest mode (no invite rights, either mode):** a **Suggérer** per row, no batch, no
+  Options, a footer line saying each suggestion goes to the leader separately.
+- **Colours:** green in the group, gold invited or pending, orange declined, no answer or
+  already grouped, red an invite error, grey offline and secondary text.
+- **The options page:** three sections, Général, Avant les invitations (with a line saying
+  these are a lead's), Personnages secondaires; the delay is a `WowStyle1DropdownTemplate`
+  (radios where the client has none): **an exception to CLAUDE.md's "radio groups, not
+  dropdowns"**, asked for by the spec. Everything under the switch greys out with it.
+- **Not done:** an in-game preview of the spec's scenarios (40 people, nobody online, long
+  names): the tests cover them, and `/pp demo`'s idiom could give the page one if wanted. The
+  divider is a plain colour line, not an atlas.
+
+### The polish pass (the owner's review of the UX pass, 2026-12-09)
+
+Screenshots of the UX pass and a review with a mockup; again ours are the French words.
+- **Each count said once:** the header's left says the core's size ("13 membres"); the online
+  count is En ligne's header; what a start takes is on its button. The right says "N
+  sélectionné(s)" for a lead and nothing else (the raider's "N à inviter" and the suggest
+  mode's line are gone; the suggest footer still says where suggestions go).
+- **A raider's "Tout sélectionner" label without its box was a bug** (the label wasn't hidden
+  with the box after a mode change): both now hide together.
+- **Headers:** the bar's textures at 55 % alpha, the gold text whole; **En ligne folds too**,
+  saved (`coreInviteOnline`), Tout sélectionner staying on its header.
+- **Alignment:** a lead's names all start after the boxes' column, offline ones too; the scroll
+  frame keeps the scroll bar's 30 px gutter only when the list scrolls, else it ends at the
+  footer's 12 px margin.
+- **Class icons:** the Annuaire's (`Annuaire.ClassIcon`, the character-creation sheet), 16 px
+  before the name; offline desaturated at half alpha. The names keep their class colour.
+- **The footer** is as tall as what it holds: 8 px, the text, 8 px, the buttons, 8 px. The
+  lead's second line is "Les invitations commencent après **5 secondes**", the duration in gold.
+  The raider's sentence moved into **Tout inviter**'s tooltip (with "mains only" when someone is
+  on an alt); the footer then shows only a line worth reading (combat, the hold, a refusal, a
+  client line naming nobody).
+- **A lead's hover Inviter (my call on the details):** on an online row not in the group, not
+  pending and not just invited, while the pointer is on the row or the button, over its state;
+  its click is the raider's row path (`Tab.Send`: the gate again, one `InviteUnit`, no warning),
+  and the row then says "Invité" with no box, so the next start leaves that person out. Not
+  during a run, and not where the row offers Réinviter.
+
+### The final adjustments (the owner's review, 2026-12-09)
+
+- **Tout sélectionner has three states:** empty, a gold dash on the empty box when some are
+  ticked (the client's check button has no third state, so the dash is our texture), checked
+  when all are. A click on the dash selects all.
+- **"Avertir seulement" in a muted gold**, and the row's tooltip says what a start does: the alt
+  gets a whisper to log on to its main and whisper `inv`; ticking it invites the alt instead.
+- **The header's right says what a start does:** "3 sélectionné(s)", "3 sélectionné(s) · 1
+  rappel" (the online alts left unticked, with the notice on: exactly the core's `notices`),
+  "Aucun sélectionné".
+- **Codex on #125:** the seed after a run is exclusive: every person of the team gets a box
+  value, ticked only if the run never invited them, so a main the lead left out stays out of
+  **Inviter les restants**. With nobody ticked and reminders due, the start is **Envoyer les
+  rappels (N)** (the core accepts a reminder-only run, 6.8: a core all on alts), and the header
+  says "Aucun sélectionné · 1 rappel". `CoreLead.Refresh` compares the lead's effective team
+  (their note, else their pick) as it compares a raider's: a note naming another team mid-run
+  ends the run, with its line.
+- **Codex's follow-up on #125:** the boxes are keyed by the person (`e.key`), not the character
+  shown, so someone left out on an alt who logs on to their main stays out, and a ticked alt
+  never invited stays in the rest. After a run, until a box changes, nobody it didn't seed is
+  ticked (a newcomer to the core included). The seed compares the run itself (run ids restart
+  with a new core). A pick refreshes the plugin's tracked team at once, and a team change ends
+  only a run whose team is no longer the player's.
+- The owner's next UX pass, later: the countdown, the invitation progress, partial failures and
+  the completed results.

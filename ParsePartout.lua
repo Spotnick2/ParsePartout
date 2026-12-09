@@ -34,6 +34,8 @@ local DEFAULTS = {
     coreInviteWhisper = true,     -- ...a whisper to each one invited
     coreInviteGuild = true,       -- ...a line in guild chat
     coreInviteSwap = true,        -- ...the notice to someone on an alt, with "inv" (6.8)
+    coreInviteOffline = true,     -- ...the page's Hors ligne section open (the UX pass)
+    coreInviteOnline = true,      -- ...and its En ligne section (the polish pass)
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -265,6 +267,9 @@ end
 function Settings.SetCoreInviteWhisper(on) setOnByDefault("coreInviteWhisper", on); PP.CoreLeadGate.Check(); PP.Options.Refresh() end
 function Settings.SetCoreInviteGuild(on) setOnByDefault("coreInviteGuild", on); PP.CoreLeadGate.Check(); PP.Options.Refresh() end
 function Settings.SetCoreInviteSwap(on) setOnByDefault("coreInviteSwap", on); PP.CoreLeadGate.Check(); PP.Options.Refresh() end
+-- The page's Hors ligne section, open or folded (the UX pass); the page redraws itself.
+function Settings.SetCoreInviteOffline(open) setOnByDefault("coreInviteOffline", open) end
+function Settings.SetCoreInviteOnline(open) setOnByDefault("coreInviteOnline", open) end
 -- The team a lead with none in their note picked, for that character (a
 -- GUID, never a name). False for anything but a team's key.
 function Settings.SetCoreInviteTeam(guid, key)
