@@ -363,7 +363,7 @@ end
 
 -- The colours (section 11): the client's own font colours.
 local COL = { green = "ff20ff20", gold = "ffffd100", orange = "ffff9933", red = "ffff3333", grey = "ff9d9d9d",
-              white = "ffffffff" }
+              white = "ffffffff", muted = "ffc8a85a" }   -- muted: a gold that informs, not warns
 local function paint(colour, text) return "|c" .. COL[colour] .. text .. "|r" end
 
 local function font(parent, object, justify)
@@ -537,7 +537,13 @@ local function drawRow(r, e, ctx)
                 if ticked then
                     right = paint("gold", L("COREINV_INVITE_ALT"))
                 elseif ctx.swap then
-                    right = paint("grey", L("COREINV_NOTIFY_ONLY"))
+                    -- What the lead's start does for this alt, said on hover
+                    -- (the final adjustments).
+                    right = paint("muted", L("COREINV_NOTIFY_ONLY"))
+                    r.tips[#r.tips + 1] = " "
+                    r.tips[#r.tips + 1] = paint("gold", L("COREINV_NOTIFY_ONLY"))
+                    r.tips[#r.tips + 1] = L("COREINV_NOTIFY_TIP", PP.Annuaire.Esc(e.shown.name),
+                                            PP.Annuaire.Esc(e.main.name))
                 end
             end
             if not action then
@@ -808,11 +814,32 @@ function Tab.Redraw()
         if e.where ~= "offline" or (live and byKey and byKey[e.key]) then on[#on + 1] = e else off[#off + 1] = e end
     end
     local _, nTicked = tickedSet(list, g)
+    -- The online alts left unticked: each gets the reminder at a start.
+    local nReminders = 0
+    if Live.Settings().swap then
+        for _, e in ipairs(list) do
+            if statusOf(e, g) == "alt" and not isTicked(e, g) then nReminders = nReminders + 1 end
+        end
+    end
     -- The counts said once each (the polish pass): the core's size here, the
     -- online in En ligne's header, what a start takes on its button; a
     -- lead's selection on the right.
     page.online:SetText(team and L(#list == 1 and "COREINV_MEMBER_ONE" or "COREINV_MEMBERS", #list) or "")
-    page.count:SetText((team and not live and kind == "lead") and L("COREINV_SELECTED", nTicked) or "")
+    -- What a start does (the final adjustments): "3 sélectionné(s) · 1 rappel",
+    -- "Aucun sélectionné".
+    local countText = ""
+    if team and not live and kind == "lead" then
+        if nTicked == 0 then
+            countText = L("COREINV_NONE_SELECTED")
+        else
+            countText = L("COREINV_SELECTED", nTicked)
+            if nReminders > 0 then
+                countText = countText .. " · " .. L(nReminders == 1 and "COREINV_REMINDER_ONE" or "COREINV_REMINDERS",
+                                                    nReminders)
+            end
+        end
+    end
+    page.count:SetText(countText)
 
     -- The list.
     local ctx = { g = g, kind = kind, live = live, run = byKey, swap = Live.Settings().swap, indent = kind == "lead" }
@@ -846,7 +873,10 @@ function Tab.Redraw()
                     if isTicked(e, g) then ticked = ticked + 1 end
                 end
             end
+            -- Three states (the final adjustments): none, some (a dash on the
+            -- empty box: the client's check button has no third state), all.
             page.all:SetChecked(eligible > 0 and ticked == eligible)
+            page.allPartial:SetShown(ticked > 0 and ticked < eligible)
             page.all:SetEnabled(eligible > 0)
             page.allText:SetText(L("COREINV_SELECT_ALL"))
         end
@@ -1017,6 +1047,11 @@ local function build(f)
     page.allText:SetPoint("RIGHT", page.hOn, "RIGHT", -8, 0)
     page.all:SetPoint("RIGHT", page.allText, "LEFT", -2, 0)
     page.all:SetScript("OnClick", function(self) Tab.SelectAll(self:GetChecked() and true) end)
+    page.allPartial = page.all:CreateTexture(nil, "OVERLAY")
+    page.allPartial:SetColorTexture(1, 0.82, 0)
+    page.allPartial:SetSize(10, 3)
+    page.allPartial:SetPoint("CENTER", page.all, "CENTER", 0, 0)
+    page.allPartial:Hide()
     page.hOff = header(page.content, function() Tab.ToggleOffline() end)
     page.empty = font(page.content, "GameFontDisable", "LEFT")
 

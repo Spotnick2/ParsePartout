@@ -757,3 +757,16 @@ Screenshots of the UX pass and a review with a mockup; again ours are the French
   its click is the raider's row path (`Tab.Send`: the gate again, one `InviteUnit`, no warning),
   and the row then says "Invité" with no box, so the next start leaves that person out. Not
   during a run, and not where the row offers Réinviter.
+
+### The final adjustments (the owner's review, 2026-12-09)
+
+- **Tout sélectionner has three states:** empty, a gold dash on the empty box when some are
+  ticked (the client's check button has no third state, so the dash is our texture), checked
+  when all are. A click on the dash selects all.
+- **"Avertir seulement" in a muted gold**, and the row's tooltip says what a start does: the alt
+  gets a whisper to log on to its main and whisper `inv`; ticking it invites the alt instead.
+- **The header's right says what a start does:** "3 sélectionné(s)", "3 sélectionné(s) · 1
+  rappel" (the online alts left unticked, with the notice on: exactly the core's `notices`),
+  "Aucun sélectionné".
+- The owner's next UX pass, later: the countdown, the invitation progress, partial failures and
+  the completed results.
