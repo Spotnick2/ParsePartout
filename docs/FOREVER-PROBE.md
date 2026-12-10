@@ -70,13 +70,7 @@ timeout records a FAIL).
 | **R1** `C_EncodingUtil.DeserializeJSON` on made-up JSON: what `null`, `[]` and `{}` become; escapes, `ä` and a surrogate pair; quoted and bare 18-digit ids; whether malformed text raises or returns nil; a 60 KB made-up export, timed, its ids and names kept | The Raid-Helper import (#111): the client's decoder, or one of our own that keeps numbers as their source text (plan section 3). | raidhelper procedure |
 | **R2** A multi-line `EditBox` with `SetMaxLetters(0)`: what `SetText` keeps at 60 KB, 256 KB and 1 MB, and how long `GetText` takes; a 60 KB paste through the clipboard, the longest frame while it lands; a `|` and an accent pasted from outside the game | The paste box: no silent cut, no freeze, and whether a pasted `|` comes back as `||`. | raidhelper procedure |
 | **R3** A real Raid-Helper export pasted and decoded by the client, read by shape only (fields, types, counts; its ids compared with the text's, digit for digit) | The parser's input, decoded in game. The same export, read offline on 2026-12-09, is in #111 (comment 7558806303). | raidhelper procedure |
-| **F1** Every class's talent tree read from any character: `C_Traits.GetGroupDisplayInfoByTreeID` (the three display groups, in order, their SkillLines and names) and `GetTreeNodes` counts, against Forever's Trait tables at 71346 | The Armory sheet (#134): whether the generated definitions (one per class, the rogue's included) are the client's trees. | fiche procedure |
-| **F2** Another class's talent spells: `C_Spell.GetSpellName` and `GetSpellTexture` | The tree's icons and the tooltip's name for any class. | fiche procedure |
-| **F3** A talent's tooltip per rank, `C_TooltipInfo.GetTraitEntry(entry, rank)`, two talents per class: does rank 1's description (its longest line, never the "Rank n/m" line) differ from the last rank's? | Whether a node's tooltip can show the inspected rank, or falls back to its name and `rank/max` (the plan's F11). The text is saved to compare offline with Battle.net's. | fiche procedure |
-| **F4** The owner's equipped items rebuilt from Battle.net's fields alone (`item:id:enchant:` … field 13 the bonus count, then the bonuses): same name, same tooltip lines | The sheet's item links: whether the id, the enchantment and the bonus list are enough for the suffix, the enchant line and the stats. The fields are saved to compare offline with the same character's `/equipment`. | fiche procedure |
-| **F5** The Classic talent textures: the 27 trees' background quarters, `UI-TalentBranches`, `UI-TalentArrows`, `TalentFrame-RankBorder`, a grey icon | The tree's look: a manifest entry isn't proof a texture renders. | fiche procedure (a look, a screenshot) |
-| **F6** A rebuilt item's tooltip beside the equipped one's; the client's link from it (`C_Item.GetItemInfo`) a whole `\|Hitem:…\|h[…]\|h` link; `DressUpItemLink` on it | Hover, Shift-click (the link is the client's) and Ctrl-click on a guildmate's item. | fiche procedure |
-| **F7** A 330 px panel beyond the guild window's side tabs, and beside Parse Partout's window: the tabs' outer edge, whether it fits on the screen | Where the Armory drawer docks without moving a side tab (the plan's F6). Combat, native tab switches and Esc are the drawer's own checklist. | fiche procedure |
+| **F3** A talent's tooltip per rank, `C_TooltipInfo.GetTraitEntry(entry, rank)`, once its text has loaded (the first run got 5 of 19; Measured, below): does every class's rank 1 description differ from the last rank's? | Whether the drawer reads each node's rank text from the client (no stored descriptions), or falls back to its name and `rank/max` (the plan's F11). | fiche2 procedure |
 
 ## The procedures
 
@@ -348,7 +342,47 @@ grey 330 px panel right of the side tabs' outer edge (the rightmost shown child 
 whose left is past its right), on the guild window, then on Parse Partout's. Each window closes
 as its step is left. Its tests, `tests/test_probe_fiche.lua`.
 
+**fiche2** (#134): F3 again, once the text has loaded. It asks for every sample's spell
+(`C_Spell.RequestLoadSpellData`), waits until each rank 1 and last rank have a description (a
+line longer than the blank name and "Passive"; 30 s at most), then compares them and saves the
+lines in `PartoutProbeDB.fiche.ranks2`.
+
 ## Measured
+
+### The Armory sheet (#134): the fiche procedure, first run (2026-12-10, 71346)
+
+Run #1091, one client (enUS), a level 53 mage, out of combat. Screenshots looked at, then removed.
+Offline, the saved fields were compared with the same character's Battle.net answers.
+- **F1, the trees:** all nine class trees are exactly the tables': three display groups each, in
+  the tables' order, with the tables' SkillLines and node counts (the rogue's 1111 included), read
+  from a mage. `GetGroupDisplayInfoByTreeID` names them as Battle.net does ("Shadow Magic",
+  "Elemental Combat", "Feral Combat"). The definitions can be generated from the tables.
+- **F2, spells:** all 19 sample talents of every class have a name and an icon through `C_Spell`.
+- **F3, rank tooltips: rank-specific, once their text has loaded.**
+  `C_TooltipInfo.GetTraitEntry(entry, rank)` gave 5 of 19 talents a description, each
+  different at rank 1 and the last rank ("33% chance" and "100%"; "10%" and "50%"). The other 14
+  gave only a blank line and "Passive": the text wasn't loaded yet (the mage's own talents
+  were). Where it was loaded, **it is Battle.net's text word for word** for the same rank
+  (Improved Cone of Cold rank 3, Winter's Chill rank 5). Waiting for the text: the fiche2
+  procedure.
+- **F4, items rebuilt from Battle.net's fields:** all 17 equipped items rebuilt from
+  `item:id:enchant:` + ten empty fields + the bonus count and bonuses have the equipped item's
+  name and the same tooltip lines (`C_TooltipInfo.GetHyperlink`). Battle.net's answer had the
+  same id, `PERMANENT` enchantment and `bonus_list` in 13 of 17 slots. The other 4 were
+  different items: its snapshot predated the character's last level and gear.
+  - Battle.net's `/specializations` lists **only the trees with points**: Fire, at 0, is absent.
+  - It gave this character one group.
+- **F5, textures:** the 27 Classic backgrounds (four quarters each), `UI-TalentBranches`,
+  `UI-TalentArrows` and `TalentFrame-RankBorder` all render, and so does a desaturated icon.
+- **F6:** the rebuilt link's tooltip beside the equipped one's: same name with its suffix
+  ("…of Magic"), same enchant line, same stats. "Binds when equipped" replaces "Soulbound", and
+  there is no durability line, as for any link. The client's link from `C_Item.GetItemInfo` is a
+  whole item link, and the dressing room shows it.
+- **F7, docking:**
+  - **The guild window:** 7 side tabs, their outer edge 32 px past the frame. A 330 px panel
+    hung there fits on a 4K screen at UI scale 0.64, under the window's height, with every tab
+    visible.
+  - **Parse Partout's window:** no side tabs, and the panel fits on its right.
 
 ### The guild crafters (#8): the artisans procedure, first run (2026-12-04, 71139)
 

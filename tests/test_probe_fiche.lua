@@ -99,6 +99,8 @@ check(line:find("THE SAME", 1, true), "  and says so")
 differs, _, line = FI.checkRanks(function() return nil end, s)
 check(not differs and line:find("NO TEXT", 1, true), "no tooltip fails: " .. line)
 eq(FI.description({ "a", "the longest line", "bc" }), "the longest line", "the description is the longest line")
+check(not FI.described({ "", "Passive" }), "a tooltip of a blank name and \"Passive\" has no description (the text not loaded)")
+check(FI.described({ "", "Passive", "Increases the damage dealt by your Cone of Cold spell by 35%." }), "  one with its sentence has")
 eq(FI.lines({ lines = { { leftText = "L", rightText = "R" }, { leftText = "x" } } })[1], "L\tR", "a line with a right text")
 
 -- An item against its rebuild.

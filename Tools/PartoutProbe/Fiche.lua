@@ -152,6 +152,13 @@ local function description(ls)
     return best
 end
 
+-- A tooltip with a description: a line longer than its name's blank and
+-- "Passive". The first run (#134) got only those two lines for 14 of 19
+-- talents, the text not loaded yet; the loaded ones were Battle.net's words.
+local function described(ls)
+    return #description(ls) > 20
+end
+
 -- F1: the trees against the tables. `display(tree)` and `nodes(tree)` are
 -- C_Traits' calls (or a test's fakes).
 local function checkTrees(display, nodes)
@@ -265,16 +272,16 @@ local function checkSpells()
     return missing == 0, string.format("%d of %d spells without a name or an icon", missing, #allSamples())
 end
 
-local function runRanks()
+local function runRanks(key, tag)
     local differ, total, saved = 0, 0, {}
     for _, s in ipairs(allSamples()) do
         total = total + 1
         local ok, text, line = checkRanks(traitEntry, s)
         if ok then differ = differ + 1 end
-        say("F3 " .. line)
+        say((tag or "F3") .. " " .. line)
         saved[s.entry] = { name = s.name, max = s.max, [1] = text[1], [s.max] = text[s.max] }
     end
-    memo().ranks = saved
+    memo()[key or "ranks"] = saved
     return differ == total, string.format("%d of %d talents: rank 1's description differs from the last rank's",
         differ, total)
 end
@@ -504,7 +511,7 @@ Probe:Steps("fiche", {
     { text = "Reading talent tooltips, rank by rank (automatic).",
       auto = true,
       run = function() return true end,
-      check = runRanks },
+      check = function() return runRanks("ranks", "F3") end },
     { text = "Rebuilding your equipped items from Battle.net's fields (automatic).",
       auto = true,
       run = function() return true end,
@@ -536,8 +543,41 @@ Probe:Steps("fiche", {
     { text = "Type /reload to save the results.", reload = true },
 })
 
+-- fiche2: F3 again, once the text has loaded. Every sample's spell is asked
+-- for, then the step waits until each one's rank 1 and last rank have a
+-- description (30 s at most), and compares them.
+local function pendingText()
+    local waiting = 0
+    for _, s in ipairs(allSamples()) do
+        for _, r in ipairs({ 1, s.max }) do
+            local ok, data = pcall(traitEntry, s.entry, r)
+            if not (ok and described(lines(data))) then waiting = waiting + 1 end
+        end
+    end
+    return waiting
+end
+
+Probe:Steps("fiche2", {
+    title = "The Armory sheet: talent tooltips once their text has loaded (#134)",
+    rev = 1,
+    { text = "Asking the client for every sample talent's text (automatic).",
+      auto = true,
+      run = function()
+          for _, s in ipairs(allSamples()) do pcall(C_Spell.RequestLoadSpellData, s.spell) end
+          return true
+      end },
+    { text = "Waiting for the talents' text (30 s at most), then comparing rank 1 with the last rank.",
+      wait = function()
+          local waiting = pendingText()
+          return waiting == 0, string.format("%d tooltips without their text", waiting)
+      end,
+      timeout = 30,
+      check = function() return runRanks("ranks2", "F3b") end },
+    { text = "Type /reload to save the results.", reload = true },
+})
+
 NS._test = NS._test or {}
-NS._test.fiche = { TREES = TREES, ORDER = ORDER, BACKGROUNDS = BACKGROUNDS, SLOTS = SLOTS,
+NS._test.fiche = { described = described, pendingText = pendingText, TREES = TREES, ORDER = ORDER, BACKGROUNDS = BACKGROUNDS, SLOTS = SLOTS,
                    fields = fields, parseItem = parseItem, rebuild = rebuild, lines = lines,
                    description = description, checkTrees = checkTrees, checkRanks = checkRanks,
                    compareItem = compareItem, tabsEdge = tabsEdge }
