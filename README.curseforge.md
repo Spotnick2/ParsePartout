@@ -94,12 +94,12 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.5.1
+## New in 1.5.2
 
-A fix to the **raid invites**: someone invited in an earlier start no longer shows "In the group"
-once they've left the group.
+**Guild crafters** now lists the recipes Forever added since late September, among them the boots
+enchantment that gives 8% movement speed (Enchantments > Boots).
 
-1.5.0 brought **raid invites**, for the core leads and their raiders: a tab in the Social window
+1.5.1 fixed the raid invites' "In the group". 1.5.0 brought **raid invites**, for the core leads and their raiders: a tab in the Social window
 (`/pp lead`) that warns the core, then invites it. In the directory, Gris and Noir no longer look
 alike. 1.4.0 welcomed **Parse Rouge**, the guild's new core, gave the teams Warcraft Logs' parse
 colours, and told what a recipe requires in **Guild crafters**. 1.3.1 made the crafters list
@@ -211,12 +211,13 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.5.1
+## Nouveau dans la 1.5.2
 
-Une correction des **invitations de raid** : un membre invité lors d'un départ précédent n'est
-plus dit « Dans le groupe » une fois qu'il a quitté le groupe.
+Les **artisans de la guilde** comptent maintenant les recettes ajoutées à Forever depuis la fin
+septembre, dont l'enchantement de bottes qui donne 8 % de vitesse de déplacement (Enchantements >
+Bottes).
 
-La 1.5.0 a apporté les **invitations de raid**, pour les meneurs de core et leurs raiders : un
+La 1.5.1 a corrigé le « Dans le groupe » des invitations de raid. La 1.5.0 a apporté les **invitations de raid**, pour les meneurs de core et leurs raiders : un
 onglet dans la fenêtre Social (`/pp meneur`) qui avertit le core, puis l'invite. Dans l'annuaire,
 Gris et Noir ne se ressemblent plus. La 1.4.0 a accueilli **Parse Rouge**, le nouveau core de la guilde, donné aux équipes les couleurs
 des parses de Warcraft Logs, et dit ce qu'une recette requiert dans les **artisans de la
