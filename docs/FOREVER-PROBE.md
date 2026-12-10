@@ -70,7 +70,6 @@ timeout records a FAIL).
 | **R1** `C_EncodingUtil.DeserializeJSON` on made-up JSON: what `null`, `[]` and `{}` become; escapes, `ä` and a surrogate pair; quoted and bare 18-digit ids; whether malformed text raises or returns nil; a 60 KB made-up export, timed, its ids and names kept | The Raid-Helper import (#111): the client's decoder, or one of our own that keeps numbers as their source text (plan section 3). | raidhelper procedure |
 | **R2** A multi-line `EditBox` with `SetMaxLetters(0)`: what `SetText` keeps at 60 KB, 256 KB and 1 MB, and how long `GetText` takes; a 60 KB paste through the clipboard, the longest frame while it lands; a `|` and an accent pasted from outside the game | The paste box: no silent cut, no freeze, and whether a pasted `|` comes back as `||`. | raidhelper procedure |
 | **R3** A real Raid-Helper export pasted and decoded by the client, read by shape only (fields, types, counts; its ids compared with the text's, digit for digit) | The parser's input, decoded in game. The same export, read offline on 2026-12-09, is in #111 (comment 7558806303). | raidhelper procedure |
-| **F3** A talent's tooltip per rank, `C_TooltipInfo.GetTraitEntry(entry, rank)`, once its text has loaded (the first run got 5 of 19; Measured, below): does every class's rank 1 description differ from the last rank's? | Whether the drawer reads each node's rank text from the client (no stored descriptions), or falls back to its name and `rank/max` (the plan's F11). | fiche2 procedure |
 
 ## The procedures
 
@@ -365,6 +364,17 @@ Offline, the saved fields were compared with the same character's Battle.net ans
   were). Where it was loaded, **it is Battle.net's text word for word** for the same rank
   (Improved Cone of Cold rank 3, Winter's Chill rank 5). Waiting for the text: the fiche2
   procedure.
+- **F3 again, fiche2 (run #1094): every rank's text, once asked for.**
+  - It asks for the 19 sample spells (`C_Spell.RequestLoadSpellData`).
+  - Within 3 s every tooltip at rank 1 and at the last rank had its description, and **all 19
+    differ by rank**. Examples:
+    - Enrage: "2% increased Physical damage" at rank 1, "10%" at rank 5;
+    - Wand Specialization: "13%" at rank 1, "25%" at rank 2, Battle.net's text.
+  - **So the drawer reads a node's tooltip from the client, at the inspected rank:**
+    - after asking for its spell, redrawn when the text arrives;
+    - an unlearned node at rank 1, as Blizzard's frame does.
+  - The pack stores no description, and the plan's fallback (the name and `rank/max`) covers
+    only text that hasn't arrived yet.
 - **F4, items rebuilt from Battle.net's fields:** all 17 equipped items rebuilt from
   `item:id:enchant:` + ten empty fields + the bonus count and bonuses have the equipped item's
   name and the same tooltip lines (`C_TooltipInfo.GetHyperlink`). Battle.net's answer had the
