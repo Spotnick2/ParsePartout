@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.5.2",
+        fr = {
+            "• Artisans : les recettes ajoutées à Forever depuis la fin septembre sont dans la liste, dont l'enchantement de bottes qui donne 8 % de vitesse de déplacement (Enchantements > Bottes) et une nouvelle recette de travail du cuir.",
+        },
+        en = {
+            "• Crafters: recipes Forever added since late September are in the list, including the boots enchantment that gives 8% movement speed (Enchantments > Boots) and a new Leatherworking recipe.",
+        },
+    },
+    {
         version = "1.5.1",
         fr = {
             "• Invitations de raid : un membre invité lors d'un départ précédent n'est plus dit « Dans le groupe » une fois qu'il a quitté le groupe.",

@@ -3,7 +3,7 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.5.2
 
 - Artisans : les recettes ajoutées à Forever depuis la fin septembre sont dans la liste, dont
   l'enchantement de bottes qui donne 8 % de vitesse de déplacement (Enchantements > Bottes) et

@@ -191,7 +191,9 @@ Artisans) les retire.
 
 Les recettes viennent de l'Armurerie, relue une fois par jour : une recette apprise depuis n'y est
 pas encore, ni un personnage que l'Armurerie ne montre pas. Sans le pack, la liste montre quand
-même les objets et leurs composants, sans les artisans. L'option **Artisans de la guilde** (page
+même les objets et leurs composants, sans les artisans. La liste elle-même compte les recettes
+connues au 10 décembre 2026 (celles ajoutées à Forever comprises) : une recette que le jeu ajoute
+après n'y sera qu'avec une prochaine version. L'option **Artisans de la guilde** (page
 Artisans) retire l'onglet : rien n'est lu.
 
 ## Les groupes de la guilde
@@ -636,8 +638,9 @@ aren't used up. The **Recipe descriptions and tools** option (Crafters page) rem
 
 The recipes come from the Armory, read once a day: a recipe learned since isn't there yet, nor a
 character the Armory doesn't show. Without the pack, the list still shows the items and their
-materials, without the crafters. The **Guild crafters** option (Crafters page) removes the tab:
-nothing is read.
+materials, without the crafters. The list itself holds the recipes known on December 10, 2026
+(Forever's own additions included): a recipe the game adds later only appears with a future
+version. The **Guild crafters** option (Crafters page) removes the tab: nothing is read.
 
 ### Guild groups
 
