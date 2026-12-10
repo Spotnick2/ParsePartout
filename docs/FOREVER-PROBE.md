@@ -16,7 +16,8 @@ Deploy it with `pwsh Tools\deploy.ps1 -Probe`, then `/reload` in game:
   V3 frames (`Tools/PartoutProbe/Tableau.lua`) is `tableau`, and PR D's two-client acceptance run
   (`Tools/PartoutProbe/Alertes.lua`) is `chef` on the leader's client with `candidat` on the other,
   and its rerun of what the first pass didn't see is `chef2` with `candidat2`;
-  the Armory pack's (#36, `Tools/PartoutProbe/Armory.lua`) is `armurerie`.
+  the Armory pack's (#36, `Tools/PartoutProbe/Armory.lua`) is `armurerie`, and the Armory
+  sheet's (#134, `Tools/PartoutProbe/Fiche.lua`) is `fiche`.
 - Results: `WTF\Account\<account>\SavedVariables\PartoutProbe.lua` (its log, and
   `PartoutProbeDB.groupes.activities[<locale>]`: every activity's name in that client's language)
   and `ForeverProbe.lua` (`steps.records["PartoutProbe/<name>"]`), read after a `/reload`.
@@ -69,6 +70,13 @@ timeout records a FAIL).
 | **R1** `C_EncodingUtil.DeserializeJSON` on made-up JSON: what `null`, `[]` and `{}` become; escapes, `ä` and a surrogate pair; quoted and bare 18-digit ids; whether malformed text raises or returns nil; a 60 KB made-up export, timed, its ids and names kept | The Raid-Helper import (#111): the client's decoder, or one of our own that keeps numbers as their source text (plan section 3). | raidhelper procedure |
 | **R2** A multi-line `EditBox` with `SetMaxLetters(0)`: what `SetText` keeps at 60 KB, 256 KB and 1 MB, and how long `GetText` takes; a 60 KB paste through the clipboard, the longest frame while it lands; a `|` and an accent pasted from outside the game | The paste box: no silent cut, no freeze, and whether a pasted `|` comes back as `||`. | raidhelper procedure |
 | **R3** A real Raid-Helper export pasted and decoded by the client, read by shape only (fields, types, counts; its ids compared with the text's, digit for digit) | The parser's input, decoded in game. The same export, read offline on 2026-12-09, is in #111 (comment 7558806303). | raidhelper procedure |
+| **F1** Every class's talent tree read from any character: `C_Traits.GetGroupDisplayInfoByTreeID` (the three display groups, in order, their SkillLines and names) and `GetTreeNodes` counts, against Forever's Trait tables at 71346 | The Armory sheet (#134): whether the generated definitions (one per class, the rogue's included) are the client's trees. | fiche procedure |
+| **F2** Another class's talent spells: `C_Spell.GetSpellName` and `GetSpellTexture` | The tree's icons and the tooltip's name for any class. | fiche procedure |
+| **F3** A talent's tooltip per rank, `C_TooltipInfo.GetTraitEntry(entry, rank)`, two talents per class: does rank 1's description (its longest line, never the "Rank n/m" line) differ from the last rank's? | Whether a node's tooltip can show the inspected rank, or falls back to its name and `rank/max` (the plan's F11). The text is saved to compare offline with Battle.net's. | fiche procedure |
+| **F4** The owner's equipped items rebuilt from Battle.net's fields alone (`item:id:enchant:` … field 13 the bonus count, then the bonuses): same name, same tooltip lines | The sheet's item links: whether the id, the enchantment and the bonus list are enough for the suffix, the enchant line and the stats. The fields are saved to compare offline with the same character's `/equipment`. | fiche procedure |
+| **F5** The Classic talent textures: the 27 trees' background quarters, `UI-TalentBranches`, `UI-TalentArrows`, `TalentFrame-RankBorder`, a grey icon | The tree's look: a manifest entry isn't proof a texture renders. | fiche procedure (a look, a screenshot) |
+| **F6** A rebuilt item's tooltip beside the equipped one's; the client's link from it (`C_Item.GetItemInfo`) a whole `\|Hitem:…\|h[…]\|h` link; `DressUpItemLink` on it | Hover, Shift-click (the link is the client's) and Ctrl-click on a guildmate's item. | fiche procedure |
+| **F7** A 330 px panel beyond the guild window's side tabs, and beside Parse Partout's window: the tabs' outer edge, whether it fits on the screen | Where the Armory drawer docks without moving a side tab (the plan's F6). Combat, native tab switches and Esc are the drawer's own checklist. | fiche procedure |
 
 ## The procedures
 
@@ -323,6 +331,22 @@ decode is logged as "it raised" or the type returned, never the decoder's messag
 quote the paste. Nothing pasted is saved; the boxes are emptied as the procedure leaves them,
 and the window closes on Stop and at the end. Its tests, `tests/test_probe_raidhelper.lua`,
 check that no name, id or decoder message reaches the log.
+
+**fiche** (#134, the Armory sheet; one client, out of combat, nothing sent, the chat box never
+touched). F1-F4 run on arrival. F1 reads the nine class trees (`TREES`: their display groups,
+SkillLines and node counts, from the Trait tables at 71346, #134 step 0) and requests the sample
+spells F2 reads. F3 asks `C_TooltipInfo.GetTraitEntry` for rank 1 and the last rank of two
+talents per class (the priest's Wand Specialization too) and saves their lines in
+`PartoutProbeDB.fiche.ranks`. F4 parses each equipped link (the shirt and the tabard left out),
+rebuilds it from the id, the enchant and the bonuses, and compares the names and the tooltip
+lines (`C_TooltipInfo.GetHyperlink`); the fields go to `PartoutProbeDB.fiche.items`, with the
+character's name, to compare offline with its Battle.net answer. F5 opens a window of the 27
+backgrounds (quarter size, Classic's four parts), the branches, the arrows and a talent button
+with its rank border; F6 shows the item with the most to rebuild (a suffix, an enchant) in two
+tooltips, rebuilt and equipped, and previews the rebuilt link in the dressing room; F7 hangs a
+grey 330 px panel right of the side tabs' outer edge (the rightmost shown child of the frame
+whose left is past its right), on the guild window, then on Parse Partout's. Each window closes
+as its step is left. Its tests, `tests/test_probe_fiche.lua`.
 
 ## Measured
 
