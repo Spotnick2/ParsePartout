@@ -86,6 +86,15 @@ guides (Skilled's job).
   reads them yet; Glass House's craft cost reads the copy Parse Partout loads, so the pin
   matters to it.
 
+  **r6 and r7 (#131) change data only, not the format.** The recipe list used to come from
+  Wowhead pages cached on 2026-09-29, so recipes Forever added since then were missing
+  (AltStable#664). r6 adds Enchant Boots - Speed (1328948, under Bottes once `CraftersSlots.lua`
+  is regenerated) and Centaur Hoofwarmers (1294289). It drops 28 unreleased recipes.
+  27 are the "Adaptive" sets (1252979-1253006), which have no reagents in the client. The other
+  is Disorienting Smog Potion (1251750): at 71346 it still has reagents and makes item 250952,
+  but no SkillLineAbility row makes it a recipe, and the new list leaves it out. r6 also lost the "drop"
+  source of 20 recipes, and r7 puts it back (AltStable#666). Parse Partout went from r5 to r7.
+
   Not in r1: how many items one craft makes, the teaching items, Merchant's Favor prices,
   cooldown groups. AltStable keeps those until its own move to the library, whose contract is
   settled then. Positional fields keep the file small. The API hides the layout.

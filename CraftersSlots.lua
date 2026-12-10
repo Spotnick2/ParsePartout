@@ -174,5 +174,6 @@ ParsePartout.CraftersSlots = {
         [1249060] = "neck",
         [1249071] = "chest",
         [1294054] = "gloves",
+        [1328948] = "boots",
     },
 }
