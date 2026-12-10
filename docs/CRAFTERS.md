@@ -86,6 +86,13 @@ guides (Skilled's job).
   reads them yet; Glass House's craft cost reads the copy Parse Partout loads, so the pin
   matters to it.
 
+  **r6 (#131) changes data only, not the format.** The recipe list used to come from Wowhead
+  pages cached on 2026-09-29, so recipes Forever added since then were missing (AltStable#664).
+  r6 adds Enchant Boots - Speed (1328948, under Bottes once `CraftersSlots.lua` is regenerated)
+  and Centaur Hoofwarmers (1294289). It drops 28 unreleased recipes (the "Adaptive" sets and
+  1251750), which have no reagents in the client. Known gap: 20 recipes that were "drop" in r5
+  have no source in r6, so the drawer leaves their source blank until r7 (AltStable#666).
+
   Not in r1: how many items one craft makes, the teaching items, Merchant's Favor prices,
   cooldown groups. AltStable keeps those until its own move to the library, whose contract is
   settled then. Positional fields keep the file small. The API hides the layout.
