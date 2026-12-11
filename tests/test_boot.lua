@@ -53,7 +53,7 @@ check(PP.Options._test.groupBoard and PP.Options._test.minimap and PP.Options._t
     "  its own controls and the others'")
 pages[3].frame:Hide()
 panel:Show()
-local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, armory = 2,
+local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, armory = 2, armorySheet = 2,
     groupBoard = 3, groupChat = 3, groupSound = 3, groupListedChat = 3, groupListedToast = 3, groupListedCombat = 3,
     coreInvite = 4, coreInviteWhisper = 4, coreInviteGuild = 4, coreInviteSwap = 4,
     crafters = 5, craftersHideOffline = 5, craftersNeeds = 5, hello = 6, updateNotice = 6, capChat = 7, capSound = 7 }
@@ -62,7 +62,7 @@ for name, i in pairs(where) do
 end
 -- Every grey line wraps inside the page: the French runs longer (#67).
 local notes = PP.Options._test.notes
-eq(#notes, 22, "twenty-two grey lines")
+eq(#notes, 23, "twenty-three grey lines")
 for i, fs in ipairs(notes) do
     eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
 end

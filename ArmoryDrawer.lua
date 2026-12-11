@@ -1,0 +1,644 @@
+-- ArmoryDrawer.lua: the Armory sheet (#134, docs/ARMORY-SHEET.md): a
+-- guildmate's equipment and talents in a drawer beside the Annuaire, from the
+-- Armory pack (ArmorySheet.lua's models). A click on a character's row opens
+-- it; the same row closes it, another switches it.
+--   - the window: it slides out of the window's right edge, or its left when
+--     the right would leave the screen;
+--   - the guild window: out of its right edge, its side tabs riding the
+--     drawer's outer edge (the crafters' docking, Dock.Carry), back when it
+--     shuts.
+-- One drawer at a time with Équipes and Versions (Drawers.lua). Its switch is
+-- `armorySheet`, under the Armory's: off, no drawer and the row click folds as
+-- before. Read only: no click acts on anything but a tooltip and the item
+-- link (Shift, Ctrl), as on any item.
+
+ParsePartout = ParsePartout or {}
+local PP = ParsePartout
+local API = PP.API
+local L = function(...) return PP.L(...) end
+local Drawer = {}
+PP.ArmoryDrawer = Drawer
+
+Drawer.WIDTH = 320
+Drawer.ROW_H = 18
+Drawer.SECTION_H = 20
+Drawer.BG = { 0.07, 0.06, 0.05, 1 }
+Drawer.INSET = { left = 2, top = -21, right = -2, bottom = 2 }
+Drawer.FULL = { 1, 0.82, 0 }          -- a talent fully learned: gold
+Drawer.PARTIAL = { 0.1, 1, 0.1 }      -- partly: green
+Drawer.TWO_HAND = "INVTYPE_2HWEAPON"
+
+local dock, host                      -- the dock; { kind, panel, edge } it hangs on
+local side = "right"
+local selected                        -- { key, guid, char, el } the sheet shows
+local model                           -- ArmorySheet.Model of the selected character
+local group                           -- the talent group shown (1 or 2)
+local rows, sections, treeButtons = {}, {}, {}
+local pendingItems, pendingSpells = {}, {}
+local redrawQueued, token = false, 0
+local events = CreateFrame("Frame")
+
+-- On: its switch, and a pack to show. Without one a row's click folds, as
+-- before: an empty drawer would only take the fold away.
+function Drawer.On()
+    return PP.db ~= nil and PP.db.armorySheet ~= false and PP.Armory.Data() ~= nil
+end
+function Drawer.IsShown() return dock ~= nil and dock.clip:IsShown() end
+function Drawer.Selected() return selected end
+
+-- A row's character: the one it shows (a person's row, its main; an alt's,
+-- that alt), never the online alt the right-click acts on.
+function Drawer.CharOf(el)
+    if not el or el.kind == "header" then return nil end
+    if el.kind == "person" then return el.person.main end
+    return el.char
+end
+local function keyOf(el)
+    local c = Drawer.CharOf(el)
+    return c and (el.kind .. ":" .. tostring(c.guid)) or nil
+end
+-- A row shows the selection only for its own key and character: a recycled
+-- row never marks the wrong person.
+function Drawer.IsSelected(el)
+    local k = keyOf(el)
+    return Drawer.IsShown() and selected ~= nil and k ~= nil and k == selected.key
+        and Drawer.CharOf(el).guid == selected.guid
+end
+
+--------------------------------------------------------------------------------
+-- The frame
+--------------------------------------------------------------------------------
+
+local function font(parent, object, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY", object)
+    if justify then fs:SetJustifyH(justify) end
+    return fs
+end
+
+local function plain(v)
+    if API.IsSecret(v) then return nil end
+    return v
+end
+
+local function build()
+    dock = PP.Dock.New(UIParent, { width = Drawer.WIDTH, bg = Drawer.BG, inset = Drawer.INSET,
+                                   onClose = function() Drawer.Hide(true) end })
+    local p = dock.panel
+    p.portrait = p:CreateTexture(nil, "ARTWORK")
+    p.portrait:SetSize(48, 48)
+    p.portrait:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -30)
+    p.name = font(p, "GameFontNormalLarge", "LEFT")
+    p.name:SetPoint("TOPLEFT", p.portrait, "TOPRIGHT", 10, -4)
+    p.name:SetPoint("RIGHT", p, "RIGHT", -12, 0)
+    p.name:SetWordWrap(false)
+    p.info = font(p, "GameFontHighlightSmall", "LEFT")
+    p.info:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -4)
+    p.info:SetPoint("RIGHT", p, "RIGHT", -12, 0)
+    p.info:SetWordWrap(false)
+    -- The talent groups (Spé 1, Spé 2) and the three trees.
+    p.groups = {}
+    for i = 1, 2 do
+        local b = API.SafeFrame("Button", p, "UIPanelButtonTemplate")
+        b:SetSize(64, 20)
+        b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12 - (2 - i) * 68, -84)
+        b:SetScript("OnClick", function() Drawer.ShowGroup(i) end)
+        p.groups[i] = b
+    end
+    p.talentNote = font(p, "GameFontDisableSmall", "LEFT")
+    p.talentNote:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -88)
+    p.talentNote:SetPoint("RIGHT", p.groups[1], "LEFT", -6, 0)
+    p.talentNote:SetWordWrap(false)
+    for i = 1, 3 do
+        local b = CreateFrame("Button", nil, p)
+        b:SetSize(92, 34)
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", 14 + (i - 1) * 98, -110)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(28, 28)
+        b.icon:SetPoint("LEFT", b, "LEFT", 2, 0)
+        b.name = font(b, "GameFontHighlightSmall", "LEFT")
+        b.name:SetPoint("TOPLEFT", b.icon, "TOPRIGHT", 4, -1)
+        b.name:SetPoint("RIGHT", b, "RIGHT", 0, 0)
+        b.name:SetWordWrap(false)
+        b.points = font(b, "GameFontNormal", "LEFT")
+        b.points:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMRIGHT", 4, 1)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(b)
+        hl:SetColorTexture(1, 1, 1, 0.08)
+        b:SetScript("OnEnter", function(self) Drawer.TreeTooltip(self, self.index) end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b.index = i
+        treeButtons[i] = b
+    end
+    -- The equipment: a list scrolled by the wheel.
+    local scroll = CreateFrame("ScrollFrame", nil, p)
+    scroll:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -152)
+    scroll:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -10, 28)
+    scroll:EnableMouseWheel(true)
+    local list = CreateFrame("Frame", nil, scroll)
+    list:SetSize(Drawer.WIDTH - 20, 10)
+    scroll:SetScrollChild(list)
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        local h = list:GetHeight() - self:GetHeight()
+        local y = math.max(0, math.min(math.max(h, 0), self:GetVerticalScroll() - delta * Drawer.ROW_H * 2))
+        self:SetVerticalScroll(y)
+    end)
+    p.scroll, p.list = scroll, list
+    p.empty = font(p, "GameFontDisable", "CENTER")
+    p.empty:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, -20)
+    p.empty:SetPoint("RIGHT", scroll, "RIGHT", 0, 0)
+    p.date = font(p, "GameFontDisableSmall", "LEFT")
+    p.date:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 10)
+    p.date:SetPoint("RIGHT", p, "RIGHT", -12, 0)
+end
+
+local function sectionHeader(i)
+    local s = sections[i]
+    if s then return s end
+    local list = dock.panel.list
+    s = font(list, "GameFontNormal", "LEFT")
+    sections[i] = s
+    return s
+end
+
+local function itemRow(i)
+    local r = rows[i]
+    if r then return r end
+    local list = dock.panel.list
+    r = CreateFrame("Button", nil, list)
+    r:SetHeight(Drawer.ROW_H)
+    r.slot = font(r, "GameFontDisableSmall", "LEFT")
+    r.slot:SetPoint("LEFT", r, "LEFT", 4, 0)
+    r.slot:SetWidth(78)
+    r.slot:SetWordWrap(false)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(16, 16)
+    r.icon:SetPoint("LEFT", r, "LEFT", 84, 0)
+    r.name = font(r, "GameFontHighlightSmall", "LEFT")
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
+    r.name:SetPoint("RIGHT", r, "RIGHT", -16, 0)
+    r.name:SetWordWrap(false)
+    r.enchant = font(r, "GameFontGreenSmall", "RIGHT")
+    r.enchant:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(r)
+    hl:SetColorTexture(1, 1, 1, 0.08)
+    r:RegisterForClicks("LeftButtonUp")
+    r:SetScript("OnEnter", function(self)
+        if not self.link then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetHyperlink(self.link)
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnClick", function(self) Drawer.ItemClick(self.link) end)
+    rows[i] = r
+    return r
+end
+
+--------------------------------------------------------------------------------
+-- Items and spells the client hasn't loaded (CraftersLive's measured pattern)
+--------------------------------------------------------------------------------
+
+-- A tree button's summary under the pointer is written again: a talent's name
+-- that has loaded replaces its "Chargement…" (Codex on #139).
+local function retip()
+    local owner = GameTooltip:GetOwner()
+    for _, b in ipairs(treeButtons) do
+        if b == owner then Drawer.TreeTooltip(b, b.index) end
+    end
+end
+
+local function redrawSoon()
+    if redrawQueued then return end
+    redrawQueued = true
+    local t = token
+    C_Timer.After(0, function()
+        if t ~= token then return end
+        redrawQueued = false
+        if Drawer.IsShown() then
+            Drawer.Draw()
+            retip()
+        end
+    end)
+end
+
+-- The item's name and full link once loaded, else nil (asked for, once: the
+-- answer redraws the selection on the next frame, never inside the request).
+local function itemInfo(item, link)
+    local ok, name, full, quality = pcall(C_Item.GetItemInfo, link)
+    name, full, quality = plain(name), plain(full), plain(quality)
+    if ok and type(name) == "string" and name ~= "" then return name, full, quality end
+    if pendingItems[item] == nil then
+        pendingItems[item] = true                  -- before the request: it can answer at once
+        if not pcall(C_Item.RequestLoadItemDataByID, item) then pendingItems[item] = false end
+    end
+    return nil
+end
+
+local function spellName(spell)
+    local ok, n = pcall(C_Spell.GetSpellName, spell)
+    n = ok and plain(n) or nil
+    if type(n) == "string" and n ~= "" then return n end
+    if pendingSpells[spell] == nil then
+        pendingSpells[spell] = true
+        if not pcall(C_Spell.RequestLoadSpellData, spell) then pendingSpells[spell] = false end
+    end
+    return nil
+end
+
+events:SetScript("OnEvent", function(_, event, id, ok)
+    if API.IsSecret(id) then return end
+    if event == "ITEM_DATA_LOAD_RESULT" and pendingItems[id] then
+        pendingItems[id] = false                   -- settled: never asked again at once
+        redrawSoon()
+    elseif event == "SPELL_DATA_LOAD_RESULT" and pendingSpells[id] then
+        pendingSpells[id] = false
+        redrawSoon()
+    end
+end)
+
+--------------------------------------------------------------------------------
+-- Drawing
+--------------------------------------------------------------------------------
+
+local function equipLoc(item)
+    local ok, _, _, _, loc = pcall(C_Item.GetItemInfoInstant, item)
+    return ok and plain(loc) or nil
+end
+
+local function itemIcon(item)
+    local ok, _, _, _, _, icon = pcall(C_Item.GetItemInfoInstant, item)
+    return ok and plain(icon) or nil
+end
+
+local function qualityColor(q)
+    if type(q) ~= "number" then return 1, 1, 1 end
+    local ok, r, g, b = pcall(C_Item.GetItemQualityColor, q)
+    if ok and type(r) == "number" then return r, g, b end
+    return 1, 1, 1
+end
+
+local function drawGear(p)
+    local gear = model and model.gear
+    for _, r in ipairs(rows) do r:Hide() end
+    for _, s in ipairs(sections) do s:Hide() end
+    p.empty:SetShown(gear == nil)
+    p.empty:SetText(L("ARMORY_SHEET_NO_GEAR"))
+    if not gear then
+        p.list:SetHeight(10)
+        return
+    end
+    local mainLoc
+    for _, row in ipairs(gear) do
+        if row.slot == "MAIN_HAND" and row.item then mainLoc = equipLoc(row.item) end
+    end
+    local y, n, ns = 0, 0, 0
+    for _, key in ipairs(PP.ArmorySheet.SECTIONS) do
+        ns = ns + 1
+        local s = sectionHeader(ns)
+        s:ClearAllPoints()
+        s:SetPoint("TOPLEFT", p.list, "TOPLEFT", 2, -y - 4)
+        s:SetText(L("ARMORY_SHEET_" .. key:upper()))
+        s:Show()
+        y = y + Drawer.SECTION_H
+        for _, row in ipairs(gear) do
+            if row.section == key then
+                n = n + 1
+                local r = itemRow(n)
+                r:ClearAllPoints()
+                r:SetPoint("TOPLEFT", p.list, "TOPLEFT", 0, -y)
+                r:SetPoint("RIGHT", p.list, "RIGHT", 0, 0)
+                r.slot:SetText(L("ARMORY_SLOT_" .. row.slot))
+                r.link, r.item = row.link, row.item
+                if row.item then
+                    local name, full, quality = itemInfo(row.item, row.link)
+                    r.full = full
+                    r.icon:SetTexture(itemIcon(row.item) or 134400)
+                    r.icon:Show()
+                    r.name:SetText(name or L("ARMORY_SHEET_LOADING"))
+                    r.name:SetTextColor(qualityColor(quality))
+                    r.enchant:SetText((row.enchant or 0) > 0 and "+" or "")
+                else
+                    r.full = nil
+                    r.icon:Hide()
+                    local held = row.slot == "OFF_HAND" and mainLoc == Drawer.TWO_HAND
+                    r.name:SetText(L(held and "ARMORY_SHEET_TWO_HAND" or "ARMORY_SHEET_EMPTY"))
+                    r.name:SetTextColor(0.5, 0.5, 0.5)
+                    r.enchant:SetText("")
+                end
+                r:Show()
+                y = y + Drawer.ROW_H
+            end
+        end
+    end
+    p.list:SetHeight(math.max(y, 10))
+end
+
+local function talentWhy()
+    if not model then return "ARMORY_SHEET_NO_TALENTS" end
+    if model.why == "rev" then return "ARMORY_SHEET_TALENTS_REV" end
+    return "ARMORY_SHEET_NO_TALENTS"
+end
+
+local function drawTalents(p)
+    local t = model and model.talents
+    local g = t and t.groups[group]
+    for i = 1, 2 do
+        local b = p.groups[i]
+        b:SetShown(t ~= nil and t.groups[1] ~= nil and t.groups[2] ~= nil)
+        b:SetText(L(i == (t and t.active) and "ARMORY_SHEET_GROUP_ACTIVE" or "ARMORY_SHEET_GROUP", i))
+        if b.SetEnabled then b:SetEnabled(i ~= group) end
+    end
+    if not g then
+        p.talentNote:SetText(L(talentWhy()))
+        for _, b in ipairs(treeButtons) do b:Hide() end
+        return
+    end
+    p.talentNote:SetText(g.placed and "" or L("ARMORY_SHEET_TOTALS_ONLY"))
+    for i, b in ipairs(treeButtons) do
+        local tree = g.trees[i]
+        b.icon:SetTexture(tree.icon)
+        b.name:SetText(tree.name)
+        b.points:SetText(tostring(tree.spent))
+        b.icon:SetDesaturated(tree.spent == 0)
+        b:Show()
+    end
+end
+
+function Drawer.Draw()
+    if not dock then return end
+    local p = dock.panel
+    local c = selected and selected.char
+    if not c then return end
+    local file = PP.Armory.PortraitFile(c.guid)
+    if file then
+        p.portrait:SetTexture(file)
+        p.portrait:SetTexCoord(0, 1, 0, 1)
+    else
+        p.portrait:SetTexture(PP.Annuaire.ART.classes)
+        PP.Annuaire.ClassIcon(p.portrait, c.classToken)
+    end
+    p.name:SetText(PP.Annuaire.Name(c, true))
+    local info = { c.level and L("ARMORY_SHEET_LEVEL", c.level) or nil }
+    if c.rank and c.rank ~= "" then info[#info + 1] = "|cffffd100" .. PP.Annuaire.Esc(c.rank) .. "|r" end
+    if selected.el and selected.el.section then info[#info + 1] = L("SECTION_" .. selected.el.section) end
+    p.info:SetText(table.concat(info, " · "))
+    drawGear(p)
+    drawTalents(p)
+    local dates = {}
+    if model and model.gearDate then dates[#dates + 1] = L("ARMORY_SHEET_GEAR_DATE", PP.Annuaire.Ago(model.gearDate)) end
+    if model and model.talentDate and model.talents then
+        dates[#dates + 1] = L("ARMORY_SHEET_TALENT_DATE", PP.Annuaire.Ago(model.talentDate))
+    end
+    p.date:SetText(table.concat(dates, " · "))
+end
+
+-- A tree button's summary: its learned talents in tier then column order,
+-- gold when full, green when partial.
+function Drawer.TreeTooltip(owner, i)
+    local g = model and model.talents and model.talents.groups[group]
+    local tree = g and g.trees[i]
+    if not tree then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMRIGHT")
+    GameTooltip:SetText(tree.name)
+    GameTooltip:AddLine(L("ARMORY_SHEET_POINTS", tree.spent), 1, 1, 1)
+    if not g.placed then
+        GameTooltip:AddLine(L("ARMORY_SHEET_TOTALS_ONLY"), 0.6, 0.6, 0.6, true)
+    else
+        local learned = PP.ArmorySheet.Learned(tree)
+        if #learned == 0 then GameTooltip:AddLine(L("ARMORY_SHEET_NONE_LEARNED"), 0.6, 0.6, 0.6) end
+        for _, n in ipairs(learned) do
+            local c = n.state == "full" and Drawer.FULL or Drawer.PARTIAL
+            GameTooltip:AddDoubleLine(spellName(n.spell) or L("ARMORY_SHEET_LOADING"),
+                n.rank .. "/" .. n.max, c[1], c[2], c[3], c[1], c[2], c[3])
+        end
+    end
+    GameTooltip:Show()
+end
+
+-- An item row's click: Shift links it, Ctrl previews it, as any item. Its
+-- full link (name and colour) once the client has it.
+function Drawer.ItemClick(link)
+    if not link then return end
+    local ok, _, full = pcall(C_Item.GetItemInfo, link)
+    full = ok and plain(full) or nil
+    if type(full) == "string" and type(HandleModifiedItemClick) == "function" then
+        HandleModifiedItemClick(full)
+    end
+end
+
+--------------------------------------------------------------------------------
+-- Docking
+--------------------------------------------------------------------------------
+
+-- The guild window's side tabs, while they ride the drawer (Dock.Carry), and
+-- how far past the window's edge they reach (kept from before the carry).
+local carried, tabsWide = nil, 0
+
+local function giveBack()
+    if not carried then return end
+    PP.Dock.GiveBack(carried, dock.panel)
+    carried = nil
+end
+
+-- Where it hangs: the window's right edge, whatever hangs beside that edge
+-- (the guild window's side tabs) carried onto the drawer's outer edge (the crafters' docking: the window,
+-- the drawer, the tabs); the left edge when the right would leave the
+-- screen, the tabs then left where they are.
+local function anchor()
+    local clip, edge = dock.clip, host.edge
+    clip:SetParent(edge)
+    clip:SetFrameStrata(host.panel:GetFrameStrata())
+    clip:SetFrameLevel(host.panel:GetFrameLevel() + 20)
+    clip:ClearAllPoints()
+    clip:SetWidth(Drawer.WIDTH)
+    local right = edge:GetRight()
+    if host.kind == "guild" and not carried then
+        local t = PP.GuildTab.TabsRight and PP.GuildTab.TabsRight()
+        tabsWide = (type(t) == "number" and type(right) == "number" and t > right) and (t - right) or 0
+    elseif host.kind ~= "guild" then
+        tabsWide = 0
+    end
+    local screen = UIParent:GetRight()
+    side = (type(right) == "number" and type(screen) == "number"
+            and right + Drawer.WIDTH + tabsWide > screen) and "left" or "right"
+    if side == "right" then
+        clip:SetPoint("TOPLEFT", edge, "TOPRIGHT", 0, 0)
+        clip:SetPoint("BOTTOMLEFT", edge, "BOTTOMRIGHT", 0, 0)
+        if not carried then
+            carried = PP.Dock.Carry(edge, dock.panel, { [clip] = true })
+        end
+    else
+        giveBack()
+        clip:SetPoint("TOPRIGHT", edge, "TOPLEFT", 0, 0)
+        clip:SetPoint("BOTTOMRIGHT", edge, "BOTTOMLEFT", 0, 0)
+    end
+end
+function Drawer.Side() return side end
+Drawer.WATCH = 0.25           -- s: how often an open drawer checks its window's place
+
+-- Open, it follows its window: a move or a resize (dragged, maximized, pushed
+-- by another panel) that changes which side fits turns it to that side
+-- (Codex on #139). Anchored to the window, it moves with it by itself; the
+-- check runs only while the clip is shown.
+local function watch()
+    local since, lastRight, lastScreen = 0, host.edge:GetRight(), UIParent:GetRight()
+    dock.clip:SetScript("OnUpdate", function(_, dt)
+        since = since + (tonumber(dt) or 0)
+        if since < Drawer.WATCH then return end
+        since = 0
+        local r, s = host.edge:GetRight(), UIParent:GetRight()
+        if r == lastRight and s == lastScreen then return end
+        lastRight, lastScreen = r, s
+        anchor()
+    end)
+end
+
+local function hidden() return side == "right" and -Drawer.WIDTH or Drawer.WIDTH end
+
+local function listen(on)
+    if on then
+        API.RegisterEvents(events, { "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT" })
+    else
+        events:UnregisterAllEvents()
+    end
+end
+
+-- The Annuaire's panel moved to a host (Annuaire.Mount): closed at once.
+function Drawer.Attach(panel, kind, edge)
+    Drawer.Hide()
+    host = { panel = panel, kind = kind, edge = edge }
+end
+
+local function markRows() if PP.Annuaire.MarkSelection then PP.Annuaire.MarkSelection() end end
+
+-- The selected character's pack entry: the demo's own, else the pack's.
+local function entryOf(sel)
+    if sel.demo then return sel.demo end
+    return PP.Armory.ForGuid(sel.guid)
+end
+
+-- Opens on a row's character, or switches to it. `demo`: an invented
+-- character's entry (ArmoryDemo.lua), shown whatever the pack.
+function Drawer.ShowCharacter(el, demo)
+    local c = Drawer.CharOf(el)
+    if not (c and host and (demo or Drawer.On())) then return false end
+    if not dock then build() end
+    PP.Drawers.Close(true)          -- one drawer at a time, at once, a sliding one too
+    selected = { key = keyOf(el), guid = c.guid, char = c, el = el, demo = demo }
+    model = PP.ArmorySheet.Model(entryOf(selected), PP.Armory.Definitions(), c.classToken,
+                                 PP.Locale.Current() == "fr")
+    group = model and model.talents and model.talents.active or 1
+    token = token + 1
+    redrawQueued = false
+    listen(true)
+    -- The pack expiring while it is open closes it (30 days, Armory.TTL).
+    local d, t = PP.Armory.Data(), token
+    if d and type(d.built) == "number" then
+        C_Timer.After(math.max(1, d.built + PP.Armory.TTL + 1 - time()), function()
+            if t == token then Drawer.Refresh() end
+        end)
+    end
+    local was = Drawer.IsShown()
+    anchor()
+    if not was then dock.SetX(hidden()) end
+    dock.clip:Show()
+    watch()
+    dock.Slide(0)
+    Drawer.Draw()
+    markRows()
+    return true
+end
+
+-- A row's click: its character's sheet, or closed when it is already shown.
+function Drawer.Toggle(el)
+    if Drawer.IsSelected(el) then
+        Drawer.Hide(true)
+        return true
+    end
+    return Drawer.ShowCharacter(el)
+end
+
+local function isFrench() return PP.Locale.Current() == "fr" end
+
+-- The language changed: the trees' names and every text again, on the same
+-- group.
+function Drawer.Relocalize()
+    if not (Drawer.IsShown() and selected) then return end
+    model = PP.ArmorySheet.Model(entryOf(selected), PP.Armory.Definitions(),
+                                 selected.char.classToken, isFrench())
+    if not (model and model.talents and model.talents.groups[group]) then
+        group = model and model.talents and model.talents.active or 1
+    end
+    Drawer.Draw()
+end
+
+function Drawer.ShowGroup(i)
+    if not (model and model.talents and model.talents.groups[i]) then return end
+    group = i
+    Drawer.Draw()
+end
+function Drawer.Group() return group end
+
+-- The tooltip is one of the drawer's: an item's or a tree's.
+function Drawer.OwnsTooltip()
+    local owner = GameTooltip:GetOwner()
+    if owner == nil then return false end
+    for _, r in ipairs(rows) do if r == owner then return true end end
+    for _, b in ipairs(treeButtons) do if b == owner then return true end end
+    return false
+end
+
+-- Closed: sliding (its close button, the same row) or at once. The selection,
+-- the tooltip and the pending redraws go with it.
+function Drawer.Hide(animated)
+    if not dock then return end
+    token = token + 1
+    redrawQueued = false
+    local was = dock.clip:IsShown()
+    selected, model = nil, nil
+    pendingItems, pendingSpells = {}, {}
+    listen(false)
+    if was and Drawer.OwnsTooltip() then GameTooltip:Hide() end
+    local function finish()
+        dock.StopSlide()
+        dock.clip:Hide()
+        dock.Forget()
+        giveBack()
+    end
+    if animated and was then dock.Slide(hidden(), finish) else finish() end
+    if was then markRows() end
+end
+
+-- The roster or the pack changed: the inspected member gone, or the pack no
+-- longer shown, closes it; else it is drawn again.
+function Drawer.Refresh()
+    if not Drawer.IsShown() or not selected or selected.demo then return end
+    if not Drawer.On() then return Drawer.Hide() end
+    local m = PP.Roster.Model()
+    if not (m and m.personOf and m.personOf[selected.guid]) then return Drawer.Hide() end
+    Drawer.Draw()
+end
+
+-- The switch (Options): off ends it at once.
+function Drawer.Toggled()
+    if not Drawer.On() and not (selected and selected.demo) then Drawer.Hide() end
+    if PP.Annuaire.Panel() then PP.Annuaire.Refresh() end
+end
+
+PP.Roster.OnChange(function() Drawer.Refresh() end)
+
+Drawer._test = {
+    dock = function() return dock end,
+    rows = function() return rows end,
+    trees = function() return treeButtons end,
+    model = function() return model end,
+    pendingItems = function() return pendingItems end,
+    reset = function()
+        dock, host, selected, model, group = nil, nil, nil, nil, nil
+        carried, tabsWide = nil, 0
+        rows, sections, treeButtons, pendingItems, pendingSpells = {}, {}, {}, {}, {}
+        redrawQueued, token = false, 0
+        events:UnregisterAllEvents()
+    end,
+}

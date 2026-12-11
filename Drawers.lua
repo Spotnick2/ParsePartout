@@ -404,6 +404,7 @@ end
 function Drawers.Open(name)
     if not BUILD[name] or not clip or not hostPanel then return end
     if name == "versions" and not PP.MayCheckVersions() then return end
+    if PP.ArmoryDrawer then PP.ArmoryDrawer.Hide() end      -- one drawer at a time (#134)
     if not pages[name] then
         BUILD[name]()
         anchor(hostPanel, hostEdge)
@@ -421,10 +422,22 @@ function Drawers.Open(name)
     PP.Annuaire.Refresh()
 end
 
-function Drawers.Close()
-    if not current then return end
+-- Closed, sliding; at once (`now`) when the Armory sheet takes its place
+-- (#134: one drawer at a time, the list's width back before it opens).
+-- now: at once, also a drawer still sliding in from an earlier close (the
+-- Armory sheet opening mid-slide gets the list's width back: Codex on #139).
+function Drawers.Close(now)
+    if not current and not (now and anim) then return end
     current = nil
-    slide(0)
+    if now then
+        anim = nil
+        clip:SetScript("OnUpdate", nil)
+        setWidth(0)
+        for _, page in pairs(pages) do page:Hide() end
+        if mode == "inside" then PP.Annuaire.Reflow() end
+    else
+        slide(0)
+    end
     PP.Annuaire.Refresh()
 end
 

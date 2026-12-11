@@ -15,6 +15,66 @@ PP.Dock = Dock
 
 Dock.SLIDE = 0.2          -- s: AltStable's dock.TIME, the windows' own
 
+--------------------------------------------------------------------------------
+-- What rides the drawer: a window's side tabs (AltStable's Carry, #607)
+--------------------------------------------------------------------------------
+
+local function points(fr)
+    local out = {}
+    for i = 1, tonumber(fr:GetNumPoints()) or 0 do out[i] = { fr:GetPoint(i) } end
+    return out
+end
+
+-- A point beside a right edge, not under its corner: its own side LEFT, on
+-- the RIGHT, at the same height (TOPLEFT on TOPRIGHT, LEFT on RIGHT,
+-- BOTTOMLEFT on BOTTOMRIGHT). AltStable's Beside (Codex on AltStable #608).
+function Dock.Beside(p, rp)
+    if type(p) ~= "string" or type(rp) ~= "string" then return false end
+    local side, onto = p:match("^(%u-)LEFT$"), rp:match("^(%u-)RIGHT$")
+    return side ~= nil and side == onto
+end
+
+-- `region` has a point beside `of`'s right edge.
+function Dock.OnEdge(region, of)
+    for _, p in ipairs(points(region)) do
+        if p[2] == of and Dock.Beside(p[1], p[3]) then return true end
+    end
+    return false
+end
+
+-- Each of `f`'s children hung beside its right edge (side tabs; those hanging
+-- from them follow), except `skip`'s, hung beside `onto`'s instead: only the
+-- frame each such point hangs from changes, its shape and offsets kept.
+-- Returns what was moved, for Dock.GiveBack.
+function Dock.Carry(f, onto, skip)
+    local carried = {}
+    for _, c in ipairs({ f:GetChildren() }) do
+        if not (skip and skip[c]) and Dock.OnEdge(c, f) then
+            local pts = points(c)
+            carried[c] = pts
+            c:ClearAllPoints()
+            for _, p in ipairs(pts) do
+                c:SetPoint(p[1], (p[2] == f and Dock.Beside(p[1], p[3])) and onto or p[2], p[3], p[4], p[5])
+            end
+        end
+    end
+    return carried
+end
+
+-- Each put back as found, unless its owner has placed it since: then it no
+-- longer hangs on `onto`.
+function Dock.GiveBack(carried, onto)
+    if not carried then return end
+    for region, pts in pairs(carried) do
+        local ours = false
+        for _, p in ipairs(points(region)) do if p[2] == onto then ours = true end end
+        if ours then
+            region:ClearAllPoints()
+            for _, p in ipairs(pts) do region:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+        end
+    end
+end
+
 -- A dock on `parent` (the clip's parent), hidden. opts:
 --   width: the drawer's width;
 --   bg: { r, g, b, a } inside the panel's frame;

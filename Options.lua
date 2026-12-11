@@ -224,7 +224,11 @@ page("OPTIONS_ANNUAIRE", function(f, p)
     local openHint = hint(f, openBox, "OPTIONS_OPEN_DIRECTORY_HINT")
     -- The Armory pack (#36): its switch.
     local armory = check(f, openHint, -28, -8, "armory", "OPTIONS_ARMORY", on("armory"), PP.Settings.SetArmory)
-    hint(f, armory, "OPTIONS_ARMORY_HINT")
+    local armoryHint = hint(f, armory, "OPTIONS_ARMORY_HINT")
+    -- ...and under it, the Armory sheet (#134).
+    local sheet = check(f, armoryHint, -4, -4, "armorySheet", "OPTIONS_ARMORY_SHEET", on("armorySheet"),
+        PP.Settings.SetArmorySheet, on("armory"))
+    hint(f, sheet, "OPTIONS_ARMORY_SHEET_HINT")
 end)
 
 -- The group board (#6): its switch first; its finer settings under it, greyed
