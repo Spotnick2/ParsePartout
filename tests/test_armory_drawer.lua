@@ -557,6 +557,30 @@ WoW.tick(PP.Dock.SLIDE)
 check(not Dr.IsShown(), "  and the same row closes it")
 click(rowOf("Lune Cendre"))
 WoW.guild.members[2].level = 42
+-- The client's ScrollBox inits its rows inside the Annuaire's refresh, the
+-- roster listener before the drawer's: the rows it drew are the ones seen.
+local drawn
+local realRefresh = A.Refresh
+A.Refresh = function(...)
+    realRefresh(...)
+    drawn = rows()
+end
+local function drawnRow(name)
+    for _, r in ipairs(drawn) do
+        if r.el.kind ~= "header" and r.name:GetText():find(name, 1, true) then return r end
+    end
+end
+local cendre2 = WoW.guild.members[2]
+cendre2.note, cendre2.rank, cendre2.online = "Parse Orange", 4, true
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+eq(Dr.Selected().key, "person:" .. guidOf(900002), "an alt become its own person: its person row")
+check(drawnRow("Lune Cendre").select:IsShown(), "  that row marked at once, the list drawn before")
+cendre2.note, cendre2.rank, cendre2.online = "Main: Lune Verger", 5, false
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+check(drawnRow("Lune Cendre").select:IsShown(), "  and back as an alt, its alt row marked")
+A.Refresh = realRefresh
 PP.Settings.SetShowMains(false)
 click(rowOf("Lune Cendre"))
 eq(Dr.Selected().key, "char:" .. guidOf(900002), "the flat list: a char row")

@@ -952,7 +952,12 @@ function Drawer.Refresh()
     -- the tree, a main is its person's row, an alt its "alt" row.
     local kind = selected.el.kind == "char" and "char" or (c == p.main and "person" or "alt")
     local el = kind == "person" and { kind = "person", person = p } or { kind = kind, char = c, person = p }
-    selected.char, selected.el, selected.key = c, el, keyOf(el)
+    local key = keyOf(el)
+    local moved = key ~= selected.key
+    selected.char, selected.el, selected.key = c, el, key
+    -- The list redrew before us (its listener runs first): its rows were
+    -- marked for the old key, so a new one marks them again (Codex on #140).
+    if moved then markRows() end
     Drawer.Draw()
 end
 
