@@ -35,6 +35,7 @@ CraftersNeeds.lua
 Crafters.lua
 Roster.lua
 Armory.lua
+ArmorySheet.lua
 Levels.lua
 CoreLeadGate.lua
 Accounts.lua
