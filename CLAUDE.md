@@ -10,7 +10,9 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.5.2** (2026-12-10: the crafters' recipes Forever added after 2026-09-29, Enchant
+**Status: v1.6.0** (2026-12-11: the Armory sheet, #134, PRs #135, #137 to #141: a guildmate's
+equipment and talents in a drawer beside the Annuaire, from the Armory pack, whose daily build
+carries them since 2026-12-11). v1.5.2 (2026-12-10: the crafters' recipes Forever added after 2026-09-29, Enchant
 Boots - Speed among them, LibForeverRecipes-1.0 r7, #131, PR #132). v1.5.1 (2026-12-09: a
 finished run's "In the group" no longer stays on someone who left, #127, PR #128). v1.5.0 (2026-12-09: the raid invites, #107, a load-on-demand plugin in the same zip,
 `ParsePartout_CoreLead`, and its UX pass, #124; Gris and Noir apart in the directory, #117).
