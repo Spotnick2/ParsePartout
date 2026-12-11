@@ -6,7 +6,7 @@ ParsePartout_Armory: Data.lua (professions and recipe spells, keyed by the Armor
 names) and Portraits\\64\\<id>.tga. Then it checks the result, and `run` uploads it to
 CurseForge. The `armory-pack` skill (.claude/skills/armory-pack) is the routine.
 
-    python Tools/armory_pack.py build          # staging\\ParsePartout_Armory and its zip, no upload
+    python Tools/armory_pack.py build [--sheet]   # staging\\ParsePartout_Armory and its zip, no upload
     python Tools/armory_pack.py run [--first] [--rebaseline]   # build, check, upload when due
     python Tools/armory_pack.py status         # the last run, the hosted files, the task
     python Tools/armory_pack.py remove <id>    # a removal request (then delete its files)
@@ -30,6 +30,7 @@ import argparse
 import collections
 import csv
 import datetime
+import email.utils
 import hashlib
 import json
 import os
@@ -57,6 +58,8 @@ WORK = Path(os.environ.get("PARSEPARTOUT_ARMORY_WORK")
 COVER_PROFESSIONS = 0.95
 COVER_PORTRAITS = 0.95
 COVER_RECIPES = 0.99
+COVER_GEAR = 0.90       # the sheet (#134): below, the pack ships without equipment, never stalls
+COVER_TALENTS = 0.90    # ... or without talents (Talents.lua and every t)
 ROSTER_FLOOR = 0.90
 LAST_PACK_FLOOR = 0.90
 RENEW_DAYS = 14
@@ -129,6 +132,10 @@ def load_config(path=CONFIG):
         v = c.get(k)
         if v is not None and (not isinstance(v, int) or isinstance(v, bool)):
             raise BuildError("the configuration's %s is not a number" % k)
+    if c.get("talent_build") is not None and not isinstance(c["talent_build"], str):
+        raise BuildError("the configuration's talent_build is not a build")
+    if not isinstance(c.get("sheet", False), bool):
+        raise BuildError("the configuration's sheet is not true or false")
     r = c.get("curseforge_requires")
     if r is not None and not (isinstance(r, dict) and isinstance(r.get("slug"), str)
                               and isinstance(r.get("project"), int)):
@@ -295,6 +302,144 @@ def avatar_of(body, cid):
     return None, "shape"
 
 
+# --------------------------------------------------------------------------- the sheet (#134)
+
+# The gear slots the sheet shows, in its order: Battle.net's slot types (measured
+# 2026-12-10). The shirt and the tabard are left out on purpose (the owner's spec), and the
+# ammo (a hunter's or warrior's arrows, measured on 106 of 431 characters): not gear to inspect.
+SHEET_SLOTS = ("HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS",
+               "FEET", "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2", "MAIN_HAND", "OFF_HAND",
+               "RANGED")
+SHEET_SKIP = ("SHIRT", "TABARD", "AMMO")
+
+
+def stamp(answer):
+    """An answer's Last-Modified in Unix seconds (Blizzard's freshness, not the pack's), or
+    None."""
+    v = answer.get("last_modified") if isinstance(answer, dict) else None
+    if not isinstance(v, str):
+        return None
+    try:
+        return int(email.utils.parsedate_to_datetime(v).timestamp())
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+
+
+def equipment_of(body, cid):
+    """([17 slots], None) or (None, why). A slot is None (empty) or (item, enchant, bonus...):
+    the PERMANENT enchantment's id or 0, then the bonus list (a random suffix is a bonus).
+    Only measured shapes count: a slot type not seen, a slot twice, two permanent enchants,
+    or no item list is a miss, never an empty set."""
+    if not isinstance(body, dict):
+        return None, "shape"
+    if _field(body, "character").get("id") != cid:
+        return None, "someone else"
+    items = body.get("equipped_items")
+    if not isinstance(items, list) or not items:
+        return None, "shape"
+    slots = {}
+    for it in items:
+        if not isinstance(it, dict):
+            return None, "shape"
+        kind = _field(it, "slot").get("type")
+        if kind in SHEET_SKIP:
+            continue
+        if kind not in SHEET_SLOTS or kind in slots:
+            return None, "shape"
+        item = _field(it, "item").get("id")
+        if not _num(item) or not item:
+            return None, "shape"
+        enchant = 0
+        enchants = it.get("enchantments", [])
+        if not isinstance(enchants, list):
+            return None, "shape"
+        for e in enchants:
+            if not isinstance(e, dict):
+                return None, "shape"
+            if _field(e, "enchantment_slot").get("type") != "PERMANENT":
+                continue
+            if enchant or not _num(e.get("enchantment_id")):
+                return None, "shape"
+            enchant = e["enchantment_id"]
+        bonus = it.get("bonus_list", [])
+        if not isinstance(bonus, list) or not all(_num(b) for b in bonus):
+            return None, "shape"
+        slots[kind] = (item, enchant) + tuple(bonus)
+    return [slots.get(k) for k in SHEET_SLOTS], None
+
+
+def talents_of(body, cid, defs):
+    """({"active": i, "groups": [...]}, None) or (None, why). defs: the class's entry of
+    armory_talents.json ({"skills": [3 SkillLines], "defs": {definition: [node, tree, max]}}).
+
+    A group is {"spent": [3], "nodes": [(node, rank)...]}, or "nodes": None when its talents
+    can't all be placed: a talent no node or another tree holds, a rank above the node's
+    max, a node twice, or ranks that don't add up to the tree's points (Codex F1). Its totals
+    are kept, never a guessed build. A tree with no point is absent from the answer (measured:
+    read as 0)."""
+    if not isinstance(body, dict):
+        return None, "shape"
+    if _field(body, "character").get("id") != cid:
+        return None, "someone else"
+    if defs is None:
+        return None, "class"
+    groups = body.get("specialization_groups")
+    if not isinstance(groups, list) or not 1 <= len(groups) <= 2:
+        return None, "shape"
+    skills = defs["skills"]
+    active, out = None, []
+    for i, g in enumerate(groups, 1):
+        if not isinstance(g, dict) or not isinstance(g.get("is_active"), bool):
+            return None, "shape"
+        if g["is_active"]:
+            if active:
+                return None, "shape"
+            active = i
+        specs = g.get("specializations", [])
+        if not isinstance(specs, list):
+            return None, "shape"
+        spent, nodes, placed, seen = [0, 0, 0], [], True, set()
+        for s in specs:
+            if not isinstance(s, dict) or not _num(s.get("spent_points")):
+                return None, "shape"
+            sid = _field(s, "specialization").get("id")
+            if sid not in skills or spent[skills.index(sid)]:
+                placed = False
+                continue
+            tree = skills.index(sid)
+            spent[tree] = s["spent_points"]
+            ranks = 0
+            for t in s.get("talents", []) if isinstance(s.get("talents", []), list) else [None]:
+                d = defs["defs"].get(str(_field(t, "talent").get("id"))) if isinstance(t, dict) else None
+                rank = t.get("talent_rank") if isinstance(t, dict) else None
+                if not d or d[1] != tree or not _num(rank) or not 1 <= rank <= d[2] or d[0] in seen:
+                    placed = False
+                    continue
+                seen.add(d[0])
+                nodes.append((d[0], rank))
+                ranks += rank
+            if ranks != s["spent_points"]:
+                placed = False
+        out.append({"spent": spent, "nodes": sorted(nodes) if placed else None})
+    if active is None:
+        if len(out) != 1:
+            return None, "shape"
+        active = 1
+    return {"active": active, "groups": out}, None
+
+
+def load_talents(path=None):
+    """armory_talents.json (Tools/armory_talents.py): next to this script."""
+    p = Path(path or HERE / "armory_talents.json")
+    try:
+        t = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise BuildError("the talent definitions %s: %s" % (p, e))
+    if not isinstance(t, dict) or not isinstance(t.get("classes"), dict) or not isinstance(t.get("rev"), int):
+        raise BuildError("the talent definitions %s are not armory_talents.py's" % p)
+    return t
+
+
 def roster_of(answer, config):
     """{id: character} of the roster, after checking it is the pinned guild's."""
     if answer["status"] not in (200, 304) or not isinstance(answer.get("body"), dict):
@@ -377,8 +522,15 @@ def convert(src, dest):
 
 # --------------------------------------------------------------------------- the pack
 
+def _lua_group(g):
+    if g["nodes"] is None:
+        return "{ x = 1, %s }" % ", ".join(map(str, g["spent"]))
+    return "{ %s }" % ", ".join(map(str, g["spent"] + [v for nr in g["nodes"] for v in nr]))
+
+
 def data_lua(chars, built, guild):
-    """Data.lua's text. chars: {id: {"p": [(line, skill, max, [spells])], "a": bool}}.
+    """Data.lua's text. chars: {id: {"p": [(line, skill, max, [spells])], "a": bool, and for
+    the sheet (#134) "g": [17 slots], "ug": unix, "t": talents_of's, "ut": unix}}.
     Ids in order and every list in a fixed order: the same data gives the same bytes."""
     out = ["-- Parse Partout Armurerie: data from Blizzard's Armory, through Battle.net's API.",
            "-- Generated by Tools/armory_pack.py (ParsePartout, docs/ARMORY.md): never edit it.",
@@ -396,14 +548,27 @@ def data_lua(chars, built, guild):
             parts.append("p = { %s }" % profs)
         if c.get("a"):
             parts.append("a = 1")
+        if c.get("g") is not None:
+            parts.append("g = { %s }" % ", ".join(
+                "false" if s is None else "{ %s }" % ", ".join(map(str, s)) for s in c["g"]))
+            if c.get("ug"):
+                parts.append("ug = %d" % c["ug"])
+        if c.get("t") is not None:
+            parts.append("t = { active = %d, %s }" % (
+                c["t"]["active"], ", ".join(_lua_group(g) for g in c["t"]["groups"])))
+            if c.get("ut"):
+                parts.append("ut = %d" % c["ut"])
         out.append("        [%d] = { %s }," % (cid, ", ".join(parts)))
     out += ["    },", "}", ""]
     return "\n".join(out)
 
 
-def toc_text(template, iface, version, project):
+def toc_text(template, iface, version, project, talents=False):
+    """talents: Talents.lua is in the pack (#134); else its line is left out."""
     lines = []
     for line in template.splitlines():
+        if line.strip() == "Talents.lua" and not talents:
+            continue
         if "@curse-project@" in line:
             if project is None:
                 continue                         # no project yet (docs/ARMORY.md, step 0)
@@ -457,10 +622,16 @@ def version_of(now):
 
 
 def build(armory, config, work, recipe_map, iface, template, now=None, fetch_errors=(),
-          version=None):
+          version=None, sheet=None, talents=None):
     """Builds staging\\ParsePartout_Armory and its zip. Returns the build's record. version:
-    the TOC's (`run` picks the day's next free one), else the day's date."""
+    the TOC's (`run` picks the day's next free one), else the day's date. sheet: fetch each
+    character's equipment and talents (#134); None reads the configuration's `sheet`, off
+    until the pack's notice lists them (docs/ARMORY.md, "The sheet"). talents:
+    armory_talents.json's content (load_talents)."""
     now = int(now if now is not None else time.time())
+    sheet = config.get("sheet", False) if sheet is None else sheet
+    if sheet and talents is None:
+        talents = load_talents()
     work = Path(work)
     clear_staging(work)
     excluded = read_exclusions(work / "exclude.txt")
@@ -473,6 +644,8 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
                       if c["level"] >= config["min_level"] and i not in excluded)
     misses = collections.Counter()
     chars, with_profs, with_portrait = {}, set(), set()
+    with_gear, with_talents = set(), set()
+    groups = placed = 0
     recipes = mapped = 0
     portraits = Portraits(work)
 
@@ -525,24 +698,70 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
                 if got is not None:
                     entry["a"] = got
                     with_portrait.add(cid)
+        if sheet:
+            e = fetch(base + "/equipment")
+            if e is None or e["status"] == 404:
+                misses["equipment: %s" % ("404" if e else "error")] += 1
+            else:
+                gear, why = equipment_of(e["body"], cid)
+                if why:
+                    misses["equipment: " + why] += 1
+                else:
+                    entry["g"], entry["ug"] = gear, stamp(e)
+                    with_gear.add(cid)
+            t = fetch(base + "/specializations")
+            if t is None or t["status"] == 404:
+                misses["talents: %s" % ("404" if t else "error")] += 1
+            else:
+                cls = _field(roster[cid], "playable_class").get("id")
+                tal, why = talents_of(t["body"], cid, talents["classes"].get(str(cls)))
+                if why:
+                    misses["talents: " + why] += 1
+                else:
+                    entry["t"], entry["ut"] = tal, stamp(t)
+                    with_talents.add(cid)
+                    groups += len(tal["groups"])
+                    placed += sum(1 for g in tal["groups"] if g["nodes"] is not None)
         if entry:
             chars[cid] = entry
         if n % 50 == 0:
             say("  %d/%d characters" % (n, len(eligible)))
     portraits.keep_only(with_portrait)
+    # The sheet's keys gate only themselves (Codex, simplification): below its floor a key
+    # leaves the pack, said in the log, and the professions and portraits still ship.
+    dropped = []
+    n_eligible = len(eligible)
+    if sheet and with_gear and len(with_gear) < COVER_GEAR * n_eligible:
+        dropped.append("equipment %s" % _ratio(len(with_gear), n_eligible))
+        with_gear = set()
+    if sheet and with_talents and len(with_talents) < COVER_TALENTS * n_eligible:
+        dropped.append("talents %s" % _ratio(len(with_talents), n_eligible))
+        with_talents = set()
+    for cid, c in chars.items():
+        if cid not in with_gear:
+            c.pop("g", None)
+            c.pop("ug", None)
+        if cid not in with_talents:
+            c.pop("t", None)
+            c.pop("ut", None)
+    chars = {cid: c for cid, c in chars.items() if c}
 
     staging = work / "staging"                # emptied when the build began
     folder = staging / PACK
     (folder / "Portraits" / str(PORTRAIT)).mkdir(parents=True)
     version = version or version_of(now)
-    data = data_lua({i: {"p": c.get("p"), "a": "a" in c} for i, c in chars.items()},
-                    now, config["guild_id"])
+    data = data_lua({i: dict(c, a="a" in c) for i, c in chars.items()}, now, config["guild_id"])
     (folder / "Data.lua").write_bytes(data.encode("utf-8"))
+    if with_talents:
+        if template.get("talents") is None:
+            raise BuildError("Pack\\Talents.lua is missing (python Tools/armory_talents.py)")
+        (folder / "Talents.lua").write_bytes(template["talents"])
     for cid, c in chars.items():
         if "a" in c:
             shutil.copyfile(c["a"], folder / "Portraits" / str(PORTRAIT) / ("%d.tga" % cid))
     (folder / (PACK + ".toc")).write_bytes(
-        toc_text(template["toc"], iface, version, config.get("curseforge_project")).encode("utf-8"))
+        toc_text(template["toc"], iface, version, config.get("curseforge_project"),
+                 talents=bool(with_talents)).encode("utf-8"))
     (folder / "README.md").write_bytes(template["readme"])
     zip_path = staging / ("%s-%s.zip" % (PACK, version))
     write_zip(folder, zip_path)
@@ -552,25 +771,34 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
             "excluded": len([i for i in roster if i in excluded]),
             "professions": with_profs, "portraits": with_portrait, "with_data": set(chars),
             "recipes": recipes, "mapped": mapped, "misses": misses,
-            "hash": content_hash(folder), "exclusions": excluded}
+            "hash": content_hash(folder), "exclusions": excluded,
+            "sheet": sheet, "gear": with_gear, "talents": with_talents, "dropped": dropped,
+            "groups": groups, "placed": placed}
 
 
 def read_template(pack_dir=None):
     """Pack\\: the installed copy's, next to this script, else the repo's."""
     pack_dir = Path(pack_dir or (HERE / "Pack" if (HERE / "Pack").is_dir() else REPO / "Pack"))
+    talents = pack_dir / "Talents.lua"
     return {"toc": (pack_dir / (PACK + ".toc")).read_text(encoding="utf-8"),
-            "readme": (pack_dir / "README.md").read_bytes()}
+            "readme": (pack_dir / "README.md").read_bytes(),
+            "talents": talents.read_bytes() if talents.is_file() else None}
 
 
 # --------------------------------------------------------------------------- the checks
 
 _LUA_CHECK = r"""
-local chunk, err = loadfile(arg[1])
-if not chunk then print("ERR it doesn't load: " .. tostring(err)) os.exit(1) end
-local env = {}
-setfenv(chunk, env)
-local ok, err2 = pcall(chunk)
-if not ok then print("ERR it fails: " .. tostring(err2)) os.exit(1) end
+-- The pack's Lua files, in its TOC's order, in one environment (#134: Talents.lua
+-- writes into the data Data.lua made).
+local env = setmetatable({}, { __index = { type = type } })   -- WoW's, read only
+for i = 1, #arg do
+    local name = arg[i]:match("[^/\\]+$")
+    local chunk, err = loadfile(arg[i])
+    if not chunk then print("ERR " .. name .. " doesn't load: " .. tostring(err)) os.exit(1) end
+    setfenv(chunk, env)
+    local ok, err2 = pcall(chunk)
+    if not ok then print("ERR " .. name .. " fails: " .. tostring(err2)) os.exit(1) end
+end
 for k in pairs(env) do
     if k ~= "ParsePartoutArmoryData" then print("ERR it sets the global " .. tostring(k)) os.exit(1) end
 end
@@ -580,11 +808,35 @@ print("VERSION " .. _VERSION)
 print("FORMAT " .. tostring(d.format))
 print("BUILT " .. tostring(d.built))
 print("GUILD " .. tostring(d.guild))
+local function num(v) return type(v) == "number" end
+local function bad(what) print("ERR a malformed " .. what) os.exit(1) end
 for id, c in pairs(d.chars) do
-    if type(id) ~= "number" or type(c) ~= "table" or (c.a ~= nil and c.a ~= 1) then
-        print("ERR a malformed character entry") os.exit(1)
+    if type(id) ~= "number" or type(c) ~= "table" or (c.a ~= nil and c.a ~= 1) then bad("character entry") end
+    local sid = string.format("%d", id)
+    if c.a == 1 then print("A " .. sid) end
+    if c.g ~= nil then
+        if type(c.g) ~= "table" or #c.g ~= 17 or (c.ug ~= nil and not num(c.ug)) then bad("equipment") end
+        for i = 1, 17 do
+            local s = c.g[i]
+            if not (s == false or (type(s) == "table" and num(s[1]) and num(s[2]))) then bad("equipment slot") end
+        end
+        print("G " .. sid)
     end
-    if c.a == 1 then print("A " .. string.format("%d", id)) end
+    if c.t ~= nil then
+        local t = c.t
+        if type(t) ~= "table" or not num(t.active) or type(t[t.active]) ~= "table" or #t > 2
+            or (c.ut ~= nil and not num(c.ut)) then bad("talents") end
+        for _, g in ipairs(t) do
+            if not (num(g[1]) and num(g[2]) and num(g[3])) or (#g - 3) % 2 ~= 0 or (g.x ~= nil and #g ~= 3) then
+                bad("talent group")
+            end
+        end
+        print("T " .. sid)
+    end
+end
+if d.talents ~= nil then
+    if type(d.talents) ~= "table" or type(d.talents.classes) ~= "table" then bad("Talents.lua") end
+    print("TALENTS " .. tostring(d.talents.rev))
 end
 """
 
@@ -597,39 +849,60 @@ def find_lua():
     return None
 
 
-def load_check(zip_path, guild, lua=None):
-    """Loads the zip's Data.lua in Lua 5.1: (failures, ids with a = 1, portrait file ids)."""
+def toc_files(toc):
+    """The Lua files a TOC loads, in order."""
+    return [l.strip() for l in toc.splitlines()
+            if l.strip() and not l.startswith("#") and l.strip().lower().endswith(".lua")]
+
+
+def pack_check(zip_path, guild, lua=None):
+    """Loads the zip's Lua files in its TOC's order, in Lua 5.1: {"fails", "a", "files", "g",
+    "t", "talents"}: the ids with a = 1, the portrait files, the ids with equipment and with
+    talents, and Talents.lua's rev (None without it)."""
     lua = lua or find_lua()
+    out = {"fails": [], "a": set(), "files": set(), "g": set(), "t": set(), "talents": None}
     with zipfile.ZipFile(zip_path) as z:
         names = z.namelist()
-        data = z.read("%s/Data.lua" % PACK) if "%s/Data.lua" % PACK in names else None
+        toc = z.read("%s/%s.toc" % (PACK, PACK)).decode("utf-8") if "%s/%s.toc" % (PACK, PACK) in names else None
+        luas = toc_files(toc) if toc is not None else ["Data.lua"]
+        sources = [(n, z.read("%s/%s" % (PACK, n)) if "%s/%s" % (PACK, n) in names else None) for n in luas]
     prefix = "%s/Portraits/%d/" % (PACK, PORTRAIT)
-    files = set()
     bad_names = []
     for n in names:
         if n.startswith(prefix):
             m = re.fullmatch(r"([0-9]+)\.tga", n[len(prefix):])
             if m:
-                files.add(int(m.group(1)))
+                out["files"].add(int(m.group(1)))
             else:
                 bad_names.append(n)
-    fails = ["the zip holds %s" % n for n in bad_names]
+    fails = out["fails"]
+    fails += ["the zip holds %s" % n for n in bad_names]
     if not names or any(not n.startswith(PACK + "/") for n in names):
         fails.append("the zip's root isn't %s/" % PACK)
-    if data is None:
-        return fails + ["the zip has no Data.lua"], set(), files
+    missing = [n for n, data in sources if data is None]
+    if "Data.lua" not in luas or missing:
+        fails += ["the zip has no %s" % n for n in (missing or ["Data.lua"])]
+        return out
+    for n in names:
+        if n.endswith(".lua") and n[len(PACK) + 1:] not in luas:
+            fails.append("the TOC doesn't load %s" % n)
     if lua is None:
-        return fails + ["no Lua 5.1 to load Data.lua (PARSEPARTOUT_LUA)"], set(), files
+        fails.append("no Lua 5.1 to load Data.lua (PARSEPARTOUT_LUA)")
+        return out
     with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / "Data.lua").write_bytes(data)
+        paths = []
+        for n, data in sources:
+            (Path(tmp) / n).write_bytes(data)
+            paths.append(str(Path(tmp) / n))
         (Path(tmp) / "check.lua").write_text(_LUA_CHECK, encoding="utf-8")
-        r = subprocess.run([lua, str(Path(tmp) / "check.lua"), str(Path(tmp) / "Data.lua")],
+        r = subprocess.run([lua, str(Path(tmp) / "check.lua")] + paths,
                            capture_output=True, text=True, timeout=120)
-    out = r.stdout.splitlines()
-    errs = [l[4:] for l in out if l.startswith("ERR ")]
+    lines = r.stdout.splitlines()
+    errs = [l[4:] for l in lines if l.startswith("ERR ")]
     if r.returncode or errs:
-        return fails + (errs or ["Lua exited %d: %s" % (r.returncode, r.stderr.strip()[:200])]), set(), files
-    head = dict(l.split(" ", 1) for l in out if not l.startswith("A "))
+        fails += errs or ["Lua exited %d: %s" % (r.returncode, r.stderr.strip()[:200])]
+        return out
+    head = dict(l.split(" ", 1) for l in lines if l.split(" ", 1)[0] not in ("A", "G", "T"))
     if head.get("VERSION") != "Lua 5.1":
         fails.append("%s is %s, not Lua 5.1" % (lua, head.get("VERSION")))
     if head.get("FORMAT") != str(FORMAT):
@@ -638,7 +911,16 @@ def load_check(zip_path, guild, lua=None):
         fails.append("its built is %s" % head.get("BUILT"))
     if head.get("GUILD") != str(guild):
         fails.append("its guild is %s, not %d" % (head.get("GUILD"), guild))
-    return fails, {int(l[2:]) for l in out if l.startswith("A ")}, files
+    for key in ("A", "G", "T"):
+        out[key.lower()] = {int(l[2:]) for l in lines if l.startswith(key + " ")}
+    out["talents"] = head.get("TALENTS")
+    return out
+
+
+def load_check(zip_path, guild, lua=None):
+    """(failures, ids with a = 1, portrait file ids): pack_check's first three."""
+    c = pack_check(zip_path, guild, lua)
+    return c["fails"], c["a"], c["files"]
 
 
 def _ratio(n, d):
@@ -673,11 +955,30 @@ def checks(b, last, lua=None):
             "%s of the last pack's characters still in the roster have data" % _ratio(kept, len(remaining)))
     else:
         out.append(("last pack", "skip", "no published pack yet"))
-    fails, a_ids, files = load_check(b["zip"], b["guild"], lua)
-    add("pack loads", not fails, "; ".join(fails) or "Data.lua runs in Lua 5.1")
+    c = pack_check(b["zip"], b["guild"], lua)
+    fails, a_ids, files = c["fails"], c["a"], c["files"]
+    add("pack loads", not fails, "; ".join(fails) or "its Lua runs in Lua 5.1, in the TOC's order")
     if not fails:
         add("portrait files", a_ids == files == b["portraits"],
             "a = 1 on %d, %d files, %d built" % (len(a_ids), len(files), len(b["portraits"])))
+    if b.get("sheet"):
+        # The sheet's coverage gates only its own keys: reported, never a FAIL.
+        n = len(b["eligible"])
+        for name, ids, floor in (("equipment", b["gear"], COVER_GEAR), ("talents", b["talents"], COVER_TALENTS)):
+            gone = [d for d in b["dropped"] if d.startswith(name)]
+            out.append((name, "skip" if gone else "ok",
+                        ("left out of the pack: %s, under %d %%" % (gone[0].split(" ", 1)[1], floor * 100))
+                        if gone else _ratio(len(ids), n)))
+        if b["talents"]:
+            out.append(("talent detail", "ok", "%s groups placed node by node"
+                        % _ratio(b["placed"], b["groups"])))
+        if not fails:
+            add("sheet in the pack", c["g"] == b["gear"] and c["t"] == b["talents"]
+                and (c["talents"] is not None) == bool(b["talents"]),
+                "g on %d, t on %d, Talents.lua %s" % (len(c["g"]), len(c["t"]),
+                                                      "rev %s" % c["talents"] if c["talents"] else "absent"))
+    elif not fails and (c["g"] or c["t"] or c["talents"]):
+        add("sheet in the pack", False, "equipment or talents in a pack built without the sheet")
     return out
 
 
@@ -1231,7 +1532,8 @@ def install(work, at=None, git=git, tasks=None, python=None, now=None):
     config = load_config(CONFIG)
     files = {"armory_pack.py": HERE / "armory_pack.py", "armory_pack.json": CONFIG,
              "armory.py": locate("armory.py", "Tools/Armory/armory.py"),
-             "run.ps1": HERE / "armory_run.ps1"}
+             "run.ps1": HERE / "armory_run.ps1",
+             "armory_talents.json": HERE / "armory_talents.json"}
     csv_path = sla_csv(config["skill_line_ability_build"])
     files[csv_path.name] = csv_path
     iface = interface()
@@ -1281,6 +1583,10 @@ def report(b, results, due):
         say("  misses: " + ", ".join("%s %d" % kv for kv in sorted(b["misses"].items())))
     say("  Data.lua %d KB, portraits %d KB, zip %d KB" % (
         size(b["folder"] / "Data.lua"), portraits, size(b["zip"])))
+    if b.get("sheet"):
+        say("  sheet: equipment on %d, talents on %d (%d of %d groups placed)%s" % (
+            len(b["gear"]), len(b["talents"]), b["placed"], b["groups"],
+            "; left out: " + ", ".join(b["dropped"]) if b["dropped"] else ""))
     say("  %s" % b["folder"])
     for name, state, detail in results:
         say("  %-4s %-15s %s" % (state, name, detail))
@@ -1312,7 +1618,7 @@ def _build_or_run(args, armory, transport, now):
                        transport=transport)
         state = read_state(WORK)
         b = build(armory, config, WORK, recipes, iface, template, now=now,
-                  fetch_errors=fetch_errors)
+                  fetch_errors=fetch_errors, sheet=True if args.sheet else None)
         results = checks(b, baseline_of(state))
         report(b, results, upload_due(b["hash"], newest_hosted(state), b["built"]))
         return EXIT_CHECK if any(state == "FAIL" for _, state, _ in results) else EXIT_OK
@@ -1322,7 +1628,9 @@ def main(argv=None, armory=None, transport=None, tasks=None, git_run=None, now=N
     global _log
     p = argparse.ArgumentParser(prog="armory_pack.py", description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("build", help="build the pack in the work folder and check it (no upload)")
+    bp = sub.add_parser("build", help="build the pack in the work folder and check it (no upload)")
+    bp.add_argument("--sheet", action="store_true",
+                    help="with the equipment and talents (#134), whatever the configuration says")
     r = sub.add_parser("run", help="build, check, and upload when due (the task's command)")
     r.add_argument("--first", action="store_true", help="the first upload, by hand, with the owner's OK")
     r.add_argument("--rebaseline", action="store_true",

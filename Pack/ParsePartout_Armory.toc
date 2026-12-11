@@ -10,3 +10,4 @@
 ## X-Curse-Project-ID: @curse-project@
 
 Data.lua
+Talents.lua

@@ -3,6 +3,7 @@
   "guild_id": 212003,
   "min_level": 10,
   "skill_line_ability_build": "1.60.1.71139",
+  "talent_build": "1.60.1.71346",
   "curseforge_project": 1851901,
   "curseforge_game_version": 17053,
   "curseforge_requires": {"slug": "parse-partout", "project": 1787925}

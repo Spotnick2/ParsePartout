@@ -4,7 +4,8 @@
 
 Les données de l'Armurerie pour **Parse Partout**, l'addon de la guilde Parse Partout sur
 WoW: Forever. Avec ce pack, l'annuaire de la guilde montre ce que le jeu ne dit pas sur un membre :
-ses vrais niveaux de métier, ses recettes connues et son portrait.
+ses vrais niveaux de métier, ses recettes connues et son portrait, et bientôt son équipement et
+ses talents.
 
 - **Il faut Parse Partout.** Seul, le pack ne fait rien. Parse Partout le charge la première fois
   que l'annuaire s'affiche, et fonctionne comme avant sans lui.
@@ -20,11 +21,14 @@ N'importe qui peut télécharger un addon sur CurseForge. Pour chaque membre de 
 - son numéro sur l'Armurerie;
 - ses métiers et leur niveau;
 - ses recettes connues;
-- le portrait que l'Armurerie fait de lui.
+- le portrait que l'Armurerie fait de lui;
+- bientôt, son équipement (sans la chemise ni le tabard) et ses talents, ceux de ses deux
+  spécialisations. La guilde sera prévenue avant le premier pack qui les contient.
 
 Il ne contient aucun nom. Mais chaque numéro mène à un personnage sur l'Armurerie publique : lu
 avec l'API publique, le pack dit qui fait partie de Parse Partout et ce qu'il fabrique. Tout cela
 est déjà public sur l'Armurerie, un personnage à la fois; le pack le rassemble pour la guilde.
+Le pack contient aussi les arbres de talents du jeu, les mêmes pour tous.
 
 - **Pour ne plus y figurer,** chuchotez à un officier ou écrivez-lui sur le Discord. Vos
   personnages sont retirés du prochain pack, le jour même, et les versions qui les contenaient
@@ -39,7 +43,7 @@ est déjà public sur l'Armurerie, un personnage à la fois; le pack le rassembl
 
 The Armory data for **Parse Partout**, the Parse Partout guild's addon on WoW: Forever. With this
 pack, the guild directory shows what the game can't tell about a guildmate: their real profession
-skill, their known recipes and their portrait.
+skill, their known recipes and their portrait, and soon their equipment and talents.
 
 - **It needs Parse Partout.** On its own, the pack does nothing. Parse Partout loads it the first
   time the directory shows, and works as before without it.
@@ -55,11 +59,14 @@ holds:
 - their Armory id;
 - their professions and skill;
 - their known recipes;
-- the Armory's portrait of them.
+- the Armory's portrait of them;
+- soon, their equipment (without the shirt or tabard) and their talents, both specializations'.
+  The guild will be told before the first pack that holds them.
 
 It holds no names. But each id leads to a character on the public Armory: read with the public
 API, the pack says who is in Parse Partout and what they craft. All of it is already public on
-the Armory, one character at a time; the pack gathers it for the guild.
+the Armory, one character at a time; the pack gathers it for the guild. The pack also holds the
+game's talent trees, the same for everyone.
 
 - **To be left out,** whisper an officer or message one on the Discord. Your characters leave the
   next pack, that day, and the versions that held them are deleted from CurseForge.
