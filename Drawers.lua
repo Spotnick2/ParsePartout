@@ -424,8 +424,10 @@ end
 
 -- Closed, sliding; at once (`now`) when the Armory sheet takes its place
 -- (#134: one drawer at a time, the list's width back before it opens).
+-- now: at once, also a drawer still sliding in from an earlier close (the
+-- Armory sheet opening mid-slide gets the list's width back: Codex on #139).
 function Drawers.Close(now)
-    if not current then return end
+    if not current and not (now and anim) then return end
     current = nil
     if now then
         anim = nil

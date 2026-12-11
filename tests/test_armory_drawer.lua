@@ -222,8 +222,7 @@ eq(lines[5], "Cliquer pour voir l'arbre", "  then the hint")
 eq(#lines, 5, "  the unlearned left out")
 WoW.answerItems()
 WoW.advance(0)
-trees[1]._scripts.OnEnter(trees[1])
-eq(GameTooltip._lines[4], "Talent B\t2/2", "  then its name")
+eq(GameTooltip._lines[4], "Talent B\t2/2", "  then its name, under the pointer")
 trees[1]._scripts.OnLeave(trees[1])
 click(p.groups[2])
 eq(Dr.Group(), 2, "the other group")
@@ -294,6 +293,13 @@ check(not Dr.IsShown(), "Équipes closes the sheet")
 eq(D.Current(), "teams", "  and opens")
 click(rowOf("Lune Verger"))
 check(Dr.IsShown() and D.Current() == nil, "the sheet closes Équipes at once")
+click(panel.teams)
+click(panel.teams)
+check(D._test.clip():IsShown(), "Équipes sliding in")
+click(rowOf("Lune Verger"))
+check(Dr.IsShown() and not D._test.clip():IsShown(), "  the sheet finishes that slide at once")
+click(rowOf("Lune Verger"))
+WoW.tick(PP.Dock.SLIDE)
 
 -- A load left behind: the same ring on two characters, the drawer switched,
 -- then closed before the answer. Nothing redraws, nothing is asked again.
@@ -482,7 +488,7 @@ check(not Dr.IsShown(), "the pack expiring closes it")
 check(not Dr.On(), "  and the rows fold again")
 
 --------------------------------------------------------------------------------
--- In the guild window: past the side tabs, nothing of Blizzard's moved
+-- In the guild window: the side tabs riding the drawer's outer edge
 --------------------------------------------------------------------------------
 WoW.pack.built = BUILT
 PP.Window.Hide()
@@ -496,22 +502,57 @@ panel = A.Panel()
 check(panel:IsVisible() and A.HostKind() == "guild", "the Annuaire in the guild window")
 local function geometry(w, v) rawset(w, "_right", v) end
 geometry(cf, 800); geometry(cf.ChatTab, 830); geometry(tab, 832); UIParent._right = 2000
-local chatPoints = #cf.ChatTab._points
+local function chatOn() local q = cf.ChatTab._points[1]; return q[2], q[1], q[3], q[4], q[5] end
+local tabOn = tab._points[1][2]
+local under = CreateFrame("Frame", nil, cf)
+under:SetPoint("TOPLEFT", cf, "BOTTOMRIGHT", 0, 0)
 click(rowOf("Lune Verger"))
 check(Dr.IsShown(), "a row's click opens the sheet there")
 eq(dock.clip:GetParent(), cf, "  hung from the guild window")
 local pt = dock.clip._points[1]
 eq(pt[1], "TOPLEFT", "  its left edge")
 eq(pt[2], cf, "  on the window's right")
-eq(pt[4], 32, "  past the side tabs' outer edge")
+eq(pt[4], 0, "  right on it")
 eq(Dr.Side(), "right", "  on the right")
-eq(#cf.ChatTab._points, chatPoints, "  no tab moved")
+local on, a, b, x, y = chatOn()
+eq(on, dock.panel, "  the side tabs carried on the drawer's outer edge")
+check(a == "TOPLEFT" and b == "TOPRIGHT" and x == 0 and y == -36, "  their point's shape and offsets kept")
+eq(#cf.ChatTab._points, 1, "  one point, as found")
+eq(tab._points[1][2], tabOn, "  ours, hung from Chat's, untouched")
+eq(under._points[1][2], cf, "  a frame under the window's corner, not beside its edge, stays")
+WoW.tick(PP.Dock.SLIDE)
+click(rowOf("Lune Verger"))
+eq((chatOn()), dock.panel, "  sliding in, the tabs still ride it")
+WoW.tick(PP.Dock.SLIDE)
+on, a, b, x, y = chatOn()
+check(on == cf and a == "TOPLEFT" and b == "TOPRIGHT" and x == 0 and y == -36, "  shut: the tabs back on the window, as found")
+-- A tab its owner has placed meanwhile stays where its owner put it.
+click(rowOf("Lune Verger"))
+cf.ChatTab:ClearAllPoints()
+cf.ChatTab:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 5, -5)
 click(rowOf("Lune Verger"))
 WoW.tick(PP.Dock.SLIDE)
-UIParent._right = 1000
+eq((chatOn()), UIParent, "  a tab placed since stays")
+cf.ChatTab:ClearAllPoints()
+cf.ChatTab:SetPoint("TOPLEFT", cf, "TOPRIGHT", 0, -36)
+-- The screen's edge: the left, the tabs left alone; the tabs' own width counts.
+UIParent._right = 1140
 click(rowOf("Lune Verger"))
-eq(Dr.Side(), "left", "the left when the right would leave the screen")
+eq(Dr.Side(), "left", "the left when the drawer and the tabs would leave the screen")
 eq(dock.clip._points[1][1], "TOPRIGHT", "  its right edge on the window's left")
+eq((chatOn()), cf, "  the tabs stay on the window")
+-- Open, it follows its window: moved where the right fits, it turns right.
+UIParent._right = 2000
+WoW.tick(Dr.WATCH / 2)
+eq(Dr.Side(), "left", "  not before its check")
+WoW.tick(Dr.WATCH / 2)
+eq(Dr.Side(), "right", "  the window moved: on the right again")
+eq((chatOn()), dock.panel, "  the tabs carried")
+eq(T.dock().X(), 0, "  out")
+UIParent._right = 1000
+WoW.tick(Dr.WATCH)
+eq(Dr.Side(), "left", "  and back to the left")
+eq((chatOn()), cf, "  the tabs given back")
 click(PP.GuildTab._test.tab())
 cf:clickTab("RosterTab", "CHAT")
 check(not Dr.IsShown(), "a Blizzard tab closes it with the panel")
