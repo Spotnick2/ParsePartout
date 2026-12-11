@@ -634,11 +634,16 @@ for i, person in ipairs(Demo.PEOPLE) do
         check(PP.ArmorySheet.DecodeGear(table.concat(slots, ";")) ~= nil, "  person " .. i .. "'s gear decodes")
     end
 end
+local realRace = PP.API.RaceName
+PP.API.RaceName = function(id) return id == 95 and "Éolide de l'Ordre suprême" or nil end
 Demo.Start("1")
+PP.API.RaceName = realRace
 check(Dr.IsShown() and Dr.Selected().demo ~= nil, "/pp demo armurerie 1: the sheet on an invented priest")
+eq(Dr.Selected().char.race, "Éolide de l'Ordre suprême", "  of the longest race, the client's name")
 p = dock.panel
 check(p.name:GetText():find("Ysolde Démo", 1, true), "  named")
-eq(p.info:GetText(), "Niveau 60 Prêtre", "  her class")
+eq(p.info:GetText(), "Niveau 60 Éolide de l'Ordre suprême Prêtre", "  her race and class")
+eq(p.info:GetStringHeight(), 28, "  on two lines")
 eq(p.guild:GetText(), "|cffa0a0a0Raider|r · " .. A.TeamText("orange"), "  and team")
 eq(p.date:GetText(), "Mis à jour il y a 14 h", "  both snapshots the same age")
 eq(T.trees()[1].points:GetText(), "10", "  on the pack's trees")

@@ -14,8 +14,10 @@ PP.ArmoryDemo = Demo
 -- 4 back, 5 chest, 6 wrist, 7 hands, 8 waist, 9 legs, 10 feet, 11-12 fingers,
 -- 13-14 trinkets, 15 main hand, 16 off hand, 17 ranged.
 Demo.PEOPLE = {
-    -- A full set: a staff (the off-hand held), a wand, enchants, two groups with partial ranks.
-    { name = "Ysolde Démo", class = "PRIEST", level = 60, talents = { 1, { 21, 30, 0 }, { 0, 11, 40 } },
+    -- A full set: a staff (the off-hand held), a wand, enchants, two groups with partial ranks;
+    -- the client's longest race name, 95 (High Order Skyborne, Éolide de l'Ordre suprême), so
+    -- the header's second line wraps.
+    { name = "Ysolde Démo", class = "PRIEST", race = 95, level = 60, talents = { 1, { 21, 30, 0 }, { 0, 11, 40 } },
       gear = { [1] = "21517:0", [2] = "18814:0", [3] = "21354:0", [4] = "22658:0", [5] = "21663:1891",
                [6] = "22655:0", [7] = "22654:2614", [8] = "22761:0", [9] = "21530:0", [10] = "21373:0",
                [11] = "21681:0", [12] = "19147:0", [13] = "21625:0", [14] = "19395:0", [15] = "21275:2504",
@@ -92,7 +94,8 @@ function Demo.Start(arg)
     local now = time()
     local names = rawget(_G, "LOCALIZED_CLASS_NAMES_MALE")
     local c = { name = person.name, guid = "Demo-" .. n, classToken = person.class, level = person.level,
-                class = type(names) == "table" and names[person.class] or nil, rank = "Raider", online = true }
+                class = type(names) == "table" and names[person.class] or nil, race = PP.API.RaceName(person.race),
+                rank = "Raider", online = true }
     local entry
     if person.gear or person.talents or person.totals then
         -- The first's two snapshots the same age (said once), the others' apart.
