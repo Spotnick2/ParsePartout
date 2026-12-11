@@ -35,6 +35,7 @@ CraftersNeeds.lua
 Crafters.lua
 Roster.lua
 Armory.lua
+ArmorySheet.lua
 Levels.lua
 CoreLeadGate.lua
 Accounts.lua
@@ -42,6 +43,7 @@ Comm.lua
 GroupesLive.lua
 Annuaire.lua
 Drawers.lua
+Dock.lua
 Window.lua
 Releases.lua
 WhatsNew.lua

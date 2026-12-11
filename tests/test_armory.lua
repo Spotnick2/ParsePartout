@@ -86,6 +86,14 @@ local panel = Ar.Panel()
 check(panel:IsVisible(), "the Annuaire shows")
 eq(WoW.packLoads, 1, "the pack loads the first time it shows")
 eq(T.status(), "loaded", "  and is accepted")
+-- The talent trees (#134): through the same checks as the characters.
+eq(A.Definitions(), nil, "no Talents.lua: no trees")
+WoW.pack.talents = { rev = 1, classes = {} }
+eq(A.Definitions(), WoW.pack.talents, "Talents.lua's trees")
+eq(A.Definitions(BUILT + 31 * DAY), nil, "  none past 30 days")
+WoW.pack.talents = "not a table"
+eq(A.Definitions(), nil, "  nor a malformed one")
+WoW.pack.talents = nil
 Ar.Refresh()
 Ar.Refresh()
 eq(WoW.packLoads, 1, "  once a session")

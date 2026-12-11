@@ -147,6 +147,13 @@ function Armory.Data(now)
     return data
 end
 
+-- The pack's talent trees (its Talents.lua, #134), or nil: read through the
+-- same checks as the characters.
+function Armory.Definitions(now)
+    local d = Armory.Data(now)
+    return d and type(d.talents) == "table" and d.talents or nil
+end
+
 -- A character's entry in the pack, by its GUID, or nil.
 function Armory.ForGuid(guid, now)
     local d = Armory.Data(now)
