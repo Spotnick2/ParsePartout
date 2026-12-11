@@ -148,6 +148,10 @@ toujours ses alts.
 Il faut le pack du 11 décembre 2026 ou plus récent ; sans lui, un clic replie la ligne comme
 avant. L'option **Fiche de l'Armurerie** (page Annuaire) la désactive.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/armory-sheet.png" alt="La fiche de l'Armurerie à côté de l'annuaire (un client anglais, noms cachés) : un paladin mort-vivant de niveau 60, raider d'Orange, ses deux spécialisations, et son arbre Vindicte dessiné, chaque talent à son rang" width="780">
+</p>
+
 **Ses données** viennent de l'Armurerie de Blizzard, par l'API de Battle.net. Le pack est refait
 chaque jour, et une nouvelle version sort quand ses données ont changé, au moins tous les 14
 jours ; sa version est leur date (`2026.12.04` : le 4 décembre 2026). Le bas de la liste dit de
@@ -617,6 +621,10 @@ clicking the same one again closes it; a player's arrow still unfolds their alts
 
 It needs the pack of December 11, 2026 or newer; without it, a click folds the row as before.
 The **Armory sheet** option (Directory page) turns it off.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/armory-sheet.png" alt="The Armory sheet beside the directory (an English client, names hidden): a level 60 Undead Paladin, an Orange raider, both specs, and the Retribution tree drawn, each talent at its rank" width="780">
+</p>
 
 **Its data** comes from Blizzard's Armory, through Battle.net's API. The pack is rebuilt every
 day, and a new version comes out when its data changed, at least every 14 days; its version is

@@ -1,0 +1,98 @@
+{
+  "note": "The Armory sheet (#134), the owner's English client, 2026-12-11: a paladin's sheet on its Retribution tree, beside the directory. Every guildmate's name pixelated, the sheet's name and Armory portrait too; the community names on the side tabs pixelated; cropped to the two windows.",
+  "size": [
+    3840,
+    2160
+  ],
+  "out": "armory-sheet.png",
+  "crop": [
+    25,
+    205,
+    2120,
+    768
+  ],
+  "regions": [
+    {
+      "rect": [
+        487,
+        417,
+        358,
+        71
+      ],
+      "block": 14,
+      "note": "the directory's names, first two rows"
+    },
+    {
+      "rect": [
+        487,
+        525,
+        358,
+        251
+      ],
+      "block": 14,
+      "note": "the directory's names, the Parse Orange rows"
+    },
+    {
+      "rect": [
+        487,
+        812,
+        358,
+        72
+      ],
+      "block": 14,
+      "note": "the directory's names, the Parse Bleu rows"
+    },
+    {
+      "rect": [
+        487,
+        911,
+        358,
+        17
+      ],
+      "block": 8,
+      "note": "the next row's top, cut by the list's edge"
+    },
+    {
+      "rect": [
+        127,
+        484,
+        190,
+        172
+      ],
+      "block": 14,
+      "note": "the two communities' names on the side tabs"
+    },
+    {
+      "rect": [
+        1618,
+        261,
+        270,
+        36
+      ],
+      "block": 12,
+      "note": "the sheet's character name"
+    },
+    {
+      "rect": [
+        1514,
+        261,
+        94,
+        92
+      ],
+      "mode": "blur",
+      "radius": 16,
+      "note": "the character's Armory portrait"
+    },
+    {
+      "rect": [
+        230,
+        800,
+        110,
+        85
+      ],
+      "mode": "blur",
+      "radius": 10,
+      "note": "another addon's quest text behind the side panel"
+    }
+  ]
+}
