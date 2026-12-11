@@ -20,8 +20,11 @@ local Drawer = {}
 PP.ArmoryDrawer = Drawer
 
 Drawer.WIDTH = 320
-Drawer.ROW_H = 18
-Drawer.SECTION_H = 20
+Drawer.ROW_H = 20
+Drawer.SECTION_H = 22
+Drawer.SLOT_W = 66                    -- the slot's name, beside each item
+Drawer.CHECK = 130751                 -- the client's UI-CheckBox-Check: the active group's mark
+Drawer.GOLD = { 1, 0.82, 0 }          -- the group and the tree shown
 Drawer.BG = { 0.07, 0.06, 0.05, 1 }
 Drawer.INSET = { left = 2, top = -21, right = -2, bottom = 2 }
 Drawer.FULL = { 1, 0.82, 0 }          -- a talent fully learned: gold
@@ -104,10 +107,37 @@ local function plain(v)
     return v
 end
 
+-- A dark tile with a thin edge, gold when it is the one shown (Astra's
+-- review: no red button, no green text).
+local function tile(b)
+    b.edge = b:CreateTexture(nil, "BACKGROUND", nil, 0)
+    b.edge:SetAllPoints(b)
+    b.fill = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+    b.fill:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    b.fill:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    b.fill:SetColorTexture(0.12, 0.11, 0.10, 1)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", b.fill, "TOPLEFT", 0, 0)
+    hl:SetPoint("BOTTOMRIGHT", b.fill, "BOTTOMRIGHT", 0, 0)
+    hl:SetColorTexture(1, 1, 1, 0.08)
+end
+local function mark(b, on)
+    b.marked = on
+    local c = Drawer.GOLD
+    if on then b.edge:SetColorTexture(c[1], c[2], c[3], 1) else b.edge:SetColorTexture(1, 1, 1, 0.15) end
+end
+
 local function build()
     dock = PP.Dock.New(UIParent, { width = Drawer.WIDTH, bg = Drawer.BG, inset = Drawer.INSET,
                                    onClose = function() Drawer.Hide(true) end })
     local p = dock.panel
+    -- The title in the panel's own title bar, else ours (CraftersPanel's).
+    local tc = p.TitleContainer
+    p.title = type(tc) == "table" and type(tc.TitleText) == "table" and tc.TitleText or nil
+    if not p.title then
+        p.title = font(p, "GameFontNormal", "CENTER")
+        p.title:SetPoint("TOP", p, "TOP", 0, -6)
+    end
     p.portrait = p:CreateTexture(nil, "ARTWORK")
     p.portrait:SetSize(48, 48)
     p.portrait:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -30)
@@ -119,12 +149,23 @@ local function build()
     p.info:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -4)
     p.info:SetPoint("RIGHT", p, "RIGHT", -12, 0)
     p.info:SetWordWrap(false)
-    -- The talent groups (Spé 1, Spé 2) and the three trees.
+    -- The talent groups ("1 · Givre", "2 · Feu"), the one shown edged in
+    -- gold, the active one checked; then the three trees.
     p.groups = {}
+    local half = (Drawer.WIDTH - 28 - 6) / 2
     for i = 1, 2 do
-        local b = API.SafeFrame("Button", p, "UIPanelButtonTemplate")
-        b:SetSize(64, 20)
-        b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12 - (2 - i) * 68, -84)
+        local b = CreateFrame("Button", nil, p)
+        b:SetSize(half, 22)
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", 14 + (i - 1) * (half + 6), -84)
+        tile(b)
+        b.label = font(b, "GameFontHighlight", "CENTER")
+        b.label:SetPoint("LEFT", b, "LEFT", 6, 0)
+        b.label:SetPoint("RIGHT", b, "RIGHT", -20, 0)
+        b.label:SetWordWrap(false)
+        b.check = b:CreateTexture(nil, "OVERLAY")
+        b.check:SetTexture(Drawer.CHECK)
+        b.check:SetSize(16, 16)
+        b.check:SetPoint("RIGHT", b, "RIGHT", -3, 0)
         b:SetScript("OnClick", function() Drawer.ShowGroup(i) end)
         b:SetScript("OnEnter", function(self)
             if not self.active then return end
@@ -135,57 +176,50 @@ local function build()
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         p.groups[i] = b
     end
+    -- Where the groups go when there is no choice: why (no talents, the
+    -- points only).
     p.talentNote = font(p, "GameFontDisableSmall", "LEFT")
-    p.talentNote:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -88)
-    p.talentNote:SetPoint("RIGHT", p.groups[1], "LEFT", -6, 0)
+    p.talentNote:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -89)
+    p.talentNote:SetPoint("RIGHT", p, "RIGHT", -14, 0)
     p.talentNote:SetWordWrap(false)
+    local third = (Drawer.WIDTH - 28 - 8) / 3
     for i = 1, 3 do
         local b = CreateFrame("Button", nil, p)
-        b:SetSize(92, 34)
-        b:SetPoint("TOPLEFT", p, "TOPLEFT", 14 + (i - 1) * 98, -110)
+        b:SetSize(third, 36)
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", 14 + (i - 1) * (third + 4), -112)
+        tile(b)
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetSize(28, 28)
-        b.icon:SetPoint("LEFT", b, "LEFT", 2, 0)
+        b.icon:SetPoint("LEFT", b, "LEFT", 4, 0)
         b.name = font(b, "GameFontHighlightSmall", "LEFT")
         b.name:SetPoint("TOPLEFT", b.icon, "TOPRIGHT", 4, -1)
         b.name:SetPoint("RIGHT", b, "RIGHT", 0, 0)
         b.name:SetWordWrap(false)
         b.points = font(b, "GameFontNormal", "LEFT")
         b.points:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMRIGHT", 4, 1)
-        local hl = b:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints(b)
-        hl:SetColorTexture(1, 1, 1, 0.08)
-        b.sel = b:CreateTexture(nil, "BACKGROUND")
-        b.sel:SetAllPoints(b)
-        b.sel:SetColorTexture(1, 0.82, 0, 0.18)
-        b.sel:Hide()
         b:SetScript("OnEnter", function(self) Drawer.TreeTooltip(self, self.index) end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b:SetScript("OnClick", function(self) Drawer.ShowTree(self.index) end)
         b.index = i
         treeButtons[i] = b
     end
-    -- The equipment: a list scrolled by the wheel.
-    local scroll = CreateFrame("ScrollFrame", nil, p)
-    scroll:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -152)
-    scroll:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -10, 28)
-    scroll:EnableMouseWheel(true)
+    -- The equipment: a list with the game's slim scroll bar, shown when the
+    -- list runs past the drawer (the owner: scrolled, but no bar to see).
+    local scroll = CreateFrame("ScrollFrame", nil, p, "ScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -156)
+    scroll:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -26, 30)
+    if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
     local list = CreateFrame("Frame", nil, scroll)
-    list:SetSize(Drawer.WIDTH - 20, 10)
+    list:SetSize(Drawer.WIDTH - 36, 10)
     scroll:SetScrollChild(list)
-    scroll:SetScript("OnMouseWheel", function(self, delta)
-        local h = list:GetHeight() - self:GetHeight()
-        local y = math.max(0, math.min(math.max(h, 0), self:GetVerticalScroll() - delta * Drawer.ROW_H * 2))
-        self:SetVerticalScroll(y)
-    end)
     p.scroll, p.list = scroll, list
     p.empty = font(p, "GameFontDisable", "CENTER")
     p.empty:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, -20)
     p.empty:SetPoint("RIGHT", scroll, "RIGHT", 0, 0)
     -- The tree view (PR E): the same body, a tree in place of the list.
     p.treeArea = CreateFrame("Frame", nil, p)
-    p.treeArea:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
-    p.treeArea:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 0, 0)
+    p.treeArea:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -156)
+    p.treeArea:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -10, 30)
     p.treeArea:SetClipsChildren(true)
     p.treeArea:Hide()
     talentView = PP.ArmoryTalentTree.New(p.treeArea)
@@ -194,9 +228,16 @@ local function build()
     p.back:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 10, 5)
     p.back:SetScript("OnClick", function() Drawer.ShowEquipment() end)
     p.back:Hide()
-    p.date = font(p, "GameFontDisableSmall", "LEFT")
-    p.date:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 10)
-    p.date:SetPoint("RIGHT", p, "RIGHT", -12, 0)
+    -- How old the data is, once when both snapshots say the same; each on
+    -- hover.
+    p.dates = CreateFrame("Frame", nil, p)
+    p.dates:SetHeight(18)
+    p.dates:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -12, 6)
+    p.date = font(p.dates, "GameFontDisableSmall", "RIGHT")
+    p.date:SetAllPoints(p.dates)
+    p.date:SetWordWrap(false)
+    p.dates:SetScript("OnEnter", function(self) Drawer.DatesTooltip(self) end)
+    p.dates:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 local function sectionHeader(i)
@@ -216,16 +257,16 @@ local function itemRow(i)
     r:SetHeight(Drawer.ROW_H)
     r.slot = font(r, "GameFontDisableSmall", "LEFT")
     r.slot:SetPoint("LEFT", r, "LEFT", 4, 0)
-    r.slot:SetWidth(78)
+    r.slot:SetWidth(Drawer.SLOT_W)
     r.slot:SetWordWrap(false)
     r.icon = r:CreateTexture(nil, "ARTWORK")
-    r.icon:SetSize(16, 16)
-    r.icon:SetPoint("LEFT", r, "LEFT", 84, 0)
-    r.name = font(r, "GameFontHighlightSmall", "LEFT")
+    r.icon:SetSize(18, 18)
+    r.icon:SetPoint("LEFT", r, "LEFT", Drawer.SLOT_W + 8, 0)
+    r.name = font(r, "GameFontHighlight", "LEFT")
     r.name:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
     r.name:SetPoint("RIGHT", r, "RIGHT", -16, 0)
     r.name:SetWordWrap(false)
-    r.enchant = font(r, "GameFontGreenSmall", "RIGHT")
+    r.enchant = font(r, "GameFontGreen", "RIGHT")
     r.enchant:SetPoint("RIGHT", r, "RIGHT", -2, 0)
     local hl = r:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints(r)
@@ -394,13 +435,16 @@ end
 local function drawTalents(p)
     local t = model and model.talents
     local g = t and t.groups[group]
+    local both = t ~= nil and t.groups[1] ~= nil and t.groups[2] ~= nil
     for i = 1, 2 do
         local b = p.groups[i]
-        b:SetShown(t ~= nil and t.groups[1] ~= nil and t.groups[2] ~= nil)
+        b:SetShown(both)
         b.active = i == (t and t.active)
-        b:SetText(b.active and ("|cff20ff20" .. L("ARMORY_SHEET_GROUP", i) .. "|r") or L("ARMORY_SHEET_GROUP", i))
-        if b.SetEnabled then b:SetEnabled(i ~= group) end
+        b.label:SetText(Drawer.GroupLabel(t and t.groups[i], i))
+        b.check:SetShown(b.active)
+        mark(b, i == group)
     end
+    p.talentNote:SetShown(not both)
     if not g then
         p.talentNote:SetText(L(talentWhy()))
         for _, b in ipairs(treeButtons) do b:Hide() end
@@ -413,7 +457,7 @@ local function drawTalents(p)
         b.name:SetText(tree.name)
         b.points:SetText(tostring(tree.spent))
         b.icon:SetDesaturated(tree.spent == 0)
-        b.sel:SetShown(view == "tree" and treeIndex == i)
+        mark(b, view == "tree" and treeIndex == i)
         b:Show()
     end
 end
@@ -431,35 +475,86 @@ function Drawer.Draw()
         p.portrait:SetTexture(PP.Annuaire.ART.classes)
         PP.Annuaire.ClassIcon(p.portrait, c.classToken)
     end
+    p.title:SetText(L("ARMORY_SHEET_TITLE"))
     p.name:SetText(PP.Annuaire.Name(c, true))
-    local info = { c.level and L("ARMORY_SHEET_LEVEL", c.level) or nil }
-    if c.rank and c.rank ~= "" then info[#info + 1] = "|cffffd100" .. PP.Annuaire.Esc(c.rank) .. "|r" end
-    if selected.el and selected.el.section then info[#info + 1] = L("SECTION_" .. selected.el.section) end
-    p.info:SetText(table.concat(info, " · "))
+    p.info:SetText(Drawer.InfoLine(c, selected.el))
     if view == "tree" and not Drawer.TreeOf(treeIndex) then view = "gear" end
     p.scroll:SetShown(view == "gear")
     p.treeArea:SetShown(view == "tree")
     p.back:SetShown(view == "tree")
     p.back:SetText(L("ARMORY_SHEET_BACK"))
-    p.date:ClearAllPoints()
+    -- The dates: right of the back button in a tree, else the whole width.
+    p.dates:ClearAllPoints()
+    p.dates:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -12, 6)
     if view == "tree" then
         p.empty:Hide()
-        p.date:SetPoint("LEFT", p.back, "RIGHT", 8, 0)
+        p.dates:SetPoint("LEFT", p.back, "RIGHT", 8, 0)
         local tree = Drawer.TreeOf(treeIndex)
         talentView:Draw(tree, { tooltip = Drawer.NodeTooltip })
-        talentView:Fit(p.treeArea:GetWidth(), p.treeArea:GetHeight())
     else
-        p.date:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 10)
+        p.dates:SetPoint("LEFT", p, "LEFT", 14, 0)
         drawGear(p)
     end
-    p.date:SetPoint("RIGHT", p, "RIGHT", -12, 0)
     drawTalents(p)
-    local dates = {}
-    if model and model.gearDate then dates[#dates + 1] = L("ARMORY_SHEET_GEAR_DATE", PP.Annuaire.Ago(model.gearDate)) end
-    if model and model.talentDate and model.talents then
-        dates[#dates + 1] = L("ARMORY_SHEET_TALENT_DATE", PP.Annuaire.Ago(model.talentDate))
+    p.date:SetText(Drawer.DateLine())
+end
+
+-- The header's second line: "Niveau 60 Mage · Officier · Mauve": the level,
+-- the client's class name, the rank, the person's team (the one they lead,
+-- else the one they raid in), not the directory's section.
+function Drawer.InfoLine(c, el)
+    local first = c.level and L("ARMORY_SHEET_LEVEL", c.level) or nil
+    if type(c.class) == "string" and c.class ~= "" then
+        first = (first and (first .. " ") or "") .. PP.Annuaire.Esc(c.class)
     end
-    p.date:SetText(table.concat(dates, " · "))
+    local out = { first }
+    if c.rank and c.rank ~= "" then out[#out + 1] = "|cffffd100" .. PP.Annuaire.Esc(c.rank) .. "|r" end
+    local person = el and el.person
+    local team = person and (person.leads or person.team)
+    if team then out[#out + 1] = PP.Annuaire.TeamText(team) end
+    return table.concat(out, " · ")
+end
+
+-- A group's button: "1 · Givre" after its primary tree, or "Spé 1" when
+-- none leads (a tie, no points, the points only).
+function Drawer.GroupLabel(g, i)
+    local tree = g and g.primary and g.trees and g.trees[g.primary]
+    if tree and tree.name and tree.name ~= "" then return L("ARMORY_SHEET_GROUP_NAMED", i, tree.name) end
+    return L("ARMORY_SHEET_GROUP", i)
+end
+
+-- The snapshots' ages: each one shown (gear; talents when there are some).
+local function ages()
+    local out = {}
+    if model and model.gearDate then out[#out + 1] = { "ARMORY_SHEET_GEAR_DATE", PP.Annuaire.Ago(model.gearDate) } end
+    if model and model.talentDate and model.talents then
+        out[#out + 1] = { "ARMORY_SHEET_TALENT_DATE", PP.Annuaire.Ago(model.talentDate) }
+    end
+    return out
+end
+
+-- The footer: "Mis à jour il y a 14 h" once when every snapshot says the
+-- same, else each.
+function Drawer.DateLine()
+    local a = ages()
+    if #a == 0 then return "" end
+    local same = true
+    for _, x in ipairs(a) do if x[2] ~= a[1][2] then same = false end end
+    if same then return L("ARMORY_SHEET_UPDATED", a[1][2]) end
+    local out = {}
+    for _, x in ipairs(a) do out[#out + 1] = L(x[1], x[2]) end
+    return table.concat(out, " · ")
+end
+
+-- Its hover: each snapshot's age.
+function Drawer.DatesTooltip(owner)
+    local a = ages()
+    if #a == 0 then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+    for i, x in ipairs(a) do
+        if i == 1 then GameTooltip:SetText(L(x[1], x[2]), 1, 1, 1) else GameTooltip:AddLine(L(x[1], x[2]), 1, 1, 1) end
+    end
+    GameTooltip:Show()
 end
 
 -- A tree button's summary: its learned talents in tier then column order,

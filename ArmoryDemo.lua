@@ -90,13 +90,16 @@ function Demo.Start(arg)
     local person = Demo.PEOPLE[n]
     PP.Window.Show()
     local now = time()
+    local names = rawget(_G, "LOCALIZED_CLASS_NAMES_MALE")
     local c = { name = person.name, guid = "Demo-" .. n, classToken = person.class, level = person.level,
-                rank = "Raider", online = true }
+                class = type(names) == "table" and names[person.class] or nil, rank = "Raider", online = true }
     local entry
     if person.gear or person.talents or person.totals then
+        -- The first's two snapshots the same age (said once), the others' apart.
+        local ug = now - 14 * 3600
         entry = { g = gearString(person.gear), t = Demo.Talents(person, PP.Armory.Definitions()),
-                  ug = now - 5 * 3600, ut = now - 2 * 86400 }
+                  ug = ug, ut = n == 1 and ug or now - 2 * 86400 }
     end
-    return PP.ArmoryDrawer.ShowCharacter({ kind = "person", person = { main = c }, section = "orange" },
+    return PP.ArmoryDrawer.ShowCharacter({ kind = "person", person = { main = c, team = "orange" }, section = "orange" },
                                          entry or {})
 end

@@ -6,8 +6,8 @@ Release notes are in French first, then English.
 ## v1.6.0
 
 - **Nouveau : la fiche de l'Armurerie.** Un clic sur un membre dans l'annuaire ouvre, à côté de
-  la fenêtre, son équipement et ses talents, même hors ligne, tirés du pack
-  [Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie).
+  la fenêtre, son équipement et ses talents, même hors ligne, tirés du pack Parse Partout
+  Armurerie (www.curseforge.com/wow/addons/parse-partout-armurerie).
   - L'équipement par section (armure, accessoires, armes), chaque objet avec son info-bulle ;
     Maj-clic le met dans la discussion.
   - Les trois arbres de talents et leurs points ; un clic dessine l'arbre comme dans Classic, et
@@ -19,8 +19,8 @@ Release notes are in French first, then English.
 ---
 
 - **New: the Armory sheet.** Clicking a member in the directory opens their equipment and talents
-  beside the window, offline members included, from the
-  [Parse Partout Armory](https://www.curseforge.com/wow/addons/parse-partout-armurerie) pack.
+  beside the window, offline members included, from the Parse Partout Armory pack
+  (www.curseforge.com/wow/addons/parse-partout-armurerie).
   - Equipment by section (armor, accessories, weapons), each item with its tooltip; Shift-click
     puts it in chat.
   - The three talent trees and their points; a click draws the tree the Classic way, and a

@@ -7,8 +7,9 @@
 --
 -- The art is the client's own Classic talent art (Interface\TalentFrame,
 -- measured rendering on Forever: docs/FOREVER-PROBE.md, F5): the class
--- tree's background in four quarters, the branches and arrows (each sheet's
--- top half lit, its bottom half dark), the rank border. Forever's trees have
+-- tree's background in four quarters, stretched to the canvas, and the
+-- branches and arrows (each sheet's top half lit, its bottom half dark); the
+-- grid is spread over the canvas, each rank on a badge. Forever's trees have
 -- only straight edges (every class at 1.60.1.71346): down a column (one
 -- hunter edge goes up) or across to the next column.
 
@@ -17,13 +18,11 @@ ParsePartout = ParsePartout or {}
 ParsePartout.ArmoryTalentTree = Tree
 
 Tree.ART = "Interface\\TalentFrame\\"
-Tree.SIZE = 32                 -- a talent's icon
-Tree.STEP_X, Tree.STEP_Y = 63, 63
-Tree.LEFT, Tree.TOP = 35, 20   -- the first talent's corner in the canvas
-Tree.TIERS = 7
-Tree.WIDTH = 320               -- the background's width; its height follows the tiers
-Tree.HEIGHT = Tree.TOP + (Tree.TIERS - 1) * Tree.STEP_Y + Tree.SIZE + 20
-Tree.INSET = 2                 -- an arrow's overlap of its talent
+Tree.COLS, Tree.TIERS = 4, 7   -- Classic's grid
+Tree.WIDTH, Tree.HEIGHT = 320, 384  -- Classic's background, the canvas before a size is known
+Tree.MARGIN = 10               -- from the canvas's edges to the outer talents
+Tree.MIN_SIZE, Tree.MAX_SIZE = 24, 40  -- a talent's icon
+Tree.INSET = 2                 -- an arrow's overlap of its talent, at 32
 -- Left and right texture coordinates; the top half of each sheet is lit.
 Tree.BRANCH_DOWN = { 0, 0.125 }
 Tree.BRANCH_RIGHT = { 0.2578125, 0.3828125 }
@@ -34,13 +33,27 @@ Tree.FULL = { 1, 0.82, 0 }     -- every rank: gold
 Tree.PARTIAL = { 0.1, 1, 0.1 } -- some: green
 Tree.NONE = { 0.5, 0.5, 0.5 }
 -- The background's quarters: name, x, y, width, height at Classic's 320x384,
--- stretched to the canvas's height.
+-- stretched to the canvas.
 Tree.QUARTERS = { { "-TopLeft", 0, 0, 256, 256 }, { "-TopRight", 256, 0, 64, 256 },
                   { "-BottomLeft", 0, 256, 256, 128 }, { "-BottomRight", 256, 256, 64, 128 } }
 
+-- The grid spread over a w by h canvas: the four columns across its width,
+-- the seven tiers down its height, the icons as large as the cells allow
+-- (between MIN_SIZE and MAX_SIZE). A missing size is Classic's canvas.
+function Tree.Layout(w, h)
+    if type(w) ~= "number" or w <= 0 then w = Tree.WIDTH end
+    if type(h) ~= "number" or h <= 0 then h = Tree.HEIGHT end
+    local M = Tree.MARGIN
+    local size = math.floor(math.min((w - 2 * M) / Tree.COLS * 0.6, (h - 2 * M) / Tree.TIERS * 0.72))
+    size = math.max(Tree.MIN_SIZE, math.min(Tree.MAX_SIZE, size))
+    return { w = w, h = h, size = size, left = M, top = M,
+             stepX = (w - 2 * M - size) / (Tree.COLS - 1),
+             stepY = (h - 2 * M - size) / (Tree.TIERS - 1) }
+end
+
 -- A talent's top-left corner in the canvas, y downwards.
-function Tree.Position(tier, col)
-    return Tree.LEFT + (col - 1) * Tree.STEP_X, Tree.TOP + (tier - 1) * Tree.STEP_Y
+function Tree.Position(g, tier, col)
+    return g.left + (col - 1) * g.stepX, g.top + (tier - 1) * g.stepY
 end
 
 local function piece(sheet, coords, lit, x, y, w, h)
@@ -48,15 +61,16 @@ local function piece(sheet, coords, lit, x, y, w, h)
     return { sheet = sheet, coords = { coords[1], coords[2], top, top + 0.5 }, x = x, y = y, w = w, h = h }
 end
 
--- An edge's pieces: { sheet, coords {l, r, t, b}, x, y, w, h } in canvas
--- coordinates. Down a column: a branch from the source's bottom to the
+-- An edge's pieces in grid g: { sheet, coords {l, r, t, b}, x, y, w, h } in
+-- canvas coordinates. Down a column: a branch from the source's bottom to the
 -- target's top and an arrow into it; up a column, the branch alone (Classic
 -- had no upward arrow); across: a branch between them and an arrow into the
 -- target's side. Any other shape draws nothing.
-function Tree.EdgePieces(a, b, lit)
-    local S, I = Tree.SIZE, Tree.INSET
-    local ax, ay = Tree.Position(a.tier, a.col)
-    local bx, by = Tree.Position(b.tier, b.col)
+function Tree.EdgePieces(g, a, b, lit)
+    local S = g.size
+    local I = Tree.INSET * S / 32
+    local ax, ay = Tree.Position(g, a.tier, a.col)
+    local bx, by = Tree.Position(g, b.tier, b.col)
     local out = {}
     if a.col == b.col and a.tier ~= b.tier then
         local topY, bottomY = math.min(ay, by) + S, math.max(ay, by)
@@ -83,12 +97,6 @@ function Tree.Color(state)
     return Tree.NONE
 end
 
--- The scale that fits the canvas in w by h, never above 1.
-function Tree.Scale(w, h)
-    if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return 1 end
-    return math.min(1, w / Tree.WIDTH, h / Tree.HEIGHT)
-end
-
 --------------------------------------------------------------------------------
 -- The view
 --------------------------------------------------------------------------------
@@ -106,23 +114,17 @@ end
 local View = {}
 View.__index = View
 
--- A view in `parent`: a canvas, scaled to fit and centred.
+-- A view filling `parent`: Classic's background stretched to it, the grid
+-- spread over it, laid out again whenever its size changes (Codex on #140).
 function Tree.New(parent)
     local v = setmetatable({ buttons = {}, pieces = { lines = {}, arrows = {} }, quarters = {} }, View)
     local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(Tree.WIDTH, Tree.HEIGHT)
-    f:SetPoint("CENTER", parent, "CENTER", 0, 0)
+    f:SetAllPoints(parent)
     v.frame = f
     f.black = f:CreateTexture(nil, "BACKGROUND", nil, -1)
     f.black:SetAllPoints(f)
     f.black:SetColorTexture(0, 0, 0, 1)
-    local stretch = Tree.HEIGHT / 384
-    for i, q in ipairs(Tree.QUARTERS) do
-        local t = f:CreateTexture(nil, "BACKGROUND")
-        t:SetPoint("TOPLEFT", f, "TOPLEFT", q[2], -q[3] * stretch)
-        t:SetSize(q[4], q[5] * stretch)
-        v.quarters[i] = t
-    end
+    for i = 1, #Tree.QUARTERS do v.quarters[i] = f:CreateTexture(nil, "BACKGROUND") end
     -- Branches under the talents, arrows over them (Classic's order).
     f.lines = CreateFrame("Frame", nil, f)
     f.lines:SetAllPoints(f)
@@ -131,30 +133,33 @@ function Tree.New(parent)
     f.arrows = CreateFrame("Frame", nil, f)
     f.arrows:SetAllPoints(f)
     f.arrows:SetFrameLevel(f.talents:GetFrameLevel() + 5)
+    f:SetScript("OnSizeChanged", function(_, w, h) v:Fit(w, h) end)
     return v
 end
 
+-- The canvas is w by h: the tree drawn is laid out again on it.
 function View:Fit(w, h)
-    self.frame:SetScale(Tree.Scale(w, h))
+    self.grid = Tree.Layout(w, h)
+    if self.tree then self:Lay() end
 end
 
 local function talentButton(v, i)
     local b = v.buttons[i]
     if b then return b end
-    local S = Tree.SIZE
     b = CreateFrame("Button", nil, v.frame.talents)
-    b:SetSize(S, S)
     b.border = b:CreateTexture(nil, "BACKGROUND")
     b.border:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
     b.border:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints(b)
-    b.rankBorder = b:CreateTexture(nil, "OVERLAY")
-    b.rankBorder:SetTexture(Tree.ART .. "TalentFrame-RankBorder")
-    b.rankBorder:SetSize(S, S)
-    b.rankBorder:SetPoint("CENTER", b, "BOTTOMRIGHT", 0, 0)
+    -- Its rank out of its max on a dark badge at its corner, as easy to read
+    -- as in the summary.
     b.rank = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    b.rank:SetPoint("CENTER", b.rankBorder, "CENTER", 0, 0)
+    b.rank:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 7, -5)
+    b.badge = b:CreateTexture(nil, "OVERLAY", nil, -1)
+    b.badge:SetPoint("TOPLEFT", b.rank, "TOPLEFT", -2, 1)
+    b.badge:SetPoint("BOTTOMRIGHT", b.rank, "BOTTOMRIGHT", 2, -1)
+    b.badge:SetColorTexture(0, 0, 0, 0.85)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints(b)
     hl:SetColorTexture(1, 1, 1, 0.15)
@@ -184,7 +189,6 @@ function View:Draw(tree, opts)
     opts = opts or {}
     self.tooltip = opts.tooltip
     self.tree = tree
-    local f = self.frame
     for i, q in ipairs(Tree.QUARTERS) do
         local t = self.quarters[i]
         if tree.bg then
@@ -194,20 +198,16 @@ function View:Draw(tree, opts)
             t:Hide()
         end
     end
-    local byId, n = {}, 0
+    local n = 0
     for _, node in ipairs(tree.nodes) do
-        byId[node.id] = node
         n = n + 1
         local b = talentButton(self, n)
-        local x, y = Tree.Position(node.tier, node.col)
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
         b.node = node
         b.icon:SetTexture((opts.icon and opts.icon(node)) or spellIcon(node.spell) or 134400)
         b.icon:SetDesaturated(node.rank == 0)
         local c = Tree.Color(node.state)
         b.border:SetColorTexture(c[1], c[2], c[3], node.rank > 0 and 1 or 0.6)
-        b.rank:SetText(tostring(node.rank))
+        b.rank:SetText(node.rank .. "/" .. node.max)
         b.rank:SetTextColor(c[1], c[2], c[3])
         b:Show()
     end
@@ -215,11 +215,39 @@ function View:Draw(tree, opts)
         self.buttons[i].node = nil
         self.buttons[i]:Hide()
     end
+    self:Lay()
+    self.frame:Show()
+end
+
+-- Where everything goes on the canvas: the background's quarters, the
+-- talents, the branches and arrows.
+function View:Lay()
+    local f, tree = self.frame, self.tree
+    local g = self.grid or Tree.Layout(f:GetWidth(), f:GetHeight())
+    self.grid = g
+    local sx, sy = g.w / Tree.WIDTH, g.h / Tree.HEIGHT
+    for i, q in ipairs(Tree.QUARTERS) do
+        local t = self.quarters[i]
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", f, "TOPLEFT", q[2] * sx, -q[3] * sy)
+        t:SetSize(q[4] * sx, q[5] * sy)
+    end
+    local byId = {}
+    for _, b in ipairs(self.buttons) do
+        local node = b.node
+        if node then
+            byId[node.id] = node
+            local x, y = Tree.Position(g, node.tier, node.col)
+            b:SetSize(g.size, g.size)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
+        end
+    end
     local used = { lines = 0, arrows = 0 }
     for _, e in ipairs(tree.edges) do
         local a, b = byId[e.from], byId[e.to]
         if a and b then
-            for _, pc in ipairs(Tree.EdgePieces(a, b, e.met)) do
+            for _, pc in ipairs(Tree.EdgePieces(g, a, b, e.met)) do
                 local kind = pc.sheet == "UI-TalentArrows" and "arrows" or "lines"
                 used[kind] = used[kind] + 1
                 local t = pieceTexture(self, kind, used[kind])
@@ -235,7 +263,6 @@ function View:Draw(tree, opts)
     for kind, pool in pairs(self.pieces) do
         for i = used[kind] + 1, #pool do pool[i]:Hide() end
     end
-    f:Show()
 end
 
 -- The talent button showing node `id`, if drawn.

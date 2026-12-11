@@ -23,8 +23,11 @@ que dit `/pp erreurs`. English below.*
 5. **Les deux fenêtres.**
    - Dans la fenêtre de Parse Partout (`/pp`), la fiche sort à droite, ou à gauche quand la
      fenêtre est trop près du bord droit de l'écran.
-   - Dans la fenêtre de guilde (onglet Annuaire), elle sort au-delà des onglets de côté, qui
-     restent tous visibles et cliquables.
+   - Dans la fenêtre de guilde (onglet Annuaire), elle sort du bord de la fenêtre et les onglets
+     de côté glissent avec elle, sur son bord extérieur (comme le tiroir des artisans) ; fermée,
+     ils reviennent sur la fenêtre.
+   - Ouverte, déplacez ou agrandissez la fenêtre : la fiche suit, et change de côté quand l'autre
+     côté n'a plus la place.
 6. **Un tiroir à la fois.** **Équipes** ou **Versions** ferme la fiche ; la fiche ferme Équipes
    ou Versions.
 7. **Ce qui la ferme.** La croix, la fenêtre fermée, un onglet de Blizzard (fenêtre de guilde),
@@ -40,16 +43,24 @@ que dit `/pp erreurs`. English below.*
 10. **Les clics.** Maj-clic met le lien dans la zone de discussion ; Ctrl-clic l'essaie dans la
     cabine d'essayage.
 11. **Un objet pas encore vu.** « Chargement… », puis son nom une fraction de seconde plus tard.
+11b. **La lecture.** Les noms d'objets à la taille des noms de l'annuaire ; une barre de
+    défilement fine quand la liste dépasse (les anneaux, les bijoux, les armes). En bas, « Mis à
+    jour il y a 14 h » une seule fois quand l'équipement et les talents ont le même âge ; au
+    survol, l'âge de chacun.
 
 ## Les talents
 
 12. **Les arbres.** Trois boutons avec l'icône, le nom (en français dans un client français) et
     les points. L'info-bulle d'un arbre liste ses talents appris, en or au rang maximal, en vert
     en partie, puis « Cliquer pour voir l'arbre ».
-13. **Les deux spécialisations.** **Spé 1** et **Spé 2** n'apparaissent qu'avec deux groupes ; la
-    spécialisation active est en vert (son info-bulle le dit).
-14. **L'arbre.** Un clic sur un arbre le dessine à la manière de Classic : le fond de l'arbre, les
-    talents à leur place, appris en or ou en vert, non appris en gris, les branches et flèches
+13. **Les deux spécialisations.** Deux boutons n'apparaissent qu'avec deux groupes, nommés
+    d'après leur arbre principal (« 1 · Givre », « 2 · Feu » ; « Spé 1 » sans arbre principal) ;
+    celle qu'on regarde est bordée d'or, l'active porte une coche (son info-bulle le dit). Le
+    bouton de l'arbre affiché est bordé d'or aussi. L'en-tête : « Niveau 60 Mage · Officier ·
+    Mauve » (la classe, le rang, l'équipe), et « Armurerie » dans la barre de titre.
+14. **L'arbre.** Un clic sur un arbre le dessine à la manière de Classic, sur toute la largeur du
+    tiroir : le fond de l'arbre, les talents à leur place, chacun avec son rang (« 4/5 »), appris
+    en or ou en vert, non appris en gris, les branches et flèches
     allumées quand le prérequis est rempli. **« Équipement »** revient à la liste.
 15. **L'info-bulle d'un talent.** Son nom, « Rang 2/5 », puis le texte du jeu à ce rang. À
     vérifier sur :
@@ -98,8 +109,11 @@ doesn't work: a [bug report](https://github.com/Spotnick2/ParsePartout/issues) w
 5. **Both windows.**
    - In Parse Partout's window (`/pp`), the sheet comes out on the right, or on the left when
      the window is too close to the screen's right edge.
-   - In the guild window (Annuaire tab), it comes out past the side tabs, which all stay visible
-     and clickable.
+   - In the guild window (Annuaire tab), it comes out of the window's edge and the side tabs
+     slide with it, on its outer edge (like the crafters' drawer); closed, they go back on the
+     window.
+   - Open, move or maximize the window: the sheet follows, and changes side when its side no
+     longer has the room.
 6. **One drawer at a time.** **Équipes** or **Versions** closes the sheet; the sheet closes
    them.
 7. **What closes it.** Its close button, the window closing, a Blizzard tab (guild window), the
@@ -113,15 +127,22 @@ doesn't work: a [bug report](https://github.com/Spotnick2/ParsePartout/issues) w
 10. **Clicks.** Shift-click puts the link in the chat box; Ctrl-click previews it in the
     dressing room.
 11. **An item not seen yet.** "Loading…", then its name a moment later.
+11b. **Reading it.** Item names at the directory's names' size; a slim scroll bar when the list
+    runs past (rings, trinkets, weapons). At the bottom, "Updated 14 h ago" once when equipment
+    and talents are the same age; on hover, each one's age.
 
 ## Talents
 
 12. **The trees.** Three buttons with the icon, the name and the points. A tree's tooltip lists
     its learned talents, gold at max rank, green partly, then "Click to see the tree".
-13. **Both specs.** **Spec 1** and **Spec 2** show only with two groups; the active one is green
-    (its tooltip says so).
-14. **The tree.** Clicking a tree draws it the Classic way: the tree's background, talents in
-    place, learned in gold or green, unlearned greyed, branches and arrows lit when the
+13. **Both specs.** Two buttons show only with two groups, named after their primary tree
+    ("1 · Frost", "2 · Fire"; "Spec 1" without one); the one viewed is edged in gold, the
+    active one has a check mark (its tooltip says so). The shown tree's button is edged in gold
+    too. The header: "Level 60 Mage · Officier · Mauve" (class, rank, team), and "Armory" in the
+    title bar.
+14. **The tree.** Clicking a tree draws it the Classic way, across the drawer's width: the tree's
+    background, talents in place, each with its rank ("4/5"), learned in gold or green,
+    unlearned greyed, branches and arrows lit when the
     prerequisite is met. **"Equipment"** goes back to the list.
 15. **A talent's tooltip.** Its name, "Rank 2/5", then the game's text at that rank. Check:
     - a talent at an **intermediate** rank (2 of 3, 3 of 5): that rank's text;

@@ -10,6 +10,8 @@ dofile("tests/harness.lua")
 
 CLASS_ICON_TCOORDS = { WARRIOR = { 0, 0.25, 0, 0.25 }, PRIEST = { 0.5, 0.75, 0.25, 0.5 } }
 RAID_CLASS_COLORS = { WARRIOR = { colorStr = "ffc69b6d" }, PRIEST = { colorStr = "ffffffff" } }
+-- The client's class names (Blizzard_FrameXMLBase/Constants.lua): the demo's header.
+LOCALIZED_CLASS_NAMES_MALE = { PRIEST = "Prêtre", WARRIOR = "Guerrier" }
 
 local function guidOf(id) return string.format("Player-4395-%08X", id) end
 local function member(name, id, extra)
@@ -81,8 +83,8 @@ WoW.pack = { format = 1, built = BUILT, guild = 212003, talents = DEFS, chars = 
                  t = "1;5,0,1,1000,3,1001,2,1020,1;0,4,0,1010,4", ug = BUILT - DAY, ut = BUILT - 2 * DAY },
     [900002] = { g = gear({ [12] = "11006:0:13094", [15] = "11005:0" }), ug = BUILT, t = "1;0,5,0,2010,5" },
     [900004] = { t = "1;x,9,0,0", ut = BUILT },
-    [900005] = { g = gear({}), t = "2;0,0,0;0,0,3" },
-    [900006] = { t = "1;0,0,0" },
+    [900005] = { g = gear({}), t = "2;0,0,0;0,0,3", ug = BUILT - DAY, ut = BUILT - DAY },
+    [900006] = { t = "1;x,3,0,0;0,0,0" },
     [900007] = { t = "1;0,0,0" },
 } }
 
@@ -138,8 +140,10 @@ check(not rowOf("Oscar Pin").select:IsShown(), "  no other")
 local dock = T.dock()
 local p = dock.panel
 check(p.name:GetText():find("Lune Verger", 1, true), "the header: the name")
-check(p.info:GetText():find("Niveau 60", 1, true) and p.info:GetText():find("Parse Orange", 1, true),
-      "  its level and team")
+eq(p.title:GetText(), "Armurerie", "the title bar: Armurerie")
+eq(p.info:GetText(), "Niveau 60 Prêtre · |cffffd100Raider|r · " .. A.TeamText("orange"),
+   "  its level, class, rank and team")
+eq(p.scroll.ScrollBar._hideIfUnscrollable, true, "the list's scroll bar, shown when it runs past")
 eq(p.portrait._file, "Interface\\AddOns\\ParsePartout_Armory\\Portraits\\64\\900001.tga", "  the pack's portrait")
 eq(dock.clip:GetParent(), PP.Window._test.frame(), "it hangs from the window")
 eq(Dr.Side(), "right", "  on the right")
@@ -203,8 +207,14 @@ eq(#WoW.modifiedClicks, 0, "  an empty slot hands nothing")
 --------------------------------------------------------------------------------
 local trees = T.trees()
 check(p.groups[1]:IsShown() and p.groups[2]:IsShown(), "two groups: the switch")
-eq(p.groups[1]:GetText(), "|cff20ff20Spé 1|r", "  the active one in green")
-eq(p.groups[2]:GetText(), "Spé 2", "  the other")
+eq(p.groups[1].label:GetText(), "1 · Discipline", "  each named after its leading tree")
+eq(p.groups[2].label:GetText(), "2 · Sacré", "  the other's")
+check(p.groups[1].check:IsShown() and not p.groups[2].check:IsShown(), "  the active one checked")
+check(p.groups[1].marked and not p.groups[2].marked, "  the one shown edged in gold")
+eq(p.groups[1].edge._color[2], 0.82, "  gold")
+p.groups[1]._scripts.OnEnter(p.groups[1])
+eq(GameTooltip._lines[1], "La spécialisation active", "  the active one's tooltip")
+p.groups[1]._scripts.OnLeave(p.groups[1])
 eq(Dr.Group(), 1, "the active group shown")
 eq(trees[1].name:GetText(), "Discipline", "the trees, in French")
 eq(trees[2].name:GetText(), "Sacré", "  Sacré")
@@ -226,12 +236,18 @@ eq(GameTooltip._lines[4], "Talent B\t2/2", "  then its name, under the pointer")
 trees[1]._scripts.OnLeave(trees[1])
 click(p.groups[2])
 eq(Dr.Group(), 2, "the other group")
+check(p.groups[2].marked and not p.groups[1].marked, "  edged in gold now")
+check(p.groups[1].check:IsShown(), "  the active one still checked")
 eq(trees[2].points:GetText(), "4", "  its points")
 trees[3]._scripts.OnEnter(trees[3])
 eq(GameTooltip._lines[3], "Aucun talent appris.", "  a tree with none learned says so")
 trees[3]._scripts.OnLeave(trees[3])
-check(p.date:GetText():find("Équipement : ", 1, true) and p.date:GetText():find("Talents : ", 1, true),
-      "the dates: equipment and talents apart")
+check(p.date:GetText():find("Équipement : il y a 4 j", 1, true) and p.date:GetText():find("Talents : il y a 5 j", 1, true),
+      "the dates: equipment and talents apart when they differ")
+p.dates._scripts.OnEnter(p.dates)
+eq(GameTooltip._lines[1], "Équipement : il y a 4 j", "  each on hover")
+eq(GameTooltip._lines[2], "Talents : il y a 5 j", "  both")
+p.dates._scripts.OnLeave(p.dates)
 
 --------------------------------------------------------------------------------
 -- Switching, the alt, closing
@@ -249,8 +265,11 @@ eq(trees[1].points:GetText(), "9", "  the points still")
 click(rowOf("Tom Sureau"))
 eq(#itemRows(), 17, "nothing equipped: every slot empty")
 eq(Dr.Group(), 2, "the second group active: shown")
-eq(p.groups[2]:GetText(), "|cff20ff20Spé 2|r", "  in green")
-eq(p.groups[1]:GetText(), "Spé 1", "  the first not")
+check(p.groups[2].check:IsShown() and not p.groups[1].check:IsShown(), "  checked")
+check(p.groups[2].marked, "  and shown")
+eq(p.groups[1].label:GetText(), "Spé 1", "  a group without points: no tree to name it")
+eq(p.groups[2].label:GetText(), "2 · Magie de l'ombre", "  the other named")
+eq(p.date:GetText(), "Mis à jour il y a 4 j", "the same age: said once")
 click(p.groups[1])
 eq(itemRow("Main droite").name:GetText(), "Vide", "  the main hand empty")
 eq(itemRow("Main gauche").name:GetText(), "Vide", "  the off-hand empty, not held")
@@ -260,6 +279,10 @@ local remi = rowOf("Rémi Saule")
 check(remi and remi.el.active ~= nil, "a main played through an online alt")
 click(remi)
 eq(Dr.Selected().guid, guidOf(900006), "  the row inspects the main it shows, not the alt")
+check(p.groups[1]:IsShown() and not p.talentNote:IsShown(), "two groups, one the points only: the switch, no note under it")
+eq(Dr.InfoLine({ level = 60, class = "Mage", rank = "Officier" }, { person = { leads = "orange", team = "gris" } }),
+   "Niveau 60 Mage · |cffffd100Officier|r · " .. A.TeamText("orange"), "a leader's line: the team they lead")
+eq(Dr.InfoLine({ level = 12 }, { kind = "char" }), "Niveau 12", "  no class, rank nor team: the level alone")
 
 click(rowOf("Oscar Pin"))
 check(p.empty:IsShown(), "a character the pack doesn't have: no equipment")
@@ -346,7 +369,9 @@ eq(trees[2].name:GetText(), "Holy", "the language changed: the open sheet follow
 eq(Dr.Group(), 2, "  on the same group")
 eq(itemRow("Tête") and itemRow("Tête").slot:GetText(), nil, "  no French slot")
 eq(itemRow("Head").name:GetText(), "Heaume inventé", "  the slots in English")
-eq(p.groups[1]:GetText(), "|cff20ff20Spec 1|r", "  Spec 1")
+eq(p.groups[2].label:GetText(), "2 · Holy", "  the group named in English")
+eq(p.title:GetText(), "Armory", "  the title")
+check(p.date:GetText():find("Equipment: 4 d ago", 1, true), "  the dates")
 click(rowOf("Lune Verger"))
 WoW.tick(PP.Dock.SLIDE)
 WoW.advance(1)
@@ -364,7 +389,7 @@ eq(index, 1, "  the first")
 check(p.treeArea:IsShown() and not p.scroll:IsShown(), "  in place of the list")
 check(p.back:IsShown(), "  with the way back")
 eq(p.back:GetText(), "« Équipement", "  « Équipement")
-check(trees[1].sel:IsShown() and not trees[2].sel:IsShown(), "  its button marked")
+check(trees[1].marked and not trees[2].marked, "  its button edged in gold")
 trees[1]._scripts.OnEnter(trees[1])
 check(GameTooltip._lines[#GameTooltip._lines] ~= "Cliquer pour voir l'arbre", "  its tooltip without the hint")
 trees[1]._scripts.OnLeave(trees[1])
@@ -412,10 +437,10 @@ trees[2]._scripts.OnLeave(trees[2])
 
 click(p.groups[2])
 eq(select(2, Dr.View()), 1, "the other group: the same tree")
-eq(tv:Button(1000).rank:GetText(), "0", "  its ranks")
+eq(tv:Button(1000).rank:GetText(), "0/3", "  its ranks")
 click(trees[2])
 eq(select(2, Dr.View()), 2, "another tree")
-eq(tv:Button(1010).rank:GetText(), "4", "  drawn")
+eq(tv:Button(1010).rank:GetText(), "4/5", "  drawn")
 click(p.groups[1])
 
 -- Switching while a tree shows.
@@ -436,6 +461,7 @@ eq(Dr.View(), "gear", "  and it stays the equipment")
 click(trees[3])
 click(p.back)
 eq(Dr.View(), "gear", "« Équipement: back to the list")
+check(not trees[3].marked, "  no tree button edged")
 check(p.scroll:IsShown() and not p.treeArea:IsShown(), "  the list again")
 click(trees[3])
 click(rowOf("Lune Verger"))
@@ -581,6 +607,8 @@ Demo.Start("1")
 check(Dr.IsShown() and Dr.Selected().demo ~= nil, "/pp demo armurerie 1: the sheet on an invented priest")
 p = dock.panel
 check(p.name:GetText():find("Ysolde Démo", 1, true), "  named")
+eq(p.info:GetText(), "Niveau 60 Prêtre · |cffffd100Raider|r · " .. A.TeamText("orange"), "  her class and team")
+eq(p.date:GetText(), "Mis à jour il y a 14 h", "  both snapshots the same age")
 eq(T.trees()[1].points:GetText(), "10", "  on the pack's trees")
 eq(p.portrait._file, A.ART.classes, "  the class icon")
 eq(#itemRows(), 17, "  her equipment")
@@ -589,6 +617,7 @@ WoW.advance(1)
 check(Dr.IsShown(), "  not in the roster, and kept")
 Demo.Start("")
 eq(Dr.Selected().char.name, "Bartholomé de la Haute-Tour-des-Brumes", "no number: the next one")
+check(p.date:GetText():find(" · ", 1, true), "  his apart")
 Demo.Start("5")
 check(p.empty:IsShown() and not T.trees()[1]:IsShown(), "nothing in the Armory: said")
 PP.Settings.SetArmorySheet(false)

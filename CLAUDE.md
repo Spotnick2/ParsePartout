@@ -238,10 +238,16 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   AltStable's Carry). Where it hangs stays each host's.
 - **`ArmoryDrawer.lua`** (#134, the Armory sheet's drawer, on `Dock`): a left click on an
   Annuaire row shows the character the row shows (a person's row, the main; an alt's, the alt),
-  the same row closes it, another switches; the chevron (`row.fold`) folds instead. The header,
-  the Spé 1/Spé 2 switch (only for the groups supplied), three tree buttons with a summary
-  tooltip, the equipment by section (CraftersLive's item loading: asked once, redrawn on the
-  next frame with a token). On the window's right edge, the guild window's side tabs riding
+  the same row closes it, another switches; the chevron (`row.fold`) folds instead. Its look
+  follows the owner's screenshots and Astra's review (2026-12-11): "Armurerie" in the title
+  bar; the header "Niveau 60 Mage · Officier · Mauve" (class, rank, the team led or raided in,
+  `InfoLine`); the group switch "1 · Givre" / "2 · Feu" after each group's primary tree
+  (`GroupLabel`; only for the groups supplied), the one viewed edged in gold, the active one
+  checked; three tree buttons with a summary tooltip, the shown one edged in gold; the
+  equipment by section at the roster's text size, with the game's slim scroll bar
+  (CraftersLive's item loading: asked once, redrawn on the next frame with a token); the
+  footer "Mis à jour il y a 14 h" once when both snapshots say the same (`DateLine`), each on
+  hover. On the window's right edge, the guild window's side tabs riding
   its outer edge as on the crafters' drawer (the owner, 2026-12-11); the left edge when the
   drawer and the tabs (`GuildTab.TabsRight`) would leave the screen, the tabs then left alone.
   Open, it checks its window's place every `WATCH` s and turns side when that changes. One
@@ -254,8 +260,10 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   is the client's text at its rank (`C_TooltipInfo.GetTraitEntry`; an unlearned one at rank 1),
   the name and rank alone until the text has loaded. Switching keeps the tree for the same class,
   else the primary tree; reopening starts on the equipment.
-  **`ArmoryTalentTree.lua`**: the tree renderer, Classic's art (`Interface\TalentFrame`); it
-  knows nothing of Parse Partout (its tooltip injected), so AltStable can take it as is.
+  **`ArmoryTalentTree.lua`**: the tree renderer, Classic's art (`Interface\TalentFrame`), the
+  grid spread over its parent (`Tree.Layout`: icons 24 to 40 px, each rank "4/5" on a badge),
+  laid out again on every size change; it knows nothing of Parse Partout (its tooltip
+  injected), so AltStable can take it as is.
   **`ArmoryDemo.lua`**: `/pp demo armurerie [1-5]` (dev builds), invented people in real
   client items, their talents laid on the installed pack's trees.
 - **`Window.lua`**: the standalone window (`ParsePartoutWindow`), a native `PortraitFrameTemplate`
