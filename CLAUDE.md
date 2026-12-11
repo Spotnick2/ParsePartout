@@ -278,7 +278,11 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   build, the CurseForge project 1851901 and Forever's game version 17053) and **`Pack\`** (its
   TOC template and README, the CurseForge page). `run` uploads it to CurseForge when it changed
   (or every 14 days); the daily task "Parse Partout Armory" runs the installed copy
-  (`install`, `Tools\armory_run.ps1`); **the `armory-pack` skill** (`.claude\skills`) is the
+  (`install`, `Tools\armory_run.ps1`). For the Armory sheet (#134) it can also carry each
+  character's equipment and talents (`"sheet": true` in its configuration, off until the guild is
+  told; `build --sheet` locally) and the talent trees, **`Pack\Talents.lua`**, generated with
+  `Tools\armory_talents.json` by **`Tools\armory_talents.py`** from the client's Trait tables at
+  `talent_build` (never edit them by hand; docs/ARMORY.md, section 7); **the `armory-pack` skill** (`.claude\skills`) is the
   routine: status, removals, the files to delete by hand, the first upload. Its work folder,
   `%LOCALAPPDATA%\ParsePartoutArmory`, holds the guild's data: none of it ever goes into the
   repo, an issue, a PR or a fixture. Parse Partout reads it with **`Armory.lua`**: loaded on
@@ -358,6 +362,7 @@ pwsh Tools\deploy.ps1 -Probe                                        # ...and Par
 pwsh Tools\deploy.ps1 -Version 0.2.0                                # a test version instead of dev (the version check)
 python Tools\armory_pack.py build                                   # the Armory pack (#36), in %LOCALAPPDATA%\ParsePartoutArmory\staging; no upload
 pwsh Tools\deploy.ps1 -Pack <staging>\ParsePartout_Armory           # ...to look at it in game (-RemovePack takes it out)
+python Tools\armory_talents.py [--check]                           # the talent trees (#134) from the Trait tables at talent_build
 python Tools\armory_pack.py status                                  # the pack's runs, uploads, files to delete, task (the armory-pack skill)
 ```
 

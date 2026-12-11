@@ -537,7 +537,8 @@ class TestInstall(Publish):
         app = self.work / "app"
         for name in ("armory_pack.py", "armory_pack.json", "armory.py", "run.ps1",
                      "forever-skilllineability-test.csv", "interface.txt",
-                     "Pack/ParsePartout_Armory.toc", "Pack/README.md"):
+                     "Pack/ParsePartout_Armory.toc", "Pack/README.md",
+                     "armory_talents.json", "Pack/Talents.lua"):     # the sheet's (#134)
             self.assertTrue((app / name).is_file(), name)
         self.assertEqual((app / "interface.txt").read_text().strip(), ap.interface())
         self.assertEqual(out["commit"], "c0ffee" * 6)
@@ -550,6 +551,8 @@ class TestInstall(Publish):
         (app / "interface.txt").write_text("99999\n", encoding="utf-8")
         self.assertEqual(installed.interface(), "99999")
         self.assertEqual(installed.read_template()["toc"], tb.TEMPLATE["toc"])
+        self.assertEqual(installed.load_talents()["rev"], ap.load_talents()["rev"],
+                         "and its own talent definitions")
 
     def test_install_keeps_the_tasks_state_and_its_hour(self):
         self.install(tasks=FakeTasks({"state": "Ready"}))
