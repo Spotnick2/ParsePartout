@@ -15,7 +15,8 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 - **L'annuaire de la guilde** : qui est le main de ce personnage, dans quelle équipe de raid il
   joue, qui est en ligne et sur quel alt.
 - **L'Armurerie**, avec un second addon à installer : dans l'annuaire, les vrais niveaux de métier,
-  les recettes et le portrait de chaque membre, tirés de l'Armurerie de Blizzard.
+  les recettes et le portrait de chaque membre, et d'un clic, sa fiche : son équipement et ses
+  talents, même hors ligne. Tout vient de l'Armurerie de Blizzard.
 - **Les artisans de la guilde** : un onglet dans la fenêtre des métiers, pour savoir qui, dans la
   guilde, sait fabriquer un objet, et lui chuchoter.
 - **Les groupes de la guilde** : un onglet dans la recherche de groupe du jeu, pour monter un
@@ -130,6 +131,23 @@ Avec lui, au survol d'un membre, l'infobulle de l'annuaire donne aussi :
 - le nombre de recettes qu'il connaît ;
 - son portrait, celui de l'Armurerie.
 
+**La fiche.** Un clic sur un membre ouvre sa fiche à côté de la fenêtre : celle du personnage que
+montre la ligne (le main pour un joueur, l'alt pour la ligne d'un alt). Un clic sur une autre
+ligne passe à ce membre, un second clic sur la même la ferme ; la flèche d'un joueur déplie
+toujours ses alts.
+- En haut, son nom, « Niveau 60 Troll Voleur » (les noms du jeu, dans sa langue), puis son rang et
+  son équipe.
+- **L'équipement** par section (armure, accessoires, armes), avec les enchantements : l'infobulle
+  de chaque objet est celle du jeu, Maj-clic le met dans la discussion, Ctrl-clic l'essaie.
+- **Les talents** : ses trois arbres et leurs points. Au survol, les talents appris ; un clic
+  dessine l'arbre comme dans Classic, chaque talent à son rang, avec son texte au survol.
+  « Équipement » y ramène. Un membre qui a deux spécialisations a un bouton pour chacune, l'active
+  cochée.
+- En bas, la date où Blizzard a vu son équipement et ses talents changer pour la dernière fois.
+
+Il faut le pack du 11 décembre 2026 ou plus récent ; sans lui, un clic replie la ligne comme
+avant. L'option **Fiche de l'Armurerie** (page Annuaire) la désactive.
+
 **Ses données** viennent de l'Armurerie de Blizzard, par l'API de Battle.net. Le pack est refait
 chaque jour, et une nouvelle version sort quand ses données ont changé, au moins tous les 14
 jours ; sa version est leur date (`2026.12.04` : le 4 décembre 2026). Le bas de la liste dit de
@@ -144,7 +162,8 @@ l'Armurerie** (page Annuaire) le laisse de côté.
 
 **Ce que publie le pack.** N'importe qui peut télécharger un addon sur CurseForge. Pour chaque
 membre de la guilde de niveau 10 ou plus, le pack contient son numéro sur l'Armurerie, ses métiers
-et leur niveau, ses recettes connues et le portrait que l'Armurerie fait de lui. Il ne contient
+et leur niveau, ses recettes connues, le portrait que l'Armurerie fait de lui, et son équipement
+(sans la chemise ni le tabard) et ses talents, ceux de ses deux spécialisations. Il ne contient
 aucun nom. Mais chaque numéro mène à un personnage sur l'Armurerie publique : lu avec l'API
 publique, le pack dit qui fait partie de Parse Partout et ce qu'il fabrique. Tout cela est déjà
 public sur l'Armurerie, un personnage à la fois ; le pack le rassemble pour la guilde.
@@ -355,6 +374,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | Annuaire | **Afficher les mains** (aussi dans l'annuaire) | coché |
 | | **Ouvrir la fenêtre de guilde sur l'annuaire** | décoché |
 | | **Données de l'Armurerie** | coché |
+| | **Fiche de l'Armurerie** (sous la précédente) | coché |
 | Groupes | **Tableau des groupes de la guilde** | coché |
 | | **Annoncer chaque nouvelle candidature dans la discussion** | coché |
 | | **Jouer un son à chaque nouvelle candidature** | coché |
@@ -476,7 +496,8 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 - **The guild directory**: who is this character's main, which raid team they're on, who's online
   and on which alt.
 - **The Armory**, with a second addon to install: each guildmate's real profession skill, recipes
-  and portrait in the directory, from Blizzard's Armory.
+  and portrait in the directory, and in one click their sheet: their equipment and talents,
+  offline too. All of it from Blizzard's Armory.
 - **Guild crafters**: a tab in the profession window, to find who in the guild can make an item,
   and whisper them.
 - **Guild groups**: a tab in the game's group finder, to fill a group within the guild before
@@ -582,6 +603,21 @@ With it, hovering a guildmate in the directory also shows:
 - how many recipes they know;
 - their portrait, the Armory's.
 
+**The sheet.** Clicking a guildmate opens their sheet beside the window: the character the row
+shows (a player's main, or the alt on an alt's row). Clicking another row switches to them,
+clicking the same one again closes it; a player's arrow still unfolds their alts.
+- At the top, their name, "Level 60 Troll Rogue" (the game's names, in its language), then their
+  rank and team.
+- **Equipment** by section (armor, accessories, weapons), with enchantments: each item's tooltip
+  is the game's, Shift-click puts it in chat, Ctrl-click tries it on.
+- **Talents**: their three trees and their points. Hovering lists the talents learned; a click
+  draws the tree the Classic way, each talent at its rank, with its text on hover. "Equipment"
+  goes back. A guildmate with two specs has a button for each, the active one checked.
+- At the bottom, when Blizzard last saw their equipment and talents change.
+
+It needs the pack of December 11, 2026 or newer; without it, a click folds the row as before.
+The **Armory sheet** option (Directory page) turns it off.
+
 **Its data** comes from Blizzard's Armory, through Battle.net's API. The pack is rebuilt every
 day, and a new version comes out when its data changed, at least every 14 days; its version is
 the data's date (`2026.12.04`: December 4, 2026). The foot of the list says how old the data is
@@ -595,7 +631,8 @@ page) leaves it out.
 
 **What the pack publishes.** Anyone can download an addon from CurseForge. For each guild member
 at level 10 or up, the pack holds their Armory id, their professions and skill, their known
-recipes and the Armory's portrait of them. It holds no names. But each id leads to a character on
+recipes, the Armory's portrait of them, and their equipment (without the shirt or tabard) and
+talents, both specs'. It holds no names. But each id leads to a character on
 the public Armory: read with the public API, the pack says who is in Parse Partout and what they
 craft. All of it is already public on the Armory, one character at a time; the pack gathers it
 for the guild.
@@ -792,6 +829,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | Directory | **Show mains** (also in the directory) | ticked |
 | | **Open the guild window on the directory** | unticked |
 | | **Armory data** | ticked |
+| | **Armory sheet** (under the previous one) | ticked |
 | Groups | **Guild group board** | ticked |
 | | **Say each new application in chat** | ticked |
 | | **Play a sound for each new application** | ticked |

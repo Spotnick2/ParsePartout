@@ -19,7 +19,7 @@ rank and team, zone and both professions. Your own team is open first.
 ## Every main, every alt
 
 One row per player: their main, and right under it the alt they're playing now, with its zone.
-One click unfolds the rest. Looking for an alchemist? Search for the profession, tick **Online
+The arrow unfolds the rest. Looking for an alchemist? Search for the profession, tick **Online
 players**, and right-click to whisper or invite.
 
 ## Right where you look for it
@@ -28,11 +28,13 @@ The directory is a tab of the Guild & Communities window, right under the Chat t
 last tab, with a UI skin that lays out the tabs its own way). Make it the
 window's default view if you like. Or open it on its own with `/pp` or the minimap button.
 
-## Real profession skill, with the Armory
+## Their gear and talents, with the Armory
 
-Install **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)** too, and the directory's tooltips show each
-guildmate's profession skill, how many recipes they know, and their portrait, from Blizzard's
-Armory. It also feeds the guild crafters, below. It doesn't show up in CurseForge's search:
+Install **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)** too, and a click on a guildmate opens their
+**sheet** beside the window, offline or not: their equipment by section, enchantments included,
+with the game's tooltips, and their talents, the three trees drawn the Classic way, both specs.
+The directory's tooltips show each guildmate's profession skill, how many recipes they know, and
+their portrait. All of it from Blizzard's Armory. It also feeds the guild crafters, below. It doesn't show up in CurseForge's search:
 follow that link to install it. A new pack comes out when the data changes. Anyone can be left
 out: just ask an officer.
 
@@ -94,12 +96,13 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.5.2
+## New in 1.6.0
 
-**Guild crafters** now lists the recipes Forever added since late September, among them the boots
-enchantment that gives 8% movement speed (Enchantments > Boots).
+**The Armory sheet**: click a guildmate in the directory to see their equipment and talents,
+offline too, from the Parse Partout Armurerie pack (the one of December 11 or newer). A player's
+arrow now unfolds their alts.
 
-1.5.1 fixed the raid invites' "In the group". 1.5.0 brought **raid invites**, for the core leads and their raiders: a tab in the Social window
+1.5.2 brought the recipes Forever added since late September to **Guild crafters**. 1.5.1 fixed the raid invites' "In the group". 1.5.0 brought **raid invites**, for the core leads and their raiders: a tab in the Social window
 (`/pp lead`) that warns the core, then invites it. In the directory, Gris and Noir no longer look
 alike. 1.4.0 welcomed **Parse Rouge**, the guild's new core, gave the teams Warcraft Logs' parse
 colours, and told what a recipe requires in **Guild crafters**. 1.3.1 made the crafters list
@@ -137,8 +140,8 @@ le rang et l'équipe, la zone et les deux métiers. Votre équipe est ouverte d'
 
 ## Chaque main, chaque alt
 
-Une ligne par joueur : son main, et juste dessous l'alt qu'il joue en ce moment, avec sa zone. Un
-clic déplie les autres. Vous cherchez un alchimiste ? Cherchez le métier, cochez **Joueurs en
+Une ligne par joueur : son main, et juste dessous l'alt qu'il joue en ce moment, avec sa zone. La
+flèche déplie les autres. Vous cherchez un alchimiste ? Cherchez le métier, cochez **Joueurs en
 ligne**, et un clic droit pour chuchoter ou inviter.
 
 ## Là où vous le cherchez
@@ -148,11 +151,14 @@ L'annuaire est un onglet de la fenêtre Guilde et communautés, juste sous celui
 Faites-en la vue par défaut de la fenêtre si vous le voulez. Ou ouvrez-le seul, avec `/pp` ou le
 bouton de la minicarte.
 
-## Les vrais niveaux de métier, avec l'Armurerie
+## Son équipement et ses talents, avec l'Armurerie
 
-Installez aussi **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)**, et l'infobulle de l'annuaire montre le
-niveau de métier de chaque membre, le nombre de recettes qu'il connaît et son portrait, tirés de
-l'Armurerie de Blizzard. Il nourrit aussi les artisans de la guilde, plus bas. Il n'apparaît pas
+Installez aussi **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)**, et un clic sur un membre ouvre sa
+**fiche** à côté de la fenêtre, qu'il soit en ligne ou non : son équipement par section, avec les
+enchantements et les infobulles du jeu, et ses talents, les trois arbres dessinés comme dans
+Classic, ses deux spécialisations. L'infobulle de l'annuaire montre le niveau de métier de chaque
+membre, le nombre de recettes qu'il connaît et son portrait. Tout vient de l'Armurerie de
+Blizzard. Il nourrit aussi les artisans de la guilde, plus bas. Il n'apparaît pas
 dans la recherche de CurseForge : suivez ce lien pour l'installer. Un nouveau pack sort quand les
 données changent. Chacun peut ne pas y figurer : il suffit de le demander à un officier.
 
@@ -211,13 +217,14 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.5.2
+## Nouveau dans la 1.6.0
 
-Les **artisans de la guilde** comptent maintenant les recettes ajoutées à Forever depuis la fin
-septembre, dont l'enchantement de bottes qui donne 8 % de vitesse de déplacement (Enchantements >
-Bottes).
+**La fiche de l'Armurerie** : un clic sur un membre dans l'annuaire montre son équipement et ses
+talents, même hors ligne, tirés du pack Parse Partout Armurerie (celui du 11 décembre ou plus
+récent). La flèche d'un joueur déplie maintenant ses alts.
 
-La 1.5.1 a corrigé le « Dans le groupe » des invitations de raid. La 1.5.0 a apporté les **invitations de raid**, pour les meneurs de core et leurs raiders : un
+La 1.5.2 a ajouté aux **artisans de la guilde** les recettes arrivées dans Forever depuis la fin
+septembre. La 1.5.1 a corrigé le « Dans le groupe » des invitations de raid. La 1.5.0 a apporté les **invitations de raid**, pour les meneurs de core et leurs raiders : un
 onglet dans la fenêtre Social (`/pp meneur`) qui avertit le core, puis l'invite. Dans l'annuaire,
 Gris et Noir ne se ressemblent plus. La 1.4.0 a accueilli **Parse Rouge**, le nouveau core de la guilde, donné aux équipes les couleurs
 des parses de Warcraft Logs, et dit ce qu'une recette requiert dans les **artisans de la

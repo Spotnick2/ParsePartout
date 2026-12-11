@@ -14,6 +14,7 @@ Release notes are in French first, then English.
     l'info-bulle d'un talent donne son texte au rang appris. Les deux spécialisations, quand le
     membre en a deux.
   - La flèche d'un membre déplie maintenant ses alts (le clic sur la ligne ouvre la fiche).
+  - Il faut le pack du 11 décembre ou plus récent ; sans lui, rien ne change.
   - Une option la désactive : Options > Parse Partout > Annuaire, « Fiche de l'Armurerie ».
 
 ---
@@ -26,6 +27,7 @@ Release notes are in French first, then English.
   - The three talent trees and their points; a click draws the tree the Classic way, and a
     talent's tooltip gives its text at the learned rank. Both specs, when the member has two.
   - A member's arrow now unfolds their alts (clicking the row opens the sheet).
+  - It needs the pack of December 11 or newer; without it, nothing changes.
   - An option turns it off: Options > Parse Partout > Annuaire, "Armory sheet".
 
 ## v1.5.2
