@@ -560,6 +560,13 @@ The pack holds, for each guild member at level 10 or up:
 opt out (as below), and checks that the API application's description covers it. The pack's
 README has listed it since PR B (#134), ahead of the switch.
 
+**What happened (2026-12-11).** The owner asked that day's daily build to carry the sheet, so
+that v1.6.0 would show it on release; the installed configuration was switched by hand before
+the 12:00 run, and #141 put the switch in the repo. That build, `2026.12.11` (CurseForge file
+10220733), was the first upload with equipment and talents, ahead of the guild notice. Its own
+README still called them "soon" (the corrected text ships from the next build). The guild
+notice and the API application's description are the owner's, before v1.6.0 is announced.
+
 It holds no names. But each id resolves to a character on the public Armory, so the pack, read
 with the public API, says who is in Parse Partout and what they craft. Its dated versions are a
 history of that.

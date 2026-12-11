@@ -143,7 +143,8 @@ toujours ses alts.
   dessine l'arbre comme dans Classic, chaque talent à son rang, avec son texte au survol.
   « Équipement » y ramène. Un membre qui a deux spécialisations a un bouton pour chacune, l'active
   cochée.
-- En bas, la date où Blizzard a vu son équipement et ses talents changer pour la dernière fois.
+- En bas, l'âge des relevés de l'Armurerie, celui de l'équipement et celui des talents (un seul
+  quand ils sont pareils).
 
 Il faut le pack du 11 décembre 2026 ou plus récent ; sans lui, un clic replie la ligne comme
 avant. L'option **Fiche de l'Armurerie** (page Annuaire) la désactive.
@@ -167,7 +168,8 @@ l'Armurerie** (page Annuaire) le laisse de côté.
 **Ce que publie le pack.** N'importe qui peut télécharger un addon sur CurseForge. Pour chaque
 membre de la guilde de niveau 10 ou plus, le pack contient son numéro sur l'Armurerie, ses métiers
 et leur niveau, ses recettes connues, le portrait que l'Armurerie fait de lui, et son équipement
-(sans la chemise ni le tabard) et ses talents, ceux de ses deux spécialisations. Il ne contient
+(sans la chemise ni le tabard) et ses talents, ceux de ses deux spécialisations, avec la date de
+chacun de ces deux relevés. Il ne contient
 aucun nom. Mais chaque numéro mène à un personnage sur l'Armurerie publique : lu avec l'API
 publique, le pack dit qui fait partie de Parse Partout et ce qu'il fabrique. Tout cela est déjà
 public sur l'Armurerie, un personnage à la fois ; le pack le rassemble pour la guilde.
@@ -617,7 +619,8 @@ clicking the same one again closes it; a player's arrow still unfolds their alts
 - **Talents**: their three trees and their points. Hovering lists the talents learned; a click
   draws the tree the Classic way, each talent at its rank, with its text on hover. "Equipment"
   goes back. A guildmate with two specs has a button for each, the active one checked.
-- At the bottom, when Blizzard last saw their equipment and talents change.
+- At the bottom, how old the Armory's equipment and talent snapshots are (one age when they
+  match).
 
 It needs the pack of December 11, 2026 or newer; without it, a click folds the row as before.
 The **Armory sheet** option (Directory page) turns it off.
@@ -640,7 +643,7 @@ page) leaves it out.
 **What the pack publishes.** Anyone can download an addon from CurseForge. For each guild member
 at level 10 or up, the pack holds their Armory id, their professions and skill, their known
 recipes, the Armory's portrait of them, and their equipment (without the shirt or tabard) and
-talents, both specs'. It holds no names. But each id leads to a character on
+talents, both specs', with the date of each of these two snapshots. It holds no names. But each id leads to a character on
 the public Armory: read with the public API, the pack says who is in Parse Partout and what they
 craft. All of it is already public on the Armory, one character at a time; the pack gathers it
 for the guild.
