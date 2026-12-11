@@ -240,10 +240,13 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   Annuaire row shows the character the row shows (a person's row, the main; an alt's, the alt),
   the same row closes it, another switches; the chevron (`row.fold`) folds instead. Its look
   follows the owner's screenshots and Astra's review (2026-12-11): "Armurerie" in the title
-  bar; the header "Niveau 60 Mage · Officier · Mauve" (class, rank, the team led or raided in,
-  `InfoLine`); the group switch "1 · Givre" / "2 · Feu" after each group's primary tree
+  bar; the header in three lines, the name, "Niveau 30 Troll Voleur" (level, race, class:
+  `InfoLine`, wrapping once) and "Membre · Orange" (the rank muted, the team led or raided in:
+  `GuildLine`), every row under it placed from its height and none left empty (`Layout`); the
+  group switch "1 · Givre" / "2 · Feu" after each group's primary tree
   (`GroupLabel`; only for the groups supplied), the one viewed edged in gold, the active one
-  checked; three tree buttons with a summary tooltip, the shown one edged in gold; the
+  checked; three tree buttons sharing their row by their names' widths, with a summary
+  tooltip, the shown one edged in gold; the
   equipment by section at the roster's text size, with the game's slim scroll bar
   (CraftersLive's item loading: asked once, redrawn on the next frame with a token); the
   footer "Mis à jour il y a 14 h" once when both snapshots say the same (`DateLine`), each on
@@ -262,6 +265,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   else the primary tree; reopening starts on the equipment.
   **`ArmoryTalentTree.lua`**: the tree renderer, Classic's art (`Interface\TalentFrame`), the
   grid spread over its parent (`Tree.Layout`: icons 24 to 40 px, each rank "4/5" on a badge),
+  the background's painted 296 x 332 stretched over all of it,
   laid out again on every size change; it knows nothing of Parse Partout (its tooltip
   injected), so AltStable can take it as is.
   **`ArmoryDemo.lua`**: `/pp demo armurerie [1-5]` (dev builds), invented people in real

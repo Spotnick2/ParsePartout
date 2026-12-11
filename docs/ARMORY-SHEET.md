@@ -56,10 +56,13 @@ que dit `/pp erreurs`. English below.*
 13. **Les deux spécialisations.** Deux boutons n'apparaissent qu'avec deux groupes, nommés
     d'après leur arbre principal (« 1 · Givre », « 2 · Feu » ; « Spé 1 » sans arbre principal) ;
     celle qu'on regarde est bordée d'or, l'active porte une coche (son info-bulle le dit). Le
-    bouton de l'arbre affiché est bordé d'or aussi. L'en-tête : « Niveau 60 Mage · Officier ·
-    Mauve » (la classe, le rang, l'équipe), et « Armurerie » dans la barre de titre.
+    bouton de l'arbre affiché est bordé d'or aussi. L'en-tête en trois lignes : le nom,
+    « Niveau 30 Troll Voleur », puis « Membre · Orange » (le rang en gris, l'équipe dans sa
+    couleur) ; un long nom de race passe à la ligne et pousse le reste. Avec une seule
+    spécialisation, aucun vide sous l'en-tête. « Assassinat » tient en entier à côté de
+    « Combat » et « Finesse ». « Armurerie » dans la barre de titre.
 14. **L'arbre.** Un clic sur un arbre le dessine à la manière de Classic, sur toute la largeur du
-    tiroir : le fond de l'arbre, les talents à leur place, chacun avec son rang (« 4/5 »), appris
+    tiroir : le fond de l'arbre jusque derrière le dernier palier, les talents à leur place, chacun avec son rang (« 4/5 »), appris
     en or ou en vert, non appris en gris, les branches et flèches
     allumées quand le prérequis est rempli. **« Équipement »** revient à la liste.
 15. **L'info-bulle d'un talent.** Son nom, « Rang 2/5 », puis le texte du jeu à ce rang. À
@@ -138,10 +141,12 @@ doesn't work: a [bug report](https://github.com/Spotnick2/ParsePartout/issues) w
 13. **Both specs.** Two buttons show only with two groups, named after their primary tree
     ("1 · Frost", "2 · Fire"; "Spec 1" without one); the one viewed is edged in gold, the
     active one has a check mark (its tooltip says so). The shown tree's button is edged in gold
-    too. The header: "Level 60 Mage · Officier · Mauve" (class, rank, team), and "Armory" in the
-    title bar.
+    too. The header in three lines: the name, "Level 30 Troll Rogue", then "Member · Orange"
+    (the rank greyed, the team in its colour); a long race name wraps and pushes the rest down.
+    With one spec, no gap under the header. "Assassination" fits whole beside "Combat" and
+    "Subtlety". "Armory" in the title bar.
 14. **The tree.** Clicking a tree draws it the Classic way, across the drawer's width: the tree's
-    background, talents in place, each with its rank ("4/5"), learned in gold or green,
+    background down behind the last tier, talents in place, each with its rank ("4/5"), learned in gold or green,
     unlearned greyed, branches and arrows lit when the
     prerequisite is met. **"Equipment"** goes back to the list.
 15. **A talent's tooltip.** Its name, "Rank 2/5", then the game's text at that rank. Check:

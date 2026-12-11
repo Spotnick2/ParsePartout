@@ -20,6 +20,10 @@ ParsePartout.ArmoryTalentTree = Tree
 Tree.ART = "Interface\\TalentFrame\\"
 Tree.COLS, Tree.TIERS = 4, 7   -- Classic's grid
 Tree.WIDTH, Tree.HEIGHT = 320, 384  -- Classic's background, the canvas before a size is known
+-- Its painted part: Classic showed it through a 296 x 332 window (its
+-- TalentFrameScrollFrame), the rest is dark. That part is stretched over the
+-- whole canvas, so the art runs behind the last tier (Astra's review).
+Tree.PAINTED_W, Tree.PAINTED_H = 296, 332
 Tree.MARGIN = 10               -- from the canvas's edges to the outer talents
 Tree.MIN_SIZE, Tree.MAX_SIZE = 24, 40  -- a talent's icon
 Tree.INSET = 2                 -- an arrow's overlap of its talent, at 32
@@ -225,7 +229,7 @@ function View:Lay()
     local f, tree = self.frame, self.tree
     local g = self.grid or Tree.Layout(f:GetWidth(), f:GetHeight())
     self.grid = g
-    local sx, sy = g.w / Tree.WIDTH, g.h / Tree.HEIGHT
+    local sx, sy = g.w / Tree.PAINTED_W, g.h / Tree.PAINTED_H
     for i, q in ipairs(Tree.QUARTERS) do
         local t = self.quarters[i]
         t:ClearAllPoints()

@@ -141,14 +141,23 @@ local function build()
     p.portrait = p:CreateTexture(nil, "ARTWORK")
     p.portrait:SetSize(48, 48)
     p.portrait:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -30)
+    -- Three lines beside it (Astra's review): the name; the level, race and
+    -- class, which may wrap once (a long race name); the rank and
+    -- the team. What is under them moves down with them (Drawer.Layout).
+    local textW = Drawer.WIDTH - 14 - 48 - 10 - 12
     p.name = font(p, "GameFontNormalLarge", "LEFT")
-    p.name:SetPoint("TOPLEFT", p.portrait, "TOPRIGHT", 10, -4)
-    p.name:SetPoint("RIGHT", p, "RIGHT", -12, 0)
+    p.name:SetPoint("TOPLEFT", p.portrait, "TOPRIGHT", 10, -2)
+    p.name:SetWidth(textW)
     p.name:SetWordWrap(false)
-    p.info = font(p, "GameFontHighlightSmall", "LEFT")
-    p.info:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -4)
-    p.info:SetPoint("RIGHT", p, "RIGHT", -12, 0)
-    p.info:SetWordWrap(false)
+    p.info = font(p, "GameFontHighlight", "LEFT")
+    p.info:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -3)
+    p.info:SetWidth(textW)
+    p.info:SetWordWrap(true)
+    p.info:SetMaxLines(2)
+    p.guild = font(p, "GameFontHighlight", "LEFT")
+    p.guild:SetPoint("TOPLEFT", p.info, "BOTTOMLEFT", 0, -2)
+    p.guild:SetWidth(textW)
+    p.guild:SetWordWrap(false)
     -- The talent groups ("1 · Givre", "2 · Feu"), the one shown edged in
     -- gold, the active one checked; then the three trees.
     p.groups = {}
@@ -156,7 +165,6 @@ local function build()
     for i = 1, 2 do
         local b = CreateFrame("Button", nil, p)
         b:SetSize(half, 22)
-        b:SetPoint("TOPLEFT", p, "TOPLEFT", 14 + (i - 1) * (half + 6), -84)
         tile(b)
         b.label = font(b, "GameFontHighlight", "CENTER")
         b.label:SetPoint("LEFT", b, "LEFT", 6, 0)
@@ -179,14 +187,11 @@ local function build()
     -- Where the groups go when there is no choice: why (no talents, the
     -- points only).
     p.talentNote = font(p, "GameFontDisableSmall", "LEFT")
-    p.talentNote:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -89)
-    p.talentNote:SetPoint("RIGHT", p, "RIGHT", -14, 0)
+    p.talentNote:SetWidth(Drawer.WIDTH - 28)
     p.talentNote:SetWordWrap(false)
-    local third = (Drawer.WIDTH - 28 - 8) / 3
     for i = 1, 3 do
         local b = CreateFrame("Button", nil, p)
-        b:SetSize(third, 36)
-        b:SetPoint("TOPLEFT", p, "TOPLEFT", 14 + (i - 1) * (third + 4), -112)
+        b:SetHeight(36)
         tile(b)
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetSize(28, 28)
@@ -206,7 +211,6 @@ local function build()
     -- The equipment: a list with the game's slim scroll bar, shown when the
     -- list runs past the drawer (the owner: scrolled, but no bar to see).
     local scroll = CreateFrame("ScrollFrame", nil, p, "ScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -156)
     scroll:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -26, 30)
     if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
     local list = CreateFrame("Frame", nil, scroll)
@@ -218,7 +222,6 @@ local function build()
     p.empty:SetPoint("RIGHT", scroll, "RIGHT", 0, 0)
     -- The tree view (PR E): the same body, a tree in place of the list.
     p.treeArea = CreateFrame("Frame", nil, p)
-    p.treeArea:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -156)
     p.treeArea:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -10, 30)
     p.treeArea:SetClipsChildren(true)
     p.treeArea:Hide()
@@ -477,7 +480,8 @@ function Drawer.Draw()
     end
     p.title:SetText(L("ARMORY_SHEET_TITLE"))
     p.name:SetText(PP.Annuaire.Name(c, true))
-    p.info:SetText(Drawer.InfoLine(c, selected.el))
+    p.info:SetText(Drawer.InfoLine(c))
+    p.guild:SetText(Drawer.GuildLine(c, selected.el))
     if view == "tree" and not Drawer.TreeOf(treeIndex) then view = "gear" end
     p.scroll:SetShown(view == "gear")
     p.treeArea:SetShown(view == "tree")
@@ -496,23 +500,87 @@ function Drawer.Draw()
         drawGear(p)
     end
     drawTalents(p)
+    Drawer.Layout(p)
     p.date:SetText(Drawer.DateLine())
 end
 
--- The header's second line: "Niveau 60 Mage · Officier · Mauve": the level,
--- the client's class name, the rank, the person's team (the one they lead,
--- else the one they raid in), not the directory's section.
-function Drawer.InfoLine(c, el)
-    local first = c.level and L("ARMORY_SHEET_LEVEL", c.level) or nil
-    if type(c.class) == "string" and c.class ~= "" then
-        first = (first and (first .. " ") or "") .. PP.Annuaire.Esc(c.class)
+-- The header's second line: "Niveau 30 Troll Voleur", the level, the
+-- client's race and class names (the race once the roster has it, #73).
+function Drawer.InfoLine(c)
+    local out = {}
+    if c.level then out[#out + 1] = L("ARMORY_SHEET_LEVEL", c.level) end
+    for _, k in ipairs({ "race", "class" }) do
+        if type(c[k]) == "string" and c[k] ~= "" then out[#out + 1] = PP.Annuaire.Esc(c[k]) end
     end
-    local out = { first }
-    if c.rank and c.rank ~= "" then out[#out + 1] = "|cffffd100" .. PP.Annuaire.Esc(c.rank) .. "|r" end
+    return table.concat(out, " ")
+end
+
+-- Its third: "Membre · Orange", the rank muted and the person's team in its
+-- colour (the one they lead, else the one they raid in), as the directory
+-- colours it; not the directory's section.
+Drawer.MUTED = "|cffa0a0a0"
+function Drawer.GuildLine(c, el)
+    local out = {}
+    if c.rank and c.rank ~= "" then out[#out + 1] = Drawer.MUTED .. PP.Annuaire.Esc(c.rank) .. "|r" end
     local person = el and el.person
     local team = person and (person.leads or person.team)
     if team then out[#out + 1] = PP.Annuaire.TeamText(team) end
     return table.concat(out, " · ")
+end
+
+-- The tree buttons share their row by what they say: each its icon and its
+-- name's width, the room left shared out, or each cut alike when it runs
+-- short ("Assassinat" beside "Combat": Astra's review).
+local function layTrees(p, y)
+    local gap = 4
+    local room = Drawer.WIDTH - 28 - 2 * gap
+    local need, sum = {}, 0
+    for i, b in ipairs(treeButtons) do
+        local w = b.name:GetUnboundedStringWidth()
+        need[i] = 4 + 28 + 4 + w + 6
+        sum = sum + need[i]
+    end
+    local x = 14
+    for i, b in ipairs(treeButtons) do
+        local w = sum <= room and need[i] + (room - sum) / #treeButtons or need[i] * room / sum
+        b:SetWidth(w)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", x, -y)
+        x = x + w + gap
+    end
+end
+
+-- Everything under the header placed from its height: the groups' row only
+-- with two groups, the note only when it says something, the trees, then the
+-- body. No gap is left for a row that isn't there (Astra's review).
+Drawer.TOP = 30
+function Drawer.Layout(p)
+    local lines = p.name:GetStringHeight() + 3 + p.info:GetStringHeight()
+    if (p.guild:GetText() or "") ~= "" then lines = lines + 2 + p.guild:GetStringHeight() end
+    local y = Drawer.TOP + math.max(48, 2 + lines) + 8
+    if p.groups[1]:IsShown() then
+        local w = p.groups[1]:GetWidth()
+        for i, b in ipairs(p.groups) do
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", p, "TOPLEFT", 14 + (i - 1) * (w + 6), -y)
+        end
+        y = y + 22 + 6
+    end
+    if p.talentNote:IsShown() and (p.talentNote:GetText() or "") ~= "" then
+        p.talentNote:ClearAllPoints()
+        p.talentNote:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -y)
+        y = y + 16
+    end
+    if treeButtons[1]:IsShown() then
+        layTrees(p, y)
+        y = y + 36 + 6
+    end
+    for _, f in ipairs({ p.scroll, p.treeArea }) do
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -y)
+        f:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", f == p.scroll and -26 or -10, 30)
+    end
+    p.bodyTop = y
 end
 
 -- A group's button: "1 · Givre" after its primary tree, or "Spé 1" when

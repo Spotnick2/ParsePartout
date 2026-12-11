@@ -24,7 +24,7 @@ WoW.guild = {
     name = "Parse Partout", myRank = 5,
     ranks = { "Guild Master", "Conclave", "Officier", "Core Lead", "Raider", "Member", "Initiate" },
     members = {
-        member("Lune Verger", 900001),
+        member("Lune Verger", 900001, { race = 8 }),
         member("Lune Cendre", 900002, { rank = 5, note = "Main: Lune Verger", online = false, class = "WARRIOR",
                                         className = "Guerrier", level = 42 }),
         member("Oscar Pin", 900003, { class = "WARRIOR", className = "Guerrier" }),
@@ -141,8 +141,8 @@ local dock = T.dock()
 local p = dock.panel
 check(p.name:GetText():find("Lune Verger", 1, true), "the header: the name")
 eq(p.title:GetText(), "Armurerie", "the title bar: Armurerie")
-eq(p.info:GetText(), "Niveau 60 Prêtre · |cffffd100Raider|r · " .. A.TeamText("orange"),
-   "  its level, class, rank and team")
+eq(p.info:GetText(), "Niveau 60 Troll Prêtre", "  its level, race and class")
+eq(p.guild:GetText(), "|cffa0a0a0Raider|r · " .. A.TeamText("orange"), "  then its rank, muted, and team")
 eq(p.scroll.ScrollBar._hideIfUnscrollable, true, "the list's scroll bar, shown when it runs past")
 eq(p.portrait._file, "Interface\\AddOns\\ParsePartout_Armory\\Portraits\\64\\900001.tga", "  the pack's portrait")
 eq(dock.clip:GetParent(), PP.Window._test.frame(), "it hangs from the window")
@@ -280,9 +280,40 @@ check(remi and remi.el.active ~= nil, "a main played through an online alt")
 click(remi)
 eq(Dr.Selected().guid, guidOf(900006), "  the row inspects the main it shows, not the alt")
 check(p.groups[1]:IsShown() and not p.talentNote:IsShown(), "two groups, one the points only: the switch, no note under it")
-eq(Dr.InfoLine({ level = 60, class = "Mage", rank = "Officier" }, { person = { leads = "orange", team = "gris" } }),
-   "Niveau 60 Mage · |cffffd100Officier|r · " .. A.TeamText("orange"), "a leader's line: the team they lead")
-eq(Dr.InfoLine({ level = 12 }, { kind = "char" }), "Niveau 12", "  no class, rank nor team: the level alone")
+eq(Dr.GuildLine({ rank = "Officier" }, { person = { leads = "orange", team = "gris" } }),
+   "|cffa0a0a0Officier|r · " .. A.TeamText("orange"), "a leader's line: the team they lead")
+eq(Dr.GuildLine({}, { kind = "char" }), "", "  no rank nor team: nothing")
+-- The rows under the header: none left empty.
+click(rowOf("Lune Verger"))
+local twoGroups = p.bodyTop
+eq(p.groups[1]._points[1][5], -(30 + 2 + 14 + 3 + 14 + 2 + 14 + 8), "the groups right under the header's three lines")
+local tw = 0
+for _, b in ipairs(T.trees()) do tw = tw + b:GetWidth() end
+eq(tw + 8, Dr.WIDTH - 28, "the tree buttons share the row")
+check(T.trees()[3]:GetWidth() > T.trees()[1]:GetWidth(), "  by their names' widths: the long one wider")
+eq(T.trees()[2]._points[1][4], 14 + T.trees()[1]:GetWidth() + 4, "  side by side")
+click(rowOf("Lune Verger").fold)
+click(rowOf("Lune Cendre"))
+check(not p.groups[1]:IsShown(), "one group: no groups' row")
+eq(p.bodyTop, twoGroups - 28, "  and no gap for it")
+local short = {}
+for i, b in ipairs(T.trees()) do short[i] = b:GetWidth() end
+eq(short[1] + short[2] + short[3] + 8, Dr.WIDTH - 28, "short names: the room left shared out")
+local tb = T.trees()
+eq(short[3] - short[1], tb[3].name:GetUnboundedStringWidth() - tb[1].name:GetUnboundedStringWidth(), "  each keeps its name's width")
+p.info:SetText(string.rep("x", 60))
+Dr.Layout(p)
+eq(p.bodyTop, twoGroups - 28 + 14, "a long race and class wraps: what is under it moves down")
+eq(p.bodyTop, -T.trees()[1]._points[1][5] + 36 + 6, "  the body right under the tree buttons")
+p.info:SetText("x")
+p.guild:SetText("")
+Dr.Layout(p)
+eq(T.trees()[1]._points[1][5], -(30 + 48 + 8), "a short header: the rows under the portrait")
+click(rowOf("Sol Ravin"))
+check(p.talentNote:IsShown(), "the points only: its note")
+eq(T.trees()[1]._points[1][5], p.talentNote._points[1][5] - 16, "  the trees under it")
+click(rowOf("Lune Verger").fold)
+eq(Dr.InfoLine({ level = 12 }), "Niveau 12", "  no race nor class: the level alone")
 
 click(rowOf("Oscar Pin"))
 check(p.empty:IsShown(), "a character the pack doesn't have: no equipment")
@@ -607,7 +638,8 @@ Demo.Start("1")
 check(Dr.IsShown() and Dr.Selected().demo ~= nil, "/pp demo armurerie 1: the sheet on an invented priest")
 p = dock.panel
 check(p.name:GetText():find("Ysolde Démo", 1, true), "  named")
-eq(p.info:GetText(), "Niveau 60 Prêtre · |cffffd100Raider|r · " .. A.TeamText("orange"), "  her class and team")
+eq(p.info:GetText(), "Niveau 60 Prêtre", "  her class")
+eq(p.guild:GetText(), "|cffa0a0a0Raider|r · " .. A.TeamText("orange"), "  and team")
 eq(p.date:GetText(), "Mis à jour il y a 14 h", "  both snapshots the same age")
 eq(T.trees()[1].points:GetText(), "10", "  on the pack's trees")
 eq(p.portrait._file, A.ART.classes, "  the class icon")
