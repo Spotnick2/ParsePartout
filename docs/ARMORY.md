@@ -457,7 +457,8 @@ equipment and talents in a drawer beside the directory. The pack carries them as
 keys of format 1**: `Armory.lua`'s `refusal` checks only `format`, `built` and `guild`, so an
 older Parse Partout reads the professions and portraits and ignores the rest.
 
-**Off until the guild is told.** `"sheet": true` in `Tools\armory_pack.json` turns it on for
+**On since 2026-12-11** (the owner, for the release that shows it). `"sheet": true` in
+`Tools\armory_pack.json` turns it on for
 `run`; off (the default), nothing is fetched and no key or file is in the pack. Before the
 first upload with it on, the owner tells the guild what it adds and checks the API
 application's description (section "What a public pack publishes"). `build --sheet` builds it
