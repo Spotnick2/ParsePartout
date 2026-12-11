@@ -18,6 +18,11 @@ TALENTS = {"rev": 1, "build": "test", "classes": {"5": {
     "skills": [613, 56, 78],
     "defs": {"700": [1000, 0, 3], "701": [1001, 0, 2], "710": [1010, 1, 5], "720": [1020, 2, 1]}}}}
 DEFS = TALENTS["classes"]["5"]
+# Its trees, as armory_talents.py writes them (their content isn't read by the builder).
+TALENTS_LUA = (b'if type(ParsePartoutArmoryData) ~= "table" then return end\n'
+               b'ParsePartoutArmoryData.talents = {\n    rev = 1,\n    build = "test",\n    classes = {\n'
+               b'        [5] = { {}, {}, {} },\n    },\n}\n')
+SHEET_TEMPLATE = dict(TEMPLATE, talents=TALENTS_LUA)
 
 
 def item(slot, iid, enchants=(), bonus=None):
@@ -153,9 +158,9 @@ class SheetFixture(Base):
             self.net.answers[self.path(cid, "equipment")] = equipment(cid)
             self.net.answers[self.path(cid, "specializations")] = specializations(cid)
 
-    def build(self, sheet=None, cfg=None):
-        return ap.build(self.net, cfg or config(), self.work, RECIPES, "16001", TEMPLATE, now=NOW,
-                        fetch_errors=(FakeError,), sheet=sheet, talents=TALENTS)
+    def build(self, sheet=None, cfg=None, talents=TALENTS, template=SHEET_TEMPLATE):
+        return ap.build(self.net, cfg or config(talent_build="test"), self.work, RECIPES, "16001", template,
+                        now=NOW, fetch_errors=(FakeError,), sheet=sheet, talents=talents)
 
 
 class SheetBuild(SheetFixture):
@@ -170,15 +175,15 @@ class SheetBuild(SheetFixture):
         self.assertNotIn("FAIL", self.status(ap.checks(b, None)).values())
 
     def test_the_configuration_turns_it_on(self):
-        b = self.build(cfg=config(sheet=True))
+        b = self.build(cfg=config(sheet=True, talent_build="test"))
         self.assertTrue(b["sheet"])
         self.assertEqual(len(b["gear"]), 20)
 
     def test_on(self):
         b = self.build(sheet=True)
         data = self.data(b)
-        self.assertIn("g = { { 11001, 254 }, false,", data)
-        self.assertIn("t = { active = 1, { 5, 0, 1, 1000, 3, 1001, 2, 1020, 1 }, { 0, 4, 0, 1010, 4 } }", data)
+        self.assertIn('g = "11001:254;;;;;;11003:0:13093;;;;;;;;11004:803:1:2;;"', data)
+        self.assertIn('t = "1;5,0,1,1000,3,1001,2,1020,1;0,4,0,1010,4"', data)
         self.assertTrue((b["folder"] / "Talents.lua").exists())
         self.assertIn("Talents.lua", (b["folder"] / "ParsePartout_Armory.toc").read_text(encoding="utf-8"))
         self.assertEqual((b["groups"], b["placed"]), (40, 40))
@@ -201,7 +206,7 @@ class SheetBuild(SheetFixture):
         self.net.answers[self.path(cid, "specializations")] = specializations(cid, [
             {"is_active": True, "specializations": [spec(613, 9, [talent(700, 3)])]}])
         b = self.build(sheet=True)
-        self.assertIn("t = { active = 1, { x = 1, 9, 0, 0 } }", self.data(b))
+        self.assertIn('t = "1;x,9,0,0"', self.data(b))
         self.assertEqual((b["groups"], b["placed"]), (39, 38))
         lua = lua_or_skip(self)
         self.assertNotIn("FAIL", self.status(ap.checks(b, None, lua)).values())
@@ -219,6 +224,38 @@ class SheetBuild(SheetFixture):
         r = self.status(ap.checks(b, None, lua))
         self.assertEqual(r["equipment"], "skip")
         self.assertNotIn("FAIL", r.values(), "a key under its floor never stalls the pack")
+
+    def test_an_outage(self):
+        for m in self.net.members:
+            cid = m["character"]["id"]
+            del self.net.answers[self.path(cid, "equipment")]
+            del self.net.answers[self.path(cid, "specializations")]
+        b = self.build(sheet=True)
+        self.assertEqual(b["dropped"], ["equipment: 0/20 (0.0 %), under 90 %", "talents: 0/20 (0.0 %), under 90 %"])
+        lua = lua_or_skip(self)
+        r = self.status(ap.checks(b, None, lua))
+        self.assertEqual((r["equipment"], r["talents"]), ("skip", "skip"), "0 % is under the floor (Codex on #137)")
+        self.assertNotIn("FAIL", r.values())
+
+    def test_definitions_from_two_builds(self):
+        lua = lua_or_skip(self)
+        for what, kw, cfg in (
+                ("the join map", {"talents": dict(TALENTS, build="other")}, None),
+                ("the trees", {"template": dict(TEMPLATE, talents=TALENTS_LUA.replace(b'"test"', b'"other"'))}, None),
+                ("the configuration", {}, config(talent_build="other")),
+                ("the revs", {"talents": dict(TALENTS, rev=2)}, None),
+                ("no trees", {"template": dict(TEMPLATE, talents=None)}, None)):
+            with self.subTest(what):
+                self.net.calls.clear()
+                b = self.build(sheet=True, cfg=cfg, **kw)
+                self.assertEqual(b["talents"], set(), what)
+                self.assertEqual(len(b["gear"]), 20, "the equipment still ships")
+                self.assertFalse(any(c.endswith("/specializations") for c in self.net.calls), "not fetched")
+                self.assertFalse((b["folder"] / "Talents.lua").exists())
+                self.assertTrue(b["dropped"][0].startswith("talents: "), b["dropped"])
+                r = self.status(ap.checks(b, None, lua))
+                self.assertEqual(r["talents"], "skip")
+                self.assertNotIn("FAIL", r.values())
 
     def test_talents_under_their_floor(self):
         for m in self.net.members[:3]:
@@ -261,9 +298,23 @@ class PackLoad(SheetFixture):
     def test_malformed_equipment(self):
         b = self.build(sheet=True)
         lua = lua_or_skip(self)
-        bad = self.rezip(b, lambda n, d: d.replace(b"g = { { 11001, 254 }, false,", b"g = { { 11001, 254 },", 1)
-                         if n.endswith("Data.lua") else d)
-        self.assertIn("a malformed equipment", ap.pack_check(bad, GUILD, lua)["fails"])
+        for old, new, what in ((b'g = "11001:254;;', b'g = "11001:254;', "equipment"),
+                               (b'g = "11001:254;', b'g = "11001;', "equipment slot"),
+                               (b'g = "11001:254;', b'g = "11001:x;', "equipment slot"),
+                               (b'g = "11001:254;', b'g = "11001:254:;', "equipment slot"),
+                               (b'g = "11001:254;', b'g = "11001::254;', "equipment slot"),
+                               (b't = "1;5,0,1,1000,3,', b't = "1;5,0,1,1000,', "talent group"),
+                               (b't = "1;5,0,1,', b't = "3;5,0,1,', "talents"),
+                               (b't = "1;5,0,1,', b't = "1;x,5,0,1,', "talent group"),
+                               (b't = "1;5,0,1,', b't = "1;5,,1,', "talent group")):
+            bad = self.rezip(b, lambda n, d: d.replace(old, new, 1) if n.endswith("Data.lua") else d)
+            self.assertIn("a malformed " + what, ap.pack_check(bad, GUILD, lua)["fails"], new)
+
+    def test_text(self):
+        self.assertEqual(ap.gear_text([(1, 0)] + [None] * 15 + [(2, 3, 4, 5)]), "1:0" + ";" * 16 + "2:3:4:5")
+        self.assertEqual(ap.talent_text({"active": 2, "groups": [{"spent": [0, 0, 0], "nodes": []},
+                                                                  {"spent": [1, 2, 0], "nodes": None}]}),
+                         "2;0,0,0;x,1,2,0")
 
 
 if __name__ == "__main__":

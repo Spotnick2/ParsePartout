@@ -428,6 +428,25 @@ def talents_of(body, cid, defs):
     return {"active": active, "groups": out}, None
 
 
+def talents_mismatch(config, talents, lua):
+    """Why the talent definitions can't be used together, or None (Codex on #137): the join map
+    (armory_talents.json), the trees (Talents.lua's bytes) and the configuration's talent_build
+    must name one build and one rev, or the pack could place talents on nodes its trees lack."""
+    want = config.get("talent_build")
+    if lua is None:
+        return "Pack\\Talents.lua is missing"
+    m = re.search(rb'^\s*rev = (\d+),\s*$.*?^\s*build = "([^"]*)",', lua, re.M | re.S)
+    if not m:
+        return "Pack\\Talents.lua has no rev and build"
+    rev, build = int(m.group(1)), m.group(2).decode("utf-8")
+    if not (talents.get("build") == build == want):
+        return "talent builds differ: armory_talents.json %s, Talents.lua %s, talent_build %s" % (
+            talents.get("build"), build, want)
+    if talents.get("rev") != rev:
+        return "talent revs differ: armory_talents.json %s, Talents.lua %s" % (talents.get("rev"), rev)
+    return None
+
+
 def load_talents(path=None):
     """armory_talents.json (Tools/armory_talents.py): next to this script."""
     p = Path(path or HERE / "armory_talents.json")
@@ -522,10 +541,19 @@ def convert(src, dest):
 
 # --------------------------------------------------------------------------- the pack
 
-def _lua_group(g):
-    if g["nodes"] is None:
-        return "{ x = 1, %s }" % ", ".join(map(str, g["spent"]))
-    return "{ %s }" % ", ".join(map(str, g["spent"] + [v for nr in g["nodes"] for v in nr]))
+def gear_text(g):
+    """g as one string (#134: a string per character weighs a quarter of its tables, measured
+    in Lua 5.1): 17 slots joined by ";", each "item:enchant[:bonus...]", empty when empty."""
+    return ";".join("" if s is None else ":".join(map(str, s)) for s in g)
+
+
+def talent_text(t):
+    """t as one string: the active group's index, then each group, joined by ";". A group is
+    "s1,s2,s3" then its "node,rank" pairs, or "x,s1,s2,s3" when only its totals are known."""
+    groups = [",".join(map(str, (["x"] if g["nodes"] is None else []) + g["spent"]
+                               + [v for nr in (g["nodes"] or ()) for v in nr]))
+              for g in t["groups"]]
+    return ";".join([str(t["active"])] + groups)
 
 
 def data_lua(chars, built, guild):
@@ -549,13 +577,11 @@ def data_lua(chars, built, guild):
         if c.get("a"):
             parts.append("a = 1")
         if c.get("g") is not None:
-            parts.append("g = { %s }" % ", ".join(
-                "false" if s is None else "{ %s }" % ", ".join(map(str, s)) for s in c["g"]))
+            parts.append('g = "%s"' % gear_text(c["g"]))
             if c.get("ug"):
                 parts.append("ug = %d" % c["ug"])
         if c.get("t") is not None:
-            parts.append("t = { active = %d, %s }" % (
-                c["t"]["active"], ", ".join(_lua_group(g) for g in c["t"]["groups"])))
+            parts.append('t = "%s"' % talent_text(c["t"]))
             if c.get("ut"):
                 parts.append("ut = %d" % c["ut"])
         out.append("        [%d] = { %s }," % (cid, ", ".join(parts)))
@@ -632,6 +658,7 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
     sheet = config.get("sheet", False) if sheet is None else sheet
     if sheet and talents is None:
         talents = load_talents()
+    unusable = sheet and talents_mismatch(config, talents, template.get("talents"))
     work = Path(work)
     clear_staging(work)
     excluded = read_exclusions(work / "exclude.txt")
@@ -709,8 +736,10 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
                 else:
                     entry["g"], entry["ug"] = gear, stamp(e)
                     with_gear.add(cid)
-            t = fetch(base + "/specializations")
-            if t is None or t["status"] == 404:
+            t = None if unusable else fetch(base + "/specializations")
+            if unusable:
+                pass
+            elif t is None or t["status"] == 404:
                 misses["talents: %s" % ("404" if t else "error")] += 1
             else:
                 cls = _field(roster[cid], "playable_class").get("id")
@@ -731,11 +760,14 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
     # leaves the pack, said in the log, and the professions and portraits still ship.
     dropped = []
     n_eligible = len(eligible)
-    if sheet and with_gear and len(with_gear) < COVER_GEAR * n_eligible:
-        dropped.append("equipment %s" % _ratio(len(with_gear), n_eligible))
+    # An outage (none at all) is under the floor too (Codex on #137).
+    if sheet and len(with_gear) < COVER_GEAR * n_eligible:
+        dropped.append("equipment: %s, under %d %%" % (_ratio(len(with_gear), n_eligible), COVER_GEAR * 100))
         with_gear = set()
-    if sheet and with_talents and len(with_talents) < COVER_TALENTS * n_eligible:
-        dropped.append("talents %s" % _ratio(len(with_talents), n_eligible))
+    if unusable:
+        dropped.append("talents: %s" % unusable)
+    elif sheet and len(with_talents) < COVER_TALENTS * n_eligible:
+        dropped.append("talents: %s, under %d %%" % (_ratio(len(with_talents), n_eligible), COVER_TALENTS * 100))
         with_talents = set()
     for cid, c in chars.items():
         if cid not in with_gear:
@@ -815,19 +847,30 @@ for id, c in pairs(d.chars) do
     local sid = string.format("%d", id)
     if c.a == 1 then print("A " .. sid) end
     if c.g ~= nil then
-        if type(c.g) ~= "table" or #c.g ~= 17 or (c.ug ~= nil and not num(c.ug)) then bad("equipment") end
-        for i = 1, 17 do
-            local s = c.g[i]
-            if not (s == false or (type(s) == "table" and num(s[1]) and num(s[2]))) then bad("equipment slot") end
+        if type(c.g) ~= "string" or (c.ug ~= nil and not num(c.ug)) then bad("equipment") end
+        local n = 0
+        for slot in (c.g .. ";"):gmatch("([^;]*);") do
+            n = n + 1
+            if slot ~= "" and (not slot:match("^%d+:%d+[:%d]*$") or slot:find("::") or slot:sub(-1) == ":") then
+                bad("equipment slot")
+            end
         end
+        if n ~= 17 then bad("equipment") end
         print("G " .. sid)
     end
     if c.t ~= nil then
-        local t = c.t
-        if type(t) ~= "table" or not num(t.active) or type(t[t.active]) ~= "table" or #t > 2
-            or (c.ut ~= nil and not num(c.ut)) then bad("talents") end
-        for _, g in ipairs(t) do
-            if not (num(g[1]) and num(g[2]) and num(g[3])) or (#g - 3) % 2 ~= 0 or (g.x ~= nil and #g ~= 3) then
+        if type(c.t) ~= "string" or (c.ut ~= nil and not num(c.ut)) then bad("talents") end
+        local parts = {}
+        for part in (c.t .. ";"):gmatch("([^;]*);") do parts[#parts + 1] = part end
+        local active = tonumber(parts[1] or "")
+        if not parts[1]:match("^%d$") or #parts < 2 or #parts > 3 or not parts[active + 1] then bad("talents") end
+        for i = 2, #parts do
+            local g = parts[i]
+            local totals = g:match("^x,(.*)$")
+            local body = totals or g
+            if not body:match("^%d[,%d]*$") or body:match(",,") or body:sub(-1) == "," then bad("talent group") end
+            local count = select(2, body:gsub(",", "")) + 1
+            if (totals and count ~= 3) or (not totals and (count < 3 or (count - 3) % 2 ~= 0)) then
                 bad("talent group")
             end
         end
@@ -964,11 +1007,10 @@ def checks(b, last, lua=None):
     if b.get("sheet"):
         # The sheet's coverage gates only its own keys: reported, never a FAIL.
         n = len(b["eligible"])
-        for name, ids, floor in (("equipment", b["gear"], COVER_GEAR), ("talents", b["talents"], COVER_TALENTS)):
-            gone = [d for d in b["dropped"] if d.startswith(name)]
+        for name, ids in (("equipment", b["gear"]), ("talents", b["talents"])):
+            gone = [d for d in b["dropped"] if d.startswith(name + ": ")]
             out.append((name, "skip" if gone else "ok",
-                        ("left out of the pack: %s, under %d %%" % (gone[0].split(" ", 1)[1], floor * 100))
-                        if gone else _ratio(len(ids), n)))
+                        ("left out of the pack: " + gone[0][len(name) + 2:]) if gone else _ratio(len(ids), n)))
         if b["talents"]:
             out.append(("talent detail", "ok", "%s groups placed node by node"
                         % _ratio(b["placed"], b["groups"])))
@@ -1586,7 +1628,7 @@ def report(b, results, due):
     if b.get("sheet"):
         say("  sheet: equipment on %d, talents on %d (%d of %d groups placed)%s" % (
             len(b["gear"]), len(b["talents"]), b["placed"], b["groups"],
-            "; left out: " + ", ".join(b["dropped"]) if b["dropped"] else ""))
+            "; left out: " + "; ".join(b["dropped"]) if b["dropped"] else ""))
     say("  %s" % b["folder"])
     for name, state, detail in results:
         say("  %-4s %-15s %s" % (state, name, detail))

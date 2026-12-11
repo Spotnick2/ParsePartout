@@ -160,6 +160,27 @@ class Output(unittest.TestCase):
 
 
 class Committed(unittest.TestCase):
+    def test_the_pair_agrees(self):
+        """Runs in CI, without the client's tables (Codex on #137): the committed join map and
+        trees name one build and rev, the pinned one, and every definition's node, tree and max
+        is the trees' own."""
+        with open(at.JSON_OUT, encoding='utf-8') as f:
+            j = json.load(f)
+        with open(at.LUA_OUT, 'rb') as f:
+            lua_bytes = f.read()
+        self.assertIsNone(ap.talents_mismatch({'talent_build': at.pinned_build()}, j, lua_bytes))
+        lua = ap.find_lua()
+        if not lua:
+            self.skipTest('no Lua 5.1')
+        dump = ('ParsePartoutArmoryData = {} dofile(%s) for c, trees in pairs(ParsePartoutArmoryData.talents.classes) do '
+                'for i, tr in ipairs(trees) do for n, v in pairs(tr.nodes) do print(c, i - 1, n, v[3]) end end end'
+                % json.dumps(at.LUA_OUT.replace('\\', '/')))
+        out = subprocess.run([lua, '-e', dump], capture_output=True, text=True).stdout.split()
+        nodes = {(int(out[i]), int(out[i + 2])): (int(out[i + 1]), int(out[i + 3])) for i in range(0, len(out), 4)}
+        joined = {(int(c), n): (tree, mx) for c, cl in j['classes'].items() for n, tree, mx in cl['defs'].values()}
+        self.assertEqual(len(nodes), 467)
+        self.assertEqual(joined, nodes)
+
     def test_current(self):
         try:
             at.db_dir()

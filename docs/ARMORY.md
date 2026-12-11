@@ -463,17 +463,24 @@ first upload with it on, the owner tells the guild what it adds and checks the A
 application's description (section "What a public pack publishes"). `build --sheet` builds it
 locally whatever the configuration says, never uploaded.
 
-**Per character**, next to `p` and `a`, from two more answers (measured 2026-12-10):
+**Per character**, next to `p` and `a`, from two more answers (measured 2026-12-10), each **one
+string** the reader decodes for the character it shows:
 
 ```lua
-g = { { 11001, 254 }, false, ... },   -- 17 slots, Battle.net's order (SHEET_SLOTS): false is
-                                      -- empty, else item, PERMANENT enchant or 0, bonus ids...
+g = "11001:254;;11003:0:13093;...",   -- 17 slots, Battle.net's order (SHEET_SLOTS), joined by
+                                      -- ";": empty, or item:PERMANENT enchant or 0[:bonus ids]
 ug = 1796126400,                      -- /equipment's Last-Modified (Blizzard's freshness)
-t = { active = 1,                     -- the active group (talent spec), 1 or 2
-      { 5, 0, 1, 1000, 3, 1001, 2 },  -- a group: spent points per tree, then node, rank pairs
-      { x = 1, 0, 31, 20 } },         -- x = 1: its totals only (its talents couldn't be placed)
+t = "1;5,0,1,1000,3,1001,2;x,0,31,20", -- the active group (1 or 2), then each group: spent
+                                      -- points per tree, then node,rank pairs; "x," first:
+                                      -- its totals only (its talents couldn't be placed)
 ut = 1796126400,                      -- /specializations' Last-Modified
 ```
+
+**Strings, not tables** (measured): as tables (17 per character's gear, one per talent group)
+the sheet cost **2.4 MB** in game after a garbage collect (`chargement`, run #696: 28.2 ms to load,
+5,514 KB right after, 3,927 KB after a collect, against 14.6 ms and 1,518 KB without it, run
+#863). In Lua 5.1 on the same data, the tables weigh 963 KB, the gear flattened into one table
+774 KB, and strings **230 KB**: a quarter.
 
 - **`/equipment`** (`equipment_of`): `equipped_items`, each `slot.type`, `item.id`,
   `enchantments[]` (`enchantment_slot.type` `PERMANENT` is the enchant) and `bonus_list` (a random
@@ -514,8 +521,13 @@ player's language (`fiche2`, F3: 19 of 19 ranks' text once the spell is asked fo
 **The checks.** The professions and portraits gate the upload as before. The sheet's coverage
 **gates only its own keys**: under 90 % of the eligible characters, that key leaves the pack
 (every `g`, or every `t` and `Talents.lua`), `checks` reports it `skip` and the log says why;
-the pack still ships. `pack loads` loads the zip's Lua files **in its TOC's order** in one
-sandbox, and checks each `g` (17 slots) and `t` (an active group, numeric totals, pairs);
+the pack still ships. None at all (an outage) is under the floor too. **The talent definitions
+must agree** (Codex on #137): `armory_talents.json`, `Talents.lua` and `talent_build` name one
+build and one rev, or the talents are left out (`skip`) and `/specializations` isn't asked;
+`test_armory_talents` checks the committed pair node by node, in CI too. `pack loads` loads the
+zip's Lua files **in its TOC's order** in one sandbox, and checks each `g` (17 slots, each empty
+or `item:enchant[:bonus]`) and `t` (an active group that exists, 1 or 2 groups, each 3 totals
+then pairs, or `x,` and 3 totals);
 `sheet in the pack` checks the zip holds exactly the characters built with each key, and
 `Talents.lua` exactly when talents are there. The TOC lists `Talents.lua` only then.
 
@@ -524,7 +536,8 @@ equipment and talents on 433 each (99.3 %, the same 3 404s as the professions), 
 groups placed node by node (no `x`): 302 characters with one group, 131 with two. `Data.lua` 513 KB
 (300 KB of it without the sheet), `Talents.lua` 36 KB, a 4.8 MB zip; 12 min for the build,
 inside the task's 30-minute limit. The first try left equipment out (75 %): the ammo slot, now
-skipped. Load time and memory in game: PartoutProbe's `chargement` on this pack (pending).
+skipped. Load time and memory in game: above ("Strings, not tables"); the string pack's run is
+pending.
 
 **Removal** needs nothing new: `purge` deletes every cached answer whose body names the id,
 `/equipment` and `/specializations` included.
