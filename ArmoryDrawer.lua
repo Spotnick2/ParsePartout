@@ -939,7 +939,17 @@ function Drawer.Refresh()
     if not Drawer.IsShown() or not selected or selected.demo then return end
     if not Drawer.On() then return Drawer.Hide() end
     local m = PP.Roster.Model()
-    if not (m and m.personOf and m.personOf[selected.guid]) then return Drawer.Hide() end
+    local p = m and m.personOf and m.personOf[selected.guid]
+    if not p then return Drawer.Hide() end
+    -- A read rebuilds the records: the header reads this one's, so a race,
+    -- level, rank or team learned since shows at once, the view kept (Codex
+    -- on #140).
+    local c
+    if p.main.guid == selected.guid then c = p.main end
+    for _, a in ipairs(p.alts) do if a.guid == selected.guid then c = a end end
+    local el = c == p.main and selected.el.kind == "person" and { kind = "person", person = p }
+        or { kind = "char", char = c, person = p }
+    selected.char, selected.el, selected.key = c, el, keyOf(el)
     Drawer.Draw()
 end
 

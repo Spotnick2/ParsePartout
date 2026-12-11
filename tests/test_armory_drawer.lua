@@ -530,6 +530,36 @@ PP.Settings.SetArmory(false)
 check(not Dr.IsShown() and not Dr.On(), "the Armory's switch off closes it")
 PP.Settings.SetArmory(true)
 
+-- A read that learns the race, the view kept.
+click(rowOf("Tom Sureau"))
+Dr.ShowTree(1)
+eq(p.info:GetText(), "Niveau 60 Prêtre", "no race in the club yet: level and class")
+WoW.guild.members[5].race = 8
+WoW.guild.members[5].rank = 2
+WoW.guild.members[5].note = "Parse Bleu"
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+eq(p.info:GetText(), "Niveau 60 Troll Prêtre", "a read that learns it: the open header shows it")
+eq(p.guild:GetText(), "|cffa0a0a0Officier|r · " .. A.TeamText("bleu"), "  and the rank and team it learned")
+eq(select(1, Dr.View()), "tree", "  the tree still shown")
+WoW.guild.members[5].race, WoW.guild.members[5].rank, WoW.guild.members[5].note = nil, 4, "Parse Orange"
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+click(rowOf("Lune Cendre"))
+WoW.guild.members[2].level = 43
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+eq(p.info:GetText(), "Niveau 43 Guerrier", "an alt's level learned: its header too")
+WoW.guild.members[2].level = 42
+click(rowOf("Sol Ravin"))
+WoW.guild.members[4].note = "Main: Tom Sureau"
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+eq(Dr.Selected().key, "char:" .. guidOf(900004), "a main become an alt: still that character, never the new main's row")
+WoW.guild.members[4].note = "Parse Orange"
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(1)
+
 click(rowOf("Sol Ravin"))
 table.remove(WoW.guild.members, 4)
 WoW.fire("GUILD_ROSTER_UPDATE")
