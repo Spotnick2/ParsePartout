@@ -852,6 +852,23 @@ function WoW.answerItems()
         WoW.fire("SPELL_DATA_LOAD_RESULT", id, ok)
     end
 end
+-- An item link string's name, full link and quality (the Armory sheet, #134):
+-- nil until the item is loaded; the full link carries the string as given.
+function C_Item.GetItemInfo(link)
+    local id = tonumber(tostring(link):match("item:(%d+)"))
+    local it = id and WoW.items[id]
+    if not it or it.cold then return nil end
+    local full = "|cffffffff|H" .. tostring(link):match("item:[%d:%-]*") .. "|h[" .. it.name .. "]|h|r"
+    return it.name, full, it.quality
+end
+-- The item links a modified click handed to the client.
+WoW.modifiedClicks = {}
+function HandleModifiedItemClick(link) table.insert(WoW.modifiedClicks, link); return true end
+function GameTooltip:SetHyperlink(link)
+    local id = tonumber(tostring(link):match("item:(%d+)"))
+    self._lines, self._item, self._spell, self._link = { id and C_Item.GetItemNameByID(id) or "" }, id, nil, link
+end
+
 -- The tooltip's item and spell: its first line is the name (as the client's).
 function GameTooltip:SetItemByID(id)
     self._lines, self._item, self._spell = { C_Item.GetItemNameByID(id) or "" }, id, nil

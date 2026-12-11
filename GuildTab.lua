@@ -145,6 +145,27 @@ local function lowestTab(cf)
     return low
 end
 
+-- The visible side tabs' outer (right) edge, or nil: the Armory sheet's
+-- drawer hangs past it (#134), so no tab, Blizzard's, GuildSpy's or ours, moves.
+function GuildTab.TabsRight()
+    local cf = rawget(_G, "CommunitiesFrame")
+    if not cf then return nil end
+    local right
+    local function consider(t)
+        if type(t) ~= "table" or not t.IsShown or not t:IsShown() then return end
+        local r = t:GetRight()
+        if type(r) == "number" and (right == nil or r > right) then right = r end
+    end
+    consider(tab)
+    for _, key in ipairs(GuildTab.BLIZZARD_TABS) do consider(cf[key]) end
+    local gsui = guildSpyUI()
+    if gsui then
+        consider(rawget(gsui, "tab"))
+        consider(rawget(gsui, "ptab"))
+    end
+    return right
+end
+
 -- Ours hidden: the Roster tab under Chat again, where it hangs from ours.
 local function restoreRoster(cf)
     local roster, chat = cf.RosterTab, cf.ChatTab

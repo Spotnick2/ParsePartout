@@ -20,6 +20,7 @@ local DEFAULTS = {
     updateNotice = true, -- ...and under it, a line when a guildmate runs a newer release
     whatsNew = true,     -- the What's new window after an update (WhatsNew.lua)
     armory = true,       -- the Armory pack (Armory.lua, #36): its switch; off, never loaded or read
+    armorySheet = true,  -- ...and under it, the Armory sheet (ArmoryDrawer.lua, #134): its switch; off, no drawer
     groupBoard = true,   -- the group board (GroupesLive.lua): its switch; off, nothing sent, received or shown
     groupChat = true,    -- ...and under it, a new applicant's chat line
     groupSound = true,   -- ...and its sound, its own setting
@@ -76,6 +77,7 @@ function Settings.SetLanguage(choice)
     PP.db.language = choice
     PP.Window.Refresh()
     PP.GuildTab.Refresh()
+    PP.ArmoryDrawer.Relocalize()
     PP.Annuaire.Refresh()
     PP.Options.Refresh()
     PP.FinderTab.Refresh()
@@ -156,6 +158,16 @@ function Settings.SetArmory(on)
     on = on == true
     if on == DEFAULTS.armory then PP.db.armory = nil else PP.db.armory = on end
     PP.Armory.Toggled()
+    PP.ArmoryDrawer.Toggled()
+    PP.Options.Refresh()
+end
+
+-- "Fiche de l'Armurerie": the Armory sheet's switch (#134, ArmoryDrawer.lua),
+-- under the Armory's. Off, no drawer: a row's click folds as before.
+function Settings.SetArmorySheet(on)
+    on = on == true
+    if on == DEFAULTS.armorySheet then PP.db.armorySheet = nil else PP.db.armorySheet = on end
+    PP.ArmoryDrawer.Toggled()
     PP.Options.Refresh()
 end
 
@@ -394,7 +406,9 @@ local function slash(msg)
     elseif cmd == "groups" then
         PP.FinderTab.Open()
     elseif cmd == "demo" and PP.IsDev() then
-        PP.GroupesDemo.Start(arg)
+        local which, rest = arg:match("^(%S*)%s*(.-)$")
+        if which == "armurerie" or which == "armory" then PP.ArmoryDemo.Start(rest)
+        else PP.GroupesDemo.Start(arg) end
     elseif cmd == "lead" and PP.CoreLeadGate.Available() then
         for _, line in ipairs(PP.CoreLeadGate.Command(arg)) do say(line) end
     else

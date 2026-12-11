@@ -27,6 +27,7 @@ Annuaire.LOGO = "Interface\\AddOns\\ParsePartout\\Media\\Logo"
 -- The guild roster's own art (Blizzard_Communities/CommunitiesMemberList.xml),
 -- as GuildSpy draws its panels, so the panel looks like the tab beside it.
 Annuaire.ART = {
+    select = "auctionhouse-ui-row-select",     -- the Armory sheet's character (#134), the crafters' gold
     background = "Interface\\FrameGeneral\\UI-Background-Marble",
     stripe = "Interface\\GuildFrame\\GuildFrame",
     stripeCoords = { 0.36230469, 0.38183594, 0.95898438, 0.99804688 },
@@ -391,6 +392,27 @@ local function buildRow(row)
     row.chevron = row:CreateTexture(nil, "ARTWORK")
     row.chevron:SetTexture(ART.arrows)
     row.chevron:SetSize(12, 12)
+    -- With the Armory sheet (#134) the row's click inspects, so the chevron
+    -- folds: a button larger than its 12 px arrow.
+    row.fold = CreateFrame("Button", nil, row)
+    row.fold:SetSize(22, Annuaire.ROW_HEIGHT)
+    row.fold:SetPoint("CENTER", row.chevron, "CENTER", 0, 0)
+    row.fold:RegisterForClicks("LeftButtonUp")
+    row.fold:SetScript("OnClick", function(self)
+        local el = self:GetParent().el
+        if el and el.kind == "person" and el.alts > 0 then Annuaire.TogglePerson(el.person.guid) end
+    end)
+    row.fold:Hide()
+    -- The character the Armory sheet shows: the crafters' gold selection.
+    row.select = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    row.select:SetAllPoints(row)
+    local ct = rawget(_G, "C_Texture")
+    if type(ct) == "table" and ct.GetAtlasInfo and ct.GetAtlasInfo(ART.select) then
+        row.select:SetAtlas(ART.select)
+    else
+        row.select:SetColorTexture(0.9, 0.7, 0.2, 0.25)
+    end
+    row.select:Hide()
     -- An alt: a "└" from its main, and its online dot on its class icon.
     row.treeV, row.treeH = line(row), line(row)
     row.treeV:SetSize(1, 10)
@@ -431,6 +453,9 @@ local function buildRow(row)
             return
         end
         if el.kind == "header" then Annuaire.ToggleSection(el.key)
+        elseif PP.ArmoryDrawer.On() then
+            hideTip()
+            PP.ArmoryDrawer.Toggle(el)                  -- #134: the row inspects
         elseif el.kind == "person" and el.alts > 0 then Annuaire.TogglePerson(el.person.guid) end
     end)
     -- Each row's own character: the main's on a person's row, the alt's on
@@ -556,6 +581,10 @@ function Annuaire.InitRow(row, el)
     row.el = el
     local isHeader = el.kind == "header"
     for _, k in ipairs(HEADER_PARTS) do row[k]:SetShown(isHeader) end
+    if isHeader then
+        row.fold:Hide()
+        row.select:Hide()
+    end
     for _, k in ipairs(CHAR_PARTS) do row[k]:SetShown(not isHeader) end
     if isHeader then
         local c = Directory.SECTION_COLORS[el.key] or { 1, 1, 1 }
@@ -577,6 +606,8 @@ function Annuaire.InitRow(row, el)
     row.level:SetText(c.level and tostring(c.level) or "")
     local folds = person and el.alts > 0
     row.chevron:SetShown(folds)
+    row.fold:SetShown(folds and PP.ArmoryDrawer.On())
+    row.select:SetShown(PP.ArmoryDrawer.IsSelected(el))
     if folds then row.chevron:SetTexCoord(unpack(el.open and ART.arrowDown or ART.arrowRight)) end
     Annuaire.ClassIcon(row.icon, c.classToken)
     row.name:SetText(Annuaire.Name(c, (person and el.active) and true or nil))
@@ -769,7 +800,10 @@ local function build()
     panel.footer:SetWordWrap(false)
 
     panel:SetScript("OnSizeChanged", function() Annuaire.Refresh() end)
-    panel:SetScript("OnHide", hideTip)
+    panel:SetScript("OnHide", function()
+        hideTip()
+        PP.ArmoryDrawer.Hide()                          -- #134: it goes with the panel
+    end)
 end
 
 -- Moves the panel into a host: "window" (ParsePartout's window, its title
@@ -787,6 +821,7 @@ function Annuaire.Mount(host, level, kind, edge)
     panel.title:ClearAllPoints()
     panel.title:SetPoint("LEFT", panel, "TOPLEFT", kind == "guild" and 48 or 60, -22)
     PP.Drawers.Attach(panel, kind == "guild" and "inside" or "outside", edge)
+    PP.ArmoryDrawer.Attach(panel, kind, kind == "guild" and (host:GetParent() or host) or edge)
     panel:Show()
     Annuaire.Refresh()
     PP.Accounts.Shown()
@@ -865,6 +900,14 @@ end
 -- The list's width changed (the inside drawer sliding, the window maximized):
 -- the rows on screen are laid out again at once, without rebuilding the list
 -- (Codex, #21).
+-- The Armory sheet's selection on the rows shown, without redrawing the list
+-- (#134: opening it changes no view state).
+function Annuaire.MarkSelection()
+    for row in pairs(rowsMade) do
+        if row.select then row.select:SetShown(row.el ~= nil and PP.ArmoryDrawer.IsSelected(row.el)) end
+    end
+end
+
 function Annuaire.Reflow()
     if not panel or not panel:IsVisible() then return end
     if (panel.body:GetWidth() or 0) == panel.laidOutAt then return end

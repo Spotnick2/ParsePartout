@@ -44,6 +44,8 @@ GroupesLive.lua
 Annuaire.lua
 Drawers.lua
 Dock.lua
+ArmoryDrawer.lua
+ArmoryDemo.lua
 Window.lua
 Releases.lua
 WhatsNew.lua
