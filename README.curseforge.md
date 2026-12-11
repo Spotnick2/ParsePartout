@@ -30,7 +30,7 @@ window's default view if you like. Or open it on its own with `/pp` or the minim
 
 ## Their gear and talents, with the Armory
 
-![The Armory sheet beside the directory (an English client, names hidden): a level 60 Undead Paladin, an Orange raider, both specs, and the Retribution tree drawn, each talent at its rank](https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/armory-sheet.png)
+![The Armory sheet beside the directory (an English client, names hidden): a level 60 Undead Paladin, an Orange raider, both specs, and the Retribution tree drawn, each talent at its rank](https://media.forgecdn.net/attachments/2379/708/armory-sheet-png.png)
 
 Install **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)** too, and a click on a guildmate opens their
 **sheet** beside the window, offline or not: their equipment by section, enchantments included,
@@ -155,7 +155,7 @@ bouton de la minicarte.
 
 ## Son équipement et ses talents, avec l'Armurerie
 
-![La fiche de l'Armurerie à côté de l'annuaire (un client anglais, noms cachés) : un paladin mort-vivant de niveau 60, raider d'Orange, ses deux spécialisations, et son arbre Vindicte dessiné, chaque talent à son rang](https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/armory-sheet.png)
+![La fiche de l'Armurerie à côté de l'annuaire (un client anglais, noms cachés) : un paladin mort-vivant de niveau 60, raider d'Orange, ses deux spécialisations, et son arbre Vindicte dessiné, chaque talent à son rang](https://media.forgecdn.net/attachments/2379/708/armory-sheet-png.png)
 
 Installez aussi **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)**, et un clic sur un membre ouvre sa
 **fiche** à côté de la fenêtre, qu'il soit en ligne ou non : son équipement par section, avec les
