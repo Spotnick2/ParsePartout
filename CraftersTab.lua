@@ -230,28 +230,8 @@ end
 -- The drawer and the tab anchor (one owner: Codex F3)
 --------------------------------------------------------------------------------
 
-local function points(fr)
-    local out = {}
-    for i = 1, tonumber(fr:GetNumPoints()) or 0 do out[i] = { fr:GetPoint(i) } end
-    return out
-end
-
--- A point beside a right edge, not under its corner: its own side LEFT, on
--- the RIGHT, at the same height (TOPLEFT on TOPRIGHT, LEFT on RIGHT,
--- BOTTOMLEFT on BOTTOMRIGHT). AltStable's Beside (Codex on AltStable #608).
-local function beside(p, rp)
-    if type(p) ~= "string" or type(rp) ~= "string" then return false end
-    local side, onto = p:match("^(%u-)LEFT$"), rp:match("^(%u-)RIGHT$")
-    return side ~= nil and side == onto
-end
+local beside, onEdge = PP.Dock.Beside, PP.Dock.OnEdge
 CraftersTab.Beside = beside
-
-local function onEdge(region, of)
-    for _, p in ipairs(points(region)) do
-        if p[2] == of and beside(p[1], p[3]) then return true end
-    end
-    return false
-end
 
 -- The side tabs as found, on the window's edge: none is held by another
 -- addon's drawer (AltStable's or Skilled's hangs the overview tab on its own).
@@ -262,35 +242,17 @@ end
 
 -- Each of the window's children hung beside its right edge (the overview
 -- tab, the profession tabs hanging from it follow; WhatsTraining's "?"; any
--- addon's tab hung there) hung beside the drawer's instead: only the frame
--- each such point hangs from changes (AltStable's Carry). Ours and one laid
--- out elsewhere stay.
+-- addon's tab hung there) hung beside the drawer's instead (Dock.Carry). Ours
+-- and one laid out elsewhere stay.
 local function carry(f)
-    carried = {}
-    for _, c in ipairs({ f:GetChildren() }) do
-        if c ~= tab and c ~= page and c ~= clip and onEdge(c, f) then
-            local pts = points(c)
-            carried[c] = pts
-            c:ClearAllPoints()
-            for _, p in ipairs(pts) do
-                c:SetPoint(p[1], (p[2] == f and beside(p[1], p[3])) and drawer or p[2], p[3], p[4], p[5])
-            end
-        end
-    end
+    carried = PP.Dock.Carry(f, drawer, { [tab] = true, [page] = true, [clip] = true })
 end
 
 -- Each put back as found (the drawer shut, the window closed, the switch
--- off), unless its owner has placed it since: then it no longer hangs on ours.
+-- off), unless its owner has placed it since.
 local function giveBack()
     if not carried then return end
-    for region, pts in pairs(carried) do
-        local ours = false
-        for _, p in ipairs(points(region)) do if p[2] == drawer then ours = true end end
-        if ours then
-            region:ClearAllPoints()
-            for _, p in ipairs(pts) do region:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
-        end
-    end
+    PP.Dock.GiveBack(carried, drawer)
     carried = nil
 end
 

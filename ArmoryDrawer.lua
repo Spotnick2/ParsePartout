@@ -4,8 +4,9 @@
 -- it; the same row closes it, another switches it.
 --   - the window: it slides out of the window's right edge, or its left when
 --     the right would leave the screen;
---   - the guild window: past the side tabs' outer edge, so nothing of
---     Blizzard's (nor a skin's) moves.
+--   - the guild window: out of its right edge, its side tabs riding the
+--     drawer's outer edge (the crafters' docking, Dock.Carry), back when it
+--     shuts.
 -- One drawer at a time with Équipes and Versions (Drawers.lua). Its switch is
 -- `armorySheet`, under the Armory's: off, no drawer and the row click folds as
 -- before. Read only: no click acts on anything but a tooltip and the item
@@ -198,6 +199,15 @@ end
 -- Items and spells the client hasn't loaded (CraftersLive's measured pattern)
 --------------------------------------------------------------------------------
 
+-- A tree button's summary under the pointer is written again: a talent's name
+-- that has loaded replaces its "Chargement…" (Codex on #139).
+local function retip()
+    local owner = GameTooltip:GetOwner()
+    for _, b in ipairs(treeButtons) do
+        if b == owner then Drawer.TreeTooltip(b, b.index) end
+    end
+end
+
 local function redrawSoon()
     if redrawQueued then return end
     redrawQueued = true
@@ -205,7 +215,10 @@ local function redrawSoon()
     C_Timer.After(0, function()
         if t ~= token then return end
         redrawQueued = false
-        if Drawer.IsShown() then Drawer.Draw() end
+        if Drawer.IsShown() then
+            Drawer.Draw()
+            retip()
+        end
     end)
 end
 
@@ -418,8 +431,20 @@ end
 -- Docking
 --------------------------------------------------------------------------------
 
--- Where it hangs: the window's right edge (left when the right would leave the
--- screen); in the guild window, past the side tabs' outer edge.
+-- The guild window's side tabs, while they ride the drawer (Dock.Carry), and
+-- how far past the window's edge they reach (kept from before the carry).
+local carried, tabsWide = nil, 0
+
+local function giveBack()
+    if not carried then return end
+    PP.Dock.GiveBack(carried, dock.panel)
+    carried = nil
+end
+
+-- Where it hangs: the window's right edge, whatever hangs beside that edge
+-- (the guild window's side tabs) carried onto the drawer's outer edge (the crafters' docking: the window,
+-- the drawer, the tabs); the left edge when the right would leave the
+-- screen, the tabs then left where they are.
 local function anchor()
     local clip, edge = dock.clip, host.edge
     clip:SetParent(edge)
@@ -428,23 +453,46 @@ local function anchor()
     clip:ClearAllPoints()
     clip:SetWidth(Drawer.WIDTH)
     local right = edge:GetRight()
-    local outer = right
-    if host.kind == "guild" and PP.GuildTab.TabsRight then
-        local t = PP.GuildTab.TabsRight()
-        if type(t) == "number" and type(right) == "number" and t > right then outer = t end
+    if host.kind == "guild" and not carried then
+        local t = PP.GuildTab.TabsRight and PP.GuildTab.TabsRight()
+        tabsWide = (type(t) == "number" and type(right) == "number" and t > right) and (t - right) or 0
+    elseif host.kind ~= "guild" then
+        tabsWide = 0
     end
     local screen = UIParent:GetRight()
-    side = (type(outer) == "number" and type(screen) == "number" and outer + Drawer.WIDTH > screen) and "left" or "right"
+    side = (type(right) == "number" and type(screen) == "number"
+            and right + Drawer.WIDTH + tabsWide > screen) and "left" or "right"
     if side == "right" then
-        local dx = (type(outer) == "number" and type(right) == "number") and (outer - right) or 0
-        clip:SetPoint("TOPLEFT", edge, "TOPRIGHT", dx, 0)
-        clip:SetPoint("BOTTOMLEFT", edge, "BOTTOMRIGHT", dx, 0)
+        clip:SetPoint("TOPLEFT", edge, "TOPRIGHT", 0, 0)
+        clip:SetPoint("BOTTOMLEFT", edge, "BOTTOMRIGHT", 0, 0)
+        if not carried then
+            carried = PP.Dock.Carry(edge, dock.panel, { [clip] = true })
+        end
     else
+        giveBack()
         clip:SetPoint("TOPRIGHT", edge, "TOPLEFT", 0, 0)
         clip:SetPoint("BOTTOMRIGHT", edge, "BOTTOMLEFT", 0, 0)
     end
 end
 function Drawer.Side() return side end
+Drawer.WATCH = 0.25           -- s: how often an open drawer checks its window's place
+
+-- Open, it follows its window: a move or a resize (dragged, maximized, pushed
+-- by another panel) that changes which side fits turns it to that side
+-- (Codex on #139). Anchored to the window, it moves with it by itself; the
+-- check runs only while the clip is shown.
+local function watch()
+    local since, lastRight, lastScreen = 0, host.edge:GetRight(), UIParent:GetRight()
+    dock.clip:SetScript("OnUpdate", function(_, dt)
+        since = since + (tonumber(dt) or 0)
+        if since < Drawer.WATCH then return end
+        since = 0
+        local r, s = host.edge:GetRight(), UIParent:GetRight()
+        if r == lastRight and s == lastScreen then return end
+        lastRight, lastScreen = r, s
+        anchor()
+    end)
+end
 
 local function hidden() return side == "right" and -Drawer.WIDTH or Drawer.WIDTH end
 
@@ -476,7 +524,7 @@ function Drawer.ShowCharacter(el, demo)
     local c = Drawer.CharOf(el)
     if not (c and host and (demo or Drawer.On())) then return false end
     if not dock then build() end
-    if PP.Drawers.Current() then PP.Drawers.Close(true) end      -- one drawer at a time, at once
+    PP.Drawers.Close(true)          -- one drawer at a time, at once, a sliding one too
     selected = { key = keyOf(el), guid = c.guid, char = c, el = el, demo = demo }
     model = PP.ArmorySheet.Model(entryOf(selected), PP.Armory.Definitions(), c.classToken,
                                  PP.Locale.Current() == "fr")
@@ -495,6 +543,7 @@ function Drawer.ShowCharacter(el, demo)
     anchor()
     if not was then dock.SetX(hidden()) end
     dock.clip:Show()
+    watch()
     dock.Slide(0)
     Drawer.Draw()
     markRows()
@@ -555,6 +604,7 @@ function Drawer.Hide(animated)
         dock.StopSlide()
         dock.clip:Hide()
         dock.Forget()
+        giveBack()
     end
     if animated and was then dock.Slide(hidden(), finish) else finish() end
     if was then markRows() end
@@ -586,6 +636,7 @@ Drawer._test = {
     pendingItems = function() return pendingItems end,
     reset = function()
         dock, host, selected, model, group = nil, nil, nil, nil, nil
+        carried, tabsWide = nil, 0
         rows, sections, treeButtons, pendingItems, pendingSpells = {}, {}, {}, {}, {}
         redrawQueued, token = false, 0
         events:UnregisterAllEvents()

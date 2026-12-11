@@ -146,7 +146,7 @@ local function lowestTab(cf)
 end
 
 -- The visible side tabs' outer (right) edge, or nil: the Armory sheet's
--- drawer hangs past it (#134), so no tab, Blizzard's, GuildSpy's or ours, moves.
+-- drawer (#134) carries them on its own edge, and needs room for them too.
 function GuildTab.TabsRight()
     local cf = rawget(_G, "CommunitiesFrame")
     if not cf then return nil end

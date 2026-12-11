@@ -233,15 +233,20 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   is queued (`Roster.Pending()`, Codex on #119).
 - **`Dock.lua`** (#134): a drawer sliding out of a window's edge, what the crafters' drawer and
   the Armory sheet's share: its clip frame, a `DefaultPanelTemplate` panel with its background
-  and close button, and the slide. Where it hangs and what moves with it stay each host's.
+  and close button, the slide, and the carry (`Dock.Carry`/`GiveBack`: whatever hangs beside a
+  window's right edge, its side tabs, rides the drawer's outer edge, put back when it shuts,
+  AltStable's Carry). Where it hangs stays each host's.
 - **`ArmoryDrawer.lua`** (#134, the Armory sheet's drawer, on `Dock`): a left click on an
   Annuaire row shows the character the row shows (a person's row, the main; an alt's, the alt),
   the same row closes it, another switches; the chevron (`row.fold`) folds instead. The header,
   the Spé 1/Spé 2 switch (only for the groups supplied), three tree buttons with a summary
   tooltip, the equipment by section (CraftersLive's item loading: asked once, redrawn on the
-  next frame with a token). The window: on its right edge, the left at the screen's edge; the
-  guild window: past the side tabs' outer edge (`GuildTab.TabsRight`), nothing moved. One
-  drawer at a time with Équipes and Versions (`Drawers.Close(true)`). Its switch
+  next frame with a token). On the window's right edge, the guild window's side tabs riding
+  its outer edge as on the crafters' drawer (the owner, 2026-12-11); the left edge when the
+  drawer and the tabs (`GuildTab.TabsRight`) would leave the screen, the tabs then left alone.
+  Open, it checks its window's place every `WATCH` s and turns side when that changes. One
+  drawer at a time with Équipes and Versions (`Drawers.Close(true)`, which also ends one
+  sliding in). Its switch
   `armorySheet`, under `armory`; on only with a pack (`Drawer.On()`), else rows fold as before.
   Closed with the panel, a remount, either switch, the member leaving, the pack expiring.
   **`ArmoryDemo.lua`**: `/pp demo armurerie [1-5]` (dev builds), invented people in real
