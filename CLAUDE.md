@@ -114,7 +114,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
 `Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `Accounts.lua` → `Comm.lua` →
-`GroupesLive.lua` → `Annuaire.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
+`GroupesLive.lua` → `Annuaire.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
@@ -243,7 +243,14 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   guild window: past the side tabs' outer edge (`GuildTab.TabsRight`), nothing moved. One
   drawer at a time with Équipes and Versions (`Drawers.Close(true)`). Its switch
   `armorySheet`, under `armory`; on only with a pack (`Drawer.On()`), else rows fold as before.
-  Closed with the panel, a remount, either switch, the member leaving, the pack expiring.
+  Closed with the panel, a remount, either switch, the member leaving, the pack expiring. On only
+  when the pack carries the sheet (`HasSheet`). Its in-game checklist: `docs/ARMORY-SHEET.md`.
+  A tree button shows its tree in the body (`ShowTree`, « Équipement » back); a talent's tooltip
+  is the client's text at its rank (`C_TooltipInfo.GetTraitEntry`; an unlearned one at rank 1),
+  the name and rank alone until the text has loaded. Switching keeps the tree for the same class,
+  else the primary tree; reopening starts on the equipment.
+  **`ArmoryTalentTree.lua`**: the tree renderer, Classic's art (`Interface\TalentFrame`); it
+  knows nothing of Parse Partout (its tooltip injected), so AltStable can take it as is.
   **`ArmoryDemo.lua`**: `/pp demo armurerie [1-5]` (dev builds), invented people in real
   client items, their talents laid on the installed pack's trees.
 - **`Window.lua`**: the standalone window (`ParsePartoutWindow`), a native `PortraitFrameTemplate`

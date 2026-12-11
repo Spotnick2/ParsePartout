@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.6.0",
+        fr = {
+            "• |cffe8b03aNouveau : la fiche de l'Armurerie.|r Un clic sur un membre dans l'annuaire ouvre, à côté de la fenêtre, son équipement et ses talents, même hors ligne, tirés du pack [Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie). - L'équipement par section (armure, accessoires, armes), chaque objet avec son info-bulle ; Maj-clic le met dans la discussion. - Les trois arbres de talents et leurs points ; un clic dessine l'arbre comme dans Classic, et l'info-bulle d'un talent donne son texte au rang appris. Les deux spécialisations, quand le membre en a deux. - La flèche d'un membre déplie maintenant ses alts (le clic sur la ligne ouvre la fiche). - Une option la désactive : Options > Parse Partout > Annuaire, « Fiche de l'Armurerie ».",
+        },
+        en = {
+            "• |cffe8b03aNew: the Armory sheet.|r Clicking a member in the directory opens their equipment and talents beside the window, offline members included, from the [Parse Partout Armory](https://www.curseforge.com/wow/addons/parse-partout-armurerie) pack. - Equipment by section (armor, accessories, weapons), each item with its tooltip; Shift-click puts it in chat. - The three talent trees and their points; a click draws the tree the Classic way, and a talent's tooltip gives its text at the learned rank. Both specs, when the member has two. - A member's arrow now unfolds their alts (clicking the row opens the sheet). - An option turns it off: Options > Parse Partout > Annuaire, \"Armory sheet\".",
+        },
+    },
+    {
         version = "1.5.2",
         fr = {
             "• Artisans : les recettes ajoutées à Forever depuis la fin septembre sont dans la liste, dont l'enchantement de bottes qui donne 8 % de vitesse de déplacement (Enchantements > Bottes) et une nouvelle recette de travail du cuir.",

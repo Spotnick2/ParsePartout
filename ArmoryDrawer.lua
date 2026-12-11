@@ -32,15 +32,39 @@ local side = "right"
 local selected                        -- { key, guid, char, el } the sheet shows
 local model                           -- ArmorySheet.Model of the selected character
 local group                           -- the talent group shown (1 or 2)
+local view, treeIndex = "gear", nil   -- what the body shows: the equipment, or a tree (#134, PR E)
+local talentView                      -- ArmoryTalentTree's view
+local tip                             -- { owner, node } a talent's tooltip waiting for its text
 local rows, sections, treeButtons = {}, {}, {}
 local pendingItems, pendingSpells = {}, {}
 local redrawQueued, token = false, 0
 local events = CreateFrame("Frame")
 
--- On: its switch, and a pack to show. Without one a row's click folds, as
--- before: an empty drawer would only take the fold away.
+-- Whether a pack carries the sheet: its trees, or a character's equipment
+-- or talents (the daily pack carries none while its `sheet` is off,
+-- docs/ARMORY.md). Read once per pack: a list draw asks for every row.
+local carries = setmetatable({}, { __mode = "k" })
+function Drawer.HasSheet(d)
+    if type(d) ~= "table" then return false end
+    if carries[d] == nil then
+        local found = type(d.talents) == "table"
+        if not found and type(d.chars) == "table" then
+            for _, e in pairs(d.chars) do
+                if type(e) == "table" and (e.g ~= nil or e.t ~= nil) then
+                    found = true
+                    break
+                end
+            end
+        end
+        carries[d] = found
+    end
+    return carries[d]
+end
+
+-- On: its switch, and a pack that carries the sheet. Without one a row's
+-- click folds, as before: an empty drawer would only take the fold away.
 function Drawer.On()
-    return PP.db ~= nil and PP.db.armorySheet ~= false and PP.Armory.Data() ~= nil
+    return PP.db ~= nil and PP.db.armorySheet ~= false and Drawer.HasSheet(PP.Armory.Data())
 end
 function Drawer.IsShown() return dock ~= nil and dock.clip:IsShown() end
 function Drawer.Selected() return selected end
@@ -101,6 +125,13 @@ local function build()
         b:SetSize(64, 20)
         b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12 - (2 - i) * 68, -84)
         b:SetScript("OnClick", function() Drawer.ShowGroup(i) end)
+        b:SetScript("OnEnter", function(self)
+            if not self.active then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(L("ARMORY_SHEET_GROUP_ACTIVE_TIP"))
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         p.groups[i] = b
     end
     p.talentNote = font(p, "GameFontDisableSmall", "LEFT")
@@ -123,8 +154,13 @@ local function build()
         local hl = b:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints(b)
         hl:SetColorTexture(1, 1, 1, 0.08)
+        b.sel = b:CreateTexture(nil, "BACKGROUND")
+        b.sel:SetAllPoints(b)
+        b.sel:SetColorTexture(1, 0.82, 0, 0.18)
+        b.sel:Hide()
         b:SetScript("OnEnter", function(self) Drawer.TreeTooltip(self, self.index) end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnClick", function(self) Drawer.ShowTree(self.index) end)
         b.index = i
         treeButtons[i] = b
     end
@@ -145,6 +181,18 @@ local function build()
     p.empty = font(p, "GameFontDisable", "CENTER")
     p.empty:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, -20)
     p.empty:SetPoint("RIGHT", scroll, "RIGHT", 0, 0)
+    -- The tree view (PR E): the same body, a tree in place of the list.
+    p.treeArea = CreateFrame("Frame", nil, p)
+    p.treeArea:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
+    p.treeArea:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 0, 0)
+    p.treeArea:SetClipsChildren(true)
+    p.treeArea:Hide()
+    talentView = PP.ArmoryTalentTree.New(p.treeArea)
+    p.back = API.SafeFrame("Button", p, "UIPanelButtonTemplate")
+    p.back:SetSize(110, 20)
+    p.back:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 10, 5)
+    p.back:SetScript("OnClick", function() Drawer.ShowEquipment() end)
+    p.back:Hide()
     p.date = font(p, "GameFontDisableSmall", "LEFT")
     p.date:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 10)
     p.date:SetPoint("RIGHT", p, "RIGHT", -12, 0)
@@ -242,6 +290,9 @@ events:SetScript("OnEvent", function(_, event, id, ok)
         pendingSpells[id] = false
         redrawSoon()
     end
+    if (event == "SPELL_DATA_LOAD_RESULT" or event == "SPELL_TEXT_UPDATE") and tip and tip.node.spell == id then
+        Drawer.TipSoon()
+    end
 end)
 
 --------------------------------------------------------------------------------
@@ -333,7 +384,8 @@ local function drawTalents(p)
     for i = 1, 2 do
         local b = p.groups[i]
         b:SetShown(t ~= nil and t.groups[1] ~= nil and t.groups[2] ~= nil)
-        b:SetText(L(i == (t and t.active) and "ARMORY_SHEET_GROUP_ACTIVE" or "ARMORY_SHEET_GROUP", i))
+        b.active = i == (t and t.active)
+        b:SetText(b.active and ("|cff20ff20" .. L("ARMORY_SHEET_GROUP", i) .. "|r") or L("ARMORY_SHEET_GROUP", i))
         if b.SetEnabled then b:SetEnabled(i ~= group) end
     end
     if not g then
@@ -348,6 +400,7 @@ local function drawTalents(p)
         b.name:SetText(tree.name)
         b.points:SetText(tostring(tree.spent))
         b.icon:SetDesaturated(tree.spent == 0)
+        b.sel:SetShown(view == "tree" and treeIndex == i)
         b:Show()
     end
 end
@@ -370,7 +423,23 @@ function Drawer.Draw()
     if c.rank and c.rank ~= "" then info[#info + 1] = "|cffffd100" .. PP.Annuaire.Esc(c.rank) .. "|r" end
     if selected.el and selected.el.section then info[#info + 1] = L("SECTION_" .. selected.el.section) end
     p.info:SetText(table.concat(info, " · "))
-    drawGear(p)
+    if view == "tree" and not Drawer.TreeOf(treeIndex) then view = "gear" end
+    p.scroll:SetShown(view == "gear")
+    p.treeArea:SetShown(view == "tree")
+    p.back:SetShown(view == "tree")
+    p.back:SetText(L("ARMORY_SHEET_BACK"))
+    p.date:ClearAllPoints()
+    if view == "tree" then
+        p.empty:Hide()
+        p.date:SetPoint("LEFT", p.back, "RIGHT", 8, 0)
+        local tree = Drawer.TreeOf(treeIndex)
+        talentView:Draw(tree, { tooltip = Drawer.NodeTooltip })
+        talentView:Fit(p.treeArea:GetWidth(), p.treeArea:GetHeight())
+    else
+        p.date:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 10)
+        drawGear(p)
+    end
+    p.date:SetPoint("RIGHT", p, "RIGHT", -12, 0)
     drawTalents(p)
     local dates = {}
     if model and model.gearDate then dates[#dates + 1] = L("ARMORY_SHEET_GEAR_DATE", PP.Annuaire.Ago(model.gearDate)) end
@@ -399,9 +468,86 @@ function Drawer.TreeTooltip(owner, i)
             GameTooltip:AddDoubleLine(spellName(n.spell) or L("ARMORY_SHEET_LOADING"),
                 n.rank .. "/" .. n.max, c[1], c[2], c[3], c[1], c[2], c[3])
         end
+        if not (view == "tree" and treeIndex == i) then
+            GameTooltip:AddLine(L("ARMORY_SHEET_CLICK_TREE"), 0.1, 1, 0.1)
+        end
     end
     GameTooltip:Show()
 end
+
+-- The shown group's tree i, when it can be drawn (placed node by node).
+function Drawer.TreeOf(i)
+    local g = model and model.talents and model.talents.groups[group]
+    return g and g.placed and i and g.trees[i] or nil
+end
+
+-- A talent's tooltip lines from the client, at a rank (an unlearned one at
+-- rank 1, as Blizzard's frame does), or nil while its text hasn't loaded:
+-- the measured text is a line longer than the name's blank and "Passive"
+-- (docs/FOREVER-PROBE.md, F3).
+function Drawer.TraitLines(entry, rank)
+    local cti = rawget(_G, "C_TooltipInfo")
+    if type(cti) ~= "table" or type(cti.GetTraitEntry) ~= "function" then return nil end
+    local ok, data = pcall(cti.GetTraitEntry, entry, rank)
+    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
+    local out, described = {}, false
+    for i, l in ipairs(data.lines) do
+        local text = type(l) == "table" and plain(l.leftText) or nil
+        if i > 1 and type(text) == "string" and text ~= "" then
+            local c = type(l.leftColor) == "table" and l.leftColor or nil
+            out[#out + 1] = { text = text, r = c and tonumber(c.r) or 1, g = c and tonumber(c.g) or 1,
+                              b = c and tonumber(c.b) or 1 }
+            if #text > 20 then described = true end
+        end
+    end
+    return described and out or nil
+end
+
+-- A talent's tooltip: its name in its state's colour, its rank, then the
+-- client's text at that rank; the name and rank alone until the text comes.
+function Drawer.NodeTooltip(owner, node)
+    local c = node.state == "full" and Drawer.FULL or node.state == "partial" and Drawer.PARTIAL or { 1, 1, 1 }
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(spellName(node.spell) or L("ARMORY_SHEET_LOADING"), c[1], c[2], c[3])
+    GameTooltip:AddLine(L("ARMORY_SHEET_RANK", node.rank, node.max), 1, 1, 1)
+    local lines = Drawer.TraitLines(node.entry, math.max(node.rank, 1))
+    if lines then
+        tip = nil
+        for _, l in ipairs(lines) do GameTooltip:AddLine(l.text, l.r, l.g, l.b, true) end
+    else
+        tip = { owner = owner, node = node }
+        if pendingSpells[node.spell] == nil then
+            pendingSpells[node.spell] = true
+            if not pcall(C_Spell.RequestLoadSpellData, node.spell) then pendingSpells[node.spell] = false end
+        end
+    end
+    GameTooltip:Show()
+end
+
+-- The waited text came: the tooltip again on the next frame, if it is still
+-- that talent's.
+function Drawer.TipSoon()
+    local t, waited = token, tip
+    C_Timer.After(0, function()
+        if t ~= token or tip ~= waited or not waited then return end
+        if GameTooltip:GetOwner() == waited.owner and waited.owner.node == waited.node then
+            Drawer.NodeTooltip(waited.owner, waited.node)
+        end
+    end)
+end
+
+-- A tree in the body, from a tree button; Draw keeps the equipment when the
+-- group can't be drawn (the points only).
+function Drawer.ShowTree(i)
+    view, treeIndex = "tree", i
+    Drawer.Draw()
+end
+
+function Drawer.ShowEquipment()
+    view = "gear"
+    Drawer.Draw()
+end
+function Drawer.View() return view, view == "tree" and treeIndex or nil end
 
 -- An item row's click: Shift links it, Ctrl previews it, as any item. Its
 -- full link (name and colour) once the client has it.
@@ -450,7 +596,7 @@ local function hidden() return side == "right" and -Drawer.WIDTH or Drawer.WIDTH
 
 local function listen(on)
     if on then
-        API.RegisterEvents(events, { "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT" })
+        API.RegisterEvents(events, { "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT", "SPELL_TEXT_UPDATE" })
     else
         events:UnregisterAllEvents()
     end
@@ -477,10 +623,21 @@ function Drawer.ShowCharacter(el, demo)
     if not (c and host and (demo or Drawer.On())) then return false end
     if not dock then build() end
     if PP.Drawers.Current() then PP.Drawers.Close(true) end      -- one drawer at a time, at once
+    local was = Drawer.IsShown()
+    local sameClass = selected ~= nil and selected.char.classToken == c.classToken
     selected = { key = keyOf(el), guid = c.guid, char = c, el = el, demo = demo }
     model = PP.ArmorySheet.Model(entryOf(selected), PP.Armory.Definitions(), c.classToken,
                                  PP.Locale.Current() == "fr")
     group = model and model.talents and model.talents.active or 1
+    -- What the body shows (the owner's rules): reopened, the equipment (Hide
+    -- resets it); the equipment stays the equipment; a tree stays the same
+    -- tree for the same class, else goes to the group's primary tree (the
+    -- first on a tie), or to the equipment without one to draw (Draw).
+    tip = nil
+    if view == "tree" and not sameClass then
+        local g = model and model.talents and model.talents.groups[group]
+        treeIndex = g and g.primary or 1
+    end
     token = token + 1
     redrawQueued = false
     listen(true)
@@ -491,7 +648,6 @@ function Drawer.ShowCharacter(el, demo)
             if t == token then Drawer.Refresh() end
         end)
     end
-    local was = Drawer.IsShown()
     anchor()
     if not was then dock.SetX(hidden()) end
     dock.clip:Show()
@@ -537,6 +693,9 @@ function Drawer.OwnsTooltip()
     if owner == nil then return false end
     for _, r in ipairs(rows) do if r == owner then return true end end
     for _, b in ipairs(treeButtons) do if b == owner then return true end end
+    if talentView then
+        for _, b in ipairs(talentView.buttons) do if b == owner then return true end end
+    end
     return false
 end
 
@@ -547,7 +706,8 @@ function Drawer.Hide(animated)
     token = token + 1
     redrawQueued = false
     local was = dock.clip:IsShown()
-    selected, model = nil, nil
+    selected, model, tip = nil, nil, nil
+    view = "gear"
     pendingItems, pendingSpells = {}, {}
     listen(false)
     if was and Drawer.OwnsTooltip() then GameTooltip:Hide() end
@@ -583,9 +743,11 @@ Drawer._test = {
     rows = function() return rows end,
     trees = function() return treeButtons end,
     model = function() return model end,
+    view = function() return talentView end,
     pendingItems = function() return pendingItems end,
     reset = function()
         dock, host, selected, model, group = nil, nil, nil, nil, nil
+        view, treeIndex, talentView, tip = "gear", nil, nil, nil
         rows, sections, treeButtons, pendingItems, pendingSpells = {}, {}, {}, {}, {}
         redrawQueued, token = false, 0
         events:UnregisterAllEvents()

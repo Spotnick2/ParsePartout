@@ -59,13 +59,29 @@ local DEFS = { rev = 1, build = "test", classes = { [5] = {
       nodes = { [1010] = { 1, 1, 5, 6010, 7010 } }, edges = {} },
     { group = 3, skill = 78, icon = 3, name = "Shadow Magic", nameFr = "Magie de l'ombre",
       nodes = { [1020] = { 1, 1, 1, 6020, 7020 } }, edges = {} },
+}, [1] = {
+    { group = 4, skill = 26, icon = 4, name = "Arms", nameFr = "Armes", nodes = { [2000] = { 1, 1, 5, 6100, 7100 } }, edges = {} },
+    { group = 5, skill = 256, icon = 5, name = "Fury", nameFr = "Fureur", nodes = { [2010] = { 1, 2, 5, 6110, 7110 } }, edges = {} },
+    { group = 6, skill = 257, icon = 6, name = "Protection", nameFr = "Protection",
+      nodes = { [2020] = { 1, 1, 1, 6120, 7120 } }, edges = {} },
 } } }
+
+-- The client's talent tooltips (C_TooltipInfo.GetTraitEntry): a name line,
+-- then the text at the rank once loaded, else a blank and "Passif" (measured,
+-- docs/FOREVER-PROBE.md F3).
+WoW.traitText = {}
+C_TooltipInfo = rawget(_G, "C_TooltipInfo") or {}
+function C_TooltipInfo.GetTraitEntry(entry, rank)
+    local t = WoW.traitText[entry .. ":" .. tostring(rank)]
+    if not t then return { lines = { { leftText = "" }, { leftText = "Passif" } } } end
+    return { lines = { { leftText = "Le nom" }, { leftText = t, leftColor = { r = 1, g = 0.82, b = 0 } } } }
+end
 WoW.pack = { format = 1, built = BUILT, guild = 212003, talents = DEFS, chars = {
     [900001] = { a = 1, g = gear({ [1] = "11001:254", [5] = "11003:0:13093", [11] = "11006:0", [15] = "11004:0" }),
                  t = "1;5,0,1,1000,3,1001,2,1020,1;0,4,0,1010,4", ug = BUILT - DAY, ut = BUILT - 2 * DAY },
-    [900002] = { g = gear({ [12] = "11006:0:13094", [15] = "11005:0" }), ug = BUILT },
+    [900002] = { g = gear({ [12] = "11006:0:13094", [15] = "11005:0" }), ug = BUILT, t = "1;0,5,0,2010,5" },
     [900004] = { t = "1;x,9,0,0", ut = BUILT },
-    [900005] = { g = gear({}), t = "2;0,0,0;0,3,0" },
+    [900005] = { g = gear({}), t = "2;0,0,0;0,0,3" },
     [900006] = { t = "1;0,0,0" },
     [900007] = { t = "1;0,0,0" },
 } }
@@ -81,6 +97,17 @@ PP.Window.Show()
 local panel = A.Panel()
 check(panel:IsVisible() and PP.Armory.Data() ~= nil, "the Annuaire shows and reads the pack")
 check(Dr.On(), "  the sheet is on")
+-- A pack without the sheet (the daily one while its `sheet` is off): off.
+check(not Dr.HasSheet({ format = 1, chars = { [1] = { p = {} }, [2] = { a = 1 } } }), "a pack without the sheet: off")
+check(Dr.HasSheet({ format = 1, chars = { [1] = { a = 1 }, [2] = { g = "x" } } }), "  one character's equipment: on")
+check(Dr.HasSheet({ format = 1, chars = { [1] = { t = "1;0,0,0" } } }), "  one's talents: on")
+check(Dr.HasSheet({ format = 1, chars = {}, talents = {} }), "  the trees: on")
+check(not Dr.HasSheet(nil), "  no pack: off")
+local realData = PP.Armory.Data
+local bare = { format = 1, built = BUILT, guild = 212003, chars = { [900001] = { a = 1 } } }
+PP.Armory.Data = function() return bare end
+check(not Dr.On(), "the pack read without the sheet: the sheet is off")
+PP.Armory.Data = realData
 
 local function rows()
     local _, list = WoW.drawList(panel.box, panel)
@@ -176,7 +203,7 @@ eq(#WoW.modifiedClicks, 0, "  an empty slot hands nothing")
 --------------------------------------------------------------------------------
 local trees = T.trees()
 check(p.groups[1]:IsShown() and p.groups[2]:IsShown(), "two groups: the switch")
-eq(p.groups[1]:GetText(), "Spé 1 •", "  the active one marked")
+eq(p.groups[1]:GetText(), "|cff20ff20Spé 1|r", "  the active one in green")
 eq(p.groups[2]:GetText(), "Spé 2", "  the other")
 eq(Dr.Group(), 1, "the active group shown")
 eq(trees[1].name:GetText(), "Discipline", "the trees, in French")
@@ -191,7 +218,8 @@ eq(lines[1], "Discipline", "the summary: the tree")
 eq(lines[2], "5 points", "  its points")
 eq(lines[3], "Talent A\t3/3", "  the learned talents in tier/column order")
 eq(lines[4], "Chargement…\t2/2", "  a spell not loaded: loading")
-eq(#lines, 4, "  the unlearned left out")
+eq(lines[5], "Cliquer pour voir l'arbre", "  then the hint")
+eq(#lines, 5, "  the unlearned left out")
 WoW.answerItems()
 WoW.advance(0)
 trees[1]._scripts.OnEnter(trees[1])
@@ -222,7 +250,7 @@ eq(trees[1].points:GetText(), "9", "  the points still")
 click(rowOf("Tom Sureau"))
 eq(#itemRows(), 17, "nothing equipped: every slot empty")
 eq(Dr.Group(), 2, "the second group active: shown")
-eq(p.groups[2]:GetText(), "Spé 2 •", "  marked")
+eq(p.groups[2]:GetText(), "|cff20ff20Spé 2|r", "  in green")
 eq(p.groups[1]:GetText(), "Spé 1", "  the first not")
 click(p.groups[1])
 eq(itemRow("Main droite").name:GetText(), "Vide", "  the main hand empty")
@@ -312,11 +340,106 @@ eq(trees[2].name:GetText(), "Holy", "the language changed: the open sheet follow
 eq(Dr.Group(), 2, "  on the same group")
 eq(itemRow("Tête") and itemRow("Tête").slot:GetText(), nil, "  no French slot")
 eq(itemRow("Head").name:GetText(), "Heaume inventé", "  the slots in English")
-eq(p.groups[1]:GetText(), "Spec 1 •", "  Spec 1")
+eq(p.groups[1]:GetText(), "|cff20ff20Spec 1|r", "  Spec 1")
 click(rowOf("Lune Verger"))
 WoW.tick(PP.Dock.SLIDE)
 WoW.advance(1)
 PP.Settings.SetLanguage("fr")
+
+--------------------------------------------------------------------------------
+-- The tree view (PR E)
+--------------------------------------------------------------------------------
+click(rowOf("Lune Verger"))
+eq(Dr.View(), "gear", "opened: the equipment")
+click(trees[1])
+local shown, index = Dr.View()
+eq(shown, "tree", "a tree button: its tree in the body")
+eq(index, 1, "  the first")
+check(p.treeArea:IsShown() and not p.scroll:IsShown(), "  in place of the list")
+check(p.back:IsShown(), "  with the way back")
+eq(p.back:GetText(), "« Équipement", "  « Équipement")
+check(trees[1].sel:IsShown() and not trees[2].sel:IsShown(), "  its button marked")
+trees[1]._scripts.OnEnter(trees[1])
+check(GameTooltip._lines[#GameTooltip._lines] ~= "Cliquer pour voir l'arbre", "  its tooltip without the hint")
+trees[1]._scripts.OnLeave(trees[1])
+local tv = T.view()
+local full = tv:Button(1000)
+check(full and tv:Button(1001) and tv:Button(1002), "the talents drawn")
+WoW.traitText["6000:3"] = "Augmente les dégâts de vos sorts de 30 % pendant 10 s."
+full._scripts.OnEnter(full)
+eq(GameTooltip._lines[1], "Talent A", "a talent's tooltip: its name")
+eq(GameTooltip._lines[2], "Rang 3/3", "  its rank")
+eq(GameTooltip._lines[3], WoW.traitText["6000:3"], "  the client's text at that rank")
+eq(#GameTooltip._lines, 3, "  without the name's line again")
+check(Dr.OwnsTooltip(), "  the drawer's")
+local unlearned = tv:Button(1002)
+WoW.traitText["6002:1"] = "Augmente votre Intelligence de 2 % par rang appris."
+unlearned._scripts.OnEnter(unlearned)
+eq(GameTooltip._lines[2], "Rang 0/5", "an unlearned talent: rank 0")
+eq(GameTooltip._lines[3], WoW.traitText["6002:1"], "  described at rank 1")
+local partial = tv:Button(1001)
+WoW.spells[7001].cold = nil
+partial._scripts.OnEnter(partial)
+eq(#GameTooltip._lines, 2, "the text not loaded: the name and rank alone")
+eq(GameTooltip._lines[2], "Rang 2/2", "  its rank")
+WoW.traitText["6001:2"] = "Réduit le temps d'incantation de vos soins de 0,5 s."
+WoW.fire("SPELL_TEXT_UPDATE", 7001)
+eq(#GameTooltip._lines, 2, "  the text arrives: not redrawn inside the event")
+WoW.advance(0)
+eq(GameTooltip._lines[3], WoW.traitText["6001:2"], "  then the tooltip has it")
+WoW.traitText["6001:2"] = nil
+partial._scripts.OnEnter(partial)
+full._scripts.OnEnter(full)
+WoW.traitText["6001:2"] = "Réduit le temps d'incantation de vos soins de 0,5 s."
+WoW.fire("SPELL_TEXT_UPDATE", 7001)
+WoW.advance(0)
+eq(GameTooltip._lines[1], "Talent A", "  the pointer moved on: the other tooltip left alone")
+full._scripts.OnLeave(full)
+WoW.traitText["6001:2"] = nil
+partial._scripts.OnEnter(partial)
+trees[2]._scripts.OnEnter(trees[2])
+WoW.traitText["6001:2"] = "Réduit le temps d'incantation de vos soins de 0,5 s."
+WoW.fire("SPELL_TEXT_UPDATE", 7001)
+WoW.advance(0)
+eq(GameTooltip._lines[1], "Sacré", "  moved to a tree button: its tooltip left alone")
+trees[2]._scripts.OnLeave(trees[2])
+
+click(p.groups[2])
+eq(select(2, Dr.View()), 1, "the other group: the same tree")
+eq(tv:Button(1000).rank:GetText(), "0", "  its ranks")
+click(trees[2])
+eq(select(2, Dr.View()), 2, "another tree")
+eq(tv:Button(1010).rank:GetText(), "4", "  drawn")
+click(p.groups[1])
+
+-- Switching while a tree shows.
+click(rowOf("Tom Sureau"))
+shown, index = Dr.View()
+check(shown == "tree" and index == 2, "the same class: the same tree (not his primary, the third)")
+click(rowOf("Lune Cendre"))
+shown, index = Dr.View()
+check(shown == "tree" and index == 2, "another class: its primary tree")
+eq(trees[2].name:GetText(), "Fureur", "  hers")
+check(tv:Button(2010) and not tv:Button(1010), "  her talents")
+click(rowOf("Sol Ravin"))
+eq(Dr.View(), "gear", "no tree to draw (the points only): the equipment")
+click(trees[1])
+eq(Dr.View(), "gear", "  a tree button does nothing then")
+click(rowOf("Lune Verger"))
+eq(Dr.View(), "gear", "  and it stays the equipment")
+click(trees[3])
+click(p.back)
+eq(Dr.View(), "gear", "« Équipement: back to the list")
+check(p.scroll:IsShown() and not p.treeArea:IsShown(), "  the list again")
+click(trees[3])
+click(rowOf("Lune Verger"))
+WoW.tick(PP.Dock.SLIDE)
+WoW.advance(1)
+click(rowOf("Lune Verger"))
+eq(Dr.View(), "gear", "reopened: the equipment")
+click(rowOf("Lune Verger"))
+WoW.tick(PP.Dock.SLIDE)
+WoW.advance(1)
 
 --------------------------------------------------------------------------------
 -- What closes it
@@ -402,7 +525,7 @@ eq(Demo.Talents({ class = "PRIEST", talents = { 2, { 21, 30, 0 }, { 0, 4, 0 } } 
    "2;10,5,0,1002,5,1000,3,1001,2,1010,5;0,4,0,1010,4", "the demo's talents laid on the trees, node by node")
 eq(Demo.Talents({ class = "PRIEST", talents = { 1, { 2, 0, 1 } } }, DEFS), "1;2,0,1,1002,2,1020,1",
    "  a partial rank where the points run out")
-eq(Demo.Talents({ class = "WARRIOR", talents = { 1, { 31, 20, 0 } } }, DEFS), "1;x,31,20,0",
+eq(Demo.Talents({ class = "MAGE", talents = { 1, { 31, 20, 0 } } }, DEFS), "1;x,31,20,0",
    "  no trees for the class: the totals")
 eq(Demo.Talents({ class = "MAGE" }, DEFS), nil, "  none")
 check(PP.ArmorySheet.DecodeTalents(Demo.Talents(Demo.PEOPLE[1], DEFS)) ~= nil, "  the pack's format")
