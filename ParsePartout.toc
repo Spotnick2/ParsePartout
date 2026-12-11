@@ -43,6 +43,7 @@ Comm.lua
 GroupesLive.lua
 Annuaire.lua
 Drawers.lua
+Dock.lua
 Window.lua
 Releases.lua
 WhatsNew.lua

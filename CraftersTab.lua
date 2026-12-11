@@ -46,7 +46,7 @@ CraftersTab.MAX_LEVEL = 9000
 CraftersTab.WALK_DEPTH = 8
 CraftersTab.TAB_EDGE = 8         -- px: a side tab's left edge this close to the column's
 CraftersTab.DRAWER_W = 330
-CraftersTab.SLIDE = 0.2          -- s: the drawer's slide (AltStable's dock.TIME, the windows' own)
+CraftersTab.SLIDE = PP.Dock.SLIDE   -- s: the drawer's slide (Dock.lua)
 CraftersTab.BG = { 0.07, 0.06, 0.05, 1 }       -- the page and the covers, under the art
 -- The window's portrait corner our background leaves alone: the
 -- PortraitContainer is 62x62 at (-5, 7) of the window
@@ -56,13 +56,12 @@ CraftersTab.BG = { 0.07, 0.06, 0.05, 1 }       -- the page and the covers, under
 -- Codex on #82), but paint nothing there.
 CraftersTab.PORTRAIT = { w = 57, h = 36 }
 
-local tab, page, drawer, clip
+local tab, page, drawer, clip, dock
 local covers = {}
 local hooked = false
 local hookedOther = setmetatable({}, { __mode = "k" })
 local carried                   -- region -> its points, the side tabs hung on our drawer
-local slideX, closing           -- the drawer's offset in its clip frame; sliding in
-local runner = CreateFrame("Frame")
+local closing                   -- the drawer sliding in
 local listeners = {}
 local events = CreateFrame("Frame")
 
@@ -315,35 +314,6 @@ local function placeClip(f)
     end
 end
 
-local function setX(x)
-    slideX = x
-    drawer:ClearAllPoints()
-    drawer:SetPoint("TOPLEFT", clip, "TOPLEFT", x, 0)
-    drawer:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT", x, 0)
-end
-
-local function stopSlide() runner:SetScript("OnUpdate", nil) end
-
--- To `target` (0 out, minus its width in), easing out, from wherever it is:
--- a click mid-way turns it round (AltStable's dock.Slide). `done` at the end.
-local function slide(target, done)
-    stopSlide()
-    local from, elapsed = slideX or target, 0
-    if from == target then
-        setX(target)
-        if done then done() end
-        return
-    end
-    runner:SetScript("OnUpdate", function(_, dt)
-        elapsed = elapsed + (tonumber(dt) or 0)
-        local p = math.min(1, elapsed / CraftersTab.SLIDE)
-        setX(from + (target - from) * (1 - (1 - p) * (1 - p)))
-        if p >= 1 then
-            stopSlide()
-            if done then done() end
-        end
-    end)
-end
 
 -- Out, sliding, for the row picked (CraftersPanel.Select).
 function CraftersTab.OpenDrawer()
@@ -351,10 +321,10 @@ function CraftersTab.OpenDrawer()
     if not (clip and f and CraftersTab.IsShown()) then return false end
     local out = clip:IsShown()
     placeClip(f)
-    if not out then setX(-CraftersTab.DRAWER_W) end
+    if not out then dock.SetX(-CraftersTab.DRAWER_W) end
     clip:Show()
     closing = false
-    slide(0)
+    dock.Slide(0)
     CraftersTab.Place()
     notify("drawer")
     return true
@@ -365,11 +335,11 @@ end
 function CraftersTab.ShutDrawer(animated)
     if not clip then return end
     local function finish()
-        stopSlide()
+        dock.StopSlide()
         closing = false
         local was = clip:IsShown()
         clip:Hide()
-        slideX = nil
+        dock.Forget()
         giveBack()
         if was then
             CraftersTab.Place()
@@ -378,7 +348,7 @@ function CraftersTab.ShutDrawer(animated)
     end
     if animated and clip:IsShown() and not closing then
         closing = true
-        slide(-CraftersTab.DRAWER_W, finish)
+        dock.Slide(-CraftersTab.DRAWER_W, finish)
     elseif not animated then
         finish()
     end
@@ -545,30 +515,13 @@ local function build(f)
     page.content:SetAllPoints(page)
     makeCovers(f)
 
-    -- The drawer: a panel of the game's own kind (DefaultPanelTemplate), its
-    -- close button, in its clip frame; CraftersPanel fills it.
-    clip = CreateFrame("Frame", nil, f)
-    clip:SetClipsChildren(true)
-    clip:Hide()
-    local d, panelled = API.SafeFrame("Frame", clip, "DefaultPanelTemplate", "NineSlice")
-    drawer = d
-    drawer:SetWidth(CraftersTab.DRAWER_W)
-    -- The page's own dark background inside the panel's frame (under its
-    -- title bar, as the page sits in the window), so the drawer and the
-    -- browser are one surface.
-    drawer.bg = drawer:CreateTexture(nil, "BACKGROUND", nil, 1)
-    drawer.bg:SetColorTexture(unpack(CraftersTab.BG))
-    if panelled then
-        local P = CraftersTab.PAGE
-        drawer.bg:SetPoint("TOPLEFT", drawer, "TOPLEFT", P.left, P.top)
-        drawer.bg:SetPoint("BOTTOMRIGHT", drawer, "BOTTOMRIGHT", P.right, P.bottom)
-    else
-        drawer.bg:SetAllPoints(drawer)
-    end
-    drawer:EnableMouse(true)
-    local close = API.SafeFrame("Button", drawer, "UIPanelCloseButtonDefaultAnchors")
-    close:SetScript("OnClick", function() CraftersTab.ShutDrawer(true) end)
-    drawer.close = close
+    -- The drawer (Dock.lua): a panel of the game's own kind, its close
+    -- button, in its clip frame; CraftersPanel fills it. The page's own dark
+    -- background inside the panel's frame (under its title bar, as the page
+    -- sits in the window), so the drawer and the browser are one surface.
+    dock = PP.Dock.New(f, { width = CraftersTab.DRAWER_W, bg = CraftersTab.BG, inset = CraftersTab.PAGE,
+                            onClose = function() CraftersTab.ShutDrawer(true) end })
+    clip, drawer = dock.clip, dock.panel
     CraftersTab.Refresh()
     return true
 end
@@ -684,11 +637,11 @@ CraftersTab._test = {
     covers = function() return covers end,
     carried = function() return carried end,
     clip = function() return clip end,
-    slideX = function() return slideX end,
+    slideX = function() return dock and dock.X() end,
     events = events,
     lowestTab = lowestTab,
     reset = function()
-        tab, page, drawer, clip, covers, hooked, carried = nil, nil, nil, nil, {}, false, nil
+        tab, page, drawer, clip, dock, covers, hooked, carried = nil, nil, nil, nil, nil, {}, false, nil
         hookedOther = setmetatable({}, { __mode = "k" })
         events:UnregisterAllEvents()
     end,
