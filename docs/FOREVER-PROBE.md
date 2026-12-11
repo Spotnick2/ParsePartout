@@ -364,17 +364,22 @@ Offline, the saved fields were compared with the same character's Battle.net ans
   were). Where it was loaded, **it is Battle.net's text word for word** for the same rank
   (Improved Cone of Cold rank 3, Winter's Chill rank 5). Waiting for the text: the fiche2
   procedure.
-- **F3 again, fiche2 (run #1094): every rank's text, once asked for.**
+- **F3 again, fiche2 (run #1094): the first and last ranks' text, once asked for.**
   - It asks for the 19 sample spells (`C_Spell.RequestLoadSpellData`).
   - Within 3 s every tooltip at rank 1 and at the last rank had its description, and **all 19
-    differ by rank**. Examples:
+    differ by rank**. The sample is 19 talents with 2 to 5 ranks, at those two ranks only:
+    **an intermediate rank (2 of 3, 3 of 5) and a single-rank talent weren't asked** (Codex on
+    #135). Examples:
     - Enrage: "2% increased Physical damage" at rank 1, "10%" at rank 5;
     - Wand Specialization: "13%" at rank 1, "25%" at rank 2, Battle.net's text.
-  - **So the drawer reads a node's tooltip from the client, at the inspected rank:**
+  - **So the drawer reads a node's tooltip from the client, at the inspected rank** (measured for
+    the first and last ranks; the others are expected to behave alike, and the drawer's checklist
+    looks at one of each):
     - after asking for its spell, redrawn when the text arrives;
     - an unlearned node at rank 1, as Blizzard's frame does.
-  - The pack stores no description, and the plan's fallback (the name and `rank/max`) covers
-    only text that hasn't arrived yet.
+  - The pack stores no description. The plan's fallback (the name and `rank/max`) shows for
+    **any rank whose tooltip has no description**: text that hasn't arrived yet, or a rank
+    outside this sample that the client wouldn't describe.
 - **F4, items rebuilt from Battle.net's fields:** all 17 equipped items rebuilt from
   `item:id:enchant:` + ten empty fields + the bonus count and bonuses have the equipped item's
   name and the same tooltip lines (`C_TooltipInfo.GetHyperlink`). Battle.net's answer had the
