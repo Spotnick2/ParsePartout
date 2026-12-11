@@ -947,8 +947,11 @@ function Drawer.Refresh()
     local c
     if p.main.guid == selected.guid then c = p.main end
     for _, a in ipairs(p.alts) do if a.guid == selected.guid then c = a end end
-    local el = c == p.main and selected.el.kind == "person" and { kind = "person", person = p }
-        or { kind = "char", char = c, person = p }
+    -- The row the directory now shows it on, so the same row still closes it
+    -- and keeps its gold (Codex on #140): a search's "char" stays one; in
+    -- the tree, a main is its person's row, an alt its "alt" row.
+    local kind = selected.el.kind == "char" and "char" or (c == p.main and "person" or "alt")
+    local el = kind == "person" and { kind = "person", person = p } or { kind = kind, char = c, person = p }
     selected.char, selected.el, selected.key = c, el, keyOf(el)
     Drawer.Draw()
 end
