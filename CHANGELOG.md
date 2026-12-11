@@ -16,6 +16,11 @@ Release notes are in French first, then English.
   - La flèche d'un membre déplie maintenant ses alts (le clic sur la ligne ouvre la fiche).
   - Il faut le pack du 11 décembre ou plus récent ; sans lui, rien ne change.
   - Une option la désactive : Options > Parse Partout > Annuaire, « Fiche de l'Armurerie ».
+- **Le pack Parse Partout Armurerie contient maintenant l'équipement et les talents** de chaque
+  membre de niveau 10 ou plus, en plus de ses métiers, recettes et portrait. Tout cela est déjà
+  public sur l'Armurerie de Blizzard ; le pack le rassemble pour la guilde. **Pour ne pas y
+  figurer**, chuchotez à un officier ou écrivez-lui sur le Discord : vos personnages sont retirés
+  du prochain pack, et les versions qui les contenaient sont supprimées de CurseForge.
 
 ---
 
@@ -29,6 +34,11 @@ Release notes are in French first, then English.
   - A member's arrow now unfolds their alts (clicking the row opens the sheet).
   - It needs the pack of December 11 or newer; without it, nothing changes.
   - An option turns it off: Options > Parse Partout > Annuaire, "Armory sheet".
+- **The Parse Partout Armory pack now holds each guildmate's equipment and talents**, at level 10
+  or up, besides their professions, recipes and portrait. All of it is already public on
+  Blizzard's Armory; the pack gathers it for the guild. **To be left out**, whisper an officer or
+  message one on the Discord: your characters leave the next pack, and the versions that held
+  them are deleted from CurseForge.
 
 ## v1.5.2
 
