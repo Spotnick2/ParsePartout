@@ -863,7 +863,7 @@ for id, c in pairs(d.chars) do
         local parts = {}
         for part in (c.t .. ";"):gmatch("([^;]*);") do parts[#parts + 1] = part end
         local active = tonumber(parts[1] or "")
-        if not parts[1]:match("^%d$") or #parts < 2 or #parts > 3 or not parts[active + 1] then bad("talents") end
+        if not parts[1]:match("^[12]$") or #parts < 2 or #parts > 3 or not parts[active + 1] then bad("talents") end
         for i = 2, #parts do
             local g = parts[i]
             local totals = g:match("^x,(.*)$")

@@ -480,7 +480,9 @@ ut = 1796126400,                      -- /specializations' Last-Modified
 the sheet cost **2.4 MB** in game after a garbage collect (`chargement`, run #696: 28.2 ms to load,
 5,514 KB right after, 3,927 KB after a collect, against 14.6 ms and 1,518 KB without it, run
 #863). In Lua 5.1 on the same data, the tables weigh 963 KB, the gear flattened into one table
-774 KB, and strings **230 KB**: a quarter.
+774 KB, and strings **230 KB**: a quarter. **The string pack in game** (`chargement`, run #1097,
+433 characters): **24.0 ms** to load, 3,168 KB right after, **2,223 KB** after a collect, so
+about 0.7 MB for the sheet (#863's guild was a little smaller).
 
 - **`/equipment`** (`equipment_of`): `equipped_items`, each `slot.type`, `item.id`,
   `enchantments[]` (`enchantment_slot.type` `PERMANENT` is the enchant) and `bonus_list` (a random
@@ -526,7 +528,7 @@ must agree** (Codex on #137): `armory_talents.json`, `Talents.lua` and `talent_b
 build and one rev, or the talents are left out (`skip`) and `/specializations` isn't asked;
 `test_armory_talents` checks the committed pair node by node, in CI too. `pack loads` loads the
 zip's Lua files **in its TOC's order** in one sandbox, and checks each `g` (17 slots, each empty
-or `item:enchant[:bonus]`) and `t` (an active group that exists, 1 or 2 groups, each 3 totals
+or `item:enchant[:bonus]`) and `t` (an active group, 1 or 2, that exists, 1 or 2 groups, each 3 totals
 then pairs, or `x,` and 3 totals);
 `sheet in the pack` checks the zip holds exactly the characters built with each key, and
 `Talents.lua` exactly when talents are there. The TOC lists `Talents.lua` only then.
@@ -536,8 +538,7 @@ equipment and talents on 433 each (99.3 %, the same 3 404s as the professions), 
 groups placed node by node (no `x`): 302 characters with one group, 131 with two. `Data.lua` 513 KB
 (300 KB of it without the sheet), `Talents.lua` 36 KB, a 4.8 MB zip; 12 min for the build,
 inside the task's 30-minute limit. The first try left equipment out (75 %): the ammo slot, now
-skipped. Load time and memory in game: above ("Strings, not tables"); the string pack's run is
-pending.
+skipped. Load time and memory in game: above ("Strings, not tables").
 
 **Removal** needs nothing new: `purge` deletes every cached answer whose body names the id,
 `/equipment` and `/specializations` included.

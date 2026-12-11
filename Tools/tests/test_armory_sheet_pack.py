@@ -305,6 +305,9 @@ class PackLoad(SheetFixture):
                                (b'g = "11001:254;', b'g = "11001::254;', "equipment slot"),
                                (b't = "1;5,0,1,1000,3,', b't = "1;5,0,1,1000,', "talent group"),
                                (b't = "1;5,0,1,', b't = "3;5,0,1,', "talents"),
+                               (b't = "1;5,0,1,', b't = "0;5,0,1,', "talents"),     # Codex on #137
+                               (b't = "1;5,0,1,1000,3,1001,2,1020,1;0,4,0,1010,4"',
+                                b't = "2;5,0,1,1000,3,1001,2,1020,1"', "talents"),     # no group 2
                                (b't = "1;5,0,1,', b't = "1;x,5,0,1,', "talent group"),
                                (b't = "1;5,0,1,', b't = "1;5,,1,', "talent group")):
             bad = self.rezip(b, lambda n, d: d.replace(old, new, 1) if n.endswith("Data.lua") else d)
