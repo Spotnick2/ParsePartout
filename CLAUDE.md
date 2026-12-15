@@ -134,8 +134,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   later. Material changes are LibGlass PRs.
 - The Annuaire (#18), `docs/ANNUAIRE.md`:
   - pure, loadable alone in tests: **`Wire.lua`** (the `PP1` message format), **`Version.lua`**
-    (versions, the Guild Information marker, statuses), **`Directory.lua`** (ranks, teams, alt
-    links, the model, `Flatten` and its sort by a column, #43; `GUILD_NAME`: the directory works only in Parse Partout,
+    (versions, the Guild Information marker, statuses), **`Directory.lua`** (ranks, the seven teams (a note's
+    `vert` names Parse Vert since #146; v1.0.1 to v1.6.0 read it as Parse Orange), alt links, the model, `Flatten` and its sort by a column, #43; `GUILD_NAME`: the directory works only in Parse Partout,
     `Roster.Home()`), **`Versions.lua`** (the version check's protocol core, every
     client dependency injected), **`Hello.lua`** (#3: `HI <version> <flags>` on GUILD once a
     session, the out-of-date notice (setting `updateNotice`, in `PP.LComm`'s language) and the
