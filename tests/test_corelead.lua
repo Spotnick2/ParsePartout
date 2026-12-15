@@ -388,8 +388,11 @@ local tm, tt = PP.CoreLead.Mode()
 check(tm == "raider" and tt == "orange", "  the plugin's mode and team")
 pp("meneur essai raider rouge")
 eq(select(2, Gate.Mode()), "rouge", "  another team: Rouge")
+out = pp("meneur essai raider vert")
+check(has(out, "compte comme raider Vert"), "  Parse Vert, the seventh (#146): said by its name")
+eq(select(2, Gate.Mode()), "vert", "  its mode")
 pp("meneur essai raider Orange")
-check(has(pp("meneur essai raider vert"), "/pp meneur essai meneur, essai raider <équipe>, essai non"),
+check(has(pp("meneur essai raider violet"), "/pp meneur essai meneur, essai raider <équipe>, essai non"),
     "an unknown team: the usage")
 eq(select(2, Gate.Mode()), "orange", "  the test mode unchanged")
 out = pp("lead test off")
