@@ -95,6 +95,15 @@ guides (Skilled's job).
   but no SkillLineAbility row makes it a recipe, and the new list leaves it out. r6 also lost the "drop"
   source of 20 recipes, and r7 puts it back (AltStable#666). Parse Partout went from r5 to r7.
 
+  **r8 and r9 (#144) change data only too.** A Blizzard server hotfix (no new build) changed
+  the reagents of 217 recipes. The hotfixes live in the client's `DBCache.bin`, not in the
+  build's tables (wow-dev-tools#157), and r8 reads them (AltStable#668, LibForeverRecipes#16).
+  r8 also adds build 71427's six new recipes (1277779 to 1277784). r9 reads SpellEffect and
+  ItemSparse with their hotfixes too, which gives 71 recipes their crafted item's required
+  `level` (LibForeverRecipes#18). Two of the new recipes need stations `CraftersNeeds.lua`
+  didn't name (843 and 2284), so it and `CraftersSlots.lua` are regenerated at 71427.
+  Parse Partout went from r7 to r9.
+
   Not in r1: how many items one craft makes, the teaching items, Merchant's Favor prices,
   cooldown groups. AltStable keeps those until its own move to the library, whose contract is
   settled then. Positional fields keep the file small. The API hides the layout.
