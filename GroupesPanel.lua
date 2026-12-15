@@ -146,11 +146,13 @@ function GroupesPanel.Activity(id)
     local name = type(short) == "string" and short ~= "" and short or (type(full) == "string" and full or nil)
     if not name then return nil end
     local data = PP.GroupesData and PP.GroupesData.ACTIVITIES[id]
-    local other = data and (GetLocale() == "frFR" and data.en or data.fr) or nil
+    -- The other name's language follows the client's, never the addon's (#149).
+    local otherLang = GetLocale() == "frFR" and "en" or "fr"
+    local other = data and data[otherLang] or nil
     if other == name then other = nil end
     local cat = plain(info.categoryID)
     local max, sug = plain(info.maxNumPlayers), plain(info.minLevelSuggestion)
-    a = { id = id, name = name, full = type(full) == "string" and full or name, other = other,
+    a = { id = id, name = name, full = type(full) == "string" and full or name, other = other, otherLang = otherLang,
           kind = PP.GroupesLive.CATEGORY_KIND[cat] or "a", category = cat,
           max = type(max) == "number" and max or 0, minLevel = type(sug) == "number" and sug or 0,
           art = data and data.art or nil }
@@ -1869,7 +1871,10 @@ function GroupesPanel.ListingTip(row)
     local l, t = el.l, GetTime()
     local a = GroupesPanel.Activity(l.activity)
     local lines = { { a and a.full or GroupesPanel.ActivityName(l.activity, l.kind) } }
-    if a and a.other then lines[#lines + 1] = { L("GROUPS_OTHER_LANG", a.other), 0.7, 0.7, 0.7 } end
+    if a and a.other then
+        -- Labelled by the name's language, in the addon's (#149).
+        lines[#lines + 1] = { L(a.otherLang == "en" and "GROUPS_OTHER_EN" or "GROUPS_OTHER_FR", a.other), 0.7, 0.7, 0.7 }
+    end
     lines[#lines + 1] = { (l.minLevel or 0) > 0 and L("GROUPS_TIP_LEVEL", GroupesPanel.KindText(l.kind), l.minLevel)
                           or L("GROUPS_TIP_NO_LEVEL", GroupesPanel.KindText(l.kind)), 1, 1, 1 }
     local who = GroupesPanel.Person(current.src, l.guid, l.name)

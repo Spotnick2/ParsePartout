@@ -237,7 +237,7 @@ do
 end
 WoW.enter(r)
 local tip = tipText()
-check(tip:find("Deadmines", 1, true) ~= nil, "  its tooltip names it in the other language (GroupesData)")
+check(tip:find("En anglais : Deadmines", 1, true) ~= nil, "  its tooltip names it in the other language (GroupesData)")
 WoW.leave(r)
 
 from("Denise Roy", "GL", GL(300, 4242, "d", { t = 0, h = 0, d = 1 }, 3, 0, "première fois"))
@@ -1075,6 +1075,28 @@ eq(page.title:GetText(), "Guild groups", "/pp langue en: the title in English")
 eq(row("H:groups").title:GetText(), "Recruiting", "  the sections")
 eq(T().panel().counters.groups.text:GetText(), "1 Group", "  the counters")
 eq(row(listingKey(799)).name:GetText(), "Mortemines", "  the instance stays the client's")
+-- The other name's label says its own language, in the addon's (#149): a
+-- French client's other name is English, whatever the addon's language.
+WoW.enter(row(listingKey(799)))
+check(tipText():find("In English: Deadmines", 1, true) ~= nil, "  a French client in English: 'In English: Deadmines' (#149)")
+WoW.leave(row(listingKey(799)))
+SlashCmdList.PARSEPARTOUT("langue fr")
+WoW.advance(1)
+-- An English client: the client's name is English, the other one French.
+fresh({ locale = "enUS" })
+WoW.activities[799] = { fullName = "The Deadmines", shortName = "Deadmines", categoryID = 2, maxNumPlayers = 5,
+                        minLevel = 0, minLevelSuggestion = 15, orderIndex = 1 }
+from("Carl Martin", "GL", GL(100, 799, "d", { t = 1, h = 1, d = 1 }, 2, 15))
+SlashCmdList.PARSEPARTOUT("langue fr")
+WoW.advance(1)
+WoW.enter(row(listingKey(799)))
+check(tipText():find("En français : Mortemines", 1, true) ~= nil, "an English client in French: 'En français : Mortemines'")
+WoW.leave(row(listingKey(799)))
+SlashCmdList.PARSEPARTOUT("langue en")
+WoW.advance(1)
+WoW.enter(row(listingKey(799)))
+check(tipText():find("In French: Mortemines", 1, true) ~= nil, "  in English: 'In French: Mortemines'")
+WoW.leave(row(listingKey(799)))
 SlashCmdList.PARSEPARTOUT("langue fr")
 WoW.advance(1)
 
