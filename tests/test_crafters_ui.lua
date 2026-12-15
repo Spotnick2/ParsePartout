@@ -29,7 +29,7 @@ WoW.guild = {
     members = {
         member("Élodie Marchand", 910001, { online = true }),
         member("Fabien Roux", 910002, { class = "WARRIOR" }),
-        member("Gaspard Roux", 910003, { online = true, note = "Main: Fabien Roux" }),
+        member("Gaspard Roux", 910003, { online = true, note = "Main: Fabien Roux", zone = "Cœur du Magma" }),
         member("Hélène Brun", 910004),
         member("Ivo Sarrazin", 910005),
     },
@@ -411,6 +411,28 @@ eq(els[7].whisper:GetText(), "Chuchoter", "  its text")
 check(els[8].sub:GetText():find("En ligne sur Gaspard Roux", 1, true), "one on an alt: the alt named")
 els[8].whisper:GetScript("OnClick")(els[8].whisper)
 eq(WoW.tells[#WoW.tells], "Gaspard Roux", "  Chuchoter opens a whisper to the alt playing")
+-- Where the one Chuchoter reaches is (#154): the zone, before the whisper line.
+local function tipHas(text)
+    for _, l in ipairs(GameTooltip._lines) do if l == text then return true end end
+    return false
+end
+els[7]:GetScript("OnEnter")(els[7])
+eq(GameTooltip._lines[#GameTooltip._lines - 1], "Zone : Orgrimmar", "an online crafter's tooltip: her zone, before Chuchoter's line")
+els[8]:GetScript("OnEnter")(els[8])
+check(tipHas("Zone : Cœur du Magma"), "  on an alt: the alt's zone, where Chuchoter reaches")
+check(not tipHas("Zone : Orgrimmar"), "  not the crafter's own")
+local alt = els[8].el.e.target
+alt.zone = "Cœur|du Magma"
+els[8]:GetScript("OnEnter")(els[8])
+check(tipHas("Zone : Cœur||du Magma"), "  a zone's | escaped")
+alt.zone = ""
+els[8]:GetScript("OnEnter")(els[8])
+for _, l in ipairs(GameTooltip._lines) do check(not l:find("^Zone"), "  no zone known: no line (" .. l .. ")") end
+alt.zone = "Cœur du Magma"
+PP.Settings.SetLanguage("en")
+els[8]:GetScript("OnEnter")(els[8])
+check(tipHas("Zone: Cœur du Magma"), "  in English")
+PP.Settings.SetLanguage("auto")
 
 -- Offline: listed under their count, or only counted.
 Panel.Select(enchant)
@@ -423,7 +445,7 @@ eq(drawn_()[6].name:GetText(), "|cff39b3d3Hélène Brun|r", "  in her class colo
 eq(drawn_()[6].skill:GetText(), "290", "  her skill in the same column")
 drawn_()[6]:GetScript("OnEnter")(drawn_()[6])
 eq(GameTooltip._lines[2], "Compétence : 290", "  her tooltip: her skill")
-eq(#GameTooltip._lines, 2, "  and no whisper line: she can't be reached")
+eq(#GameTooltip._lines, 2, "  and no whisper line: she can't be reached, nor a zone")
 drawn_()[4].box:SetChecked(true)
 drawn_()[4].box:GetScript("OnClick")(drawn_()[4].box)
 check(PP.db.craftersHideOffline, "Masquer hors ligne is saved")

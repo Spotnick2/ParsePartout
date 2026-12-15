@@ -373,7 +373,9 @@ its details in the list's inset:
     profession, from the pack. **Chuchoter** is the Groupes board's secondary button (dark,
     gold text), not the red one.
   - **A crafter's tooltip:** each of the person's crafter characters with its skill, where
-    they play now ("En ligne sur …"), and who Chuchoter reaches.
+    they play now ("En ligne sur …"), the zone of the character Chuchoter reaches ("Zone :
+    Cœur du Magma", from the newest roster read, as the client names it; #154: not to whisper
+    someone in a raid), and who Chuchoter reaches.
 
 The order: online first, then on an alt, then unknown, then offline; by name within each (the
 owner's review, #82: every one of them knows the recipe, and the skill has its column), the

@@ -204,7 +204,8 @@ vos sacs en contiennent, et ce qu'il faut) et ses artisans, avec leur compétenc
 - puis les **Artisans de la guilde** : ceux en ligne, avec **Chuchoter** (la discussion s'ouvre
   sur `/w Nom`, rien n'est envoyé tout seul) ; ceux qui jouent un autre de leurs personnages
   (« En ligne sur … » : Chuchoter s'adresse à ce personnage) ; puis ceux hors ligne, que
-  **Masquer hors ligne** cache.
+  **Masquer hors ligne** cache. Au survol d'un artisan, sa zone (« Zone : Cœur du Magma ») : pas
+  besoin de chuchoter à quelqu'un en plein raid.
 
 Avant les composants, le tiroir dit ce que fait la recette (sa description, quand le jeu en a une :
 les enchantements, la fonte) et ce qu'elle **requiert** en plus : le poste (enclume, forge, métier
@@ -674,7 +675,8 @@ hold, and what it takes) and its crafters, with their skill:
   those on your other accounts;
 - then the **Guild crafters**: those online, with **Whisper** (the chat box opens on `/w Name`;
   nothing is sent by itself); those playing another of their characters ("Online as …": Whisper
-  goes to that character); then those offline, which **Hide offline** hides.
+  goes to that character); then those offline, which **Hide offline** hides. Hovering a crafter
+  shows their zone ("Zone: Molten Core"): no need to whisper someone in the middle of a raid.
 
 Before the materials, the drawer says what the recipe does (its description, when the game has
 one: enchantments, smelting) and what else it **requires**: the station (anvil, forge, loom…) and
