@@ -5,11 +5,11 @@
 -- the icon of its zone or of a related instance (icon). ICONS: each
 -- category's icon; OTHER: no instance; GENERIC: nothing known. Pure data.
 -- Sources: Forever's client tables GroupFinderActivity (enUS, frFR), Map,
--- LoadingScreens and ManifestInterfaceData, 1.60.1.71139.
+-- LoadingScreens and ManifestInterfaceData, 1.60.1.71427.
 
 ParsePartout = ParsePartout or {}
 ParsePartout.GroupesData = {
-    BUILD = "1.60.1.71139",
+    BUILD = "1.60.1.71427",
     ICONS = { [2] = 136334, [114] = 136351, [116] = 136349, [118] = 136324, [120] = 134269 },
     OTHER = 134269,
     GENERIC = 134400,
@@ -121,6 +121,8 @@ ParsePartout.GroupesData = {
         [1984] = { en = "Hall of Thanes", fr = "La salle des Thanes" },
         [1985] = { en = "The Drowned City", fr = "La cité Submergée" },
         [1986] = { en = "Krol'dok Stronghold", fr = "Bastion Krol’dok" },
+        [1987] = { en = "Hyjal Summit", fr = "Sommet d’Hyjal" },
+        [1988] = { en = "The Barrow Deeps", fr = "Les profondeurs des Saisons" },
         [1989] = { en = "Riverglades", fr = "Rives Claires" },
         [1990] = { en = "Zephras Isle", fr = "Île de Zéphras" },
         [1991] = { en = "Hyjal", fr = "Hyjal" },
