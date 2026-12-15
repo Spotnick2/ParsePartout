@@ -431,11 +431,35 @@ function Live.Counts(row)
     return n
 end
 
+-- A row's crafters as people and their counts, merged across every recipe
+-- that makes it (Crafters.People); nil without the pack.
+function Live.People(row)
+    local index = Live.Index()
+    if not index then return nil end
+    return C.People(C.CraftersOf(row, index), peopleDeps())
+end
+
+-- The client's link for a row (#136): an item's once the client holds it,
+-- an enchantment's spell; nil otherwise.
+function Live.Link(row)
+    if row.item then return API.ItemLink(row.item) end
+    return API.SpellLink(row.enchant)
+end
+
+-- The line for the chat (#136, docs/CRAFTERS-CHAT.md section 2), in the
+-- guild's communications language, at most maxBytes; nil without the pack,
+-- or when nothing fits.
+function Live.ShareLine(row, maxBytes)
+    local list, n = Live.People(row)
+    if not list then return nil end
+    local head = { link = Live.Link(row), name = Live.Name(row) }
+    return C.Line(head, list, n, PP.LComm, maxBytes)
+end
+
 -- The first few crafters online for a row's tooltip, by name.
 function Live.OnlineNames(row)
-    local index = Live.Index()
-    if not index then return {} end
-    local list = C.People(C.CraftersOf(row, index), peopleDeps())
+    local list = Live.People(row)
+    if not list then return {} end
     local out = {}
     for _, e in ipairs(list) do
         if (e.state == "online" or e.state == "alt") and #out < Live.TIP_NAMES then

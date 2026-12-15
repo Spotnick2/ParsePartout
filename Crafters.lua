@@ -259,6 +259,66 @@ function Crafters.People(crafters, d)
 end
 
 --------------------------------------------------------------------------------
+-- The line: who can make it, for the chat (#136, docs/CRAFTERS-CHAT.md section 2)
+--------------------------------------------------------------------------------
+
+Crafters.LINE_BYTES = 255   -- the chat's limit, in bytes
+
+-- A roster name can't open a chat escape: | doubled.
+local function chatSafe(s) return (tostring(s):gsub("|", "||")) end
+Crafters.ChatSafe = chatSafe
+
+-- One reachable person, by the character a whisper reaches: online, that
+-- character's own skill (never the best of another); on an alt, the person's
+-- best, "alt", "alt ?" when the alt link is a guess.
+local function personText(e, text)
+    local name = chatSafe(e.target.name)
+    if e.state == "online" then
+        return text("CRAFTERS_LINE_SKILL", name, e.skills and e.skills[e.target.guid] or e.skill)
+    end
+    return text(e.guess and "CRAFTERS_LINE_ALT_GUESS" or "CRAFTERS_LINE_ALT", name, e.skill)
+end
+
+-- The line for an item: "[link] : 3 en ligne : A (300), B (295), C (290, alt).
+-- 12 dans la guilde." head = { link, name }: the client's link, or nil before
+-- the item is loaded; the plain name, used without a link or when the link
+-- doesn't fit. people and counts are Crafters.People's; text(key, ...) the
+-- communications' language (PP.LComm). At most maxBytes, every byte counted,
+-- the link's markup included: names are dropped whole into "+N", nothing is
+-- ever cut out of a link or the string. nil when nothing fits (Codex F7).
+function Crafters.Line(head, people, counts, text, maxBytes)
+    maxBytes = maxBytes or Crafters.LINE_BYTES
+    local heads = {}
+    if type(head.link) == "string" and head.link ~= "" then heads[#heads + 1] = head.link end
+    if type(head.name) == "string" and head.name ~= "" then heads[#heads + 1] = chatSafe(head.name) end
+    local shown = {}
+    for _, e in ipairs(people) do
+        if (e.state == "online" or e.state == "alt") and e.target and type(e.target.name) == "string" then
+            shown[#shown + 1] = personText(e, text)
+        end
+    end
+    for _, h in ipairs(heads) do
+        if counts.total == 0 then
+            local line = text("CRAFTERS_LINE_NOBODY", h)
+            if #line <= maxBytes then return line end
+        elseif counts.online == 0 or #shown == 0 then
+            local line = text("CRAFTERS_LINE_NONE_ONLINE", h) .. " " .. text("CRAFTERS_LINE_TOTAL", counts.total)
+            if #line <= maxBytes then return line end
+        else
+            local tail = " " .. text("CRAFTERS_LINE_TOTAL", counts.total)
+            for k = #shown, 0, -1 do
+                local list = table.concat(shown, ", ", 1, k)
+                local rest = counts.online - k
+                if rest > 0 then list = list .. (k > 0 and ", " or "") .. text("CRAFTERS_LINE_MORE", rest) end
+                local line = text("CRAFTERS_LINE_ONLINE", h, counts.online, list) .. tail
+                if #line <= maxBytes then return line end
+            end
+        end
+    end
+    return nil
+end
+
+--------------------------------------------------------------------------------
 -- The list: search, profession, filters, sort (section 4)
 --------------------------------------------------------------------------------
 

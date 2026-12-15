@@ -209,6 +209,12 @@ vos sacs en contiennent, et ce qu'il faut) et ses artisans, avec leur compétenc
   **Masquer hors ligne** cache. Au survol d'un artisan, sa zone (« Zone : Cœur du Magma ») : pas
   besoin de chuchoter à quelqu'un en plein raid.
 
+**Partager**, en haut du tiroir, met dans la discussion qui peut le fabriquer : « [Potion de
+soins majeure] : 2 en ligne : Aline Dubois (300), Bastien Roy (295, alt). 12 dans la guilde. »
+Rien n'est envoyé : vous choisissez le canal et appuyez sur Entrée. **Maj-clic** sur un objet
+(dans la liste ou sur l'icône du tiroir) met son lien dans la discussion, **Ctrl-clic** l'essaie
+dans la cabine d'essayage, comme partout dans le jeu.
+
 Avant les composants, le tiroir dit ce que fait la recette (sa description, quand le jeu en a une :
 les enchantements, la fonte) et ce qu'elle **requiert** en plus : le poste (enclume, forge, métier
 à tisser…) et les outils (« Requiert : Enclume, Marteau de forgeron »). Les outils ne comptent pas
@@ -698,6 +704,11 @@ hold, and what it takes) and its crafters, with their skill:
   nothing is sent by itself); those playing another of their characters ("Online as …": Whisper
   goes to that character); then those offline, which **Hide offline** hides. Hovering a crafter
   shows their zone ("Zone: Molten Core"): no need to whisper someone in the middle of a raid.
+
+**Share**, at the top of the drawer, puts who can make it into the chat box: "[Major Healing
+Potion]: 2 online: Aline Dubois (300), Bastien Roy (295, alt). 12 in the guild." Nothing is sent:
+you pick the channel and press Enter. **Shift-click** an item (in the list or the drawer's icon)
+to link it in chat, **Ctrl-click** to try it on in the dressing room, as anywhere in the game.
 
 Before the materials, the drawer says what the recipe does (its description, when the game has
 one: enchantments, smelting) and what else it **requires**: the station (anvil, forge, loom…) and

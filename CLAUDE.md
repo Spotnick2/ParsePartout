@@ -213,7 +213,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   portrait's corner alone), **`CraftersPanel.lua`** (the page and the drawer, on the owner's mockup in
   the auction house's own atlases: categories, search, profession and filter menus, sortable
   columns, the drawer's materials and people with Chuchoter and Masquer hors ligne; favourites
-  by right-click, `craftersFavorites`).
+  by right-click, `craftersFavorites`; #136: Partager puts `Crafters.Line`, who can make it, into the chat
+  box (`API.ShareToChat`, never `InsertLink`), Shift and Ctrl link or dress up a row or the
+  drawer's icon (`Panel.Modified`); `docs/CRAFTERS-CHAT.md`).
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the

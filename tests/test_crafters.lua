@@ -216,6 +216,81 @@ eq(people[1].state, "offline", "  without the dependency: offline, as before")
 d.mine = nil
 
 --------------------------------------------------------------------------------
+-- The line for the chat (#136, docs/CRAFTERS-CHAT.md section 2)
+--------------------------------------------------------------------------------
+
+local STR = loadPure("Locale.lua").Locale.STRINGS
+local function textIn(lang) return function(key, ...) return STR[lang][key]:format(...) end end
+local fr, en = textIn("fr"), textIn("en")
+local LINK = "|cffffffff|Hitem:7001::::::::60:::::|h[Potion de vigueur]|h|r"
+local head = { link = LINK, name = "Potion de vigueur" }
+local function guid(n) return "Player-4395-0000000" .. n end
+-- Invented crafters, as Crafters.People gives them: Aline online on the
+-- crafter character, whose own skill (290) isn't her best (300, an offline
+-- alt's); Bastien on an alt; Chloé on an alt by a guessed link; Denis and
+-- Émile offline and unknown, only counted.
+local aline = { state = "online", target = { name = "Aline Dubois", guid = guid(1) }, skill = 300,
+                skills = { [guid(1)] = 290, [guid(9)] = 300 } }
+local bastien = { state = "alt", target = { name = "Bastien Roy", guid = guid(2) }, skill = 295, skills = {} }
+local chloe = { state = "alt", guess = true, target = { name = "Chloé Morin", guid = guid(3) }, skill = 280, skills = {} }
+local denis = { state = "offline", skill = 310, skills = {} }
+local emile = { state = "unknown", skill = 100, skills = {} }
+local everyone = { aline, bastien, chloe, denis, emile }
+local five = { online = 3, total = 5 }
+
+eq(C.Line(head, everyone, five, fr),
+   LINK .. " : 3 en ligne : Aline Dubois (290), Bastien Roy (295, alt), Chloé Morin (280, alt ?). 5 dans la guilde.",
+   "the line: the link, who is reachable, each with the skill of the character named, the total")
+eq(C.Line(head, everyone, five, en),
+   LINK .. ": 3 online: Aline Dubois (290), Bastien Roy (295, alt), Chloé Morin (280, alt?). 5 in the guild.",
+   "  in English")
+eq(C.Line(head, { denis, emile }, { online = 0, total = 2 }, fr),
+   LINK .. " : personne en ligne. 2 dans la guilde.", "nobody reachable: said, with the total")
+eq(C.Line(head, {}, { online = 0, total = 0 }, fr),
+   LINK .. " : personne dans la guilde ne connaît la recette.", "nobody knows it: said")
+eq(C.Line(head, {}, { online = 0, total = 0 }, en),
+   LINK .. ": nobody in the guild knows the recipe.", "  in English")
+eq(C.Line({ name = "Potion de vigueur" }, { aline }, { online = 1, total = 1 }, fr),
+   "Potion de vigueur : 1 en ligne : Aline Dubois (290). 1 dans la guilde.", "no link yet: the plain name")
+eq(C.Line({ name = "Po|tion" }, {}, { online = 0, total = 0 }, fr),
+   "Po||tion : personne dans la guilde ne connaît la recette.", "  a | in the plain name doubled")
+eq(C.Line({}, {}, { online = 0, total = 0 }, fr), nil, "neither link nor name: no line")
+local pipe = { state = "online", target = { name = "Al|Hitem:1|h", guid = guid(4) }, skill = 1, skills = {} }
+eq(C.Line({ name = "X" }, { pipe }, { online = 1, total = 1 }, fr),
+   "X : 1 en ligne : Al||Hitem:1||h (1). 1 dans la guilde.", "a | in a name doubled: no name opens a chat escape")
+eq(C.Line(head, { aline }, { online = 1, total = 1 }, fr):find("(290)", 1, true) ~= nil, true,
+   "online: the named character's own skill, not the person's best (Codex F11)")
+local alineNoSkills = { state = "online", target = aline.target, skill = 300 }
+check(C.Line(head, { alineNoSkills }, { online = 1, total = 1 }, fr):find("(300)", 1, true),
+    "  the person's best when the core has none for that character")
+
+-- The byte cap: whole names only, the rest "+N"; every byte counted, the
+-- link's markup and the accents included.
+local full = C.Line(head, everyone, five, fr)
+local cap = #full - 1
+local cut = C.Line(head, everyone, five, fr, cap)
+eq(cut, LINK .. " : 3 en ligne : Aline Dubois (290), Bastien Roy (295, alt), +1. 5 dans la guilde.",
+   "one byte short: the last name becomes +1")
+check(#cut <= cap, "  within the cap")
+local justNames = C.Line(head, everyone, five, fr, #(LINK .. " : 3 en ligne : +3. 5 dans la guilde."))
+eq(justNames, LINK .. " : 3 en ligne : +3. 5 dans la guilde.", "  room for no name: +3")
+local long = "|cffffffff|Hitem:7001::::::::60:::::|h[" .. string.rep("é", 120) .. "]|h|r"
+local noLink = C.Line({ link = long, name = "Potion de vigueur" }, everyone, five, fr)
+eq(noLink, "Potion de vigueur : 3 en ligne : Aline Dubois (290), Bastien Roy (295, alt), Chloé Morin (280, alt ?). 5 dans la guilde.",
+   "a link too long for the line: the plain name instead, never a cut link")
+eq(C.Line({ link = long, name = string.rep("é", 130) }, everyone, five, fr), nil, "nothing fits: no line")
+for cap2 = 60, 255 do
+    local line = C.Line(head, everyone, five, fr, cap2)
+    if line then
+        check(#line <= cap2, "within " .. cap2 .. " bytes")
+        check(line:find(LINK, 1, true) or line:find("^Potion de vigueur"), "  the link whole, or the plain name (" .. cap2 .. ")")
+    end
+end
+eq(C.Line(head, { aline }, { online = 2, total = 4 }, fr),
+   LINK .. " : 2 en ligne : Aline Dubois (290), +1. 4 dans la guilde.",
+   "someone reachable but not named (no target): counted as +N")
+
+--------------------------------------------------------------------------------
 -- The list: search, profession, filters, sort
 --------------------------------------------------------------------------------
 
