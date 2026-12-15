@@ -3,6 +3,18 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## Unreleased
+
+- Artisans : les composants suivent le correctif de Blizzard sur 217 recettes, dont 26
+  d'alchimie (un flacon demande maintenant 20 et 6 au lieu de 30 et 10). Six nouvelles
+  recettes, une par métier, et le niveau requis de l'objet fabriqué sur 71 autres.
+
+---
+
+- Crafters: materials follow Blizzard's hotfix to 217 recipes, 26 of them Alchemy (a flask
+  now takes 20 and 6 instead of 30 and 10). Six new recipes, one per profession, and the
+  crafted item's required level on 71 more.
+
 ## v1.6.0
 
 - **Nouveau : la fiche de l'Armurerie.** Un clic sur un membre dans l'annuaire ouvre, à côté de
