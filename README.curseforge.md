@@ -35,7 +35,8 @@ window's default view if you like. Or open it on its own with `/pp` or the minim
 Install **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)** too, and a click on a guildmate opens their
 **sheet** beside the window, offline or not: their equipment by section, enchantments included,
 with the game's tooltips, and their talents, the three trees drawn the Classic way, both specs.
-The directory's tooltips show each guildmate's profession skill, how many recipes they know, and
+The sheet needs the pack of December 11, 2026 or newer: update it if a click on a guildmate
+doesn't open their sheet. The directory's tooltips show each guildmate's profession skill, how many recipes they know, and
 their portrait. All of it from Blizzard's Armory. It also feeds the guild crafters, below. It doesn't show up in CurseForge's search:
 follow that link to install it. A new pack comes out when the data changes. Anyone can be left
 out: just ask an officer.
@@ -161,7 +162,8 @@ bouton de la minicarte.
 Installez aussi **[Parse Partout Armurerie](https://www.curseforge.com/wow/addons/parse-partout-armurerie)**, et un clic sur un membre ouvre sa
 **fiche** à côté de la fenêtre, qu'il soit en ligne ou non : son équipement par section, avec les
 enchantements et les infobulles du jeu, et ses talents, les trois arbres dessinés comme dans
-Classic, ses deux spécialisations. L'infobulle de l'annuaire montre le niveau de métier de chaque
+Classic, ses deux spécialisations. La fiche demande le pack du 11 décembre 2026 ou plus récent :
+mettez-le à jour si un clic sur un membre n'ouvre pas sa fiche. L'infobulle de l'annuaire montre le niveau de métier de chaque
 membre, le nombre de recettes qu'il connaît et son portrait. Tout vient de l'Armurerie de
 Blizzard. Il nourrit aussi les artisans de la guilde, plus bas. Il n'apparaît pas
 dans la recherche de CurseForge : suivez ce lien pour l'installer. Un nouveau pack sort quand les
