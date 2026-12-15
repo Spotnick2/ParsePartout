@@ -5,6 +5,19 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.6.1",
+        fr = {
+            "• |cffe8b03aAnnuaire|r : bienvenue à |cffe8b03aParse Vert|r, le nouveau core de la guilde ! Une note « Parse Vert » range son raideur dans sa section, en vert, après Parse Rouge.",
+            "• Artisans : les composants suivent le correctif de Blizzard sur 217 recettes, dont 26 d'alchimie (un flacon demande maintenant 20 et 6 au lieu de 30 et 10). Six nouvelles recettes, une par métier, et le niveau requis de l'objet fabriqué sur 71 autres.",
+            "• Groupes : l'infobulle d'une annonce nomme la bonne langue pour le nom de l'activité dans l'autre langue (« En anglais » ou « En français »), quand le jeu et l'addon ne sont pas dans la même langue.",
+        },
+        en = {
+            "• |cffe8b03aDirectory|r: welcome to |cffe8b03aParse Vert|r, the guild's new core! A \"Parse Vert\" note puts its raider in its section, in green, after Parse Rouge.",
+            "• Crafters: materials follow Blizzard's hotfix to 217 recipes, 26 of them Alchemy (a flask now takes 20 and 6 instead of 30 and 10). Six new recipes, one per profession, and the crafted item's required level on 71 more.",
+            "• Groups: a listing's tooltip names the right language for the activity's name in the other language (\"In English\" or \"In French\") when the game and the addon use different languages.",
+        },
+    },
+    {
         version = "1.6.0",
         fr = {
             "• |cffe8b03aNouveau : la fiche de l'Armurerie.|r Un clic sur un membre dans l'annuaire ouvre, à côté de la fenêtre, son équipement et ses talents, même hors ligne, tirés du pack Parse Partout Armurerie (www.curseforge.com/wow/addons/parse-partout-armurerie). - L'équipement par section (armure, accessoires, armes), chaque objet avec son info-bulle ; Maj-clic le met dans la discussion. - Les trois arbres de talents et leurs points ; un clic dessine l'arbre comme dans Classic, et l'info-bulle d'un talent donne son texte au rang appris. Les deux spécialisations, quand le membre en a deux. - La flèche d'un membre déplie maintenant ses alts (le clic sur la ligne ouvre la fiche). - Il faut le pack du 11 décembre ou plus récent ; sans lui, rien ne change. - Une option la désactive : Options > Parse Partout > Annuaire, « Fiche de l'Armurerie ».",
