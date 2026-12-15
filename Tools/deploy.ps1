@@ -37,9 +37,10 @@
         pwsh Tools/deploy.ps1 -ProbeOnly -Pack <dir>\ParsePartout_Armory   # ...and an Armory pack (#36)
         pwsh Tools/deploy.ps1 -RemovePack   # take the Armory pack out of AddOns, nothing else
 
-    The core leads' plugin (#107, docs/CORE-INVITE.md section 2) is its own
-    load-on-demand addon: Plugins\CoreLead goes to AddOns\ParsePartout_CoreLead
-    (what the packager's move-folders does), its TOC stamped like ours, its
+    The plugins are their own load-on-demand addons: Plugins\CoreLead goes to
+    AddOns\ParsePartout_CoreLead (#107, docs/CORE-INVITE.md section 2) and
+    Plugins\ItemNames to AddOns\ParsePartout_ItemNames (#151, docs/ITEM-NAMES.md),
+    what the packager's move-folders does, each TOC stamped like ours, its
     files the ones its TOC lists. Plugins\ never goes into AddOns\ParsePartout.
 
     -Pack copies a built Armory pack folder (docs/ARMORY.md; today the probe's
@@ -253,13 +254,20 @@ function Copy-AddOn($from, $to, $files) {
 }
 Copy-AddOn $RepoRoot $dest $files
 
-# The core leads' plugin (#107): its TOC and the Lua it lists, nothing else.
-$pluginName = "ParsePartout_CoreLead"
-$pluginSrc = Join-Path $RepoRoot "Plugins\CoreLead"
-$pluginLua = @(Get-Content -LiteralPath (Join-Path $pluginSrc "$pluginName.toc") | ForEach-Object { $_.Trim() } |
-    Where-Object { $_ -notmatch "^#" -and $_ -match "[.]lua$" })
-Write-Host "Deploying $pluginName -> $(Join-Path $AddOnsPath $pluginName)" -ForegroundColor Cyan
-Copy-AddOn $pluginSrc (Join-Path $AddOnsPath $pluginName) (@("$pluginName.toc") + $pluginLua)
+# The load-on-demand plugins, each its TOC and the Lua it lists, nothing else:
+# the core leads' (#107) and the item names (#151, docs/ITEM-NAMES.md section 5).
+$plugins = @(
+    @{ Source = "Plugins\CoreLead";  Name = "ParsePartout_CoreLead" },
+    @{ Source = "Plugins\ItemNames"; Name = "ParsePartout_ItemNames" }
+)
+foreach ($plugin in $plugins) {
+    $pluginName = $plugin.Name
+    $pluginSrc = Join-Path $RepoRoot $plugin.Source
+    $pluginLua = @(Get-Content -LiteralPath (Join-Path $pluginSrc "$pluginName.toc") | ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -notmatch "^#" -and $_ -match "[.]lua$" })
+    Write-Host "Deploying $pluginName -> $(Join-Path $AddOnsPath $pluginName)" -ForegroundColor Cyan
+    Copy-AddOn $pluginSrc (Join-Path $AddOnsPath $pluginName) (@("$pluginName.toc") + $pluginLua)
+}
 
 Deploy-Recipes $recipesFiles
 

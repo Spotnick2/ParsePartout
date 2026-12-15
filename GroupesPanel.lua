@@ -1873,7 +1873,7 @@ function GroupesPanel.ListingTip(row)
     local lines = { { a and a.full or GroupesPanel.ActivityName(l.activity, l.kind) } }
     if a and a.other then
         -- Labelled by the name's language, in the addon's (#149).
-        lines[#lines + 1] = { L(a.otherLang == "en" and "GROUPS_OTHER_EN" or "GROUPS_OTHER_FR", a.other), 0.7, 0.7, 0.7 }
+        lines[#lines + 1] = { L(a.otherLang == "en" and "OTHER_LANG_EN" or "OTHER_LANG_FR", a.other), 0.7, 0.7, 0.7 }
     end
     lines[#lines + 1] = { (l.minLevel or 0) > 0 and L("GROUPS_TIP_LEVEL", GroupesPanel.KindText(l.kind), l.minLevel)
                           or L("GROUPS_TIP_NO_LEVEL", GroupesPanel.KindText(l.kind)), 1, 1, 1 }
