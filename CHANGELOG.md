@@ -10,6 +10,9 @@ Release notes are in French first, then English.
 - Artisans : les composants suivent le correctif de Blizzard sur 217 recettes, dont 26
   d'alchimie (un flacon demande maintenant 20 et 6 au lieu de 30 et 10). Six nouvelles
   recettes, une par métier, et le niveau requis de l'objet fabriqué sur 71 autres.
+- Groupes : l'infobulle d'une annonce nomme la bonne langue pour le nom de l'activité dans
+  l'autre langue (« En anglais » ou « En français »), quand le jeu et l'addon ne sont pas dans la
+  même langue.
 
 ---
 
@@ -18,6 +21,8 @@ Release notes are in French first, then English.
 - Crafters: materials follow Blizzard's hotfix to 217 recipes, 26 of them Alchemy (a flask
   now takes 20 and 6 instead of 30 and 10). Six new recipes, one per profession, and the
   crafted item's required level on 71 more.
+- Groups: a listing's tooltip names the right language for the activity's name in the other
+  language ("In English" or "In French") when the game and the addon use different languages.
 
 ## v1.6.0
 
