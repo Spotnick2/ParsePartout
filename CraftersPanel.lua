@@ -1173,6 +1173,11 @@ function Panel.PersonTip(f)
     end
     local to = whisperTarget(e, f.el.me)
     if to then
+        -- Where the one Chuchoter reaches is (#154): not to whisper someone in a
+        -- raid. The newest roster read's zone, as the client names it.
+        if type(to.zone) == "string" and to.zone ~= "" then
+            GameTooltip:AddLine(L("CRAFTERS_TIP_ZONE", PP.Annuaire.Esc(to.zone)), 1, 1, 1)
+        end
         GameTooltip:AddLine(L("CRAFTERS_TIP_WHISPER", PP.Annuaire.Esc(to.name)), 0.5, 0.5, 0.5, true)
     end
     GameTooltip:Show()

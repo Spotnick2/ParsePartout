@@ -3,6 +3,16 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## Unreleased
+
+- Artisans : au survol d'un artisan en ligne, sa zone, pour ne pas chuchoter à quelqu'un en
+  plein donjon ou raid.
+
+---
+
+- Crafters: hovering an online crafter shows their zone, so you don't whisper someone in the
+  middle of a dungeon or raid.
+
 ## v1.6.1
 
 - **Annuaire** : bienvenue à **Parse Vert**, le nouveau core de la guilde ! Une note « Parse Vert »
