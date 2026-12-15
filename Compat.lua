@@ -363,3 +363,95 @@ function API.MemberMenu(name, guid, online, owner)
     if not ok then API.Fail("member menu", err) end
     return ok
 end
+
+--------------------------------------------------------------------------------
+-- Links and the chat box (#136, docs/CRAFTERS-CHAT.md section 3)
+--------------------------------------------------------------------------------
+
+-- A plain string the client gave, or nil (absent, secret, empty).
+local function plainText(v)
+    if API.IsSecret(v) or type(v) ~= "string" or v == "" then return nil end
+    return v
+end
+
+-- Whether the click's modifiers are the player's binding for an action
+-- ("CHATLINK", "DRESSUP"): false when the client can't say.
+function API.ModifiedClick(action)
+    local fn = rawget(_G, "IsModifiedClick")
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn, action)
+    return ok and not API.IsSecret(v) and v == true
+end
+
+-- An item's link, or nil while the client doesn't hold the item (a name on
+-- screen doesn't prove the link is ready: Codex F10).
+function API.ItemLink(id)
+    local ci = rawget(_G, "C_Item")
+    local fn = type(ci) == "table" and ci.GetItemInfo
+    if type(fn) ~= "function" or type(id) ~= "number" then return nil end
+    local ok, _, link = pcall(fn, "item:" .. id)
+    return ok and plainText(link) or nil
+end
+
+-- A spell's link (an enchantment's), or nil.
+function API.SpellLink(id)
+    local cs = rawget(_G, "C_Spell")
+    local fn = type(cs) == "table" and cs.GetSpellLink
+    if type(fn) ~= "function" or type(id) ~= "number" then return nil end
+    local ok, link = pcall(fn, id)
+    return ok and plainText(link) or nil
+end
+
+-- A link where a Shift-click puts it: the client's own destinations (the
+-- chat box, a focused recipe search). True when it went somewhere.
+function API.InsertLink(link)
+    local u = rawget(_G, "ChatFrameUtil")
+    local fn = type(u) == "table" and u.InsertLink
+    if type(fn) ~= "function" or not plainText(link) then return false end
+    local ok, v = pcall(fn, link)
+    if not ok then API.Fail("chat link", v) end
+    return ok and v == true
+end
+
+-- An item's look in the dressing room (a Ctrl-click).
+function API.DressUpLink(link)
+    local fn = rawget(_G, "DressUpLink")
+    if type(fn) ~= "function" or not plainText(link) then return false end
+    local ok, v = pcall(fn, link)
+    if not ok then API.Fail("dress up", v) end
+    return ok and v ~= false
+end
+
+-- A line into the chat box, never anywhere else (Codex F8: InsertLink could
+-- fill the macro editor or a search box). An active box gets it at the end of
+-- its draft, after a space, never at the caret (Insert would split a draft
+-- the caret is inside: Codex on #156), and only if both fit in maxBytes; with
+-- none, the main chat frame's box opens with it (an explicit frame:
+-- CHAT_FOCUS_OVERRIDE left alone). Nothing is sent. Returns "inserted",
+-- "opened", "full", or nil when the client can't.
+function API.ShareToChat(text, maxBytes)
+    local u = rawget(_G, "ChatFrameUtil")
+    if type(u) ~= "table" or type(text) ~= "string" then return nil end
+    local box
+    if type(u.GetActiveWindow) == "function" then
+        local ok, b = pcall(u.GetActiveWindow)
+        if ok and not API.IsSecret(b) and type(b) == "table" then box = b end
+    end
+    if box then
+        local okText, draft = pcall(box.GetText, box)
+        if not okText or API.IsSecret(draft) then return nil end
+        draft = type(draft) == "string" and draft or ""
+        local sep = (draft ~= "" and not draft:find("%s$")) and " " or ""
+        local whole = draft .. sep .. text
+        if #whole > maxBytes then return "full" end
+        local ok, err = pcall(box.SetText, box, whole)
+        if ok then ok, err = pcall(box.SetCursorPosition, box, #whole) end
+        if not ok then API.Fail("chat share", err); return nil end
+        return "inserted"
+    end
+    local frame = rawget(_G, "DEFAULT_CHAT_FRAME")
+    if type(u.OpenChat) ~= "function" or type(frame) ~= "table" then return nil end
+    local ok, err = pcall(u.OpenChat, text, frame)
+    if not ok then API.Fail("chat share", err); return nil end
+    return "opened"
+end

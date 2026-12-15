@@ -434,6 +434,101 @@ els[8]:GetScript("OnEnter")(els[8])
 check(tipHas("Zone: Cœur du Magma"), "  in English")
 PP.Settings.SetLanguage("auto")
 
+-- #136: Shift and Ctrl, Partager (docs/CRAFTERS-CHAT.md section 3).
+local POTION_LINK = "|cffffffff|Hitem:7001|h[Potion de vigueur]|h|r"
+local POTION_LINE = POTION_LINK .. " : 2 en ligne : Élodie Marchand (300), Gaspard Roux (250, alt). 2 dans la guilde."
+eq(Live.Link(potion), POTION_LINK, "an item's link: the client's")
+eq(Live.Link(enchant), "|cff71d5ff|Hspell:5003:0|h[Enchantement de bracelets : rêve]|h|r", "  an enchantment's: its spell's")
+eq(Live.ShareLine(potion), POTION_LINE, "the line: the link, who is reachable with their skill, the total")
+PP.Settings.SetCommLanguage("en")
+eq(Live.ShareLine(potion), POTION_LINK .. ": 2 online: Élodie Marchand (300), Gaspard Roux (250, alt). 2 in the guild.",
+   "  in the guild's communications language, whatever the addon's")
+PP.Settings.SetCommLanguage("fr")
+local share = du.share
+check(share:IsShown(), "Partager shows, once, in the drawer's header")
+eq(share:GetText(), "Partager", "  its text")
+check(share.secondary, "  the board's secondary button")
+eq(select(2, du.prof:GetPoint(2)), share, "  the profession line stops at its left")
+share:GetScript("OnEnter")(share)
+check(GameTooltip._lines[1]:find("Rien n'est envoyé", 1, true), "  its tooltip says nothing is sent")
+share:GetScript("OnClick")(share)
+eq(#WoW.opened, 1, "no chat box open: Partager opens one")
+eq(WoW.opened[1].text, POTION_LINE, "  with the line")
+eq(WoW.opened[1].frame, DEFAULT_CHAT_FRAME, "  on the main chat frame (CHAT_FOCUS_OVERRIDE left alone)")
+eq(#WoW.inserted, 0, "  never through InsertLink (Codex F8)")
+WoW.activeBox = WoW.chatBox("Qui fait ça ? ")
+share:GetScript("OnClick")(share)
+eq(WoW.activeBox.text, "Qui fait ça ? " .. POTION_LINE, "a box open: the line goes in after the draft")
+eq(#WoW.opened, 1, "  no other box opened")
+-- The caret inside the draft: the line still goes at its end, after a space
+-- (EditBox:Insert would split it: Codex on #156), the caret after it.
+WoW.activeBox = WoW.chatBox("Qui fait ça ?", 3)
+share:GetScript("OnClick")(share)
+eq(WoW.activeBox.text, "Qui fait ça ? " .. POTION_LINE, "the caret inside the draft: the line at its end, after a space")
+eq(WoW.activeBox.cursor, #WoW.activeBox.text, "  the caret after it")
+WoW.activeBox = WoW.chatBox(string.rep("x", 255 - #POTION_LINE))
+newChat()
+share:GetScript("OnClick")(share)
+eq(#WoW.activeBox.text, 255 - #POTION_LINE, "a draft the line and its space wouldn't fit beside: left alone")
+check(chatHas("La ligne ne tient pas dans le message en cours."), "  and said")
+WoW.activeBox = WoW.chatBox(string.rep("x", 255 - #POTION_LINE - 1))
+share:GetScript("OnClick")(share)
+eq(#WoW.activeBox.text, 255, "  one that fits exactly, the space counted: in")
+WoW.activeBox = nil
+WoW.opened = {}
+-- Without the pack, Partager is gone.
+PP.Settings.SetArmory(false)
+check(not du.share:IsShown(), "the pack off: no Partager")
+PP.Settings.SetArmory(true)
+check(du.share:IsShown(), "  back with it")
+
+-- Shift on a row: the link where the client's Shift-click puts it; nothing
+-- selected, no favourite. Ctrl: the dressing room.
+_, drawn = WoW.drawList(ui.list)
+local function listRow(row)
+    for _, b in ipairs(drawn) do if b.el.row == row then return b end end
+end
+Panel.Select(nil)
+WoW.modifiers.CHATLINK = true
+listRow(potion):GetScript("OnClick")(listRow(potion), "LeftButton")
+eq(WoW.inserted[#WoW.inserted], POTION_LINK, "Shift on a row: its link inserted")
+eq(Panel.SelectedRow(), nil, "  the row not selected")
+listRow(potion):GetScript("OnClick")(listRow(potion), "RightButton")
+check(not Live.Favorite(potion.key), "  Shift and a right-click: no favourite either")
+listRow(enchant):GetScript("OnClick")(listRow(enchant), "LeftButton")
+eq(WoW.inserted[#WoW.inserted], Live.Link(enchant), "  an enchantment: its spell's link")
+WoW.items[7002].cold = true
+local before = #WoW.inserted
+listRow(cuirass):GetScript("OnClick")(listRow(cuirass), "LeftButton")
+eq(#WoW.inserted, before, "  an item not loaded: no link, nothing inserted")
+eq(Panel.SelectedRow(), nil, "  and the click still consumed")
+WoW.items[7002].cold = nil
+WoW.modifiers.CHATLINK = nil
+WoW.modifiers.DRESSUP = true
+listRow(cuirass):GetScript("OnClick")(listRow(cuirass), "LeftButton")
+eq(WoW.dressed[#WoW.dressed], Live.Link(cuirass), "Ctrl on a row: the item in the dressing room")
+eq(Panel.SelectedRow(), nil, "  the row not selected")
+listRow(enchant):GetScript("OnClick")(listRow(enchant), "LeftButton")
+eq(#WoW.dressed, 1, "  an enchantment: no look, nothing")
+eq(Panel.SelectedRow(), nil, "  and consumed")
+Panel.Select(potion)
+-- The drawer's icon, now a button.
+eq(du.iconButton:GetObjectType(), "Button", "the drawer's icon is a button")
+du.iconButton:GetScript("OnClick")(du.iconButton)
+eq(#WoW.dressed, 2, "  Ctrl on it: the dressing room")
+WoW.modifiers.DRESSUP = nil
+WoW.modifiers.CHATLINK = true
+du.iconButton:GetScript("OnClick")(du.iconButton)
+eq(WoW.inserted[#WoW.inserted], POTION_LINK, "  Shift on it: the link")
+WoW.modifiers.CHATLINK = nil
+before = #WoW.inserted
+du.iconButton:GetScript("OnClick")(du.iconButton)
+Panel.Select(nil)
+listRow(potion):GetScript("OnClick")(listRow(potion), "LeftButton")
+eq(#WoW.inserted + #WoW.dressed, before + 2, "no modifier: nothing linked or dressed")
+eq(Panel.SelectedRow(), potion, "  a plain click selects, as before")
+els = drawn_()
+
 -- Offline: listed under their count, or only counted.
 Panel.Select(enchant)
 kinds = {}

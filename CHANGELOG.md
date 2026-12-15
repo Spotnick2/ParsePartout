@@ -11,6 +11,9 @@ Release notes are in French first, then English.
   par défaut ; les noms ne se chargent qu'une fois l'option cochée, et marchent partout.
 - Artisans : au survol d'un artisan en ligne, sa zone, pour ne pas chuchoter à quelqu'un en
   plein donjon ou raid.
+- Artisans : **Partager**, en haut du tiroir, met dans la discussion qui peut fabriquer l'objet
+  (« [objet] : 2 en ligne : … 12 dans la guilde. ») ; vous choisissez le canal et appuyez sur
+  Entrée. Maj-clic sur un objet met son lien dans la discussion, Ctrl-clic l'essaie.
 
 ---
 
@@ -20,6 +23,9 @@ Release notes are in French first, then English.
   the names load only once the option is ticked, and work anywhere.
 - Crafters: hovering an online crafter shows their zone, so you don't whisper someone in the
   middle of a dungeon or raid.
+- Crafters: **Share**, at the top of the drawer, puts who can make the item into the chat box
+  ("[item]: 2 online: … 12 in the guild."); you pick the channel and press Enter. Shift-click an
+  item to link it in chat, Ctrl-click to try it on.
 
 ## v1.6.1
 

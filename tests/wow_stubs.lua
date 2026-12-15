@@ -638,6 +638,35 @@ function UnitClass(unit)
 end
 PixelUtil = { SetSize = function(region, w, h) region:SetSize(w, h) end }
 ChatFrameUtil = { SendTell = function(name) table.insert(WoW.tells, name) end }
+
+-- Modified clicks and the chat box (#136):
+--   IsModifiedClick(action): WoW.modifiers[action], a binding held.
+--   ChatFrameUtil.InsertLink (ChatFrameUtilOverrides.lua): each link in
+--     WoW.inserted, true (it went somewhere).
+--   ChatFrameUtil.GetActiveWindow: WoW.activeBox, a test's edit box or nil.
+--   ChatFrameUtil.OpenChat(text, frame): each { text, frame } in WoW.opened.
+--   DressUpLink(link): each link in WoW.dressed.
+--   DEFAULT_CHAT_FRAME: a plain table, the frame OpenChat is given.
+WoW.modifiers, WoW.inserted, WoW.opened, WoW.dressed = {}, {}, {}, {}
+function IsModifiedClick(action) return WoW.modifiers[action] == true end
+ChatFrameUtil.InsertLink = function(text) table.insert(WoW.inserted, text); return true end
+ChatFrameUtil.GetActiveWindow = function() return WoW.activeBox end
+ChatFrameUtil.OpenChat = function(text, frame) table.insert(WoW.opened, { text = text, frame = frame }) end
+function DressUpLink(link) table.insert(WoW.dressed, link); return true end
+DEFAULT_CHAT_FRAME = { name = "ChatFrame1" }
+-- An active chat edit box with a draft, its caret at `cursor` (the end by
+-- default): Insert puts text at the caret, as EditBox:Insert does.
+function WoW.chatBox(draft, cursor)
+    draft = draft or ""
+    return { text = draft, cursor = cursor or #draft,
+             GetText = function(self) return self.text end,
+             SetText = function(self, s) self.text = s; self.cursor = math.min(self.cursor, #s) end,
+             SetCursorPosition = function(self, n) self.cursor = n end,
+             Insert = function(self, s)
+                 self.text = self.text:sub(1, self.cursor) .. s .. self.text:sub(self.cursor + 1)
+                 self.cursor = self.cursor + #s
+             end }
+end
 C_LFGList.GetAvailableActivities = function(cat)
     local out = {}
     for id, info in pairs(WoW.activities) do
@@ -819,6 +848,11 @@ C_Spell = {
         return (not s.cold and s.desc) or ""
     end,
     IsSpellDataCached = function(id) local s = WoW.spells[id]; return s ~= nil and not s.cold end,
+    -- A spell's link (#136): nil while its data isn't loaded.
+    GetSpellLink = function(id)
+        local s = WoW.spells[id]
+        if s and not s.cold then return "|cff71d5ff|Hspell:" .. id .. ":0|h[" .. s.name .. "]|h|r" end
+    end,
     RequestLoadSpellData = function(id)
         table.insert(WoW.spellRequests, id)
         WoW.answerNow()

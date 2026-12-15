@@ -376,6 +376,18 @@ its details in the list's inset:
     they play now ("En ligne sur …"), the zone of the character Chuchoter reaches ("Zone :
     Cœur du Magma", from the newest roster read, as the client names it; #154: not to whisper
     someone in a raid), and who Chuchoter reaches.
+  - **Partager** (#136, `docs/CRAFTERS-CHAT.md` sections 2 and 3): once per item, at the right
+    of the profession line, with the pack and someone (or one of mine) who has the recipe. It
+    puts the line (`Crafters.Line`, in the communications' language: "[link] : 2 en ligne :
+    Aline Dubois (300), Bastien Roy (295, alt). 12 dans la guilde.") into the chat box: an
+    active box gets it at the end of its draft, after a space (never at the caret), when both fit in 255 bytes (else nothing, and a chat
+    note), otherwise the main chat frame's box opens with it. Never `InsertLink`, which could
+    fill the macro editor or a search box. Nothing is sent.
+  - **Shift and Ctrl** on a list row or the drawer's icon (a Button): Shift puts the link where
+    the client's Shift-click does (`ChatFrameUtil.InsertLink`), Ctrl shows an item in the
+    dressing room (`DressUpLink`). Either is consumed even when nothing happens (no link yet,
+    an enchantment's look): no selection, no favourite. Not `HandleModifiedItemClick`, whose
+    `EXPANDITEM` can open another profession.
 
 The order: online first, then on an alt, then unknown, then offline; by name within each (the
 owner's review, #82: every one of them knows the recipe, and the skill has its column), the
@@ -662,3 +674,13 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
      one whose description wasn't loaded appears in the drawer a moment after it opens;
    - a long description wraps and the rows under it move down; the scroll still stops on rows;
    - the option off in Options > Artisans: neither line; on: both back.
+12. **Partager and the clicks (#136):**
+   - Partager with no chat box open: the box opens on the main chat frame with the line, the
+     link clickable; with a box open and a short draft: the line after it; with a long draft:
+     nothing inserted, the chat note;
+   - the line sent in guild chat reads right for a guildmate (the link, the names, "alt ?");
+   - Shift-click on a row and on the drawer's icon: the link in the chat box, no row selected;
+     with the profession window's recipe search focused, the client fills the search (its own
+     Shift-click);
+   - Ctrl-click on a piece of armour: the dressing room; on an enchantment: nothing;
+   - Partager hidden without the pack.

@@ -310,6 +310,27 @@ local function rowTip(b)
     GameTooltip:Show()
 end
 
+-- Shift and Ctrl on a row or the drawer's icon (#136, docs/CRAFTERS-CHAT.md
+-- section 3): Shift puts the link where the client's Shift-click does,
+-- Ctrl shows an item in the dressing room. Either is consumed even when
+-- nothing happens (the link not loaded yet, an enchantment's look), so it
+-- never selects a row or makes a favourite (Codex F9). Not through
+-- HandleModifiedItemClick: its EXPANDITEM can open another profession.
+function Panel.Modified(row)
+    if not row then return false end
+    if API.ModifiedClick("CHATLINK") then
+        local link = Live.Link(row)
+        if link then API.InsertLink(link) end
+        return true
+    end
+    if API.ModifiedClick("DRESSUP") then
+        local link = row.item and Live.Link(row)
+        if link then API.DressUpLink(link) end
+        return true
+    end
+    return false
+end
+
 function Panel.Select(row)
     view.selected = row and row.key or nil
     Panel.Redraw()
@@ -356,6 +377,7 @@ local function initRow(b, el)
         b:SetScript("OnEnter", function(self) self.hl:Show(); rowTip(self) end)
         b:SetScript("OnLeave", function(self) self.hl:Hide(); hideTip() end)
         b:SetScript("OnClick", function(self, button)
+            if Panel.Modified(self.el.row) then return end
             if button == "RightButton" then
                 PP.Settings.ToggleCraftersFavorite(self.el.row.key)
             else
@@ -849,6 +871,17 @@ function Panel.Whisper(name)
     end
 end
 
+Panel.SHARE_W = 84
+Panel.SHARE_H = 18
+-- Partager: the line (#136) into the chat box; the player picks the channel
+-- and presses Enter. A draft it wouldn't fit beside is left alone, and said.
+function Panel.Share()
+    local row = Panel.SelectedRow()
+    local line = row and Live.ShareLine(row, PP.Crafters.LINE_BYTES)
+    if not line then return end
+    if API.ShareToChat(line, PP.Crafters.LINE_BYTES) == "full" then API.Print(L("CRAFTERS_SHARE_FULL")) end
+end
+
 local function buildDrawer(drawer)
     du = {}
     -- The title in the panel's own title bar (DefaultPanelBaseTemplate's
@@ -862,8 +895,9 @@ local function buildDrawer(drawer)
     du.icon = drawer:CreateTexture(nil, "ARTWORK")
     du.icon:SetSize(40, 40)
     du.icon:SetPoint("TOPLEFT", drawer, "TOPLEFT", 16, -32)
-    du.iconButton = CreateFrame("Frame", nil, drawer)
+    du.iconButton = CreateFrame("Button", nil, drawer)
     du.iconButton:SetAllPoints(du.icon)
+    du.iconButton:SetScript("OnClick", function() Panel.Modified(Panel.SelectedRow()) end)
     du.iconButton:SetScript("OnEnter", function(self)
         local row = Panel.SelectedRow()
         if not row then return end
@@ -879,6 +913,17 @@ local function buildDrawer(drawer)
     du.name:SetPoint("RIGHT", drawer, "RIGHT", -14, 0)
     du.name:SetWordWrap(true)
     du.name:SetMaxLines(Panel.NAME_LINES)
+    -- Partager (#136): once per item, at the right of the profession line,
+    -- never in a recipe's section (an item can have several: Codex S2).
+    du.share = PP.GroupesPanel.SecondaryButton(drawer, Panel.SHARE_W, Panel.SHARE_H, function() Panel.Share() end)
+    du.share:SetPoint("TOPRIGHT", du.name, "BOTTOMRIGHT", 0, -1)
+    du.share:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L("CRAFTERS_SHARE_TIP"), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    du.share:SetScript("OnLeave", hideTip)
+    du.share:Hide()
     du.prof = font(drawer, "GameFontNormal", "LEFT")
     du.prof:SetPoint("TOPLEFT", du.name, "BOTTOMLEFT", 0, -4)
     du.prof:SetPoint("RIGHT", drawer, "RIGHT", -14, 0)
@@ -1254,6 +1299,14 @@ function Panel.DrawDrawer()
     du.info:SetShown(false)
     du.inset:SetShown(row ~= nil)
     du.pick:SetShown(row == nil)
+    -- Partager: with the pack, when someone in the guild (or one of mine) has it.
+    local _, guildCounts = nil, nil
+    if row then _, guildCounts = Live.People(row) end
+    local share = guildCounts ~= nil and guildCounts.total > 0
+    du.share:SetShown(share)
+    du.share:SetText(L("CRAFTERS_SHARE"))
+    if share then du.prof:SetPoint("RIGHT", du.share, "LEFT", -6, 0)
+    else du.prof:SetPoint("RIGHT", drawer, "RIGHT", -14, 0) end
     if not row then
         du.pick:SetText(L("CRAFTERS_PICK"))
         du.content:SetHeight(1)
