@@ -112,16 +112,33 @@ def texts(build, en, fr, en_source='enUS', fr_source='frFR'):
     return {'en': file_text('en', build, en_source, en), 'fr': file_text('fr', build, fr_source, fr)}, missing
 
 
+# What `where --hotfix` answers once the client's cache was read at the build: changed (the
+# hotfix file) or unchanged (the build file, checked). Anything else, unchecked above all,
+# would quietly drop every server-only item (Codex on #153): `--en` names a file on purpose.
+CHECKED = ('changed', 'unchanged')
+
+
+def hotfix_source(res, build):
+    """The path and the header's source from one `where --hotfix` result; stops unless the
+    cache was checked at that build."""
+    outcome = res.get('outcome')
+    if outcome not in CHECKED:
+        sys.exit('ItemSparse %s: the hotfixes are %s. Read the client\'s cache first:\n'
+                 '    python References/Tools/Wago/wago.py hotfixes ItemSparse --build %s\n'
+                 'or name the English table with --en.' % (build, outcome, build))
+    return res['path'], ('enUS, hotfix %s' % res['push'] if outcome == 'changed' else 'enUS, no hotfix')
+
+
 def hotfix_path(build):
     """The enUS table to read, hotfixes included, as the shared tool names it."""
     r = subprocess.run([sys.executable, WAGO, 'where', 'ItemSparse', '--hotfix', '--build', build],
                        capture_output=True, text=True, encoding='utf-8')
     try:
-        out = json.loads(r.stdout)
-        res = out['results'][0]
-        return res['path'], 'enUS, hotfix %s' % res['push'] if res.get('push') else 'enUS'
-    except (ValueError, KeyError, IndexError):
+        res = json.loads(r.stdout)['results'][0]
+        res['path']
+    except (ValueError, KeyError, IndexError, TypeError):
         sys.exit('wago.py where ItemSparse --hotfix --build %s failed: %s%s' % (build, r.stdout, r.stderr))
+    return hotfix_source(res, build)
 
 
 def table_path(build, locale):

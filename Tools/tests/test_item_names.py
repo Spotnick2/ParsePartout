@@ -80,5 +80,27 @@ class Texts(unittest.TestCase):
             names.texts('1.2.3.4', {1: 'A'}, {1: 'Â', 2: 'B'})
 
 
+class HotfixSource(unittest.TestCase):
+    """What `wago.py where ItemSparse --hotfix` answered (Codex on #153): only a cache read
+    at the build counts, else every server-only item would quietly go."""
+
+    def test_changed_is_the_hotfix_file(self):
+        res = {'outcome': 'changed', 'path': 'h.csv', 'push': 114994}
+        self.assertEqual(names.hotfix_source(res, '1.2.3.4'), ('h.csv', 'enUS, hotfix 114994'))
+
+    def test_unchanged_is_the_build_file_checked(self):
+        res = {'outcome': 'unchanged', 'path': 'b.csv'}
+        self.assertEqual(names.hotfix_source(res, '1.2.3.4'), ('b.csv', 'enUS, no hotfix'))
+
+    def test_unchecked_stops(self):
+        with self.assertRaises(SystemExit) as stop:
+            names.hotfix_source({'outcome': 'unchecked', 'path': 'b.csv'}, '1.2.3.4')
+        self.assertIn('wago.py hotfixes ItemSparse --build 1.2.3.4', str(stop.exception.code))
+
+    def test_no_outcome_stops(self):
+        with self.assertRaises(SystemExit):
+            names.hotfix_source({'path': 'b.csv'}, '1.2.3.4')
+
+
 if __name__ == '__main__':
     unittest.main()

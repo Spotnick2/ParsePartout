@@ -112,7 +112,9 @@ Loaded in the main TOC, after `Compat.lua` and `Locale.lua`.
 
 - **`Tools/item_names.py`** writes `Plugins/ItemNames/en.lua` and `fr.lua` from the two
   `ItemSparse` CSVs at `--build` (default: the pinned build in the script), sorted by id. It stops
-  on a duplicate id, an empty name, or a French id with no English row, so a bad input
+  on a duplicate id, an empty name, a French id with no English row, or an enUS table whose
+  hotfixes weren't read at that build (`where --hotfix` answering `unchecked`: the server-only
+  items would quietly go; Codex on #153; `--en` names a table on purpose), so a bad input
   can't silently shrink the output (Codex, F5). Names are written as Lua 5.1 strings: `\`, `"`,
   newlines and other control bytes escaped, a control byte as a three-digit decimal escape
   (`\010`), so a following digit can't join it. `--check` exits 1 when a file would change, like
