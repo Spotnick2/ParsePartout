@@ -25,11 +25,13 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
   invite son core, et qu'un raider invite les siens d'un clic.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
+- **Les noms d'objets**, sur demande : dans l'infobulle d'un objet, son nom en anglais (ou en
+  français, si votre jeu est en anglais).
 - **Les mises à jour** : une ligne quand une version plus récente est sortie, et une fenêtre des
   nouveautés après chaque mise à jour.
 
 Tout cela ne fonctionne que pour les membres de la guilde **Parse Partout** : ailleurs, pas
-d'onglet, rien n'est lu ni envoyé, et `/pp` le dit.
+d'onglet, rien n'est lu ni envoyé, et `/pp` le dit. Seuls les noms d'objets marchent partout.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/annuaire.jpg" alt="L'annuaire dans la fenêtre Guilde et communautés : la direction, puis une équipe de raid, avec le niveau, le rang et l'équipe, la zone et les métiers de chacun" width="780">
@@ -345,6 +347,22 @@ qui se passe pendant que vous jouez : un niveau pris en votre absence n'est jama
 une nouvelle. La ligne et le son se coupent chacun sur la page d'options **Niveau 60**. Avec GuildSpy
 chargé, c'est lui qui l'annonce : Parse Partout se tait, pour ne pas le dire deux fois.
 
+## Les noms d'objets
+
+Le jeu est en français, mais un guide, un site ou un coéquipier parle de « Robe of Winter
+Night » ? Cochez **Nom de l'objet dans l'autre langue** sur la page d'options **Noms
+d'objets**, et l'infobulle d'un objet ajoute une ligne grise : « En anglais : Robe of Winter
+Night ». Sur un jeu en anglais, c'est l'inverse : « In French: Robe de la nuit hivernale ».
+
+- **Décoché par défaut.** Les noms sont un petit addon à part, `ParsePartout_ItemNames`, dans le
+  même zip : il ne se charge que quand l'option est cochée, et il pèse environ 2 Mo en mémoire.
+- Un objet qui porte déjà ce nom dans votre jeu n'a pas de ligne.
+- Quelque 5 800 objets que le serveur envoie lui-même ont leur nom anglais, mais pas encore leur
+  nom français : sur un jeu en anglais, pas de ligne pour eux.
+- Les noms sont ceux du jeu, à sa version du moment ; un nom que Blizzard change après
+  attend la version suivante de l'addon.
+- Marche partout, dans la guilde ou non, et n'envoie rien.
+
 ## Les mises à jour
 
 **Une version plus récente est sortie.** À la connexion, chaque addon dit sa version à la guilde.
@@ -394,6 +412,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | Artisans | **Artisans de la guilde** | coché |
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
 | | **Description et outils des recettes** | coché |
+| Noms d'objets | **Nom de l'objet dans l'autre langue** | décoché |
 | Versions | **Partager la version de l'addon avec la guilde** | coché |
 | | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
 | Niveau 60 | **Annoncer dans la discussion qui atteint le niveau 60** | coché |
@@ -511,10 +530,12 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
   and for a raider to invite theirs in one click.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
+- **Item names**, if you want them: in an item's tooltip, its name in French (or in English,
+  when your game is in French).
 - **Updates**: a line when a newer version is out, and a What's new window after each update.
 
 All of it works only for members of the **Parse Partout** guild: anywhere else there's no tab,
-nothing is read or sent, and `/pp` says so.
+nothing is read or sent, and `/pp` says so. Only the item names work anywhere.
 
 ### The directory
 
@@ -807,6 +828,22 @@ options page.
 With GuildSpy loaded, GuildSpy announces it and Parse Partout stays silent, so it's never said
 twice.
 
+### Item names
+
+Your game is in English, but a guide, a site or a guildmate says « Robe de la nuit
+hivernale »? Tick **The item's name in the other language** on the **Item names** options
+page, and an item's tooltip gets a grey line: "In French: Robe de la nuit hivernale". On a
+French game it's the other way round: « En anglais : Robe of Winter Night ».
+
+- **Unticked by default.** The names are a small addon of their own, `ParsePartout_ItemNames`,
+  in the same zip: it loads only when the option is ticked, and takes about 2 MB of memory.
+- An item your game already calls by that name gets no line.
+- About 5,800 items the server sends itself have their English name, not their French one yet:
+  on an English game, no line for them.
+- The names are the game's, as of its current version; a name Blizzard changes later waits
+  for the addon's next version.
+- Works anywhere, in the guild or not, and sends nothing.
+
 ### Updates
 
 **A newer version is out.** At login, each addon tells the guild its version. When a guildmate
@@ -854,6 +891,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | Crafters | **Guild crafters** | ticked |
 | | **Hide offline crafters** (also in the drawer) | unticked |
 | | **Recipe descriptions and tools** | ticked |
+| Item names | **The item's name in the other language** | unticked |
 | Versions | **Share the addon's version with the guild** | ticked |
 | | **Tell me when a newer version of the addon is out** | ticked |
 | Level 60 | **Say in chat who reaches level 60** | ticked |

@@ -56,21 +56,40 @@ for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.l
     check(at[pair[1]] and at[pair[2]] and at[pair[1]] < at[pair[2]], pair[1] .. " loads before " .. pair[2])
 end
 
--- The core leads' plugin's TOC (#107): load-on-demand, after Parse Partout, our version token,
--- no saved variables of its own.
-local PLUGIN_DIR, PLUGIN_TOC = "Plugins/CoreLead/", "ParsePartout_CoreLead.toc"
-Kit.checkToc(PLUGIN_TOC, { dir = PLUGIN_DIR })
-local ptoc = io.open(PLUGIN_DIR .. PLUGIN_TOC):read("*a")
-for _, line in ipairs({ "## Interface: 16001", "## Dependencies: ParsePartout", "## LoadOnDemand: 1",
-                        "## Version: @project-version@", "## IconTexture: Interface\\AddOns\\ParsePartout\\Media\\Logo" }) do
-    check(ptoc:find("\n" .. line:gsub("%p", "%%%0") .. "\r?\n") or ptoc:find("^" .. line:gsub("%p", "%%%0")), "plugin TOC: " .. line)
-end
-check(not ptoc:find("SavedVariables", 1, true), "  no saved variables: its settings are Parse Partout's")
-check(ptoc:find("\n## Notes%-frFR: "), "  its French notes")
--- Packaged as its own folder, beside ParsePartout.
+-- The plugins' TOCs: the core leads' (#107) and the item names (#151, docs/ITEM-NAMES.md
+-- section 5). Load-on-demand, after Parse Partout, our version token, no saved variables of
+-- their own; the item names' TOC lists both data files (the deploy and the zip's inventory
+-- read the files from the TOC, so only this catches a TOC that drops one, Codex F4).
+local PLUGINS = {
+    { dir = "Plugins/CoreLead/", name = "ParsePartout_CoreLead" },
+    { dir = "Plugins/ItemNames/", name = "ParsePartout_ItemNames", files = { "en.lua", "fr.lua" } },
+}
 local pkgmeta = io.open(".pkgmeta"):read("*a")
-check(pkgmeta:find("\nmove%-folders:\r?\n  ParsePartout/Plugins/CoreLead: ParsePartout_CoreLead\r?\n"),
-    ".pkgmeta moves the plugin to its own folder")
+-- The move-folders block: its indented lines, in any order.
+local moves = pkgmeta:match("\nmove%-folders:\r?\n(.-)\r?\n\r?\n") or ""
+for _, plug in ipairs(PLUGINS) do
+    local tocName = plug.name .. ".toc"
+    Kit.checkToc(tocName, { dir = plug.dir })
+    local ptoc = io.open(plug.dir .. tocName):read("*a")
+    for _, line in ipairs({ "## Interface: 16001", "## Dependencies: ParsePartout", "## LoadOnDemand: 1",
+                            "## Version: @project-version@", "## IconTexture: Interface\\AddOns\\ParsePartout\\Media\\Logo" }) do
+        check(ptoc:find("\n" .. line:gsub("%p", "%%%0") .. "\r?\n") or ptoc:find("^" .. line:gsub("%p", "%%%0")),
+            plug.name .. " TOC: " .. line)
+    end
+    check(not ptoc:find("SavedVariables", 1, true), "  no saved variables: its settings are Parse Partout's")
+    check(ptoc:find("\n## Notes: "), "  its notes")
+    check(ptoc:find("\n## Notes%-frFR: "), "  its French notes")
+    for _, file in ipairs(plug.files or {}) do
+        check(ptoc:find("\n" .. file:gsub("%p", "%%%0") .. "\r?\n") ~= nil, "  lists " .. file)
+    end
+    -- Packaged as its own folder, beside ParsePartout.
+    local move = "  ParsePartout/" .. plug.dir:gsub("/$", "") .. ": " .. plug.name
+    local found = false
+    for line in (moves .. "\n"):gmatch("([^\r\n]*)\r?\n") do
+        if line == move then found = true end
+    end
+    check(found, ".pkgmeta moves " .. plug.dir .. " to " .. plug.name)
+end
 
 loadAddon()
 

@@ -396,6 +396,14 @@ page("OPTIONS_CRAFTERS", function(f, p)
     hint(f, needs, "OPTIONS_CRAFTERS_NEEDS_HINT")
 end)
 
+-- The item names (#151): their switch, off by default.
+page("OPTIONS_ITEMNAMES", function(f, p)
+    local head = title(p)
+    local names = check(f, head, -4, -16, "itemNames", "OPTIONS_ITEMNAMES_ON",
+        function() return PP.db.itemNames == true end, PP.Settings.SetItemNames)
+    hint(f, names, "OPTIONS_ITEMNAMES_HINT")
+end)
+
 -- The hello (#3): its switch, then under it the out-of-date notice.
 page("OPTIONS_VERSIONS", function(f, p)
     local head = title(p)

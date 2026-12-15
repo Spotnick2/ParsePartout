@@ -132,9 +132,10 @@ jobs:
       # Libs/LibGlass-1.0 exactly what the library ships (its XML, every file
       # the XML loads, LICENSE, Media/*.tga), and under
       # Libs/LibForeverRecipes-1.0 its XML, every file it loads and LICENSE;
-      # and beside it the core leads' plugin (#107, .pkgmeta move-folders),
-      # ParsePartout_CoreLead: its TOC and every Lua file that TOC loads.
-      # NOTHING else.
+      # and beside it the plugins (.pkgmeta move-folders), the core leads'
+      # (#107, ParsePartout_CoreLead) and the item names (#151,
+      # ParsePartout_ItemNames): each its TOC and every Lua file that TOC
+      # loads. NOTHING else.
       - name: The package is exactly the addon and its libraries
         run: |
           zip=$(ls .release/*.zip | head -1)
@@ -156,9 +157,12 @@ jobs:
             echo "$rec/LICENSE"
             tr -d '\r' < "$LIBFOREVERRECIPES/LibForeverRecipes-1.0.xml" | perl -0pe 's/<!--.*?-->//gs' |
               sed -n 's/.*<Script file="\([^"]*\)".*/\1/p' | tr '\\' '/' | sed "s|^|$rec/|"
-            plug=ParsePartout_CoreLead
-            echo "$plug/$plug.toc"
-            tr -d '\r' < "Plugins/CoreLead/$plug.toc" | grep -v '^#' | grep '\.lua$' | tr '\\' '/' | sed "s|^|$plug/|"
+            for pair in CoreLead:ParsePartout_CoreLead ItemNames:ParsePartout_ItemNames; do
+              dir=${pair%%:*}
+              plug=${pair#*:}
+              echo "$plug/$plug.toc"
+              tr -d '\r' < "Plugins/$dir/$plug.toc" | grep -v '^#' | grep '\.lua$' | tr '\\' '/' | sed "s|^|$plug/|"
+            done
           } | sort -u > expected.txt
           (cd unpacked && find . -type f | sed 's|^\./||' | sort) > actual.txt
           if ! diff -u expected.txt actual.txt; then
@@ -185,16 +189,18 @@ jobs:
           done
           test "$bad" -eq 0
 
-      # The packager must have replaced @project-version@, in both TOCs (the
-      # plugin's too, #107), with the same version.
+      # The packager must have replaced @project-version@, in every TOC (the
+      # plugins' too, #107, #151), with the same version.
       - name: The packaged TOC carries a real version
         run: |
           v=$(tr -d '\r' < unpacked/ParsePartout/ParsePartout.toc | sed -n 's/^## Version: *//p')
           echo "packaged version: '$v'"
           case "$v" in ''|'@project-version@'|dev) echo "version not substituted"; exit 1 ;; esac
-          p=$(tr -d '\r' < unpacked/ParsePartout_CoreLead/ParsePartout_CoreLead.toc | sed -n 's/^## Version: *//p')
-          echo "plugin version: '$p'"
-          test "$p" = "$v" || { echo "the plugin's TOC version differs from Parse Partout's"; exit 1; }
+          for plug in ParsePartout_CoreLead ParsePartout_ItemNames; do
+            p=$(tr -d '\r' < "unpacked/$plug/$plug.toc" | sed -n 's/^## Version: *//p')
+            echo "$plug version: '$p'"
+            test "$p" = "$v" || { echo "$plug's TOC version differs from Parse Partout's"; exit 1; }
+          done
 
       # What a tag publishes next to the zip, from the tag's own CHANGELOG.md,
       # built on every run so a changelog heading or TOC field that breaks it

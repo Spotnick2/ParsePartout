@@ -37,6 +37,7 @@ local DEFAULTS = {
     coreInviteSwap = true,        -- ...the notice to someone on an alt, with "inv" (6.8)
     coreInviteOffline = true,     -- ...the page's Hors ligne section open (the UX pass)
     coreInviteOnline = true,      -- ...and its En ligne section (the polish pass)
+    itemNames = false,   -- an item's name in the other language (#151, ItemNames.lua): its switch, opt-in; off, never loaded, inert
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -293,6 +294,13 @@ end
 function Settings.SetCoreInviteHold(t)
     PP.db.coreInviteHoldUntil = type(t) == "number" and t or nil
 end
+-- "Nom de l'objet dans l'autre langue" (#151, docs/ITEM-NAMES.md section 4): its
+-- switch, off by default. On loads the names the first time; off is inert.
+function Settings.SetItemNames(on)
+    setOnByDefault("itemNames", on)
+    PP.ItemNames.Toggled()
+    PP.Options.Refresh()
+end
 function Settings.SetGroupListedToast(on) setOnByDefault("groupListedToast", on); listedChanged() end
 function Settings.SetGroupListedCombat(on) setOnByDefault("groupListedCombat", on); listedChanged() end
 -- A rank muted by its key (Directory.RankKey), in ParsePartoutDB.groups.muteRanks:
@@ -355,6 +363,8 @@ local function failures()
     -- The core leads' plugin (#107): loaded and how, or why not.
     local lead = PP.CoreLeadGate.StateText()
     if lead then say(L("COREINV_STATE", lead)) end
+    -- The item names (#151): off, loaded, or why not.
+    say(L("ITEMNAMES_STATE", PP.ItemNames.StateText()))
 end
 
 -- The command list: /partout aide (or help) prints it.
@@ -445,6 +455,7 @@ boot:SetScript("OnEvent", function(_, event, arg1)
         start("options", PP.Options.Register)
         start("minimap", PP.MinimapButton.Register)
         start("whatsnew", function() PP.WhatsNew.Start(hadDB) end)
+        start("itemnames", PP.ItemNames.Start)
     end
 end)
 API.RegisterEvents(boot, { "ADDON_LOADED", "PLAYER_LOGIN" })

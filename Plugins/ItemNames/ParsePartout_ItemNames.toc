@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cffe8b03aParse|r Partout : Noms d'objets
+## Notes: Parse Partout's item names in the other language, for the tooltips. Loaded by Parse Partout only when its "Item names" option is on.
+## Notes-frFR: Les noms d'objets de Parse Partout dans l'autre langue, pour les infobulles. Chargé par Parse Partout seulement quand son option « Noms d'objets » est cochée.
+## Author: Spotnick
+## IconTexture: Interface\AddOns\ParsePartout\Media\Logo
+## Version: @project-version@
+## X-License: MIT
+## Dependencies: ParsePartout
+## LoadOnDemand: 1
+
+en.lua
+fr.lua

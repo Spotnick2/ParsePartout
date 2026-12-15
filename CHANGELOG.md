@@ -5,11 +5,19 @@ Release notes are in French first, then English.
 
 ## Unreleased
 
+- **Nouveau : les noms d'objets**, sur demande. Cochez **Nom de l'objet dans l'autre langue**
+  (Options > Parse Partout > Noms d'objets) : l'infobulle d'un objet ajoute son nom en anglais
+  (« En anglais : Robe of Winter Night »), ou en français si votre jeu est en anglais. Décoché
+  par défaut ; les noms ne se chargent qu'une fois l'option cochée, et marchent partout.
 - Artisans : au survol d'un artisan en ligne, sa zone, pour ne pas chuchoter à quelqu'un en
   plein donjon ou raid.
 
 ---
 
+- **New: item names**, if you want them. Tick **The item's name in the other language**
+  (Options > Parse Partout > Item names): an item's tooltip adds its name in French ("In French:
+  Robe de la nuit hivernale"), or in English when your game is in French. Unticked by default;
+  the names load only once the option is ticked, and work anywhere.
 - Crafters: hovering an online crafter shows their zone, so you don't whisper someone in the
   middle of a dungeon or raid.
 

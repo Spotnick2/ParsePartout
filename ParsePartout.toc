@@ -38,6 +38,7 @@ Armory.lua
 ArmorySheet.lua
 Levels.lua
 CoreLeadGate.lua
+ItemNames.lua
 Accounts.lua
 Comm.lua
 GroupesLive.lua
