@@ -101,13 +101,6 @@ local function saved()
     local s = db.annuaire
     if type(s.expanded) ~= "table" then s.expanded = {} end
     if type(s.people) ~= "table" then s.people = {} end
-    -- A renamed team keeps the player's open or closed choice (#37).
-    for old, key in pairs(Directory.OLD_TEAMS) do
-        if s.expanded[old] ~= nil then
-            if s.expanded[key] == nil then s.expanded[key] = s.expanded[old] end
-            s.expanded[old] = nil
-        end
-    end
     return s
 end
 

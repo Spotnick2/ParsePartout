@@ -33,17 +33,20 @@ plan, which Codex reviewed to consensus (2026-12-02).
   other rank goes to **Rangs non reconnus**, never mapped silently: a leader rank authorizes the
   version check, so `Côre Lead` is not `Core Lead` (only search and alt notes fold accents).
 - **Teams**: a note names a team when exactly one distinct team word (`gris`, `orange`, `bleu`,
-  `mauve`, `noir`, `rouge`) is among its words. Parse Rouge is new since v1.0.0 (#114, 2026-12-08):
+  `mauve`, `noir`, `rouge`, `vert`) is among its words. Parse Rouge is new since v1.0.0 (#114, 2026-12-08):
   `rouge` reads as `orange` does (Codex, #38), a team in a "Parse Rouge" label or in a note with
   none of v1.0.0's team words that isn't a member's whole name ("Rex Rouge" stays a link).
   A note of team words alone with two teams names none, a new word among them or not ("Rouge/Bleu",
   "Orange - Bleu"; Codex on #115), unless it is read as a member's name. Punctuation, UTF-8 dashes and quotes split words; case and
   accents are dropped (`Directory.Fold`). `Orangeade`, `Noirâtre` and `Parse Orange/Bleu` name
-  none. A team's former name still names it (`Directory.OLD_TEAMS`): `vert` reads as Parse
-  Orange since the rename (#37, 2026-12-02), and a choice saved for `vert` moves to `orange`.
+  none. **Parse Vert** (#146, 2026-12-15), the seventh team, last after Parse Rouge, in the parse
+  green #1eff00. `vert` was a v1.0.0 team word (Parse Orange's name until #37), so it reads as
+  `bleu` does, not as the new words: "Rex Vert" is the team even beside a Rex Vert. From #37
+  (2026-12-02) to #146 `vert` named Parse Orange, and a choice saved for `vert` moved to
+  `orange` (`Directory.OLD_TEAMS`, gone with #146: the officers had changed every note to Orange).
 - **A renamed team's new word** (`orange`) was an ordinary word in v1.0.0, maybe part of a
   member's name. The contract (Codex, #38, agreed over two plan rounds): every word but `orange`
-  reads exactly as v1.0.0 read it (`vert` meaning Parse Orange). `orange` is a team word only in
+  reads exactly as v1.0.0 read it (`vert` naming Parse Vert since #146). `orange` is a team word only in
   two places:
   - a `Parse Orange` label: `parse` right before it, also across punctuation (`Parse—Orange`), but
     not across a word (`Parse de Orange`);

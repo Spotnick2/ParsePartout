@@ -71,7 +71,7 @@ end
 SlashCmdList.PARSEPARTOUT("")                 -- /pp
 check(PP.Window.IsShown(), "/pp opens the directory")
 local panel = A.Panel()
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends",
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends",
     "first open: every section closed, the friends too (this player's main has no team)")
 check(panel.mains:GetChecked(), "'Afficher les mains' ticked by default")
 
@@ -80,7 +80,7 @@ check(panel.mains:GetChecked(), "'Afficher les mains' ticked by default")
 -- her level, her icon and Orgrimmar, Karuzo folded.
 setFilter(panel.online, true)
 click(row("friends"))
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends+|Karuzo Macphisto|  Drakuza Memphisto",
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends+|Karuzo Macphisto|  Drakuza Memphisto",
     "online only, friends open: Karuzo, Drakuza nested under her")
 local k = row("Karuzo Macphisto")
 check(k.dot:IsShown(), "  Karuzo's online dot")
@@ -100,7 +100,7 @@ eq(row("friends").hCount:GetText(), "1 joueur en ligne", "  the header: one play
 
 -- 2. Drakuza exactly once; clicking Karuzo (no other alt) changes nothing.
 click(k)
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends+|Karuzo Macphisto|  Drakuza Memphisto",
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends+|Karuzo Macphisto|  Drakuza Memphisto",
     "Karuzo clicked: nothing more to unfold, Drakuza once")
 eq(ParsePartoutDB.annuaire.people[KARUZO], nil, "  nothing saved")
 setFilter(panel.online, false)
@@ -115,10 +115,10 @@ table.insert(WoW.guild.members, { name = "Nalia Brume", rank = 5, level = 20, cl
 refresh()
 k = row("Karuzo Macphisto")
 check(k.chevron:IsShown() and k.el.open == false, "an offline alt: Karuzo's chevron, even with 'Joueurs en ligne'")
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends+|Karuzo Macphisto|  Drakuza Memphisto",
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends+|Karuzo Macphisto|  Drakuza Memphisto",
     "  folded: Drakuza in the nest only")
 click(k)
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends+|Karuzo Macphisto|  Drakuza Memphisto|  Nalia Brume",
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends+|Karuzo Macphisto|  Drakuza Memphisto|  Nalia Brume",
     "  unfolded: Nalia under Drakuza")
 check(row("Nalia Brume").name:GetText():find("|cff808080", 1, true), "  grey: offline")
 click(row("Karuzo Macphisto"))
@@ -128,31 +128,31 @@ refresh()
 -- 3. Everything folded, then a search for Drakuza: the whole path shows,
 -- and clearing it puts back what the player had.
 click(row("friends"))
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends", "folded again")
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends", "folded again")
 search("Drakuza")
 eq(shape(), "#friends+|Karuzo Macphisto|  Drakuza Memphisto", "a search for Drakuza: friends > Karuzo > Drakuza")
 search("Karuzo")
 eq(shape(), "#friends+|Karuzo Macphisto|  Drakuza Memphisto",
     "a search for Karuzo, offline, under 'Joueurs en ligne': her row, shown through Drakuza")
 search("")
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends", "the search cleared: folded as before")
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends", "the search cleared: folded as before")
 eq(ParsePartoutDB.annuaire.expanded.friends, false, "  the saved state untouched by the search")
 
 -- 4. The filter off and on keeps the link; Drakuza logging off takes the
 -- family out of the online list; the filter off shows Karuzo, Drakuza
 -- behind her chevron.
 click(row("friends"))
-local family = "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends+|Karuzo Macphisto|  Drakuza Memphisto"
+local family = "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends+|Karuzo Macphisto|  Drakuza Memphisto"
 setFilter(panel.online, false)
 eq(shape(), family, "the filter off: the same family")
 setFilter(panel.online, true)
 eq(shape(), family, "  and on again")
 WoW.guild.members[2].online = false
 refresh()
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends+", "Drakuza offline: the family leaves the online list")
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends+", "Drakuza offline: the family leaves the online list")
 eq(row("friends").hCount:GetText(), "", "  nobody online: no count")
 setFilter(panel.online, false)
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends+|Karuzo Macphisto",
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends+|Karuzo Macphisto",
     "the filter off: Karuzo, Drakuza folded away")
 eq(row("friends").hCount:GetText(), "0/1 en ligne", "  0/1 online")
 check(row("Karuzo Macphisto").chevron:IsShown(), "  Karuzo's chevron: an offline alt to show")
@@ -181,11 +181,11 @@ eq(WoW.menus[2] and WoW.menus[2].data.name, "Drakuza Memphisto", "Drakuza's own 
 -- Drakuza's row alone.
 setFilter(panel.mains, false)
 setFilter(panel.online, true)
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends+|Drakuza Memphisto",
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends+|Drakuza Memphisto",
     "mains unticked, online only: Drakuza's own row")
 check(not row("Drakuza Memphisto").treeV:IsShown(), "  no tree: a row of its own")
 setFilter(panel.online, false)
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends+|Drakuza Memphisto|Karuzo Macphisto",
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends+|Drakuza Memphisto|Karuzo Macphisto",
     "  the filter off: both, by name")
 local kr = row("Karuzo Macphisto")
 check(kr.name:GetText():find("|cff808080", 1, true) and not kr.dot:IsShown(), "  Karuzo as she is: offline")
@@ -200,7 +200,7 @@ setFilter(panel.mains, true)
 -- the tooltip owns up to.
 WoW.guild.members[2].note = "Karuzo"
 refresh()
-eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#friends+|Karuzo Macphisto|  Drakuza Memphisto",
+eq(shape(), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#friends+|Karuzo Macphisto|  Drakuza Memphisto",
     "Drakuza's note just 'Karuzo': still under Karuzo")
 local dr = row("Drakuza Memphisto")
 dr._scripts.OnEnter(dr)
@@ -235,8 +235,9 @@ eq(row("friends").el.open, true, "  the friends still open")
 click(row("orange"))
 check(row("Drakuza Memphisto") ~= nil, "  Karuzo (now in Parse Orange) still open, Drakuza under her")
 
--- #37: a choice saved before the rename, under Parse Vert's key, carries over;
--- Karuzo's note still says Parse Vert.
+-- #146: Parse Vert is a team again, the seventh. A choice saved under its key
+-- is its own (#37's move of `vert` to `orange` is gone), and a "Parse Vert"
+-- note puts Karuzo in it.
 saved = ParsePartoutDB
 saved.annuaire.expanded = { vert = false }
 fixture()
@@ -246,8 +247,10 @@ ParsePartout = nil
 PP = loadAddon({ db = saved })
 A = PP.Annuaire
 SlashCmdList.PARSEPARTOUT("")
-eq(row("orange").el.open, false, "a choice saved for Parse Vert (closed) carries over to Parse Orange")
-eq(ParsePartoutDB.annuaire.expanded.vert, nil, "  saved under the new key only")
-eq(ParsePartoutDB.annuaire.expanded.orange, false, "  as the player left it")
+eq(row("vert").el.open, false, "a choice saved for Parse Vert (closed) stays Parse Vert's")
+eq(ParsePartoutDB.annuaire.expanded.vert, false, "  under its own key")
+eq(ParsePartoutDB.annuaire.expanded.orange, nil, "  nothing moved to Parse Orange")
+click(row("vert"))
+check(row("Drakuza Memphisto") ~= nil, "  Karuzo (now in Parse Vert) still open, Drakuza under her")
 
 done("test_alts")

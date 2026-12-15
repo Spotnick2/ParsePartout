@@ -44,8 +44,8 @@ L'annuaire s'ouvre à deux endroits :
 - sa propre fenêtre, avec `/pp`, le bouton de la minicarte ou la page d'options. Elle se déplace,
   se ferme avec Échap et s'agrandit avec son bouton d'agrandissement.
 
-**Les sections.** La liste groupe les joueurs : **Direction**, les six équipes (**Parse Gris**,
-**Parse Orange**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**, **Parse Rouge**), **Raideurs sans équipe**, **Amis
+**Les sections.** La liste groupe les joueurs : **Direction**, les sept équipes (**Parse Gris**,
+**Parse Orange**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**, **Parse Rouge**, **Parse Vert**), **Raideurs sans équipe**, **Amis
 de la guilde**, puis, s'il y en a, **Rangs non reconnus** et **Alts à relier**. Au premier
 affichage, seule votre équipe est ouverte (celle de votre main si vous jouez un alt). Ce que vous
 ouvrez ou fermez est gardé d'une session à l'autre.
@@ -101,8 +101,6 @@ L'annuaire lit la liste de la guilde et ses **notes publiques**. Rien n'est envo
 | `Prénom` ou `Nom` seul (`Karuzo`, `Karuzo - alch`) | probablement un alt de ce membre |
 
 - Une note d'équipe doit nommer **une seule** équipe : `Parse Orange/Bleu` ne compte pas.
-- `Parse Vert`, l'ancien nom de Parse Orange, compte encore pour Parse Orange, le temps que les
-  notes changent.
 - Les accents et les majuscules ne comptent pas : `alt de elodie` trouve *Élodie*.
 - Une note `Main:` ou `Alt de` qui ne trouve personne, ou plusieurs membres, met l'alt dans
   **Alts à relier**. Une note qui n'est qu'un nom et ne trouve personne (le nom d'un autre jeu)
@@ -525,8 +523,8 @@ The directory opens in two places:
 - its own window, with `/pp`, the minimap button or the options page. It moves, closes with Esc,
   and maximizes with its maximize button.
 
-**Sections.** Players are grouped into **Leadership**, the six teams (**Parse Gris**, **Parse
-Orange**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**, **Parse Rouge**), **Raiders without a team**, **Friends of
+**Sections.** Players are grouped into **Leadership**, the seven teams (**Parse Gris**, **Parse
+Orange**, **Parse Bleu**, **Parse Mauve**, **Parse Noir**, **Parse Rouge**, **Parse Vert**), **Raiders without a team**, **Friends of
 the guild**, then, when there are any, **Unrecognized ranks** and **Alts to link**. On first open
 only your team is open (your main's, when you play an alt). What you open or close is kept
 between sessions.
@@ -580,7 +578,6 @@ The directory reads the guild roster and its **public notes**. Nothing is sent a
 | `First` or `Surname` alone (`Karuzo`, `Karuzo - alch`) | probably an alt of that member |
 
 - A team note must name **exactly one** team: `Parse Orange/Bleu` doesn't count.
-- `Parse Vert`, Parse Orange's former name, still counts for Parse Orange while the notes change.
 - Accents and case don't count: `alt de elodie` finds *Élodie*.
 - A `Main:` or `Alt de` note that finds no one, or several members, puts the alt in **Alts to
   link**. A note that is only a name and finds no one (a name from another game) stays a plain

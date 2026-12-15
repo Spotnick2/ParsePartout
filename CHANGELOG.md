@@ -5,12 +5,16 @@ Release notes are in French first, then English.
 
 ## Unreleased
 
+- **Annuaire** : bienvenue à **Parse Vert**, le nouveau core de la guilde ! Une note « Parse Vert »
+  range son raideur dans sa section, en vert, après Parse Rouge.
 - Artisans : les composants suivent le correctif de Blizzard sur 217 recettes, dont 26
   d'alchimie (un flacon demande maintenant 20 et 6 au lieu de 30 et 10). Six nouvelles
   recettes, une par métier, et le niveau requis de l'objet fabriqué sur 71 autres.
 
 ---
 
+- **Directory**: welcome to **Parse Vert**, the guild's new core! A "Parse Vert" note puts its
+  raider in its section, in green, after Parse Rouge.
 - Crafters: materials follow Blizzard's hotfix to 217 recipes, 26 of them Alchemy (a flask
   now takes 20 and 6 instead of 30 and 10). Six new recipes, one per profession, and the
   crafted item's required level on 71 more.
