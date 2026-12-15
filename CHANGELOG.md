@@ -3,7 +3,7 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.6.1
 
 - **Annuaire** : bienvenue à **Parse Vert**, le nouveau core de la guilde ! Une note « Parse Vert »
   range son raideur dans sa section, en vert, après Parse Rouge.
