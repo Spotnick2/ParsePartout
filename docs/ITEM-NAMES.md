@@ -27,14 +27,23 @@ open.
 - **Measured at 71427:** 19,466 rows in each language, every one named in both. 1,395 have the
   same name in both (`Scholomance`-style proper names); 18,071 differ. Names take 417 KB in
   English and 513 KB in French as UTF-8.
-- **Kept:** every id whose two names differ. An id whose names are the same gets no line, so it
-  isn't shipped.
+- **Kept:** every name, the ones the same in both languages included (1,395 at 71427): the
+  addon skips the line when the other name is the one the client shows
+  (`C_Item.GetItemNameByID`), and a German client calls `Malachite` (774) `Malachit`, so it still
+  needs the French line (Codex on #153, P3).
 - **Not filtered further:** unused or test items (`Monster -`, `Deprecated`) are never hovered,
   and a filter would have to guess. Reconsider only if the size matters (section 7).
-- **Hotfixes:** a server hotfix can rename an item without a new build. Our hotfix reader
-  (wow-dev-tools#157) reads the owner's enUS client cache, so French hotfixed names can't be read.
-  Renames are rare. The generator reads the build tables, and a rename shows the old name until
-  the next build.
+- **Hotfixes (Codex on #153, P2):** the server sends items the build's table lacks: at 71427 the
+  client's cache adds **5,773** (Conjurer's Bracers, 9846, among them; 2,992 uncommon, 2,034
+  rare, 681 epic), and renames none. The English names come from the build's table with the
+  hotfixes applied (`wago.py where ItemSparse --hotfix`): 25,239. The hotfix reader
+  (wow-dev-tools#157) reads the client's own cache, and the owner's is enUS, so **the French
+  names of those 5,773 are missing**: a client other than frFR shows no line for them. Reading
+  them needs a frFR client's `Cache\ADB\frFR\DBCache.bin` and the hotfix reader taking a locale
+  (it refuses `--locale` with `--hotfix` today, so a French file can't be mistaken for the
+  English one by every other reader).
+- **Size at 71427:** `en.lua` 831 KB, `fr.lua` 760 KB; loaded in stock Lua 5.1, about 2.2 MB and
+  2.0 MB after a collect (section 7 measures it in the client).
 
 ## 3. The plugin
 
@@ -103,7 +112,7 @@ Loaded in the main TOC, after `Compat.lua` and `Locale.lua`.
 
 - **`Tools/item_names.py`** writes `Plugins/ItemNames/en.lua` and `fr.lua` from the two
   `ItemSparse` CSVs at `--build` (default: the pinned build in the script), sorted by id. It stops
-  on a duplicate id, an empty name, or ids that differ between the two languages, so a bad input
+  on a duplicate id, an empty name, or a French id with no English row, so a bad input
   can't silently shrink the output (Codex, F5). Names are written as Lua 5.1 strings: `\`, `"`,
   newlines and other control bytes escaped, a control byte as a three-digit decimal escape
   (`\010`), so a following digit can't join it. `--check` exits 1 when a file would change, like

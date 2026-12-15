@@ -55,13 +55,25 @@ function Names.Other(id)
     return name, data.LANG
 end
 
+-- The name the client itself gives the item, or nil (not loaded, secret).
+local function clientName(id)
+    local ci = rawget(_G, "C_Item")
+    if type(ci) ~= "table" or type(ci.GetItemNameByID) ~= "function" then return nil end
+    local ok, n = pcall(ci.GetItemNameByID, id)
+    if not ok or API.IsSecret(n) or type(n) ~= "string" then return nil end
+    return n
+end
+
 -- The tooltip line. Its body runs in pcall: an error is recorded once (API.Fail
 -- keeps the first) and never breaks the tooltip. pcall catches errors, not taint.
+-- No line when the other name is the one the client shows: the files keep every
+-- name, as an item named the same in English and French may not be on a German
+-- client (Codex on #153).
 local function addLine(tooltip, tooltipData)
     if API.IsSecret(tooltipData) or type(tooltipData) ~= "table" then return end
     if tooltip:IsForbidden() then return end
     local name, lang = Names.Other(tooltipData.id)
-    if not name then return end
+    if not name or clientName(tooltipData.id) == name then return end
     tooltip:AddLine(PP.L(lang == "en" and "OTHER_LANG_EN" or "OTHER_LANG_FR", name), 0.7, 0.7, 0.7)
 end
 local function postCall(tooltip, tooltipData)

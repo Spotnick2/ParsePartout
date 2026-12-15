@@ -76,7 +76,8 @@ eq(postCalls[1].kind, ITEM, "  on Item data")
 local name, lang = Names.Other(14136)
 eq(name, "Robe of Winter Night", "a French client gets the English name")
 eq(lang, "en", "  and its language")
-eq(Names.Other(999999999), nil, "no name for an item with none (the same in both languages)")
+eq(Names.Other(999999999), nil, "no name for an item with none")
+eq(Names.Other(9846), "Conjurer's Bracers", "  an item only the server sends (a hotfix): its English name (Codex on #153)")
 eq(Names.Other("14136"), nil, "a string isn't an item id")
 eq(Names.Other(nil), nil, "nor nil")
 
@@ -89,6 +90,13 @@ S.SetLanguage("en")
 eq(shown({ id = 14136 }).lines[1].text, "In English: Robe of Winter Night", "  « In English » in English")
 S.SetLanguage("auto")
 eq(#shown({ id = 999999999 }).lines, 0, "an item with no other name: no line")
+-- The files keep names that are the same in both languages: the line is skipped
+-- when the other name is the one the client shows (Codex on #153).
+eq(Names.Other(774), "Malachite", "a name the same in English and French is shipped")
+WoW.items[774] = { name = "Malachite" }
+eq(#shown({ id = 774 }).lines, 0, "  no line when the client shows that very name")
+WoW.items[774] = nil
+eq(#shown({ id = 774 }).lines, 1, "  the client not knowing its name: the line")
 eq(#shown({ id = 14136 }, { forbidden = true }).lines, 0, "a forbidden tooltip: no line")
 eq(#shown(WoW.MarkSecret({ id = 14136 }, "tooltip data")).lines, 0, "secret data: no line")
 eq(#shown(nil).lines, 0, "no data: no line")
@@ -160,6 +168,14 @@ for _, case in ipairs({ { "frFR", "fr.lua" }, { "enUS", "en.lua" } }) do
     assert(loadfile(DIR .. case[2]))(PLUGIN, {})
     eq(PP.ItemNamesData, nil, case[2] .. " publishes nothing on a " .. case[1] .. " client")
 end
+-- A German client gets the French names, the same-as-English ones included.
+WoW.locale = "deDE"
+fresh()
+Names.Check()
+WoW.items[774] = { name = "Malachit" }
+eq(shown({ id = 774 }).lines[1] and shown({ id = 774 }).lines[1].text, "In French: Malachite",
+    "a German client: « Malachite » in French, though English says the same")
+WoW.items[774] = nil
 WoW.locale = "frFR"
 
 -- Refusals: recorded once, never retried.

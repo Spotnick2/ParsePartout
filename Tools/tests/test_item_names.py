@@ -1,5 +1,5 @@
 """Tools/item_names.py (#151): the Lua 5.1 escapes, the input checks (a duplicate
-id, an empty name, tables whose ids differ), same-name dropping and the two
+id, an empty name, a French id with no English row), every name kept and the two
 files' guards. Invented rows only."""
 import os
 import sys
@@ -55,28 +55,29 @@ class ReadNames(unittest.TestCase):
 
 
 class Texts(unittest.TestCase):
-    EN = {10: 'Bent Staff', 11: 'Scholomance', 12: 'Robe of Winter Night'}
+    EN = {10: 'Bent Staff', 11: 'Scholomance', 12: 'Robe of Winter Night', 13: 'Conjurer\'s Bracers'}
     FR = {10: 'Bâton tordu', 11: 'Scholomance', 12: 'Robe de la nuit hivernale'}
 
-    def test_only_differing_names_both_files(self):
-        out, count = names.texts('1.2.3.4', self.EN, self.FR)
-        self.assertEqual(count, 2)
-        self.assertIn('[10]="Bent Staff",\n[12]="Robe of Winter Night",', out['en'])
-        self.assertIn('[10]="Bâton tordu",\n[12]="Robe de la nuit hivernale",', out['fr'])
-        self.assertNotIn('[11]=', out['en'])
-        self.assertNotIn('[11]=', out['fr'])
+    def test_every_name_both_files(self):
+        out, missing = names.texts('1.2.3.4', self.EN, self.FR)
+        self.assertEqual(missing, 1)   # 13: a hotfix row, no French name yet
+        self.assertIn('[10]="Bent Staff",\n[11]="Scholomance",\n[12]="Robe of Winter Night",\n'
+                      '[13]="Conjurer\'s Bracers",', out['en'])
+        # The same name in both languages stays: a German client needs it (Codex on #153).
+        self.assertIn('[10]="Bâton tordu",\n[11]="Scholomance",\n[12]="Robe de la nuit hivernale",\n},', out['fr'])
 
     def test_each_file_its_guard_and_header(self):
-        out, _ = names.texts('1.2.3.4', self.EN, self.FR)
+        out, _ = names.texts('1.2.3.4', self.EN, self.FR, 'enUS, hotfix 9')
+        self.assertIn('(enUS, hotfix 9)', out['en'].splitlines()[0])
         self.assertIn('\nif GetLocale() ~= "frFR" then return end\n', out['en'])
         self.assertIn('\nif GetLocale() == "frFR" then return end\n', out['fr'])
         for lang in ('en', 'fr'):
             self.assertIn('FORMAT = 1,\nBUILD = "1.2.3.4",\nLANG = "%s",\nNAMES = {\n' % lang, out[lang])
             self.assertTrue(out[lang].endswith('},\n}\n'))
 
-    def test_ids_that_differ_stop(self):
+    def test_a_french_id_with_no_english_row_stops(self):
         with self.assertRaises(SystemExit):
-            names.texts('1.2.3.4', {1: 'A', 2: 'B'}, {1: 'Â'})
+            names.texts('1.2.3.4', {1: 'A'}, {1: 'Â', 2: 'B'})
 
 
 if __name__ == '__main__':

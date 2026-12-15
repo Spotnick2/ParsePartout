@@ -355,8 +355,9 @@ Night ». Sur un jeu en anglais, c'est l'inverse : « In French: Robe de la nuit
 
 - **Décoché par défaut.** Les noms sont un petit addon à part, `ParsePartout_ItemNames`, dans le
   même zip : il ne se charge que quand l'option est cochée, et il pèse environ 2 Mo en mémoire.
-- Seulement les objets dont les deux noms diffèrent : un objet qui porte le même nom dans les
-  deux langues n'a pas de ligne.
+- Un objet qui porte déjà ce nom dans votre jeu n'a pas de ligne.
+- Quelque 5 800 objets que le serveur envoie lui-même ont leur nom anglais, mais pas encore leur
+  nom français : sur un jeu en anglais, pas de ligne pour eux.
 - Les noms sont ceux du jeu, à sa version du moment ; un nom que Blizzard change après
   attend la version suivante de l'addon.
 - Marche partout, dans la guilde ou non, et n'envoie rien.
@@ -834,8 +835,9 @@ French game it's the other way round: « En anglais : Robe of Winter Night ».
 
 - **Unticked by default.** The names are a small addon of their own, `ParsePartout_ItemNames`,
   in the same zip: it loads only when the option is ticked, and takes about 2 MB of memory.
-- Only items whose two names differ: an item with the same name in both languages gets no
-  line.
+- An item your game already calls by that name gets no line.
+- About 5,800 items the server sends itself have their English name, not their French one yet:
+  on an English game, no line for them.
 - The names are the game's, as of its current version; a name Blizzard changes later waits
   for the addon's next version.
 - Works anywhere, in the guild or not, and sends nothing.
