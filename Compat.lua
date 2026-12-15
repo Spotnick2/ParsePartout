@@ -423,11 +423,12 @@ function API.DressUpLink(link)
 end
 
 -- A line into the chat box, never anywhere else (Codex F8: InsertLink could
--- fill the macro editor or a search box). An active box gets it only if its
--- draft and the line fit in maxBytes; with none, the main chat frame's box
--- opens with it (an explicit frame: CHAT_FOCUS_OVERRIDE left alone). Nothing
--- is sent. Returns "inserted", "opened", "full", or nil when the client
--- can't.
+-- fill the macro editor or a search box). An active box gets it at the end of
+-- its draft, after a space, never at the caret (Insert would split a draft
+-- the caret is inside: Codex on #156), and only if both fit in maxBytes; with
+-- none, the main chat frame's box opens with it (an explicit frame:
+-- CHAT_FOCUS_OVERRIDE left alone). Nothing is sent. Returns "inserted",
+-- "opened", "full", or nil when the client can't.
 function API.ShareToChat(text, maxBytes)
     local u = rawget(_G, "ChatFrameUtil")
     if type(u) ~= "table" or type(text) ~= "string" then return nil end
@@ -440,8 +441,11 @@ function API.ShareToChat(text, maxBytes)
         local okText, draft = pcall(box.GetText, box)
         if not okText or API.IsSecret(draft) then return nil end
         draft = type(draft) == "string" and draft or ""
-        if #draft + #text > maxBytes then return "full" end
-        local ok, err = pcall(box.Insert, box, text)
+        local sep = (draft ~= "" and not draft:find("%s$")) and " " or ""
+        local whole = draft .. sep .. text
+        if #whole > maxBytes then return "full" end
+        local ok, err = pcall(box.SetText, box, whole)
+        if ok then ok, err = pcall(box.SetCursorPosition, box, #whole) end
         if not ok then API.Fail("chat share", err); return nil end
         return "inserted"
     end

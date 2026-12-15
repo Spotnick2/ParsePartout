@@ -380,7 +380,7 @@ its details in the list's inset:
     of the profession line, with the pack and someone (or one of mine) who has the recipe. It
     puts the line (`Crafters.Line`, in the communications' language: "[link] : 2 en ligne :
     Aline Dubois (300), Bastien Roy (295, alt). 12 dans la guilde.") into the chat box: an
-    active box gets it after its draft when both fit in 255 bytes (else nothing, and a chat
+    active box gets it at the end of its draft, after a space (never at the caret), when both fit in 255 bytes (else nothing, and a chat
     note), otherwise the main chat frame's box opens with it. Never `InsertLink`, which could
     fill the macro editor or a search box. Nothing is sent.
   - **Shift and Ctrl** on a list row or the drawer's icon (a Button): Shift puts the link where

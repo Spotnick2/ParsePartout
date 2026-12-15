@@ -111,7 +111,9 @@ all resolved.
   - **Its destination** (Codex F8): never `InsertLink`, which could fill the macro editor, the
     recipe search box or the auction house's search.
     - When a chat edit box is active (`ChatFrameUtil.GetActiveWindow()`), the line is inserted
-      only if the draft and the line together fit in 255 bytes. Otherwise nothing is inserted
+      at the end of the draft (after a space, the caret moved after it; never at the caret, where
+      `Insert` would split the draft: Codex on #156), only if the draft and the line together fit in
+      255 bytes. Otherwise nothing is inserted
       and a chat note says so (« La ligne ne tient pas dans le message en cours »).
     - With no box active, `ChatFrameUtil.OpenChat(line, DEFAULT_CHAT_FRAME)` opens the main chat
       frame's box with it. The explicit frame sidesteps `CHAT_FOCUS_OVERRIDE`.

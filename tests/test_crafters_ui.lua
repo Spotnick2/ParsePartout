@@ -460,14 +460,20 @@ WoW.activeBox = WoW.chatBox("Qui fait ça ? ")
 share:GetScript("OnClick")(share)
 eq(WoW.activeBox.text, "Qui fait ça ? " .. POTION_LINE, "a box open: the line goes in after the draft")
 eq(#WoW.opened, 1, "  no other box opened")
-WoW.activeBox = WoW.chatBox(string.rep("x", 255 - #POTION_LINE + 1))
+-- The caret inside the draft: the line still goes at its end, after a space
+-- (EditBox:Insert would split it: Codex on #156), the caret after it.
+WoW.activeBox = WoW.chatBox("Qui fait ça ?", 3)
+share:GetScript("OnClick")(share)
+eq(WoW.activeBox.text, "Qui fait ça ? " .. POTION_LINE, "the caret inside the draft: the line at its end, after a space")
+eq(WoW.activeBox.cursor, #WoW.activeBox.text, "  the caret after it")
+WoW.activeBox = WoW.chatBox(string.rep("x", 255 - #POTION_LINE))
 newChat()
 share:GetScript("OnClick")(share)
-eq(#WoW.activeBox.text, 255 - #POTION_LINE + 1, "a draft the line wouldn't fit beside: left alone")
+eq(#WoW.activeBox.text, 255 - #POTION_LINE, "a draft the line and its space wouldn't fit beside: left alone")
 check(chatHas("La ligne ne tient pas dans le message en cours."), "  and said")
-WoW.activeBox = WoW.chatBox(string.rep("x", 255 - #POTION_LINE))
+WoW.activeBox = WoW.chatBox(string.rep("x", 255 - #POTION_LINE - 1))
 share:GetScript("OnClick")(share)
-eq(#WoW.activeBox.text, 255, "  one that fits exactly: in")
+eq(#WoW.activeBox.text, 255, "  one that fits exactly, the space counted: in")
 WoW.activeBox = nil
 WoW.opened = {}
 -- Without the pack, Partager is gone.

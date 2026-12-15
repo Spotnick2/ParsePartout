@@ -654,10 +654,18 @@ ChatFrameUtil.GetActiveWindow = function() return WoW.activeBox end
 ChatFrameUtil.OpenChat = function(text, frame) table.insert(WoW.opened, { text = text, frame = frame }) end
 function DressUpLink(link) table.insert(WoW.dressed, link); return true end
 DEFAULT_CHAT_FRAME = { name = "ChatFrame1" }
--- An active chat edit box with a draft.
-function WoW.chatBox(draft)
-    return { text = draft or "", GetText = function(self) return self.text end,
-             Insert = function(self, s) self.text = self.text .. s end }
+-- An active chat edit box with a draft, its caret at `cursor` (the end by
+-- default): Insert puts text at the caret, as EditBox:Insert does.
+function WoW.chatBox(draft, cursor)
+    draft = draft or ""
+    return { text = draft, cursor = cursor or #draft,
+             GetText = function(self) return self.text end,
+             SetText = function(self, s) self.text = s; self.cursor = math.min(self.cursor, #s) end,
+             SetCursorPosition = function(self, n) self.cursor = n end,
+             Insert = function(self, s)
+                 self.text = self.text:sub(1, self.cursor) .. s .. self.text:sub(self.cursor + 1)
+                 self.cursor = self.cursor + #s
+             end }
 end
 C_LFGList.GetAvailableActivities = function(cat)
     local out = {}
