@@ -46,6 +46,20 @@ eq(#Wire.Encode("PA", "1", "Player-4395-0ABCDEF0:craft:e123456"), 43, "PA: a cla
 
 local clock, timers, clients, outputs, roster
 local function after(s, fn) timers[#timers + 1] = { at = clock + s, fn = fn, n = #timers } end
+-- A client hitch: s seconds pass at once, then every timer due runs at the
+-- late clock (Codex on #157).
+local function hitch(s)
+    clock = clock + s
+    while true do
+        local best, bi
+        for i, t in ipairs(timers) do
+            if t.at <= clock + 1e-9 and (not best or t.at < best.at - 1e-9) then best, bi = t, i end
+        end
+        if not best then break end
+        table.remove(timers, bi)
+        best.fn()
+    end
+end
 local function advance(s)
     local target = clock + s
     while true do
@@ -534,6 +548,44 @@ advance(Ask.RATE_SPAN)
 say("!pp craft item8")
 advance(10)
 eq(#outputs, 7, "  a minute later: answering again")
+
+-- A hitch over the queued whispers: still 0.2 s apart (Codex on #157).
+reset()
+a = client("A")
+ready()
+for i = 1, 3 do say("!pp craft item" .. i) end
+while #outputs == 0 do advance(0.05) end
+hitch(1)
+advance(5)
+eq(#outputs, 3, "three answers, a hitch after the first")
+paced = true
+for i = 2, #outputs do if outputs[i].at - outputs[i - 1].at < Ask.PACE - 1e-9 then paced = false end end
+check(paced, "  each timed from the one before it went, never a burst")
+
+-- Busy after winning: the queued whispers aren't sent (Codex on #157).
+reset()
+a = client("A")
+ready()
+for i = 1, 3 do say("!pp craft item" .. i) end
+while #outputs == 0 do advance(0.05) end
+a.busy = true
+advance(5)
+eq(#outputs, 1, "in combat after the first whisper: the queued ones dropped")
+a.busy = false
+advance(Ask.SETTLED)
+say("!pp craft item9")
+advance(10)
+eq(#outputs, 2, "  out of it: answering again")
+
+-- A loading screen after the first whisper: the queued ones end with it.
+reset()
+a = client("A")
+ready()
+for i = 1, 3 do say("!pp craft item" .. i) end
+while #outputs == 0 do advance(0.05) end
+a.core.Left()
+advance(5)
+eq(#outputs, 1, "a loading screen after the first whisper: the queued ones dropped")
 
 -- Two commands share the limit.
 reset()

@@ -129,6 +129,21 @@ w = whispers()
 eq(w[#w].text, "|cffffffff|Hitem:7002|h[Bâton tordu]|h|r ne figure pas dans le catalogue des recettes. (Parse Partout)",
    "not in the catalogue: said so")
 
+-- An item the client doesn't have yet, a spell of the same id: never the
+-- spell's link (Codex on #157).
+WoW.items[7003] = { name = "Objet froid", class = 0, sub = 1, quality = 1, cold = true }
+WoW.spells[7003] = { name = "Sort sans rapport" }
+local n = #whispers()
+guildSays("!pp craft |cffffffff|Hitem:7003|h[Objet froid]|h|r")
+WoW.advance(10)
+eq(#whispers(), n, "an item not loaded: no answer, not the spell of its number")
+WoW.items[7003].cold = nil
+WoW.advance(Ask.SETTLED)
+guildSays("!pp craft |cffffffff|Hitem:7003|h[Objet froid]|h|r")
+WoW.advance(10)
+w = whispers()
+check(#w == n + 1 and w[#w].text:find("[Objet froid]", 1, true), "  loaded: the item's own link")
+
 -- In the guild's communications language.
 PP.Settings.SetCommLanguage("en")
 WoW.advance(Ask.SETTLED)

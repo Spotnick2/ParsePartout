@@ -72,7 +72,7 @@ function Ask.NewCore(d)
     local entries = {}          -- q -> { expires, asker, name, cmd, key, attempt, window }
     local gen = 0               -- a loading screen, a switch off, a guild change: attempts end
     local answers = {}          -- the times of our answers, the last RATE_SPAN
-    local lastWhisper = -math.huge
+    local outbox, draining = {}, false
 
     local function listening(cmd) return cmd.listening() and d.home() end
 
@@ -99,6 +99,18 @@ function Ask.NewCore(d)
         return true
     end
 
+    -- The whispers, one at a time: each is checked again as it leaves (combat,
+    -- an instance, the lockdown, the switch, the guild: Codex on #157), and
+    -- the next is timed from when this one went, so a hitch that makes several
+    -- timers due at once never turns them into a burst (M3: a burst lost half).
+    local function drain()
+        local job = table.remove(outbox, 1)
+        if not job then draining = false; return end
+        if job.gen ~= gen or not able(job.cmd) then return drain() end
+        d.whisper(job.text, job.name)
+        d.after(Ask.PACE, drain)
+    end
+
     local function output(e, myGen)
         local now = d.now()
         if myGen ~= gen or not able(e.cmd) then return end
@@ -110,13 +122,11 @@ function Ask.NewCore(d)
             d.print(text)
             return
         end
-        -- Paced: never two whispers of ours closer than PACE (M3).
-        local at = math.max(now, lastWhisper + Ask.PACE)
-        lastWhisper = at
-        d.after(at - now, function()
-            if myGen ~= gen or not d.home() then return end
-            d.whisper(text .. suffix, e.name)
-        end)
+        outbox[#outbox + 1] = { gen = myGen, cmd = e.cmd, text = text .. suffix, name = e.name }
+        if draining then return end
+        draining = true
+        -- Draining stops only PACE after its last whisper, so a new one can go now.
+        d.after(0, drain)
     end
 
     local function close(e)

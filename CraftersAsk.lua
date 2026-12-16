@@ -40,6 +40,13 @@ function CA.Command()
         local cat = Live.Catalogue()
         return cat and cat.byKey[key] or nil
     end
+    -- A key's link, by its own kind: an item's never a spell's of the same id
+    -- (Codex on #157).
+    local function link(key)
+        local id = tonumber(key:sub(2))
+        if key:sub(1, 1) == "i" then return API.ItemLink(id) end
+        return API.SpellLink(id)
+    end
     return {
         id = "craft",
         words = { "craft", "artisan" },
@@ -65,10 +72,9 @@ function CA.Command()
             if r then return Live.ShareLine(r, maxBytes) end
             -- Not in the catalogue, which leaves some recipes out: said so,
             -- never "can't be made" (Codex S3).
-            local id = tonumber(key:sub(2))
-            local link = key:sub(1, 1) == "i" and API.ItemLink(id) or API.SpellLink(id)
-            if not link then return nil end
-            local line = PP.LComm("CRAFTERS_ASK_UNKNOWN", link)
+            local l = link(key)
+            if not l then return nil end
+            local line = PP.LComm("CRAFTERS_ASK_UNKNOWN", l)
             return #line <= maxBytes and line or nil
         end,
     }
