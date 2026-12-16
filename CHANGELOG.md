@@ -7,32 +7,36 @@ Release notes are in French first, then English.
 
 - **Nouveau : les noms d'objets**, sur demande. Cochez **Nom de l'objet dans l'autre langue**
   (Options > Parse Partout > Noms d'objets) : l'infobulle d'un objet ajoute son nom en anglais
-  (« En anglais : Robe of Winter Night »), ou en français si votre jeu est en anglais. Décoché
-  par défaut ; les noms ne se chargent qu'une fois l'option cochée, et marchent partout.
+  (« En anglais : Robe of Winter Night »), ou en français si votre jeu est en anglais, quand la
+  traduction existe. Décoché par défaut ; les noms ne se chargent qu'une fois l'option cochée, et
+  marchent partout.
 - Artisans : au survol d'un artisan en ligne, sa zone, pour ne pas chuchoter à quelqu'un en
   plein donjon ou raid.
 - Artisans : **Partager**, en haut du tiroir, met dans la discussion qui peut fabriquer l'objet
   (« [objet] : 2 en ligne : … 12 dans la guilde. ») ; vous choisissez le canal et appuyez sur
   Entrée. Maj-clic sur un objet met son lien dans la discussion, Ctrl-clic l'essaie.
 - **Nouveau : `!pp artisan`.** Un membre, même sans l'addon, écrit `!pp artisan` (ou `!pp craft`)
-  et le lien d'un objet dans la discussion de guilde : un seul utilisateur de Parse Partout lui
-  répond en chuchotement, avec qui peut le fabriquer. Rien n'est écrit dans la discussion de
-  guilde. L'option **Répondre aux !pp artisan de la guilde** (page Artisans) est cochée par défaut.
+  et le lien d'un objet dans la discussion de guilde : un seul utilisateur de Parse Partout qui a
+  le pack de l'Armurerie lui répond en chuchotement, avec qui peut le fabriquer ; si c'est votre
+  propre addon qui répond, la ligne s'affiche dans votre discussion. Rien n'est écrit dans la
+  discussion de guilde. L'option **Répondre aux !pp artisan de la guilde** (page Artisans) est cochée par défaut.
 
 ---
 
 - **New: item names**, if you want them. Tick **The item's name in the other language**
   (Options > Parse Partout > Item names): an item's tooltip adds its name in French ("In French:
-  Robe de la nuit hivernale"), or in English when your game is in French. Unticked by default;
-  the names load only once the option is ticked, and work anywhere.
+  Robe de la nuit hivernale"), or in English when your game is in French, when a translation is
+  available. Unticked by default; the names load only once the option is ticked, and work
+  anywhere.
 - Crafters: hovering an online crafter shows their zone, so you don't whisper someone in the
   middle of a dungeon or raid.
 - Crafters: **Share**, at the top of the drawer, puts who can make the item into the chat box
   ("[item]: 2 online: … 12 in the guild."); you pick the channel and press Enter. Shift-click an
   item to link it in chat, Ctrl-click to try it on.
 - **New: `!pp craft`.** A guildmate, even without the addon, types `!pp craft` (or `!pp artisan`)
-  and an item's link in guild chat: one Parse Partout user whispers them who can make it.
-  Nothing is written in guild chat. The **Answer the guild's !pp craft** option (Crafters page)
+  and an item's link in guild chat: one Parse Partout user with the Armory pack whispers them
+  who can make it; when your own addon answers, the line shows in your own chat. Nothing is
+  written in guild chat. The **Answer the guild's !pp craft** option (Crafters page)
   is ticked by default.
 
 ## v1.6.1

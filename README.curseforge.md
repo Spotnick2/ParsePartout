@@ -52,8 +52,8 @@ button. Your own characters come first, so you know when you can make it yoursel
 what the recipe does and what it requires besides its materials: the anvil, the forge, the tools.
 Hover an online crafter to see their zone. **Share** puts who can make it into your chat, for the
 channel you choose. And a guildmate without the addon can ask too: `!pp craft` and an item's link
-in guild chat, and one Parse Partout user whispers them the answer, with nothing written in guild
-chat. The crafters come from the Parse Partout Armurerie pack.
+in guild chat, and one Parse Partout user with the pack whispers them the answer (or, when your
+own addon answers, it shows in your chat), with nothing written in guild chat. The crafters come from the Parse Partout Armurerie pack.
 
 ## A group, without leaving the guild
 
@@ -105,11 +105,12 @@ accounts, for its mains. French first, English too: it follows your game's langu
 ## New in 1.7.0
 
 **Ask the guild who can craft it, from guild chat:** `!pp craft` (or `!pp artisan`) and an item's
-link, even without the addon, and one Parse Partout user whispers you who can make it. In **Guild
+link, even without the addon, and one Parse Partout user with the Armory pack whispers you who
+can make it (when your own addon answers, the line shows in your own chat). In **Guild
 crafters**, **Share** puts that same line into your chat, Shift-click links an item and Ctrl-click
 tries it on, and hovering an online crafter shows their zone. And, if you want it, **an item's
 name in the other language** in its tooltip ("In French: Robe de la nuit hivernale"), anywhere in
-the game: tick it in the options.
+the game, when a translation is available: tick it in the options.
 
 1.6.1 welcomed **Parse Vert**, the guild's new core, and followed Blizzard's hotfix to 217
 recipes' materials. 1.6.0 brought **the Armory sheet**: click a guildmate in the directory to see their equipment and
@@ -188,7 +189,8 @@ que fait la recette et ce qu'elle requiert en plus des composants : l'enclume, l
 outils. Au survol d'un artisan en ligne, sa zone. **Partager** met qui peut le fabriquer dans
 votre discussion, sur le canal de votre choix. Et un membre sans l'addon peut demander aussi :
 `!pp artisan` et le lien d'un objet dans la discussion de guilde, et un seul utilisateur de Parse
-Partout lui répond en chuchotement, sans rien écrire dans la discussion de guilde. Les artisans
+Partout qui a le pack lui répond en chuchotement (ou, si c'est votre propre addon qui répond, dans
+votre discussion), sans rien écrire dans la discussion de guilde. Les artisans
 viennent du pack Parse Partout Armurerie.
 
 ## Un groupe, sans quitter la guilde
@@ -240,11 +242,12 @@ donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il su
 
 **Demandez à la guilde qui sait le fabriquer, depuis la discussion de guilde :** `!pp artisan`
 (ou `!pp craft`) et le lien d'un objet, même sans l'addon, et un seul utilisateur de Parse Partout
-vous chuchote qui peut le fabriquer. Dans les **artisans de la guilde**, **Partager** met cette
+qui a le pack de l'Armurerie vous chuchote qui peut le fabriquer (si c'est votre propre addon qui
+répond, la ligne s'affiche dans votre discussion). Dans les **artisans de la guilde**, **Partager** met cette
 même ligne dans votre discussion, Maj-clic met le lien d'un objet et Ctrl-clic l'essaie, et le
 survol d'un artisan en ligne montre sa zone. Et, si vous le voulez, **le nom d'un objet dans
-l'autre langue** dans son infobulle (« En anglais : Robe of Winter Night »), partout dans le jeu :
-cochez-le dans les options.
+l'autre langue** dans son infobulle (« En anglais : Robe of Winter Night »), partout dans le jeu,
+quand la traduction existe : cochez-le dans les options.
 
 La 1.6.1 a accueilli **Parse Vert**, le nouveau core de la guilde, et suivi le correctif de
 Blizzard sur les composants de 217 recettes. La 1.6.0 a apporté **la fiche de l'Armurerie** : un clic sur un membre dans l'annuaire montre son
