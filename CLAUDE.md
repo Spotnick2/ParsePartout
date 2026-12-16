@@ -10,7 +10,8 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.7.0** (2026-12-15: `!pp craft` in guild chat, one whispered answer, #90, PR #157;
+**Status: v1.7.1** (2026-12-16: Parse Rouge merged into Parse Vert, six teams, `rouge` a
+retired team word, #159, PR #160). v1.7.0 (2026-12-15: `!pp craft` in guild chat, one whispered answer, #90, PR #157;
 the crafters' Partager and Shift/Ctrl-click, #136, PR #156; the crafter's zone, #154, PR #155;
 an item's name in the other language, the opt-in `ParsePartout_ItemNames` plugin, #151, PR #153).
 v1.6.1 (2026-12-15: Parse Vert, the guild's seventh core, #146, PR #147;

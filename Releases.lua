@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.7.1",
+        fr = {
+            "• |cffe8b03aAnnuaire|r : Parse Rouge rejoint Parse Vert, et sa section disparaît. Un raideur dont la note dit encore « Rouge » se range dans les raideurs sans équipe, jusqu'à ce qu'un officier change sa note pour « Vert ».",
+        },
+        en = {
+            "• |cffe8b03aDirectory|r: Parse Rouge joins Parse Vert, and its section is gone. A raider whose note still says \"Rouge\" shows among the raiders without a team until an officer changes their note to \"Vert\".",
+        },
+    },
+    {
         version = "1.7.0",
         fr = {
             "• |cffe8b03aNouveau : les noms d'objets|r, sur demande. Cochez |cffe8b03aNom de l'objet dans l'autre langue|r (Options > Parse Partout > Noms d'objets) : l'infobulle d'un objet ajoute son nom en anglais (« En anglais : Robe of Winter Night »), ou en français si votre jeu est en anglais, quand la traduction existe. Décoché par défaut ; les noms ne se chargent qu'une fois l'option cochée, et marchent partout.",

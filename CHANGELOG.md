@@ -3,7 +3,7 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.7.1
 
 - **Annuaire** : Parse Rouge rejoint Parse Vert, et sa section disparaît. Un raideur dont la note
   dit encore « Rouge » se range dans les raideurs sans équipe, jusqu'à ce qu'un officier change

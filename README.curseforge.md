@@ -102,9 +102,12 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.7.0
+## New in 1.7.1
 
-**Ask the guild who can craft it, from guild chat:** `!pp craft` (or `!pp artisan`) and an item's
+**Parse Rouge joins Parse Vert:** the directory has six teams. A raider whose note still says
+"Rouge" shows among the raiders without a team until an officer changes it to "Vert".
+
+1.7.0 brought these. **Ask the guild who can craft it, from guild chat:** `!pp craft` (or `!pp artisan`) and an item's
 link, even without the addon, and one Parse Partout user with the Armory pack whispers you who
 can make it (when your own addon answers, the line shows in your own chat). In **Guild
 crafters**, **Share** puts that same line into your chat, Shift-click links an item and Ctrl-click
@@ -238,9 +241,13 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.7.0
+## Nouveau dans la 1.7.1
 
-**Demandez à la guilde qui sait le fabriquer, depuis la discussion de guilde :** `!pp artisan`
+**Parse Rouge rejoint Parse Vert :** l'annuaire compte six équipes. Un raideur dont la note dit
+encore « Rouge » se range dans les raideurs sans équipe, jusqu'à ce qu'un officier la change pour
+« Vert ».
+
+La 1.7.0 a apporté ce qui suit. **Demandez à la guilde qui sait le fabriquer, depuis la discussion de guilde :** `!pp artisan`
 (ou `!pp craft`) et le lien d'un objet, même sans l'addon, et un seul utilisateur de Parse Partout
 qui a le pack de l'Armurerie vous chuchote qui peut le fabriquer (si c'est votre propre addon qui
 répond, la ligne s'affiche dans votre discussion). Dans les **artisans de la guilde**, **Partager** met cette
