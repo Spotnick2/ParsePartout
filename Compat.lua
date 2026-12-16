@@ -413,6 +413,27 @@ function API.InsertLink(link)
     return ok and v == true
 end
 
+-- In a dungeon, a raid, a battleground or an arena: a "!pp" question isn't
+-- answered there (#90). True when the client can't say (secret, error).
+function API.InInstance()
+    local fn = rawget(_G, "IsInInstance")
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn)
+    if not ok or API.IsSecret(v) then return true end
+    return v == true
+end
+
+-- A whisper (#90's answer), never through ChatThrottleLib: the caller paces
+-- them (M3). True when the client took it.
+function API.Whisper(text, name)
+    local ci = rawget(_G, "C_ChatInfo")
+    local fn = type(ci) == "table" and ci.SendChatMessage or rawget(_G, "SendChatMessage")
+    if type(fn) ~= "function" or type(text) ~= "string" or type(name) ~= "string" then return false end
+    local ok, err = pcall(fn, text, "WHISPER", nil, name)
+    if not ok then API.Fail("ask whisper", err) end
+    return ok
+end
+
 -- An item's look in the dressing room (a Ctrl-click).
 function API.DressUpLink(link)
     local fn = rawget(_G, "DressUpLink")

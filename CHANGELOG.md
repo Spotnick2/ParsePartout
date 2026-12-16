@@ -14,6 +14,10 @@ Release notes are in French first, then English.
 - Artisans : **Partager**, en haut du tiroir, met dans la discussion qui peut fabriquer l'objet
   (« [objet] : 2 en ligne : … 12 dans la guilde. ») ; vous choisissez le canal et appuyez sur
   Entrée. Maj-clic sur un objet met son lien dans la discussion, Ctrl-clic l'essaie.
+- **Nouveau : `!pp artisan`.** Un membre, même sans l'addon, écrit `!pp artisan` (ou `!pp craft`)
+  et le lien d'un objet dans la discussion de guilde : un seul utilisateur de Parse Partout lui
+  répond en chuchotement, avec qui peut le fabriquer. Rien n'est écrit dans la discussion de
+  guilde. L'option **Répondre aux !pp artisan de la guilde** (page Artisans) est cochée par défaut.
 
 ---
 
@@ -26,6 +30,10 @@ Release notes are in French first, then English.
 - Crafters: **Share**, at the top of the drawer, puts who can make the item into the chat box
   ("[item]: 2 online: … 12 in the guild."); you pick the channel and press Enter. Shift-click an
   item to link it in chat, Ctrl-click to try it on.
+- **New: `!pp craft`.** A guildmate, even without the addon, types `!pp craft` (or `!pp artisan`)
+  and an item's link in guild chat: one Parse Partout user whispers them who can make it.
+  Nothing is written in guild chat. The **Answer the guild's !pp craft** option (Crafters page)
+  is ticked by default.
 
 ## v1.6.1
 

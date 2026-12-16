@@ -56,14 +56,14 @@ panel:Show()
 local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, armory = 2, armorySheet = 2,
     groupBoard = 3, groupChat = 3, groupSound = 3, groupListedChat = 3, groupListedToast = 3, groupListedCombat = 3,
     coreInvite = 4, coreInviteWhisper = 4, coreInviteGuild = 4, coreInviteSwap = 4,
-    crafters = 5, craftersHideOffline = 5, craftersNeeds = 5, itemNames = 6, hello = 7, updateNotice = 7,
+    crafters = 5, craftersHideOffline = 5, craftersNeeds = 5, craftersAnswer = 5, itemNames = 6, hello = 7, updateNotice = 7,
     capChat = 8, capSound = 8 }
 for name, i in pairs(where) do
     check(PP.Options._test[name]:GetParent() == pages[i].frame, name .. " is on page " .. i)
 end
 -- Every grey line wraps inside the page: the French runs longer (#67).
 local notes = PP.Options._test.notes
-eq(#notes, 24, "twenty-four grey lines")
+eq(#notes, 25, "twenty-five grey lines")
 for i, fs in ipairs(notes) do
     eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
 end

@@ -350,6 +350,21 @@ on the switch and the pack, an uncraftable item, nobody knows it, both languages
 
 Every test is mutation-checked.
 
+## 7b. As built (PR B)
+
+Where the code differs from the text above, and why:
+- **The asker is found by the GUID** (`Roster.ByGuid`, the event's 12th argument), not by the
+  sender's name: the server gives the GUID, and the guild chat sender's form isn't measured.
+  The whisper goes to that roster row's name, the one Chuchoter uses (measured: a whisper to
+  "First Surname" routes, porting guide).
+- **No echo flag:** a client is among a window's claimants only through its own echo (the
+  sender of a claim is the server's), so "its own echo came back" is already "it is a
+  claimant".
+- **`prepare(key)`,** a command's optional hook, runs before `enabled()` when a question is
+  heard: the crafters' loads the Armory pack out of combat (the page's `Armory.Shown`) and asks
+  for the item, so a client that never opened the page can answer 3 s later.
+- **`Comm.KEEP_ECHO`** lists the kinds whose GUILD echo reaches their handler: `PA` only.
+
 ## 8. Not in this plan
 
 - `!pp info` and other commands: each its own issue, on the core.
