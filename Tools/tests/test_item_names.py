@@ -1,6 +1,6 @@
 """Tools/item_names.py (#151): the Lua 5.1 escapes, the input checks (a duplicate
 id, an empty name, a French id with no English row), every name kept and the two
-files' guards. Invented rows only."""
+files' guards, the French cache's own rows (#162). Invented rows only."""
 import os
 import sys
 import tempfile
@@ -59,16 +59,17 @@ class Texts(unittest.TestCase):
     FR = {10: 'Bâton tordu', 11: 'Scholomance', 12: 'Robe de la nuit hivernale'}
 
     def test_every_name_both_files(self):
-        out, missing = names.texts('1.2.3.4', self.EN, self.FR)
-        self.assertEqual(missing, 1)   # 13: a hotfix row, no French name yet
+        out, missing, only_fr = names.texts('1.2.3.4', self.EN, self.FR)
+        self.assertEqual((missing, only_fr), (1, 0))   # 13: a hotfix row, no French name
         self.assertIn('[10]="Bent Staff",\n[11]="Scholomance",\n[12]="Robe of Winter Night",\n'
                       '[13]="Conjurer\'s Bracers",', out['en'])
         # The same name in both languages stays: a German client needs it (Codex on #153).
         self.assertIn('[10]="Bâton tordu",\n[11]="Scholomance",\n[12]="Robe de la nuit hivernale",\n},', out['fr'])
 
     def test_each_file_its_guard_and_header(self):
-        out, _ = names.texts('1.2.3.4', self.EN, self.FR, 'enUS, hotfix 9')
+        out, _, _ = names.texts('1.2.3.4', self.EN, self.FR, 'enUS, hotfix 9', 'frFR, hotfix 9')
         self.assertIn('(enUS, hotfix 9)', out['en'].splitlines()[0])
+        self.assertIn('(frFR, hotfix 9)', out['fr'].splitlines()[0])
         self.assertIn('\nif GetLocale() ~= "frFR" then return end\n', out['en'])
         self.assertIn('\nif GetLocale() == "frFR" then return end\n', out['fr'])
         for lang in ('en', 'fr'):
@@ -78,6 +79,18 @@ class Texts(unittest.TestCase):
     def test_a_french_id_with_no_english_row_stops(self):
         with self.assertRaises(SystemExit):
             names.texts('1.2.3.4', {1: 'A'}, {1: 'Â', 2: 'B'})
+
+    # #162: each cache also holds the rows its client requested, so the French cache can have
+    # an item the English one hasn't seen. Kept and counted; the build's own rows stay checked.
+    def test_a_row_only_the_french_cache_added_is_kept(self):
+        out, missing, only_fr = names.texts('1.2.3.4', {1: 'A'}, {1: 'Â', 2: 'Bé'}, fr_base={1: 'Â'})
+        self.assertEqual((missing, only_fr), (0, 1))
+        self.assertIn('[2]="Bé",', out['fr'])
+        self.assertNotIn('[2]=', out['en'])
+
+    def test_a_build_row_with_no_english_row_still_stops(self):
+        with self.assertRaises(SystemExit):
+            names.texts('1.2.3.4', {1: 'A'}, {1: 'Â', 2: 'Bé'}, fr_base={1: 'Â', 2: 'Bé'})
 
 
 class HotfixSource(unittest.TestCase):
@@ -100,6 +113,17 @@ class HotfixSource(unittest.TestCase):
     def test_no_outcome_stops(self):
         with self.assertRaises(SystemExit):
             names.hotfix_source({'path': 'b.csv'}, '1.2.3.4')
+
+    # The French table's hotfixes (#162, wow-dev-tools#163): the same rule, its own label.
+    def test_french_changed_is_its_hotfix_file(self):
+        res = {'outcome': 'changed', 'path': 'f.csv', 'push': 115108}
+        self.assertEqual(names.hotfix_source(res, '1.2.3.4', 'frFR'), ('f.csv', 'frFR, hotfix 115108'))
+
+    def test_french_unchecked_names_its_command(self):
+        with self.assertRaises(SystemExit) as stop:
+            names.hotfix_source({'outcome': 'unchecked', 'path': 'b.csv'}, '1.2.3.4', 'frFR')
+        self.assertIn('hotfixes ItemSparse --build 1.2.3.4 --locale frFR', str(stop.exception.code))
+        self.assertIn('--fr', str(stop.exception.code))
 
 
 if __name__ == '__main__':

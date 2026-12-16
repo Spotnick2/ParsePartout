@@ -7,14 +7,17 @@ the shared wago.py, never the site):
   `wago.py where ItemSparse --hotfix` names (the client's cache; Codex on #153: the server
   sends 5,773 items the build's table lacks, Conjurer's Bracers among them):
       python References/Tools/Wago/wago.py hotfixes ItemSparse
-- French: the build's frFR table. Hotfixes are read from an enUS cache only, so the items
-  only the server sends have no French name yet (docs/ITEM-NAMES.md, section 2):
+- French: the same from a client run in French (#162, wow-dev-tools#163), the file
+  `wago.py where ItemSparse --hotfix --locale frFR` names:
       python References/Tools/Wago/wago.py get ItemSparse --build <build> --locale frFR
+      python References/Tools/Wago/wago.py hotfixes ItemSparse --build <build> --locale frFR
 
 Every name is written, the same in both languages included: the addon skips the line when
 the other name is the one the client shows (a German client still needs "Malachite", Codex
-on #153). The run stops on a duplicate id, an empty name, or a French id with no English
-row, so a bad input can't silently shrink the output.
+on #153). The run stops on a duplicate id, an empty name, or a French id of the build's own
+table with no English row, so a bad input can't silently shrink the output. The rows a cache
+adds on request differ between two clients (each holds the items it has seen), so an id
+only the French cache has is kept and counted (#162).
 
     python Tools/item_names.py [--build 1.60.1.71427] [--en <csv>] [--fr <csv>] [--check]
 
@@ -81,13 +84,15 @@ def read_names(path):
     return names
 
 
-def check_ids(en, fr):
-    """The English names cover every French id (the hotfixes only add rows to the build's
-    table); stops otherwise. Returns how many ids have no French name."""
-    only_fr = sorted(set(fr) - set(en))
-    if only_fr:
-        sys.exit('French ids with no English row: %s' % only_fr[:10])
-    return len(set(en) - set(fr))
+def check_ids(en, fr, fr_base=None):
+    """The English names cover every id of the build's French table (fr_base, the whole of
+    fr when not given); stops otherwise. An id only the French cache added (a row its client
+    requested, #162) is allowed. Returns (ids with no French name, ids with no English one)."""
+    base = fr if fr_base is None else fr_base
+    lost = sorted(i for i in base if i not in en)
+    if lost:
+        sys.exit('French ids with no English row: %s' % lost[:10])
+    return len(set(en) - set(fr)), len(set(fr) - set(en))
 
 
 def file_text(lang, build, source, names):
@@ -107,9 +112,10 @@ def file_text(lang, build, source, names):
     return '\n'.join(lines)
 
 
-def texts(build, en, fr, en_source='enUS', fr_source='frFR'):
-    missing = check_ids(en, fr)
-    return {'en': file_text('en', build, en_source, en), 'fr': file_text('fr', build, fr_source, fr)}, missing
+def texts(build, en, fr, en_source='enUS', fr_source='frFR', fr_base=None):
+    missing, only_fr = check_ids(en, fr, fr_base)
+    return ({'en': file_text('en', build, en_source, en), 'fr': file_text('fr', build, fr_source, fr)},
+            missing, only_fr)
 
 
 # What `where --hotfix` answers once the client's cache was read at the build: changed (the
@@ -118,27 +124,30 @@ def texts(build, en, fr, en_source='enUS', fr_source='frFR'):
 CHECKED = ('changed', 'unchanged')
 
 
-def hotfix_source(res, build):
+def hotfix_source(res, build, locale='enUS'):
     """The path and the header's source from one `where --hotfix` result; stops unless the
     cache was checked at that build."""
     outcome = res.get('outcome')
     if outcome not in CHECKED:
-        sys.exit('ItemSparse %s: the hotfixes are %s. Read the client\'s cache first:\n'
-                 '    python References/Tools/Wago/wago.py hotfixes ItemSparse --build %s\n'
-                 'or name the English table with --en.' % (build, outcome, build))
-    return res['path'], ('enUS, hotfix %s' % res['push'] if outcome == 'changed' else 'enUS, no hotfix')
+        opt = ' --locale frFR' if locale == 'frFR' else ''
+        sys.exit('ItemSparse %s %s: the hotfixes are %s. Read the client\'s cache first:\n'
+                 '    python References/Tools/Wago/wago.py hotfixes ItemSparse --build %s%s\n'
+                 'or name the table with --%s.' % (build, locale, outcome, build, opt, locale[:2]))
+    return res['path'], ('%s, hotfix %s' % (locale, res['push']) if outcome == 'changed' else '%s, no hotfix' % locale)
 
 
-def hotfix_path(build):
-    """The enUS table to read, hotfixes included, as the shared tool names it."""
-    r = subprocess.run([sys.executable, WAGO, 'where', 'ItemSparse', '--hotfix', '--build', build],
-                       capture_output=True, text=True, encoding='utf-8')
+def hotfix_path(build, locale='enUS'):
+    """The table to read in a locale, hotfixes included, as the shared tool names it."""
+    cmd = [sys.executable, WAGO, 'where', 'ItemSparse', '--hotfix', '--build', build]
+    if locale != 'enUS':
+        cmd += ['--locale', locale]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8')
     try:
         res = json.loads(r.stdout)['results'][0]
         res['path']
     except (ValueError, KeyError, IndexError, TypeError):
-        sys.exit('wago.py where ItemSparse --hotfix --build %s failed: %s%s' % (build, r.stdout, r.stderr))
-    return hotfix_source(res, build)
+        sys.exit('%s failed: %s%s' % (' '.join(cmd[1:]), r.stdout, r.stderr))
+    return hotfix_source(res, build, locale)
 
 
 def table_path(build, locale):
@@ -154,7 +163,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=BUILD)
     ap.add_argument('--en', help='the enUS table (default: wago.py where ItemSparse --hotfix)')
-    ap.add_argument('--fr', help='the frFR table (default: the build\'s frFR table)')
+    ap.add_argument('--fr', help='the frFR table (default: wago.py where ItemSparse --hotfix --locale frFR)')
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
     if a.en:
@@ -162,8 +171,12 @@ def main():
     else:
         en_path, en_source = hotfix_path(a.build)
     en = read_names(en_path)
-    fr = read_names(a.fr or table_path(a.build, 'frFR'))
-    out, missing = texts(a.build, en, fr, en_source)
+    if a.fr:
+        fr, fr_source, fr_base = read_names(a.fr), 'frFR', None
+    else:
+        fr_path, fr_source = hotfix_path(a.build, 'frFR')
+        fr, fr_base = read_names(fr_path), read_names(table_path(a.build, 'frFR'))
+    out, missing, only_fr = texts(a.build, en, fr, en_source, fr_source, fr_base)
     if a.check:
         stale = []
         for lang, text in out.items():
@@ -180,8 +193,8 @@ def main():
     for lang, text in out.items():
         with open(os.path.join(OUT, lang + '.lua'), 'w', encoding='utf-8', newline='\n') as f:
             f.write(text)
-    print('%d English names (%s), %d French, %d with no French name yet, ItemSparse %s'
-          % (len(en), en_source, len(fr), missing, a.build))
+    print('%d English names (%s), %d French (%s), %d with no French name, %d with no English one, ItemSparse %s'
+          % (len(en), en_source, len(fr), fr_source, missing, only_fr, a.build))
     return 0
 
 
