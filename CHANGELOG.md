@@ -3,6 +3,18 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## Unreleased
+
+- **Noms d'objets** : les quelque 5 800 objets que le serveur ajoute lui-même ont maintenant
+  leur nom français, comme l'« Oeil d'Orgrimmar » ; sur un jeu en anglais, leur infobulle
+  montre enfin la ligne « In French ».
+
+---
+
+- **Item names**: the 5,800 or so items the server adds itself now have their French names,
+  like the Eye of Orgrimmar (« Oeil d'Orgrimmar »); on an English game, their tooltip finally
+  shows the "In French" line.
+
 ## v1.7.1
 
 - **Annuaire** : Parse Rouge rejoint Parse Vert, et sa section disparaît. Un raideur dont la note

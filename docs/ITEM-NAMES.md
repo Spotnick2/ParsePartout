@@ -34,16 +34,20 @@ open.
 - **Not filtered further:** unused or test items (`Monster -`, `Deprecated`) are never hovered,
   and a filter would have to guess. Reconsider only if the size matters (section 7).
 - **Hotfixes (Codex on #153, P2):** the server sends items the build's table lacks: at 71427 the
-  client's cache adds **5,773** (Conjurer's Bracers, 9846, among them; 2,992 uncommon, 2,034
-  rare, 681 epic), and renames none. The English names come from the build's table with the
-  hotfixes applied (`wago.py where ItemSparse --hotfix`): 25,239. The hotfix reader
-  (wow-dev-tools#157) reads the client's own cache, and the owner's is enUS, so **the French
-  names of those 5,773 are missing**: a client other than frFR shows no line for them. Reading
-  them needs a frFR client's `Cache\ADB\frFR\DBCache.bin` and the hotfix reader taking a locale
-  (it refuses `--locale` with `--hotfix` today, so a French file can't be mistaken for the
-  English one by every other reader).
-- **Size at 71427:** `en.lua` 831 KB, `fr.lua` 760 KB; loaded in stock Lua 5.1, about 2.2 MB and
-  2.0 MB after a collect (section 7 measures it in the client).
+  client's cache adds about **5,800** (Conjurer's Bracers, 9846, and the Eye of Orgrimmar, 12545,
+  among them), and renames none. Both languages come from the build's table with the hotfixes
+  of a client run in that language (wow-dev-tools#157, and #163 for the locale):
+  `wago.py where ItemSparse --hotfix [--locale frFR]`. At 71427, hotfix 115108: **25,273**
+  English names and **25,278** French ones (#162: the owner ran the client in French once on
+  2026-12-16, and one login filled its cache; a copy is kept in
+  `References/Forever/db/frFR/cache/`). Every English id has its French name.
+- **A cache also holds the rows its client asked for**, items it has seen, so two clients'
+  caches differ a little: 5 items only the French one has (Feast of Winter Veil's
+  « Déguisement pour le Voile d'hiver », 17712, among them) are kept in `fr.lua` with no
+  English line. `Tools/item_names.py` checks the build's own French rows against the English
+  names, never these.
+- **Size at 71427, hotfix 115108:** `en.lua` 832 KB, `fr.lua` 955 KB; loaded in stock Lua 5.1,
+  about 2.0 MB and 2.1 MB after a collect (section 7 measures it in the client, before #162).
 
 ## 3. The plugin
 
