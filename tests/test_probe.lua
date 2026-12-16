@@ -631,10 +631,125 @@ for k, fn in pairs(saved) do C_AddOns[k] = fn end
 ParsePartoutArmoryData = nil
 newLog()
 
+-- comptes (#5): the owner's characters on both accounts, what the account and
+-- Battle.net APIs say of them, and nothing about anyone else but counts.
+do
+    local Co = P.comptes
+    local saved = { ai = rawget(_G, "C_AccountInfo"), bn = rawget(_G, "C_BattleNet"), info = rawget(_G, "BNGetInfo"),
+                    prof = rawget(_G, "debugprofilestop") }
+    local TAG = "Ownertag#4242"
+    local OTHER_TAG = "Strangertag#77"
+    -- Aline (this account, logged in), Carl (a guildmate), and two invented
+    -- characters: Hugo Vertpré (the owner's other account, online) and Inès
+    -- Roucas (the other account, offline).
+    table.insert(WoW.guild.members, { name = "Hugo Vertpré", rank = 3, level = 30, class = "PRIEST", online = true, guid = "Player-1-0000B0B0" })
+    table.insert(WoW.guild.members, { name = "Inès Roucas", rank = 3, level = 12, class = "ROGUE", online = false, guid = "Player-1-0000C0C0" })
+    local mine = { ["Player-1-0000A11E"] = true, ["Player-1-0000B0B0"] = true, ["Player-1-0000C0C0"] = true }
+    C_AccountInfo = { IsGUIDRelatedToLocalAccount = function(g) return mine[g] == true end }
+    local accounts = {
+        ["Player-1-0000A11E"] = { battleTag = TAG, bnetAccountID = 1, gameAccountInfo = { playerGuid = "Player-1-0000A11E", isOnline = true } },
+        ["Player-1-0000B0B0"] = { battleTag = TAG, bnetAccountID = 1, gameAccountInfo = { playerGuid = "Player-1-0000B0B0", isOnline = true } },
+        ["Player-1-0000CA41"] = { battleTag = OTHER_TAG, bnetAccountID = 9, gameAccountInfo = { playerGuid = "Player-1-0000CA41", isOnline = true } },
+    }
+    C_BattleNet = { GetAccountInfoByGUID = function(g) return accounts[g] end }
+    BNGetInfo = function() return nil, TAG, nil, "", false, false, true end
+    local clock = 0
+    debugprofilestop = function() clock = clock + 0.01; return clock end
+    newLog()
+
+    SlashCmdList.FOREVERPROBE("partout moi Hugo Vertpré, inès roucas")
+    eq(#Co.db().other, 2, "moi saves the owner's other-account names")
+    local s = Co.scan("test")
+    check(s ~= nil, "a scan runs")
+    eq(#s.chars, 3, "  the owner's three characters on the roster are reported")
+    local by = {}
+    for _, c in ipairs(s.chars) do by[c.name] = c end
+    eq(by["Aline Dubois"].kind, "self", "  the logged-in one is self")
+    eq(by["Hugo Vertpré"].kind, "other", "  a declared name is the other account's, case aside")
+    eq(by["Inès Roucas"].kind, "other", "  matched case-insensitively")
+    eq(by["Hugo Vertpré"].related, "true", "  the account predicate's answer is kept per owner character")
+    eq(by["Hugo Vertpré"].tagEqual, true, "  an online other-account character: its BattleTag equals ours")
+    eq(by["Hugo Vertpré"].idEqual, true, "  and its account id")
+    eq(by["Hugo Vertpré"].guidEqual, true, "  and the game account names that GUID")
+    eq(by["Inès Roucas"].bnet, "offline (not asked)", "  an offline character isn't asked of Battle.net")
+    eq(s.others.n, 1, "everyone else is counted")
+    eq(s.others.related.f, 1, "  the guildmate: the predicate said false")
+    eq(s.others.bnetInfo, 1, "  a Battle.net answer for him is counted")
+    eq(s.others.tagEqual, 0, "  but his BattleTag isn't ours")
+    eq(s.myTag, "str13", "BNGetInfo's BattleTag is kept as a shape")
+    -- Nothing names the guildmate, nor any BattleTag, in the log or the saved table.
+    local function dump(v, seen)
+        seen = seen or {}
+        if type(v) ~= "table" then return tostring(v) end
+        if seen[v] then return "" end
+        seen[v] = true
+        local out = {}
+        for k, x in pairs(v) do out[#out + 1] = tostring(k) .. "=" .. dump(x, seen) end
+        return table.concat(out, ",")
+    end
+    local saved_ = dump(PartoutProbeDB.comptes)
+    local log_ = newLog()
+    for _, text in ipairs({ saved_, log_ }) do
+        check(not text:find(TAG, 1, true), "no BattleTag of ours is saved or logged")
+        check(not text:find(OTHER_TAG, 1, true), "  nor the guildmate's")
+        check(not text:find("Carl", 1, true), "  nor the guildmate's name")
+        check(not text:find("0000CA41", 1, true), "  nor his GUID")
+    end
+    WoW.combat = true
+    local sc, why = Co.scan("combat")
+    eq(sc, nil, "in combat nothing is scanned")
+    check(why:find("in combat", 1, true), "  and it says why")
+    WoW.combat = false
+    local out = Co.cost()
+    check(type(out.related) == "table" and out.related[10] ~= nil, "the cost is measured per batch size")
+    check(type(out.bnet) == "table", "  for Battle.net too")
+    C_AccountInfo = nil
+    local s2 = Co.scan("no predicate")
+    eq(s2.relatedCost, "absent", "a client without the predicate says so")
+
+    -- Mains in chat (#63): counts only, by chat type and context.
+    ERR_FRIEND_ONLINE_SS = "|Hplayer:%s|h[%s]|h has come online."
+    ERR_FRIEND_OFFLINE_S = "%s has gone offline."
+    local function chat(event, text, sender, guid)
+        WoW.fire(event, text, sender, "", "", "", "", 0, 0, "", 0, 1, guid)
+    end
+    chat("CHAT_MSG_GUILD", "salut", "Carl Martin", "Player-1-0000CA41")
+    chat("CHAT_MSG_GUILD", "re", "Zed Inconnu", "Player-1-0000FFFF")
+    chat("CHAT_MSG_GUILD", "ok", "Carl Martin", WoW.MarkSecret("Player-1-0000CA41-secret", "guid"))
+    WoW.combat = true
+    chat("CHAT_MSG_PARTY", "pull", "Carl Martin", "")
+    WoW.combat = false
+    chat("CHAT_MSG_SYSTEM", "|Hplayer:Carl Martin|h[Carl Martin]|h has come online.", "", "")
+    chat("CHAT_MSG_SYSTEM", "Carl Martin has gone offline.", "", "")
+    chat("CHAT_MSG_SYSTEM", "You are now AFK.", "", "")
+    local ch = PartoutProbeDB.comptes.chat
+    eq(ch.CHAT_MSG_GUILD.outside.n, 3, "guild lines are counted by context")
+    eq(ch.CHAT_MSG_GUILD.outside.guidOnRoster, 1, "  a plain GUID on the roster")
+    eq(ch.CHAT_MSG_GUILD.outside.guidOffRoster, 1, "  one that isn't")
+    eq(ch.CHAT_MSG_GUILD.outside.guidSecret, 1, "  a secret one, never compared")
+    eq(ch.CHAT_MSG_PARTY["combat outside"].guidNone, 1, "a party line in combat, no GUID")
+    eq(ch.ERR_FRIEND_ONLINE_SS.outside.playerLink, 1, "the online line carries a player link")
+    eq(ch.ERR_FRIEND_ONLINE_SS.outside.nameOneMember, 1, "  its name is one roster member")
+    eq(ch.ERR_FRIEND_OFFLINE_S.outside.nameOneMember, 1, "the offline line's name too")
+    eq(ch.ERR_FRIEND_OFFLINE_S.outside.guidNone, 1, "  without a GUID")
+    local chatSaved = dump(ch)
+    check(not chatSaved:find("Carl", 1, true) and not chatSaved:find("salut", 1, true) and not chatSaved:find("CA41", 1, true),
+        "no name, text or GUID of a chat line is saved")
+    check(not newLog():find("Carl", 1, true), "  nor logged")
+    ERR_FRIEND_ONLINE_SS, ERR_FRIEND_OFFLINE_S = nil, nil
+
+    table.remove(WoW.guild.members)
+    table.remove(WoW.guild.members)
+    C_AccountInfo, C_BattleNet, BNGetInfo, debugprofilestop = saved.ai, saved.bn, saved.info, saved.prof
+    PartoutProbeDB.comptes = nil
+    newLog()
+end
+
 -- The procedures are defined.
 SlashCmdList.FOREVERPROBE("steps")
 local listed = { owner = false, officer = false, annuaire = false, finder = false, onglet = false, groupes = false,
-    instance = false, couverture = false, lister = false, armurerie = false, chargement = false, publier = false }
+    instance = false, couverture = false, lister = false, armurerie = false, chargement = false, publier = false,
+    comptes = false }
 for _, l in ipairs(FP.lines) do
     for name in pairs(listed) do
         if l.text:find("partout " .. name .. "%f[^%w]") then listed[name] = true end   -- the whole name
@@ -648,6 +763,7 @@ for _, name in ipairs({ "finder", "onglet", "couverture", "lister", "groupes", "
 end
 check(listed.armurerie, "the armurerie procedure is listed (#36)")
 check(listed.publier, "the publier procedure is listed (#6, the publishing form's states)")
+check(listed.comptes, "the comptes procedure is listed (#5, the alts' detection)")
 
 -- Nothing in chat but the deliberate stimulus (none was printed here).
 eq(#newChat(), 0, "nothing in chat")

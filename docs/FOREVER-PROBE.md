@@ -70,6 +70,13 @@ timeout records a FAIL).
 | **R1** `C_EncodingUtil.DeserializeJSON` on made-up JSON: what `null`, `[]` and `{}` become; escapes, `ä` and a surrogate pair; quoted and bare 18-digit ids; whether malformed text raises or returns nil; a 60 KB made-up export, timed, its ids and names kept | The Raid-Helper import (#111): the client's decoder, or one of our own that keeps numbers as their source text (plan section 3). | raidhelper procedure |
 | **R2** A multi-line `EditBox` with `SetMaxLetters(0)`: what `SetText` keeps at 60 KB, 256 KB and 1 MB, and how long `GetText` takes; a 60 KB paste through the clipboard, the longest frame while it lands; a `|` and an accent pasted from outside the game | The paste box: no silent cut, no freeze, and whether a pasted `|` comes back as `||`. | raidhelper procedure |
 | **R3** A real Raid-Helper export pasted and decoded by the client, read by shape only (fields, types, counts; its ids compared with the text's, digit for digit) | The parser's input, decoded in game. The same export, read offline on 2026-12-09, is in #111 (comment 7558806303). | raidhelper procedure |
+| **A1** `C_AccountInfo.IsGUIDRelatedToLocalAccount` on the owner's characters: this account's and his other account's, online and offline (some never played in this client session), at a cold start, after a `/reload` and after a character switch, right away and once the roster is complete; a count of trues over everyone else (expected 0) | Alts (#5, `docs/ALTS.md` section 1): whether it finds every own character, offline ones on other accounts included. If it does, the Battle.net checks and the imports are cut. | comptes procedure |
+| **A2** `C_BattleNet.GetAccountInfoByGUID` on the owner's other-account character, in both directions, as it logs out and switches characters: an answer, the BattleTag equal to `BNGetInfo()`'s, the account id equal, `gameAccountInfo.playerGuid` the GUID asked (equalities only, never a value); equal BattleTags among everyone else online (expected 0) | The `bnet` source and its revalidation (section 1). Measured on 70124 with both online (AltStable `docs/SYNC-DISCOVERY.md:267-279`); not the logout, the switch, nor `playerGuid`. | comptes procedure |
+| **A3** Which presence events fire as the other account's character logs out and switches (`BN_*`, `CLUB_MEMBER_*`, `GUILD_ROSTER_UPDATE`; counts only) | When to retry the Battle.net check (section 1). | comptes procedure |
+| **A4** The guild club's `isSelf` and `bnetAccountId` on the owner's characters | A cheaper signal from the roster read we already do. | comptes procedure |
+| **A5** The cost of each predicate per call and per batch of 10, 25, 50 and 100 over the whole roster | The frame budget of the scans (nothing may slow the game). | comptes procedure |
+| **A6** A chat line's sender GUID (arg 12): plain, empty or secret, by chat type (guild, officer, party, raid, whisper, say) and context (in combat or not; outside, in a dungeon, in a raid); a plain one on the roster or not | Mains in chat (#63, step E of #5): whether a line can be matched to a character by GUID where it matters. Counts only. | comptes, listening from load (`/fp partout chat`) |
+| **A7** The "has come online" / "has gone offline" lines (`ERR_FRIEND_ONLINE_SS`, `ERR_FRIEND_OFFLINE_S` on `CHAT_MSG_SYSTEM`): a GUID (arg 12), a player link, and whether the name they give is exactly one roster member | The same, for presence lines. Counts only. | comptes, listening from load |
 
 ## The procedures
 
@@ -103,6 +110,22 @@ Blizzard's roster, client B re-reads the roster and reports that row's note by s
 (`AN`/`AM`, by GUID), put it back and check again; the verdict is "self-edit possible with the
 permission off" only when the flag is readable and off, otherwise "inconclusive". Optional: the
 query again from inside a dungeon. `/reload` both clients.
+
+**comptes** (#5, the owner's two clients, two WoW accounts of one Battle.net account, both
+with characters in the guild). Deploy `-Probe` on both. On client A, `/fp partout moi <Name>,
+<Name>` names every guild character of the OTHER account(s) (his own names, saved); this account's
+come from the probe's own record of each character it loaded on, and Parse Partout's
+`craftersOwn`. Then `/fp steps partout comptes`: a scan with both online; the other client logged
+out, then switched to another character (each with the presence events seen); a `/reload`, a
+character switch on A and a cold start, each scanned right away and once the roster is complete;
+the cost per batch. Then the same on client B, naming A's characters. Each scan, out of combat,
+saves under its label in `PartoutProbeDB.comptes.samples`: per owner character, the account
+predicate's answer, the club's `isSelf` and `bnetAccountId` (its shape, equal to the logged-in
+character's), and for an online one Battle.net's answer (BattleTag, account id and GUID equal to
+ours: booleans). For everyone else, counts only. No BattleTag, account id, other player's name or
+GUID is saved or logged (`test_probe.lua` checks it). Nothing is sent. From load, whatever the
+procedure, it also counts what chat lines carry for #63 (A6, A7): listen only, counts by chat
+type and context, `/fp partout chat`.
 
 **finder** (#6, one client; a level 60 first, a low character worth a second run). The finder at
 login and now (P1); the class's roles (P11); the activities, each one's size and levels, and every
