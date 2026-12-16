@@ -322,38 +322,35 @@ case({ r("Mila Sauge"), ava("Mila Orange Bleu") }, "Ava Ash", "bleu", "'Mila Ora
 case({ r("Rex Oak"), ava("Orange/Bleu Rex") }, "Ava Ash", "bleu", "'Orange/Bleu Rex': Parse Bleu, no link")
 eq(D.TeamOf("Orange/Bleu Rex"), nil, "  where TeamOf alone sees two teams")
 case({ ava("Vert/Orange") }, "Ava Ash", "noteam", "'Vert/Orange': two teams since #146, none")
--- Parse Rouge (#114), new since v1.0.0: its word reads as `orange` does.
-eq(D.TeamOf("Parse Rouge"), "rouge", "'Parse Rouge' names Parse Rouge (#114)")
-eq(D.TeamOf("rouge"), "rouge", "  'rouge' alone, lower case")
-eq(D.TeamOf("Parse Rouge/Bleu"), nil, "  'Parse Rouge/Bleu': two teams, none")
 -- The roster's path (NoteTeam, Codex on #115): a note of team words alone
 -- with two teams is none, a new word among them or not.
-case({ r("Rex Oak"), ava("Rouge/Bleu") }, "Ava Ash", "noteam", "  'Rouge/Bleu' in the roster: two teams, none")
-case({ r("Rex Oak"), ava("Bleu - Rouge") }, "Ava Ash", "noteam", "  'Bleu - Rouge': none")
-case({ r("Rex Oak"), ava("Orange/Bleu") }, "Ava Ash", "noteam", "  'Orange/Bleu': none too")
-case({ r("Rex Oak"), ava("Rouge") }, "Ava Ash", "rouge", "  'Rouge' alone: the team")
+case({ r("Rex Oak"), ava("Orange/Bleu") }, "Ava Ash", "noteam", "  'Orange/Bleu': none")
+case({ r("Rex Oak"), ava("Bleu - Orange") }, "Ava Ash", "noteam", "  'Bleu - Orange': none")
 case({ r("Rex Oak"), ava("Bleu Bleu") }, "Ava Ash", "bleu", "  one team twice: the team")
-eq(D.NoteTeam("Rouge", true), nil, "  'Rouge' read as a member's name: no team, as v1.0.0 read it")
-eq(D.NoteTeam("Rouge/Bleu", true), "bleu", "  a name's note keeps v1.0.0's reading")
-eq(D.TeamOf("Rougeaud"), nil, "  'Rougeaud' names no team")
-case({ r("Orange Tank"), ava("Parse Rouge - Tank") }, "Ava Ash", "rouge", "  'Parse Rouge - Tank': the team")
-case({ r("Rex Oak"), ava("Rouge - Heal") }, "Ava Ash", "rouge", "  'Rouge - Heal' without a Rouge Heal: the team")
-case({ r("Rex Rouge"), ava("Rex Rouge") }, "Ava Ash", "alt of Rex Rouge",
-     "  a note that is only 'Rex Rouge', beside Rex Rouge: a link to him, not a team")
-case({ r("Rex Oak"), ava("Alt de Rex Rouge") }, "Ava Ash", "alt of Rex Oak", "  'Alt de Rex Rouge': Rex by first name")
-case({ r("Mila Sauge"), ava("Mila Rouge Bleu") }, "Ava Ash", "bleu", "  'Mila Rouge Bleu': Parse Bleu, as v1.0.0 read it")
-eq(D.SECTIONS[7], "rouge", "  its section after Parse Noir")
+eq(D.NoteTeam("Orange", true), nil, "  'Orange' read as a member's name: no team, as v1.0.0 read it")
+eq(D.NoteTeam("Orange/Bleu", true), "bleu", "  a name's note keeps v1.0.0's reading")
+-- Parse Rouge (#114) merged into Parse Vert (#159): `rouge` is an ordinary
+-- word again. A note still saying Rouge names no team until an officer
+-- changes it (the owner's call), never Vert.
+eq(D.TEAM.rouge, nil, "Parse Rouge is gone (#159)")
+eq(D.TeamOf("Parse Rouge"), nil, "  'Parse Rouge' names no team")
+eq(D.TeamOf("rouge"), nil, "  nor 'rouge'")
+case({ r("Rex Oak"), ava("Rouge") }, "Ava Ash", "noteam", "  a raider's note 'Rouge': without a team, not Vert")
+case({ r("Rex Oak"), ava("Parse Rouge - Tank") }, "Ava Ash", "noteam", "  'Parse Rouge - Tank': without a team")
+case({ r("Rex Oak"), ava("Rouge/Bleu") }, "Ava Ash", "bleu", "  'Rouge/Bleu': Bleu alone now")
+case({ r("Rex Rouge"), ava("Rex Rouge") }, "Ava Ash", "alt of Rex Rouge", "  'Rex Rouge' beside Rex Rouge: a link, as ever")
+for _, s in ipairs(D.SECTIONS) do check(s ~= "rouge", "  no Parse Rouge section") end
 -- Parse Vert (#146): `vert` was one of v1.0.0's team words, so it reads as
--- `bleu` does, not as the new words `orange` and `rouge`.
+-- `bleu` does, not as the new word `orange`.
 case({ r("Rex Oak"), ava("Parse Vert") }, "Ava Ash", "vert", "'Parse Vert' in the roster: Parse Vert (#146)")
 case({ r("Rex Oak"), ava("Vert - Heal") }, "Ava Ash", "vert", "  'Vert - Heal': the team")
 case({ r("Rex Vert"), ava("Rex Vert") }, "Ava Ash", "vert",
-     "  'Rex Vert' beside Rex Vert: the team, as v1.0.0 read `vert` (unlike 'Rex Rouge')")
+     "  'Rex Vert' beside Rex Vert: the team, as v1.0.0 read `vert` (unlike 'Rex Orange')")
 eq(D.NoteTeam("Vert", true), "vert", "  read as a member's name too: v1.0.0's team word")
 case({ r("Mila Sauge"), ava("Mila Vert Bleu") }, "Ava Ash", "alt of Mila Sauge",
      "  'Mila Vert Bleu': two of v1.0.0's teams cancel out, v1.0.0's lookup: Mila")
-eq(D.SECTIONS[8], "vert", "  its section last of the teams, after Parse Rouge")
-eq(#D.TEAMS, 7, "  seven teams")
+eq(D.SECTIONS[7], "vert", "  its section last of the teams, after Parse Noir")
+eq(#D.TEAMS, 6, "  six teams (Parse Rouge merged into it, #159)")
 -- Gris, Orange, Bleu and Mauve in Warcraft Logs' parse colours (the owner, #114).
 local function hex(c) return string.format("%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
                                            math.floor(c[3] * 255 + 0.5)) end
@@ -362,11 +359,6 @@ eq(hex(D.SECTION_COLORS.gris) .. " " .. hex(D.SECTION_COLORS.orange) .. " " .. h
 eq(hex(D.SECTION_COLORS.vert), "1eff00", "  Vert too, the parse green (#146)")
 local gris, noir = D.SECTION_COLORS.gris, D.SECTION_COLORS.noir
 check(gris[1] - noir[1] > 0.15 and gris[2] - noir[2] > 0.15, "  Noir darker than the parse grey, apart from it")
-local red, brick = D.SECTION_COLORS.rouge, D.SECTION_COLORS.unlinked
-local orange = D.SECTION_COLORS.orange
-check(red[1] > 0.85 and red[2] < 0.35 and math.abs(red[1] - brick[1]) + math.abs(red[2] - brick[2]) + math.abs(red[3] - brick[3]) > 0.3
-      and math.abs(red[2] - orange[2]) + math.abs(red[3] - orange[3]) > 0.3,
-      "  a clear red (the Discord dot's), apart from Alts à relier's brick and from Orange")
 -- Cycles break on the settled team, in either order.
 for _, order in ipairs({ { 1, 2 }, { 2, 1 } }) do
     local rows = { r("Zane Oak", "Main: Rex Orange"), r("Rex Orange", "Main: Zane Oak") }
@@ -399,7 +391,7 @@ local function header(items, k)
 end
 
 local closed = D.Flatten(model, {})
-eq(kinds(closed), "#direction|#gris|#orange|#bleu|#mauve|#noir|#rouge|#vert|#noteam|#friends|#unknown|#unlinked",
+eq(kinds(closed), "#direction|#gris|#orange|#bleu|#mauve|#noir|#vert|#noteam|#friends|#unknown|#unlinked",
     "every header, closed; the optional ones because they have someone")
 local orange = header(closed, "orange")
 eq(orange.online .. "/" .. orange.total, "2/3", "Parse Orange: Kira online, Mila online through Nox, Max offline")
