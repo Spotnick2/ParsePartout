@@ -338,7 +338,16 @@ eq(D.TeamOf("rouge"), nil, "  nor 'rouge'")
 case({ r("Rex Oak"), ava("Rouge") }, "Ava Ash", "noteam", "  a raider's note 'Rouge': without a team, not Vert")
 case({ r("Rex Oak"), ava("Parse Rouge - Tank") }, "Ava Ash", "noteam", "  'Parse Rouge - Tank': without a team")
 case({ r("Rex Oak"), ava("Rouge/Bleu") }, "Ava Ash", "bleu", "  'Rouge/Bleu': Bleu alone now")
-case({ r("Rex Rouge"), ava("Rex Rouge") }, "Ava Ash", "alt of Rex Rouge", "  'Rex Rouge' beside Rex Rouge: a link, as ever")
+case({ r("Rex Rouge"), ava("Rex Rouge") }, "Ava Ash", "alt of Rex Rouge", "  'Rex Rouge' beside Rex Rouge: a link, as ever")
+-- A retired word still keeps a note from being a guessed link (Codex on
+-- #160): beside a Rex Rouge, "Parse Rouge - Tank" or "Rouge" is an old team
+-- note, not his alt; only a whole name links.
+case({ r("Rex Rouge", "Bleu"), ava("Parse Rouge - Tank") }, "Ava Ash", "noteam",
+     "  'Parse Rouge - Tank' beside Rex Rouge: without a team, not his alt")
+case({ r("Rex Rouge", "Bleu"), ava("Rouge") }, "Ava Ash", "noteam", "  'Rouge' beside Rex Rouge: not his alt by surname")
+case({ r("Rex Rouge", "Bleu"), ava("Rouge - Tank") }, "Ava Ash", "noteam", "  'Rouge - Tank' beside Rex Rouge: the same")
+case({ r("Rouge Tank", "Bleu"), ava("Rouge - Tank") }, "Ava Ash", "alt of Rouge Tank", "  'Rouge - Tank' beside Rouge Tank: a whole name, a link")
+eq(D.LinkOf("Parse Rouge - Tank"), nil, "  a 'Parse Rouge' label is no link")
 for _, s in ipairs(D.SECTIONS) do check(s ~= "rouge", "  no Parse Rouge section") end
 -- Parse Vert (#146): `vert` was one of v1.0.0's team words, so it reads as
 -- `bleu` does, not as the new word `orange`.

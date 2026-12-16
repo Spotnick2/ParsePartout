@@ -49,22 +49,28 @@ Directory.TEAMS = {
 -- A word that names a team since v1.0.0 and was an ordinary word in it: Parse
 -- Orange's (#37 renamed Parse Vert, 2026-12-02). `vert` was a team word in
 -- v1.0.0, so Parse Vert's (#146) is not: from 2026-12-02 to #146 it named Parse
--- Orange, until every note said Orange. `rouge` was one from #114 to #159, when
--- Parse Rouge merged into Parse Vert: an ordinary word again, so a note still
--- saying Rouge names no team until an officer changes it (the owner, #159).
+-- Orange, until every note said Orange.
 Directory.NEW_TEAMS = { orange = true }
+-- A new word whose team is gone: Parse Rouge's (#114), merged into Parse Vert
+-- (#159). It names no team, so a note still saying Rouge leaves its raider
+-- without one until an officer changes it (the owner, #159), never Vert. It
+-- still reads as a new word for the links (Codex on #160): a "Parse Rouge"
+-- label is no link, and a note with it links only by a whole name, so
+-- "Rouge - Tank" is never a guess at a Rex Rouge.
+Directory.RETIRED_TEAMS = { rouge = true }
 local TEAM = {}
 for _, t in ipairs(Directory.TEAMS) do TEAM[t.key] = t end
 Directory.TEAM = TEAM
 -- A note's word -> its team's key.
 local TEAM_WORD = {}
 for key in pairs(TEAM) do TEAM_WORD[key] = key end
--- A new word (orange) was an ordinary word before: part of a member's
--- name, maybe ("Rex Orange"). Notes are read as v1.0.0 read
--- them, with LEGACY_WORD, v1.0.0's team words; a new word counts as a
--- team word only where NoteTeam says (Codex, #38).
+-- A new word (orange, and the retired rouge) was an ordinary word before:
+-- part of a member's name, maybe ("Rex Orange"). Notes are read as v1.0.0
+-- read them, with LEGACY_WORD, v1.0.0's team words; a new word counts as a
+-- team word only where NoteTeam says (Codex, #38), a retired one never.
 local RENAMED = {}
 for key in pairs(Directory.NEW_TEAMS) do RENAMED[key] = true end
+for key in pairs(Directory.RETIRED_TEAMS) do RENAMED[key] = true end
 local LEGACY_WORD = {}
 for w, key in pairs(TEAM_WORD) do
     if not RENAMED[w] then LEGACY_WORD[w] = key end
