@@ -947,3 +947,6 @@ function WoW.menuRoot()
     function root:CreateDivider() return add("divider") end
     return root
 end
+
+-- "!pp" questions (#90): IsInInstance answers WoW.inInstance.
+function IsInInstance() return WoW.inInstance == true, WoW.inInstance and "party" or "none" end

@@ -30,6 +30,7 @@ local DEFAULTS = {
     crafters = true,     -- the guild crafters (CraftersLive.lua, #8): its switch; off, no tab, nothing computed
     craftersHideOffline = false,  -- ...and under it, the drawer's "Masquer hors ligne"
     craftersNeeds = true,         -- ...and the drawer's description and Requiert line (#112)
+    craftersAnswer = true,        -- ...and answering the guild's "!pp craft" by a whisper (#90, AskLive.lua)
     coreInvite = true,   -- the core leads' plugin (#107, CoreLeadGate.lua): its switch; off, never loaded, inert
     coreInviteDelay = 5,          -- ...and under it, a lead's: the seconds between the warnings and the invites
     coreInviteWhisper = true,     -- ...a whisper to each one invited
@@ -179,6 +180,7 @@ function Settings.SetCrafters(on)
     on = on == true
     if on == DEFAULTS.crafters then PP.db.crafters = nil else PP.db.crafters = on end
     PP.CraftersLive.Toggled()
+    PP.AskLive.Toggled()
     PP.Options.Refresh()
 end
 
@@ -187,6 +189,14 @@ function Settings.SetCraftersHideOffline(on)
     on = on == true
     if on == DEFAULTS.craftersHideOffline then PP.db.craftersHideOffline = nil else PP.db.craftersHideOffline = on end
     PP.CraftersLive.Changed("setting")
+    PP.Options.Refresh()
+end
+
+-- Answering the guild's "!pp craft" (#90).
+function Settings.SetCraftersAnswer(on)
+    on = on == true
+    if on == DEFAULTS.craftersAnswer then PP.db.craftersAnswer = nil else PP.db.craftersAnswer = on end
+    PP.AskLive.Toggled()
     PP.Options.Refresh()
 end
 
@@ -456,6 +466,7 @@ boot:SetScript("OnEvent", function(_, event, arg1)
         start("minimap", PP.MinimapButton.Register)
         start("whatsnew", function() PP.WhatsNew.Start(hadDB) end)
         start("itemnames", PP.ItemNames.Start)
+        start("ask", PP.AskLive.Start)
     end
 end)
 API.RegisterEvents(boot, { "ADDON_LOADED", "PLAYER_LOGIN" })

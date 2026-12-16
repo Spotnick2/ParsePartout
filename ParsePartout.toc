@@ -29,6 +29,7 @@ Versions.lua
 Groupes.lua
 GroupesData.lua
 Hello.lua
+Ask.lua
 CraftersData.lua
 CraftersSlots.lua
 CraftersNeeds.lua
@@ -59,6 +60,8 @@ GroupesDemo.lua
 GroupesNotify.lua
 GroupesToast.lua
 CraftersLive.lua
+CraftersAsk.lua
+AskLive.lua
 CraftersTab.lua
 CraftersPanel.lua
 Options.lua

@@ -120,10 +120,10 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` →
+`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
-`CraftersLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
+`CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures; skips an event the frame already has: the client answers false to a second registration, #82), `Fail(key, err)` (the
@@ -216,6 +216,19 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   by right-click, `craftersFavorites`; #136: Partager puts `Crafters.Line`, who can make it, into the chat
   box (`API.ShareToChat`, never `InsertLink`), Shift and Ctrl link or dress up a row or the
   drawer's icon (`Panel.Modified`); `docs/CRAFTERS-CHAT.md`).
+- **The `!pp` commands (#90), `docs/CRAFTERS-CHAT.md` sections 4, 5 and 7b:** a guildmate types
+  `!pp craft [item]` (or `!pp artisan`) in guild chat and ONE Parse Partout client whispers who
+  can make it. **`Ask.lua`** (pure, every client call injected: `Ask.Parse`, the hashed delay,
+  the `PA` claim on GUILD, the 3.1 s window from the first claim, the asker or else the lowest
+  GUID wins, an unresolved claimant or unknown protocol makes a client yield, 62 s of claims
+  and holdoff, 6 answers a minute, whispers 0.2 s apart; `tests\test_ask.lua` simulates
+  several clients), **`CraftersAsk.lua`** (the first command: `Key`, the link's catalogue key;
+  its `prepare` loads the pack; the answer is `Crafters.Line`), **`AskLive.lua`** (the client:
+  `CHAT_MSG_GUILD` registered only while a command listens, `Comm.KEEP_ECHO` lets `PA`'s echo
+  through, `API.Whisper`). The guarantee is bounded: one answer as long as claims arrive
+  within 1.5 s (the plan's 5.1). Nothing is ever written to guild chat. Its switch
+  `craftersAnswer`, on by default, under `crafters`. A later `!pp info` is another command
+  on the same core.
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the

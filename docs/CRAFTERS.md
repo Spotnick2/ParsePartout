@@ -388,6 +388,13 @@ its details in the list's inset:
     dressing room (`DressUpLink`). Either is consumed even when nothing happens (no link yet,
     an enchantment's look): no selection, no favourite. Not `HandleModifiedItemClick`, whose
     `EXPANDITEM` can open another profession.
+  - **`!pp craft` / `!pp artisan`** (#90, `docs/CRAFTERS-CHAT.md` sections 4 and 5): a
+    guildmate, with or without the addon, links an item after it in guild chat, and one Parse
+    Partout client whispers back the same line, then " (Parse Partout)". `Ask.lua` (the pure
+    core of the `!pp` commands: the claim, the window, the winner), `CraftersAsk.lua` (the
+    command: the link's key, the answer), `AskLive.lua` (the client: `CHAT_MSG_GUILD` read only
+    while a command listens). Its switch, `craftersAnswer`, under the crafters'. Nothing in
+    guild chat; the guarantee of one answer is bounded (5.1).
 
 The order: online first, then on an alt, then unknown, then offline; by name within each (the
 owner's review, #82: every one of them knows the recipe, and the skill has its column), the
@@ -684,3 +691,10 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
      Shift-click);
    - Ctrl-click on a piece of armour: the dressing room; on an enchantment: nothing;
    - Partager hidden without the pack.
+13. **`!pp craft` (#90)**, with two guildmates running Parse Partout and a third without it:
+   - the third types `!pp artisan` and a potion's link in guild chat: one whisper, from one of
+     the two, the line and " (Parse Partout)"; nothing in guild chat;
+   - the same question again within a minute: nothing; after it: one answer;
+   - one of the two asks: the line in their own chat, no whisper;
+   - an answerer in a dungeon: the other answers;
+   - the option off on both: nothing; on again: nothing for a minute, then answers.

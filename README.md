@@ -215,6 +215,14 @@ Rien n'est envoyé : vous choisissez le canal et appuyez sur Entrée. **Maj-clic
 (dans la liste ou sur l'icône du tiroir) met son lien dans la discussion, **Ctrl-clic** l'essaie
 dans la cabine d'essayage, comme partout dans le jeu.
 
+**Sans l'addon aussi : `!pp artisan`.** N'importe quel membre peut écrire dans la discussion de
+guilde `!pp artisan` (ou `!pp craft`) suivi du lien d'un objet (Maj-clic dessus). Un seul
+utilisateur de Parse Partout lui répond, en chuchotement, avec la même ligne que Partager ; si vous
+avez vous-même l'addon et le pack, la réponse s'affiche dans votre propre discussion. Rien n'est
+jamais écrit dans la discussion de guilde. Personne ne répond depuis un combat, un donjon ou un
+raid, et la même question posée deux fois en une minute n'a qu'une réponse. L'option **Répondre aux !pp artisan de la
+guilde** (page Artisans, cochée) retire votre addon des répondants.
+
 Avant les composants, le tiroir dit ce que fait la recette (sa description, quand le jeu en a une :
 les enchantements, la fonte) et ce qu'elle **requiert** en plus : le poste (enclume, forge, métier
 à tisser…) et les outils (« Requiert : Enclume, Marteau de forgeron »). Les outils ne comptent pas
@@ -418,6 +426,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | Artisans | **Artisans de la guilde** | coché |
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
 | | **Description et outils des recettes** | coché |
+| | **Répondre aux !pp artisan de la guilde** | coché |
 | Noms d'objets | **Nom de l'objet dans l'autre langue** | décoché |
 | Versions | **Partager la version de l'addon avec la guilde** | coché |
 | | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
@@ -710,6 +719,13 @@ Potion]: 2 online: Aline Dubois (300), Bastien Roy (295, alt). 12 in the guild."
 you pick the channel and press Enter. **Shift-click** an item (in the list or the drawer's icon)
 to link it in chat, **Ctrl-click** to try it on in the dressing room, as anywhere in the game.
 
+**Without the addon too: `!pp craft`.** Any guildmate can type `!pp craft` (or `!pp artisan`) in
+guild chat followed by an item's link (Shift-click it). One Parse Partout user answers, by a
+whisper, with the same line as Share; if you have the addon and the pack yourself, the answer
+shows in your own chat. Nothing is ever written in guild chat. Nobody answers from combat, a
+dungeon or a raid, and the same question asked twice in a minute gets one answer. The **Answer the guild's !pp craft**
+option (Crafters page, ticked) takes your addon out of the answerers.
+
 Before the materials, the drawer says what the recipe does (its description, when the game has
 one: enchantments, smelting) and what else it **requires**: the station (anvil, forge, loom…) and
 the tools ("Requires: Anvil, Blacksmith Hammer"). The tools don't count among the materials: they
@@ -902,6 +918,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | Crafters | **Guild crafters** | ticked |
 | | **Hide offline crafters** (also in the drawer) | unticked |
 | | **Recipe descriptions and tools** | ticked |
+| | **Answer the guild's !pp craft** | ticked |
 | Item names | **The item's name in the other language** | unticked |
 | Versions | **Share the addon's version with the guild** | ticked |
 | | **Tell me when a newer version of the addon is out** | ticked |

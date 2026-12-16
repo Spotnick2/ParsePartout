@@ -382,8 +382,9 @@ page("OPTIONS_CORELEAD", function(f, p)
     end
 end, nil, function() return PP.CoreLeadGate.Available() end)
 
--- The guild crafters (#8): their switch, then under it Masquer hors ligne and
--- the recipes' description and Requiert line (#112).
+-- The guild crafters (#8): their switch, then under it Masquer hors ligne,
+-- the recipes' description and Requiert line (#112), and answering the
+-- guild's "!pp craft" (#90).
 page("OPTIONS_CRAFTERS", function(f, p)
     local head = title(p)
     local crafters = check(f, head, -4, -16, "crafters", "OPTIONS_CRAFTERS_ON", on("crafters"), PP.Settings.SetCrafters)
@@ -393,7 +394,10 @@ page("OPTIONS_CRAFTERS", function(f, p)
     local offlineHint = hint(f, offline, "OPTIONS_CRAFTERS_HIDE_OFFLINE_HINT")
     local needs = check(f, offlineHint, -4, -4, "craftersNeeds", "OPTIONS_CRAFTERS_NEEDS", on("craftersNeeds"),
         PP.Settings.SetCraftersNeeds, on("crafters"))
-    hint(f, needs, "OPTIONS_CRAFTERS_NEEDS_HINT")
+    local needsHint = hint(f, needs, "OPTIONS_CRAFTERS_NEEDS_HINT")
+    local answer = check(f, needsHint, -4, -4, "craftersAnswer", "OPTIONS_CRAFTERS_ANSWER", on("craftersAnswer"),
+        PP.Settings.SetCraftersAnswer, on("crafters"))
+    hint(f, answer, "OPTIONS_CRAFTERS_ANSWER_HINT")
 end)
 
 -- The item names (#151): their switch, off by default.

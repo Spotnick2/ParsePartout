@@ -7,7 +7,8 @@
 --     counts as a failure after SEND_TIMEOUT;
 --   - receiving: every argument checked for a secret before anything else,
 --     our own GUILD echo dropped (the server echoes it as "First Surname"),
---     the text decoded (Wire) and handed to its kind's handler.
+--     except for the kinds in KEEP_ECHO, the text decoded (Wire) and handed
+--     to its kind's handler.
 -- Listens from login, whether or not the Annuaire is shown.
 
 ParsePartout = ParsePartout or {}
@@ -19,6 +20,9 @@ PP.Comm = Comm
 Comm.PRIORITY = "NORMAL"
 Comm.SEND_TIMEOUT = 10
 Comm.QUEUE = "ParsePartout"     -- our own pipe in ChatThrottleLib's queue
+-- The kinds whose GUILD echo reaches their handler: a "!pp" claim (#90) wins
+-- only once its own echo is back (docs/CRAFTERS-CHAT.md 5.3, Codex F2).
+Comm.KEEP_ECHO = { PA = true }
 
 local handlers = {}
 function Comm.On(kinds, fn)
@@ -108,8 +112,10 @@ function Comm.OnAddonMessage(prefix, text, channel, sender)
     if prefix ~= Wire.PREFIX or type(text) ~= "string" or type(sender) ~= "string" then return end
     -- Outside Parse Partout the roster holds no rows (Roster.Home), so no
     -- sender resolves and nothing is answered or recorded.
-    if channel == "GUILD" and sender == API.PlayerFullName() then return end   -- our own echo
     local kind, fields = Wire.Decode(text)
+    if channel == "GUILD" and sender == API.PlayerFullName() and not (kind and Comm.KEEP_ECHO[kind]) then
+        return   -- our own echo
+    end
     local fn = kind and handlers[kind]
     if not fn then return end
     local ok, err = pcall(fn, kind, fields, channel, sender)
