@@ -5,6 +5,21 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.7.0",
+        fr = {
+            "• |cffe8b03aNouveau : les noms d'objets|r, sur demande. Cochez |cffe8b03aNom de l'objet dans l'autre langue|r (Options > Parse Partout > Noms d'objets) : l'infobulle d'un objet ajoute son nom en anglais (« En anglais : Robe of Winter Night »), ou en français si votre jeu est en anglais. Décoché par défaut ; les noms ne se chargent qu'une fois l'option cochée, et marchent partout.",
+            "• Artisans : au survol d'un artisan en ligne, sa zone, pour ne pas chuchoter à quelqu'un en plein donjon ou raid.",
+            "• Artisans : |cffe8b03aPartager|r, en haut du tiroir, met dans la discussion qui peut fabriquer l'objet (« [objet] : 2 en ligne : … 12 dans la guilde. ») ; vous choisissez le canal et appuyez sur Entrée. Maj-clic sur un objet met son lien dans la discussion, Ctrl-clic l'essaie.",
+            "• |cffe8b03aNouveau : |cffa8d8f0!pp artisan|r.|r Un membre, même sans l'addon, écrit |cffa8d8f0!pp artisan|r (ou |cffa8d8f0!pp craft|r) et le lien d'un objet dans la discussion de guilde : un seul utilisateur de Parse Partout lui répond en chuchotement, avec qui peut le fabriquer. Rien n'est écrit dans la discussion de guilde. L'option |cffe8b03aRépondre aux !pp artisan de la guilde|r (page Artisans) est cochée par défaut.",
+        },
+        en = {
+            "• |cffe8b03aNew: item names|r, if you want them. Tick |cffe8b03aThe item's name in the other language|r (Options > Parse Partout > Item names): an item's tooltip adds its name in French (\"In French: Robe de la nuit hivernale\"), or in English when your game is in French. Unticked by default; the names load only once the option is ticked, and work anywhere.",
+            "• Crafters: hovering an online crafter shows their zone, so you don't whisper someone in the middle of a dungeon or raid.",
+            "• Crafters: |cffe8b03aShare|r, at the top of the drawer, puts who can make the item into the chat box (\"[item]: 2 online: … 12 in the guild.\"); you pick the channel and press Enter. Shift-click an item to link it in chat, Ctrl-click to try it on.",
+            "• |cffe8b03aNew: |cffa8d8f0!pp craft|r.|r A guildmate, even without the addon, types |cffa8d8f0!pp craft|r (or |cffa8d8f0!pp artisan|r) and an item's link in guild chat: one Parse Partout user whispers them who can make it. Nothing is written in guild chat. The |cffe8b03aAnswer the guild's !pp craft|r option (Crafters page) is ticked by default.",
+        },
+    },
+    {
         version = "1.6.1",
         fr = {
             "• |cffe8b03aAnnuaire|r : bienvenue à |cffe8b03aParse Vert|r, le nouveau core de la guilde ! Une note « Parse Vert » range son raideur dans sa section, en vert, après Parse Rouge.",

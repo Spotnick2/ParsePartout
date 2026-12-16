@@ -3,7 +3,7 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.7.0
 
 - **Nouveau : les noms d'objets**, sur demande. Cochez **Nom de l'objet dans l'autre langue**
   (Options > Parse Partout > Noms d'objets) : l'infobulle d'un objet ajoute son nom en anglais

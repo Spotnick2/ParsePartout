@@ -50,7 +50,10 @@ sorted as at the auction house, enchantments by slot. Pick an item: its material
 hold, and every guildmate who knows the recipe, online first, with their skill and a **Whisper**
 button. Your own characters come first, so you know when you can make it yourself. It also says
 what the recipe does and what it requires besides its materials: the anvil, the forge, the tools.
-The crafters come from the Parse Partout Armurerie pack.
+Hover an online crafter to see their zone. **Share** puts who can make it into your chat, for the
+channel you choose. And a guildmate without the addon can ask too: `!pp craft` and an item's link
+in guild chat, and one Parse Partout user whispers them the answer, with nothing written in guild
+chat. The crafters come from the Parse Partout Armurerie pack.
 
 ## A group, without leaving the guild
 
@@ -99,13 +102,17 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.6.1
+## New in 1.7.0
 
-Welcome to **Parse Vert**, the guild's new core, in green in the directory. **Guild crafters**
-follow Blizzard's hotfix to 217 recipes' materials (a flask now takes 20 and 6 instead of 30 and
-10) and add six new recipes.
+**Ask the guild who can craft it, from guild chat:** `!pp craft` (or `!pp artisan`) and an item's
+link, even without the addon, and one Parse Partout user whispers you who can make it. In **Guild
+crafters**, **Share** puts that same line into your chat, Shift-click links an item and Ctrl-click
+tries it on, and hovering an online crafter shows their zone. And, if you want it, **an item's
+name in the other language** in its tooltip ("In French: Robe de la nuit hivernale"), anywhere in
+the game: tick it in the options.
 
-1.6.0 brought **the Armory sheet**: click a guildmate in the directory to see their equipment and
+1.6.1 welcomed **Parse Vert**, the guild's new core, and followed Blizzard's hotfix to 217
+recipes' materials. 1.6.0 brought **the Armory sheet**: click a guildmate in the directory to see their equipment and
 talents, offline too, from the Parse Partout Armurerie pack. 1.5.2 brought the recipes Forever added since late September to **Guild crafters**. 1.5.1 fixed the raid invites' "In the group". 1.5.0 brought **raid invites**, for the core leads and their raiders: a tab in the Social window
 (`/pp lead`) that warns the core, then invites it. In the directory, Gris and Noir no longer look
 alike. 1.4.0 welcomed **Parse Rouge**, the guild's new core, gave the teams Warcraft Logs' parse
@@ -121,7 +128,8 @@ Install Parse Partout, log in on your Parse Partout character, and open the guil
 **`/pp`**, **`/pp groups`** for guild groups, and **`/pp lead`** for raid invites. The **Guild
 crafters** tab is in your profession window.
 
-**For members of the Parse Partout guild on WoW Forever.** Anywhere else, it stays quiet.
+**For members of the Parse Partout guild on WoW Forever.** Anywhere else, it stays quiet, except for the item names if you
+tick them.
 
 **[Full guide, notes and options](https://github.com/Spotnick2/ParsePartout#english)** ·
 **[Report a bug or suggest a feature](https://github.com/Spotnick2/ParsePartout/issues)**
@@ -177,7 +185,11 @@ un objet : ses composants, ce que vos sacs en contiennent, et chaque membre qui 
 recette, ceux en ligne d'abord, avec leur compétence et un bouton **Chuchoter**. Vos propres
 personnages viennent en tête : vous savez quand vous pouvez le fabriquer vous-même. Il dit aussi ce
 que fait la recette et ce qu'elle requiert en plus des composants : l'enclume, la forge, les
-outils. Les artisans viennent du pack Parse Partout Armurerie.
+outils. Au survol d'un artisan en ligne, sa zone. **Partager** met qui peut le fabriquer dans
+votre discussion, sur le canal de votre choix. Et un membre sans l'addon peut demander aussi :
+`!pp artisan` et le lien d'un objet dans la discussion de guilde, et un seul utilisateur de Parse
+Partout lui répond en chuchotement, sans rien écrire dans la discussion de guilde. Les artisans
+viennent du pack Parse Partout Armurerie.
 
 ## Un groupe, sans quitter la guilde
 
@@ -224,13 +236,18 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.6.1
+## Nouveau dans la 1.7.0
 
-Bienvenue à **Parse Vert**, le nouveau core de la guilde, en vert dans l'annuaire. Les
-**artisans de la guilde** suivent le correctif de Blizzard sur les composants de 217 recettes (un
-flacon demande maintenant 20 et 6 au lieu de 30 et 10) et ajoutent six nouvelles recettes.
+**Demandez à la guilde qui sait le fabriquer, depuis la discussion de guilde :** `!pp artisan`
+(ou `!pp craft`) et le lien d'un objet, même sans l'addon, et un seul utilisateur de Parse Partout
+vous chuchote qui peut le fabriquer. Dans les **artisans de la guilde**, **Partager** met cette
+même ligne dans votre discussion, Maj-clic met le lien d'un objet et Ctrl-clic l'essaie, et le
+survol d'un artisan en ligne montre sa zone. Et, si vous le voulez, **le nom d'un objet dans
+l'autre langue** dans son infobulle (« En anglais : Robe of Winter Night »), partout dans le jeu :
+cochez-le dans les options.
 
-La 1.6.0 a apporté **la fiche de l'Armurerie** : un clic sur un membre dans l'annuaire montre son
+La 1.6.1 a accueilli **Parse Vert**, le nouveau core de la guilde, et suivi le correctif de
+Blizzard sur les composants de 217 recettes. La 1.6.0 a apporté **la fiche de l'Armurerie** : un clic sur un membre dans l'annuaire montre son
 équipement et ses talents, même hors ligne, tirés du pack Parse Partout Armurerie. La 1.5.2 a ajouté aux **artisans de la guilde** les recettes arrivées dans Forever depuis la fin
 septembre. La 1.5.1 a corrigé le « Dans le groupe » des invitations de raid. La 1.5.0 a apporté les **invitations de raid**, pour les meneurs de core et leurs raiders : un
 onglet dans la fenêtre Social (`/pp meneur`) qui avertit le core, puis l'invite. Dans l'annuaire,
@@ -249,7 +266,8 @@ avec certaines interfaces). Ou tapez simplement
 **`/pp`**, **`/pp groupes`** pour les groupes de la guilde, et **`/pp meneur`** pour les
 invitations de raid. L'onglet **Artisans de la guilde** est dans votre fenêtre des métiers.
 
-**Pour les membres de la guilde Parse Partout sur WoW Forever.** Ailleurs, il reste discret.
+**Pour les membres de la guilde Parse Partout sur WoW Forever.** Ailleurs, il reste discret, sauf les noms
+d'objets si vous les cochez.
 
 **[Le guide complet, les notes et les options](https://github.com/Spotnick2/ParsePartout#readme)** ·
 **[Signaler un bogue ou proposer une idée](https://github.com/Spotnick2/ParsePartout/issues)**
