@@ -33,13 +33,16 @@ plan, which Codex reviewed to consensus (2026-12-02).
   other rank goes to **Rangs non reconnus**, never mapped silently: a leader rank authorizes the
   version check, so `Côre Lead` is not `Core Lead` (only search and alt notes fold accents).
 - **Teams**: a note names a team when exactly one distinct team word (`gris`, `orange`, `bleu`,
-  `mauve`, `noir`, `rouge`, `vert`) is among its words. Parse Rouge is new since v1.0.0 (#114, 2026-12-08):
-  `rouge` reads as `orange` does (Codex, #38), a team in a "Parse Rouge" label or in a note with
-  none of v1.0.0's team words that isn't a member's whole name ("Rex Rouge" stays a link).
-  A note of team words alone with two teams names none, a new word among them or not ("Rouge/Bleu",
-  "Orange - Bleu"; Codex on #115), unless it is read as a member's name. Punctuation, UTF-8 dashes and quotes split words; case and
+  `mauve`, `noir`, `vert`) is among its words. **Parse Rouge** (#114, 2026-12-08) merged into
+  Parse Vert (#159, 2026-12-16): `rouge` is a **retired** team word (`RETIRED_TEAMS`). It names
+  no team, so a note still saying Rouge leaves its raider without one until an officer changes
+  the note to Vert (the owner's call), never Vert. For the links it still reads as a new word
+  (Codex on #160): a "Parse Rouge" label is no link, and a note with it links only by a whole
+  name, so "Rouge - Tank" is never a guess at a Rex Rouge. A raid lead's saved pick of `rouge`
+  falls back to the picker. A note of team words alone with two teams names none, a new word among them or not
+  ("Orange/Bleu", "Orange - Bleu"; Codex on #115), unless it is read as a member's name. Punctuation, UTF-8 dashes and quotes split words; case and
   accents are dropped (`Directory.Fold`). `Orangeade`, `Noirâtre` and `Parse Orange/Bleu` name
-  none. **Parse Vert** (#146, 2026-12-15), the seventh team, last after Parse Rouge, in the parse
+  none. **Parse Vert** (#146, 2026-12-15), the last team, after Parse Noir, in the parse
   green #1eff00. `vert` was a v1.0.0 team word (Parse Orange's name until #37), so it reads as
   `bleu` does, not as the new words: "Rex Vert" is the team even beside a Rex Vert. From #37
   (2026-12-02) to #146 `vert` named Parse Orange, and a choice saved for `vert` moved to

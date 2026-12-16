@@ -808,6 +808,11 @@ choices[2].pick()
 eq(primary():GetText(), rest, "  Orange picked again: the rest kept")
 choices[3].pick()
 eq(PP.db.coreInviteTeam[me.guid], "bleu", "Bleu picked: saved for this character, by GUID")
+-- A pick saved before Parse Rouge merged into Parse Vert (#159): the picker again.
+PP.db.coreInviteTeam[me.guid] = "rouge"
+eq(Tab.TeamFor("lead"), nil, "a saved Rouge, no longer a team: no team, the picker (#159)")
+PP.db.coreInviteTeam[me.guid] = "bleu"
+eq(Tab.TeamFor("lead"), "bleu", "  Bleu saved: Bleu")
 eq(shownNames(), "Noé Carde, Paul Ombre", "  its people")
 -- The pick is the plugin's team at once: a roster read after it keeps the
 -- page's selection (Codex on #125).
