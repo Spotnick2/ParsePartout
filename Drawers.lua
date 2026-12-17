@@ -243,8 +243,8 @@ local function personItem(p, teamKey)
     if p.household and teamKey and p.teamChar and p.teamChar[teamKey] then
         c, active = p.teamChar[teamKey], nil
         if not c.online then
-            for _, o in ipairs(p.household) do
-                if o ~= c and o.online then active = o break end
+            for _, o in ipairs(Directory.Others(p, c)) do
+                if o.online then active = o break end
             end
         end
     end

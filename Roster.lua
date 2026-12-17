@@ -24,6 +24,7 @@ local why = "notread"     -- why the newest read isn't complete, nil when it is
 local complete            -- { rows, at, model }: the last complete read of this guild
 local lastRequest, pending
 local relinkDeferred      -- the households changed in combat: the model is rebuilt after it
+local applied             -- the households the newest model was built with (a roster rebuild in combat keeps them)
 local profs               -- the last professions read, kept while the club is secret (#46)
 local profsDeferred       -- the newest read found the club secret: read again once it lifts
 local races               -- the last race ids read, by GUID, kept as profs are (#73)
@@ -148,6 +149,7 @@ function Roster.Update()
     local g = API.GuildKey()
     if g ~= guild then
         guild, complete, lastRequest = g, nil, nil   -- a new guild's roster isn't held back by the gap
+        applied, relinkDeferred = nil, nil
         profs, races = nil, nil                       -- nor its professions and races the old guild's
         notify("guild")
         if Roster.Home() then Roster.Request() end
@@ -237,6 +239,12 @@ end
 function Roster.Model()
     if complete and not complete.model then
         local l = links()
+        -- A roster change in combat rebuilds with the households already
+        -- shown: new ones still wait for the end of combat (F12).
+        if applied ~= nil and API.InCombat() and (l and l.sig or "") ~= (applied and applied.sig or "") then
+            l, relinkDeferred = applied or nil, true
+        end
+        applied = l or false
         complete.model = PP.Directory.Build(complete.rows, l)
         complete.sig = l and l.sig or ""
     end
@@ -314,7 +322,7 @@ API.RegisterEvents(frame, { "PLAYER_LOGIN", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD
 Roster._test = {
     reset = function()
         guild, rows, byKey, byGuid, why, complete, lastRequest, pending = nil, {}, {}, {}, "notread", nil, nil, nil
-        relinkDeferred = nil
+        relinkDeferred, applied = nil, nil
         profs, profsDeferred, races = nil, nil, nil
     end,
 }

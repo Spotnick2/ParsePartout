@@ -509,6 +509,22 @@ local _, hrows = WoW.drawList(teams.box, teams)
 for _, r in ipairs(hrows) do hdrawn[#hdrawn + 1] = (r.el.title or r.text:GetText()) .. "~" .. tostring(r.el.right) end
 local hlisted = table.concat(hdrawn, " | "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 check(hlisted:find("Max Tilleul~En ligne sur Emma Sapin", 1, true), "a household in Bleu: its Bleu raider, online on Emma")
+-- Emma offline, only an alt by note online: the drawer names it, as the raid
+-- invites do (Codex on #182).
+local emmaRow
+for _, m in ipairs(WoW.guild.members) do if m.name == "Emma Sapin" then emmaRow = m end end
+emmaRow.online = false
+table.insert(WoW.guild.members, member("Lou Ravel", 5, "Main: Emma Sapin", true))
+PP.Roster.Update()
+D.SelectTeam("bleu")
+hdrawn = {}
+_, hrows = WoW.drawList(teams.box, teams)
+for _, r in ipairs(hrows) do hdrawn[#hdrawn + 1] = (r.el.title or r.text:GetText()) .. "~" .. tostring(r.el.right) end
+hlisted = table.concat(hdrawn, " | "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+check(hlisted:find("Max Tilleul~En ligne sur Lou Ravel", 1, true), "  Emma offline: online on her alt by note, Lou")
+table.remove(WoW.guild.members)
+emmaRow.online = true
+PP.Roster.Update()
 PP.AltsLive.Links = realLinks
 PP.Roster.Relink()
 D.SelectTeam("bleu")
