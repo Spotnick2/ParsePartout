@@ -565,7 +565,7 @@ local function askRoster()
     if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
     return true
 end
-local NOT_SET_UP = "not scanned: step 1 (your characters) didn't pass. Press Back to it, fix the names with /fp partout moi, and wait for it to go on"
+local NOT_SET_UP = "not scanned: step 1 (your characters) didn't pass. Stop (/fp steps stop), fix the names with /fp partout moi, and start again (/fp steps partout comptes)"
 local function scanStep(label)
     return function()
         if not db().setupOk then return false, NOT_SET_UP end
@@ -600,7 +600,7 @@ end, "one scan now: the account predicate, the club and Battle.net over the rost
 
 Probe:Steps("comptes", {
     title = "Alts (#5): which client APIs know your characters on both accounts",
-    rev = 4,
+    rev = 5,
     { text = "Two clients:\n- THIS one on a character of one account, in Parse Partout;\n- your OTHER account's client logged in on a guild character.\n\nOut of combat. Type /fp partout moi <Name>, <Name> with the names of ALL your guild characters on your OTHER account(s). This step goes on by itself once the roster is complete and every name is found; until then it says which names to fix.",
       when = function() db().setupOk = nil; return true end,
       wait = setupReady,

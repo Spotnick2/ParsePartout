@@ -3,8 +3,10 @@
 The plan for #5, agreed with Codex over four rounds (2026-12-16, gpt-6.3-astra at xhigh, every
 source read: this repo, LibAccountSync, AltStable's sync docs, the reference addons, the 71427
 API dump, the porting guide, Blizzard's UI source). F1 to F17 name its findings where a rule
-answers one. Delivery is four PRs, `Part of #5` (section 6). PR A, the probe, comes first: its
-measurements decide which detection sources stay (`docs/FOREVER-PROBE.md`, A1 to A5).
+answers one. Delivery is four PRs, `Part of #5` (section 6). PR A, the probe (#174), came first.
+Its run on the owner's two accounts (2026-12-17, build 71427; `docs/FOREVER-PROBE.md`, "Alts
+(#5): the comptes procedure") cut the detection sources to two: the account's own record and
+Battle.net while both characters are online (section 1).
 
 ## Context
 
@@ -32,21 +34,50 @@ Owner decisions (2026-12-16):
   it records only a count of "true".
 - Raid invites use the addon's links, with notes as the backup (section 3).
 
+Owner decision (2026-12-17, after the probe): a player whose two accounts' characters are never
+online at the same time gets **no automatic link** between those accounts; notes stay their
+fallback. The owner expects this to be rare: playing both accounts at once is the point of having
+two.
+
 ## Facts the design rests on
 
 - **`ParsePartoutDB` is account-wide** (`## SavedVariables`). It already holds `craftersOwn`
   (`ParsePartout.lua:67`), the account's own characters, which `CraftersLive.Live.Own` reads.
   GRM detects same-account alts the same way (`GRM_AltManagement.lua:906-965`). Nothing in it
   works across accounts.
-- **Battle.net across accounts (measured).** AltStable `docs/SYNC-DISCOVERY.md:267-279`, build
-  70124: with both characters online, `C_BattleNet.GetAccountInfoByGUID` on the owner's
-  other-account character returns his own `bnetAccountID` and BattleTag.
-  - Game-account ids are client-local.
-  - One side's presence can stay blank for 16+ min, in either direction (`:29-46`).
-- **`API.AltStableOwns(guid)`** (`Compat.lua:165-178`): AltStable's provenance, `self` or
-  LibAccountSync-proven `own-account`. It is an optional source with no dependency.
-- **Unmeasured:** `C_AccountInfo.IsGUIDRelatedToLocalAccount(guid)` (dump 71427; Blizzard uses it
-  as a "this is me" check, `UnitPopupSharedUtils.lua:131-146`). The probe (PR A) settles it.
+- **Battle.net across accounts (measured, PR A, 71427).** With both characters online,
+  `C_BattleNet.GetAccountInfoByGUID` on the other account's character gives the player's own
+  BattleTag and `bnetAccountID`, and `gameAccountInfo.playerGuid` is the GUID asked, in both
+  directions.
+  - **Only while it is online:** within 30 s of a logout, and for the character switched away
+    from, the answer is nil. Nothing stale, and no old GUID is tied to the new character.
+  - It answers right after login, before the roster arrives. Our own `GetAccountInfoByGUID` may
+    still be nil then, but `BNGetInfo()`'s BattleTag is readable: compare with that.
+  - About 3 other guildmates answer at any time (Battle.net friends); none ever shared the
+    owner's BattleTag.
+  - The events: `BN_FRIEND_INFO_CHANGED` 6 to 25 times per logout or switch,
+    `BN_FRIEND_ACCOUNT_ONLINE` once on a switch, `BN_INFO_CHANGED`; the club's
+    `CLUB_MEMBER_PRESENCE_UPDATED` never fired.
+  - Earlier: AltStable `docs/SYNC-DISCOVERY.md:267-279` (70124), the same with both online; one
+    side's presence stayed blank for 16+ min there (`:29-46`), not seen in PR A's run. Game-account
+    ids are client-local.
+- **AltStable's provenance** (`AltStable.GetCharacterProvenance`, its `docs/PUBLIC-API.md`),
+  an optional source with no dependency. Its two owned kinds differ:
+  - `self`: a character of the WoW account logged in here, scanned by this client;
+  - `own-account`: a character of the player's **other** WoW account, which LibAccountSync proved
+    theirs over Battle.net and which said so first-hand. AltStable keeps it, so it holds offline.
+  - Today's `API.AltStableOwns(guid)` (`Compat.lua:165-178`) folds both into one boolean. PR C
+    replaces it with an adapter that returns the kind (Codex on #178).
+- **`C_AccountInfo.IsGUIDRelatedToLocalAccount(guid)` is "this is me" only (measured, PR A,
+  71427):** true for the logged-in character from the first second, false for every other
+  character of the same WoW account, of the other account, and of everyone else. Not a source.
+- **The guild club knows nothing more (measured, PR A):** `ClubMemberInfo.isSelf` is true only for
+  the logged-in character, and `bnetAccountId` is nil for everyone, the player's own characters
+  included.
+- **Nothing on the client knows an offline character of another account**, nor one of the same
+  account that this account never logged in with the addon. Those arrive only through a claim
+  (section 2) or the account's own record.
+- **The cost is negligible (PR A):** 100 calls of either API take about 0.07 ms.
 - **The Armory can't help.** The Battle.net web API groups characters by account only through
   `/profile/user/wow`, which needs each player's own OAuth.
 - **GUILD addon messages:** 255 bytes; the sender is "First Surname"; `Comm` resolves the sender
@@ -78,11 +109,13 @@ holds:
 **Direct** sources (`src`):
 - `account`: the logged-in character, written once a complete roster read has its GUID (it also
   seeds from `craftersOwn`);
-- `local`: `IsGUIDRelatedToLocalAccount`, if PR A shows it is useful;
 - `bnet`: an online guildmate whose `GetAccountInfoByGUID(guid).battleTag` equals ours
   (`BNGetInfo()`, both non-empty, not secret), and whose `gameAccountInfo.playerGuid` is that GUID
-  when given (PR A);
-- `altstable`: `API.AltStableOwns`.
+  (an absent `playerGuid` is accepted, a different one refuses; PR A measured it present and
+  matching);
+- `altstable`: AltStable says `self` (this WoW account);
+- `altown`: AltStable says `own-account` (another WoW account, proven by LibAccountSync; it holds
+  while that character is offline).
 
 **Imported** (`src = "via"`, `from = <direct char>`): a member that a first-hand claim (section 2)
 of a **directly proven** character marks as **direct on its own account**. Rules for imported
@@ -91,22 +124,27 @@ members:
 - dropped when their `from` is excluded or revoked, or when `from` publishes a newer claim that no
   longer lists them as `d` (an `i` there withdraws the endorsement);
 - never a source of preferences;
-- **still a candidate for direct proof** (F8). A Battle.net proof upgrades it to `bnet` and ends
-  its dependency on `from`.
+- **still a candidate for direct proof** (F8). A Battle.net proof upgrades it to `bnet`, an
+  AltStable `own-account` one to `altown`, either ending its dependency on `from`.
 
-If PR A shows that `local` covers offline characters on other accounts, `via` and the `bnet`
-machinery are cut.
+PR A measured that `IsGUIDRelatedToLocalAccount` knows only the logged-in character (the `local`
+source planned here is cut), and that Battle.net sees only online characters. So, unless
+AltStable proved them (`altown`), the other account's offline characters arrive only as `via`
+imports.
 
 **Battle.net checks** (F8). Candidates are the online roster members that are not excluded and
 are not already direct. Each is checked:
 - when its claim arrives;
-- when a presence event fires (PR A names the events that do);
+- on `BN_FRIEND_INFO_CHANGED` and `BN_FRIEND_ACCOUNT_ONLINE`, coalesced to one pass a second
+  (PR A: they fire as the other account's character logs in, out or switches);
+- on a complete roster read where a candidate came online;
 - at 1, 3, 10 and 20 min after login.
 
-Checks are paced (N per frame) and never run in combat. When a proof arrives, the latest claim
+A pass costs well under 0.1 ms for the whole online roster (PR A), so it needs no pacing; it never
+runs in combat. When a proof arrives, the latest claim
 already held from that GUID is applied.
 
-**Revalidation** (F3). A `bnet`, `via` or `altstable` character's claim may bring new members or a
+**Revalidation** (F3). A `bnet`, `altown` or `via` character's claim may bring new members or a
 main preference. Before it is used, that character is checked again when it is online.
 - A **positively different** BattleTag (both readable, not secret) revokes it: `revoked[guid] = at`.
   Its imports go, and a revoked GUID is ineligible for publication, ownership, preference adoption
@@ -135,8 +173,10 @@ main preference. Before it is used, that character is checked again when it is o
 ### 2. The claim: what each logged-in character says
 
 `AL 1 <rev> <main>@<mainAt> <member>...`
-- Each member is `d<guid>` (direct on the sender's account: `account`, `local`, `altstable`) or
-  `i<guid>` (bnet or via). GUIDs are compact (`serverId-hex`).
+- Each member is `d<guid>`, direct on the sender's **own WoW account** (`account`, `altstable`),
+  or `i<guid>`, on another account (`bnet`, `altown`, `via`). Only a `d` can be imported (section
+  1), so an AltStable proof of another account is never passed on as first-hand (Codex on #178).
+  GUIDs are compact (`serverId-hex`).
 - The members are this household's characters in the current complete roster that are neither
   excluded nor revoked, the sender included.
 - A member list too long for one line is split over at most 3 lines, through the transport's
@@ -148,7 +188,7 @@ main preference. Before it is used, that character is checked again when it is o
 - `mainAt` follows its own monotonic rule: a choice, automatic included (`-@T`), is stamped once
   when the player makes it.
 - An account adopts a newer `main@mainAt` from a first-hand claim of a **direct** character
-  (bnet, local, altstable), keeping that timestamp.
+  (bnet, altstable, altown), keeping that timestamp.
 - Equal `mainAt`: the lower canonical value wins (`-`, then the GUID text), so every account and
   client converges (F4).
 - Timestamps more than 5 min ahead of the receiver's `GetServerTime()` are refused.
@@ -370,8 +410,9 @@ cap is 2,000 per guild.
     recorded, and the Annuaire immediately reads notes only.
   - The data tables are never cleared by the switch; only the withdrawal's `rev` is persisted.
 - **Under it**, the player's characters in the guild, each with:
-  - its source: « même compte », « autre compte Battle.net », « AltStable »;
-  - its state: « détecté » (local), or « confirmé » once its own claim lists this one back (F9);
+  - its source: « même compte » (`account`, `altstable`), « autre compte Battle.net » (`bnet`,
+    `altown`, `via`), with « (AltStable) » when AltStable proved it;
+  - its state: « détecté » (this account's evidence), or « confirmé » once its own claim lists this one back (F9);
   - « Pas à moi », with an undo.
 - **The main:** a radio group, « Automatique (rang le plus élevé) » plus each character.
 - The Annuaire's tooltip has its new line, and `/pp erreurs` reports the module's state.
@@ -381,7 +422,9 @@ cap is 2,000 per guild.
 
 The plan doc is `docs/ALTS.md`, written from this plan and shipped with PR A.
 
-**A. Probe.** `Tools/PartoutProbe/Comptes.lua`, `/fp steps partout comptes`, on the owner's
+**A. Probe.** Done: #174, run on the owner's two accounts 2026-12-17 (71427); results in
+`docs/FOREVER-PROBE.md`, and sections 1 and Facts follow them.
+`Tools/PartoutProbe/Comptes.lua`, `/fp steps partout comptes`, on the owner's
 characters on two accounts. Never log BattleTags or account ids: labels, equalities, availability
 and secret status only. It measures:
 - `IsGUIDRelatedToLocalAccount` on his characters: same account and other account, online and
@@ -404,8 +447,9 @@ Results go to `docs/FOREVER-PROBE.md`. Then the plan is cut down to the sources 
 it yet.
 
 **C. Alts core.**
-- `Alts.lua` (the household, the claim, the resolution) and `AltsLive.lua` (the sources, the
-  retries, the switch and its removal claim).
+- `Alts.lua` (the household, the claim, the resolution) and `AltsLive.lua` (the sources:
+  `account`, `bnet`, `altstable`, `altown`, and `via` imports; the retries, the switch and its removal
+  claim).
 - The `Directory.Build` merge and `Roster.Relink`.
 - Tests: `tests/test_alts_core.lua`, plus additions to `test_directory.lua`, `test_alts.lua`,
   `test_core_invite*.lua` and `test_crafters*.lua`.
