@@ -402,6 +402,8 @@ local function failures()
     if lead then say(L("COREINV_STATE", lead)) end
     -- The item names (#151): off, loaded, or why not.
     say(L("ITEMNAMES_STATE", PP.ItemNames.StateText()))
+    -- The alts (#5): off, waiting for a roster, or what they know.
+    say(L("ALTS_STATE", PP.AltsLive.StateText()))
 end
 
 -- The command list: /partout aide (or help) prints it.

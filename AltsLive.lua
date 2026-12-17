@@ -305,6 +305,59 @@ function Live.Toggled()
     notify()
 end
 
+-- The Options page's list (PR D, docs/ALTS.md section 5): the player's
+-- characters on the latest complete roster, the excluded ones too, this one
+-- first, then by name. Each: guid, name, classToken, online, src, from (the
+-- name its import came through) and state: "self", "confirmed" (its own
+-- claim lists this one back: one household), "detected" or "excluded" (an
+-- excluded one stays listed, for its undo, even once its entry has gone; a
+-- revoked one has no entry: never listed). Then the saved main
+-- ("-": automatic). Nil before a complete read or with the switch off.
+function Live.Characters()
+    local m, self = Live.Mine(), API.PlayerGuid()
+    if not Live.On() or not m or not rowsByGuid or not self then return nil end
+    local h = Live.Households()
+    local home = h and h.of[self]
+    local seen, out = {}, {}
+    local function add(guid)
+        local row = rowsByGuid[guid]
+        if seen[guid] or not row then return end
+        local c = m.chars[guid]
+        seen[guid] = true
+        local state
+        if guid == self then state = "self"
+        elseif m.excluded[guid] ~= nil then state = "excluded"
+        elseif home and h.of[guid] == home then state = "confirmed"
+        else state = "detected" end
+        out[#out + 1] = { guid = guid, name = row.name, classToken = row.classToken, online = row.online == true,
+                          src = type(c) == "table" and c.src or nil,
+                          from = type(c) == "table" and c.from and nameOf(c.from) or nil, state = state }
+    end
+    add(self)
+    for guid in pairs(m.chars) do add(guid) end
+    for guid in pairs(m.excluded) do add(guid) end
+    table.sort(out, function(a, b)
+        if (a.state == "self") ~= (b.state == "self") then return a.state == "self" end
+        if a.name ~= b.name then return a.name < b.name end
+        return a.guid < b.guid
+    end)
+    return out, m.main.guid
+end
+
+-- /pp erreurs: off, waiting for a roster, or what it knows.
+function Live.StateText()
+    if not Live.On() then return PP.L("ALTS_STATE_OFF") end
+    local list = Live.Characters()
+    if not list then return PP.L("ALTS_STATE_WAITING") end
+    local mine, confirmed = 0, 0
+    for _, e in ipairs(list) do
+        if e.state ~= "excluded" then mine = mine + 1 end
+        if e.state == "confirmed" then confirmed = confirmed + 1 end
+    end
+    local h = Live.Households()
+    return PP.L("ALTS_STATE_ON", mine, confirmed, h and #h.list or 0)
+end
+
 -- The player's choices (Options, PR D): "Pas à moi", its undo, the main.
 function Live.Exclude(guid)
     local m = Live.Mine()

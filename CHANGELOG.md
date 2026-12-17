@@ -3,6 +3,31 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## Unreleased
+
+- **Nouveau : vos alts, reconnus par l'addon.** Parse Partout reconnaît vos personnages : ceux
+  du même compte, et ceux de vos autres comptes Battle.net quand deux sont en ligne en même
+  temps. Il les partage avec la guilde, et l'annuaire de chaque membre qui a l'addon les montre
+  comme une seule personne, avec « Lien confirmé par l'addon » dans l'infobulle. Sans note, et
+  personne ne peut s'ajouter à vous : chaque personnage confirme le lien lui-même.
+- Une nouvelle page d'options, **Alts**, liste vos personnages : choisissez votre principal, ou
+  retirez un personnage qui n'est pas le vôtre avec **Pas à moi**. Rien n'est envoyé en combat,
+  et une case arrête tout.
+- **Invitations de raid** : un joueur dans deux équipes est invité sur le personnage de
+  l'équipe, même quand son principal est un autre.
+
+---
+
+- **New: your alts, recognised by the addon.** Parse Partout recognises your characters: this
+  account's, and your other Battle.net accounts' when two are online at the same time. It shares
+  them with the guild, and the directory of every guildmate with the addon shows them as one
+  person, with "Link confirmed by the addon" in the tooltip. No note needed, and nobody can add
+  themselves to you: each character confirms the link itself.
+- A new options page, **Alts**, lists your characters: pick your main, or remove a character
+  that isn't yours with **Not mine**. Nothing is sent in combat, and one box stops it all.
+- **Raid invites**: a player in two teams is invited on that team's character, even when their
+  main is another one.
+
 ## v1.8.0
 
 - **Nouveau : la guilde sur la carte du monde.** Ouvrez la carte : une pastille dorée dit combien

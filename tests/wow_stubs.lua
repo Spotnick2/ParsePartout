@@ -87,6 +87,8 @@ local function unlessMissing(build)
     return function(w, t) if not WoW.missingTemplates[t] then build(w, t) end end
 end
 WoW.templates.UICheckButtonTemplate = unlessMissing(function(w) w.text = templateFontString(w, "GameFontNormalSmall") end)
+-- CheckButtonTemplates.xml:1-12: its label, parentKey="text", a child of the button.
+WoW.templates.UIRadioButtonTemplate = unlessMissing(function(w) w.text = templateFontString(w, "GameFontNormalSmall") end)
 WoW.templates.UIPanelButtonTemplate = unlessMissing(function(w) w.Text = templateFontString(w, "GameFontNormal") end)
 WoW.templates.RightSideTabTemplate = unlessMissing(function(w) w.Icon = WoW.newWidget("Texture", w) end)
 WoW.templates.PortraitFrameTemplate = unlessMissing(function(w)

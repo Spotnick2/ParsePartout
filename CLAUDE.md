@@ -263,7 +263,10 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `c.leads`), `Roster.Relink()` rebuilds only when the households' signature changes, never in
   combat; raid invites anchor on the team's character, key a household by its lowest GUID and
   keep ticks and pending invites per GUID; an excluded character is never the player's
-  (`CraftersLive.MineChar`); the tooltip's « Lien confirmé par l'addon ». D: the Options page.
+  (`CraftersLive.MineChar`); the tooltip's « Lien confirmé par l'addon ». PR D: the Options page
+  **Alts** (the switch, then the player's characters from `Live.Characters()`: source, state
+  « détecté »/« confirmé », the main's round button with « Automatique », « Pas à moi » and
+  « Annuler »), `/pp erreurs`' line (`Live.StateText()`).
   Tests: `tests\test_alts_core.lua`, and households in `test_directory`, `test_core_invite*`.
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
@@ -368,7 +371,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Groupes, Invitations de raid (#107), Artisans, Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Alts (#5), Groupes, Invitations de raid (#107), Artisans, Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
   Choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
   delay, a `WowStyle1DropdownTemplate` (#107's UX pass, the owner's spec).

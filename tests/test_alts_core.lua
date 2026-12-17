@@ -376,6 +376,91 @@ eq(lm.main.guid, ALINE, "live: Bruno's choice of main is adopted here")
 eq(Live.Households().of[ALINE].main, ALINE, "  and the household's main")
 check(Live.Households().of[ALINE].chosen, "  chosen")
 
+-- The Options page « Alts » (PR D, section 5): the characters, their source
+-- and state, the main's round button, « Pas à moi » and its undo.
+local O = PP.Options._test
+O.pages[1].frame:Show()
+local function altsRow(name)
+    for _, r in ipairs(O.altsRows) do
+        if r:IsShown() and (r.name:GetText() or ""):find(name, 1, true) then return r end
+    end
+end
+local function shownRows()
+    local out = {}
+    for _, r in ipairs(O.altsRows) do
+        if r:IsShown() then out[#out + 1] = (r.name:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+    end
+    return table.concat(out, ", ")
+end
+check(O.alts:GetChecked(), "options: the switch ticked (on by default)")
+eq(O.altsStatus:GetText(), "", "  characters found: no status line")
+eq(shownRows(), "Automatique (le rang le plus élevé), Aline Dubois, Bruno Lefort, Dora Faure",
+   "  « Automatique », this character, then by name")
+eq(altsRow("Aline").info:GetText(), "ce personnage", "  this character")
+check(not altsRow("Aline").button:IsShown(), "  never « Pas à moi »")
+eq(altsRow("Bruno").info:GetText(), "autre compte Battle.net · confirmé", "  Bruno: Battle.net, his claim lists Aline back")
+eq(altsRow("Dora").info:GetText(), "autre compte, par Bruno Lefort · détecté", "  Dora: through Bruno, no claim of her own")
+eq(altsRow("Dora").button:GetText(), "Pas à moi", "  « Pas à moi »")
+check(altsRow("Aline").radio:GetChecked() and not altsRow("Bruno").radio:GetChecked(), "  the main adopted from Bruno, Aline, checked")
+local bRadio = altsRow("Bruno").radio
+bRadio:GetScript("OnClick")(bRadio)
+eq(lm.main.guid, BRUNO, "options: Bruno's round button: the main")
+check(altsRow("Bruno").radio:GetChecked() and not altsRow("Aline").radio:GetChecked(), "  checked alone")
+local aRadio = altsRow("Automatique").radio
+aRadio:GetScript("OnClick")(aRadio)
+eq(lm.main.guid, "-", "  « Automatique »: automatic")
+local dButton = altsRow("Dora").button
+dButton:GetScript("OnClick")(dButton)
+check(lm.excluded[DORA] ~= nil, "options: « Pas à moi » excludes Dora")
+eq(altsRow("Dora").info:GetText(), "autre compte, par Bruno Lefort · pas à moi", "  still listed, as not mine")
+check(not altsRow("Dora").radio:IsShown(), "  no round button")
+local function under(region, frame)
+    local p = region:GetParent()
+    while p do
+        if p == frame then return true end
+        p = p:GetParent()
+    end
+    return false
+end
+check(under(altsRow("Dora").name, altsRow("Dora")) and not under(altsRow("Dora").name, altsRow("Dora").radio),
+    "  her name the row's, not the hidden button's: still shown")
+eq(altsRow("Dora").button:GetText(), "Annuler", "  its undo")
+local doraEntry = lm.chars[DORA]
+lm.chars[DORA] = nil
+PP.Options.Refresh()
+eq(altsRow("Dora") and altsRow("Dora").button:GetText(), "Annuler", "  her entry gone (a prune): still listed, for the undo")
+lm.chars[DORA] = doraEntry
+PP.Options.Refresh()
+dButton = altsRow("Dora").button
+dButton:GetScript("OnClick")(dButton)
+eq(lm.excluded[DORA], nil, "  Annuler: hers again")
+check(altsRow("Dora").radio:IsShown(), "  her round button back")
+-- A change from elsewhere while the page shows: it follows (AltsLive.OnChange),
+-- in combat too, when the directory's rebuild waits.
+WoW.combat = true
+Live.Exclude(DORA)
+WoW.advance(Live.COALESCE + 1)
+eq(altsRow("Dora").button:GetText(), "Annuler", "options: a change elsewhere, in combat: the page follows")
+Live.Include(DORA)
+WoW.advance(Live.COALESCE + 1)
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+-- This character first, whatever its name.
+local renamed
+for _, mbr in ipairs(WoW.guild.members) do if mbr.guid == BRUNO then renamed = mbr end end
+renamed.name = "Abel Lefort"
+PP.Roster.Update()
+local firstTwo = Live.Characters()
+eq(firstTwo[1].guid .. " " .. firstTwo[2].guid, ALINE .. " " .. BRUNO,
+   "options: this character first, even before a name that sorts ahead of it")
+renamed.name = "Bruno Lefort"
+PP.Roster.Update()
+Live.SetMain(ALINE)
+O.pages[1].frame:Hide()
+newChat()
+SlashCmdList.PARSEPARTOUT("erreurs")
+check(chatHas("Alts : vos personnages : 3, confirmés : 1, foyers dans la guilde : 1"), "/pp erreurs: what the alts know")
+
 -- The directory follows (C2, section 3): one person, under the chosen main.
 WoW.advance(Live.COALESCE + 1)
 local model = PP.Roster.Model()
@@ -606,5 +691,20 @@ eq(#al, 1, "live: a returning character with the switch off and a withdrawal owe
 eq(al[1] and al[1].payload, "-@0 d" .. cp(ALINE), "  the withdrawal")
 check(Live.Mine().published[ALINE].withdrawn, "  recorded")
 ParsePartoutDB.alts = nil
+
+-- The page with the switch off: one line, no list; /pp erreurs says so.
+O.pages[1].frame:Show()
+local box = O.alts
+box:SetChecked(false)
+box:GetScript("OnClick")(box)
+eq(PP.db.alts, false, "options: unticking turns sharing off")
+eq(O.altsStatus:GetText(), "Le partage est désactivé : l'Annuaire suit seulement les notes.", "  the page says so")
+eq(shownRows(), "", "  no list")
+newChat()
+SlashCmdList.PARSEPARTOUT("erreurs")
+check(chatHas("Alts : désactivés %(Options > Alts%)"), "  /pp erreurs: off")
+box:SetChecked(true)
+box:GetScript("OnClick")(box)
+O.pages[1].frame:Hide()
 
 done("test_alts_core")
