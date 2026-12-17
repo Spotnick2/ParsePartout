@@ -97,6 +97,19 @@ local function claimOrMiss()
     return c
 end
 
+-- One of this account's own characters' claims, as it last went out
+-- (altsMine.published), parsed once per text (#187).
+local ownParsed = {}
+local function ownClaim(guid, p)
+    local o = ownParsed[guid]
+    if o and o.text == p.text and o.rev == p.rev then return o.claim end
+    local tokens = {}
+    for tok in p.text:gmatch("%S+") do tokens[#tokens + 1] = tok end
+    o = { text = p.text, rev = p.rev, claim = Alts.Parse(tokens, guid, now()) }
+    ownParsed[guid] = o
+    return o.claim
+end
+
 -- A guildmate's saved claim, parsed once per text.
 local function claimOf(guid)
     local r = handle and handle.Record(guid)
@@ -236,6 +249,17 @@ function Live.Households()
             end
         end
         local self = API.PlayerGuid()
+        -- This account's other characters' claims as they went out (#187):
+        -- a client never hears its own lines, so without them its own
+        -- household would never be confirmed here, though guildmates hold
+        -- those very claims. Never one the player excluded since (F2).
+        for guid, p in pairs(m and m.published or {}) do
+            if type(p) == "table" and not p.withdrawn and m.excluded[guid] == nil
+               and type(p.text) == "string" and type(p.rev) == "number" then
+                local c = ownClaim(guid, p)
+                if c then claims[guid] = { rev = p.rev, claim = c } end
+            end
+        end
         if m and self and rowsSet[self] then
             -- Our claim at the rev it goes out with (Codex on #181): stamped
             -- now, so the send that follows carries the same rev.
@@ -292,7 +316,7 @@ handle = PP.ShareLive.Topic({
     sent = function(rev)
         sessionSent = true
         local m, self = Live.Mine(), API.PlayerGuid()
-        if m and self and rev == m.rev then m.published[self] = { rev = rev, withdrawn = m.wd == true } end
+        if m and self and rev == m.rev then m.published[self] = { rev = rev, withdrawn = m.wd == true, text = m.text } end
     end,
 })
 
@@ -423,6 +447,7 @@ API.RegisterEvents(frame, { "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED", "BN_FRIEND_I
 Live._test = {
     reset = function()
         mine, rowsSet, rowsByGuid, parsed, households, dirty = nil, nil, nil, {}, nil, true
+        ownParsed = {}
         passQueued, passDeferred, notifyQueued = false, false, false
         sessionSent, firstQueued, firstMissed = false, false, false
     end,
