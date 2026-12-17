@@ -508,5 +508,33 @@ PP.AltsLive._test.handle().Changed()
 WoW.advance(PP.Share.DEBOUNCE + 1)
 eq(#sentAL(), 0, "  the next login, still off: nothing")
 PP.Settings.SetAlts(true)
+WoW.advance(PP.Share.DEBOUNCE + 1)
+local returning = lmine.text
+check(lmine.published[ALINE] and not lmine.published[ALINE].withdrawn, "back on: the claim published again")
+
+-- A returning character whose claim is unchanged, the roster incomplete at
+-- the first send: it is still sent once the roster completes (Codex on #181).
+local function relog(offline)
+    PP.AltsLive._test.reset()
+    if offline then ParsePartoutDB.alts = false end
+    table.insert(WoW.guild.members, ghost)
+    PP.Roster._test.reset()
+    PP.Roster.Update()
+    WoW.addonSent = {}
+    WoW.advance(PP.Share.FIRST_MAX + 1)
+    eq(#sentAL(), 0, "  the roster incomplete at the first send: nothing")
+    table.remove(WoW.guild.members)
+    PP.Roster.Update()
+    WoW.advance(PP.Share.FIRST_MAX + PP.Share.DEBOUNCE + 1)
+    return sentAL()
+end
+al = relog(false)
+eq(#al, 1, "live: a returning character, its claim unchanged: sent once the roster completes")
+eq(al[1] and al[1].payload, returning, "  the same claim")
+al = relog(true)
+eq(#al, 1, "live: a returning character with the switch off and a withdrawal owed: sent once the roster completes")
+eq(al[1] and al[1].payload, "-@0 d" .. cp(ALINE), "  the withdrawal")
+check(Live.Mine().published[ALINE].withdrawn, "  recorded")
+ParsePartoutDB.alts = nil
 
 done("test_alts_core")

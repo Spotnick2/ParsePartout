@@ -319,6 +319,10 @@ PP.Roster.OnChange(function(what)
         if m and Live.On() then Alts.Seen(m, inRoster, now(), API.PlayerGuid()) end
         pass()
         touched()
+        -- The first send found nothing to say: the roster now complete, it is
+        -- tried again, whether or not the text changed since the last
+        -- session, and an owed withdrawal too (Codex on #181).
+        if firstMissed and not sessionSent then changed() end
     end
 end)
 
