@@ -38,6 +38,8 @@ local DEFAULTS = {
     coreInviteSwap = true,        -- ...the notice to someone on an alt, with "inv" (6.8)
     coreInviteOffline = true,     -- ...the page's Hors ligne section open (the UX pass)
     coreInviteOnline = true,      -- ...and its En ligne section (the polish pass)
+    guildMap = true,     -- the guild on the world map (#173, GuildMapLive.lua): its switch; off, nothing drawn, no menu entry
+    guildMapShown = true,         -- ...and under it, the tick in the map's own filter menu
     itemNames = false,   -- an item's name in the other language (#151, ItemNames.lua): its switch, opt-in; off, never loaded, inert
 }
 PP.DEFAULTS = DEFAULTS
@@ -85,6 +87,7 @@ function Settings.SetLanguage(choice)
     PP.FinderTab.Refresh()
     PP.GroupesPanel.Refresh()
     PP.CraftersTab.Refresh()
+    PP.GuildMapLive.Refresh()
     PP.CoreLeadGate.Check()     -- the core invites' page, when loaded
     return true
 end
@@ -311,6 +314,19 @@ function Settings.SetItemNames(on)
     PP.ItemNames.Toggled()
     PP.Options.Refresh()
 end
+-- "La guilde sur la carte du monde" (#173, docs/GUILD-MAP.md section 3): the
+-- module's switch, and under it the tick in the map's own filter menu. Both
+-- act at once, the map open or not.
+function Settings.SetGuildMap(on)
+    setOnByDefault("guildMap", on)
+    PP.GuildMapLive.Refresh()
+    PP.Options.Refresh()
+end
+function Settings.SetGuildMapShown(on)
+    setOnByDefault("guildMapShown", on)
+    PP.GuildMapLive.Refresh()
+    PP.Options.Refresh()
+end
 function Settings.SetGroupListedToast(on) setOnByDefault("groupListedToast", on); listedChanged() end
 function Settings.SetGroupListedCombat(on) setOnByDefault("groupListedCombat", on); listedChanged() end
 -- A rank muted by its key (Directory.RankKey), in ParsePartoutDB.groups.muteRanks:
@@ -466,6 +482,7 @@ boot:SetScript("OnEvent", function(_, event, arg1)
         start("minimap", PP.MinimapButton.Register)
         start("whatsnew", function() PP.WhatsNew.Start(hadDB) end)
         start("itemnames", PP.ItemNames.Start)
+        start("guildmap", PP.GuildMapLive.Start)
         start("ask", PP.AskLive.Start)
     end
 end)

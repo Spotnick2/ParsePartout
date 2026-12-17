@@ -44,6 +44,9 @@ Accounts.lua
 Comm.lua
 GroupesLive.lua
 Annuaire.lua
+GuildMapData.lua
+GuildMap.lua
+GuildMapLive.lua
 Drawers.lua
 Dock.lua
 ArmoryTalentTree.lua

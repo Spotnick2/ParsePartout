@@ -226,6 +226,25 @@ pfx.close()
 PP.Settings.SetCrafters(false)
 PP.Settings.SetCrafters(true)
 
+-- The guild on the world map (#173): a bubble, its tooltip, the corner's, the menu.
+WoW.guild.members[2].zone = "Durotar"
+local worldMap, wfx = newWorldMapFrame({ [947] = { name = "Azeroth" },
+    [1411] = { name = "Durotar", parent = 947, rect = { [947] = { 0.1, 0.5, 0.2, 0.8 } } } }, { [14] = "Durotar" })
+PP.Roster.Update()
+PP.GuildMapLive.Refresh()
+worldMap:Show()
+local spot = PP.GuildMapLive._test.bubbles()[1]
+check(spot ~= nil, "a bubble on the map")
+spot._mouseOver, wfx.focus = true, true
+WoW.tick()
+wfx.zoom(2)
+WoW.tick()
+local badge = PP.GuildMapLive._test.corner()
+badge._scripts.OnEnter(badge)
+badge._scripts.OnLeave(badge)
+for _, it in ipairs(wfx.menu()) do if it.select then it.select(); it.select() end end
+worldMap:Hide()
+
 local recorded = Kit.checkMethods({ allow = {
     ["Frame:ScrollToNearest"] = "ScrollBoxListMixin:ScrollToNearest, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:813)",
     ["Frame:SetDataProvider"] = "ScrollBoxListMixin:SetDataProvider, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:703, ScrollTemplates.xml:4)",
