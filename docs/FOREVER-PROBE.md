@@ -72,6 +72,15 @@ timeout records a FAIL).
 | **R3** A real Raid-Helper export pasted and decoded by the client, read by shape only (fields, types, counts; its ids compared with the text's, digit for digit) | The parser's input, decoded in game. The same export, read offline on 2026-12-09, is in #111 (comment 7558806303). | raidhelper procedure |
 | **A6** A chat line's sender GUID (arg 12): plain, empty or secret, by chat type (guild, officer, party, raid, whisper, say) and context (in combat or not; outside, in a dungeon, in a raid); a plain one on the roster or not, or "roster unknown" while the roster isn't complete | Mains in chat (#63, step E of #5): whether a line can be matched to a character by GUID where it matters. Counts only. | comptes, listening from load (`/fp partout chat`) |
 | **A7** The "has come online" / "has gone offline" lines (`ERR_FRIEND_ONLINE_SS`, `ERR_FRIEND_OFFLINE_S` on `CHAT_MSG_SYSTEM`): a GUID (arg 12), a player link, and whether the name they give is exactly one roster member ("roster unknown" while the roster isn't complete) | The same, for presence lines. Counts only. | comptes, listening from load |
+| **B1** The guild bank's open: the interaction manager's GuildBanker show, `GUILDBANKFRAME_OPENED` (AltStable: never fires), when `GetNumGuildBankTabs()` turns non-zero | Core banks (#189, docs/CORE-BANK.md section 9): when the recorder may start. | banque procedure |
+| **B2** `QueryGuildBankTab(i)` on a tab the window isn't showing: does `GUILDBANKBAGSLOTS_CHANGED` follow, how soon, and does it fill that tab (cold, then warm) | Whether one open reads every viewable tab, without `SetCurrentGuildBankTab`. | banque procedure |
+| **B3** Completion: occupied slots whose link is missing, secrets, a random-suffix item; the tabs' fingerprints cold and warm | The recorder's complete-or-nothing rule (F10). | banque procedure |
+| **B4** Interference: the shown tab before, during and 2 s after a sweep; the owner clicking tabs, Log and Info during a slow sweep; an item moved mid-sweep; the vault closed and reopened quickly | That the recorder never disturbs the window (F10). | banque procedure |
+| **B5** The slots after the window closes: still readable, the same fingerprints? | Whether a read may finish after a close. | banque procedure |
+| **B6** `GetGuildBankMoney()`: readable or secret | Gold in a snapshot. | banque procedure |
+| **B7** `GetGuildInfo`'s rank index against the roster's own row, in Parse Partout and in a core's bank guild | The snapshot's `rank` (section 3). Names are never saved: "Parse Partout" or "another guild". | banque procedure |
+| **B8** A whole read: time and allocations | The recorder's frame budget. | banque procedure |
+| **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
 
@@ -121,6 +130,38 @@ ours: booleans). For everyone else, counts only. No BattleTag, account id, other
 GUID is saved or logged (`test_probe.lua` checks it). Nothing is sent. From load, whatever the
 procedure, it also counts what chat lines carry for #63 (A6, A7): listen only, counts by chat
 type and context, `/fp partout chat`.
+
+**banque** (#189, one client at a guild vault: the owner's bank alt in the Parse Orange guild,
+then a Parse Partout character at Parse Partout's). Deploy `-Probe`, stand at the vault, out of
+combat, `/fp steps partout banque`. The probe logs every bank event in order (with the tab count
+and the shown tab) and reads the client's slots: per tab its flags (whether it has a name, never
+the name), occupied, linked, link missing, secret and random-suffix counts, the distinct ids and a
+fingerprint of its sorted `id:count` entries. The steps: the open (B1); a read before anything is
+asked; a cold and a warm sweep, each viewable tab asked with `QueryGuildBankTab` one at a time
+(B2, B3); the owner's yes/no on the window; a slow sweep while the owner clicks tabs, Log and
+Info, and one while they move an item (B4); a sweep during which the owner closes and reopens
+the vault (B4); the cost (B8); a read after the close (B5). It never calls
+`SetCurrentGuildBankTab`. Since rev 2 (Codex on #191):
+- `GUILDBANKBAGSLOTS_CHANGED` carries no tab and comes without a query too, so an event is never
+  taken as the answer. A tab counts as **loaded** only when its own contents change after its
+  query (`changed`, the time to that change). An event that changes nothing of it is only counted
+  (`events`, `nextEvent`: the time to the next observed event), and the tab waits to 3 s: an
+  **unchanged** tab is ambiguous, already loaded or never loaded. The timing run needs every tab
+  holding an item and a bank not opened since login. A sweep where the owner acts (clicks, a moved
+  item, the reopen) is marked so: a change there isn't evidence of a load.
+- A sweep belongs to the open that started it: the window's close, or another open, ends it at
+  once, so it never asks again or takes the new window's events.
+- Each run of the procedure keeps its own results, so a second vault's run keeps the first's.
+Saved in `PartoutProbeDB.banque` (`events`, and `runs[<run>]` with `where`, `reads`, `sweeps`,
+`cost`): no guild, tab or character name, no item link (`test_probe_banque.lua` checks it).
+Rev 1's run #1161 saved `reads` and `sweeps` at the top level.
+
+**murmure** (#189, the owner's two clients with the probe). On A, `/fp partout cible <Name>`
+names B's character (the owner's own, saved on A only), then `/fp steps partout murmure`: 40 lines of 250
+bytes by WHISPER on the test prefix through ChatThrottleLib at BULK (each callback's time), then
+40 through a raw pacer, one per 0.5 s (B9). B counts what arrives per run and mode (arrived,
+duplicates, after a higher line, not 250 bytes, how long), never the sender: `/fp partout recu`.
+Never GUILD or a channel. `/reload` both.
 
 **finder** (#6, one client; a level 60 first, a low character worth a second run). The finder at
 login and now (P1); the class's roles (P11); the activities, each one's size and levels, and every
@@ -365,6 +406,61 @@ line longer than the blank name and "Passive"; 30 s at most), then compares them
 lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
+
+### Core banks (#189): the banque procedure, first run (2026-12-17, 71427)
+
+Run #1161, the owner's bank alt at the Parse Orange guild's vault (a core's bank guild: "another
+guild" in the record), rank index 2. One viewable tab (deposit only), 16 occupied slots, 10 ids.
+- **B1:** the interaction manager's GuildBanker show fires; `GUILDBANKFRAME_OPENED` doesn't.
+  `GUILDBANK_UPDATE_TABS` came before it, and `GetNumGuildBankTabs()` was already 1 at the show.
+  `GUILDBANKBAGSLOTS_CHANGED` followed the open by itself at 0.03 s and 0.28 s.
+- **B2:** after `QueryGuildBankTab(1)`, the next `GUILDBANKBAGSLOTS_CHANGED` came 0.10 s later (cold)
+  and 0.27 s later (warm). That is only the time to the next observed event: the tab's
+  fingerprint never changed (it was loaded at the open), and the event carries no tab, so whether
+  the query was answered is **unverified**. A tab the window isn't showing: **still open** (one
+  tab only).
+- **B3:** every occupied slot linked, no secret, no count unreadable; the fingerprint the same
+  before anything was asked, cold, warm and after the close. No random-suffix item there.
+- **B4:** `GetCurrentGuildBankTab()` 1 before, after and 2 s after every sweep; the owner saw
+  nothing go wrong while clicking Log and Info. **Other tabs and a moved item: still open** (one
+  tab only).
+- **B5:** after the close the slots still read, the same fingerprint.
+- **B6:** `GetGuildBankMoney()` readable, not secret.
+- **B7:** `GetGuildInfo`'s rank index equals the roster row's (2), in a core's bank guild.
+- **B8:** a whole read of one tab: 0.36 ms, 18 KB.
+- A quick close and reopen: each open its own show, then `GUILDBANKBAGSLOTS_CHANGED` at 0.24 s.
+
+**Deferred: a tab the window isn't showing (B2, B4).** Neither guild has a second tab yet
+(2026-12-17: the guild is still saving for one), so nothing could be read off screen. What the
+plan relies on meanwhile:
+- the reference addon EllesmereUIBags_Alts (Mainline) reads a guild bank the same way: every
+  viewable tab queued and asked with `QueryGuildBankTab`, one at a time
+  (`References/Addons/BagsInventory/EllesmereUIBags_Alts/.../Collect/GuildBank.lua`);
+- Blizzard's Mainline window, which Forever uses, only redraws the tab it shows on
+  `GUILDBANKBAGSLOTS_CHANGED` (`Blizzard_GuildBankUI.lua`, `OnEvent`);
+- until that run shows how to tell a tab loaded, the recorder takes no snapshot of a bank with
+  more than one viewable tab (CORE-BANK.md section 5), so an unfilled cache is never recorded
+  as an empty tab; it never selects a tab.
+Run the banque procedure again, **at rev 2 or later**, once a guild has two viewable tabs, every
+tab holding an item, the bank not opened since login. Rev 1's event attribution can't serve as
+that evidence: it took any `GUILDBANKBAGSLOTS_CHANGED` as the queried tab's answer, and a sweep
+could run on across a reopen. PR B's in-game checklist carries the run.
+
+### Core banks (#189): the murmure procedure, B9 (2026-12-17, 71427)
+
+The first run (#1164) was started on the client where no target was typed: every line left
+without one (result 6, `TargetRequired`, 40 times; ChatThrottleLib's callbacks said not sent) and
+nothing arrived. Since rev 2 the procedure waits for the target on the sending client.
+
+Run #1167, from the owner's second account to a character on the first (two Parse Partout
+characters, both online), 40 lines of 250 bytes by WHISPER on the test prefix:
+- **ChatThrottleLib at BULK, nothing else queued:** 40 of 40 arrived, none duplicated, in order,
+  each 250 bytes; every callback said sent. The first lines left at once (its burst), then about
+  one line every 0.45 s: the last at 24.4 s, the receiver's span 23.7 s.
+- **A raw pacer, one line per 0.5 s:** 40 of 40, in order, whole; result 0 each time; 19.6 s.
+- **For the plan:** a maximum-size answer takes about 24 s through ChatThrottleLib alone, inside
+  the 60 s assembly limit (section 6). Two answers at once (G2's cap) share its 800 B/s: about
+  48 s, still inside, with little margin; the cap of two stays.
 
 ### Alts (#5): the comptes procedure (2026-12-17, 71427)
 
