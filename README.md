@@ -119,6 +119,30 @@ L'annuaire lit la liste de la guilde et ses **notes publiques**. Rien n'est envo
 | Member | **Amis de la guilde**, même avec une note d'équipe |
 | un autre rang | **Rangs non reconnus**, jamais classé au hasard |
 
+## Vos alts, reconnus par l'addon
+
+Parse Partout reconnaît vos personnages tout seul, sans note :
+- ceux du **même compte** : chaque personnage sur lequel vous vous connectez ;
+- ceux de vos **autres comptes Battle.net**, quand deux de vos comptes sont en ligne en même
+  temps (le jeu ne le dit que pour un personnage connecté).
+
+Il les partage avec la guilde : dans l'annuaire de chaque membre qui a l'addon, ils deviennent
+une seule personne, et l'infobulle dit **« Lien confirmé par l'addon »**. Un lien ne compte que
+si chaque personnage le confirme lui-même : personne ne peut s'ajouter à vous.
+
+- Votre personnage principal, et ceux qui ne sont pas à vous : Options > Parse Partout >
+  **Alts**. Le bouton rond choisit le principal (**Automatique** : le rang le plus élevé) ;
+  **Pas à moi** retire un personnage pour de bon, **Annuler** le ramène.
+- Un joueur dans deux équipes (un raideur Bleu et un meneur Orange, par exemple) est rangé dans
+  les deux, et les invitations de raid invitent le personnage de l'équipe.
+- Le rang et la section d'une personne viennent de son personnage le plus haut gradé, quel que
+  soit le principal choisi.
+- Rien n'est envoyé ni lu en combat. AltStable, s'il est installé, aide aussi, mais l'addon n'en
+  a pas besoin.
+- Décochez **Partager mes personnages avec la guilde** pour arrêter : votre lien est retiré tout
+  de suite, et l'annuaire revient aux notes.
+- Les notes publiques restent la règle pour tous ceux qui n'ont pas l'addon.
+
 ## L'Armurerie
 
 Le jeu ne donne ni le niveau d'un métier ni les recettes d'un membre. L'Armurerie de Blizzard,
@@ -426,6 +450,8 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Ouvrir la fenêtre de guilde sur l'annuaire** | décoché |
 | | **Données de l'Armurerie** | coché |
 | | **Fiche de l'Armurerie** (sous la précédente) | coché |
+| Alts | **Partager mes personnages avec la guilde** | coché |
+| | vos personnages : le principal (**Automatique**), **Pas à moi** | automatique |
 | Groupes | **Tableau des groupes de la guilde** | coché |
 | | **Annoncer chaque nouvelle candidature dans la discussion** | coché |
 | | **Jouer un son à chaque nouvelle candidature** | coché |
@@ -646,6 +672,30 @@ The directory reads the guild roster and its **public notes**. Nothing is sent a
 | Raider | their team, or **Raiders without a team** |
 | Member | **Friends of the guild**, even with a team note |
 | any other rank | **Unrecognized ranks**, never sorted by guesswork |
+
+### Your alts, recognised by the addon
+
+Parse Partout recognises your characters by itself, without a note:
+- those on the **same account**: each character you log in on;
+- those on your **other Battle.net accounts**, when two of your accounts are online at the
+  same time (the game only says so for a character that's logged in).
+
+It shares them with the guild: in the directory of every guildmate with the addon, they become
+one person, and the tooltip says **"Link confirmed by the addon"**. A link only counts when each
+character confirms it itself: nobody can add themselves to you.
+
+- Your main, and the characters that aren't yours: Options > Parse Partout > **Alts**. The round
+  button picks the main (**Automatic**: the highest rank); **Not mine** removes a character for
+  good, **Undo** brings it back.
+- A player in two teams (a Bleu raider and an Orange core lead, say) is listed in both, and raid
+  invites invite that team's character.
+- A person's rank and section come from their highest-ranked character, whichever main they
+  chose.
+- Nothing is sent or read in combat. AltStable, when installed, helps too, but the addon doesn't
+  need it.
+- Untick **Share my characters with the guild** to stop: your link is withdrawn at once, and
+  the directory goes back to the notes.
+- Public notes stay the rule for everyone without the addon.
 
 ### The Armory
 
@@ -933,6 +983,8 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **Open the guild window on the directory** | unticked |
 | | **Armory data** | ticked |
 | | **Armory sheet** (under the previous one) | ticked |
+| Alts | **Share my characters with the guild** | ticked |
+| | your characters: the main (**Automatic**), **Not mine** | automatic |
 | Groups | **Guild group board** | ticked |
 | | **Say each new application in chat** | ticked |
 | | **Play a sound for each new application** | ticked |

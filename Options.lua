@@ -8,7 +8,7 @@
 -- One page ran past the bottom of the Settings panel (#67), so the main page
 -- holds what belongs to the whole addon (the window, What's new, the minimap
 -- button, the languages) and each feature module has a page of its own, as
--- GlassChat does: Annuaire, Groupes, Meneurs, Artisans, Versions, Niveau 60. A new module adds its
+-- GlassChat does: Annuaire, Alts, Groupes, Meneurs, Artisans, Versions, Niveau 60. A new module adds its
 -- page to PAGES. Every control of every page is built on the first show of any
 -- of them. The list's names are read in the language at login: a category's
 -- name is Blizzard's field, never written after registration, so a language
@@ -231,6 +231,104 @@ page("OPTIONS_ANNUAIRE", function(f, p)
     hint(f, sheet, "OPTIONS_ARMORY_SHEET_HINT")
 end)
 
+-- The alts (#5, docs/ALTS.md section 5): the switch first, then the player's
+-- characters in the guild (AltsLive.Characters), each with its source and
+-- state, the main's round button and « Pas à moi » (Annuler once excluded);
+-- « Automatique » first. In a scroll frame: a player may have many.
+Options.ALTS_ROW = 22
+page("OPTIONS_ALTS", function(f, p)
+    local head = title(p)
+    local switch = check(f, head, -4, -16, "alts", "OPTIONS_ALTS_ON", on("alts"), PP.Settings.SetAlts)
+    local switchHint = hint(f, switch, "OPTIONS_ALTS_HINT")
+    local chars = label(f, "OPTIONS_ALTS_CHARS", "GameFontNormalLarge")
+    chars:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -16)
+    local charsHint = note(f, "OPTIONS_ALTS_CHARS_HINT")
+    charsHint:SetPoint("TOPLEFT", chars, "BOTTOMLEFT", 0, -4)
+    local status = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    status:SetPoint("TOPLEFT", charsHint, "BOTTOMLEFT", 0, -8)
+    status:SetWidth(Options.NOTE_WIDTH)
+    status:SetJustifyH("LEFT")
+    Options._test.altsStatus = status
+
+    local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -6)
+    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 10)
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(Options.NOTE_WIDTH, 1)
+    scroll:SetScrollChild(content)
+
+    local rows = {}
+    Options._test.altsRows = rows
+    local function row(i)
+        if rows[i] then return rows[i] end
+        local r = CreateFrame("Frame", nil, content)
+        r:SetSize(Options.NOTE_WIDTH, Options.ALTS_ROW)
+        r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * Options.ALTS_ROW)
+        r.radio, r.name = radioButton(r)
+        r.radio:SetPoint("LEFT", r, "LEFT", 0, 0)
+        r.radio:SetScript("OnClick", function(self)
+            if self.guid then PP.AltsLive.SetMain(self.guid) end
+            Options.Refresh()
+        end)
+        r.info = r:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        r.info:SetPoint("LEFT", r, "LEFT", 230, 0)
+        r.button = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+        r.button:SetSize(110, 20)
+        r.button:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+        r.button:SetScript("OnClick", function(self)
+            if self.excluded then PP.AltsLive.Include(self.guid) else PP.AltsLive.Exclude(self.guid) end
+            Options.Refresh()
+        end)
+        rows[i] = r
+        return r
+    end
+
+    local function source(e)
+        if e.state == "self" then return L("ALTS_SRC_SELF") end
+        if e.src == "via" then return L("ALTS_SRC_via", e.from or "?") end
+        if e.src then return L("ALTS_SRC_" .. e.src) end
+        return L("ALTS_SRC_unknown")
+    end
+
+    refreshers[#refreshers + 1] = function()
+        local live = PP.AltsLive
+        local list, main = live.Characters()
+        local n = 0
+        if not live.On() then status:SetText(L("OPTIONS_ALTS_OFF"))
+        elseif not list then status:SetText(L("OPTIONS_ALTS_WAITING"))
+        elseif #list <= 1 then status:SetText(L("OPTIONS_ALTS_NONE"))
+        else status:SetText("") end
+        if list then
+            n = 1
+            local auto = row(1)
+            auto.radio.guid = "-"
+            auto.radio:SetChecked(main == "-")
+            auto.radio:Show()
+            auto.name:SetText(L("OPTIONS_ALTS_AUTO"))
+            auto.info:SetText("")
+            auto.button:Hide()
+            auto:Show()
+            for _, e in ipairs(list) do
+                n = n + 1
+                local r = row(n)
+                local excluded = e.state == "excluded"
+                r.radio.guid = not excluded and e.guid or nil
+                r.radio:SetShown(not excluded)
+                r.radio:SetChecked(main == e.guid)
+                r.name:SetText(excluded and ("|cff808080" .. PP.Annuaire.Esc(e.name) .. "|r")
+                    or PP.Annuaire.Name(e, true))
+                r.info:SetText(e.state == "self" and source(e) or (source(e) .. " · " .. L("ALTS_STATE_" .. e.state)))
+                r.button.guid, r.button.excluded = e.guid, excluded
+                r.button:SetText(L(excluded and "ALTS_UNDO" or "ALTS_NOT_MINE"))
+                r.button:SetShown(e.state ~= "self")
+                r:Show()
+            end
+        end
+        for i = n + 1, #rows do rows[i]:Hide() end
+        content:SetHeight(math.max(1, n * Options.ALTS_ROW))
+    end
+end)
+
 -- The group board (#6): its switch first; its finer settings under it, greyed
 -- out while it is off.
 page("OPTIONS_GROUPS", function(f, p)
@@ -300,13 +398,16 @@ page("OPTIONS_GROUPS", function(f, p)
     end
 end)
 
--- The guild's ranks change with the roster: the boxes follow while a page shows.
-PP.Roster.OnChange(function()
+-- The guild's ranks change with the roster, the alts with their claims: the
+-- boxes follow while a page shows.
+local function refreshShown()
     if not Options.built then return end
     for _, p in ipairs(PAGES) do
         if p.frame:IsShown() then return Options.Refresh() end
     end
-end)
+end
+PP.Roster.OnChange(refreshShown)
+PP.AltsLive.OnChange(refreshShown)
 
 -- The raid invites (#107, docs/CORE-INVITE.md section 3; the UX pass's three
 -- sections, section 15): Général (the switch), Avant les invitations and

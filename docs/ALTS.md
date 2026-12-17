@@ -473,7 +473,12 @@ it yet.
     households' own links are applied after the notes, so no loose reversal can move them.
 
 **D. UI.** The Options page, the tooltip, `Locale.lua` (French, then English), the README, the
-CHANGELOG, and `Releases.lua` regenerated.
+CHANGELOG, and `Releases.lua` regenerated. As built: the page **Alts** follows the Annuaire's: the switch and
+its hint, then « Vos personnages dans la guilde », a scrolling list (`AltsLive.Characters()`:
+this character first, then by name; the excluded ones too, never a revoked one), each row the
+main's round button (« Automatique » on top), the name, its source and state, and « Pas à moi »
+or « Annuler ». It follows `AltsLive.OnChange` while shown. The tooltip line shipped in C2.
+`/pp erreurs` says « Alts : … » (`Live.StateText()`). Tests: `test_alts_core.lua`.
 
 **E. Mains in chat** (#63, its own plan and PR, `Closes #63`; the owner, 2026-12-16, hand-off on #5):
 a guildmate's main shown when they speak on an alt, from C's links and D's chosen main, its own

@@ -22,6 +22,10 @@ One row per player: their main, and right under it the alt they're playing now, 
 The arrow unfolds the rest. Looking for an alchemist? Search for the profession, tick **Online
 players**, and right-click to whisper or invite.
 
+Your alts are recognised by the addon itself: this account's characters, and your other
+Battle.net accounts' when two are online at once. Every guildmate with Parse Partout sees them
+as one person, no note needed. Pick your main, or say **Not mine**, in Options > Alts.
+
 ## Right where you look for it
 
 The directory is a tab of the Guild & Communities window, right under the Chat tab (or under the
@@ -172,6 +176,11 @@ le rang et l'équipe, la zone et les deux métiers. Votre équipe est ouverte d'
 Une ligne par joueur : son main, et juste dessous l'alt qu'il joue en ce moment, avec sa zone. La
 flèche déplie les autres. Vous cherchez un alchimiste ? Cherchez le métier, cochez **Joueurs en
 ligne**, et un clic droit pour chuchoter ou inviter.
+
+Vos alts sont reconnus par l'addon lui-même : les personnages de ce compte, et ceux de vos
+autres comptes Battle.net quand deux sont en ligne en même temps. Chaque membre qui a Parse
+Partout les voit comme une seule personne, sans note. Choisissez votre principal, ou dites
+**Pas à moi**, dans Options > Alts.
 
 ## Là où vous le cherchez
 
