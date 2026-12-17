@@ -202,6 +202,12 @@ function Share.NewCore(d)
         local rec = t.spec.claim()
         if type(rec) ~= "table" or type(rec.rev) ~= "number" or type(rec.tokens) ~= "table" then
             t.owed, t.pending = false, false
+            -- Nothing of ours to say: a topic with `ask` still asks for the
+            -- guild's records once a session (CORE-BANK.md section 4, F4).
+            if t.spec.ask and not t.askedSession then
+                t.askedSession, t.askOwed = true, true
+                tryAsk(t)
+            end
             return
         end
         local out, why = lines(t.code, rec.rev, rec.tokens)
@@ -551,6 +557,9 @@ function Share.NewCore(d)
     --   accept(guid, rev, tokens)   whether a guildmate's record is valid
     --   changed(guid)   optional: that guildmate's record changed or went
     --   sent(rev)       optional: our record at rev left whole
+    --   ask             optional: the session's AQ goes out even when claim()
+    --                   has nothing to say (a member who leads no core has no
+    --                   BG record, yet needs the leads'; CORE-BANK.md, F4)
     -- Returns a handle: Changed() (our record changed: sent DEBOUNCE s later),
     -- Toggled() (receiving() changed), Records() (the guild's records by GUID,
     -- read only), Record(guid).

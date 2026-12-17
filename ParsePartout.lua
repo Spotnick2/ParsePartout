@@ -46,6 +46,7 @@ local DEFAULTS = {
     chatMainsWhere = "all",       -- ...where: "all" or "guild" (guild and officer chat)
     chatMainsPresence = true,     -- ...also in the login and logout lines
     chatMainsFormat = "first",    -- ...the main's name: "first", "full" or "short" (ChatMains.FORMATS)
+    bank = true,         -- the banks (#189, BankRecord.lua): its switch; off, nothing recorded, asked, sent or received
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -349,6 +350,15 @@ function Settings.SetChatMainsFormat(v)
     return true
 end
 
+-- "Relever les banques de guilde" (#189, docs/CORE-BANK.md section 8): the
+-- banks' switch. Off drops a read in progress and stops the bank guilds'
+-- records; the saved snapshots, choices and consents stay.
+function Settings.SetBank(on)
+    setOnByDefault("bank", on)
+    PP.BankRecord.Toggled()
+    PP.Options.Refresh()
+end
+
 function Settings.SetItemNames(on)
     setOnByDefault("itemNames", on)
     PP.ItemNames.Toggled()
@@ -433,6 +443,8 @@ local function failures()
     say(L("ITEMNAMES_STATE", PP.ItemNames.StateText()))
     -- The alts (#5): off, waiting for a roster, or what they know.
     say(L("ALTS_STATE", PP.AltsLive.StateText()))
+    -- The banks (#189): off, or what this session recorded and refused.
+    say(L("BANK_STATE", PP.BankRecord.StateText()))
 end
 
 -- The command list: /partout aide (or help) prints it.

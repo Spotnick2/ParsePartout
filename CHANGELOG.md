@@ -5,12 +5,29 @@ Release notes are in French first, then English.
 
 ## Unreleased
 
+- **Nouveau : les banques de guilde, relevées.** Quand vous ouvrez le coffre de Parse Partout, ou
+  celui de la guilde de banque d'un core sur un personnage banquier, Parse Partout note ce qu'il
+  contient et son or. Rien n'est encore affiché : ces relevés serviront à voir les banques de
+  n'importe où, dans une prochaine version.
+- La guilde de banque d'un core est, par défaut, celle qui porte son nom (Parse Orange pour
+  Orange). Son meneur peut en choisir une autre dans Options > Parse Partout > **Banques**.
+- Sur un personnage banquier, Parse Partout demande une seule fois s'il peut relever la banque
+  pour le core. Votre réponse se change sur la même page.
+- Pas encore pris en charge : une banque dont vous voyez plus d'un onglet.
 - **Artisans et What's Training** : avec What's Training 12.1.0 ou plus récent, passer de sa
   page à celle des artisans de la guilde, ou l'inverse, n'en laisse plus qu'une à l'écran dans la
   fenêtre des métiers.
 
 ---
 
+- **New: the guild banks, recorded.** When you open Parse Partout's vault, or the vault of a
+  core's bank guild on a bank character, Parse Partout notes its contents and gold. Nothing is
+  shown yet: these records will let you see the banks from anywhere, in a later version.
+- A core's bank guild is, by default, the one named after it (Parse Orange for Orange). Its lead
+  can choose another in Options > Parse Partout > **Banks**.
+- On a bank character, Parse Partout asks only once whether it may record the bank for the core.
+  You can change your answer on the same page.
+- Not supported yet: a bank where you see more than one tab.
 - **Crafters and What's Training**: with What's Training 12.1.0 or newer, switching from its page
   to the guild crafters' page, or back, now leaves only one of them shown in the profession
   window.
