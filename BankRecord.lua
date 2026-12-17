@@ -74,12 +74,27 @@ end
 
 -- This character's record: its saved choice for the team it leads. Only the
 -- lead publishes, never another character of the account.
+-- Its rev is the character's own publication counter (Codex on #192), not the
+-- choice's `at`: a lead who names Orange's guild, moves to Bleu and names a
+-- newer one, then comes back to Orange, must still win over its own Bleu
+-- record. The counter moves only when the text does, saved account-wide per
+-- character (`bankPublished[guid] = { rev, text }`); the `at` stays in the
+-- payload for the team's resolution.
 local function claim()
     if not Rec.On() then return nil end
-    local team = Rec.LeadTeam()
+    local guid, team = API.PlayerGuid(), Rec.LeadTeam()
     local ch = team and dbTable("bankChoice")[team]
-    if type(ch) ~= "table" or type(ch.at) ~= "number" then return nil end
-    return { rev = ch.at, tokens = Bank.ChoiceTokens(team, ch.name, ch.at) }
+    if not guid or type(ch) ~= "table" or type(ch.at) ~= "number" then return nil end
+    local tokens = Bank.ChoiceTokens(team, ch.name, ch.at)
+    local text = table.concat(tokens, " ")
+    local pub = dbTable("bankPublished")
+    local p = pub[guid]
+    if type(p) ~= "table" or type(p.rev) ~= "number" or p.text ~= text then
+        local old = type(p) == "table" and tonumber(p.rev) or 0
+        p = { rev = math.max(old + 1, now(), ch.at), text = text }
+        pub[guid] = p
+    end
+    return { rev = p.rev, tokens = tokens }
 end
 
 -- The choices heard (first-hand) and ours, fed directly: our echo never
@@ -229,17 +244,24 @@ local function ask(gen, guild, team)
     dialogs[Rec.POPUP] = dialogs[Rec.POPUP] or {
         text = "%s",
         button1 = YES or "Oui", button2 = NO or "Non",
+        -- An answer counts only while the switch is on (Codex on #192): the
+        -- switch turned off hides the popup, and a click that still lands
+        -- saves nothing.
         OnAccept = function(_, data)
-            if type(data) ~= "table" then return end
+            if type(data) ~= "table" or not Rec.On() then return end
             Rec.SetConsent(data.guild, data.team, true)
             if Rec.On() and API.GuildKey() == data.guild then begin(data.gen, data.guild, Bank.CoreBank(data.team)) end
         end,
         -- Only the No button saves a refusal: a popup that couldn't show, or
-        -- was closed another way, asks again at the next open.
+        -- was closed another way, asks again at the next open. Escape calls
+        -- OnCancel with "clicked" too unless noCancelOnEscape is set
+        -- (StaticPopup_CallEscapeHandler, 71427; Codex on #192).
         OnCancel = function(dialog, data, reason)
-            if dialog and reason == "clicked" and type(data) == "table" then Rec.SetConsent(data.guild, data.team, false) end
+            if dialog and reason == "clicked" and type(data) == "table" and Rec.On() then
+                Rec.SetConsent(data.guild, data.team, false)
+            end
         end,
-        timeout = 0, whileDead = true, hideOnEscape = true,
+        timeout = 0, whileDead = true, hideOnEscape = true, noCancelOnEscape = true,
     }
     StaticPopup_Show(Rec.POPUP, popupText(guild, team), nil, { gen = gen, guild = guild, team = team })
 end
@@ -253,7 +275,7 @@ local function opened()
     if guild == PP.Directory.GUILD_NAME then
         return begin(opens, guild, Bank.GUILD)
     end
-    local src = type(PP.db.bankSources) == "table" and PP.db.bankSources[guild] or nil
+    local src = type(PP.db.bankSources) == "table" and PP.db.bankSources[Bank.NameKey(guild)] or nil
     if type(src) ~= "table" or not Bank.TeamOf(Bank.CoreBank(tostring(src.team))) then return end
     local consent = Rec.Consent(guild, src.team)
     if consent == true then return begin(opens, guild, Bank.CoreBank(src.team)) end
@@ -332,6 +354,11 @@ frame:SetScript("OnEvent", function(_, event, a1)
             slotsSeen = slotsSeen + 1
             schedule(Rec.SETTLE)
         end
+    elseif event == "GUILDBANK_UPDATE_MONEY" then
+        -- A gold-only deposit or withdrawal comes with the money event alone
+        -- (Codex on #192): read again, the same settle and guards. Only once
+        -- the slots have come: the money alone never starts the first read.
+        if R and slotsSeen > 0 then schedule(Rec.SETTLE) end
     elseif event == "PLAYER_REGEN_ENABLED" then
         if R and slotsSeen > 0 then schedule(Rec.SETTLE) end
     elseif event == "PLAYER_GUILD_UPDATE" then
@@ -339,7 +366,8 @@ frame:SetScript("OnEvent", function(_, event, a1)
     end
 end)
 API.RegisterEvents(frame, { "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
-                            "GUILDBANKBAGSLOTS_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_GUILD_UPDATE" })
+                            "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANK_UPDATE_MONEY", "PLAYER_REGEN_ENABLED",
+                            "PLAYER_GUILD_UPDATE" })
 
 --------------------------------------------------------------------------------
 -- The BG topic, the switch, the state
@@ -376,6 +404,7 @@ end)
 -- The switch (Settings.SetBank): off drops a read in progress; on resolves.
 function Rec.Toggled()
     R = nil
+    if not Rec.On() and type(rawget(_G, "StaticPopup_Hide")) == "function" then StaticPopup_Hide(Rec.POPUP) end
     handle.Toggled()
     if Rec.On() then resolveSoon() end
 end

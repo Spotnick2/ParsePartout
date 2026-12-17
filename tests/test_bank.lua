@@ -93,8 +93,14 @@ eq(Bank.AuthorOf(nil, notesLead.guid), nil, "no model: none")
 local teams, sources = Bank.Resolve(model, {})
 eq(teams.orange.name, "Parse Orange", "no record: the default")
 eq(teams.orange.by, nil, "  by no one")
-eq(sources["Parse Orange"] and sources["Parse Orange"].team, "orange", "  the bank alt's table names it")
-eq(sources["Parse Orange"].at, 0, "  at 0")
+eq(sources[Bank.NameKey("Parse Orange")] and sources[Bank.NameKey("Parse Orange")].team, "orange", "  the bank alt's table names it")
+eq(sources[Bank.NameKey("Parse Orange")].at, 0, "  at 0")
+eq(sources["parse orange"] and sources["parse orange"].name, "Parse Orange", "  keyed by its folded name, its spelling kept")
+-- NameKey: the client's spelling and a lead's in another case are one guild
+-- (Codex on #192); the French capitals folded, × left alone.
+eq(Bank.NameKey("Coffre AZUR"), Bank.NameKey("coffre azur"), "NameKey: case folded")
+eq(Bank.NameKey("ÉLAN ÀÉÎ"), "élan àéî", "  the French capitals too")
+eq(Bank.NameKey("A×B"), "a×b", "  × untouched")
 local count = 0
 for _ in pairs(sources) do count = count + 1 end
 eq(count, #D.TEAMS, "  one source per team")
@@ -103,11 +109,11 @@ eq(count, #D.TEAMS, "  one source per team")
 teams, sources = Bank.Resolve(model, { [notesLead.guid] = { team = "orange", name = "Banque Agrume", at = T } })
 eq(teams.orange.name, "Banque Agrume", "a lead's choice")
 eq(teams.orange.by, notesLead.guid, "  by the lead")
-eq(sources["Banque Agrume"] and sources["Banque Agrume"].team, "orange", "  in the bank alt's table")
-eq(sources["Parse Orange"], nil, "  the default no longer")
+eq(sources[Bank.NameKey("Banque Agrume")] and sources[Bank.NameKey("Banque Agrume")].team, "orange", "  in the bank alt's table")
+eq(sources[Bank.NameKey("Parse Orange")], nil, "  the default no longer")
 teams, sources = Bank.Resolve(model, { [notesLead.guid] = { team = "orange", name = false, at = T } })
 eq(teams.orange.name, false, "a clear: none")
-eq(sources["Parse Orange"], nil, "  no source for Orange")
+eq(sources[Bank.NameKey("Parse Orange")], nil, "  no source for Orange")
 
 -- Not an author: counts for nothing.
 teams = Bank.Resolve(model, { [linked.guid] = { team = "orange", name = "Banque Volée", at = T } })
@@ -136,12 +142,12 @@ eq(teams.orange.name, "Parse Orange", "a former lead's record: nothing, the defa
 -- Refused (F2): Parse Partout, and a guild two teams name.
 teams, sources = Bank.Resolve(model, { [notesLead.guid] = { team = "orange", name = "parse partout", at = T } })
 eq(teams.orange.refused, "home", "Parse Partout, in any case: refused")
-eq(sources["parse partout"], nil, "  never a source")
+eq(sources[Bank.NameKey("parse partout")], nil, "  never a source")
 teams, sources = Bank.Resolve(model, { [notesLead.guid] = { team = "orange", name = "Parse Bleu", at = T } })
 eq(teams.orange.refused, "twice", "two teams name one guild: Orange refused")
 eq(teams.bleu.refused, "twice", "  and Bleu (its default) too")
-eq(sources["Parse Bleu"], nil, "  neither a source")
-check(sources["Parse Mauve"] ~= nil, "  the other teams unaffected")
+eq(sources[Bank.NameKey("Parse Bleu")], nil, "  neither a source")
+check(sources[Bank.NameKey("Parse Mauve")] ~= nil, "  the other teams unaffected")
 teams = Bank.Resolve(model, { [notesLead.guid] = { team = "orange", name = "parse bleu", at = T } })
 eq(teams.orange.refused, "twice", "  compared without case")
 

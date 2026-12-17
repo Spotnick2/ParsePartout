@@ -22,7 +22,15 @@ local Rec, Bank, Wire = PP.BankRecord, PP.Bank, PP.Wire
 PP.Roster.Update()
 WoW.advance(Rec.COALESCE + 0.1)
 
-local function sources() return rawget(ParsePartoutDB, "bankSources") or {} end
+-- bankSources is keyed by Bank.NameKey (Codex on #192): looked up the way the
+-- vault does, whatever the case.
+local function sources()
+    local t = rawget(ParsePartoutDB, "bankSources") or {}
+    return setmetatable({}, { __index = function(_, name) return t[Bank.NameKey(name)] end })
+end
+local function setSource(name, team, at)
+    ParsePartoutDB.bankSources[Bank.NameKey(name)] = { team = team, at = at, name = name }
+end
 local function banks() return rawget(ParsePartoutDB, "banks") or {} end
 local function sent(kind)
     local out = {}
@@ -69,9 +77,12 @@ eq(asks, 1, "  once a session")
 
 -- A lead's record, heard: Bruno leads Bleu by his own note.
 local T = GetServerTime()
-hear("Bruno Lefort", T, "bleu Coffre%20Azur@" .. T)
+hear("Bruno Lefort", T, "bleu coffre%20azur@" .. T)
 WoW.advance(Rec.COALESCE + 0.1)
 eq(sources()["Coffre Azur"] and sources()["Coffre Azur"].team, "bleu", "Bruno's choice: Coffre Azur for Bleu")
+eq(sources()["Coffre Azur"] and sources()["Coffre Azur"].name, "coffre azur", "  typed in lower case: kept as he wrote it")
+check(rawget(ParsePartoutDB.bankSources, "coffre azur") ~= nil, "  keyed by its folded name")
+eq(Bank.NameKey("Élan ÀÉÎ ×"), "élan àéî ×", "NameKey folds the French capitals, never ×")
 eq(sources()["Parse Bleu"], nil, "  Bleu's default no longer")
 eq(Rec.Team("bleu").by, BRUNO, "  by Bruno")
 -- Dora, a Member linked to Bruno by note, never names it (F14).
@@ -100,6 +111,31 @@ eq(Rec.Choice("orange").name, "Banque Agrume", "  the choice unchanged")
 -- A second edit in the same second still stamps newer.
 check(Rec.SetChoice("orange", "Banque Agrume"), "the same name saved again")
 check(Rec.Choice("orange").at > at, "  stamped newer (F5)")
+
+-- The rev is the lead's own counter (Codex on #192): Orange, then Bleu with a
+-- newer choice, then Orange again must still go out newer than Bleu's.
+local function lastRev()
+    WoW.addonSent = {}
+    WoW.advance(PP.Share.DEBOUNCE + 1)
+    local b = sent("BG")
+    return b[#b] and tonumber(b[#b].f[2]), b[#b] and b[#b].f[4]
+end
+local revOrange = lastRev()
+HOME.members[1].note = "Parse Bleu"
+PP.Roster.Update()
+eq(Rec.LeadTeam(), "bleu", "Aline moves to Bleu")
+WoW.advance(5)
+check(Rec.SetChoice("bleu", "Coffre Lagune"), "  names Bleu's bank guild")
+local revBleu, payload = lastRev()
+check(revBleu and revOrange and revBleu > revOrange, "  her Bleu record newer")
+check(payload and payload:find("^bleu "), "  Bleu's")
+HOME.members[1].note = "Parse Orange"
+PP.Roster.Update()
+local revBack
+revBack, payload = lastRev()
+check(revBack and revBack > revBleu, "back to Orange: her record still newer than her Bleu one")
+eq(payload, "orange Banque%20Agrume@" .. Rec.Choice("orange").at, "  Orange's choice, its own stamp kept")
+eq(select(2, lastRev()), nil, "  nothing again while it stands")
 
 -- The Options page « Banques »: the lead's field.
 local O = PP.Options._test
@@ -159,11 +195,24 @@ WoW.guildBank.tabs[1].slots[9] = { 4306, 5 }
 WoW.fire("GUILDBANKBAGSLOTS_CHANGED")
 WoW.advance(1.5)
 eq(banks()["guild#2"].items["4306"], 5, "a deposit while the vault is open: recorded again")
+WoW.guildBank.money = 200000
+WoW.fire("GUILDBANK_UPDATE_MONEY")
+WoW.advance(1.5)
+eq(banks()["guild#2"].money, 200000, "gold alone deposited (the money event only): recorded again")
 WoW.closeBank()
 WoW.guildBank.tabs[1].slots[9] = nil
 WoW.fire("GUILDBANKBAGSLOTS_CHANGED")
 WoW.advance(2)
 eq(banks()["guild#2"].items["4306"], 5, "closed: nothing read")
+
+-- The money event at the open, before any slots: never starts the read.
+WoW.guildBank.money = 300000
+WoW.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.GuildBanker)
+WoW.fire("GUILDBANK_UPDATE_MONEY")
+WoW.advance(2)
+eq(banks()["guild#2"].money, 200000, "the money event before the slots: nothing read")
+WoW.closeBank()
+WoW.guildBank.money = 200000
 
 -- Two viewable tabs: nothing (FOREVER-PROBE.md, B2).
 local before = banks()["guild#2"]
@@ -267,7 +316,7 @@ check(banks()["core:orange"].at >= s.at, "  recorded again")
 WoW.closeBank()
 
 -- The guild moved to another core (F13): asked again, nothing recorded meanwhile.
-ParsePartoutDB.bankSources["Banque Agrume"] = { team = "bleu", at = T }
+setSource("Banque Agrume", "bleu", T)
 before = banks()["core:orange"]
 WoW.popups = {}
 WoW.openBank()
@@ -314,7 +363,7 @@ WoW.closeBank()
 
 -- The popup answered after the vault closed: the consent saved, nothing read.
 bankAlt("Coffre Tardif")
-ParsePartoutDB.bankSources["Coffre Tardif"] = { team = "mauve", at = T }
+setSource("Coffre Tardif", "mauve", T)
 WoW.popups = {}
 WoW.openBank()
 WoW.closeBank()
@@ -325,15 +374,49 @@ eq(Rec.Consent("Coffre Tardif", "mauve"), true, "  the consent saved")
 
 -- The switch off: no question at a bank guild's vault.
 bankAlt("Coffre Muet")
-ParsePartoutDB.bankSources["Coffre Muet"] = { team = "gris", at = T }
+setSource("Coffre Muet", "gris", T)
+WoW.popups = {}
+WoW.openBank()
+WoW.closeBank()
+local pending = WoW.popups[1]
 PP.Settings.SetBank(false)
+check(pending and pending.hidden, "the switch off: the popup still open is hidden (Codex on #192)")
+WoW.popupAnswer(pending, true)
+eq(Rec.Consent("Coffre Muet", "gris"), nil, "  a Oui landing anyway saves nothing")
+WoW.popupAnswer(pending, false)
+eq(Rec.Consent("Coffre Muet", "gris"), nil, "  nor a Non")
 WoW.popups = {}
 WoW.openBank()
 WoW.advance(2)
 eq(#WoW.popups, 0, "the switch off: no question at a bank guild's vault")
 WoW.closeBank()
 PP.Settings.SetBank(true)
-ParsePartoutDB.bankSources["Coffre Tardif"], ParsePartoutDB.bankSources["Coffre Muet"] = nil, nil
+WoW.openBank()
+eq(#WoW.popups, 1, "  on again: asked, as nothing was saved")
+WoW.closeBank()
+
+-- Escape closes the question without an answer (Codex on #192, 71427's
+-- StaticPopup_CallEscapeHandler): asked again at the next open.
+WoW.popupEscape(WoW.popups[1])
+eq(Rec.Consent("Coffre Muet", "gris"), nil, "Escape: no refusal saved")
+WoW.popups = {}
+WoW.openBank()
+eq(#WoW.popups, 1, "  asked again at the next open")
+WoW.closeBank()
+ParsePartoutDB.bankSources[Bank.NameKey("Coffre Tardif")], ParsePartoutDB.bankSources[Bank.NameKey("Coffre Muet")] = nil, nil
+
+-- A guild a lead wrote in another case (Codex on #192): Bruno's "coffre
+-- azur" is the client's "Coffre Azur".
+bankAlt("Coffre Azur")
+WoW.popups = {}
+WoW.openBank()
+WoW.advance(2)
+eq(#WoW.popups, 1, "Bruno's « coffre azur »: the vault of « Coffre Azur » asks")
+check(WoW.popups[1] and WoW.popups[1].text:find("Bleu", 1, true), "  for Bleu")
+WoW.popupAnswer(WoW.popups[1], true)
+WoW.advance(1.5)
+eq(banks()["core:bleu"] and banks()["core:bleu"].src, "Coffre Azur", "  recorded, under the client's name")
+WoW.closeBank()
 
 -- Outside Parse Partout nothing of the guild's is read: bankSources stands.
 eq(sources()["Banque Agrume"] and sources()["Banque Agrume"].team, "bleu", "away from home, the table isn't rewritten")

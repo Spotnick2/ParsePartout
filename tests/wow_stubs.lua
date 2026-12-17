@@ -1104,7 +1104,21 @@ function StaticPopup_Show(which, a1, a2, data)
 end
 function WoW.popupAnswer(dialog, yes)
     local d = StaticPopupDialogs[dialog.which]
+    dialog.hidden = true
     if yes then d.OnAccept(dialog, dialog.data) else d.OnCancel(dialog, dialog.data, "clicked") end
+end
+-- Escape, as StaticPopup_CallEscapeHandler does it on 71427: OnEscape, else
+-- OnCancel with "clicked" unless noCancelOnEscape.
+function WoW.popupEscape(dialog)
+    local d = StaticPopupDialogs[dialog.which]
+    dialog.hidden = true
+    if d.OnEscape then d.OnEscape(dialog, dialog.data, "clicked")
+    elseif d.OnCancel and not d.noCancelOnEscape then d.OnCancel(dialog, dialog.data, "clicked") end
+end
+function StaticPopup_Hide(which)
+    for _, dialog in ipairs(WoW.popups) do
+        if dialog.which == which then dialog.hidden = true end
+    end
 end
 
 local function resetBank()

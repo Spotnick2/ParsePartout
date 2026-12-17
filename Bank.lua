@@ -54,6 +54,17 @@ function Bank.DecodeName(s)
     return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
 end
 
+-- A guild name's key, for matching (Codex on #192): a lead may type "coffre
+-- azur" for the client's "Coffre Azur". ASCII and the Latin-1 capitals in
+-- UTF-8 (À to Þ, not ×) lowered; nothing else folded, so two guilds stay two.
+function Bank.NameKey(name)
+    if type(name) ~= "string" then return nil end
+    return (name:lower():gsub("\195([\128-\158])", function(c)
+        if c == "\151" then return nil end
+        return "\195" .. string.char(c:byte() + 32)
+    end))
+end
+
 -- A name a lead may give: trimmed, not empty, at most NAME_MAX characters
 -- (UTF-8 counted as the client counts them), no control character. Nil and
 -- why otherwise.
@@ -129,7 +140,8 @@ end
 -- Returns teams, { [team] = { name (string, or false: none), at, by (nil:
 -- the default), refused ("home" or "twice") } }, and sources, the bank
 -- alt's table: { [guild name] = { team, at } }, refused and cleared ones
--- left out.
+-- left out. Keyed by Bank.NameKey, each with its name as the lead wrote it
+-- ({ team, at, name }), so the vault's lookup matches whatever the case.
 function Bank.Resolve(model, choices)
     local best = {}
     for guid, ch in pairs(choices or {}) do
@@ -141,12 +153,12 @@ function Bank.Resolve(model, choices)
         end
     end
     local teams, count = {}, {}
-    local home = PP.Directory.GUILD_NAME:lower()
+    local home = Bank.NameKey(PP.Directory.GUILD_NAME)
     for _, t in ipairs(PP.Directory.TEAMS) do
         local e = best[t.key] or { name = Bank.DEFAULT_GUILD[t.key] or false, at = 0 }
         teams[t.key] = e
         if e.name then
-            local k = e.name:lower()
+            local k = Bank.NameKey(e.name)
             if k == home then e.refused = "home" end
             count[k] = (count[k] or 0) + 1
         end
@@ -154,8 +166,8 @@ function Bank.Resolve(model, choices)
     local sources = {}
     for _, t in ipairs(PP.Directory.TEAMS) do
         local e = teams[t.key]
-        if e.name and not e.refused and count[e.name:lower()] > 1 then e.refused = "twice" end
-        if e.name and not e.refused then sources[e.name] = { team = t.key, at = e.at } end
+        if e.name and not e.refused and count[Bank.NameKey(e.name)] > 1 then e.refused = "twice" end
+        if e.name and not e.refused then sources[Bank.NameKey(e.name)] = { team = t.key, at = e.at, name = e.name } end
     end
     return teams, sources
 end

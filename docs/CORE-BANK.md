@@ -120,6 +120,11 @@ filled with the default.
   `Wire` escapes no spaces and `Share` splits on them (F4).
 - **Every character of a leader publishes nothing extra.** Only the character that is the lead
   publishes, its saved choice for its team.
+- `<rev>` is the character's own publication counter, not `at` (Codex on #192): `Share` keeps one
+  record per GUID, so a lead who named Orange's guild, moved to Bleu and named a newer one, then
+  came back, must still go out newer than its Bleu record. It moves only when the record's text
+  does (`ParsePartoutDB.bankPublished[guid] = { rev, text }`); `at` stays in the payload for the
+  resolution.
 
 **Resolution, per team (F5).**
 - Among the `BG` records of the characters `Bank.AuthorOf` makes that team's authors, the newest
@@ -142,7 +147,9 @@ its own. `BK` uses it too (section 6).
 
 **For the bank alt (F1).** While at home with a complete directory, a client resolves the
 assignments and saves them account-wide in `ParsePartoutDB.bankSources`:
-`{ [guild name] = { team, at } }`. The bank alt reads only that table.
+`{ [Bank.NameKey(guild name)] = { team, at, name } }`. The bank alt reads only that table, by the
+client's guild name folded the same way (Codex on #192: a lead may type « coffre azur » for
+« Coffre Azur »; the name as the lead wrote it is kept for display).
 - A snapshot carries the guild it was recorded in (F2).
 - Back home, a snapshot is announced only if its guild is still its team's resolved assignment.
 
@@ -152,6 +159,10 @@ popup asks once per account: « Partager la banque de Parse Orange avec le core 
 Non ».
 - The answer is saved as `ParsePartoutDB.bankConsent[guild name] = { team, allowed }`, bound to
   **the guild and the core it was asked for**, and changed on the Options page.
+- Only Oui and Non answer it. Escape closes it unanswered (`noCancelOnEscape`: on 71427,
+  `StaticPopup_CallEscapeHandler` calls `OnCancel` with "clicked" otherwise), and so does turning
+  the switch off, which hides it; a click that lands while the switch is off saves nothing
+  (Codex on #192).
 - Recording, and the first announcement of a snapshot recorded here, both need the saved team to
   be the guild's resolved team. A guild moved to another core asks again. A lead change within
   the same core doesn't.
@@ -175,7 +186,10 @@ Anywhere else it does nothing.
   never proves a tab loaded (Codex on #191); an unfilled cache reads as an empty tab. How to tell
   is B2's two-tab run (section 9). **Until it is measured, a bank with more than one viewable tab
   records nothing** (counted in `/pp erreurs`). A one-tab bank is the tab the window shows, read
-  after the window's own update following the open (measured loaded then, section 9).
+  after the window's own update following the open (measured loaded then, section 9). It is
+  read again after each later update while the window is open, `GUILDBANK_UPDATE_MONEY` included:
+  a gold-only deposit or withdrawal comes with that event alone (Codex on #192). The money event
+  never starts the first read; only a slots update does.
 - It never calls `SetCurrentGuildBankTab` and never clicks a tab. The probe checks the window's
   shown tab doesn't move.
 - A slot gives an item key (its ID, plus its random suffix when it has one) and a count. Every
