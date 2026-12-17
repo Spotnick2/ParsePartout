@@ -153,6 +153,11 @@ preview, in French and English.
 
 ## 8. As built (2026-12-17)
 
+One change from section 3 (Codex on #184): the sender-name filter, too, works only on a current
+model (`Roster.Model()` with no `why`). The plan let it use the last complete model, but an alt
+who left the guild just before an incomplete read would then still show its former household's
+main. During an incomplete read a line keeps the plain name.
+
 As planned, with three guards left out of `ChatMainsLive.lua` because the code around them
 already does their work (each was found by a mutation test):
 - the Parse Partout check: `Roster.Model()` holds a model only for Parse Partout and drops it on

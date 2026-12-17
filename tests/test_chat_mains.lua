@@ -169,16 +169,19 @@ eq(select(2, sys(ordinary, "Fauve BRUME has gone offline.")), "Fauve BRUME (Élo
 eq(select(2, sys(ordinary, "Fauve Brumé has gone offline.")), "Fauve Brumé has gone offline.",
    "a friend whose name differs only by an accent (F2): unchanged")
 -- The newest read incomplete: the presence lines wait (the name and the
--- model must be the same read); the lines with a sender keep the last model.
+-- model must be the same read), and so do the lines with a sender: an alt
+-- who left before it would show a former household's main (Codex on #184).
 local ghost = { name = "Fantôme Gris", rank = 5, level = 1, class = "MAGE", online = false, guid = "" }
 table.insert(WoW.guild.members, ghost)
 PP.Roster.Update()
 check(select(2, PP.Roster.Model()) ~= nil, "(the newest read incomplete)")
 eq(select(2, sys(ordinary, online)), online, "an incomplete newest read: a presence line unchanged")
-eq(line("CHAT_MSG_GUILD", "Ombrelune Vaillefer", G["Ombrelune Vaillefer"]), "Ombrelune Vaillefer (Garance)",
-   "  a guild line still, from the last complete model")
+eq(line("CHAT_MSG_GUILD", "Ombrelune Vaillefer", G["Ombrelune Vaillefer"]), "Ombrelune Vaillefer",
+   "  a guild line unchanged too")
 table.remove(WoW.guild.members)
 PP.Roster.Update()
+eq(line("CHAT_MSG_GUILD", "Ombrelune Vaillefer", G["Ombrelune Vaillefer"]), "Ombrelune Vaillefer (Garance)",
+   "  complete again: the main back")
 S.SetChatMainsPresence(false)
 eq(select(2, sys(ordinary, online)), online, "the presence setting off: unchanged")
 S.SetChatMainsPresence(true)

@@ -22,7 +22,9 @@ local function model() return PP.Roster.Model() end
 
 -- The sender-name filter (section 3): called as (event, decoratedName,
 -- arg1..arg14, discordInfo), arg12 the sender's GUID; a nil keeps the name.
--- Registered only while the switch is on.
+-- Registered only while the switch is on. Only on a current model, as the
+-- presence lines: an alt who left before an incomplete read would still show
+-- the old household's main (Codex on #184).
 function Live.SenderFilter(event, name, ...)
     if not plain(event) or type(event) ~= "string" then return nil end
     local events = PP.db.chatMainsWhere == "guild" and ChatMains.GUILD_EVENTS or ChatMains.EVENTS
@@ -30,7 +32,8 @@ function Live.SenderFilter(event, name, ...)
     if not plain(name) or type(name) ~= "string" or name == "" then return nil end
     local guid = select(12, ...)
     if not plain(guid) or type(guid) ~= "string" then return nil end   -- A6: secret in raid combat
-    local m = model()
+    local m, why = model()
+    if not m or why then return nil end
     local main = ChatMains.MainOf(m, guid, API.PlayerGuid())
     if not main then return nil end
     return ChatMains.Decorate(name, m.charOf[guid], main, PP.db.chatMainsFormat, colors())

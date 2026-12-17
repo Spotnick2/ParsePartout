@@ -275,7 +275,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   client's `ERR_FRIEND_ONLINE_SS`/`ERR_FRIEND_OFFLINE_S`), **`ChatMainsLive.lua`** (Blizzard's
   `ChatFrameUtil.AddSenderNameFilter` on an explicit list of chat events, GlassChat's Levels
   route, and a `CHAT_MSG_SYSTEM` message filter for the presence lines, never in a dedicated
-  whisper window, only on a complete newest read; both added while the switch is on, removed
+  whisper window; both only on a complete newest read, added while the switch is on, removed
   when off). Its switch `chatMains`, **off by default**, its page « Discussion » with
   `chatMainsWhere`, `chatMainsPresence`, `chatMainsFormat` and a preview. Tests:
   `tests\test_chat_mains.lua` (the stub's two registries, Blizzard-shaped, in `wow_stubs.lua`).
