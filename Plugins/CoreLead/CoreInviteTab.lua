@@ -150,13 +150,18 @@ end
 local function meGuid() return plain(UnitGUID("player")) end
 
 -- The team the page is for: a raider's own; a lead's from their note, else
--- the one this character picked (nil: the picker first).
+-- the one this character picked (nil: the picker first). In an addon
+-- household (#5, F11), the logged-in character's own leadership only: an
+-- officer without a team never leads its raider alt's.
 local function teamFor(m, t)
     if m == "raider" then return t end
     local model = PP.Roster.Model()
     local me = meGuid()
     local person = model and me and model.personOf[me]
-    if person and person.leads then return person.leads, true end
+    if person and person.household then
+        local c = model.charOf and model.charOf[me]
+        if c and c.leads then return c.leads, true end
+    elseif person and person.leads then return person.leads, true end
     local picked = me and PP.db.coreInviteTeam[me]
     return PP.Directory.TEAM[picked or ""] and picked or nil, false
 end
@@ -189,9 +194,25 @@ local function restants()
     local run = Live.Core().Shown()
     return run ~= nil and not view.touched and view.drawn ~= nil and run.team == view.drawn.team
 end
+-- The boxes are kept per GUID (#5, F16): unticking marks each GUID of the
+-- entry, and an entry is unticked when any of its GUIDs is, so a relink that
+-- changes an entry's members never ticks a person again.
+local function tickOf(e)
+    local v
+    for guid in pairs(e.guids) do
+        local t = view.ticked[guid]
+        if t == false then return false end
+        if t == true then v = true end
+    end
+    return v
+end
+local function setTick(e, on)
+    for guid in pairs(e.guids) do view.ticked[guid] = on end
+end
+
 local function isTicked(e, g)
     local status = statusOf(e, g)
-    local v = view.ticked[e.key]
+    local v = tickOf(e)
     if v == nil and restants() then return false end
     if v ~= nil then return v and online(status) end
     return status == "main"
@@ -310,7 +331,7 @@ function Tab.Toggle(e, on)
             return Tab.Redraw()
         end
     end
-    view.ticked[e.key] = on == true
+    setTick(e, on == true)
     view.message, view.touched = nil, true
     Tab.Redraw()
 end
@@ -328,7 +349,7 @@ function Tab.SelectAll(on)
         view.message = L("COREINV_NO_ROOM_ALL", Live.Core().Room(g))
         return Tab.Redraw()
     end
-    for _, e in ipairs(eligible) do view.ticked[e.key] = on == true end
+    for _, e in ipairs(eligible) do setTick(e, on == true) end
     view.message, view.touched = nil, true
     Tab.Redraw()
 end
@@ -702,7 +723,7 @@ local function seed(run, list)
     for _, e in ipairs(list) do
         local again = false
         for guid in pairs(e.guids) do if left[guid] then again = true end end
-        view.ticked[e.key] = again
+        setTick(e, again)
     end
 end
 

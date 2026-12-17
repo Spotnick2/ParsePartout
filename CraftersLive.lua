@@ -407,6 +407,10 @@ end
 function Live.MineChar(guid, model)
     local me = API.PlayerGuid()
     if not me then return false end
+    -- "Pas à moi" (#5, F2): never the player's, whatever else says so.
+    local alts = rawget(PP, "AltsLive")
+    local mine = alts and alts.On() and alts.Mine()
+    if guid ~= me and mine and mine.excluded[guid] ~= nil then return false end
     if guid == me or Live.Own(guid) then return true end
     local person = model and model.personOf[guid]
     if not person or person ~= model.personOf[me] then return false end

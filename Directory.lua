@@ -374,6 +374,55 @@ local function profOrder(a, b)
     return key(a.name or "") < key(b.name or "")
 end
 
+-- The automatic main's order (Alts.AutoFirst): the higher rank, the higher
+-- level, the name, the GUID.
+local function autoFirst(a, b)
+    if (a.rankIndex or 99) ~= (b.rankIndex or 99) then return (a.rankIndex or 99) < (b.rankIndex or 99) end
+    if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) > (b.level or 0) end
+    if a.key ~= b.key then return a.key < b.key end
+    return (a.guid or "") < (b.guid or "")
+end
+
+-- A household's person (#5, docs/ALTS.md section 3, F11): its section, rank
+-- and leadership from its highest-ranked character, `p.lead`, never from the
+-- chosen display main; each character's own role, and the leader's own team;
+-- the person listed in each team a leader or raider character's note names.
+function Directory.PlaceHousehold(model, p, hh)
+    local list = {}
+    for i, c in ipairs(hh.chars) do list[i] = c end
+    table.sort(list, autoFirst)
+    p.household, p.householdKey, p.lead, p.teamChar = list, hh.key, list[1], {}
+    for _, c in ipairs(list) do
+        c.role = Directory.RoleOf(c.rank, c.rankIndex)
+        c.leads = c.role == "leader" and c.noteTeam or nil
+        if (c.role == "leader" or c.role == "raider") and c.noteTeam and not p.teamChar[c.noteTeam] then
+            p.teamChar[c.noteTeam] = c
+        end
+    end
+    local role = p.lead.role
+    p.role = role
+    if role == "leader" then
+        p.leads = p.lead.leads
+        table.insert(model.sections.direction, p)
+    elseif role == "raider" then
+        p.team = p.lead.noteTeam
+        if not p.team then
+            for _, c in ipairs(list) do
+                if c.role == "raider" and c.noteTeam then p.team = c.noteTeam break end
+            end
+        end
+        table.insert(model.sections[p.team or "noteam"], p)
+    elseif role == "friend" then
+        table.insert(model.sections.friends, p)
+    else
+        table.insert(model.sections.unknown, p)
+    end
+    for _, t in ipairs(Directory.TEAMS) do
+        local c = p.teamChar[t.key]
+        if c then table.insert(model.teams[t.key][c.role == "leader" and "leaders" or "raiders"], p) end
+    end
+end
+
 -- rows: { name, guid, rank (rank name), rankIndex, level, class (display, the
 -- client's language), classToken, zone, note, online, profs, race (the
 -- client's race name, or nil, #73) }, one per member, from a
@@ -391,7 +440,19 @@ end
 --     each other: the one that leads (`leads`) is the main.
 -- A link that isn't a whole name in a "Main:" or "Alt de" note is a guess
 -- (`c.linkGuess`): the tooltip says so.
-function Directory.Build(rows)
+--
+-- links (#5, docs/ALTS.md section 3), optional: the households the addon
+-- resolved (AltsLive.Links): { list = { { members = { GUID... }, main = GUID }
+-- ... }, isolated = { [GUID] = true } }. A household's characters are fixed
+-- first and LOCKED (F5): their own notes link nothing, a note naming one
+-- links to its household's main, and a loose note that would make one an
+-- alt links nothing. `isolated`: the player's own "Pas à moi" characters,
+-- which no note joins to anyone on this client. A household's person takes
+-- its section and rank from its highest-ranked character (`p.lead`), and is
+-- listed in every team one of its leader or raider characters names
+-- (`p.teamChar`); each character keeps its own role (`c.role`) and, for a
+-- leader, its own team (`c.leads`). Without links, today's rules exactly.
+function Directory.Build(rows, links)
     local chars = {}
     local index = { first = {}, sur = {} }
     local function add(t, k, c)
@@ -423,6 +484,31 @@ function Directory.Build(rows)
         if c.sur ~= c.first then add(index.sur, c.sur, c) end
     end
 
+    -- 0. The addon's households (#5): locked before any note is read.
+    local byGuid = {}
+    for _, c in ipairs(chars) do byGuid[c.guid] = c end
+    local lockMain, households = {}, {}
+    local isolated = links and type(links.isolated) == "table" and links.isolated or {}
+    for _, h in ipairs(links and links.list or {}) do
+        local members, mainC, hasMain = {}, byGuid[h.main], false
+        for _, g in ipairs(h.members or {}) do
+            local c = byGuid[g]
+            if c and not lockMain[c] then
+                members[#members + 1] = c
+                if c == mainC then hasMain = true end
+            end
+        end
+        if hasMain and #members >= 2 then
+            local lowest
+            for _, c in ipairs(members) do
+                lockMain[c] = mainC
+                c.linkSource = "addon"
+                if not lowest or c.guid < lowest then lowest = c.guid end
+            end
+            households[mainC] = { chars = members, key = lowest }
+        end
+    end
+
     -- 1. Alt links: what each note says, then chains and pairs resolved.
     -- Each character's team (`noteTeam`) is settled here, once: grouping and
     -- leads() read it (Codex, #38).
@@ -439,7 +525,13 @@ function Directory.Build(rows)
                 m, reason, exact = matchName(link.words, c, index, link.how ~= "loose")
                 asName = link.how ~= "loose"
             end
-            if link.how ~= "loose" then
+            if lockMain[c] or isolated[c.guid] or (m and isolated[m.guid]) then
+                -- A locked character's note links nothing (its household
+                -- does), and no note joins an isolated one (#5).
+            elseif link.how ~= "loose" then
+                -- One naming a locked character links to its household's
+                -- main (the chains below), and one that would make a locked
+                -- character an alt is undone by the households' own links.
                 if m then mainOf[c], guess[c] = m, not exact else why[c] = reason end
             elseif m then
                 -- A loose note names its main, unless that one ranks lower:
@@ -463,6 +555,11 @@ function Directory.Build(rows)
             for _, m in ipairs(mains) do if m ~= one then one = nil break end end
             if one then mainOf[c], guess[c] = one, true end
         end
+    end
+    -- The households' own links, over anything a note said.
+    for c, m in pairs(lockMain) do
+        why[c], guess[c] = nil, nil
+        mainOf[c] = c ~= m and m or nil
     end
     -- Chains end at a main; a loop is broken at the character that leads.
     for _, c in ipairs(chars) do
@@ -492,7 +589,7 @@ function Directory.Build(rows)
     end
 
     -- 2. People, grouped by their main.
-    local model = { sections = {}, teams = {}, personOf = {} }
+    local model = { sections = {}, teams = {}, personOf = {}, charOf = byGuid }
     for _, s in ipairs(Directory.SECTIONS) do model.sections[s] = {} end
     for _, t in ipairs(Directory.TEAMS) do model.teams[t.key] = { leaders = {}, raiders = {} } end
     local personFor = {}
@@ -501,7 +598,10 @@ function Directory.Build(rows)
             local p = { main = c, alts = {}, guid = c.guid, key = c.key }
             personFor[c] = p
             model.personOf[c.guid] = p
-            if why[c] then
+            local hh = households[c]
+            if hh then
+                Directory.PlaceHousehold(model, p, hh)
+            elseif why[c] then
                 p.unlinked = why[c]
                 table.insert(model.sections.unlinked, p)
             else
@@ -534,7 +634,8 @@ function Directory.Build(rows)
 
     -- 3. Order: the leaders by rank, everyone else by name; alts by name.
     local function byRank(a, b)
-        if a.main.rankIndex ~= b.main.rankIndex then return (a.main.rankIndex or 99) < (b.main.rankIndex or 99) end
+        local ra, rb = (a.lead or a.main).rankIndex or 99, (b.lead or b.main).rankIndex or 99
+        if ra ~= rb then return ra < rb end
         return byName(a, b)
     end
     for s, list in pairs(model.sections) do table.sort(list, s == "direction" and byRank or byName) end
@@ -748,7 +849,7 @@ function Directory.Flatten(model, st, levelCap)
             local sorted = charOrder ~= nil and sk ~= "direction"
             if sorted and st.mains ~= false then
                 for _, v in ipairs(visible) do
-                    v.sortChar = v.p.main
+                    v.sortChar = st.sort.by == "rank" and v.p.lead or v.p.main
                     if st.sort.by == "zone" and Directory.ActiveAlt(v.p) then
                         -- The main's row shows no zone: the zone shown is its
                         -- nest's, an online alt the filters let through; none

@@ -827,6 +827,69 @@ PP.Roster.Update()
 check(not page().pick:IsShown(), "a team in the note: no dropdown")
 
 --------------------------------------------------------------------------------
+-- Addon households (#5, docs/ALTS.md section 3, F11): the logged-in
+-- character's own role and team decide, never its household's.
+--------------------------------------------------------------------------------
+local odile = member("Odile Brune", RANK.officer, "")
+local olaf = member("Olaf Haut", RANK.officer, "Lead Orange")
+table.insert(WoW.guild.members, odile)
+table.insert(WoW.guild.members, olaf)
+local realLinks = PP.AltsLive.Links
+local function household(...)
+    local m = {}
+    for _, g in ipairs({ ... }) do m[#m + 1] = g end
+    table.sort(m)
+    local list = { { main = m[1], members = m } }
+    PP.AltsLive.Links = function() return { list = list, isolated = {}, sig = table.concat(m, ",") } end
+    PP.Roster.Model()
+    PP.Roster.Relink()
+end
+-- An officer's Bleu raider, logged in on the raider.
+me.rank, me.note = RANK.raider, "Bleu"
+WoW.guild.myRank = RANK.raider
+PP.Roster.Update()
+household(odile.guid, me.guid)
+local mode, team = PP.CoreLeadGate.Mode()
+eq(mode .. "|" .. tostring(team), "raider|bleu", "a household: the officer's Bleu raider keeps raider mode for Bleu")
+-- Its officer, logged in, leads nothing it didn't name: the picker.
+me.rank, me.note = RANK.lead, ""
+WoW.guild.myRank = RANK.lead
+odile.rank, odile.note = RANK.raider, "Bleu"
+PP.db.coreInviteTeam[me.guid] = nil     -- no team picked earlier
+PP.Roster.Update()
+household(odile.guid, me.guid)
+eq(PP.CoreLeadGate.Mode(), "lead", "a core lead without a team, its raider alt in Bleu: lead mode")
+eq(PP.CoreInviteTab.TeamFor("lead"), nil, "  its team not taken from the raider alt: the picker")
+-- Two core leads in one household: each logs in to its own team.
+me.note = "Lead Mauve"
+PP.Roster.Update()
+household(olaf.guid, me.guid)
+eq(PP.CoreInviteTab.TeamFor("lead"), "mauve", "two leads in one household: this character's own team, not the household's")
+-- The boxes are kept per GUID (F16): an untick survives a relink that
+-- changes the entry's key.
+me.note = "Lead Orange"
+PP.Roster.Update()
+household(odile.guid, olaf.guid)          -- a household that doesn't touch Orange's raiders
+SlashCmdList.PARSEPARTOUT("meneur")
+WoW.advance(0)
+Tab._test.view.ticked, Tab._test.view.touched = {}, true
+Tab.Redraw()
+check(rowOf("Cora Vallon") and rowOf("Cora Vallon").box:GetChecked(), "Cora ticked")
+click(rowOf("Cora Vallon"))
+check(not rowOf("Cora Vallon").box:GetChecked(), "  unticked")
+household(G["Bram Tilleul"], G["Cora Vallon"])   -- Bram and Cora found one person: its key is Bram's
+Tab.Redraw()
+check(rowOf("Bram Tilleul") and rowOf("Cora Vallon") == nil, "a relink: one entry, shown on Bram")
+check(not rowOf("Bram Tilleul").box:GetChecked(), "  still unticked: Cora's untick holds for the whole person")
+PP.AltsLive.Links = realLinks
+table.remove(WoW.guild.members)
+table.remove(WoW.guild.members)
+me.rank, me.note = RANK.lead, "Lead Orange"
+WoW.guild.myRank = RANK.lead
+PP.Roster.Update()
+PP.Roster.Relink()
+
+--------------------------------------------------------------------------------
 -- The line formats (pure)
 --------------------------------------------------------------------------------
 

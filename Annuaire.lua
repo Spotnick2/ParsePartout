@@ -301,11 +301,13 @@ function Annuaire.Tooltip(owner, c, p)
         local names = {}
         for _, a in ipairs(p.alts) do names[#names + 1] = Annuaire.Name(a) end
         GameTooltip:AddLine(L("TIP_ALTS", table.concat(names, ", ")), 0.8, 0.8, 0.8, true)
+        if p.household then GameTooltip:AddLine(L("TIP_ADDON"), 0.25, 1, 0.25, true) end
         local presence = Annuaire.Presence(p)
         if presence then GameTooltip:AddLine(presence, 0.8, 0.8, 0.8, true) end
     elseif p and p.main ~= c then
         GameTooltip:AddLine(L("TIP_MAIN", Annuaire.Name(p.main)), 0.8, 0.8, 0.8, true)
-        if c.linkGuess then GameTooltip:AddLine(L("TIP_GUESS"), 1, 0.82, 0, true) end
+        if c.linkSource == "addon" then GameTooltip:AddLine(L("TIP_ADDON"), 0.25, 1, 0.25, true)
+        elseif c.linkGuess then GameTooltip:AddLine(L("TIP_GUESS"), 1, 0.82, 0, true) end
     end
     if p and p.main == c and p.leads then
         GameTooltip:AddLine(L("LEADS", L("SECTION_" .. p.leads)), 1, 0.82, 0)
@@ -539,7 +541,7 @@ local function role(el)
     if el.kind ~= "person" and el.kind ~= "char" then return "" end
     local p = el.person
     if (el.char or p.main) ~= p.main then return "" end
-    local c = p.main
+    local c = p.lead or p.main      -- a household's rank is its highest-ranked character's (#5)
     if p.unlinked then return "|cffff8060" .. L("UNLINKED_" .. p.unlinked) .. "|r" end
     if el.section == "direction" then
         return GOLD .. esc(c.rank) .. "|r" .. (p.leads and (" · " .. Annuaire.TeamText(p.leads)) or "")

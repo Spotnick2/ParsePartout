@@ -250,6 +250,30 @@ function Live.Households()
     return households
 end
 
+-- What the directory merges (Directory.Build's `links`, #5 section 3): the
+-- households, the player's own excluded characters (no note joins them on
+-- this client), and `sig`, a text that changes exactly when they do
+-- (Roster.Relink). Empty with the switch off: notes alone.
+function Live.Links()
+    local out = { list = {}, isolated = {}, sig = "" }
+    local h = Live.Households()
+    if not h then return out end
+    local parts = {}
+    for _, hh in ipairs(h.list) do
+        out.list[#out.list + 1] = hh
+        parts[#parts + 1] = hh.main .. "=" .. table.concat(hh.members, ",")
+    end
+    local m = Live.Mine()
+    local ex = {}
+    for guid in pairs(m and m.excluded or {}) do
+        out.isolated[guid] = true
+        ex[#ex + 1] = guid
+    end
+    table.sort(ex)
+    if #parts > 0 or #ex > 0 then out.sig = table.concat(parts, ";") .. "|" .. table.concat(ex, ",") end
+    return out
+end
+
 handle = PP.ShareLive.Topic({
     code = "AL", saved = "altsClaims",
     receiving = Live.On,
@@ -325,6 +349,10 @@ PP.Roster.OnChange(function(what)
         if firstMissed and not sessionSent then changed() end
     end
 end)
+
+-- The directory follows the households (Roster.Relink rebuilds only when
+-- they changed).
+Live.OnChange(function() PP.Roster.Relink() end)
 
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, event)

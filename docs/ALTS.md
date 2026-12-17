@@ -458,8 +458,19 @@ it yet.
   compares BattleTags. The setting `alts`, with no Options page yet (D). Claims are exchanged and
   households resolved, but nothing uses them yet. Tests: `tests/test_alts_core.lua`.
 - **C2:** the `Directory.Build` merge and `Roster.Relink`, the persons' roles and teams, raid
-  invites, the Équipes drawer and `CraftersLive.MineChar`. Tests: additions to
-  `test_directory.lua`, `test_alts.lua`, `test_core_invite*.lua` and `test_crafters*.lua`.
+  invites, the Équipes drawer and `CraftersLive.MineChar`, and the tooltip's « Lien confirmé par
+  l'addon ». Every notes-only test stays as it was (no change to today's output); the household
+  fixtures (an officer with a Bleu raider, a raider with a Member bank alt as display main, two
+  teams and two core leads in one household, locked and isolated characters, a relink while an
+  invite is out) are in `test_directory.lua`, `test_core_invite.lua`, `test_core_invite_ui.lua`,
+  and end to end (claims to the directory, combat, « Pas à moi ») in `test_alts_core.lua`.
+  - As built: `AltsLive.Links()` gives `Directory.Build` the households, the player's excluded
+    characters (`isolated`) and a signature; `Roster.Relink()` rebuilds the held model only when
+    the signature changed, out of combat (else at `PLAYER_REGEN_ENABLED`), and notifies `"rows"`
+    once (AltsLive's `OnChange` already coalesces to 1 s). A household with fewer than two
+    characters on the roster, or whose main isn't there, is ignored. A locked character's note
+    links nothing, and a note naming one links through the chains to its household's main; the
+    households' own links are applied after the notes, so no loose reversal can move them.
 
 **D. UI.** The Options page, the tooltip, `Locale.lua` (French, then English), the README, the
 CHANGELOG, and `Releases.lua` regenerated.

@@ -491,6 +491,27 @@ check(listed:find("Kira Orage", 1, true) and listed:find("Mila Sauge", 1, true),
 -- Opening another team in the list switches the drawer.
 click(headerRow("bleu"))
 eq(D.Team(), "bleu", "opening Parse Bleu switches the drawer")
+-- An addon household (#5): Emma (Conclave, Orange) and Max (Bleu raider,
+-- offline), Emma the display main. Bleu's list shows Max, online on Emma.
+local function guidOf(name)
+    for _, m in ipairs(WoW.guild.members) do if m.name == name then return m.guid end end
+end
+local realLinks = PP.AltsLive.Links
+local hm = { guidOf("Emma Sapin"), guidOf("Max Tilleul") }
+table.sort(hm)
+PP.AltsLive.Links = function()
+    return { list = { { main = guidOf("Emma Sapin"), members = hm } }, isolated = {}, sig = "emma" }
+end
+PP.Roster.Relink()
+D.SelectTeam("bleu")
+local hdrawn = {}
+local _, hrows = WoW.drawList(teams.box, teams)
+for _, r in ipairs(hrows) do hdrawn[#hdrawn + 1] = (r.el.title or r.text:GetText()) .. "~" .. tostring(r.el.right) end
+local hlisted = table.concat(hdrawn, " | "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+check(hlisted:find("Max Tilleul~En ligne sur Emma Sapin", 1, true), "a household in Bleu: its Bleu raider, online on Emma")
+PP.AltsLive.Links = realLinks
+PP.Roster.Relink()
+D.SelectTeam("bleu")
 -- Closing keeps the search and the open sections.
 panel.search:SetText("kira")
 panel.search._scripts.OnTextChanged(panel.search)

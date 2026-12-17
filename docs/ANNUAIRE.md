@@ -66,6 +66,9 @@ plan, which Codex reviewed to consensus (2026-12-02).
   Orange` beside only a Rex Oak is Parse Orange), and a loose note with the label links nothing
   (`Rex — Parse Orange`). A differential check against v1.0.0's parser found no difference on
   60,000 random rosters whose notes lack `orange` (scratch script, not kept).
+- **The addon's households** (#5, `docs/ALTS.md` section 3) come before any note: their
+  characters are locked, a note naming one links to its household's main, and the tooltip says
+  « Lien confirmé par l'addon ». The rules below are for everyone else, unchanged.
 - **Alt links** come first, read from notes as members write them (the owner, 2026-12-02: "wing
   it" until officers have tools; this replaces the plan's "never a guess"). `Directory.LinkOf`:
   - `Main: X` (a colon) and `Alt de X`, `Alt of X`, `Alt d'X`, `Reroll de X`: explicit; the
