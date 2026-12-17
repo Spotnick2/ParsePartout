@@ -260,7 +260,8 @@ Each client that completes a pull announces it, so later clients find more holde
   - a pull starts with the newest identity whose own delay is over, then falls back to the older
     ones in order: a newer identity announced since keeps its own delay;
   - a holder counts as tried only once our `BQ` has left; a request the guards held back
-    (combat, a raid) ends the pull, its holder still a candidate after the cooldown;
+    (combat, a raid) ends the pull, its holder still a candidate after the cooldown; a send
+    that failed on its way (a timeout, the client's refusal) goes on to the next holder;
   - our own copy counts for freshness only while its guild is the team's assignment, so a core
     switched back to its old guild takes that guild's snapshot over a newer one of the other.
 
@@ -287,7 +288,9 @@ It then whispers `BD <id> <part>/<n> <payload>` lines, **one at a time**: each l
 10 s callback timeout behind the others (`Comm.lua:25-26`).
 - Each line's `still()` checks the asker's eligibility, the assignment and the identity again,
   against a settled roster: a complete read with none queued (Codex on #215: a demotion's roster
-  event coalesces for a second, and the model meanwhile shows the old rank).
+  event coalesces for a second, and the model meanwhile shows the old rank). A line held back
+  only for that is sent again once the read lands, checked afresh, within the asker's 60 s;
+  any other no ends the answer.
 - Rate: one answer per asker per minute, four a minute in total, and **at most two answers being
   sent at once** (G2): four full answers through Comm's pacer (2 lines/s) take 80 s, past the
   asker's 60 s. A request over a cap is dropped, as the others are.

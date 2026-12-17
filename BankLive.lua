@@ -260,12 +260,18 @@ function ask()
     -- A holder counts as tried only once our BQ has left (Codex on #215): a
     -- request the guards held back (combat, a raid) ends this pull, the
     -- holder still a candidate after the restriction and the cooldown.
-    PP.Comm.Send(line, "WHISPER", h.name, function(ok)
+    -- A send that failed on its way (a timeout, the client's refusal) moves
+    -- on to the next holder, this one tried (Codex on #215); only our own
+    -- guards' no ("stale", "guild") ends the pull.
+    PP.Comm.Send(line, "WHISPER", h.name, function(ok, code)
         if ok then
             tried[c.e.text] = tried[c.e.text] or {}
             tried[c.e.text][h.guid] = true
         elseif current() then
-            finish("blocked")
+            if code == "stale" or code == "guild" then return finish("blocked") end
+            tried[c.e.text] = tried[c.e.text] or {}
+            tried[c.e.text][h.guid] = true
+            nextHolder()
         end
     end, function() return current() and on() and home() and not busy() end, Live.PRIORITY)
     C_Timer.After(Live.FIRST, function()
@@ -397,24 +403,40 @@ local function onRequest(fields, sender)
     answers.times[#answers.times + 1] = t
     answers.active = answers.active + 1
     local guid, n = row.guid, #chunks
+    local deadline = t + Live.WHOLE
     -- Checked as each line leaves, against a settled roster (Codex on #215):
     -- while a roster event's read is queued, the model may still show a rank
-    -- the asker just lost.
+    -- the asker just lost. A line held back only for that is sent again once
+    -- the read lands (send's retry), checked afresh, before the asker's
+    -- WHOLE s are out; any other no ends the answer.
+    local unsettled = false
     local function still()
+        unsettled = false
         if not on() or not home() or busy() then return false end
-        if not PP.Roster.CompleteRows() or PP.Roster.Pending() then return false end
+        if not PP.Roster.CompleteRows() or PP.Roster.Pending() then
+            unsettled = true
+            return false
+        end
         local r = PP.Roster.Lookup(sender)
         local mm = model()
         return r ~= nil and r.guid == guid and r.name == sender and mm ~= nil
             and Bank.MaySee(mm, guid, e.key) and holding(e) ~= nil
     end
-    local function send(i)
+    local send
+    local function retry(i)
+        if now() >= deadline then answers.active = answers.active - 1 return end
+        send(i)
+    end
+    function send(i)
         if i > n then answers.active = answers.active - 1 return end
         local line = Wire.Encode("BD", id.hash, i .. "/" .. n, chunks[i])
-        PP.Comm.Send(line, "WHISPER", sender, function(ok)
-            if not ok then answers.active = answers.active - 1 return end
-            stats.sent = stats.sent + 1
-            send(i + 1)
+        PP.Comm.Send(line, "WHISPER", sender, function(ok, code)
+            if ok then
+                stats.sent = stats.sent + 1
+                return send(i + 1)
+            end
+            if code == "stale" and unsettled then return C_Timer.After(1, function() retry(i) end) end
+            answers.active = answers.active - 1
         end, still, Live.PRIORITY)
     end
     send(1)

@@ -210,6 +210,22 @@ eq(#sent("BD", "Dora Faure"), 1, "  nor once it is read")
 HOME.members[4].rank = 3
 PP.Roster.Update()
 
+-- A routine roster read during an answer: the held line goes once it lands
+-- (Codex on #215).
+fresh()
+WoW.advance(61)
+WoW.ctlHold = true
+hear("BQ", "Dora Faure", "WHISPER", bigId.text)
+WoW.ctlDeliver(1)
+WoW.fire("GUILD_ROSTER_UPDATE")                            -- nothing changed
+WoW.ctlDeliver()
+eq(#sent("BD", "Dora Faure"), 1, "a roster read queued: the next line waits")
+WoW.advance(3)
+WoW.ctlDeliver()
+WoW.ctlHold = false
+eq(#sent("BD", "Dora Faure"), bigN, "  the read in, nothing changed: the answer completes")
+eq(joined(sent("BD", "Dora Faure")), bigId.payload, "  whole")
+
 -- A worst-case bank through Comm's own pacer (F9: another ChatThrottleLib).
 fresh()
 WoW.advance(61)
@@ -307,6 +323,23 @@ check(bq("Bruno Lefort") ~= nil, "a fourth asked")
 answer("Bruno Lefort", S4, true)
 eq(Live._test.stats().rejected, 1, "  its gold changed on the way: refused")
 eq(banks()["core:orange"].items["2589"], 60, "  never saved")
+
+-- A BQ that fails on its way (not our guards): the next holder at once
+-- (Codex on #215).
+fresh()
+local dmin1, dmax1 = Live.DELAY_MIN, Live.DELAY_MAX
+Live.DELAY_MIN, Live.DELAY_MAX = 60, 60
+local S4b = snapOf("core:orange", "Parse Orange", T + 45, BANKALT, 3, { ["2589"] = 68 })
+announce("Bruno Lefort", Bank.Identity(S4b).text)
+announce("Dora Faure", Bank.Identity(S4b).text)
+WoW.addonFailTo = { ["Bruno Lefort"] = 9 }
+untilAsked(Live.DELAY_MAX + Live.TICK)
+WoW.addonFailTo = nil
+Live.DELAY_MIN, Live.DELAY_MAX = dmin1, dmax1
+eq(bq("Dora Faure"), Bank.Identity(S4b).text, "Bruno's BQ refused by the client: Dora asked at once")
+eq(Live._test.stats().timedout, 0, "  no timeout")
+answer("Dora Faure", S4b)
+eq(banks()["core:orange"].items["2589"], 68, "  hers saved")
 
 -- A raid holds the pull; it starts after, with no new BK (G1). Two banks,
 -- one cooldown.

@@ -520,7 +520,8 @@ C_ChatInfo = {
     end,
     SendAddonMessage = function(prefix, message, chatType, target)
         assert(#message <= 255, "an addon message over 255 bytes")
-        local result = WoW.addonResult or 0
+        -- WoW.addonFailTo[target]: a send to that one answers that code (#189).
+        local result = (WoW.addonFailTo and target and WoW.addonFailTo[target]) or WoW.addonResult or 0
         if result ~= 0 then return result end
         table.insert(WoW.addonSent, { prefix = prefix, message = message, chatType = chatType, target = target })
         if chatType == "GUILD" and guild() then
