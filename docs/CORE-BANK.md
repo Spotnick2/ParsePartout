@@ -1,8 +1,9 @@
 # Core banks and the guild bank, viewable anywhere (#189)
 
-**Status:** plan, v3 (2026-12-17). Codex (gpt-6.3-astra, high) reached consensus in 3 rounds:
+**Status:** plan, v3.1 (2026-12-17). Codex (gpt-6.3-astra, high) reached consensus in 3 rounds:
 14 findings (F1 to F14), all folded in, each change naming its finding. v3 also takes the owner's
-naming default (section 4). Next: PR A, the probe (section 9).
+naming default (section 4); v3.1 the owner's order, the data before the view (section 11), with
+Codex's G1 to G3 (a second consult, consensus in one round). Next: PR A, the probe (section 9).
 
 Some cores keep their bank alts in a guild of their own. Orange's is a guild named "Parse Orange",
 like the core itself: its guild bank
@@ -21,6 +22,8 @@ Parse Partout's own guild bank from anywhere, to the whole guild.
 4. Parse Partout's own guild bank is viewable from anywhere too.
 5. Gold is shown. The bank's own tab names aren't: the view is AltStable's Warband Bank layout
    (category tabs, one at a time or three side by side).
+6. **The data first, the view later:** recording and sharing ship and run in the guild for a
+   while before the window is built (section 11).
 
 Standing rules: nothing in combat or a loading screen; a kill switch; French first; guild data
 never goes into the repo, an issue or a fixture.
@@ -201,7 +204,26 @@ holds, compactly. At most 14 entries (6 cores and 8 ranks), split over the recor
 - It never announces a snapshot it couldn't send in full (the byte cap below, F9).
 - Everyone keeps each guildmate's newest announcement. `BK` sets `ask = true` (section 4).
 
-**Pull, of the bank the viewer shows only (F8).**
+**What starts a pull.** Until the view exists (section 11, the trial), a client pulls in the
+background (below); once it exists, the window showing a bank starts it, as here.
+
+**Background pull, the trial (the owner, 2026-12-17).** A client that may see a bank (section 3)
+and hears an eligible identity newer than its own copy pulls it unasked:
+- once a random 60 to 300 s has passed since it heard it, so a new snapshot doesn't bring every
+  client to its recorder at once;
+- one bank at a time, and at most one pull started every 10 min per client;
+- only out of combat and loading screens, and not while a raid instance or a battleground is
+  entered (`IsInInstance()`'s `raid` and `pvp`);
+- by the same request, holder order and assembly as below; a holder's caps don't change.
+Each client that completes a pull announces it, so later clients find more holders.
+- **Pending pulls are looked at again** (G1) when a restriction lifts (combat, a loading screen,
+  the instance) and when the cooldown ends, from the `BK` records already held: a record heard
+  again changes nothing in `Share`, so waiting for one could leave a client stale. A repeated
+  announcement of the same identity doesn't restart its delay. Eligibility, the assignment,
+  freshness and an online holder are checked again as the request starts; the switch going off
+  drops every pending pull.
+
+**Pull, of the bank the viewer shows (F8).**
 - When the window shows a bank, its client takes the newest eligible identity an online holder
   announces. If it is newer than its own copy, it whispers one request to one holder:
   `BQ <identity>`.
@@ -209,7 +231,7 @@ holds, compactly. At most 14 entries (6 cores and 8 ranks), split over the recor
   exhausted, the next newest identity that is still newer than its own copy comes next (F8).
 - Requests to one holder go one at a time. A newer announcement while the window is open starts
   over.
-- Nothing is pulled while the window is closed.
+- With the view built, nothing is pulled while the window is closed.
 
 **Answer (F6, F9).** A holder answers a `BQ` only if all of these hold:
 - it came on `WHISPER`, in the live home guild;
@@ -223,7 +245,9 @@ It then whispers `BD <id> <part>/<n> <payload>` lines, **one at a time**: each l
 `Comm.Send` when the previous one's completion callback comes back. So no line waits out Comm's
 10 s callback timeout behind the others (`Comm.lua:25-26`).
 - Each line's `still()` checks the asker's eligibility, the assignment and the identity again.
-- Rate: one answer per asker per minute, four a minute in total.
+- Rate: one answer per asker per minute, four a minute in total, and **at most two answers being
+  sent at once** (G2): four full answers through Comm's pacer (2 lines/s) take 80 s, past the
+  asker's 60 s. A request over a cap is dropped, as the others are.
 
 **Assemble.**
 - Only lines from the holder asked, for the identity asked.
@@ -365,9 +389,23 @@ only between the owner's own characters, never on GUILD or a channel.
   - `Bank.DEFAULT_GUILD`, `Bank.AuthorOf`, the lead's field, the consent, the kill switch and a
     minimal Options page;
   - recording only.
-- **C:** `BankLive.lua`: announce, pull and answer.
-- **D:** the view (`BankTabs.lua`, `BankPanel.lua`), the entry points, the rest of the Options
-  page, the docs.
+- **C:** `BankLive.lua`: announce, background pull and answer.
+  - `/pp banque` (`/pp bank`) as text: the banks the player may see, each one's age, gold,
+    distinct items and total quantity (a snapshot aggregates by item key, so slots can't be
+    counted, G3), its recorder, how many holders announce it, its short hash (two clients
+    compared at a glance), and whether a newer eligible identity is known.
+  - `/pp erreurs`: the session's counters, in memory only (G3): pulls started, completed and timed
+    out; answers started and refused by a cap; `BD` lines sent and received; why a pull waits now
+    (cooldown, combat, instance).
+  - Tests (G1, G2): a pull held by a raid and started after it with no new `BK`; two banks and
+    one cooldown; eligibility lost during the delay; four requests to one holder through the
+    pacer.
+- **The trial:** B and C ship in a release with no window. The guild records and shares; the
+  owner checks on their own clients that each bank arrives whole and stays current (`/pp banque`,
+  `/pp erreurs`, Bugsy) and how the traffic behaves.
+- **D, after the trial, when the owner decides:** the view (`BankTabs.lua`, `BankPanel.lua`), the
+  entry points, the rest of the Options page; the window then starts pulls, and the background
+  pull stays or goes on what the trial shows.
 
 ## 12. Settled with Codex, and the owner's open call
 

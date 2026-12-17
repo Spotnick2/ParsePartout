@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: PartoutProbe
-## Notes: Throwaway probe for Parse Partout: guild invites, whispers from clicks, addon messages, guild strings, notes, the group board's finder tab, the Armory pack's load and portraits, the publishing form's states, the board beside the V3 frames, PR D's two-client acceptance run and its rerun, the guild crafters' tab in the profession window (#8), Parse Partout's memory (#82), core invites (#107), the Raid-Helper paste and the client's JSON reader (#111), the Armory sheet's talent trees, tooltips, item links and docking (#134), which client APIs know the owner's characters on both accounts (#5). A ForeverProbe module: /fp partout
+## Notes: Throwaway probe for Parse Partout: guild invites, whispers from clicks, addon messages, guild strings, notes, the group board's finder tab, the Armory pack's load and portraits, the publishing form's states, the board beside the V3 frames, PR D's two-client acceptance run and its rerun, the guild crafters' tab in the profession window (#8), Parse Partout's memory (#82), core invites (#107), the Raid-Helper paste and the client's JSON reader (#111), the Armory sheet's talent trees, tooltips, item links and docking (#134), which client APIs know the owner's characters on both accounts (#5), the guild bank's reads and a 40-line addon whisper (#189). A ForeverProbe module: /fp partout
 ## Author: Spotnick
 ## Version: dev
 ## Dependencies: ForeverProbe
@@ -20,3 +20,4 @@ Invitations.lua
 RaidHelper.lua
 Fiche.lua
 Comptes.lua
+Banque.lua

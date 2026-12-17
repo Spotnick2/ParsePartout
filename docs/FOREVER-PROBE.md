@@ -72,6 +72,15 @@ timeout records a FAIL).
 | **R3** A real Raid-Helper export pasted and decoded by the client, read by shape only (fields, types, counts; its ids compared with the text's, digit for digit) | The parser's input, decoded in game. The same export, read offline on 2026-12-09, is in #111 (comment 7558806303). | raidhelper procedure |
 | **A6** A chat line's sender GUID (arg 12): plain, empty or secret, by chat type (guild, officer, party, raid, whisper, say) and context (in combat or not; outside, in a dungeon, in a raid); a plain one on the roster or not, or "roster unknown" while the roster isn't complete | Mains in chat (#63, step E of #5): whether a line can be matched to a character by GUID where it matters. Counts only. | comptes, listening from load (`/fp partout chat`) |
 | **A7** The "has come online" / "has gone offline" lines (`ERR_FRIEND_ONLINE_SS`, `ERR_FRIEND_OFFLINE_S` on `CHAT_MSG_SYSTEM`): a GUID (arg 12), a player link, and whether the name they give is exactly one roster member ("roster unknown" while the roster isn't complete) | The same, for presence lines. Counts only. | comptes, listening from load |
+| **B1** The guild bank's open: the interaction manager's GuildBanker show, `GUILDBANKFRAME_OPENED` (AltStable: never fires), when `GetNumGuildBankTabs()` turns non-zero | Core banks (#189, docs/CORE-BANK.md section 9): when the recorder may start. | banque procedure |
+| **B2** `QueryGuildBankTab(i)` on a tab the window isn't showing: does `GUILDBANKBAGSLOTS_CHANGED` follow, how soon, and does it fill that tab (cold, then warm) | Whether one open reads every viewable tab, without `SetCurrentGuildBankTab`. | banque procedure |
+| **B3** Completion: occupied slots whose link is missing, secrets, a random-suffix item; the tabs' fingerprints cold and warm | The recorder's complete-or-nothing rule (F10). | banque procedure |
+| **B4** Interference: the shown tab before, during and 2 s after a sweep; the owner clicking tabs, Log and Info during a slow sweep; an item moved mid-sweep; the vault closed and reopened quickly | That the recorder never disturbs the window (F10). | banque procedure |
+| **B5** The slots after the window closes: still readable, the same fingerprints? | Whether a read may finish after a close. | banque procedure |
+| **B6** `GetGuildBankMoney()`: readable or secret | Gold in a snapshot. | banque procedure |
+| **B7** `GetGuildInfo`'s rank index against the roster's own row, in Parse Partout and in a core's bank guild | The snapshot's `rank` (section 3). Names are never saved: "Parse Partout" or "another guild". | banque procedure |
+| **B8** A whole read: time and allocations | The recorder's frame budget. | banque procedure |
+| **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
 
@@ -121,6 +130,26 @@ ours: booleans). For everyone else, counts only. No BattleTag, account id, other
 GUID is saved or logged (`test_probe.lua` checks it). Nothing is sent. From load, whatever the
 procedure, it also counts what chat lines carry for #63 (A6, A7): listen only, counts by chat
 type and context, `/fp partout chat`.
+
+**banque** (#189, one client at a guild vault: the owner's bank alt in the Parse Orange guild,
+then a Parse Partout character at Parse Partout's). Deploy `-Probe`, stand at the vault, out of
+combat, `/fp steps partout banque`. The probe logs every bank event in order (with the tab count
+and the shown tab) and reads the client's slots: per tab its flags (whether it has a name, never
+the name), occupied, linked, link missing, secret and random-suffix counts, the distinct ids and a
+fingerprint of its sorted `id:count` entries. The steps: the open (B1); a read before anything is
+asked; a cold and a warm sweep, each viewable tab asked with `QueryGuildBankTab` one at a time and
+read on its `GUILDBANKBAGSLOTS_CHANGED` or after 3 s (B2, B3); the owner's yes/no on the window;
+a slow sweep while the owner clicks tabs, Log and Info, and one while they move an item (B4); a read after
+the close (B5); a quick close and reopen; the cost (B8). It never calls `SetCurrentGuildBankTab`.
+Saved in `PartoutProbeDB.banque` (`events`, `reads`, `sweeps`, `cost`): no guild, tab or
+character name, no item link (`test_probe_banque.lua` checks it). Then the same at the other vault.
+
+**murmure** (#189, the owner's two clients with the probe). On A, `/fp partout cible <Name>`
+names B's character (the owner's own, saved on A only), then `/fp steps partout murmure`: 40 lines of 250
+bytes by WHISPER on the test prefix through ChatThrottleLib at BULK (each callback's time), then
+40 through a raw pacer, one per 0.5 s (B9). B counts what arrives per run and mode (arrived,
+duplicates, after a higher line, not 250 bytes, how long), never the sender: `/fp partout recu`.
+Never GUILD or a channel. `/reload` both.
 
 **finder** (#6, one client; a level 60 first, a low character worth a second run). The finder at
 login and now (P1); the class's roles (P11); the activities, each one's size and levels, and every
