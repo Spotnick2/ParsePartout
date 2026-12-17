@@ -373,8 +373,9 @@ continent.
 - **Une zone, jamais une position** : le jeu ne dit rien de plus précis. La pastille est au milieu de
   la zone, et l'addon n'envoie rien.
 - Votre personnage n'est pas compté.
-- **Pour la masquer** : décochez **Membres de la guilde** dans le menu des filtres de la carte. La page
-  d'options **Carte du monde** l'éteint tout à fait, menu compris.
+- **Pour masquer les pastilles** : cliquez sur ce coin de la carte, ou décochez **Membres de la guilde**
+  dans le menu de ses filtres. Le coin reste, en gris : un autre clic les ramène. La page d'options
+  **Carte du monde** éteint tout, coin et menu compris.
 
 ## Les noms d'objets
 
@@ -441,7 +442,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Description et outils des recettes** | coché |
 | | **Répondre aux !pp artisan de la guilde** | coché |
 | Carte du monde | **La guilde sur la carte du monde** | coché |
-| | **Afficher les membres de la guilde** (aussi dans le menu des filtres de la carte) | coché |
+| | **Afficher les membres de la guilde** (aussi dans le coin de la carte et le menu de ses filtres) | coché |
 | Noms d'objets | **Nom de l'objet dans l'autre langue** | décoché |
 | Versions | **Partager la version de l'addon avec la guilde** | coché |
 | | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
@@ -881,8 +882,9 @@ their names, levels and teams. On the map of Azeroth, one badge per continent.
 - **A zone, never a position**: the game says nothing finer. The badge sits in the middle of the zone,
   and the addon sends nothing.
 - Your own character isn't counted.
-- **To hide it**: untick **Guildmates** in the map's filter menu. The **World map** options page
-  turns it off altogether, the menu's entry included.
+- **To hide the badges**: click that corner of the map, or untick **Guildmates** in its filter menu.
+  The corner stays, in grey: another click brings them back. The **World map** options page turns
+  everything off, the corner and the menu's entry included.
 
 ### Item names
 
@@ -947,7 +949,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **Recipe descriptions and tools** | ticked |
 | | **Answer the guild's !pp craft** | ticked |
 | World map | **The guild on the world map** | ticked |
-| | **Show guildmates** (also in the map's filter menu) | ticked |
+| | **Show guildmates** (also in the map's corner and its filter menu) | ticked |
 | Item names | **The item's name in the other language** | unticked |
 | Versions | **Share the addon's version with the guild** | ticked |
 | | **Tell me when a newer version of the addon is out** | ticked |

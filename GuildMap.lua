@@ -94,8 +94,8 @@ function GuildMap.Bubbles(places, shown, parentOf)
     return out
 end
 
--- The corner badge, or nil when there is nobody to count. On a zone's map
--- (isZone: one of the data's, never the map's type), who is there:
+-- The corner badge, a count of 0 included: it is also the switch (#176). On a
+-- zone's map (isZone: one of the data's, never the map's type), who is there:
 --   { here = true, count, people }
 -- On any other, everyone online:
 --   { count, zones = places on a map, elsewhere = the others, unknown = n }
@@ -104,7 +104,7 @@ function GuildMap.Corner(places, shown, isZone)
         for _, p in ipairs(places) do
             if p.map == shown then return { here = true, count = p.count, people = p.people } end
         end
-        return nil
+        return { here = true, count = 0, people = {} }
     end
     local c = { count = 0, zones = {}, elsewhere = {}, unknown = 0 }
     for _, p in ipairs(places) do
@@ -113,7 +113,7 @@ function GuildMap.Corner(places, shown, isZone)
         elseif p.text ~= "" then c.elsewhere[#c.elsewhere + 1] = p
         else c.unknown = p.count end
     end
-    return c.count > 0 and c or nil
+    return c
 end
 
 -- The first `max` of a list, and how many are left out. One line over the

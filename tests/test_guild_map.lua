@@ -72,12 +72,14 @@ eq(#C.Bubbles({ { text = "x", map = 30, count = 1, people = {} } }, 1, parentOf)
 
 local c = C.Corner(places, 11, isZone)
 check(c.here and c.count == 3 and #c.people == 3, "a zone's corner: who is here")
-eq(C.Corner({}, 11, isZone), nil, "  nobody: none")
+c = C.Corner({}, 11, isZone)
+check(c.here and c.count == 0 and #c.people == 0, "  nobody: zero here")
 c = C.Corner(places, 10, isZone)
 eq(c.count, 8, "any other map's: everyone online")
 eq(#c.zones .. " " .. #c.elsewhere .. " " .. c.unknown, "3 1 1", "  zones, elsewhere and unknown apart")
 eq(c.elsewhere[1].text, "Les Mortemines", "  a dungeon is elsewhere")
-eq(C.Corner({}, 10, isZone), nil, "  nobody online: none")
+c = C.Corner({}, 10, isZone)
+check(not c.here and c.count == 0 and #c.zones == 0, "  nobody online: zero")
 
 local many = {}
 for i = 1, 16 do many[i] = i end
@@ -158,6 +160,23 @@ local function none(what)
     eq(showing(), 0, "  nor one left over")
     check(corner() == nil or not corner():IsShown(), "  no corner")
 end
+-- Hidden by the tick or the badge's click: only the badge, greyed out.
+local function hidden(what)
+    eq(#Live._test.bubbles(), 0, what .. ": no bubble")
+    eq(showing(), 0, "  nor one left over")
+    check(corner():IsShown(), "  the corner stays")
+    eq(plain(corner().text:GetText()), "Membres de la guilde", "  without a count")
+    eq(corner().edge._color[1], 0.5, "  in grey")
+end
+-- Shown, but the roster can't be read: the switch without a count.
+local function waiting(what)
+    eq(#Live._test.bubbles(), 0, what .. ": no bubble")
+    eq(showing(), 0, "  nor one left over")
+    check(corner():IsShown(), "  the corner stays")
+    eq(plain(corner().text:GetText()), "Membres de la guilde", "  without a count")
+    eq(corner().edge._color[1], Live.GOLD[1], "  in gold")
+end
+local function click() corner()._scripts.OnClick(corner(), "LeftButton") end
 eq(next(PP.failures), nil, "loading records no failure")
 
 none("the map closed")
@@ -203,7 +222,8 @@ fx.room(1000); fx.size(1002, 668); fx.zoom(1)
 WoW.tick()
 eq(bubbleOf(DARKSHORE)._level, 2101, "over the zone's highlight")
 eq(bubbleOf(DARKSHORE)._mouse, false, "a bubble takes no mouse")
-eq(corner()._clicks, false, "  nor the corner a click")
+eq(table.concat(corner()._registeredClicks, " "), "LeftButtonUp", "  the corner, a left click")
+eq((at(corner())), "BOTTOMRIGHT BOTTOMRIGHT -4.00 37.00", "  above the quest log's toggle, whose left is RestedXP's")
 
 -- The tooltips.
 b = bubbleOf(DARKSHORE)
@@ -238,7 +258,7 @@ eq(tip(), "Kalimdor\nSombrivage (Darkshore)\t2\nDurotar\t1", "a continent's: its
 for _, w in ipairs(Live._test.bubbles()) do w._mouseOver = false end
 WoW.tick()
 corner()._scripts.OnEnter(corner())
-eq(tip(), "Membres de la guilde\nSombrivage (Darkshore)\t2\nDurotar\t1\nStrangleronce\t1\nAilleurs\nLes Mortemines\t1",
+eq(tip(), "Membres de la guilde\nSombrivage (Darkshore)\t2\nDurotar\t1\nStrangleronce\t1\nAilleurs\nLes Mortemines\t1\nCliquez pour masquer",
    "the corner's: every place, the dungeons apart")
 corner()._scripts.OnLeave(corner())
 eq(GameTooltip:IsShown(), false, "  left: it closes")
@@ -247,12 +267,13 @@ WoW.tick()
 eq(shownBubbles(), "", "a zone's map: no bubble")
 eq(plain(corner().text:GetText()), "2 ici", "  the corner says who is here")
 corner()._scripts.OnEnter(corner())
-eq(tip(), "Membres de la guilde\n60 Garance Orme\tOrange\n31 Basile Houx\t ", "  and names them")
+eq(tip(), "Membres de la guilde\n60 Garance Orme\tOrange\n31 Basile Houx\t \nCliquez pour masquer", "  and names them")
 fx.go(STRANGLE)
 WoW.guild.members[5].zone = "Durotar"
 PP.Roster.Update()
-check(not corner():IsShown(), "nobody here: no corner")
-eq(GameTooltip:IsShown(), false, "  and its open tooltip goes")
+eq(plain(corner().text:GetText()), "0 ici", "nobody here: the corner says so")
+eq(tip(), "Membres de la guilde\nCliquez pour masquer", "  and its open tooltip follows")
+corner()._scripts.OnLeave(corner())
 
 -- A roster read while the map shows; one that changed nothing draws nothing.
 fx.go(1414)
@@ -265,7 +286,15 @@ WoW.tick(); WoW.tick()
 eq(draws, 0, "an unchanged read and idle frames draw nothing")
 WoW.guild.members[4].online = WoW.MarkSecret({}, "online")
 PP.Roster.Update()
-none("a presence the client hides")
+waiting("a presence the client hides")
+corner()._scripts.OnEnter(corner())
+eq(tip(), "Membres de la guilde\nEn attente de la liste de la guilde\nCliquez pour masquer", "  its tooltip says why")
+click()
+hidden("  a click then hides")
+eq(tip(), "Membres de la guilde\nCliquez pour afficher", "    its tooltip following")
+click()
+waiting("  another shows: the switch is still there")
+corner()._scripts.OnLeave(corner())
 WoW.guild.members[4].online = true
 PP.Roster.Update()
 eq(shownBubbles(), "Durotar 2, Sombrivage 2", "  back with it")
@@ -278,15 +307,63 @@ eq(items[2].isSelected(), true, "  ticked by default")
 items[2].select()
 eq(items[2].isSelected(), false, "a click unticks it")
 eq(rawget(PP.db, "guildMapShown"), false, "  saved")
-none("unticked, the map still open")
+hidden("unticked, the map still open")
 WoW.tick()
 PP.Roster.Update()
 map:Hide(); map:Show()
-none("  nor after a tick, a read or a new opening")
+hidden("  the same after a tick, a read or a new opening")
 eq(#fx.menu(), 2, "  the menu keeps its tick, to bring them back")
 items[2].select()
 eq(shownBubbles(), "Durotar 2, Sombrivage 2", "ticked again: drawn at once")
 eq(rawget(PP.db, "guildMapShown"), nil, "  the default isn't saved")
+eq(corner().edge._color[1], Live.GOLD[1], "  the corner in gold again")
+
+-- The corner's click (#176): the same setting as the menu's tick.
+local asks, ask = 0, PP.Roster.Request
+PP.Roster.Request = function(...) asks = asks + 1; return ask(...) end
+corner()._scripts.OnEnter(corner())
+click()
+hidden("a click on the corner")
+eq(fx.menu()[2].isSelected(), false, "  the menu's tick follows")
+eq(tip(), "Membres de la guilde\nCliquez pour afficher", "  its tooltip too, at once")
+fx.go(STRANGLE)
+WoW.tick()
+map:Hide(); map:Show()
+hidden("  hidden on another map, and at a new opening")
+eq(asks, 0, "  and the roster isn't asked for")
+click()
+eq(plain(corner().text:GetText()), "0 ici", "shown again where nobody is: the corner is still there")
+eq(asks, 1, "  the roster asked for")
+click()
+local completeRows = PP.Roster.CompleteRows
+PP.Roster.CompleteRows = function() return nil end
+map:Hide(); map:Show()
+hidden("hidden, opened before the roster is complete")
+click()
+waiting("  shown then: the switch stays")
+PP.Roster.CompleteRows = completeRows
+fx.go(1414)
+WoW.tick()
+eq(shownBubbles(), "Durotar 2, Sombrivage 2", "  and the bubbles are back")
+bubbleOf(DUROTAR)._mouseOver = true
+WoW.tick()
+eq(GameTooltip:GetOwner(), bubbleOf(DUROTAR), "a bubble's tooltip is up")
+fx.menu()[2].select()
+eq(GameTooltip:IsShown(), false, "  hidden from the menu: it goes")
+for _, w in ipairs(Live._test.all()) do w._mouseOver = false end
+S.SetGuildMap(false)
+none("hidden, then the module off")
+S.SetGuildMap(true)
+hidden("  on again: still hidden")
+InputUtil = { IsGamepadUIEnabled = function() return true end }
+WoW.tick()
+none("hidden, with the gamepad")
+InputUtil = nil
+WoW.tick()
+hidden("  back to the mouse")
+click()
+eq(shownBubbles(), "Durotar 2, Sombrivage 2", "shown again")
+PP.Roster.Request = ask
 
 -- The module's switch: nothing drawn, no menu entry, at once.
 S.SetGuildMap(false)
