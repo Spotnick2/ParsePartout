@@ -116,12 +116,24 @@ end
 -- Resolves every team's bank guild and saves the bank alt's table. Only at
 -- home with a complete directory and the switch on; elsewhere the saved
 -- table stands.
+-- Who hears that the banks changed: a resolution, a snapshot saved (PR C,
+-- BankLive announces from both).
+local listeners = {}
+function Rec.OnChange(fn) listeners[#listeners + 1] = fn end
+local function notify(what)
+    for _, fn in ipairs(listeners) do
+        local ok, err = pcall(fn, what)
+        if not ok then API.Fail("bank listener", err) end
+    end
+end
+
 function Rec.Resolve()
     local m = model()
     if not m or not Rec.On() then return nil end
     local sources
     teams, sources = Bank.Resolve(m, choices())
     PP.db.bankSources = sources
+    notify("resolved")
     return teams
 end
 
@@ -339,6 +351,7 @@ function read()
         banks[key] = snap
         R.key, R.snap = key, snap
         stats.recorded, stats.last = stats.recorded + 1, nil
+        notify("saved")
     else
         stats.kept, stats.last = stats.kept + 1, "empty"
     end
@@ -356,7 +369,9 @@ local function moneyNow()
     if not okR or secret(rank) or rank ~= R.snap.rank then return end
     local okM, money = call("GetGuildBankMoney")
     if not okM or secret(money) or type(money) ~= "number" then return end
+    if R.snap.money == money then return end
     R.snap.money, R.snap.at = money, math.max(now(), R.snap.at)
+    notify("saved")
 end
 
 local frame = CreateFrame("Frame")

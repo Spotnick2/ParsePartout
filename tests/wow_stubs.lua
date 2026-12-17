@@ -1022,8 +1022,12 @@ function WoW.menuRoot()
     return root
 end
 
--- "!pp" questions (#90): IsInInstance answers WoW.inInstance.
-function IsInInstance() return WoW.inInstance == true, WoW.inInstance and "party" or "none" end
+-- "!pp" questions (#90): IsInInstance answers WoW.inInstance: true (a
+-- dungeon), or the instance type itself ("raid", "pvp"; the banks, #189).
+function IsInInstance()
+    if type(WoW.inInstance) == "string" then return true, WoW.inInstance end
+    return WoW.inInstance == true, WoW.inInstance and "party" or "none"
+end
 
 -- WowTestKit #149: GetServerTime (the shared records' revs, #5): a fixed
 -- epoch plus the stub clock, so it moves with WoW.advance.

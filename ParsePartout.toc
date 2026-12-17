@@ -50,6 +50,7 @@ ShareLive.lua
 AltsLive.lua
 ChatMainsLive.lua
 BankRecord.lua
+BankLive.lua
 GroupesLive.lua
 Annuaire.lua
 GuildMapData.lua

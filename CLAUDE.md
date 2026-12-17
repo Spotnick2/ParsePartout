@@ -128,7 +128,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` →
+`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` → `BankLive.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
@@ -295,9 +295,16 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   only (more records nothing until the two-tab probe run, FOREVER-PROBE.md B2), read once the
   window's own updates settle, an incomplete read tried again, an empty read never over one with
   items; `ParsePartoutDB.banks`, nothing sent). Its switch `bank`, on by default, its page
-  « Banques » (the switch, the lead's field, the consents, the rank rule). Tests:
+  « Banques » (the switch, the lead's field, the consents, the rank rule). PR C, the sharing:
+  `Bank.lua`'s snapshot on the wire (`Payload`, `Identity`, `Chunks`, `Newer`, `ParseEntry`)
+  and `MaySee` (the guild's bank to the same rank, a core's to its leads and raiders, never by a
+  guessed link); **`BankLive.lua`** (the `BK` topic, the identities held; the background pull, a
+  60-300 s delay, one pull every 10 min, never in combat, a loading screen, a raid or a
+  battleground, `BQ` whispered to one holder at a time, the `BD` lines checked whole; the answer,
+  to an asker our own directory allows, one per asker a minute, 4 a minute, 2 at once, each line
+  checked as it leaves; `/pp banque` as text, its counters in `/pp erreurs`). Tests:
   `tests\test_bank.lua`, `tests\test_bank_record.lua` (the guild bank and StaticPopup stubs in
-  `wow_stubs.lua`).
+  `wow_stubs.lua`), `tests\test_bank_live.lua`.
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the
