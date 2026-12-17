@@ -199,6 +199,24 @@ WoW.guildBank.money = 200000
 WoW.fire("GUILDBANK_UPDATE_MONEY")
 WoW.advance(1.5)
 eq(banks()["guild#2"].money, 200000, "gold alone deposited (the money event only): recorded again")
+-- Gold withdrawn, then the vault closed before the settle (Codex on #192):
+-- the balance already saved.
+WoW.guildBank.money = 150000
+WoW.fire("GUILDBANK_UPDATE_MONEY")
+eq(banks()["guild#2"].money, 150000, "gold withdrawn: the balance saved at once, before any close")
+WoW.closeBank()
+WoW.advance(2)
+eq(banks()["guild#2"].money, 150000, "  closed right after: it stands")
+eq(banks()["guild#2"].items["4306"], 5, "  the items untouched")
+WoW.guildBank.money = 200000
+WoW.openBank()
+WoW.advance(1.5)
+WoW.combat = true
+WoW.guildBank.money = 1
+WoW.fire("GUILDBANK_UPDATE_MONEY")
+eq(banks()["guild#2"].money, 200000, "in combat: the gold not saved")
+WoW.combat = false
+WoW.guildBank.money = 200000
 WoW.closeBank()
 WoW.guildBank.tabs[1].slots[9] = nil
 WoW.fire("GUILDBANKBAGSLOTS_CHANGED")

@@ -337,10 +337,26 @@ function read()
     local key = Bank.StoreKey(snap)
     if Bank.Replaces(banks[key], snap) then
         banks[key] = snap
+        R.key, R.snap = key, snap
         stats.recorded, stats.last = stats.recorded + 1, nil
     else
         stats.kept, stats.last = stats.kept + 1, "empty"
     end
+end
+
+-- The gold changed while a vault this open already recorded is still open
+-- (Codex on #192): its balance is saved at once, as the vault may close
+-- before the settle's read. Only into the snapshot this open saved, still the
+-- stored one, under the same guards (the switch, combat, the guild, the
+-- rank); the items wait for the read.
+local function moneyNow()
+    if not R or not R.snap or R.gen ~= opens or not open or not Rec.On() or API.InCombat() then return end
+    if API.GuildKey() ~= R.guild or dbTable("banks")[R.key] ~= R.snap then return end
+    local okR, _, _, rank = call("GetGuildInfo", "player")
+    if not okR or secret(rank) or rank ~= R.snap.rank then return end
+    local okM, money = call("GetGuildBankMoney")
+    if not okM or secret(money) or type(money) ~= "number" then return end
+    R.snap.money, R.snap.at = money, math.max(now(), R.snap.at)
 end
 
 local frame = CreateFrame("Frame")
@@ -358,6 +374,7 @@ frame:SetScript("OnEvent", function(_, event, a1)
         -- A gold-only deposit or withdrawal comes with the money event alone
         -- (Codex on #192): read again, the same settle and guards. Only once
         -- the slots have come: the money alone never starts the first read.
+        moneyNow()
         if R and slotsSeen > 0 then schedule(Rec.SETTLE) end
     elseif event == "PLAYER_REGEN_ENABLED" then
         if R and slotsSeen > 0 then schedule(Rec.SETTLE) end

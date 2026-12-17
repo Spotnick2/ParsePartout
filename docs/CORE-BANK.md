@@ -188,8 +188,10 @@ Anywhere else it does nothing.
   records nothing** (counted in `/pp erreurs`). A one-tab bank is the tab the window shows, read
   after the window's own update following the open (measured loaded then, section 9). It is
   read again after each later update while the window is open, `GUILDBANK_UPDATE_MONEY` included:
-  a gold-only deposit or withdrawal comes with that event alone (Codex on #192). The money event
-  never starts the first read; only a slots update does.
+  a gold-only deposit or withdrawal comes with that event alone (Codex on #192). Once this open
+  has saved a snapshot, the event also writes the new balance into it at once, under the same
+  guards (the switch, combat, the guild, the rank), as the vault may close before the settle.
+  The money event never starts the first read; only a slots update does.
 - It never calls `SetCurrentGuildBankTab` and never clicks a tab. The probe checks the window's
   shown tab doesn't move.
 - A slot gives an item key (its ID, plus its random suffix when it has one) and a count. Every
