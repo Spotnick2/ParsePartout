@@ -20,13 +20,18 @@
 --     shape and whether it equals the logged-in character's; a count for
 --     everyone else;
 --   - Battle.net: BNGetInfo's BattleTag readable (its shape only), and
---     C_BattleNet.GetAccountInfoByGUID per owner character: an answer, the
---     BattleTag EQUAL to ours, the account id equal, gameAccountInfo's
---     playerGuid equal to the GUID asked; a count of equal BattleTags among
---     everyone else online (should be 0);
+--     C_BattleNet.GetAccountInfoByGUID per owner character, online or not:
+--     an answer, the BattleTag EQUAL to ours, the account id equal,
+--     gameAccountInfo's playerGuid (absent, secret, the GUID asked or
+--     another); a count of equal BattleTags among everyone else online
+--     (should be 0);
 --   - the time and memory each predicate costs per call, for the whole roster.
 -- Never saved or logged: a BattleTag, an account id, another player's name or
 -- GUID. The owner's own characters are saved by name and GUID.
+--
+-- The owner characters come from the roster and from what earlier reads
+-- found (this account's, the declared names' GUIDs), so the early scans, made
+-- before the roster arrives, still ask about them.
 --
 -- Also counted from load: the Battle.net and club presence events (counts
 -- only, never their arguments: friend ids). And, for mains in chat (#63, step
@@ -52,6 +57,8 @@ local function db()
     local d = PartoutProbeDB.comptes
     d.own = d.own or {}            -- [guid] = name: this account's characters seen by the probe
     d.other = d.other or {}        -- names the owner declared on his other account(s)
+    d.otherGuids = d.otherGuids or {}  -- [guid] = name: those names found on a roster, kept for the
+                                       -- early scans, whose roster may be empty (Codex on #174)
     d.samples = d.samples or {}    -- [label] = a scan
     return d
 end
@@ -99,9 +106,37 @@ local function owners(rows)
             out[r.guid] = { name = r.name, kind = "account" }
         elseif wanted[lower(r.name)] then
             out[r.guid] = { name = r.name, kind = "other" }
+            d.otherGuids[r.guid] = r.name
         end
     end
     return out
+end
+
+-- Every owner character the probe knows, on this roster or not: the roster's
+-- (owners) plus the GUIDs carried from earlier reads (this account's, Parse
+-- Partout's craftersOwn, the declared names found before), so a scan made
+-- before the roster arrives still asks about them. { guid, name, kind, row }:
+-- row is the roster row, nil when not on this roster.
+local function ownerList(rows)
+    local d, me = db(), UnitGUID("player")
+    local byGuid = {}
+    for _, r in ipairs(rows) do byGuid[r.guid] = r end
+    local list, seen = {}, {}
+    local function add(guid, name, kind)
+        if seen[guid] or type(guid) ~= "string" or isSecret(guid) then return end
+        seen[guid] = true
+        if guid == me then kind = "self" end
+        list[#list + 1] = { guid = guid, name = name, kind = kind, row = byGuid[guid] }
+    end
+    for guid, o in pairs(owners(rows)) do add(guid, o.name, o.kind) end
+    if type(me) == "string" then add(me, d.own[me] or "(self)", "self") end
+    for guid, name in pairs(d.own) do add(guid, name, "account") end
+    local ppOwn = type(ParsePartoutDB) == "table" and rawget(ParsePartoutDB, "craftersOwn")
+    if type(ppOwn) == "table" then
+        for guid in pairs(ppOwn) do add(guid, "(this account)", "account") end
+    end
+    for guid, name in pairs(d.otherGuids) do add(guid, name, "other") end
+    return list
 end
 
 -- The guild club's members by GUID: { isSelf, bnet = bnetAccountId } (raw: compared, never saved).
@@ -155,7 +190,9 @@ local function scan(label)
     if InCombatLockdown() then return nil, "in combat: not scanned (the club is secret there)" end
     recordSelf()
     local rows, complete, total = roster()
-    local own = owners(rows)
+    local ownList = ownerList(rows)
+    local own = {}
+    for _, o in ipairs(ownList) do own[o.guid] = o end
     local s = { label = label, at = time(), uptime = GetTime(), complete = complete, rows = #rows, total = total,
                 chars = {}, others = { n = 0, online = 0, related = { t = 0, f = 0, other = 0 },
                                        bnetInfo = 0, tagEqual = 0, clubBnet = 0 } }
@@ -193,11 +230,32 @@ local function scan(label)
         s.myInfo = myInfo and { tagEqualsBNGetInfo = myTag ~= nil and myInfo.battleTag == myTag, id = shape(myInfo.bnetAccountID) }
             or "none"
     end
+    -- The cost is timed over the online roster (what the addon would ask);
+    -- every owner character is asked too, online, offline or not on this
+    -- roster, so A2 sees what Battle.net says of a character that just logged
+    -- out or was switched away from (Codex on #174).
     local online = {}
     for _, r in ipairs(rows) do if r.online then online[#online + 1] = r.guid end end
     local bn, bnCost = {}, nil
-    if hasBnet then bn, bnCost = timed(bnetOf, online) end
+    if hasBnet then
+        bn, bnCost = timed(bnetOf, online)
+        for _, o in ipairs(ownList) do
+            if not bn[o.guid] then
+                local ok, v = pcall(bnetOf, o.guid)
+                bn[o.guid] = ok and { v = v } or { err = true }
+            end
+        end
+    end
     s.bnetCost = bnCost or "absent"
+    -- The predicate too, for owner characters the roster doesn't have (yet).
+    if relatedFn() then
+        for _, o in ipairs(ownList) do
+            if not rel[o.guid] then
+                local ok, v = pcall(related, o.guid)
+                rel[o.guid] = ok and { v = v } or { err = true }
+            end
+        end
+    end
 
     local function relText(r)
         if not r then return "absent" end
@@ -205,28 +263,45 @@ local function scan(label)
         if isSecret(r.v) then return "<secret>" end
         return tostring(r.v)
     end
+    -- gameAccountInfo.playerGuid is optional in 71427's dump: absent, secret,
+    -- the GUID asked, or another one, told apart (Codex on #174).
+    local function playerGuidOf(info, guid)
+        if not info then return "no answer" end
+        if isSecret(info.gameAccountInfo) then return "<secret>" end
+        local gai = type(info.gameAccountInfo) == "table" and info.gameAccountInfo or nil
+        if not gai then return "no game account" end
+        local pg = gai.playerGuid
+        if isSecret(pg) then return "<secret>" end
+        if pg == nil or pg == "" then return "absent" end
+        return pg == guid and "match" or "mismatch"
+    end
+    local function infoOf(b)
+        return b and not b.err and type(b.v) == "table" and not isSecret(b.v) and b.v or nil
+    end
+    for _, o in ipairs(ownList) do
+        local b = bn[o.guid]
+        local info = infoOf(b)
+        local cl = club[o.guid]
+        local gai = info and not isSecret(info.gameAccountInfo) and type(info.gameAccountInfo) == "table" and info.gameAccountInfo or nil
+        s.chars[#s.chars + 1] = {
+            name = o.name, kind = o.kind, guid = o.guid,
+            onRoster = o.row ~= nil, online = o.row and (o.row.online == true),
+            related = relText(rel[o.guid]),
+            clubSelf = cl and show(cl.isSelf) or "no row",
+            clubBnet = cl and shape(cl.bnet) or "no row",
+            clubBnetSame = cl and myClub and cl.bnet ~= nil and not isSecret(cl.bnet) and cl.bnet == myClub.bnet or false,
+            bnet = (b == nil and "absent") or (b.err and "error") or (info == nil and shape(b.v)) or "answer",
+            tagEqual = info ~= nil and myTag ~= nil and not isSecret(info.battleTag) and info.battleTag == myTag or false,
+            idEqual = info ~= nil and myId ~= nil and not isSecret(info.bnetAccountID) and info.bnetAccountID == myId or false,
+            playerGuid = playerGuidOf(info, o.guid),
+            gameOnline = gai and show(gai.isOnline) or "none",
+        }
+    end
     for _, r in ipairs(rows) do
-        local o = own[r.guid]
         local rr = rel[r.guid]
-        local b = bn[r.guid]
-        local info = b and not b.err and type(b.v) == "table" and not isSecret(b.v) and b.v or nil
+        local info = infoOf(bn[r.guid])
         local cl = club[r.guid]
-        if o then
-            local gai = info and type(info.gameAccountInfo) == "table" and info.gameAccountInfo or nil
-            s.chars[#s.chars + 1] = {
-                name = o.name, kind = o.kind, guid = r.guid, online = r.online,
-                related = relText(rr),
-                clubSelf = cl and show(cl.isSelf) or "no row",
-                clubBnet = cl and shape(cl.bnet) or "no row",
-                clubBnetSame = cl and myClub and cl.bnet ~= nil and not isSecret(cl.bnet) and cl.bnet == myClub.bnet or false,
-                bnet = not r.online and "offline (not asked)" or (b == nil and "absent") or (b.err and "error")
-                    or (info == nil and shape(b.v)) or "answer",
-                tagEqual = info ~= nil and myTag ~= nil and not isSecret(info.battleTag) and info.battleTag == myTag or false,
-                idEqual = info ~= nil and myId ~= nil and not isSecret(info.bnetAccountID) and info.bnetAccountID == myId or false,
-                guidEqual = gai ~= nil and not isSecret(gai.playerGuid) and gai.playerGuid == r.guid or false,
-                gameOnline = gai and show(gai.isOnline) or "none",
-            }
-        else
+        if not own[r.guid] then
             local x = s.others
             x.n = x.n + 1
             if r.online then x.online = x.online + 1 end
@@ -250,9 +325,9 @@ local function scan(label)
     -- The summary line.
     local parts = {}
     for _, c in ipairs(s.chars) do
-        parts[#parts + 1] = string.format("%s %s%s rel=%s bnet=%s tag=%s id=%s guid=%s clubSelf=%s",
-            c.kind, c.name, c.online and "(on)" or "(off)", c.related, c.bnet, tostring(c.tagEqual), tostring(c.idEqual),
-            tostring(c.guidEqual), c.clubSelf)
+        parts[#parts + 1] = string.format("%s %s%s rel=%s bnet=%s tag=%s id=%s playerGuid=%s clubSelf=%s",
+            c.kind, c.name, not c.onRoster and "(not on roster)" or (c.online and "(on)" or "(off)"), c.related, c.bnet,
+            tostring(c.tagEqual), tostring(c.idEqual), c.playerGuid, c.clubSelf)
     end
     local cost = type(s.relatedCost) == "table"
         and string.format("%.3f ms/call worst %.3f, %d KB", s.relatedCost.ms / math.max(1, s.relatedCost.n), s.relatedCost.worst, s.relatedCost.kb)
@@ -336,18 +411,22 @@ frame:SetScript("OnEvent", function(_, event) M.events[event] = (M.events[event]
 -- roster member. Counts only: no name, no GUID, no text is saved.
 local CHAT = { "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID",
                "CHAT_MSG_RAID_LEADER", "CHAT_MSG_WHISPER", "CHAT_MSG_SAY" }
+-- The roster for the chat verdicts: nil while it isn't complete (at load, or
+-- names secret), so a line heard then is counted "roster unknown", never a
+-- miss (Codex on #174). A complete read is kept 30 s, an incomplete one 5 s.
 local rosterCache = { at = -1000 }
 local function rosterIndex()
-    if GetTime() - rosterCache.at > 30 then
+    if GetTime() - rosterCache.at > (rosterCache.complete and 30 or 5) then
+        local rows, complete = roster()
         local byGuid, byName = {}, {}
-        for _, r in ipairs((roster())) do
+        for _, r in ipairs(rows) do
             byGuid[r.guid] = true
             local k = r.name:lower()
             byName[k] = (byName[k] or 0) + 1
         end
-        rosterCache = { at = GetTime(), byGuid = byGuid, byName = byName }
+        rosterCache = { at = GetTime(), complete = complete, byGuid = byGuid, byName = byName }
     end
-    return rosterCache
+    return rosterCache.complete and rosterCache or nil
 end
 local function context()
     local where = "outside"
@@ -391,8 +470,9 @@ local function onChat(event, text, _, _, _, _, _, _, _, _, _, _, guid)
         if text:find("|Hplayer:", 1, true) then bump(c, "playerLink") end
         if name then
             name = Probe.Plain(name):gsub("^%[", ""):gsub("%]$", "")
-            local n = rosterIndex().byName[name:lower()] or 0
-            bump(c, n == 1 and "nameOneMember" or (n == 0 and "nameNoMember" or "nameSeveral"))
+            local idx = rosterIndex()
+            local n = idx and (idx.byName[name:lower()] or 0)
+            bump(c, not idx and "nameRosterUnknown" or (n == 1 and "nameOneMember") or (n == 0 and "nameNoMember") or "nameSeveral")
         end
         return
     end
@@ -402,7 +482,8 @@ local function onChat(event, text, _, _, _, _, _, _, _, _, _, _, guid)
     elseif type(guid) ~= "string" or guid == "" then bump(c, "guidNone")
     else
         bump(c, "guidPlain")
-        bump(c, rosterIndex().byGuid[guid] and "guidOnRoster" or "guidOffRoster")
+        local idx = rosterIndex()
+        bump(c, not idx and "guidRosterUnknown" or (idx.byGuid[guid] and "guidOnRoster") or "guidOffRoster")
     end
 end
 local chatFrame = CreateFrame("Frame")
@@ -462,7 +543,7 @@ end
 Probe:Command("moi", function(args)
     local d = db()
     if args and args:find("%S") then
-        d.other = {}
+        d.other, d.otherGuids = {}, {}
         for n in args:gmatch("[^,]+") do
             n = n:gsub("^%s+", ""):gsub("%s+$", "")
             if n ~= "" then d.other[#d.other + 1] = n end
@@ -477,7 +558,7 @@ end, "one scan now: the account predicate, the club and Battle.net over the rost
 
 Probe:Steps("comptes", {
     title = "Alts (#5): which client APIs know your characters on both accounts",
-    rev = 1,
+    rev = 2,
     { text = "Two clients:\n- THIS one on a character of one account, in Parse Partout;\n- your OTHER account's client logged in on a guild character.\n\nOut of combat. Type /fp partout moi <Name>, <Name> with the names of ALL your guild characters on your OTHER account(s), then press Next.",
       check = function()
           recordSelf()
@@ -514,5 +595,5 @@ Probe:Steps("comptes", {
 })
 
 NS._test = NS._test or {}
-NS._test.comptes = { scan = scan, cost = cost, roster = roster, owners = owners, eventsSince = eventsSince,
+NS._test.comptes = { scan = scan, cost = cost, roster = roster, owners = owners, ownerList = ownerList, eventsSince = eventsSince,
                      recordSelf = recordSelf, M = M, db = db }

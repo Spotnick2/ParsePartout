@@ -649,6 +649,8 @@ do
     local accounts = {
         ["Player-1-0000A11E"] = { battleTag = TAG, bnetAccountID = 1, gameAccountInfo = { playerGuid = "Player-1-0000A11E", isOnline = true } },
         ["Player-1-0000B0B0"] = { battleTag = TAG, bnetAccountID = 1, gameAccountInfo = { playerGuid = "Player-1-0000B0B0", isOnline = true } },
+        -- Inès, offline: Battle.net still answers, its game account without a playerGuid.
+        ["Player-1-0000C0C0"] = { battleTag = TAG, bnetAccountID = 1, gameAccountInfo = { isOnline = false } },
         ["Player-1-0000CA41"] = { battleTag = OTHER_TAG, bnetAccountID = 9, gameAccountInfo = { playerGuid = "Player-1-0000CA41", isOnline = true } },
     }
     C_BattleNet = { GetAccountInfoByGUID = function(g) return accounts[g] end }
@@ -670,8 +672,40 @@ do
     eq(by["Hugo Vertpré"].related, "true", "  the account predicate's answer is kept per owner character")
     eq(by["Hugo Vertpré"].tagEqual, true, "  an online other-account character: its BattleTag equals ours")
     eq(by["Hugo Vertpré"].idEqual, true, "  and its account id")
-    eq(by["Hugo Vertpré"].guidEqual, true, "  and the game account names that GUID")
-    eq(by["Inès Roucas"].bnet, "offline (not asked)", "  an offline character isn't asked of Battle.net")
+    eq(by["Hugo Vertpré"].playerGuid, "match", "  and the game account names that GUID")
+    eq(by["Inès Roucas"].online, false, "an offline owner character")
+    eq(by["Inès Roucas"].bnet, "answer", "  is asked of Battle.net all the same (A2: after a logout or a switch)")
+    eq(by["Inès Roucas"].tagEqual, true, "  its answer compared")
+    eq(by["Inès Roucas"].playerGuid, "absent", "  a game account without playerGuid says absent, not a mismatch")
+    eq(by["Aline Dubois"].playerGuid, "match", "  the logged-in one's matches")
+    accounts["Player-1-0000C0C0"].gameAccountInfo.playerGuid = "Player-1-0000B0B0"
+    local sm = Co.scan("mismatch")
+    for _, c in ipairs(sm.chars) do by[c.name] = c end
+    eq(by["Inès Roucas"].playerGuid, "mismatch", "  another character's GUID is a mismatch")
+    accounts["Player-1-0000C0C0"].gameAccountInfo.playerGuid = WoW.MarkSecret("Player-1-0000C0C0-secret", "guid")
+    sm = Co.scan("secret")
+    for _, c in ipairs(sm.chars) do by[c.name] = c end
+    eq(by["Inès Roucas"].playerGuid, "<secret>", "  a secret one is said secret")
+    accounts["Player-1-0000C0C0"].gameAccountInfo.playerGuid = nil
+
+    -- An early scan, before the roster: the owner characters found before are still asked.
+    local members = WoW.guild.members
+    WoW.guild.members = {}
+    local se = Co.scan("early")
+    local meEarly = UnitGUID("player")
+    WoW.guild.members = members
+    eq(se.complete, false, "an early scan sees no roster")
+    local early = {}
+    for _, c in ipairs(se.chars) do early[c.name] = c end
+    check(early["Hugo Vertpré"] and early["Inès Roucas"], "  the other account's characters found earlier are carried")
+    eq(early["Hugo Vertpré"].onRoster, false, "  and said not on this roster")
+    eq(early["Hugo Vertpré"].related, "true", "  the account predicate still asked")
+    eq(early["Hugo Vertpré"].bnet, "answer", "  Battle.net too")
+    local selfSeen
+    for _, c in ipairs(se.chars) do if c.kind == "self" then selfSeen = c end end
+    -- (The stub's player GUID comes from its roster: here the empty one's default.)
+    check(selfSeen and selfSeen.guid == meEarly and selfSeen.related ~= "absent", "  the logged-in character as well")
+    eq(se.others.n, 0, "  and nobody else")
     eq(s.others.n, 1, "everyone else is counted")
     eq(s.others.related.f, 1, "  the guildmate: the predicate said false")
     eq(s.others.bnetInfo, 1, "  a Battle.net answer for him is counted")
@@ -713,6 +747,12 @@ do
     local function chat(event, text, sender, guid)
         WoW.fire(event, text, sender, "", "", "", "", 0, 0, "", 0, 1, guid)
     end
+    -- Before the roster is complete, the roster verdict is unknown, never a miss.
+    WoW.guild.members = {}
+    chat("CHAT_MSG_GUILD", "tôt", "Carl Martin", "Player-1-0000CA41")
+    chat("CHAT_MSG_SYSTEM", "Carl Martin has gone offline.", "", "")
+    WoW.guild.members = members
+    WoW.advance(6)
     chat("CHAT_MSG_GUILD", "salut", "Carl Martin", "Player-1-0000CA41")
     chat("CHAT_MSG_GUILD", "re", "Zed Inconnu", "Player-1-0000FFFF")
     chat("CHAT_MSG_GUILD", "ok", "Carl Martin", WoW.MarkSecret("Player-1-0000CA41-secret", "guid"))
@@ -723,7 +763,9 @@ do
     chat("CHAT_MSG_SYSTEM", "Carl Martin has gone offline.", "", "")
     chat("CHAT_MSG_SYSTEM", "You are now AFK.", "", "")
     local ch = PartoutProbeDB.comptes.chat
-    eq(ch.CHAT_MSG_GUILD.outside.n, 3, "guild lines are counted by context")
+    eq(ch.CHAT_MSG_GUILD.outside.guidRosterUnknown, 1, "a line heard before the roster is complete: unknown")
+    eq(ch.ERR_FRIEND_OFFLINE_S.outside.nameRosterUnknown, 1, "  an offline line too")
+    eq(ch.CHAT_MSG_GUILD.outside.n, 4, "guild lines are counted by context")
     eq(ch.CHAT_MSG_GUILD.outside.guidOnRoster, 1, "  a plain GUID on the roster")
     eq(ch.CHAT_MSG_GUILD.outside.guidOffRoster, 1, "  one that isn't")
     eq(ch.CHAT_MSG_GUILD.outside.guidSecret, 1, "  a secret one, never compared")
@@ -731,9 +773,10 @@ do
     eq(ch.ERR_FRIEND_ONLINE_SS.outside.playerLink, 1, "the online line carries a player link")
     eq(ch.ERR_FRIEND_ONLINE_SS.outside.nameOneMember, 1, "  its name is one roster member")
     eq(ch.ERR_FRIEND_OFFLINE_S.outside.nameOneMember, 1, "the offline line's name too")
-    eq(ch.ERR_FRIEND_OFFLINE_S.outside.guidNone, 1, "  without a GUID")
+    eq(ch.ERR_FRIEND_OFFLINE_S.outside.guidNone, 2, "  without a GUID")
     local chatSaved = dump(ch)
-    check(not chatSaved:find("Carl", 1, true) and not chatSaved:find("salut", 1, true) and not chatSaved:find("CA41", 1, true),
+    check(not chatSaved:find("Carl", 1, true) and not chatSaved:find("salut", 1, true) and not chatSaved:find("CA41", 1, true)
+        and not chatSaved:find("tôt", 1, true),
         "no name, text or GUID of a chat line is saved")
     check(not newLog():find("Carl", 1, true), "  nor logged")
     ERR_FRIEND_ONLINE_SS, ERR_FRIEND_OFFLINE_S = nil, nil
