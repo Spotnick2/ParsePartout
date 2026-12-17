@@ -231,7 +231,8 @@ claim reaches them.
 - this account's other characters' claims as they last went out, kept with their text in
   `altsMine.published` (#187): for the same reason no client ever hears them, and without them
   a player's own household would never be confirmed on their own client. Not a withdrawal,
-  not a character the player excluded since;
+  not a character the player excluded since, and not one a complete read saw leave (marked
+  `left`, F10) until that character's next claim goes out;
 - vertices restricted to the **current complete roster** (F10).
 
 **Departures** (F10)

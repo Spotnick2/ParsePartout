@@ -742,6 +742,22 @@ do
     m.published[FLORE] = { rev = GetServerTime() - 60, withdrawn = false }
     relist()
     check(not together(), "  saved before #187 (no text): not counted")
+    -- Flore leaves on a complete read, then rejoins before any new claim of
+    -- hers went out: her old claim stays retired (Codex on #188).
+    m.published[FLORE] = { rev = GetServerTime() - 60, withdrawn = false, text = floreText }
+    relist()
+    check(together(), "  (her claim counted again)")
+    local floreRow = table.remove(WoW.guild.members)
+    PP.Roster.Update()
+    WoW.advance(Live.COALESCE + 1)
+    check(m.published[FLORE].left, "  she leaves: her saved claim retired")
+    eq(m.published[FLORE].withdrawn, false, "  the rest kept (whether a withdrawal is owed)")
+    table.insert(WoW.guild.members, floreRow)
+    relist()
+    check(not together(), "  back in the guild without a new claim: not counted")
+    m.published[FLORE] = { rev = GetServerTime(), withdrawn = false, text = floreText }   -- her next send
+    relist()
+    check(together(), "  her next claim sent: counted again")
     m.published[FLORE] = nil
     PP.db.craftersOwn[FLORE] = nil
     table.remove(WoW.guild.members)

@@ -252,9 +252,10 @@ function Live.Households()
         -- This account's other characters' claims as they went out (#187):
         -- a client never hears its own lines, so without them its own
         -- household would never be confirmed here, though guildmates hold
-        -- those very claims. Never one the player excluded since (F2).
+        -- those very claims. Never one the player excluded since (F2), nor
+        -- one retired by a departure.
         for guid, p in pairs(m and m.published or {}) do
-            if type(p) == "table" and not p.withdrawn and m.excluded[guid] == nil
+            if type(p) == "table" and not p.withdrawn and not p.left and m.excluded[guid] == nil
                and type(p.text) == "string" and type(p.rev) == "number" then
                 local c = ownClaim(guid, p)
                 if c then claims[guid] = { rev = p.rev, claim = c } end
@@ -418,6 +419,12 @@ PP.Roster.OnChange(function(what)
         dirty = true
         local m = Live.Mine()
         if m and Live.On() then Alts.Seen(m, inRoster, now(), API.PlayerGuid()) end
+        -- A departure on a complete read retires a saved claim of ours (#187,
+        -- section 3: a rejoin needs a fresh claim); its next send replaces it.
+        -- The rest of the entry stays: it says whether a withdrawal is owed.
+        for guid, p in pairs(m and m.published or {}) do
+            if type(p) == "table" and not rowsSet[guid] then p.left = true end
+        end
         pass()
         touched()
         -- The first send found nothing to say: the roster now complete, it is
