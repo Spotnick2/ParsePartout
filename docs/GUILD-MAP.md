@@ -29,7 +29,7 @@ of section 7 is open. The corner badge became a switch in #176.
     24 units. The closest centres are 2.27 % of that width apart (Mulgore and Thunder Bluff, then
     Dun Morogh and Ironforge, Tirisfal Glades and Undercity): side by side at any window size,
     touching at the smallest (about 697 units wide, minimized). No collision system.
-- **The corner badge**, bottom right of the map, left of the quest log's toggle. It is what a zone
+- **The corner badge**, bottom right of the map, just above the quest log's toggle. It is what a zone
   map shows (no bubble there: one at the zone's centre would read as a position), and it holds
   whoever is nowhere on the map:
   - on a zone's map: « 3 ici », with the names in its tooltip;
@@ -38,8 +38,8 @@ of section 7 is open. The corner badge became a switch in #176.
     included** by the roster's own zone text. Places without a map are listed apart, under
     « Ailleurs », so a zone that failed to match shows. Someone online with no readable zone counts
     under « Lieu inconnu ».
-  - nobody: « 0 ici », « 0 en ligne ». The badge is also a switch (#176), so it never goes while the
-    roster can be read;
+  - nobody: « 0 ici », « 0 en ligne ». The badge is also a switch (#176), so it never goes while
+    the module is on;
   - **a left click hides the counts, another shows them** (the owner, 2026-12-16; rather than a button
     in the top-left stack, which the pin button and other addons' buttons share through
     Krowi_WorldMapButtons, a library hooking the map). Hidden, the badge stays, greyed out, as
@@ -118,14 +118,16 @@ of section 7 is open. The corner badge became a switch in #176.
     `GetFrameLevelStart("PIN_FRAME_LEVEL_MAP_HIGHLIGHT") + 1`, read and never redefined, so under
     Blizzard's icons.
   - **The corner badge:** a child of `WorldMapFrame` anchored to `GetCanvasContainer()`'s bottom
-    right, about (-40, 5), the same place in all three layouts. A button of ours, for the
-    left click: nothing of the map's is hovered there.
+    right, at (-4, 37), the same place in all three layouts. Beside the toggle, it covered RestedXP
+    Guides' orphaned quests button (`RXPQuestLogCleanupButton`; seen in game, 2026-12-17). A
+    button of ours, for the left click: nothing of the map's is hovered there.
 - **In combat** nothing is special: our frames aren't protected, and the map can be opened then.
-- **An unreadable roster.** Nothing is drawn while the newest read is incomplete
+- **An unreadable roster.** No bubble and no count while the newest read is incomplete
   (`Roster.CompleteRows()` is nil), or while another member's presence can't be told (a row neither
   `online` nor `offline`, which a secret flag would give: possible in an instance in combat, not
-  measured). No count is better than a wrong one. The next roster read brings it back: no extra
-  poll, no last-known position.
+  measured). No count is better than a wrong one. The corner badge stays, as it is the switch
+  (Codex on #177): « Membres de la guilde » in gold, « En attente de la liste de la guilde » in its
+  tooltip. The next roster read brings the counts back: no extra poll, no last-known position.
 - **Language:** every text is in `Locale.lua`, French first, read again on `Settings.SetLanguage`. The
   zone names stay the client's.
 - Everything runs in `pcall` at its entry points, a failure recorded once (`API.Fail`).
@@ -144,7 +146,7 @@ of section 7 is open. The corner badge became a switch in #176.
 - a zoom: at two canvas scales, each bubble keeps its centre's point **on the canvas** and its diameter
   **on screen**;
 - the corner badge's click: hidden and back, on a zone with nobody too, the menu's tick following,
-  no roster asked for while hidden, the gamepad and the module's switch removing it;
+  no roster asked for while hidden, the roster unreadable, the gamepad and the module's switch removing it;
 - the tooltip: shown only with the canvas under the mouse, never taken from another owner;
 - `Tools/guild_map_data.py --check`: each area has one map, and the file is up to date.
 

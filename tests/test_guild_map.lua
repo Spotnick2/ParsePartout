@@ -168,6 +168,14 @@ local function hidden(what)
     eq(plain(corner().text:GetText()), "Membres de la guilde", "  without a count")
     eq(corner().edge._color[1], 0.5, "  in grey")
 end
+-- Shown, but the roster can't be read: the switch without a count.
+local function waiting(what)
+    eq(#Live._test.bubbles(), 0, what .. ": no bubble")
+    eq(showing(), 0, "  nor one left over")
+    check(corner():IsShown(), "  the corner stays")
+    eq(plain(corner().text:GetText()), "Membres de la guilde", "  without a count")
+    eq(corner().edge._color[1], Live.GOLD[1], "  in gold")
+end
 local function click() corner()._scripts.OnClick(corner(), "LeftButton") end
 eq(next(PP.failures), nil, "loading records no failure")
 
@@ -215,6 +223,7 @@ WoW.tick()
 eq(bubbleOf(DARKSHORE)._level, 2101, "over the zone's highlight")
 eq(bubbleOf(DARKSHORE)._mouse, false, "a bubble takes no mouse")
 eq(table.concat(corner()._registeredClicks, " "), "LeftButtonUp", "  the corner, a left click")
+eq((at(corner())), "BOTTOMRIGHT BOTTOMRIGHT -4.00 37.00", "  above the quest log's toggle, whose left is RestedXP's")
 
 -- The tooltips.
 b = bubbleOf(DARKSHORE)
@@ -277,7 +286,15 @@ WoW.tick(); WoW.tick()
 eq(draws, 0, "an unchanged read and idle frames draw nothing")
 WoW.guild.members[4].online = WoW.MarkSecret({}, "online")
 PP.Roster.Update()
-none("a presence the client hides")
+waiting("a presence the client hides")
+corner()._scripts.OnEnter(corner())
+eq(tip(), "Membres de la guilde\nEn attente de la liste de la guilde\nCliquez pour masquer", "  its tooltip says why")
+click()
+hidden("  a click then hides")
+eq(tip(), "Membres de la guilde\nCliquez pour afficher", "    its tooltip following")
+click()
+waiting("  another shows: the switch is still there")
+corner()._scripts.OnLeave(corner())
 WoW.guild.members[4].online = true
 PP.Roster.Update()
 eq(shownBubbles(), "Durotar 2, Sombrivage 2", "  back with it")
@@ -317,6 +334,14 @@ eq(asks, 0, "  and the roster isn't asked for")
 click()
 eq(plain(corner().text:GetText()), "0 ici", "shown again where nobody is: the corner is still there")
 eq(asks, 1, "  the roster asked for")
+click()
+local completeRows = PP.Roster.CompleteRows
+PP.Roster.CompleteRows = function() return nil end
+map:Hide(); map:Show()
+hidden("hidden, opened before the roster is complete")
+click()
+waiting("  shown then: the switch stays")
+PP.Roster.CompleteRows = completeRows
 fx.go(1414)
 WoW.tick()
 eq(shownBubbles(), "Durotar 2, Sombrivage 2", "  and the bubbles are back")

@@ -22,7 +22,9 @@ Live.LEVEL = "PIN_FRAME_LEVEL_MAP_HIGHLIGHT"
 -- A bubble's size: a share of the map area's width. The closest zones' centres
 -- (Mulgore and Thunder Bluff) are 2.27 % of it apart.
 Live.SHARE, Live.MIN, Live.MAX = 0.023, 16, 24
-Live.CORNER_X, Live.CORNER_Y = -40, 5      -- left of the quest log's toggle (32 px)
+-- Above the quest log's toggle (32 px, 1 px up), never beside it: RestedXP
+-- Guides puts its orphaned quests button there, and ours covered it (#176).
+Live.CORNER_X, Live.CORNER_Y = -4, 37
 Live.GOLD = { 0.91, 0.69, 0.23 }           -- the addon's, e8b03a
 Live.DARK = { 0.10, 0.07, 0.03 }
 Live.GREY = { 0.5, 0.5, 0.5 }              -- the corner's edge and text while hidden
@@ -123,16 +125,19 @@ local function bubbleTip(b)
     GameTooltip:Show()
 end
 
--- The corner's: without data, the counts are hidden and a click shows them.
+-- The corner's. Without data, the counts are hidden, or the roster can't be
+-- read for now.
 local function cornerTip()
     local c = corner.data
     GameTooltip:SetOwner(corner, "ANCHOR_LEFT")
     GameTooltip:SetText(L("MAP_TITLE"))
-    if not c then
+    if not Live.Ticked() then
         GameTooltip:AddLine(L("MAP_CLICK_SHOW"), 0.1, 1, 0.1)
         return GameTooltip:Show()
     end
-    if c.here then
+    if not c then
+        GameTooltip:AddLine(L("MAP_WAITING"), 0.6, 0.6, 0.6)
+    elseif c.here then
         addPeople(c.people)
     else
         addPlaces(c.zones)
@@ -270,20 +275,22 @@ local function look()
         WorldMapFrame:GetCanvasContainer():GetWidth()
 end
 
--- The corner badge: its count `c`, or greyed out, without one, while the
--- counts are hidden. Its tooltip, if it's up, follows.
+-- The corner badge: its count `c`; without one, the title, greyed out while
+-- the counts are hidden, gold while the roster can't be read. It is the
+-- switch, so it stays in both (Codex on #177). Its tooltip, if it's up, follows.
 local function badge(c)
     if not corner then buildCorner() end
     corner.data = c
-    local edge = c and Live.GOLD or Live.GREY
+    local on = Live.Ticked()
+    local edge = on and Live.GOLD or Live.GREY
     corner.edge:SetColorTexture(edge[1], edge[2], edge[3], 1)
     if c then
         corner.text:SetText(L(c.here and "MAP_HERE" or "MAP_ONLINE", c.count))
-        corner.text:SetTextColor(1, 1, 1)
     else
         corner.text:SetText(L("MAP_TITLE"))
-        corner.text:SetTextColor(Live.GREY[1], Live.GREY[2], Live.GREY[3])
     end
+    local ink = on and 1 or Live.GREY[1]
+    corner.text:SetTextColor(ink, ink, ink)
     corner:SetWidth(math.ceil(corner.text:GetStringWidth() or 0) + 16)
     corner:Show()
     if tipOwner() == corner then cornerTip() end
@@ -294,13 +301,12 @@ local function draw()
     shown, last.scale, last.w, last.h, last.room = look()
     last.map = shown
     if not Live.On() or gamepad() then return clear() end
-    if not Live.Ticked() then
+    local rows = Live.Ticked() and PP.Roster.CompleteRows()
+    local places = rows and shown and Core.Places(rows, API.PlayerGuid(), mapOf)
+    if not places then
         clearBubbles()
         return badge(nil)
     end
-    local rows = PP.Roster.CompleteRows()
-    local places = rows and shown and Core.Places(rows, API.PlayerGuid(), mapOf)
-    if not places then return clear() end
 
     local list, size, n = Core.Bubbles(places, shown, parentOf), diameter(), 0
     local level = WorldMapFrame:GetPinFrameLevelsManager():GetFrameLevelStart(Live.LEVEL) + 1
