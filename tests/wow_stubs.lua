@@ -981,3 +981,17 @@ function IsInInstance() return WoW.inInstance == true, WoW.inInstance and "party
 -- epoch plus the stub clock, so it moves with WoW.advance.
 WoW.serverEpoch = WoW.serverEpoch or 1797000000
 function GetServerTime() return WoW.serverEpoch + math.floor(WoW.now or 0) end
+
+-- Battle.net (#5, the alts): BNGetInfo's BattleTag (WoW.bnTag) and
+-- C_BattleNet.GetAccountInfoByGUID's answer for an online character
+-- (WoW.bnAccounts[guid] = { battleTag, playerGuid }), as PR A measured them
+-- (docs/FOREVER-PROBE.md). Nil by default: no Battle.net answer.
+WoW.bnAccounts = WoW.bnAccounts or {}
+function BNGetInfo() return nil, WoW.bnTag, nil, "", false, false, true end
+C_BattleNet = rawget(_G, "C_BattleNet") or {}
+C_BattleNet.SendGameData = C_BattleNet.SendGameData or function() return 0 end   -- ChatThrottleLib's (test_ctl)
+function C_BattleNet.GetAccountInfoByGUID(guid)
+    local a = WoW.bnAccounts[guid]
+    if not a then return nil end
+    return { battleTag = a.battleTag, bnetAccountID = 1, gameAccountInfo = { playerGuid = a.playerGuid } }
+end

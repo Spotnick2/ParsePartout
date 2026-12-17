@@ -39,6 +39,10 @@ online at the same time gets **no automatic link** between those accounts; notes
 fallback. The owner expects this to be rare: playing both accounts at once is the point of having
 two.
 
+Owner decision (2026-12-17, on #181): AltStable stays an optional source, **as long as the addon
+detects on its own and never relies on it**. Without AltStable every other source works, and the
+tests form a household with it absent.
+
 ## Facts the design rests on
 
 - **`ParsePartoutDB` is account-wide** (`## SavedVariables`). It already holds `craftersOwn`
@@ -75,8 +79,9 @@ two.
   the logged-in character, and `bnetAccountId` is nil for everyone, the player's own characters
   included.
 - **Nothing on the client knows an offline character of another account**, nor one of the same
-  account that this account never logged in with the addon. Those arrive only through a claim
-  (section 2) or the account's own record.
+  account that this account never logged in with the addon, unless AltStable proved it
+  (`altown`). Otherwise those arrive only through a claim (section 2) or the account's own record
+  (Codex on #178).
 - **The cost is negligible (PR A):** 100 calls of either API take about 0.07 ms.
 - **The Armory can't help.** The Battle.net web API groups characters by account only through
   `/profile/user/wow`, which needs each player's own OAuth.
@@ -446,13 +451,15 @@ Results go to `docs/FOREVER-PROBE.md`. Then the plan is cut down to the sources 
 `tests/test_share.lua` (several clients on a simulated GUILD) and `test_ctl.lua`. No feature uses
 it yet.
 
-**C. Alts core.**
-- `Alts.lua` (the household, the claim, the resolution) and `AltsLive.lua` (the sources:
-  `account`, `bnet`, `altstable`, `altown`, and `via` imports; the retries, the switch and its removal
-  claim).
-- The `Directory.Build` merge and `Roster.Relink`.
-- Tests: `tests/test_alts_core.lua`, plus additions to `test_directory.lua`, `test_alts.lua`,
-  `test_core_invite*.lua` and `test_crafters*.lua`.
+**C. Alts core**, in two PRs, so each is small enough to review:
+- **C1:** `Alts.lua` (the household, the claim, the resolution) and `AltsLive.lua` (the sources:
+  `account`, `bnet`, `altstable`, `altown`, and `via` imports; the checks, the switch and its
+  withdrawal). `API.AltStableKind` keeps AltStable's two kinds apart, and `API.BnetMatch`
+  compares BattleTags. The setting `alts`, with no Options page yet (D). Claims are exchanged and
+  households resolved, but nothing uses them yet. Tests: `tests/test_alts_core.lua`.
+- **C2:** the `Directory.Build` merge and `Roster.Relink`, the persons' roles and teams, raid
+  invites, the Équipes drawer and `CraftersLive.MineChar`. Tests: additions to
+  `test_directory.lua`, `test_alts.lua`, `test_core_invite*.lua` and `test_crafters*.lua`.
 
 **D. UI.** The Options page, the tooltip, `Locale.lua` (French, then English), the README, the
 CHANGELOG, and `Releases.lua` regenerated.

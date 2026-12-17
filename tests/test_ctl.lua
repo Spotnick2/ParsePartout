@@ -86,14 +86,20 @@ Comm.Send(Wire.Encode("HI", "1.2.0", ""), "GUILD", nil, function(ok, code) direc
 check(direct and direct[1] == false and direct[2] == "stale", "still() says no at once: nothing is sent")
 
 -- BULK (#5, the shared records): queued in BULK's ring, guarded the same.
+-- (The addon's own alts claim may be in that ring too: only ours is counted.)
+local function ours(list, text)
+    local n = 0
+    for _, m in ipairs(list) do if m.message == text then n = n + 1 end end
+    return n
+end
 allowed = true
-sent, got = queued(Wire.Encode("ZZ", "1", "5", "1/1", "x"), "GUILD", nil, function() allowed = false end,
-                   function() return allowed end, "BULK")
-eq(#sent, 0, "BULK: still() says no as it leaves: it doesn't")
+local z5, z6 = Wire.Encode("ZZ", "1", "5", "1/1", "x"), Wire.Encode("ZZ", "1", "6", "1/1", "x")
+sent, got = queued(z5, "GUILD", nil, function() allowed = false end, function() return allowed end, "BULK")
+eq(ours(sent, z5), 0, "BULK: still() says no as it leaves: it doesn't")
 check(got and got[2] == "stale", "  reported stale")
 allowed = true
-sent, got = queued(Wire.Encode("ZZ", "1", "6", "1/1", "x"), "GUILD", nil, nil, function() return allowed end, "BULK")
-eq(#sent, 1, "BULK: it leaves when still() says yes")
+sent, got = queued(z6, "GUILD", nil, nil, function() return allowed end, "BULK")
+eq(ours(sent, z6), 1, "BULK: it leaves when still() says yes")
 
 -- A throttled send is tried again later by the library: the guard asks again.
 WoW.addonSent = {}

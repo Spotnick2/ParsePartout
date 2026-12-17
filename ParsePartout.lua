@@ -41,6 +41,7 @@ local DEFAULTS = {
     guildMap = true,     -- the guild on the world map (#173, GuildMapLive.lua): its switch; off, nothing drawn, no menu entry
     guildMapShown = true,         -- ...and under it, the tick in the map's own filter menu
     itemNames = false,   -- an item's name in the other language (#151, ItemNames.lua): its switch, opt-in; off, never loaded, inert
+    alts = true,         -- the alts shared with the guild (#5, AltsLive.lua): its switch; off, one withdrawal, then nothing sent, received or recorded
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -184,6 +185,16 @@ function Settings.SetCrafters(on)
     if on == DEFAULTS.crafters then PP.db.crafters = nil else PP.db.crafters = on end
     PP.CraftersLive.Toggled()
     PP.AskLive.Toggled()
+    PP.Options.Refresh()
+end
+
+-- "Partager mes personnages avec la guilde": the alts' switch (#5,
+-- docs/ALTS.md section 5). Off, each character withdraws its claim once and
+-- the directory reads notes alone; the saved choices stay.
+function Settings.SetAlts(on)
+    on = on == true
+    if on == DEFAULTS.alts then PP.db.alts = nil else PP.db.alts = on end
+    PP.AltsLive.Toggled()
     PP.Options.Refresh()
 end
 
