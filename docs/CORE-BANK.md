@@ -3,7 +3,8 @@
 **Status:** plan, v3.1 (2026-12-17). Codex (gpt-6.3-astra, high) reached consensus in 3 rounds:
 14 findings (F1 to F14), all folded in, each change naming its finding. v3 also takes the owner's
 naming default (section 4); v3.1 the owner's order, the data before the view (section 11), with
-Codex's G1 to G3 (a second consult, consensus in one round). Next: PR A, the probe (section 9).
+Codex's G1 to G3 (a second consult, consensus in one round). PR A, the probe, merged (#191,
+2026-12-17); PR B, the recording, is next (section 11).
 
 Some cores keep their bank alts in a guild of their own. Orange's is a guild named "Parse Orange",
 like the core itself: its guild bank
@@ -410,6 +411,18 @@ only between the owner's own characters, never on GUILD or a channel.
   - `Bank.DEFAULT_GUILD`, `Bank.AuthorOf`, the lead's field, the consent, the kill switch and a
     minimal Options page;
   - recording only.
+
+  Its in-game checklist:
+  - at Parse Partout's vault (one viewable tab): `/reload`, then `ParsePartoutDB.banks` holds
+    `guild#<rank>` with the right items and gold, and nothing shows in Bugsy;
+  - a lead names its core's bank guild on « Banques »; another client's `bankSources` follows;
+  - the bank alt at that guild's vault: the popup once, Oui, the snapshot `core:<team>`;
+  - a vault with two viewable tabs records nothing, and `/pp erreurs` says so;
+  - **once a guild has two tabs**, the banque procedure at rev 2 or later (section 9) before the
+    multi-tab gate is lifted, in its own change.
+
+  The snapshot's encoding, identity and hash (section 6, `test_bank.lua`'s first items) come with
+  the transfer, in C.
 - **C:** `BankLive.lua`: announce, background pull and answer.
   - `/pp banque` (`/pp bank`) as text: the banks the player may see, each one's age, gold,
     distinct items and total quantity (a snapshot aggregates by item key, so slots can't be

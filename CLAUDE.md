@@ -128,7 +128,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` →
+`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
@@ -281,6 +281,23 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   when off). Its switch `chatMains`, **off by default**, its page « Discussion » with
   `chatMainsWhere`, `chatMainsPresence`, `chatMainsFormat` and a preview. Tests:
   `tests\test_chat_mains.lua` (the stub's two registries, Blizzard-shaped, in `wow_stubs.lua`).
+- **The banks (#189), `docs/CORE-BANK.md`:** a core's bank guild and Parse Partout's own guild
+  bank, recorded, then (PR C) shared, then (PR D, after a trial) shown from anywhere. PR B, the
+  recording: **`Bank.lua`** (pure: `DEFAULT_GUILD`, each core's own name; the `BG` record, a
+  name percent-encoded, `-` for an explicit clear; `AuthorOf`, who may name a core's bank guild:
+  a leader rank of its own and its team from its own note, never through a note link (F14);
+  `Resolve`, the newest author's choice per team, else the default, Parse Partout and a guild two
+  teams name refused; `ItemKey`, `StoreKey`, `Replaces`), **`BankRecord.lua`** (the `BG` topic
+  on the shared records with Share's `ask` flag, a member who leads nothing still asks; the
+  resolution saved account-wide as `bankSources`, at home with a complete directory, the only
+  thing a bank alt in another guild reads; the consent popup, once per account, bound to the
+  guild and its core, `bankConsent`; the recorder at the vault, out of combat: one viewable tab
+  only (more records nothing until the two-tab probe run, FOREVER-PROBE.md B2), read once the
+  window's own updates settle, an incomplete read tried again, an empty read never over one with
+  items; `ParsePartoutDB.banks`, nothing sent). Its switch `bank`, on by default, its page
+  « Banques » (the switch, the lead's field, the consents, the rank rule). Tests:
+  `tests\test_bank.lua`, `tests\test_bank_record.lua` (the guild bank and StaticPopup stubs in
+  `wow_stubs.lua`).
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the
@@ -384,7 +401,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Artisans, Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
   Choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
   delay, a `WowStyle1DropdownTemplate` (#107's UX pass, the owner's spec).

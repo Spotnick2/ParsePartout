@@ -8,7 +8,7 @@
 -- One page ran past the bottom of the Settings panel (#67), so the main page
 -- holds what belongs to the whole addon (the window, What's new, the minimap
 -- button, the languages) and each feature module has a page of its own, as
--- GlassChat does: Annuaire, Alts, Discussion, Groupes, Meneurs, Artisans, Versions, Niveau 60. A new module adds its
+-- GlassChat does: Annuaire, Alts, Discussion, Groupes, Meneurs, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60. A new module adds its
 -- page to PAGES. Every control of every page is built on the first show of any
 -- of them. The list's names are read in the language at login: a category's
 -- name is Blizzard's field, never written after registration, so a language
@@ -554,6 +554,135 @@ page("OPTIONS_CRAFTERS", function(f, p)
     local answer = check(f, needsHint, -4, -4, "craftersAnswer", "OPTIONS_CRAFTERS_ANSWER", on("craftersAnswer"),
         PP.Settings.SetCraftersAnswer, on("crafters"))
     hint(f, answer, "OPTIONS_CRAFTERS_ANSWER_HINT")
+end)
+
+-- The banks (#189, docs/CORE-BANK.md section 8), PR B's minimal page: the
+-- switch; a core lead's bank guild (section 4: filled with the current one,
+-- Enter or Enregistrer saves, emptied is « aucune », Nom par défaut puts the
+-- core's name back), or a line saying only a lead chooses; the bank alts'
+-- consents, one box each; the guild bank's rank rule (section 3).
+Options.BANK_CONSENT_ROWS = 8
+page("OPTIONS_BANK", function(f, p)
+    local Rec, Bank = PP.BankRecord, PP.Bank
+    local head = title(p)
+    local switch = check(f, head, -4, -16, "bank", "OPTIONS_BANK_ON", on("bank"), PP.Settings.SetBank)
+    local switchHint = hint(f, switch, "OPTIONS_BANK_HINT")
+
+    local leadHead = label(f, "OPTIONS_BANK_LEAD_HEAD", "GameFontNormalLarge")
+    leadHead:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -16)
+    local leadText = label(f, "", "GameFontHighlight", true)
+    leadText:SetPoint("TOPLEFT", leadHead, "BOTTOMLEFT", 0, -8)
+    leadText:SetWidth(Options.NOTE_WIDTH)
+    leadText:SetJustifyH("LEFT")
+    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    box:SetSize(220, 20)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(Bank.NAME_MAX)
+    box:SetPoint("TOPLEFT", leadText, "BOTTOMLEFT", 6, -6)
+    local save = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    save:SetSize(120, 22)
+    save:SetPoint("LEFT", box, "RIGHT", 8, 0)
+    local default = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    default:SetSize(140, 22)
+    default:SetPoint("LEFT", save, "RIGHT", 6, 0)
+    local status = note(f, "")
+    local leadHint = note(f, "OPTIONS_BANK_LEAD_HINT")
+    leadHint:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -4)
+    Options._test.bankBox, Options._test.bankSave, Options._test.bankDefault = box, save, default
+    Options._test.bankLead, Options._test.bankStatus = leadText, status
+
+    local err   -- the last refused save's reason, until the next refresh of a good one
+    local function submit(text)
+        local team = Rec.LeadTeam()
+        local ok, why = Rec.SetChoice(team, text)
+        err = not ok and why or nil
+        box:ClearFocus()
+        Options.Refresh()
+    end
+    box:SetScript("OnEnterPressed", function(self) submit(self:GetText()) end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); Options.Refresh() end)
+    save:SetScript("OnClick", function() submit(box:GetText()) end)
+    default:SetScript("OnClick", function()
+        local team = Rec.LeadTeam()
+        if team then submit(Bank.DEFAULT_GUILD[team]) end
+    end)
+
+    local consentHead = label(f, "OPTIONS_BANK_CONSENTS", "GameFontNormalLarge")
+    consentHead:SetPoint("TOPLEFT", leadHint, "BOTTOMLEFT", 0, -16)
+    local consentHint = note(f, "OPTIONS_BANK_CONSENTS_HINT")
+    consentHint:SetPoint("TOPLEFT", consentHead, "BOTTOMLEFT", 0, -4)
+    local none = note(f, "OPTIONS_BANK_CONSENTS_NONE")
+    none:SetPoint("TOPLEFT", consentHint, "BOTTOMLEFT", 0, -6)
+    local rows, prev = {}, consentHint
+    for i = 1, Options.BANK_CONSENT_ROWS do
+        local b = API.SafeFrame("CheckButton", f, "UICheckButtonTemplate", "text")
+        b:SetSize(24, 24)
+        b:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", i == 1 and -4 or 0, i == 1 and -4 or 0)
+        b.label = b.text or label(f, "", "GameFontHighlight", true)
+        if not b.text then b.label:SetPoint("LEFT", b, "RIGHT", 4, 0) end
+        b:SetScript("OnClick", function(self)
+            if self.guild then Rec.SetConsent(self.guild, self.team, self:GetChecked() == true) end
+        end)
+        rows[i], prev = b, b
+    end
+    Options._test.bankConsents = rows
+    local rights = note(f, "OPTIONS_BANK_RIGHTS")
+    rights:SetPoint("TOPLEFT", rows[#rows], "BOTTOMLEFT", 4, -12)
+
+    refreshers[#refreshers + 1] = function()
+        local onNow = Rec.On()
+        local team = onNow and Rec.LeadTeam() or nil
+        save:SetText(L("OPTIONS_BANK_SAVE"))
+        default:SetText(L("OPTIONS_BANK_DEFAULT"))
+        box:SetShown(team ~= nil)
+        save:SetShown(team ~= nil)
+        default:SetShown(team ~= nil)
+        leadHint:SetShown(team ~= nil)
+        status:ClearAllPoints()
+        if team then
+            leadText:SetText(L("OPTIONS_BANK_LEAD", L("TEAM_" .. team)))
+            status:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -6, -6)
+            local t = Rec.Team(team)
+            if not box:HasFocus() then
+                local ch = Rec.Choice(team)
+                local name
+                if ch then name = ch.name or "" elseif t then name = t.name or "" else name = Bank.DEFAULT_GUILD[team] end
+                box:SetText(name)
+            end
+            if err then
+                status:SetText(L("BANK_ERR_" .. err))
+            elseif not t then
+                status:SetText("")
+            elseif t.refused then
+                status:SetText(L("OPTIONS_BANK_REFUSED_" .. t.refused, t.name))
+            elseif t.name == false then
+                status:SetText(L("OPTIONS_BANK_CURRENT", L("BANK_NONE")))
+            elseif not t.by then
+                status:SetText(L("OPTIONS_BANK_CURRENT", L("BANK_DEFAULT", t.name)))
+            else
+                status:SetText(L("OPTIONS_BANK_CURRENT", t.name))
+            end
+        else
+            leadText:SetText(L(onNow and "OPTIONS_BANK_LEAD_NONE" or "OPTIONS_BANK_OFF"))
+            status:SetPoint("TOPLEFT", leadText, "BOTTOMLEFT", 0, 0)
+            status:SetText("")
+        end
+        err = nil
+        local list = Rec.Consents()
+        none:SetShown(#list == 0)
+        for i, b in ipairs(rows) do
+            local e = list[i]
+            b.guild, b.team = e and e.guild or nil, e and e.team or nil
+            if e then
+                b.label:SetText(L("OPTIONS_BANK_CONSENT_ROW", e.guild, L("TEAM_" .. e.team)))
+                b:SetChecked(e.allowed)
+                if onNow then b:Enable() else b:Disable() end
+                b:Show()
+            else
+                b:Hide()
+            end
+        end
+    end
 end)
 
 -- The guild on the world map (#173): its switch, then under it the tick the
