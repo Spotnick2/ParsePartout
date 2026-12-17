@@ -3,7 +3,8 @@
 The plan for #173: on the world map, how many guildmates are online in each zone, and who.
 
 **Status:** plan reviewed with Codex to consensus (gpt-6.3-astra, 2 rounds, 2026-12-16). Built
-as planned; section 7, the in-game checks, is open.
+as planned (#175). In game on 2026-12-16 (enUS, with Questie): « it works well » (the owner); the rest
+of section 7 is open. The corner badge became a switch in #176.
 
 ## 1. Decisions
 
@@ -37,6 +38,12 @@ as planned; section 7, the in-game checks, is open.
     included** by the roster's own zone text. Places without a map are listed apart, under
     « Ailleurs », so a zone that failed to match shows. Someone online with no readable zone counts
     under « Lieu inconnu ».
+  - nobody: « 0 ici », « 0 en ligne ». The badge is also a switch (#176), so it never goes while the
+    roster can be read;
+  - **a left click hides the counts, another shows them** (the owner, 2026-12-16; rather than a button
+    in the top-left stack, which the pin button and other addons' buttons share through
+    Krowi_WorldMapButtons, a library hooking the map). Hidden, the badge stays, greyed out, as
+    « Membres de la guilde ». Its tooltip says what the click does.
   - "A zone's map" is one of section 4's table, never the map's type (a taxi copy is a zone too).
 - **Tooltips.** A zone: its name, then each guildmate (level, name in the class colour, team), by
   level then name, 15 at most, then « et N autres ». A continent: its zones and their counts. The
@@ -52,7 +59,8 @@ as planned; section 7, the in-game checks, is open.
 - `guildMap`, on by default: the module's kill switch, first on its own Options page (« Carte du monde »).
   Off is inert: nothing drawn or counted, and no entry in the map's menu.
 - `guildMapShown`, on by default, under it: what the map's menu ticks, « Membres de la guilde ».
-  Unticked, nothing is drawn, and the entry stays there to tick it back. Also on the Options page.
+  Unticked, nothing is counted or asked for; the entry, and the corner badge in grey, stay there to
+  bring it back. A click on the badge is the same setting, as is the Options page's tick.
 - The menu entry comes from `Menu.ModifyMenu("MENU_WORLD_MAP_TRACKING", fn)`, installed once a
   session, the first time the module is on in Parse Partout, and kept (it could be unregistered,
   but a guard is simpler): a divider, then one `CreateCheckbox`. `fn` adds nothing while the
@@ -60,9 +68,10 @@ as planned; section 7, the in-game checks, is open.
   Blizzard's "reset" leaves our tick alone.
 - **Both setters call the same `Refresh`,** which decides from the current state, also with the map
   open:
-  - **inactive** (either switch off, not Parse Partout): the watcher, every bubble, the corner badge
+  - **inactive** (`guildMap` off, not Parse Partout): the watcher, every bubble, the corner badge
     and our tooltip are hidden. With the gamepad UI too, but the watcher stays, to see the mouse
     come back;
+  - **unticked** (`guildMapShown` off): only the greyed corner badge;
   - **active:** the watcher is shown, and everything is drawn at once when the map is visible
     (never counting on an `OnShow` to come).
 
@@ -98,7 +107,7 @@ as planned; section 7, the in-game checks, is open.
     (`IsMouseOver()`) shows its tooltip, updated only when the bubble or its content changes. It
     hides when neither holds, and only while `GameTooltip` is owned by our bubble.
   - **Its `OnShow`**, and a change of input style, ask for the roster (`Roster.Request`, which keeps
-    its own gap; never with the gamepad UI) and redraw
+    its own gap; never with the gamepad UI, nor unticked) and redraw
     from `Roster.CompleteRows()`; its `OnHide` hides our tooltip.
   - **`Roster.OnChange`** redraws while the map shows, except on `"same"` (nothing changed, #89).
     Hidden, it does nothing: opening the map always counts again. On `"guild"`, the display is
@@ -109,8 +118,8 @@ as planned; section 7, the in-game checks, is open.
     `GetFrameLevelStart("PIN_FRAME_LEVEL_MAP_HIGHLIGHT") + 1`, read and never redefined, so under
     Blizzard's icons.
   - **The corner badge:** a child of `WorldMapFrame` anchored to `GetCanvasContainer()`'s bottom
-    right, about (-40, 5), the same place in all three layouts. Its own `OnEnter` (motion on,
-    clicks off): nothing of the map's is hovered there.
+    right, about (-40, 5), the same place in all three layouts. A button of ours, for the
+    left click: nothing of the map's is hovered there.
 - **In combat** nothing is special: our frames aren't protected, and the map can be opened then.
 - **An unreadable roster.** Nothing is drawn while the newest read is incomplete
   (`Roster.CompleteRows()` is nil), or while another member's presence can't be told (a row neither
@@ -134,6 +143,8 @@ as planned; section 7, the in-game checks, is open.
   draws nothing), an unknown presence and its recovery, a missing rectangle;
 - a zoom: at two canvas scales, each bubble keeps its centre's point **on the canvas** and its diameter
   **on screen**;
+- the corner badge's click: hidden and back, on a zone with nobody too, the menu's tick following,
+  no roster asked for while hidden, the gamepad and the module's switch removing it;
 - the tooltip: shown only with the canvas under the mouse, never taken from another owner;
 - `Tools/guild_map_data.py --check`: each area has one map, and the file is up to date.
 
@@ -148,6 +159,7 @@ as planned; section 7, the in-game checks, is open.
 4. The menu entry ticks and unticks, and Blizzard's own filters still work, reset included.
 5. In combat: the session's first opening of the map, then both switches; no "action blocked" in Bugsy.
 6. With Questie's icons, and whether its map button meets the corner badge.
+7. The corner badge's click (#176): hides and shows, in combat too; greyed out while hidden.
 
 ## 8. Not in this plan
 

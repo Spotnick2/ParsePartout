@@ -1,7 +1,7 @@
 -- GuildMapLive.lua: the guild on the world map (#173, docs/GUILD-MAP.md): a
 -- round gold count on each zone with guildmates online, a badge in the map's
--- corner, and a tick in the map's own filter menu. The counting is
--- GuildMap.lua's.
+-- corner whose click hides and shows them (#176), and a tick in the map's own
+-- filter menu. The counting is GuildMap.lua's.
 --
 -- Nothing of Blizzard's is written, hooked or pooled. Our frames hang on the
 -- map's canvas, and a watcher of ours, a child of WorldMapFrame, sees the map
@@ -25,6 +25,7 @@ Live.SHARE, Live.MIN, Live.MAX = 0.023, 16, 24
 Live.CORNER_X, Live.CORNER_Y = -40, 5      -- left of the quest log's toggle (32 px)
 Live.GOLD = { 0.91, 0.69, 0.23 }           -- the addon's, e8b03a
 Live.DARK = { 0.10, 0.07, 0.03 }
+Live.GREY = { 0.5, 0.5, 0.5 }              -- the corner's edge and text while hidden
 local DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 local watcher, corner
@@ -122,11 +123,15 @@ local function bubbleTip(b)
     GameTooltip:Show()
 end
 
+-- The corner's: without data, the counts are hidden and a click shows them.
 local function cornerTip()
     local c = corner.data
-    if not c then return end
     GameTooltip:SetOwner(corner, "ANCHOR_LEFT")
     GameTooltip:SetText(L("MAP_TITLE"))
+    if not c then
+        GameTooltip:AddLine(L("MAP_CLICK_SHOW"), 0.1, 1, 0.1)
+        return GameTooltip:Show()
+    end
     if c.here then
         addPeople(c.people)
     else
@@ -137,6 +142,7 @@ local function cornerTip()
         end
         if c.unknown > 0 then GameTooltip:AddDoubleLine(L("MAP_UNKNOWN"), c.unknown, 0.6, 0.6, 0.6, 1, 1, 1) end
     end
+    GameTooltip:AddLine(L("MAP_CLICK_HIDE"), 0.1, 1, 0.1)
     GameTooltip:Show()
 end
 
@@ -190,21 +196,23 @@ local function bubble(i)
 end
 
 local function buildCorner()
-    corner = CreateFrame("Frame", nil, WorldMapFrame)
+    corner = CreateFrame("Button", nil, WorldMapFrame)
     corner:SetFrameStrata("HIGH")              -- as the map's own buttons over the canvas
     corner:SetPoint("BOTTOMRIGHT", WorldMapFrame:GetCanvasContainer(), "BOTTOMRIGHT", Live.CORNER_X, Live.CORNER_Y)
     corner:SetHeight(22)
     corner.edge = corner:CreateTexture(nil, "BACKGROUND")
     corner.edge:SetAllPoints(corner)
-    corner.edge:SetColorTexture(Live.GOLD[1], Live.GOLD[2], Live.GOLD[3], 1)
     corner.bg = corner:CreateTexture(nil, "BORDER")
     corner.bg:SetPoint("TOPLEFT", corner, "TOPLEFT", 1, -1)
     corner.bg:SetPoint("BOTTOMRIGHT", corner, "BOTTOMRIGHT", -1, 1)
     corner.bg:SetColorTexture(Live.DARK[1], Live.DARK[2], Live.DARK[3], 1)
     corner.text = PP.Annuaire.Font(corner, "GameFontHighlightSmall", "CENTER")
     corner.text:SetPoint("CENTER", corner, "CENTER", 0, 0)
-    corner:EnableMouse(true)
-    corner:SetMouseClickEnabled(false)         -- clicks go to the map
+    local hl = corner:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(corner.bg)
+    hl:SetColorTexture(1, 1, 1, 0.12)
+    corner:RegisterForClicks("LeftButtonUp")
+    corner:SetScript("OnClick", function() PP.Settings.SetGuildMapShown(not Live.Ticked()) end)
     corner:SetScript("OnEnter", cornerTip)
     corner:SetScript("OnLeave", function() if tipOwner() == corner then GameTooltip:Hide() end end)
     corner:Hide()
@@ -235,13 +243,20 @@ end
 
 -- Every bubble made, not only the `used` ones: an error halfway through a draw
 -- leaves some shown and not counted yet (Codex on #175).
-local function clear()
+local function clearBubbles()
     for _, b in ipairs(bubbles) do b:Hide() end
     used = 0
-    if corner then corner.data = nil; corner:Hide() end
     local owner = tipOwner()
-    if owner and (isBubble[owner] or owner == corner) then GameTooltip:Hide() end
+    if owner and isBubble[owner] then GameTooltip:Hide() end
     hovered = nil
+end
+
+local function clear()
+    clearBubbles()
+    if not corner then return end
+    corner.data = nil
+    corner:Hide()
+    if tipOwner() == corner then GameTooltip:Hide() end
 end
 
 local function diameter()
@@ -255,11 +270,35 @@ local function look()
         WorldMapFrame:GetCanvasContainer():GetWidth()
 end
 
+-- The corner badge: its count `c`, or greyed out, without one, while the
+-- counts are hidden. Its tooltip, if it's up, follows.
+local function badge(c)
+    if not corner then buildCorner() end
+    corner.data = c
+    local edge = c and Live.GOLD or Live.GREY
+    corner.edge:SetColorTexture(edge[1], edge[2], edge[3], 1)
+    if c then
+        corner.text:SetText(L(c.here and "MAP_HERE" or "MAP_ONLINE", c.count))
+        corner.text:SetTextColor(1, 1, 1)
+    else
+        corner.text:SetText(L("MAP_TITLE"))
+        corner.text:SetTextColor(Live.GREY[1], Live.GREY[2], Live.GREY[3])
+    end
+    corner:SetWidth(math.ceil(corner.text:GetStringWidth() or 0) + 16)
+    corner:Show()
+    if tipOwner() == corner then cornerTip() end
+end
+
 local function draw()
     local shown
     shown, last.scale, last.w, last.h, last.room = look()
     last.map = shown
-    local rows = Live.On() and Live.Ticked() and not gamepad() and PP.Roster.CompleteRows()
+    if not Live.On() or gamepad() then return clear() end
+    if not Live.Ticked() then
+        clearBubbles()
+        return badge(nil)
+    end
+    local rows = PP.Roster.CompleteRows()
     local places = rows and shown and Core.Places(rows, API.PlayerGuid(), mapOf)
     if not places then return clear() end
 
@@ -281,20 +320,8 @@ local function draw()
     used = n
     place()
 
-    if not corner then buildCorner() end
-    local c = Core.Corner(places, shown, isZone)
-    corner.data = c
-    corner:SetShown(c ~= nil)
-    if c then
-        corner.text:SetText(L(c.here and "MAP_HERE" or "MAP_ONLINE", c.count))
-        corner:SetWidth(math.ceil(corner.text:GetStringWidth() or 0) + 16)
-    end
-    -- A tooltip of ours follows what was drawn: the corner's at once, a
-    -- bubble's on the next look (its frame may hold another zone now).
-    if tipOwner() == corner then
-        if c then cornerTip() else GameTooltip:Hide() end
-    end
-    hovered = false
+    badge(Core.Corner(places, shown, isZone))
+    hovered = false        -- a bubble's tooltip: looked at again, its frame may hold another zone now
 end
 
 local function guarded(fn)
@@ -308,13 +335,15 @@ local function guarded(fn)
 end
 local drawSafely = guarded(draw)
 
--- The map opened, or the input style changed with it open: the roster asked
--- for (not with the gamepad, where nothing is drawn), and what it says now.
+-- The map opened, or the input style or a setting changed with it open: the
+-- roster asked for (not with the gamepad nor while hidden, where nothing is
+-- counted), and what it says now.
 local function open()
     last.pad = gamepad()
-    if not last.pad then PP.Roster.Request() end
+    if not last.pad and Live.Ticked() then PP.Roster.Request() end
     draw()
 end
+local openSafely = guarded(open)
 
 local onUpdate = guarded(function()
     local map, scale, w, h, room = look()
@@ -343,7 +372,7 @@ end
 local function build()
     watcher = CreateFrame("Frame", nil, WorldMapFrame)
     watcher:Hide()
-    watcher:SetScript("OnShow", guarded(open))
+    watcher:SetScript("OnShow", openSafely)
     watcher:SetScript("OnHide", guarded(clear))
     watcher:SetScript("OnUpdate", onUpdate)
 end
@@ -359,13 +388,13 @@ function Live.Refresh()
             if not ok then API.Fail("guildmap menu", err) end
         end
     end
-    if not (Live.On() and Live.Ticked()) then
+    if not Live.On() then
         if watcher then watcher:Hide() end      -- its OnHide clears; with the map closed, it already has
         return
     end
     if not watcher then build() end
     if watcher:IsShown() then
-        if watcher:IsVisible() then drawSafely() end
+        if watcher:IsVisible() then openSafely() end
     else
         watcher:Show()             -- with the map open, its OnShow draws
     end

@@ -266,7 +266,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `WorldMapFrame`'s canvas, no Blizzard field written, method hooked or pin acquired; a watcher's
   `OnUpdate` sees the map change, resize and zoom, and shows the bubbles' tooltips, which take no
   mouse). Its switch `guildMap`, and under it `guildMapShown`, the tick in the map's own filter menu
-  (`Menu.ModifyMenu`, once a session). Nothing with the gamepad UI.
+  (`Menu.ModifyMenu`, once a session), which a click on the corner badge also flips (#176: hidden,
+  the badge stays, greyed out). Nothing with the gamepad UI.
 - **The item names (#151), `docs/ITEM-NAMES.md`:** an item's name in the other language, a grey
   line in its tooltip (« En anglais : … » on a frFR client, "In French: …" on any other).
   The names are a second load-on-demand addon in the same zip, `ParsePartout_ItemNames`, from
