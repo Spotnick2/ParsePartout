@@ -800,6 +800,42 @@ do
     check(not newLog():find("Carl", 1, true), "  nor logged")
     ERR_FRIEND_ONLINE_SS, ERR_FRIEND_OFFLINE_S = nil, nil
 
+    -- The procedure through its panel: a failed setup saves no sample, even
+    -- when Done is pressed on it; a good one goes on by itself.
+    C_AccountInfo = { IsGUIDRelatedToLocalAccount = function(g) return mine[g] == true end }
+    local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
+    local Driver = dofile(root .. "/testing/StepsDriver.lua")
+    local d = Driver.new({ advance = WoW.advance })
+    local Module = ForeverProbe.modules.PartoutProbe
+    PartoutProbeDB.comptes.samples = {}
+    SlashCmdList.FOREVERPROBE("partout moi Hugo Vertpré, Inès Rouca")
+    d:Start(Module, "comptes")
+    d:Advance(3)
+    eq(d:At(), 1, "a mistyped name holds the procedure on step 1")
+    local v = d:View()
+    check(tostring(v.status):find("Inès Rouca", 1, true) or tostring(v.body):find("Inès Rouca", 1, true),
+        "  and the panel names it")
+    d:Press("Done")
+    eq(d:Result(1).check, "FAIL", "Done on a failed setup: step 1 fails")
+    eq(d:Result(2).check, "FAIL", "  and the scan after it refuses")
+    eq(PartoutProbeDB.comptes.samples["both online"], nil, "  saving no sample")
+    SlashCmdList.FOREVERPROBE("steps stop")
+    SlashCmdList.FOREVERPROBE("partout moi Hugo Vertpré, Inès Roucas")
+    d:Start(Module, "comptes")
+    d:Advance(2)
+    eq(d:Result(1).check, "PASS", "every name found: step 1 goes on by itself")
+    eq(d:Result(2).check, "PASS", "  and the first scan runs")
+    check(PartoutProbeDB.comptes.samples["both online"] ~= nil, "  its sample saved")
+    SlashCmdList.FOREVERPROBE("steps stop")
+    -- A new run skipping step 1 at once: the last run's pass doesn't carry over.
+    PartoutProbeDB.comptes.samples = {}
+    Co.db().other = { "Personne Ici" }
+    d:Start(Module, "comptes")
+    d:Press("Skip")
+    eq(d:Result(2).check, "FAIL", "a new run's step 1 skipped: the scan refuses")
+    eq(PartoutProbeDB.comptes.samples["both online"], nil, "  saving no sample")
+    SlashCmdList.FOREVERPROBE("steps stop")
+
     table.remove(WoW.guild.members)
     table.remove(WoW.guild.members)
     C_AccountInfo, C_BattleNet, BNGetInfo, debugprofilestop = saved.ai, saved.bn, saved.info, saved.prof

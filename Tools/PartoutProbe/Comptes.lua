@@ -529,7 +529,7 @@ local function setupCheck()
     local rows, complete = roster()
     if not complete then
         if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
-        return false, "the guild roster isn't complete yet: wait a few seconds, then press Next again"
+        return false, "the guild roster isn't complete yet"
     end
     local d = db()
     if #d.other == 0 then return false, "no character declared: /fp partout moi <Name>, <Name>" end
@@ -540,10 +540,20 @@ local function setupCheck()
         local c = count[lower(n)] or 0
         if c ~= 1 then bad[#bad + 1] = n .. (c == 0 and " (not on the roster)" or " (several rows)") end
     end
-    if #bad > 0 then return false, "fix with /fp partout moi, then Next: " .. table.concat(bad, ", ") end
+    if #bad > 0 then return false, "fix with /fp partout moi: " .. table.concat(bad, ", ") end
     local mine, other = 0, 0
     for _, o in pairs(owners(rows)) do if o.kind == "other" then other = other + 1 else mine = mine + 1 end end
     return true, string.format("%d character(s) of this account and all %d declared on the other one(s) found on the roster", mine, other)
+end
+
+-- The procedure's gate: setupOk is set only while step 1's check holds, and
+-- cleared as step 1 is entered and by /fp partout moi. A scan step without it
+-- saves nothing (Codex on #174: Done or Skip on a failed setup must not
+-- write a baseline).
+local function setupReady()
+    local ok, why = setupCheck()
+    db().setupOk = ok and true or nil
+    return ok, why
 end
 
 local function rosterComplete()
@@ -555,14 +565,17 @@ local function askRoster()
     if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
     return true
 end
+local NOT_SET_UP = "not scanned: step 1 (your characters) didn't pass. Press Back to it, fix the names with /fp partout moi, and wait for it to go on"
 local function scanStep(label)
     return function()
+        if not db().setupOk then return false, NOT_SET_UP end
         local s, line = scan(label)
         return s ~= nil, line
     end
 end
 local function scanWithEvents(label)
     return function()
+        if not db().setupOk then return false, NOT_SET_UP end
         local ev = eventsSince()
         local s, line = scan(label)
         return s ~= nil, (line or "") .. " | events: " .. ev
@@ -572,7 +585,7 @@ end
 Probe:Command("moi", function(args)
     local d = db()
     if args and args:find("%S") then
-        d.other, d.otherGuids = {}, {}
+        d.other, d.otherGuids, d.setupOk = {}, {}, nil
         for n in args:gmatch("[^,]+") do
             n = n:gsub("^%s+", ""):gsub("%s+$", "")
             if n ~= "" then d.other[#d.other + 1] = n end
@@ -587,9 +600,11 @@ end, "one scan now: the account predicate, the club and Battle.net over the rost
 
 Probe:Steps("comptes", {
     title = "Alts (#5): which client APIs know your characters on both accounts",
-    rev = 3,
-    { text = "Two clients:\n- THIS one on a character of one account, in Parse Partout;\n- your OTHER account's client logged in on a guild character.\n\nOut of combat. Type /fp partout moi <Name>, <Name> with the names of ALL your guild characters on your OTHER account(s), then press Next.",
-      check = function() return setupCheck() end },
+    rev = 4,
+    { text = "Two clients:\n- THIS one on a character of one account, in Parse Partout;\n- your OTHER account's client logged in on a guild character.\n\nOut of combat. Type /fp partout moi <Name>, <Name> with the names of ALL your guild characters on your OTHER account(s). This step goes on by itself once the roster is complete and every name is found; until then it says which names to fix.",
+      when = function() db().setupOk = nil; return true end,
+      wait = setupReady,
+      check = function() return db().setupOk == true, db().setupOk and "every declared character found" or "setup not passed: nothing will be scanned" end },
     { text = "Both clients online: scanning.", auto = true, run = function() eventsSince(); return true end,
       check = scanStep("both online") },
     { text = "On your OTHER client, log out to the character screen and stay there. Wait 30 seconds, then press Next.",
