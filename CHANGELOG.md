@@ -3,11 +3,12 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.8.0
 
 - **Nouveau : la guilde sur la carte du monde.** Ouvrez la carte : une pastille dorée dit combien
   de membres sont en ligne dans chaque zone, et les nomme au survol, avec leur niveau et leur
-  équipe. Dans le coin de la carte, tous les autres, donjons et raids compris. Le jeu donne leur
+  équipe. Dans le coin de la carte, le nombre de membres en ligne, et au survol, tous les lieux où
+  ils sont, donjons et raids compris ; sur la carte d'une zone, ceux qui y sont. Le jeu donne leur
   zone, jamais leur position. Un clic sur ce coin masque les pastilles, un autre les ramène ; le
   menu des filtres de la carte a le même choix, **Membres de la guilde**.
 - **Noms d'objets** : les quelque 5 800 objets que le serveur ajoute lui-même ont maintenant
@@ -18,7 +19,8 @@ Release notes are in French first, then English.
 
 - **New: the guild on the world map.** Open the map: a gold badge says how many guildmates are
   online in each zone, and names them when you hover it, with their level and team. In the map's
-  corner, everyone else, dungeons and raids included. The game gives their zone, never their
+  corner, how many are online, and on hover, every place they are in, dungeons and raids included;
+  on a zone's map, who is there. The game gives their zone, never their
   position. Click that corner to hide the badges, and again to bring them back; the map's filter
   menu has the same choice, **Guildmates**.
 - **Item names**: the 5,800 or so items the server adds itself now have their French names,

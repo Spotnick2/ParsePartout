@@ -55,6 +55,14 @@ channel you choose. And a guildmate without the addon can ask too: `!pp craft` a
 in guild chat, and one Parse Partout user with the pack whispers them the answer (or, when your
 own addon answers, it shows in your chat), with nothing written in guild chat. The crafters come from the Parse Partout Armurerie pack.
 
+## Where is everyone?
+
+Open the world map: a **gold badge** on each zone where guildmates are online, with how many.
+Hover it for their names, levels and teams. In the map's corner, a count of everyone online, and on
+hover, every place they are in, dungeons and raids included; on a zone's map, who is there. The game gives a zone, never a
+position, so a badge sits in the middle of its zone. Too much on your map? Click the corner to hide
+the badges, and again to bring them back.
+
 ## A group, without leaving the guild
 
 ![Guild groups in the game's group finder (the demo, with invented names): seven groups recruiting, each with its instance, size, minimum level, roles wanted and age, and the state of the applications sent](https://media.forgecdn.net/attachments/2335/370/groupes-jpg.jpg)
@@ -102,10 +110,15 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.7.1
+## New in 1.8.0
 
-**Parse Rouge joins Parse Vert:** the directory has six teams. A raider whose note still says
-"Rouge" shows among the raiders without a team until an officer changes it to "Vert".
+**The guild on the world map:** a gold badge on each zone with guildmates online, how many and who,
+and in the map's corner how many are online and where, dungeons and raids included. One click on that corner hides
+or shows the badges. And if you turned on **an item's name in the other language**, the 5,800 or so
+items the server adds itself now have their French names.
+
+1.7.1 merged **Parse Rouge** into **Parse Vert**: the directory has six teams. A raider whose note
+still says "Rouge" shows among the raiders without a team until an officer changes it to "Vert".
 
 1.7.0 brought these. **Ask the guild who can craft it, from guild chat:** `!pp craft` (or `!pp artisan`) and an item's
 link, even without the addon, and one Parse Partout user with the Armory pack whispers you who
@@ -196,6 +209,15 @@ Partout qui a le pack lui répond en chuchotement (ou, si c'est votre propre add
 votre discussion), sans rien écrire dans la discussion de guilde. Les artisans
 viennent du pack Parse Partout Armurerie.
 
+## Où est tout le monde ?
+
+Ouvrez la carte du monde : une **pastille dorée** sur chaque zone où des membres sont en ligne, avec
+leur nombre. Au survol, leur nom, leur niveau et leur équipe. Dans le coin de la carte, le nombre de
+membres en ligne, et au survol, tous les lieux où ils sont, donjons et raids compris ; sur la carte
+d'une zone, ceux qui y sont. Le jeu donne
+une zone, jamais une position : la pastille est donc au milieu de sa zone. Votre carte est déjà bien
+remplie ? Un clic sur ce coin masque les pastilles, un autre les ramène.
+
 ## Un groupe, sans quitter la guilde
 
 **Groupes de la guilde** est un onglet de plus dans la recherche de groupe du jeu. Publiez votre
@@ -241,11 +263,16 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.7.1
+## Nouveau dans la 1.8.0
 
-**Parse Rouge rejoint Parse Vert :** l'annuaire compte six équipes. Un raideur dont la note dit
-encore « Rouge » se range dans les raideurs sans équipe, jusqu'à ce qu'un officier la change pour
-« Vert ».
+**La guilde sur la carte du monde :** une pastille dorée sur chaque zone où des membres sont en
+ligne, combien et qui, et dans le coin de la carte combien sont en ligne et où, donjons et raids compris. Un clic
+sur ce coin masque ou ramène les pastilles. Et si vous avez coché **le nom d'un objet dans l'autre
+langue**, les quelque 5 800 objets que le serveur ajoute lui-même ont maintenant leur nom français.
+
+La 1.7.1 a réuni **Parse Rouge** et **Parse Vert** : l'annuaire compte six équipes. Un raideur dont
+la note dit encore « Rouge » se range dans les raideurs sans équipe, jusqu'à ce qu'un officier la
+change pour « Vert ».
 
 La 1.7.0 a apporté ce qui suit. **Demandez à la guilde qui sait le fabriquer, depuis la discussion de guilde :** `!pp artisan`
 (ou `!pp craft`) et le lien d'un objet, même sans l'addon, et un seul utilisateur de Parse Partout
