@@ -339,6 +339,7 @@ eq(al[1] and al[1].payload, "-@0 d" .. cp(ALINE) .. " i" .. cp(BRUNO), "  Aline'
 eq(al[1] and al[1].channel, "GUILD", "  on GUILD")
 eq(lm.published[ALINE] and lm.published[ALINE].rev, al[1] and al[1].rev, "  recorded as published")
 check(lm.published[ALINE] and not lm.published[ALINE].withdrawn, "  not a withdrawal")
+eq(lm.published[ALINE] and lm.published[ALINE].text, al[1] and al[1].payload, "  with its text (#187)")
 
 local function hear(sender, rev, payload)
     WoW.fire("CHAT_MSG_ADDON", "ParsePartout", Wire.Encode("AL", "1", tostring(rev), "1/1", payload),
@@ -692,6 +693,87 @@ eq(#al, 1, "live: a returning character with the switch off and a withdrawal owe
 eq(al[1] and al[1].payload, "-@0 d" .. cp(ALINE), "  the withdrawal")
 check(Live.Mine().published[ALINE].withdrawn, "  recorded")
 ParsePartoutDB.alts = nil
+
+-- #187: this account's other characters' claims, as they went out in their
+-- own sessions, count here too: the client never hears its own lines.
+do
+    local FLORE = "Player-1-0000F10E"
+    table.insert(WoW.guild.members, { name = "Flore Vallée", rank = 3, level = 12, class = "DRUID", online = false, guid = FLORE })
+    PP.db.craftersOwn[FLORE] = true
+    PP.Roster.Update()
+    WoW.advance(Live.COALESCE + 1)
+    local m = Live.Mine()
+    eq(m.chars[FLORE] and m.chars[FLORE].src, "account", "own claims: Flore, the account's (craftersOwn)")
+    check(Live.Households().of[FLORE] == nil, "  never logged in with the addon: no claim, no household")
+    local function together() local h = Live.Households() return h.of[FLORE] ~= nil and h.of[FLORE] == h.of[ALINE] end
+    local function relist()
+        WoW.guild.members[#WoW.guild.members].level = WoW.guild.members[#WoW.guild.members].level + 1
+        PP.Roster.Update()                 -- a roster change: the households worked out again
+        WoW.advance(Live.COALESCE + 1)
+    end
+    local floreText = "-@0 d" .. cp(FLORE) .. " d" .. cp(ALINE)
+    m.published[FLORE] = { rev = GetServerTime() - 60, withdrawn = false, text = floreText }
+    relist()
+    check(together(), "  her claim as it went out, listing Aline: one household with Aline")
+    local entry
+    for _, e in ipairs(Live.Characters()) do if e.guid == FLORE then entry = e end end
+    eq(entry and entry.state, "confirmed", "  « confirmé » on the page")
+    m.published[FLORE].withdrawn = true
+    relist()
+    check(not together(), "  withdrawn: not counted")
+    m.published[FLORE].withdrawn = false
+    Live.Exclude(FLORE)
+    relist()
+    check(not together(), "  « Pas à moi »: not counted")
+    -- Another of the account's characters, Gaël, whose claim went out before
+    -- Aline was known: it lists Flore, not Aline. Flore excluded, her old
+    -- claim must not pair her with Gaël on this client.
+    local GAEL = "Player-1-0000FA31"
+    table.insert(WoW.guild.members, 1, { name = "Gaël Rivière", rank = 3, level = 9, class = "HUNTER", online = false, guid = GAEL })
+    m.published[GAEL] = { rev = GetServerTime() - 120, withdrawn = false, text = "-@0 d" .. cp(GAEL) .. " d" .. cp(FLORE) }
+    m.published[FLORE].text = "-@0 d" .. cp(FLORE) .. " d" .. cp(GAEL) .. " d" .. cp(ALINE)
+    relist()
+    local h = Live.Households()
+    check(h.of[FLORE] == nil and h.of[GAEL] == nil, "  nor paired with another of the account's by an older claim")
+    table.remove(WoW.guild.members, 1)
+    m.published[GAEL] = nil
+    m.published[FLORE].text = floreText
+    Live.Include(FLORE)
+    m.published[FLORE] = { rev = GetServerTime() - 60, withdrawn = false }
+    relist()
+    check(not together(), "  saved before #187 (no text): not counted")
+    -- Flore leaves on a complete read, then rejoins before any new claim of
+    -- hers went out: her old claim stays retired (Codex on #188).
+    m.published[FLORE] = { rev = GetServerTime() - 60, withdrawn = false, text = floreText }
+    relist()
+    check(together(), "  (her claim counted again)")
+    local floreRow = table.remove(WoW.guild.members)
+    PP.Roster.Update()
+    WoW.advance(Live.COALESCE + 1)
+    check(m.published[FLORE].left, "  she leaves: her saved claim retired")
+    eq(m.published[FLORE].withdrawn, false, "  the rest kept (whether a withdrawal is owed)")
+    table.insert(WoW.guild.members, floreRow)
+    relist()
+    check(not together(), "  back in the guild without a new claim: not counted")
+    m.published[FLORE] = { rev = GetServerTime(), withdrawn = false, text = floreText }   -- her next send
+    relist()
+    check(together(), "  her next claim sent: counted again")
+    -- Sharing off: a departure records nothing (Codex on #188).
+    PP.Settings.SetAlts(false)
+    floreRow = table.remove(WoW.guild.members)
+    PP.Roster.Update()
+    WoW.advance(Live.COALESCE + 1)
+    eq(m.published[FLORE].left, nil, "  sharing off: her departure not recorded")
+    table.insert(WoW.guild.members, floreRow)
+    PP.Roster.Update()
+    PP.Settings.SetAlts(true)
+    WoW.advance(Live.COALESCE + 1)
+    m.published[FLORE] = nil
+    PP.db.craftersOwn[FLORE] = nil
+    table.remove(WoW.guild.members)
+    PP.Roster.Update()
+    WoW.advance(Live.COALESCE + 1)
+end
 
 -- The page with the switch off: one line, no list; /pp erreurs says so.
 O.pages[1].frame:Show()
