@@ -341,6 +341,12 @@ On the owner's bank alt in the Parse Orange guild, and on a Parse Partout charac
    characters, at BULK through ChatThrottleLib and through Comm's pacer: what arrives, in what
    order, how long it takes.
 
+**Measured (2026-12-17, docs/FOREVER-PROBE.md):** points 1, 3, 5 to 9 on a one-tab bank. Points 2
+and 4 on a tab the window isn't showing are deferred until a guild has a second tab; meanwhile the
+plan follows EllesmereUIBags_Alts and Blizzard's window (one query at a time, the shown tab only
+redrawn), and a failure records nothing. PR B's in-game checklist runs the banque procedure again
+on two tabs.
+
 The probe records item IDs and counts only: no guild or tab name, no character name. It whispers
 only between the owner's own characters, never on GUILD or a channel.
 

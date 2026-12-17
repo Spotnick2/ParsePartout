@@ -415,7 +415,18 @@ guild" in the record), rank index 2. One viewable tab (deposit only), 16 occupie
 - **B8:** a whole read of one tab: 0.36 ms, 18 KB.
 - A quick close and reopen: each open its own show, then `GUILDBANKBAGSLOTS_CHANGED` at 0.24 s.
 
-Still open: Parse Partout's own vault (several tabs, B2 and B4 on tabs not shown, the rank rule).
+**Deferred: a tab the window isn't showing (B2, B4).** Neither guild has a second tab yet
+(2026-12-17: the guild is still saving for one), so nothing could be read off screen. What the
+plan relies on meanwhile:
+- the reference addon EllesmereUIBags_Alts (Mainline) reads a guild bank the same way: every
+  viewable tab queued and asked with `QueryGuildBankTab`, one at a time
+  (`References/Addons/BagsInventory/EllesmereUIBags_Alts/.../Collect/GuildBank.lua`);
+- Blizzard's Mainline window, which Forever uses, only redraws the tab it shows on
+  `GUILDBANKBAGSLOTS_CHANGED` (`Blizzard_GuildBankUI.lua`, `OnEvent`);
+- if it fails anyway, the recorder's complete-or-nothing rule records nothing for that bank
+  (CORE-BANK.md section 5), and never selects a tab.
+Run the banque procedure again once a guild has two viewable tabs; PR B's in-game checklist
+carries it.
 
 ### Core banks (#189): the murmure procedure, B9 (2026-12-17, 71427)
 
