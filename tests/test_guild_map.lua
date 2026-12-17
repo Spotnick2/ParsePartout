@@ -311,6 +311,31 @@ InputUtil = nil
 fx.go(1414)
 WoW.tick()
 eq(shownBubbles(), "Durotar 2, Sombrivage 2", "  back without it")
+-- The style changing on the open map, nothing else moving (Codex on #175).
+local asked, request = 0, PP.Roster.Request
+PP.Roster.Request = function(...) asked = asked + 1; return request(...) end
+local pad = false
+InputUtil = { IsGamepadUIEnabled = function() return pad end }
+bubbleOf(DUROTAR)._mouseOver = true
+WoW.tick()
+check(GameTooltip:IsShown(), "a bubble's tooltip is up")
+pad = true
+WoW.tick()
+none("the gamepad taken up, the map open")
+eq(GameTooltip:IsShown(), false, "  its tooltip goes")
+map:Hide(); map:Show()
+none("  nor at a new opening")
+eq(asked, 0, "  and the roster isn't asked for")
+pad = false
+PP.Roster.Update()
+WoW.tick()
+eq(shownBubbles(), "Durotar 2, Sombrivage 2", "back to the mouse: drawn at once")
+eq(asked, 1, "  and the roster asked for")
+WoW.tick(); WoW.tick()
+eq(asked, 1, "  once")
+for _, w in ipairs(Live._test.all()) do w._mouseOver = false end
+WoW.tick()
+InputUtil, PP.Roster.Request = nil, request
 
 -- The map closed; an error is recorded and never raised.
 map:Hide()
@@ -327,8 +352,25 @@ C_Map.GetMapRectOnMap = function() error("rect refused") end
 fx.go(947)
 WoW.tick()
 none("an error on the next map: the last one's bubbles go")
+-- One bubble already drawn when the next one fails, after a map without any:
+-- none was counted yet (Codex on #175).
+C_Map.GetMapRectOnMap = mapRect
+fx.go(DARKSHORE)
+WoW.tick()
+local calls = 0
+C_Map.GetMapRectOnMap = function(...)
+    calls = calls + 1
+    if calls == 2 then error("rect refused") end
+    return mapRect(...)
+end
+fx.go(1414)
+WoW.tick()
+eq(calls, 2, "an error at the second bubble")
+none("  the first one goes too")
 C_Map.GetMapRectOnMap = mapRect
 PP.failures["guildmap"] = nil
+fx.go(DARKSHORE)
+WoW.tick()
 fx.go(1414)
 WoW.tick()
 

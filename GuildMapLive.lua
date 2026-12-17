@@ -5,10 +5,10 @@
 --
 -- Nothing of Blizzard's is written, hooked or pooled. Our frames hang on the
 -- map's canvas, and a watcher of ours, a child of WorldMapFrame, sees the map
--- change, resize and zoom from its OnUpdate, which runs only while the map
--- shows. The bubbles take no mouse: the zone's highlight, its name, the
--- coordinates and both clicks work through them, and the watcher shows their
--- tooltip (Codex, F3).
+-- change, resize and zoom, and the gamepad taken up or put down, from its
+-- OnUpdate, which runs only while the map shows. The bubbles take no mouse:
+-- the zone's highlight, its name, the coordinates and both clicks work through
+-- them, and the watcher shows their tooltip (Codex, F3).
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -233,8 +233,10 @@ local function centre(map, shown)
     return (left + right) / 2, (top + bottom) / 2
 end
 
+-- Every bubble made, not only the `used` ones: an error halfway through a draw
+-- leaves some shown and not counted yet (Codex on #175).
 local function clear()
-    for i = 1, used do bubbles[i]:Hide() end
+    for _, b in ipairs(bubbles) do b:Hide() end
     used = 0
     if corner then corner.data = nil; corner:Hide() end
     local owner = tipOwner()
@@ -306,9 +308,19 @@ local function guarded(fn)
 end
 local drawSafely = guarded(draw)
 
+-- The map opened, or the input style changed with it open: the roster asked
+-- for (not with the gamepad, where nothing is drawn), and what it says now.
+local function open()
+    last.pad = gamepad()
+    if not last.pad then PP.Roster.Request() end
+    draw()
+end
+
 local onUpdate = guarded(function()
     local map, scale, w, h, room = look()
-    if map ~= last.map or w ~= last.w or h ~= last.h or room ~= last.room then
+    if gamepad() ~= last.pad then
+        open()
+    elseif map ~= last.map or w ~= last.w or h ~= last.h or room ~= last.room then
         draw()
     elseif scale ~= last.scale then
         last.scale = scale
@@ -331,10 +343,7 @@ end
 local function build()
     watcher = CreateFrame("Frame", nil, WorldMapFrame)
     watcher:Hide()
-    watcher:SetScript("OnShow", function()
-        PP.Roster.Request()
-        drawSafely()
-    end)
+    watcher:SetScript("OnShow", guarded(open))
     watcher:SetScript("OnHide", guarded(clear))
     watcher:SetScript("OnUpdate", onUpdate)
 end

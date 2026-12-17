@@ -60,8 +60,9 @@ as planned; section 7, the in-game checks, is open.
   Blizzard's "reset" leaves our tick alone.
 - **Both setters call the same `Refresh`,** which decides from the current state, also with the map
   open:
-  - **inactive** (either switch off, not Parse Partout, the gamepad UI): the watcher, every bubble,
-    the corner badge and our tooltip are hidden;
+  - **inactive** (either switch off, not Parse Partout): the watcher, every bubble, the corner badge
+    and our tooltip are hidden. With the gamepad UI too, but the watcher stays, to see the mouse
+    come back;
   - **active:** the watcher is shown, and everything is drawn at once when the map is visible
     (never counting on an `OnShow` to come).
 
@@ -89,13 +90,15 @@ as planned; section 7, the in-game checks, is open.
 - **`GuildMapLive.lua`**: the frames, the menu entry, the tooltips, the switches.
   - **The watcher:** one frame of ours, a child of `WorldMapFrame`, so its `OnUpdate` runs only
     while the map shows. Each frame it compares `GetMapID()`, `GetCanvasScale()` and the sizes of the
-    canvas and its container with the last ones. A new map or size redraws. A new scale **sets
+    canvas and its container with the last ones, and the input style (`gamepad()`, as Blizzard's map
+    reads it: no event to wait for). A new map, size or style redraws. A new scale **sets
     scale and position again** for the bubbles shown, from their saved centres (below). No
     Blizzard method is hooked; panning moves the canvas, and the bubbles with it.
   - **The tooltip:** while `WorldMapFrame:IsCanvasMouseFocus()`, the bubble under the cursor
     (`IsMouseOver()`) shows its tooltip, updated only when the bubble or its content changes. It
     hides when neither holds, and only while `GameTooltip` is owned by our bubble.
-  - **Its `OnShow`** asks for the roster (`Roster.Request`, which keeps its own gap) and redraws
+  - **Its `OnShow`**, and a change of input style, ask for the roster (`Roster.Request`, which keeps
+    its own gap; never with the gamepad UI) and redraw
     from `Roster.CompleteRows()`; its `OnHide` hides our tooltip.
   - **`Roster.OnChange`** redraws while the map shows, except on `"same"` (nothing changed, #89).
     Hidden, it does nothing: opening the map always counts again. On `"guild"`, the display is
@@ -126,7 +129,8 @@ as planned; section 7, the in-game checks, is open.
   out, offline and unknown rows, the orders, the cut at 15;
 - French names that differ from the map's, through the area id and through the map's name;
 - the live file on stubs: the menu's entry and its toggle, both switches turned off and on with the map
-  open, not Parse Partout, a guild change, the gamepad UI, a map change, a roster change (`"same"`
+  open, not Parse Partout, a guild change, the gamepad UI (also taken up and put down with the map open), an error
+  halfway through a draw, a map change, a roster change (`"same"`
   draws nothing), an unknown presence and its recovery, a missing rectangle;
 - a zoom: at two canvas scales, each bubble keeps its centre's point **on the canvas** and its diameter
   **on screen**;
