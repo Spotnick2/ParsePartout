@@ -376,6 +376,76 @@ eq(lm.main.guid, ALINE, "live: Bruno's choice of main is adopted here")
 eq(Live.Households().of[ALINE].main, ALINE, "  and the household's main")
 check(Live.Households().of[ALINE].chosen, "  chosen")
 
+-- The directory follows (C2, section 3): one person, under the chosen main.
+WoW.advance(Live.COALESCE + 1)
+local model = PP.Roster.Model()
+eq(model.personOf[ALINE], model.personOf[BRUNO], "directory: Aline and Bruno one person")
+eq(model.personOf[BRUNO].main.guid, ALINE, "  under the main Bruno chose")
+eq(model.charOf[BRUNO].linkSource, "addon", "  linked by the addon")
+GameTooltip._lines = {}
+PP.Annuaire.Tooltip(UIParent, model.charOf[BRUNO], model.personOf[BRUNO])
+local said = {}
+for _, l in ipairs(GameTooltip._lines or {}) do said[#said + 1] = type(l) == "table" and (l.text or l[1]) or l end
+check(table.concat(said, " | "):find("Lien confirmé par l'addon", 1, true), "  the alt's tooltip says the addon confirmed it")
+check(PP.CraftersLive.MineChar(BRUNO, model), "  Bruno is the player's own for the crafters")
+-- Nothing changed: no rebuild, no "rows".
+local rowsHeard = 0
+PP.Roster.OnChange(function(what) if what == "rows" then rowsHeard = rowsHeard + 1 end end)
+PP.Roster.Relink()
+WoW.advance(Live.COALESCE + 1)
+eq(rowsHeard, 0, "directory: the same households: no rebuild")
+-- In combat, the rebuild waits.
+WoW.combat = true
+Live.SetMain(BRUNO)
+WoW.advance(Live.COALESCE + 1)
+eq(PP.Roster.Model().personOf[BRUNO].main.guid, ALINE, "directory: a new main in combat: the directory waits")
+eq(rowsHeard, 0, "  nothing heard")
+-- A roster change in combat (a level) rebuilds the model: still the old main.
+local evaRow
+for _, mbr in ipairs(WoW.guild.members) do if mbr.guid == EVA then evaRow = mbr end end
+evaRow.level = evaRow.level + 1
+PP.Roster.Update()
+eq(PP.Roster.Model().personOf[BRUNO].main.guid, ALINE, "  a roster change in combat: still the households shown")
+rowsHeard = 0
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(PP.Roster.Model().personOf[BRUNO].main.guid, BRUNO, "  combat over: rebuilt with Bruno as main")
+eq(rowsHeard, 1, "  one \"rows\"")
+-- The roster changes first in combat, then the main:
+-- the rebuild in combat keeps Bruno, and Aline comes once combat ends.
+WoW.combat = true
+evaRow.level = evaRow.level + 1
+PP.Roster.Update()
+Live.SetMain(ALINE)
+WoW.advance(Live.COALESCE + 1)
+eq(PP.Roster.Model().personOf[BRUNO].main.guid, BRUNO, "directory: the main changed after a roster change in combat: it waits")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(PP.Roster.Model().personOf[BRUNO].main.guid, ALINE, "  combat over: Aline the main again")
+-- "Pas à moi": apart at once, and never the player's for the crafters.
+Live.Exclude(BRUNO)
+WoW.advance(Live.COALESCE + 1)
+model = PP.Roster.Model()
+check(model.personOf[BRUNO] ~= model.personOf[ALINE], "directory: Bruno excluded: apart")
+check(not PP.CraftersLive.MineChar(BRUNO, model), "  never the player's for the crafters")
+PP.db.craftersOwn = PP.db.craftersOwn or {}
+PP.db.craftersOwn[BRUNO] = true
+check(not PP.CraftersLive.MineChar(BRUNO, model), "  not even when craftersOwn says so")
+PP.db.craftersOwn[BRUNO] = nil
+local brunoRow
+for _, mbr in ipairs(WoW.guild.members) do if mbr.guid == BRUNO then brunoRow = mbr end end
+brunoRow.note = "Main: Aline Dubois"
+PP.Roster.Update()
+model = PP.Roster.Model()
+check(model.personOf[BRUNO] ~= model.personOf[ALINE], "  its \"Main:\" note doesn't rejoin it on this client")
+brunoRow.note = ""
+PP.Roster.Update()
+Live.Include(BRUNO)
+WoW.advance(Live.COALESCE + 1)
+WoW.addonSent = {}
+WoW.advance(PP.Share.DEBOUNCE + 1)
+eq(PP.Roster.Model().personOf[BRUNO], PP.Roster.Model().personOf[ALINE], "  the undo: one person again")
+
 -- Combat: no pass until it ends.
 WoW.combat = true
 WoW.bnAccounts[BRUNO].battleTag = "Autre#3333"

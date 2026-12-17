@@ -235,9 +235,19 @@ local function buildTeams()
     list(f, 64, initRow)
 end
 
-local function personItem(p)
+-- A person in a team's list: its row. An addon household (#5) shows the
+-- character that names this team, or the one it plays now.
+local function personItem(p, teamKey)
     local c = p.main
     local active = Directory.ActiveAlt(p)
+    if p.household and teamKey and p.teamChar and p.teamChar[teamKey] then
+        c, active = p.teamChar[teamKey], nil
+        if not c.online then
+            for _, o in ipairs(Directory.Others(p, c)) do
+                if o.online then active = o break end
+            end
+        end
+    end
     local right
     if active then right = PP.L("ON_ALT", PP.Annuaire.Name(active))
     elseif c.zone ~= "" then right = c.online and PP.Annuaire.Esc(c.zone) or ("|cff808080" .. PP.Annuaire.Esc(c.zone) .. "|r") end
@@ -252,10 +262,10 @@ local function refreshTeams()
     local model = PP.Roster.Model()
     local data = Directory.Team(model, team)
     local items = { { title = L("TEAM_LEADERS") } }
-    for _, p in ipairs(data.leaders) do items[#items + 1] = personItem(p) end
+    for _, p in ipairs(data.leaders) do items[#items + 1] = personItem(p, team) end
     if #data.leaders == 0 then items[#items + 1] = { text = "|cff808080" .. L("TEAM_NONE") .. "|r" } end
     items[#items + 1] = { title = L("TEAM_RAIDERS", #data.raiders) }
-    for _, p in ipairs(data.raiders) do items[#items + 1] = personItem(p) end
+    for _, p in ipairs(data.raiders) do items[#items + 1] = personItem(p, team) end
     setItems(f, items)
     f.empty:SetShown(false)
 end

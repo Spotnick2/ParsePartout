@@ -59,7 +59,9 @@ end
 
 -- The logged-in character's mode, from the newest read when it is complete and
 -- Parse Partout's: "lead", "raider" and the team's key, or nil. Its own row's
--- rank decides (not its main's); a raider's team is its person's.
+-- rank decides (not its main's); a raider's team is its person's. In an
+-- addon household (#5, F11), a raider's team is its own note's when it names
+-- one, else its person's.
 function Gate.Mode()
     if not PP.Roster.Home() or not PP.Roster.CompleteRows() then return nil end
     if trial and PP.IsDev() then return trial[1], trial[2] end
@@ -71,6 +73,12 @@ function Gate.Mode()
     if role ~= "raider" then return nil end
     local model = PP.Roster.Model()
     local person = model and model.personOf[guid]
+    if person and person.household then
+        local c = model.charOf and model.charOf[guid]
+        local team = c and c.noteTeam or person.team
+        if team then return "raider", team end
+        return nil
+    end
     if person and person.team then return "raider", person.team end
     return nil
 end

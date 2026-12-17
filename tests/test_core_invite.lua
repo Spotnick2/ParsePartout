@@ -757,4 +757,46 @@ eq(S.fr.COREINV_MSG_SWAP:format("Parse Orange"),
     "Invitations pour Parse Orange : connecte ton perso principal et chuchote-moi « inv » pour une invitation.",
     "the swap notice, as section 7 writes it")
 
+--------------------------------------------------------------------------------
+-- Addon households (#5, docs/ALTS.md section 3, F16): the entry's character
+-- is the one naming the team, its key the household's lowest GUID, and a
+-- pending invite is found by GUID when a relink changes the key.
+--------------------------------------------------------------------------------
+local CB = row("Cora Banque", "Member", "", false)
+local ROWSH = {}
+for _, r in ipairs(ROWS) do ROWSH[#ROWSH + 1] = r end
+ROWSH[#ROWSH + 1] = CB
+local function household(main, ...)
+    local m = {}
+    for _, g in ipairs({ ... }) do m[#m + 1] = g end
+    table.sort(m)
+    return { list = { { main = main, members = m } } }
+end
+local function entryOf(list, guid)
+    for _, e in ipairs(list) do if e.guids[guid] then return e end end
+end
+local mH = Directory.Build(ROWSH, household(CB.guid, G["Cora Vallon"], CB.guid))
+local eH = entryOf(CI.People(mH, "orange", G["Aline Dubois"]), G["Cora Vallon"])
+eq(eH.main.guid, G["Cora Vallon"], "a household: the entry's character is the Orange raider, not the bank alt shown as main")
+eq(eH.where, "main", "  online on it: ticked by default")
+eq(eH.key, G["Cora Vallon"], "  its key, the lowest GUID")
+check(eH.guids[CB.guid], "  the bank alt among its GUIDs")
+local mH2 = Directory.Build(ROWSH, household(G["Cora Vallon"], G["Cora Vallon"], CB.guid))
+eq(entryOf(CI.People(mH2, "orange", G["Aline Dubois"]), G["Cora Vallon"]).key, eH.key,
+   "  another display main: the same key")
+fresh()
+W.settings.delay, W.settings.whisper, W.settings.guild = 0, false, false
+core.Start("orange", CI.People(mH, "orange", G["Aline Dubois"]), { [G["Cora Vallon"]] = true })
+advance(1)
+eq(invitedNames(), "Cora Vallon", "the household's raider invited")
+core.Cancel()
+local mH3 = Directory.Build(ROWSH, household(CB.guid, G["Bram Tilleul"], G["Cora Vallon"], CB.guid))
+local eH3 = entryOf(CI.People(mH3, "orange", G["Aline Dubois"]), G["Cora Vallon"])
+eq(eH3.key, G["Bram Tilleul"], "a relink adds a lower GUID: the key changes")
+eq(core.Status(eH3), "pending", "  the invite still out is found by GUID: no second invite")
+local eOff = entryOf(CI.People(Directory.Build(ROWSH, household(CB.guid, G["Hugo Lavoie"], CB.guid)), "orange",
+    G["Aline Dubois"]), G["Hugo Lavoie"])
+eq(eOff.where, "offline", "a household all offline: offline")
+eq(eOff.shown.guid, G["Hugo Lavoie"], "  shown on its raider, never the bank alt")
+
 done("test_core_invite")

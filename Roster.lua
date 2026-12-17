@@ -23,6 +23,8 @@ local rows, byKey, byGuid = {}, {}, {}
 local why = "notread"     -- why the newest read isn't complete, nil when it is
 local complete            -- { rows, at, model }: the last complete read of this guild
 local lastRequest, pending
+local relinkDeferred      -- the households changed in combat: the model is rebuilt after it
+local applied             -- the households the newest model was built with (a roster rebuild in combat keeps them)
 local profs               -- the last professions read, kept while the club is secret (#46)
 local profsDeferred       -- the newest read found the club secret: read again once it lifts
 local races               -- the last race ids read, by GUID, kept as profs are (#73)
@@ -147,6 +149,7 @@ function Roster.Update()
     local g = API.GuildKey()
     if g ~= guild then
         guild, complete, lastRequest = g, nil, nil   -- a new guild's roster isn't held back by the gap
+        applied, relinkDeferred = nil, nil
         profs, races = nil, nil                       -- nor its professions and races the old guild's
         notify("guild")
         if Roster.Home() then Roster.Request() end
@@ -226,9 +229,40 @@ end
 -- The directory's model from the last complete read, built once per read:
 -- model (or nil: no complete read yet), why the newest read isn't complete
 -- (nil: the model is current), and when the model's read was taken.
+-- The model merges the addon's households (#5, AltsLive.Links); `sig` is
+-- what it was built with.
+local function links()
+    local live = rawget(PP, "AltsLive")
+    if type(live) == "table" and type(live.Links) == "function" then return live.Links() end
+    return nil
+end
 function Roster.Model()
-    if complete and not complete.model then complete.model = PP.Directory.Build(complete.rows) end
+    if complete and not complete.model then
+        local l = links()
+        -- A roster change in combat rebuilds with the households already
+        -- shown: new ones still wait for the end of combat (F12).
+        if applied ~= nil and API.InCombat() and (l and l.sig or "") ~= (applied and applied.sig or "") then
+            l, relinkDeferred = applied or nil, true
+        end
+        applied = l or false
+        complete.model = PP.Directory.Build(complete.rows, l)
+        complete.sig = l and l.sig or ""
+    end
     return complete and complete.model, why, complete and complete.at
+end
+
+-- The households changed (AltsLive.OnChange, coalesced): the model is built
+-- again from the held rows, and the listeners hear "rows" once, only when
+-- the households or the exclusions really changed (F12), never in combat
+-- (then once it ends).
+function Roster.Relink()
+    if not complete or not complete.model then return end   -- built with them on its first use
+    local l = links()
+    if (l and l.sig or "") == complete.sig then return end
+    if API.InCombat() then relinkDeferred = true return end
+    relinkDeferred = false
+    complete.model = nil
+    notify("rows")
 end
 
 -- The ONE member with that name (any case, spaces collapsed), or nil: none,
@@ -277,6 +311,7 @@ frame:SetScript("OnEvent", function(_, event, a1, a2)
         Roster.Update()        -- asks for a fresh roster once the guild is known to be ours
     elseif event == "PLAYER_REGEN_ENABLED" or event == "ADDON_RESTRICTION_STATE_CHANGED" then
         if liftsSecret(event, a1, a2) then Roster.Changed() end
+        if event == "PLAYER_REGEN_ENABLED" and relinkDeferred then Roster.Relink() end
     else
         Roster.Changed()
     end
@@ -287,6 +322,7 @@ API.RegisterEvents(frame, { "PLAYER_LOGIN", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD
 Roster._test = {
     reset = function()
         guild, rows, byKey, byGuid, why, complete, lastRequest, pending = nil, {}, {}, {}, "notread", nil, nil, nil
+        relinkDeferred, applied = nil, nil
         profs, profsDeferred, races = nil, nil, nil
     end,
 }

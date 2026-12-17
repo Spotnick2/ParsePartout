@@ -83,6 +83,30 @@ end
 -- The team's people, frozen (section 4, 6.8): its leaders and raiders but the
 -- player's own person, each once, with the character the row shows (the main
 -- online; else an online alt; else the main, offline) and every GUID of theirs.
+-- An addon household (#5, docs/ALTS.md section 3, F16): the entry's "main" is
+-- the character that names this team (`p.teamChar`), never the display main,
+-- every other one its alts; its key is the household's lowest GUID, whatever
+-- the main or the team.
+local function householdEntry(p, teamKey)
+    local anchor = p.teamChar and p.teamChar[teamKey] or p.main
+    local e = { key = p.householdKey or p.guid, main = snap(anchor), alts = {}, guids = { [anchor.guid] = true } }
+    local active
+    for _, c in ipairs(PP.Directory.Others(p, anchor)) do
+        local s = snap(c)
+        e.alts[#e.alts + 1] = s
+        e.guids[c.guid] = true
+        if not active and s.online then active = s end
+    end
+    if e.main.online then
+        e.shown, e.where = e.main, "main"
+    elseif active then
+        e.shown, e.where = active, "alt"
+    else
+        e.shown, e.where = e.main, "offline"
+    end
+    return e
+end
+
 function CoreInvite.People(model, teamKey, meGuid)
     local out = {}
     local team = model and model.teams and model.teams[teamKey]
@@ -91,7 +115,10 @@ function CoreInvite.People(model, teamKey, meGuid)
     local seen = {}
     for _, list in ipairs({ team.leaders, team.raiders }) do
         for _, p in ipairs(list) do
-            if p ~= me and not seen[p] then
+            if p ~= me and not seen[p] and p.household then
+                seen[p] = true
+                out[#out + 1] = householdEntry(p, teamKey)
+            elseif p ~= me and not seen[p] then
                 seen[p] = true
                 local e = { key = p.guid, main = snap(p.main), alts = {}, guids = { [p.main.guid] = true } }
                 for _, a in ipairs(p.alts) do
@@ -153,8 +180,13 @@ function CoreInvite.New(d)
         for guid in pairs(pending) do if not g.guids[guid] then n = n + 1 end end
         return n
     end
-    local function personPending(k)
-        for _, e in pairs(pending) do if e.key == k then return true end end
+    -- An invite still out for this person: by its key, or by any of its
+    -- GUIDs (#5, F16: a relink may change a household's key, never its
+    -- characters' GUIDs).
+    local function personPending(k, guids)
+        for guid, e in pairs(pending) do
+            if e.key == k or (guids and guids[guid]) then return true end
+        end
         return false
     end
     local function personInGroup(guids, g)
@@ -362,7 +394,7 @@ function CoreInvite.New(d)
     function core.Status(e, g)
         g = g or group()
         if personInGroup(e.guids, g) then return "group" end
-        if personPending(e.key) then return "pending" end
+        if personPending(e.key, e.guids) then return "pending" end
         return e.where
     end
 
@@ -513,9 +545,10 @@ function CoreInvite.New(d)
         local word = text:lower():gsub("^[ \t\r\n]+", ""):gsub("[ \t\r\n]+$", "")
         if word ~= "inv" then return false end
         local k = run.personOf[guid]
-        if not k or run.claimed[k] or personPending(k) then return false end
+        if not k or run.claimed[k] then return false end
         local guids = {}
         for g2, k2 in pairs(run.personOf) do if k2 == k then guids[g2] = true end end
+        if personPending(k, guids) then return false end
         if personInGroup(guids, group()) then return false end
         run.claimed[k] = true
         run.rows[#run.rows + 1] = { guid = guid, name = name, key = k, state = "waiting", inv = true }

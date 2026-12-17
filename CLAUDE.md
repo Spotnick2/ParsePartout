@@ -256,9 +256,15 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `craftersOwn`, AltStable's kind (`API.AltStableKind`), Battle.net (`API.BnetMatch`, online only),
   a direct character's claim; checked on complete roster reads, friend events and 1/3/10/20 min
   after login, never in combat; `Live.Households()`, `Live.OnChange`). Its switch `alts`, on by
-  default: off, one withdrawal per character that published. PR C1: nothing uses the households
-  yet (C2: the directory, raid invites, crafters; D: the Options page). Tests:
-  `tests\test_alts_core.lua`.
+  default: off, one withdrawal per character that published. PR C2: the directory merges them
+  (`Directory.Build(rows, links)`, `AltsLive.Links()`: a household's characters locked before the
+  notes; the person's section and rank from its highest-ranked character, `p.lead`; listed in
+  each team one of its characters names, `p.teamChar`; leadership only from a leader's own note,
+  `c.leads`), `Roster.Relink()` rebuilds only when the households' signature changes, never in
+  combat; raid invites anchor on the team's character, key a household by its lowest GUID and
+  keep ticks and pending invites per GUID; an excluded character is never the player's
+  (`CraftersLive.MineChar`); the tooltip's « Lien confirmé par l'addon ». D: the Options page.
+  Tests: `tests\test_alts_core.lua`, and households in `test_directory`, `test_core_invite*`.
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the

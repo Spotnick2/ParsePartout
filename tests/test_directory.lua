@@ -632,4 +632,120 @@ check(D.Patch(patched, { { guid = rosa.guid, online = true, zone = "Gadgetzan" }
     and patched.personOf[rosa.guid].main.zone == "Gadgetzan", "  a main's")
 check(not D.Patch(patched, { { guid = elise2.guid, online = true, zone = "" } }), "  one it doesn't hold: false")
 
+--------------------------------------------------------------------------------
+-- The addon's households (#5, docs/ALTS.md section 3): locked before the
+-- notes, the person's section and rank from its highest-ranked character,
+-- listed in each team one of its characters names. Without links, today's
+-- rules (every test above).
+--------------------------------------------------------------------------------
+
+local function H(main, ...) return { main = main.guid, members = (function(...)
+    local out = {}
+    for _, c in ipairs({ ... }) do out[#out + 1] = c.guid end
+    table.sort(out)
+    return out
+end)(...) } end
+local function links(list, isolated) return { list = list, isolated = isolated or {} } end
+
+-- An officer and its Bleu raider, the officer the display main.
+local off = row("Odile Brune", 2, "")
+local offAlt = row("Oscar Brune", 4, "Parse Bleu")
+local other = row("Paul Gris", 4, "Parse Bleu")
+local m1 = D.Build({ off, offAlt, other }, links({ H(off, off, offAlt) }))
+local p1 = m1.personOf[off.guid]
+eq(m1.personOf[offAlt.guid], p1, "a household: one person")
+eq(p1.main.guid, off.guid, "  its display main")
+eq(p1.alts[1].guid, offAlt.guid, "  the other its alt")
+eq(p1.alts[1].linkSource, "addon", "  linked by the addon")
+eq(p1.alts[1].linkGuess, false, "  never a guess")
+eq(p1.lead.guid, off.guid, "  its lead, the highest rank")
+eq(p1.leads, nil, "an officer without a team leads none")
+local inDirection = false
+for _, p in ipairs(m1.sections.direction) do if p == p1 then inDirection = true end end
+check(inDirection, "  in the Direction (the lead's role)")
+local inBleu = false
+for _, p in ipairs(m1.teams.bleu.raiders) do if p == p1 then inBleu = true end end
+check(inBleu, "  and a raider of Parse Bleu, through its Bleu raider (a player in two places)")
+eq(p1.teamChar.bleu.guid, offAlt.guid, "  that raider is the team's character")
+eq(#m1.teams.bleu.leaders, 0, "  never a leader of Bleu: a raider's team implies no leadership")
+eq(m1.charOf[offAlt.guid].role, "raider", "each character keeps its own role")
+local m1b = D.Build({ off, offAlt }, links({ H(offAlt, off, offAlt) }))
+eq(m1b.personOf[off.guid].main.guid, offAlt.guid, "the officer's raider chosen as display main")
+eq(m1b.personOf[off.guid].leads, nil, "  still leads nothing: leadership only from a leader's own note")
+eq(#m1b.teams.bleu.leaders, 0, "  never a leader of Bleu")
+
+-- A raider whose display main is a Member bank alt.
+local rd = row("Rémi Lac", 4, "Parse Mauve")
+local bank = row("Banque Lac", 5, "")
+local m2 = D.Build({ rd, bank }, links({ H(bank, rd, bank) }))
+local p2 = m2.personOf[rd.guid]
+eq(p2.main.guid, bank.guid, "a raider's household with a bank alt as display main")
+eq(p2.lead.guid, rd.guid, "  the lead, the raider")
+eq(p2.team, "mauve", "  its team, the raider's")
+local inMauve = false
+for _, p in ipairs(m2.sections.mauve) do if p == p2 then inMauve = true end end
+check(inMauve, "  listed in Parse Mauve, never in the friends")
+eq(#m2.sections.friends, 0, "  the bank alt's rank moves nothing")
+eq(p2.teamChar.mauve.guid, rd.guid, "  Mauve's character is the raider")
+
+-- Two teams in one household: a core lead of Orange, a raider of Bleu.
+local cl = row("Clara Nord", 3, "Parse Orange")
+local clr = row("Clément Nord", 4, "Parse Bleu")
+local m3 = D.Build({ cl, clr }, links({ H(clr, cl, clr) }))
+local p3 = m3.personOf[cl.guid]
+eq(p3.main.guid, clr.guid, "two teams: the display main chosen, the raider")
+eq(p3.leads, "orange", "  it leads Orange, the lead's own")
+check(m3.teams.orange.leaders[1] == p3, "  Orange's leaders")
+check(m3.teams.bleu.raiders[1] == p3, "  Bleu's raiders")
+eq(m3.charOf[cl.guid].leads, "orange", "  the lead character's own leadership")
+eq(m3.charOf[clr.guid].leads, nil, "  never the raider's")
+-- Two core leads in one household, each its own team.
+local la, lb = row("Lise Haut", 3, "Parse Orange"), row("Lou Haut", 3, "Parse Mauve")
+local m4 = D.Build({ la, lb }, links({ H(la, la, lb) }))
+eq(m4.charOf[la.guid].leads, "orange", "two core leads: each leads its own team")
+eq(m4.charOf[lb.guid].leads, "mauve", "  the other's")
+check(m4.teams.orange.leaders[1] and m4.teams.mauve.leaders[1], "  listed as a leader of both")
+
+-- Locked: notes never move a household's characters (F5).
+local x1 = row("Xavier Mont", 4, "Main: Paula Sud")       -- its own note names someone else
+local x2 = row("Xena Mont", 4, "Parse Gris")
+local paula = row("Paula Sud", 4, "Parse Gris")
+local noteAlt = row("Yves Mont", 5, "Main: Xavier Mont")   -- an unlocked note naming a locked alt
+local m5 = D.Build({ x1, x2, paula, noteAlt }, links({ H(x2, x1, x2) }))
+eq(m5.personOf[x1.guid], m5.personOf[x2.guid], "a locked character's own note links nothing")
+check(m5.personOf[paula.guid] ~= m5.personOf[x1.guid], "  Paula stays apart")
+eq(m5.personOf[noteAlt.guid], m5.personOf[x2.guid], "a note naming a locked alt links to its household")
+eq(m5.personOf[noteAlt.guid].main.guid, x2.guid, "  under the household's main")
+-- A loose note that would make a locked character an alt: nothing.
+local boss = row("Zoé Chef", 1, "Xena Mont")              -- loose, ranks higher than Xena
+local m6 = D.Build({ x1, x2, boss }, links({ H(x2, x1, x2) }))
+check(m6.personOf[boss.guid] ~= m6.personOf[x2.guid], "a loose note never makes a locked character an alt")
+eq(#m6.personOf[x2.guid].alts, 1, "  the household unchanged")
+local loner = row("Zed Bas", 5, "")
+local x1b = row("Xavier Mont", 4, "Zed Bas")              -- a locked character's loose note
+local m6b = D.Build({ x1b, x2, loner }, links({ H(x2, x1b, x2) }))
+check(m6b.personOf[loner.guid] ~= m6b.personOf[x2.guid], "a locked character's loose note joins no one to its household")
+local low = row("Zack Bas", 5, "Xena Mont")               -- loose, ranks lower: its alt
+local m7 = D.Build({ x1, x2, low }, links({ H(x2, x1, x2) }))
+eq(m7.personOf[low.guid], m7.personOf[x2.guid], "a lower rank's loose note joins the household")
+
+-- Isolated ("Pas à moi"): no note joins it, on this client.
+local mine1 = row("Ugo Rive", 4, "Parse Noir")
+local notMine = row("Ulla Rive", 5, "Main: Ugo Rive")
+local namesMe = row("Ursa Pic", 5, "Main: Ulla Rive")
+local m8 = D.Build({ mine1, notMine, namesMe }, links({}, { [notMine.guid] = true }))
+check(m8.personOf[notMine.guid] ~= m8.personOf[mine1.guid], "an excluded character's own note joins nothing")
+check(m8.personOf[namesMe.guid] ~= m8.personOf[notMine.guid], "  nor does a note naming it")
+local m9 = D.Build({ mine1, notMine })
+eq(m9.personOf[notMine.guid], m9.personOf[mine1.guid], "  without links, its note links as before")
+
+-- A household missing from the roster, or down to one there: ignored.
+local m10 = D.Build({ off, other }, links({ H(off, off, offAlt) }))
+eq(m10.personOf[off.guid].household, nil, "a household with one character on the roster: no household")
+-- The Direction's order by the lead's rank.
+local dm = row("Dora Mainbas", 5, "")
+local dl = row("Dora Haute", 0, "")
+local m11 = D.Build({ dm, dl, off }, links({ H(dm, dm, dl) }))
+eq(m11.sections.direction[1].lead.guid, dl.guid, "the Direction's order: by the lead's rank, not the display main's")
+
 done("test_directory")
