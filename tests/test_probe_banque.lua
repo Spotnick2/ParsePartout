@@ -11,8 +11,9 @@ Enum.PlayerInteractionType = Enum.PlayerInteractionType or { GuildBanker = 10, M
 
 -- The fake bank: three tabs, the second not viewable. Tab 1 holds two stacks
 -- of one item and a suffixed one, a slot whose link is missing and one whose
--- count is secret; tab 3 one stack. A query answers 0.1 s later with
--- GUILDBANKBAGSLOTS_CHANGED, except for a tab in `silent`.
+-- count is secret; tab 3 one stack. A tab not `loaded` reads empty (the
+-- client's unfilled cache). A query loads its tab 0.1 s later and fires
+-- GUILDBANKBAGSLOTS_CHANGED (no tab argument), except for a tab in `silent`.
 local LINK = "|cff1eff00|Hitem:%d:0:0:0:0:0:%d:0:30:0:0:0:0|h[Invented]|h|r"
 local BANK = {
     tabs = {
@@ -21,7 +22,7 @@ local BANK = {
         { viewable = false, slots = { [1] = { 9999, 1 } } },
         { viewable = true, slots = { [98] = { 14047, 12 } } },
     },
-    shown = 1, silent = {}, queried = {}, money = 5800000,
+    shown = 1, silent = {}, queried = {}, money = 5800000, loaded = { true, true, true },
 }
 GetNumGuildBankTabs = function() return #BANK.tabs end
 GetCurrentGuildBankTab = function() return BANK.shown end
@@ -32,19 +33,22 @@ GetGuildBankTabInfo = function(tab)
 end
 GetGuildBankItemInfo = function(tab, slot)
     local s = BANK.tabs[tab].slots[slot]
-    if not s then return nil end
+    if not s or not BANK.loaded[tab] then return nil end
     if s[2] == "secret" then return 134400, WoW.MarkSecret(5, "count") end
     return 134400, s[2]
 end
 GetGuildBankItemLink = function(tab, slot)
     local s = BANK.tabs[tab].slots[slot]
-    if not s or s[4] == "nolink" then return nil end
+    if not s or s[4] == "nolink" or not BANK.loaded[tab] then return nil end
     return LINK:format(s[1], s[3] or 0)
 end
 QueryGuildBankTab = function(tab)
     BANK.queried[#BANK.queried + 1] = tab
-    if not BANK.silent[tab] then C_Timer.After(0.1, function() WoW.fire("GUILDBANKBAGSLOTS_CHANGED") end) end
+    if not BANK.silent[tab] then
+        C_Timer.After(0.1, function() BANK.loaded[tab] = true; WoW.fire("GUILDBANKBAGSLOTS_CHANGED") end)
+    end
 end
+local function unload() BANK.loaded = {} end
 SetCurrentGuildBankTab = function() error("the probe must never select a tab") end
 
 -- A table's keys and values as one text, to search what is saved.
@@ -112,51 +116,111 @@ local last = PartoutProbeDB.banque.events[#PartoutProbeDB.banque.events]
 eq(last.e, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "  the event logged")
 eq(last.tabs, 3, "  with the tab count")
 
--- A sweep: each viewable tab queried in turn, read on its event; the shown
--- tab never touched.
+-- A cold sweep: each viewable tab queried in turn, loaded when its own
+-- contents change; the shown tab never touched.
+unload()
 check(B.startSweep("cold"), "a sweep starts with the bank open")
 WoW.advance(5)
 local S = B.sweep()
 eq(S.why, "complete", "  and completes")
 eq(table.concat(BANK.queried, ","), "1,3", "  querying the viewable tabs only, one at a time")
-check(S.results[1].after and S.results[1].after < 1, "  each read on its GUILDBANKBAGSLOTS_CHANGED")
+eq(S.results[1].beforeOccupied, 0, "  tab 1 read empty before its query (not loaded)")
+check(S.results[1].changed and S.results[1].changed < 1, "  loaded: its contents changed after its query")
+eq(S.results[1].slots.occupied, 4, "  and read then")
 eq(S.results[3].slots.occupied, 1, "  tab 3 read")
 eq(S.shownBefore, 1, "  the shown tab before")
 eq(S.shownAfter, 1, "  and after")
 eq(S.shownSettled, 1, "  and 2 s later")
 check(B.sweepReport():find("cold: complete", 1, true), "the report says it completed")
+check(B.sweepReport():find("1: changed at 0.10 s", 1, true), "  and when each tab changed")
 
--- A tab that never answers times out and the sweep goes on.
-BANK.queried, BANK.silent[1] = {}, true
-B.startSweep("silent")
+-- Warm: an event that changes nothing is no answer; the tab waits to the
+-- timeout and is "unchanged", never "changed".
+BANK.queried = {}
+B.startSweep("warm")
+WoW.advance(1)
+eq(B.sweep().waiting, 1, "warm: tab 1 still waited on after its event (nothing changed)")
 WoW.advance(10)
 S = B.sweep()
-eq(S.why, "complete", "a silent tab doesn't stop the sweep")
-check(S.results[1].timeout, "  it is marked a timeout")
-eq(S.results[1].slots.occupied, 4, "  and read all the same")
-check(S.results[3].after ~= nil, "  the next tab read on its event")
-BANK.silent[1] = nil
+eq(S.why, "complete", "  the sweep completes")
+check(S.results[1].unchanged and not S.results[1].changed, "  tab 1 unchanged, not counted as loaded")
+eq(S.results[1].events, 1, "  its event counted")
+check(S.results[1].nextEvent and S.results[1].nextEvent < 1, "  the time to it kept as an observation")
+check(B.sweepReport():find("UNCHANGED (next event 0.10 s", 1, true), "  reported as unchanged")
+
+-- A stray event while a silent tab is pending doesn't make it answered: an
+-- unfilled cache isn't read as an empty tab that loaded.
+unload()
+BANK.loaded[1], BANK.silent[3], BANK.queried = true, true, {}
+B.startSweep("stray")
+WoW.advance(3.5)     -- tab 1 times out unchanged (loaded already), tab 3 queried
+eq(B.sweep().waiting, 3, "tab 3 pending")
+WoW.fire("GUILDBANKBAGSLOTS_CHANGED")
+eq(B.sweep().waiting, 3, "  an event of no query leaves it pending")
+WoW.advance(5)
+S = B.sweep()
+check(S.results[3].unchanged and not S.results[3].changed, "  it ends unchanged, never loaded")
+eq(S.results[3].slots.occupied, 0, "  (it reads empty: the cache never filled)")
+BANK.silent[3] = nil
 
 -- A slow sweep's pace is its own: the next sweep keeps the normal one.
 B.startSweep("slow", 1.5)
-WoW.advance(10)
+WoW.advance(15)
+unload()
 local t0 = GetTime()
 B.startSweep("after slow")
 WoW.advance(1.2)
 eq(B.sweep().why, "complete", "after a slow sweep, the next one keeps the normal pace (two tabs in 1.2 s, not 3)")
 check(GetTime() - t0 < 2, "  (the clock)")
 
--- The window closing mid-sweep ends it.
+-- The window closing mid-sweep ends it at once.
 BANK.silent[1] = true
 B.startSweep("closing")
 WoW.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.GuildBanker)
+eq(B.sweep().why, "window closed", "the window closing ends the sweep at once")
 WoW.advance(10)
-eq(B.sweep().why, "window closed", "the window closing ends the sweep")
+eq(B.sweep().why, "window closed", "  and it stays ended")
 BANK.silent[1] = nil
 check(not B.startSweep("closed"), "no sweep with the bank closed")
 
--- In combat: none.
+-- A quick close and reopen with a query pending: the old sweep ends, asks
+-- nothing more and never takes the new window's events.
 WoW.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.GuildBanker)
+unload()
+BANK.silent[1], BANK.queried = true, {}
+B.startSweep("reopen", 1.5, true)
+local old = B.sweep()
+WoW.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.GuildBanker)
+WoW.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.GuildBanker)
+BANK.silent[1] = nil
+BANK.loaded[1] = true
+WoW.fire("GUILDBANKBAGSLOTS_CHANGED")   -- the new window's own update
+WoW.advance(10)
+eq(old.why, "window closed", "reopen: the old sweep ended with its window")
+eq(old.results[1].changed, nil, "  the new window's update isn't its answer")
+eq(table.concat(BANK.queried, ","), "1", "  and it asked for nothing after the close")
+eq(old.results[1].unchanged, nil, "  its pending tab's timeout records nothing after its end")
+check(B.sweepReport():find("the tester acting", 1, true), "  its report says the tester was acting")
+
+-- Another open with no close seen in between ends the sweep too.
+BANK.silent[1], BANK.queried = true, {}
+B.startSweep("second open")
+WoW.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.GuildBanker)
+eq(B.sweep().why, "window closed", "a second open ends the first open's sweep")
+BANK.silent[1] = nil
+
+-- Each run of the procedure keeps its own results (two vaults on one account).
+local _, run1 = B.newVault()
+B.read("after close")
+B.cost()
+local _, run2 = B.newVault()
+check(run2 ~= run1, "a second run gets its own id")
+B.read("after close")
+check(PartoutProbeDB.banque.runs[run1].reads["after close"] ~= nil, "  the first run's read is kept")
+check(PartoutProbeDB.banque.runs[run1].cost ~= nil, "  and its cost")
+check(PartoutProbeDB.banque.runs[run2].reads["after close"] ~= nil, "  beside the second's")
+
+-- In combat: none.
 WoW.combat = true
 check(not B.startSweep("combat"), "no sweep in combat")
 check(B.cost() == nil, "no cost measured in combat")

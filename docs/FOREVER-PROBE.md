@@ -137,12 +137,24 @@ combat, `/fp steps partout banque`. The probe logs every bank event in order (wi
 and the shown tab) and reads the client's slots: per tab its flags (whether it has a name, never
 the name), occupied, linked, link missing, secret and random-suffix counts, the distinct ids and a
 fingerprint of its sorted `id:count` entries. The steps: the open (B1); a read before anything is
-asked; a cold and a warm sweep, each viewable tab asked with `QueryGuildBankTab` one at a time and
-read on its `GUILDBANKBAGSLOTS_CHANGED` or after 3 s (B2, B3); the owner's yes/no on the window;
-a slow sweep while the owner clicks tabs, Log and Info, and one while they move an item (B4); a read after
-the close (B5); a quick close and reopen; the cost (B8). It never calls `SetCurrentGuildBankTab`.
-Saved in `PartoutProbeDB.banque` (`events`, `reads`, `sweeps`, `cost`): no guild, tab or
-character name, no item link (`test_probe_banque.lua` checks it). Then the same at the other vault.
+asked; a cold and a warm sweep, each viewable tab asked with `QueryGuildBankTab` one at a time
+(B2, B3); the owner's yes/no on the window; a slow sweep while the owner clicks tabs, Log and
+Info, and one while they move an item (B4); a sweep during which the owner closes and reopens
+the vault (B4); the cost (B8); a read after the close (B5). It never calls
+`SetCurrentGuildBankTab`. Since rev 2 (Codex on #191):
+- `GUILDBANKBAGSLOTS_CHANGED` carries no tab and comes without a query too, so an event is never
+  taken as the answer. A tab counts as **loaded** only when its own contents change after its
+  query (`changed`, the time to that change). An event that changes nothing of it is only counted
+  (`events`, `nextEvent`: the time to the next observed event), and the tab waits to 3 s: an
+  **unchanged** tab is ambiguous, already loaded or never loaded. The timing run needs every tab
+  holding an item and a bank not opened since login. A sweep where the owner acts (clicks, a moved
+  item, the reopen) is marked so: a change there isn't evidence of a load.
+- A sweep belongs to the open that started it: the window's close, or another open, ends it at
+  once, so it never asks again or takes the new window's events.
+- Each run of the procedure keeps its own results, so a second vault's run keeps the first's.
+Saved in `PartoutProbeDB.banque` (`events`, and `runs[<run>]` with `where`, `reads`, `sweeps`,
+`cost`): no guild, tab or character name, no item link (`test_probe_banque.lua` checks it).
+Rev 1's run #1161 saved `reads` and `sweeps` at the top level.
 
 **murmure** (#189, the owner's two clients with the probe). On A, `/fp partout cible <Name>`
 names B's character (the owner's own, saved on A only), then `/fp steps partout murmure`: 40 lines of 250
@@ -402,8 +414,11 @@ guild" in the record), rank index 2. One viewable tab (deposit only), 16 occupie
 - **B1:** the interaction manager's GuildBanker show fires; `GUILDBANKFRAME_OPENED` doesn't.
   `GUILDBANK_UPDATE_TABS` came before it, and `GetNumGuildBankTabs()` was already 1 at the show.
   `GUILDBANKBAGSLOTS_CHANGED` followed the open by itself at 0.03 s and 0.28 s.
-- **B2:** `QueryGuildBankTab(1)` answered by `GUILDBANKBAGSLOTS_CHANGED` in 0.10 s cold and 0.27 s
-  warm. A tab the window isn't showing: **still open** (one tab only).
+- **B2:** after `QueryGuildBankTab(1)`, the next `GUILDBANKBAGSLOTS_CHANGED` came 0.10 s later (cold)
+  and 0.27 s later (warm). That is only the time to the next observed event: the tab's
+  fingerprint never changed (it was loaded at the open), and the event carries no tab, so whether
+  the query was answered is **unverified**. A tab the window isn't showing: **still open** (one
+  tab only).
 - **B3:** every occupied slot linked, no secret, no count unreadable; the fingerprint the same
   before anything was asked, cold, warm and after the close. No random-suffix item there.
 - **B4:** `GetCurrentGuildBankTab()` 1 before, after and 2 s after every sweep; the owner saw
@@ -423,10 +438,13 @@ plan relies on meanwhile:
   (`References/Addons/BagsInventory/EllesmereUIBags_Alts/.../Collect/GuildBank.lua`);
 - Blizzard's Mainline window, which Forever uses, only redraws the tab it shows on
   `GUILDBANKBAGSLOTS_CHANGED` (`Blizzard_GuildBankUI.lua`, `OnEvent`);
-- if it fails anyway, the recorder's complete-or-nothing rule records nothing for that bank
-  (CORE-BANK.md section 5), and never selects a tab.
-Run the banque procedure again once a guild has two viewable tabs; PR B's in-game checklist
-carries it.
+- until that run shows how to tell a tab loaded, the recorder takes no snapshot of a bank with
+  more than one viewable tab (CORE-BANK.md section 5), so an unfilled cache is never recorded
+  as an empty tab; it never selects a tab.
+Run the banque procedure again, **at rev 2 or later**, once a guild has two viewable tabs, every
+tab holding an item, the bank not opened since login. Rev 1's event attribution can't serve as
+that evidence: it took any `GUILDBANKBAGSLOTS_CHANGED` as the queried tab's answer, and a sweep
+could run on across a reopen. PR B's in-game checklist carries the run.
 
 ### Core banks (#189): the murmure procedure, B9 (2026-12-17, 71427)
 

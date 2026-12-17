@@ -46,11 +46,26 @@ local function db()
     PartoutProbeDB.banque = PartoutProbeDB.banque or {}
     local d = PartoutProbeDB.banque
     d.events = d.events or {}       -- the bank's events, in order, the last KEEP_EVENTS
-    d.reads = d.reads or {}         -- [label] = a read
-    d.sweeps = d.sweeps or {}       -- [label] = a sweep
+    d.runs = d.runs or {}           -- [vault run] = { where, reads, sweeps, cost }: one per run of
+                                    -- the procedure, so a second vault's run keeps the first's (rev 2)
     d.recu = d.recu or {}           -- [run .. " " .. mode] = what arrived of a whisper run
     d.sent = d.sent or {}           -- [run .. " " .. mode] = how a whisper run left
     return d
+end
+
+-- The current vault run's record ("by hand" outside the procedure).
+local function vault()
+    local d = db()
+    local id = d.vaultRun or "by hand"
+    d.runs[id] = d.runs[id] or { reads = {}, sweeps = {} }
+    return d.runs[id], id
+end
+local function newVault()
+    local d = db()
+    local id = time()
+    while d.runs[id] do id = id + 1 end
+    d.vaultRun = id
+    return vault()
 end
 
 local M = { open = nil, openAt = nil, opens = 0 }
@@ -191,7 +206,7 @@ local function read(label)
             r.tabs[i] = { info = info, slots = info.viewable == true and readTab(i) or nil }
         end
     end
-    db().reads[label] = r
+    vault().reads[label] = r
     local line = string.format("%s: %s, rank info %s roster %s; window %s; tabs %s, shown %s; money %s | %s",
         label, w.guild, show(w.infoRank), show(w.rosterRank), r.open and "open" or "closed", show(n),
         show(r.current), r.money, tabsSummary(r.tabs))
@@ -207,17 +222,19 @@ local function guildBanker(kind)
     local T = E and E.PlayerInteractionType
     return T ~= nil and not isSecret(kind) and kind == T.GuildBanker
 end
-local sweepOnSlots   -- set below
+local sweepOnSlots, sweepOnInteraction   -- set below
 frame:SetScript("OnEvent", function(_, event, a1)
     if not PartoutProbeDB then return end
-    if event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" or event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+    local interaction = event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" or event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE"
+    if interaction then
         if not guildBanker(a1) then return end
         if event:find("SHOW$") then M.open, M.openAt, M.opens = true, GetTime(), M.opens + 1 else M.open = false end
     end
     local ev = db().events
-    ev[#ev + 1] = { e = event, t = M.openAt and (GetTime() - M.openAt) or -1, open = M.opens,
+    ev[#ev + 1] = { e = event, t = M.openAt and (GetTime() - M.openAt) or -1, open = M.opens, run = db().vaultRun,
                     tabs = numTabs(), shown = currentTab(), combat = InCombatLockdown() and true or nil }
     while #ev > KEEP_EVENTS do table.remove(ev, 1) end
+    if interaction and sweepOnInteraction then sweepOnInteraction() end
     if event == "GUILDBANKBAGSLOTS_CHANGED" and sweepOnSlots then sweepOnSlots() end
 end)
 
@@ -233,53 +250,75 @@ local function eventsOfLastOpen()
     return #parts > 0 and table.concat(parts, ", ") or "no event"
 end
 
--- A sweep: QueryGuildBankTab for each viewable tab, one at a time, each read
--- once GUILDBANKBAGSLOTS_CHANGED follows (or TAB_TIMEOUT passes); the shown
+-- A sweep: QueryGuildBankTab for each viewable tab, one at a time; the shown
 -- tab before, during and after. Never SetCurrentGuildBankTab, never a click.
+--
+-- GUILDBANKBAGSLOTS_CHANGED carries no tab, and the client sends it without a
+-- query too, so an event is never taken as the queried tab's answer (Codex on
+-- #191). A tab counts as loaded only when its own contents change after its
+-- query (`changed`, the time to that change); an event that changes nothing
+-- of it is only counted (`events`, `nextEvent`), and the sweep waits on to
+-- TAB_TIMEOUT: an unchanged tab (`unchanged`) is ambiguous, already loaded or
+-- never loaded. A sweep belongs to the open that started it: the window
+-- closing or another open ends it at once (`window closed`), so it never runs
+-- on into a new window's events.
 local S   -- the sweep running, or nil
 local function finishSweep(why)
-    if not S then return end
+    if not S or S.done then return end
     S.done, S.why = true, why
+    S.waiting = nil
     S.shownAfter = currentTab()
-    C_Timer.After(2, function()
-        if S and S.done then S.shownSettled = currentTab() end
-    end)
+    local this = S
+    C_Timer.After(2, function() this.shownSettled = currentTab() end)
+end
+local function live()
+    return S ~= nil and not S.done and M.open == true and M.opens == S.open
 end
 local function nextTab()
     if not S or S.done then return end
-    if not M.open then finishSweep("window closed") return end
+    if not live() then finishSweep("window closed") return end
     if InCombatLockdown() then finishSweep("combat") return end
     S.i = S.i + 1
     local tab = S.tabs[S.i]
     if not tab then finishSweep("complete") return end
+    local before = readTab(tab)
+    S.results[tab] = { before = before.fingerprint, beforeOccupied = before.occupied, events = 0 }
     S.waiting, S.t0 = tab, GetTime()
     local token = {}
     S.token = token
     local ok = call(api("QueryGuildBankTab"), tab)
-    S.results[tab] = { queried = ok, shownAt = currentTab() }
+    S.results[tab].queried, S.results[tab].shownAt = ok, currentTab()
+    S.queries = (S.queries or 0) + 1
     C_Timer.After(TAB_TIMEOUT, function()
-        if S and S.token == token and S.waiting == tab then
-            S.results[tab].timeout = true
-            S.results[tab].slots = readTab(tab)
+        if S and not S.done and S.token == token and S.waiting == tab then
+            local res = S.results[tab]
+            res.unchanged = true
+            res.slots = readTab(tab)
             S.waiting = nil
             C_Timer.After(S.pace, nextTab)
         end
     end)
 end
 sweepOnSlots = function()
-    if not S or S.done or not S.waiting then
-        if S and not S.done then S.stray = (S.stray or 0) + 1 end
-        return
-    end
+    if not S or S.done then return end
+    if not live() then finishSweep("window closed") return end
+    if not S.waiting then S.stray = (S.stray or 0) + 1 return end
     local tab = S.waiting
-    S.waiting = nil
     local res = S.results[tab]
-    res.after = GetTime() - S.t0
-    res.slots = readTab(tab)
+    res.events = res.events + 1
+    res.nextEvent = res.nextEvent or (GetTime() - S.t0)
+    local now = readTab(tab)
+    if now.fingerprint == res.before and now.occupied == res.beforeOccupied then return end
+    S.waiting = nil
+    res.changed = GetTime() - S.t0
+    res.slots = now
     res.shownAt = currentTab()
     C_Timer.After(S.pace, nextTab)
 end
-local function startSweep(label, pace)
+sweepOnInteraction = function()
+    if S and not S.done and not live() then finishSweep("window closed") end
+end
+local function startSweep(label, pace, acting)
     if InCombatLockdown() then return false, "in combat" end
     if not M.open then return false, "the guild bank isn't open" end
     local n = numTabs()
@@ -287,7 +326,7 @@ local function startSweep(label, pace)
     local tabs = {}
     for i = 1, n do if tabInfo(i).viewable == true then tabs[#tabs + 1] = i end end
     S = { label = label, tabs = tabs, i = 0, results = {}, shownBefore = currentTab(), started = GetTime(),
-          pace = pace or PACE }
+          pace = pace or PACE, open = M.opens, acting = acting or nil }
     nextTab()
     return true
 end
@@ -297,38 +336,52 @@ local function sweepReport()
     for _, tab in ipairs(S.tabs) do
         local r = S.results[tab]
         if r then
-            parts[#parts + 1] = string.format("%d: %s%s shown %s, occ %s missing %s fp %s", tab,
-                r.timeout and "TIMEOUT" or string.format("%.2f s", r.after or -1), r.queried and "" or " (query failed)",
-                show(r.shownAt), r.slots and r.slots.occupied or "?", r.slots and r.slots.linkMissing or "?",
+            local how
+            if r.changed then how = string.format("changed at %.2f s", r.changed)
+            elseif r.unchanged then
+                how = r.nextEvent and string.format("UNCHANGED (next event %.2f s, %d event(s))", r.nextEvent, r.events)
+                    or "UNCHANGED (no event)"
+            else how = "pending" end
+            parts[#parts + 1] = string.format("%d: %s%s shown %s, occ %s -> %s missing %s fp %s", tab, how,
+                r.queried and "" or " (query failed)", show(r.shownAt), r.beforeOccupied or "?",
+                r.slots and r.slots.occupied or "?", r.slots and r.slots.linkMissing or "?",
                 r.slots and r.slots.fingerprint or "?")
         end
     end
-    local line = string.format("%s: %s, %d viewable tab(s), shown before %s after %s settled %s, stray events %d, %.1f s | %s",
-        S.label, S.why or "running", #S.tabs, show(S.shownBefore), show(S.shownAfter), show(S.shownSettled),
+    local line = string.format("%s: %s%s, %d viewable tab(s), %d queried, shown before %s after %s settled %s, stray events %d, %.1f s | %s",
+        S.label, S.why or "running", S.acting and " (the tester acting: a change isn't evidence of a load)" or "",
+        #S.tabs, S.queries or 0, show(S.shownBefore), show(S.shownAfter), show(S.shownSettled),
         S.stray or 0, GetTime() - S.started, table.concat(parts, "; "))
-    db().sweeps[S.label] = { why = S.why, tabs = S.tabs, results = S.results, shownBefore = S.shownBefore,
-                             shownAfter = S.shownAfter, shownSettled = S.shownSettled, stray = S.stray, line = line }
+    vault().sweeps[S.label] = { why = S.why, acting = S.acting, tabs = S.tabs, results = S.results,
+                                queries = S.queries, shownBefore = S.shownBefore, shownAfter = S.shownAfter,
+                                shownSettled = S.shownSettled, stray = S.stray, line = line }
     say(line)
     return line
 end
-local function sweepStep(label, text, pace)
+-- opts: pace, acting (the tester acts during it), expect (the end it should
+-- have, "complete" by default), reopen (also wait for the window open again).
+local function sweepStep(label, text, opts)
+    opts = opts or {}
     local started = false
     return {
         text = text,
         when = function() started = false; return true end,
         wait = function()
             if not started then
-                local ok, why = startSweep(label, pace)
+                local ok, why = startSweep(label, opts.pace, opts.acting)
                 if not ok then return false, why end
                 started = true
             end
-            if S and S.done and S.shownSettled ~= nil then return true, sweepReport() end
-            return false, S and S.done and "settling" or "sweeping"
+            if not (S and S.done and S.shownSettled ~= nil) then return false, S and S.done and "settling" or "sweeping" end
+            if opts.reopen and not (M.open and M.opens > S.open) then return false, "waiting for the bank to open again" end
+            return true, sweepReport()
         end,
-        timeout = 60,
+        timeout = 90,
         check = function()
             if not S or not S.done then return false, "the sweep didn't finish" end
-            return S.why == "complete", sweepReport()
+            local line = sweepReport()
+            if opts.reopen then line = line .. " | after the reopen: " .. eventsOfLastOpen() end
+            return S.why == (opts.expect or "complete"), line
         end,
     }
 end
@@ -348,7 +401,7 @@ local function cost()
     end
     local kb = math.max(0, collectgarbage("count") - kb0)
     local out = { tabs = n, avgMs = total / 5, worstMs = worst, kb = kb / 5 }
-    db().cost = out
+    vault().cost = out
     local line = string.format("a whole read: %d tab(s), %.2f ms average, %.2f worst, %.0f KB each", n, out.avgMs, worst, out.kb)
     say(line)
     return out, line
@@ -360,9 +413,17 @@ end, "one read of the guild bank now (the tabs already loaded)")
 
 Probe:Steps("banque", {
     title = "Core banks (#189): Forever's guild bank",
-    rev = 1,
-    { text = "Go to a guild vault: Parse Partout's on a Parse Partout character, or the Parse Orange guild's on your bank alt. Out of combat. Don't open the bank yet.\n\nPress Next when you stand at the vault." ,
-      check = function() local w = where(); return w.guild ~= "no guild", string.format("%s, rank info %s roster %s (same %s)", w.guild, show(w.infoRank), show(w.rosterRank), tostring(w.rankSame)) end },
+    -- rev 2 (Codex on #191): a tab is loaded only when its own contents
+    -- change after its query; a sweep ends with the open that started it; each
+    -- run of the procedure keeps its own results.
+    rev = 2,
+    { text = "Go to a guild vault: Parse Partout's on a Parse Partout character, or the Parse Orange guild's on your bank alt. Out of combat. For the timing, every tab should hold at least one item, and you shouldn't have opened this bank since logging in. Don't open the bank yet.\n\nPress Next when you stand at the vault." ,
+      when = function() newVault(); return true end,
+      check = function()
+          local w = where()
+          vault().where = { guild = w.guild, rankSame = w.rankSame }
+          return w.guild ~= "no guild", string.format("%s, rank info %s roster %s (same %s)", w.guild, show(w.infoRank), show(w.rosterRank), tostring(w.rankSame))
+      end },
     { text = "Open the guild bank (click the vault). Don't click any tab. This step goes on by itself once the bank is open and its tabs are known.",
       when = function() M.mark = M.opens; return true end,
       wait = function()
@@ -376,18 +437,20 @@ Probe:Steps("banque", {
     { text = "Reading what the client already holds, before asking for any tab.", auto = true,
       run = function() local r, line = read("open, nothing asked"); return r ~= nil, line end },
     sweepStep("cold", "Asking the server for each tab you can view, one at a time (cold). Don't touch the bank window. This step ends by itself."),
-    sweepStep("warm", "The same again, now that the tabs are loaded (warm). This step ends by itself."),
+    sweepStep("warm", "The same again, now that the tabs are loaded (warm: each tab waits 3 s, as nothing should change). This step ends by itself."),
     { text = "Look at the bank window: is it still on the tab it showed when you opened it, with nothing flickering or redrawn while the probe asked for the other tabs?", ask = true },
-    sweepStep("interference", "A slow sweep (1.5 s between tabs). As soon as it starts: click another tab in the bank window, then Log, then Info, then back to the Guild Bank tab. The step ends by itself.", 1.5),
+    sweepStep("interference", "A slow sweep (1.5 s between tabs). As soon as it starts: click another tab in the bank window, then Log, then Info, then back to the Guild Bank tab. The step ends by itself.",
+        { pace = 1.5, acting = true }),
     { text = "Did anything in the bank window go wrong while you clicked (a wrong tab shown, an empty grid, the log or info not opening)?", ask = true },
-    sweepStep("moved", "Only if you can withdraw from two tabs: as this slow sweep starts, drag one item from one tab to another. Otherwise press Skip.", 1.5),
-    { text = "Close the bank window, then press Next.",
-      check = function() local r, line = read("after close"); return r ~= nil, line end },
-    { text = "Now open the vault again, close it at once, and open it again, quickly. Leave it open and press Next.",
-      check = function() return M.open == true, eventsOfLastOpen() end },
+    sweepStep("moved", "Only if you can withdraw from two tabs: as this slow sweep starts, drag one item from one tab to another. Otherwise press Skip.",
+        { pace = 1.5, acting = true }),
+    sweepStep("reopen", "A sweep starts with a tab asked for: at once, close the vault and open it again, quickly. Leave it open. The step ends by itself once the bank is open again.",
+        { pace = 1.5, acting = true, expect = "window closed", reopen = true }),
     { text = "What a whole read costs (a second at most).", auto = true,
       run = function() local out, line = cost(); return out ~= nil, line end },
-    { text = "Done here. Run it again at the OTHER vault (Parse Partout's, or Parse Orange's on your bank alt), then /reload to save.", reload = true },
+    { text = "Close the bank window, then press Next.",
+      check = function() local r, line = read("after close"); return r ~= nil, line end },
+    { text = "Done here. If you have another vault to measure (Parse Partout's, or Parse Orange's on your bank alt), run this procedure again there: each run keeps its own results. Then /reload to save.", reload = true },
 })
 
 --------------------------------------------------------------------------------
@@ -522,5 +585,6 @@ Probe:Steps("murmure", {
 NS._test = NS._test or {}
 NS._test.banque = { read = read, readTab = readTab, linkParts = linkParts, where = where, cost = cost,
                     startSweep = startSweep, sweepReport = sweepReport, sweep = function() return S end,
+                    vault = vault, newVault = newVault,
                     M = M, db = db, line = line, recuReport = recuReport, sentReport = sentReport,
                     sendCTL = sendCTL, sendRaw = sendRaw }

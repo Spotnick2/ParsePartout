@@ -169,7 +169,12 @@ Anywhere else it does nothing.
 
 **How (F10):**
 - For each tab the character may view, `QueryGuildBankTab(i)`, one at a time, paced.
-- Each tab's 98 slots are read once `GUILDBANKBAGSLOTS_CHANGED` follows, then `GetGuildBankMoney()`.
+- Each tab's 98 slots are read once that tab is known to be loaded, then `GetGuildBankMoney()`.
+  `GUILDBANKBAGSLOTS_CHANGED` carries no tab and also comes without a query, so the event alone
+  never proves a tab loaded (Codex on #191); an unfilled cache reads as an empty tab. How to tell
+  is B2's two-tab run (section 9). **Until it is measured, a bank with more than one viewable tab
+  records nothing** (counted in `/pp erreurs`). A one-tab bank is the tab the window shows, read
+  after the window's own update following the open (measured loaded then, section 9).
 - It never calls `SetCurrentGuildBankTab` and never clicks a tab. The probe checks the window's
   shown tab doesn't move.
 - A slot gives an item key (its ID, plus its random suffix when it has one) and a count. Every
@@ -180,9 +185,11 @@ Anywhere else it does nothing.
 `{ bank, src = <guild name>, at = GetServerTime(), by = <recorder GUID>, rank = <rank index>,
 money, items = { [key] = count } }`.
 - Items are summed across tabs.
-- **Complete or nothing (F10):** every viewable tab read, no slot left without its link. The
+- **Complete or nothing (F10):** every viewable tab read and known to be loaded (above), no
+  slot left without its link. The
   window closing, combat, the guild changing or a second open drops an unfinished read.
-- **A read with no viewable tab never replaces** a snapshot that has items.
+- **A read with no viewable tab, or with every tab empty, never replaces** a snapshot that has
+  items: an unfilled cache reads empty.
 
 **Saved** account-wide in `ParsePartoutDB.banks`: the newest per bank, and per rank for `guild`.
 Nothing is sent from the bank guild.
@@ -341,11 +348,19 @@ On the owner's bank alt in the Parse Orange guild, and on a Parse Partout charac
    characters, at BULK through ChatThrottleLib and through Comm's pacer: what arrives, in what
    order, how long it takes.
 
-**Measured (2026-12-17, docs/FOREVER-PROBE.md):** points 1, 3, 5 to 9 on a one-tab bank. Points 2
-and 4 on a tab the window isn't showing are deferred until a guild has a second tab; meanwhile the
-plan follows EllesmereUIBags_Alts and Blizzard's window (one query at a time, the shown tab only
-redrawn), and a failure records nothing. PR B's in-game checklist runs the banque procedure again
-on two tabs.
+**Measured (2026-12-17, docs/FOREVER-PROBE.md):** points 1, 3, 5 to 9 on a one-tab bank. On it,
+the next `GUILDBANKBAGSLOTS_CHANGED` came 0.10 s and 0.27 s after a query, but the tab was
+already loaded at the open, so that is only the time to the next event, not a reply. Points 2
+and 4 on a tab the window isn't showing are deferred until a guild has a second tab. Meanwhile
+the plan follows EllesmereUIBags_Alts and Blizzard's window (one query at a time, the shown tab
+only redrawn), and a bank with more than one viewable tab records nothing (section 5).
+
+**Before PR B's recorder reads more than one tab:** PR B's in-game checklist runs the banque
+procedure again, at **rev 2 or later**, on a bank with two viewable tabs, each holding an item,
+not opened since login. Rev 2 counts a tab loaded only when its own contents change after its
+query, and ends a sweep with the open that started it (rev 1 could do neither, so its runs aren't
+evidence for this). The result says how the recorder tells a tab loaded; only then is the
+multi-tab gate lifted, in its own change.
 
 The probe records item IDs and counts only: no guild or tab name, no character name. It whispers
 only between the owner's own characters, never on GUILD or a channel.
@@ -368,8 +383,8 @@ only between the owner's own characters, never on GUILD or a channel.
   - a stamp from the future refused.
 - **`test_bank_live.lua`** (on the stub client, with a guild bank stub in `wow_stubs.lua`):
   - **recording:** a lead names the guild, switches to their bank alt, records, and switches back
-    (F1); nothing recorded in another guild, in combat, or without consent; a zero-tab read keeps
-    the old snapshot;
+    (F1); nothing recorded in another guild, in combat, or without consent; a zero-tab or
+    all-empty read keeps the old snapshot; a bank with two viewable tabs records nothing;
   - **consent bound to its core (F13):** consent to A for Orange, Orange clears, Bleu names A, the
     bank alt visits A: nothing recorded for Bleu until its own consent;
   - **the remapped bank:** a team moved to guild B; an announced snapshot of guild A is refused
