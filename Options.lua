@@ -253,6 +253,9 @@ page("OPTIONS_ALTS", function(f, p)
     local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -6)
     scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 10)
+    -- The bar only when the list runs past the page (#185).
+    if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
+    Options._test.altsScroll = scroll
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(Options.NOTE_WIDTH, 1)
     scroll:SetScrollChild(content)
