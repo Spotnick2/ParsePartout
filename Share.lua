@@ -85,7 +85,7 @@ function Share.NewCore(d)
     local loading, worldGen = true, 0      -- the client starts in a loading screen
     local assemblies, open = {}, 0
     local buffer, draining = {}, false
-    local presentPending, applyPresent     -- a departure read in combat or a loading screen
+    local presentPending, applyPresent     -- departures read in combat or a loading screen: guid -> true
     local memory = {}                      -- session stores: no saved data, or a newer schema's
 
     local function canSend() return not loading and d.home() and not d.combat() and not d.lockdown() end
@@ -184,6 +184,7 @@ function Share.NewCore(d)
                 else t.askOwed, t.askFailures = false, 0 end
             end
         end, function()
+            if t.heardAsk and d.now() - t.heardAsk < Share.ASK_QUIET then return false end   -- (Codex on #180)
             return mine == t.askGen and gen == worldGen and canSend() and t.spec.receiving()
         end, Share.PRIORITY)
     end
@@ -381,17 +382,19 @@ function Share.NewCore(d)
         handleRecord(t, item.guid, item.fields)
     end
 
-    function applyPresent(guids)
+    -- Retires each GUID in gone that has a record, its rev kept as a floor.
+    function applyPresent(gone)
         presentPending = nil
         for _, t in ipairs(order) do
             local st = storeOf(t)
             if st then
-                local gone = {}
-                for guid, r in pairs(st.records) do
-                    if not guids[guid] then gone[#gone + 1] = { guid, r } end
+                local out = {}
+                for guid in pairs(gone) do
+                    if st.records[guid] ~= nil then out[#out + 1] = guid end
                 end
-                for _, g in ipairs(gone) do
-                    local guid, r = g[1], g[2]
+                table.sort(out)
+                for _, guid in ipairs(out) do
+                    local r = st.records[guid]
                     st.records[guid] = nil
                     st.floors[guid] = { rev = type(r) == "table" and tonumber(r.rev) or 0, at = d.serverTime() }
                     if t.spec.changed then t.spec.changed(guid) end
@@ -483,6 +486,7 @@ function Share.NewCore(d)
     -- to the new guild.
     function core.GuildChanged()
         forget(nil)
+        presentPending = nil
         for _, t in ipairs(order) do
             t.sendGen = (t.sendGen or 0) + 1
             t.sending, t.owed, t.pending, t.again, t.firstDone = false, false, false, false, false
@@ -503,7 +507,18 @@ function Share.NewCore(d)
         for key, a in pairs(assemblies) do
             if not guids[a.guid] then dropAssembly(key) end
         end
-        if canHandle() then applyPresent(guids) else presentPending = guids end
+        -- Every absence seen counts, even if a later read has them back
+        -- before the drain: a rejoin needs a fresh claim (Codex on #180).
+        local gone = presentPending or {}
+        for _, t in ipairs(order) do
+            local st = storeOf(t)
+            if st then
+                for guid in pairs(st.records) do
+                    if not guids[guid] then gone[guid] = true end
+                end
+            end
+        end
+        if canHandle() then applyPresent(gone) else presentPending = gone end
     end
 
     -- Floors older than FLOOR_TTL go; past CAP, the oldest floors, then the

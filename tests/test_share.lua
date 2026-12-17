@@ -529,6 +529,23 @@ D.core.Entered()
 release()
 eq(from("Denis Morel", "AQ"), 0, "an ask heard before ours could leave settles ours")
 hold = false
+-- A peer's ask heard while ours is queued, same world: ours stays home.
+reset()
+A = newClient("Aube Ferrand", A_GUID)
+A.core.Entered()
+advance(Share.FIRST_MAX)
+D = newClient("Denis Morel", D_GUID)
+sent, hold = {}, true
+D.core.Entered()
+advance(Share.FIRST_MIN)
+release(1)                                       -- D's record leaves, its ask queued
+eq(#wire, 1, "our ask is queued")
+D.core.OnMessage("AQ", { "ZZ" }, "GUILD", "Aube Ferrand")
+release()
+eq(from("Denis Morel", "AQ"), 0, "  a peer's ask heard meanwhile: ours never leaves")
+advance(Share.POLL * 2); release()
+eq(from("Denis Morel", "AQ"), 0, "  nor later")
+hold = false
 
 -- 2. An answer whose sends all fail frees the reservation: the next ask is answered.
 reset()
@@ -572,6 +589,34 @@ hear(B, "Céline Varo", EPOCH, "c1")
 B.core.Present({ [B_GUID] = true })
 B.core.Entered()
 eq(rec(B, C_GUID), nil, "a departure in a loading screen: applied before its held lines are handled")
+
+-- Left and back within the same combat: the departure still counts.
+reset()
+B = newClient("Bastien Lory", B_GUID)
+B.core.Entered()
+hear(B, "Aube Ferrand", EPOCH + 5, "a1")
+B.combat = true
+B.core.Present({ [B_GUID] = true })                          -- gone
+B.core.Present({ [B_GUID] = true, [A_GUID] = true })         -- back, same combat
+B.combat = false
+B.core.Wake()
+eq(rec(B, A_GUID), nil, "left and rejoined in one combat: the old record is retired")
+eq(B.saved.ZZ["Parse Partout"].floors[A_GUID].rev, EPOCH + 5, "  its rev kept as a floor")
+hear(B, "Aube Ferrand", EPOCH + 4, "older")
+eq(rec(B, A_GUID), nil, "  an older claim after the rejoin is refused")
+hear(B, "Aube Ferrand", EPOCH + 5, "a1")
+eq(rec(B, A_GUID) and rec(B, A_GUID).text, "a1", "  a fresh one at the floor counts")
+-- A guild change forgets the departures waiting.
+reset()
+B = newClient("Bastien Lory", B_GUID)
+B.core.Entered()
+hear(B, "Aube Ferrand", EPOCH, "a1")
+B.combat = true
+B.core.Present({ [B_GUID] = true })
+B.core.GuildChanged()
+B.combat = false
+B.core.Wake()
+check(rec(B, A_GUID) ~= nil, "a guild change drops the departures waiting: none applied after it")
 
 -- 5. The cap holds as records arrive.
 reset()
