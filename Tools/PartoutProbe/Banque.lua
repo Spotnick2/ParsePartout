@@ -403,6 +403,7 @@ local function sendCTL(run)
     local CTL = rawget(_G, "ChatThrottleLib")
     if type(CTL) ~= "table" or type(CTL.SendAddonMessage) ~= "function" then return false, "ChatThrottleLib absent" end
     local target = db().target
+    if not target then return false, "no target on this client: /fp partout cible <Name>" end
     local rec = { at = time(), mode = "ctl", version = show(CTL.version), lines = {}, start = GetTime() }
     db().sent[run .. " ctl"] = rec
     for i = 1, LINES do
@@ -414,6 +415,7 @@ local function sendCTL(run)
 end
 local function sendRaw(run)
     local target = db().target
+    if not target then return false, "no target on this client: /fp partout cible <Name>" end
     local rec = { at = time(), mode = "raw", lines = {}, start = GetTime() }
     db().sent[run .. " raw"] = rec
     local i = 0
@@ -498,8 +500,11 @@ local function waitSent(key, n)
 end
 Probe:Steps("murmure", {
     title = "Core banks (#189): a 40-line addon whisper",
-    rev = 1,
+    rev = 2,
     { text = "Two clients, both with PartoutProbe: THIS one sends, your OTHER client receives (just logged in, out of combat, nothing to do there).\n\nHere, type /fp partout cible <Name> with the name of your character on the OTHER client, then press Next.",
+      -- Waits for the name, typed on THIS client: the first run went on
+      -- without one, the name typed on the other client (2026-12-17).
+      wait = function() return db().target ~= nil, "no target on this client yet: /fp partout cible <Name>" end, timeout = 300,
       check = function() return db().target ~= nil, db().target and "target set" or "no target: /fp partout cible <Name>" end },
     -- Each send is its own auto step (Back doesn't send again, a resume after
     -- a /reload neither), then a wait step for it to leave.

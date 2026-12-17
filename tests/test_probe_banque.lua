@@ -166,6 +166,9 @@ eq(cost.tabs, 3, "the cost reads every tab")
 
 -- The long whisper: 40 lines of 250 bytes, by WHISPER, on the test prefix.
 WoW.addonSent = {}
+check(not B.sendCTL(6), "no send without a target on this client (ChatThrottleLib)")
+check(not B.sendRaw(6), "  nor through the pacer")
+eq(#WoW.addonSent, 0, "  nothing sent")
 SlashCmdList.FOREVERPROBE("partout cible Hugo Vertpré")
 eq(PartoutProbeDB.banque.target, "Hugo Vertpré", "cible saves the target")
 B.sendCTL(7)

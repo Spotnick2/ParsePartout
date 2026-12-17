@@ -395,6 +395,31 @@ lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
 
+### Core banks (#189): the banque procedure, first run (2026-12-17, 71427)
+
+Run #1161, the owner's bank alt at the Parse Orange guild's vault (a core's bank guild: "another
+guild" in the record), rank index 2. One viewable tab (deposit only), 16 occupied slots, 10 ids.
+- **B1:** the interaction manager's GuildBanker show fires; `GUILDBANKFRAME_OPENED` doesn't.
+  `GUILDBANK_UPDATE_TABS` came before it, and `GetNumGuildBankTabs()` was already 1 at the show.
+  `GUILDBANKBAGSLOTS_CHANGED` followed the open by itself at 0.03 s and 0.28 s.
+- **B2:** `QueryGuildBankTab(1)` answered by `GUILDBANKBAGSLOTS_CHANGED` in 0.10 s cold and 0.27 s
+  warm. A tab the window isn't showing: **still open** (one tab only).
+- **B3:** every occupied slot linked, no secret, no count unreadable; the fingerprint the same
+  before anything was asked, cold, warm and after the close. No random-suffix item there.
+- **B4:** `GetCurrentGuildBankTab()` 1 before, after and 2 s after every sweep; the owner saw
+  nothing go wrong while clicking Log and Info. **Other tabs and a moved item: still open** (one
+  tab only).
+- **B5:** after the close the slots still read, the same fingerprint.
+- **B6:** `GetGuildBankMoney()` readable, not secret.
+- **B7:** `GetGuildInfo`'s rank index equals the roster row's (2), in a core's bank guild.
+- **B8:** a whole read of one tab: 0.36 ms, 18 KB.
+- A quick close and reopen: each open its own show, then `GUILDBANKBAGSLOTS_CHANGED` at 0.24 s.
+
+Still open: Parse Partout's own vault (several tabs, B2 and B4 on tabs not shown, the rank rule),
+and **B9**: the murmure run #1164 sent from the client where no target was typed, so every line
+left without one (result 6, `TargetRequired`, 40 times; ChatThrottleLib's callbacks said not sent)
+and nothing arrived. The procedure (rev 2) now waits for the target on the sending client.
+
 ### Alts (#5): the comptes procedure (2026-12-17, 71427)
 
 Two clients, two WoW accounts of one Battle.net account, enUS, 517 guild members (43 to 45
