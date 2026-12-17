@@ -367,6 +367,30 @@ eq(notices(Roster.Update), "same", "  then \"same\"")
 WoW.guild.name = "Parse Partout"
 eq(notices(Roster.Update), "guild,rows", "back: told")
 
+-- #5 (Codex on #182): a roster rebuild in combat keeps the households the
+-- directory shows; newer ones wait for the end of combat, also when they
+-- reached the rebuild before any Relink did.
+do
+    local LEIA, ALINE = "Player-1-00000002", "Player-1-0000A11E"
+    local function hh(main) return { list = { { main = main, members = { LEIA, ALINE } } }, isolated = {}, sig = main } end
+    local realAlts, cur = PP.AltsLive, hh(LEIA)
+    PP.AltsLive = { Links = function() return cur end }
+    Roster.Relink()
+    eq(Roster.Model().personOf[ALINE].main.guid, LEIA, "households: Leia's, out of combat at once")
+    WoW.combat = true
+    cur = hh(ALINE)
+    m[2].level = 59
+    Roster.Update()
+    eq(Roster.Model().personOf[ALINE].main.guid, LEIA, "  a roster change in combat: still the households shown")
+    WoW.combat = false
+    WoW.fire("PLAYER_REGEN_ENABLED")
+    eq(Roster.Model().personOf[ALINE].main.guid, ALINE, "  combat over: the new ones")
+    m[2].level = 60
+    PP.AltsLive, cur = realAlts, nil
+    Roster.Update()
+    Roster.Relink()
+end
+
 -- #89's measure in the stub client: a guild of 443, its model built as the
 -- Annuaire does. Without the guild club, a read that changed nothing, or
 -- only presence, allocates a fraction of one that changed a note (the model

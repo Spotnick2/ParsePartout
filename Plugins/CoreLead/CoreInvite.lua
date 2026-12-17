@@ -90,15 +90,8 @@ end
 local function householdEntry(p, teamKey)
     local anchor = p.teamChar and p.teamChar[teamKey] or p.main
     local e = { key = p.householdKey or p.guid, main = snap(anchor), alts = {}, guids = { [anchor.guid] = true } }
-    local others = {}
-    if p.main ~= anchor then others[#others + 1] = p.main end
-    for _, a in ipairs(p.alts) do if a ~= anchor then others[#others + 1] = a end end
-    table.sort(others, function(a, b)
-        if a.key ~= b.key then return (a.key or "") < (b.key or "") end
-        return a.guid < b.guid
-    end)
     local active
-    for _, c in ipairs(others) do
+    for _, c in ipairs(PP.Directory.Others(p, anchor)) do
         local s = snap(c)
         e.alts[#e.alts + 1] = s
         e.guids[c.guid] = true

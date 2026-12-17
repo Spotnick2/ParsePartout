@@ -264,8 +264,13 @@ page("OPTIONS_ALTS", function(f, p)
         local r = CreateFrame("Frame", nil, content)
         r:SetSize(Options.NOTE_WIDTH, Options.ALTS_ROW)
         r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * Options.ALTS_ROW)
-        r.radio, r.name = radioButton(r)
+        -- The name is the row's own, not the radio's label: an excluded
+        -- character's radio hides, its name stays (Codex on #183; the
+        -- template's label is a child of the button).
+        r.radio = radioButton(r)
         r.radio:SetPoint("LEFT", r, "LEFT", 0, 0)
+        r.name = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        r.name:SetPoint("LEFT", r, "LEFT", 22, 0)
         r.radio:SetScript("OnClick", function(self)
             if self.guid then PP.AltsLive.SetMain(self.guid) end
             Options.Refresh()

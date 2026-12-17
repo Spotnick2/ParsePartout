@@ -414,6 +414,16 @@ dButton:GetScript("OnClick")(dButton)
 check(lm.excluded[DORA] ~= nil, "options: « Pas à moi » excludes Dora")
 eq(altsRow("Dora").info:GetText(), "autre compte, par Bruno Lefort · pas à moi", "  still listed, as not mine")
 check(not altsRow("Dora").radio:IsShown(), "  no round button")
+local function under(region, frame)
+    local p = region:GetParent()
+    while p do
+        if p == frame then return true end
+        p = p:GetParent()
+    end
+    return false
+end
+check(under(altsRow("Dora").name, altsRow("Dora")) and not under(altsRow("Dora").name, altsRow("Dora").radio),
+    "  her name the row's, not the hidden button's: still shown")
 eq(altsRow("Dora").button:GetText(), "Annuler", "  its undo")
 local doraEntry = lm.chars[DORA]
 lm.chars[DORA] = nil
@@ -475,12 +485,28 @@ Live.SetMain(BRUNO)
 WoW.advance(Live.COALESCE + 1)
 eq(PP.Roster.Model().personOf[BRUNO].main.guid, ALINE, "directory: a new main in combat: the directory waits")
 eq(rowsHeard, 0, "  nothing heard")
+-- A roster change in combat (a level) rebuilds the model: still the old main.
+local evaRow
+for _, mbr in ipairs(WoW.guild.members) do if mbr.guid == EVA then evaRow = mbr end end
+evaRow.level = evaRow.level + 1
+PP.Roster.Update()
+eq(PP.Roster.Model().personOf[BRUNO].main.guid, ALINE, "  a roster change in combat: still the households shown")
+rowsHeard = 0
 WoW.combat = false
 WoW.fire("PLAYER_REGEN_ENABLED")
 eq(PP.Roster.Model().personOf[BRUNO].main.guid, BRUNO, "  combat over: rebuilt with Bruno as main")
 eq(rowsHeard, 1, "  one \"rows\"")
+-- The roster changes first in combat, then the main:
+-- the rebuild in combat keeps Bruno, and Aline comes once combat ends.
+WoW.combat = true
+evaRow.level = evaRow.level + 1
+PP.Roster.Update()
 Live.SetMain(ALINE)
 WoW.advance(Live.COALESCE + 1)
+eq(PP.Roster.Model().personOf[BRUNO].main.guid, BRUNO, "directory: the main changed after a roster change in combat: it waits")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(PP.Roster.Model().personOf[BRUNO].main.guid, ALINE, "  combat over: Aline the main again")
 -- "Pas à moi": apart at once, and never the player's for the crafters.
 Live.Exclude(BRUNO)
 WoW.advance(Live.COALESCE + 1)
