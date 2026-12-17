@@ -707,6 +707,21 @@ function Directory.ActiveAlt(p)
     return Directory.OnlineAlts(p)[1]
 end
 
+-- A person's characters other than `anchor` (a household's, the one naming
+-- a team, #5), in the one order the Équipes drawer and the raid invites both
+-- use (Codex on #182): the display main and every alt, the addon's or a
+-- note's, by name, then GUID.
+function Directory.Others(p, anchor)
+    local out = {}
+    if p.main ~= anchor then out[#out + 1] = p.main end
+    for _, a in ipairs(p.alts) do if a ~= anchor then out[#out + 1] = a end end
+    table.sort(out, function(a, b)
+        if a.key ~= b.key then return (a.key or "") < (b.key or "") end
+        return a.guid < b.guid
+    end)
+    return out
+end
+
 --------------------------------------------------------------------------------
 -- The sort (#43)
 --------------------------------------------------------------------------------
