@@ -414,6 +414,16 @@ dButton:GetScript("OnClick")(dButton)
 check(lm.excluded[DORA] ~= nil, "options: « Pas à moi » excludes Dora")
 eq(altsRow("Dora").info:GetText(), "autre compte, par Bruno Lefort · pas à moi", "  still listed, as not mine")
 check(not altsRow("Dora").radio:IsShown(), "  no round button")
+local function under(region, frame)
+    local p = region:GetParent()
+    while p do
+        if p == frame then return true end
+        p = p:GetParent()
+    end
+    return false
+end
+check(under(altsRow("Dora").name, altsRow("Dora")) and not under(altsRow("Dora").name, altsRow("Dora").radio),
+    "  her name the row's, not the hidden button's: still shown")
 eq(altsRow("Dora").button:GetText(), "Annuler", "  its undo")
 local doraEntry = lm.chars[DORA]
 lm.chars[DORA] = nil
