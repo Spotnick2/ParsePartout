@@ -415,6 +415,7 @@ dButton:GetScript("OnClick")(dButton)
 check(lm.excluded[DORA] ~= nil, "options: « Pas à moi » excludes Dora")
 eq(altsRow("Dora").info:GetText(), "autre compte, par Bruno Lefort · pas à moi", "  still listed, as not mine")
 check(not altsRow("Dora").radio:IsShown(), "  no round button")
+eq(PP.Options._test.altsScroll.ScrollBar._hideIfUnscrollable, true, "options: the list's scroll bar only when it runs past (#185)")
 local function under(region, frame)
     local p = region:GetParent()
     while p do
