@@ -418,12 +418,15 @@ PP.Roster.OnChange(function(what)
         end
         dirty = true
         local m = Live.Mine()
-        if m and Live.On() then Alts.Seen(m, inRoster, now(), API.PlayerGuid()) end
-        -- A departure on a complete read retires a saved claim of ours (#187,
-        -- section 3: a rejoin needs a fresh claim); its next send replaces it.
-        -- The rest of the entry stays: it says whether a withdrawal is owed.
-        for guid, p in pairs(m and m.published or {}) do
-            if type(p) == "table" and not rowsSet[guid] then p.left = true end
+        if m and Live.On() then
+            Alts.Seen(m, inRoster, now(), API.PlayerGuid())
+            -- A departure on a complete read retires a saved claim of ours
+            -- (#187, section 3: a rejoin needs a fresh claim); its next send
+            -- replaces it. The rest of the entry stays: it says whether a
+            -- withdrawal is owed. Off, nothing is recorded (Codex on #188).
+            for guid, p in pairs(m.published) do
+                if type(p) == "table" and not rowsSet[guid] then p.left = true end
+            end
         end
         pass()
         touched()

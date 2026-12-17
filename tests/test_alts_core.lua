@@ -758,6 +758,16 @@ do
     m.published[FLORE] = { rev = GetServerTime(), withdrawn = false, text = floreText }   -- her next send
     relist()
     check(together(), "  her next claim sent: counted again")
+    -- Sharing off: a departure records nothing (Codex on #188).
+    PP.Settings.SetAlts(false)
+    floreRow = table.remove(WoW.guild.members)
+    PP.Roster.Update()
+    WoW.advance(Live.COALESCE + 1)
+    eq(m.published[FLORE].left, nil, "  sharing off: her departure not recorded")
+    table.insert(WoW.guild.members, floreRow)
+    PP.Roster.Update()
+    PP.Settings.SetAlts(true)
+    WoW.advance(Live.COALESCE + 1)
     m.published[FLORE] = nil
     PP.db.craftersOwn[FLORE] = nil
     table.remove(WoW.guild.members)
