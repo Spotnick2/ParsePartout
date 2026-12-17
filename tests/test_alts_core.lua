@@ -294,6 +294,9 @@ WoW.bnAccounts[CARL] = { battleTag = "Autre#2222", playerGuid = CARL }
 
 local PP = loadAddon()
 local Live, Wire = PP.AltsLive, PP.Wire
+-- The addon detects on its own (the owner, 2026-12-17): everything up to the
+-- AltStable section runs without it.
+eq(rawget(_G, "AltStable"), nil, "live: no AltStable loaded")
 PP.Roster.Update()
 local lm = Live.Mine()
 eq(lm.chars[ALINE] and lm.chars[ALINE].src, "account", "live: the logged-in character is the account's")
@@ -327,7 +330,7 @@ eq(Live.Households().of[ALINE], nil, "live: Bruno silent: no household")
 local now = GetServerTime()
 hear("Bruno Lefort", now, "-@0 d" .. cp(BRUNO) .. " d" .. cp(DORA) .. " i" .. cp(ALINE))
 local h = Live.Households()
-check(h.of[ALINE] and h.of[ALINE] == h.of[BRUNO], "live: Bruno's claim lists Aline back: one household")
+check(h.of[ALINE] and h.of[ALINE] == h.of[BRUNO], "live: Bruno's claim lists Aline back: one household, without AltStable")
 eq(h.of[ALINE] and h.of[ALINE].main, BRUNO, "  its main, the higher rank")
 eq(lm.chars[DORA] and lm.chars[DORA].src, "via", "  Dora, d on Bruno's account: imported")
 eq(lm.chars[DORA] and lm.chars[DORA].from, BRUNO, "  from Bruno")

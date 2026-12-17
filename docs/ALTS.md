@@ -39,6 +39,10 @@ online at the same time gets **no automatic link** between those accounts; notes
 fallback. The owner expects this to be rare: playing both accounts at once is the point of having
 two.
 
+Owner decision (2026-12-17, on #181): AltStable stays an optional source, **as long as the addon
+detects on its own and never relies on it**. Without AltStable every other source works, and the
+tests form a household with it absent.
+
 ## Facts the design rests on
 
 - **`ParsePartoutDB` is account-wide** (`## SavedVariables`). It already holds `craftersOwn`
