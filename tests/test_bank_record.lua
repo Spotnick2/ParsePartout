@@ -332,6 +332,27 @@ WoW.advance(1.5)
 eq(#WoW.popups, 0, "  asked once: no popup again")
 check(banks()["core:orange"].at >= s.at, "  recorded again")
 WoW.closeBank()
+eq(banks()["core:orange"].byName, "Basile Coffre", "the recorder's name kept with it (#217)")
+
+-- /pp banque on the bank alt, outside Parse Partout (#217): the account's
+-- banks, Orange's named by its recorder; a stale one of another guild left out.
+ParsePartoutDB.banks["core:bleu"] = { v = Bank.SNAPSHOT, bank = "core:bleu", src = "Vieux Coffre", at = T - 10,
+                                      by = BANKALT, rank = 2, money = 5, items = { ["2589"] = 1 } }
+newChat()
+SlashCmdList.PARSEPARTOUT("banque")
+check(chatHas("Hors de Parse Partout : les banques que ce compte a relevées ou reçues"), "/pp banque outside Parse Partout: the account's banks")
+check(chatHas("Banque du core Orange %(Banque Agrume%) : relevée"), "  Orange's, its guild still Orange's")
+check(chatHas("par Basile Coffre %(ce compte%) ; empreinte " .. Bank.Identity(banks()["core:orange"]).hash),
+      "  by this account's character, with its fingerprint")
+check(not chatHas("Vieux Coffre"), "  not Bleu's from a guild no longer Bleu's")
+check(not chatHas("pas encore lue"), "  never the roster's wait")
+local held = ParsePartoutDB.banks
+ParsePartoutDB.banks = {}
+newChat()
+SlashCmdList.PARSEPARTOUT("banque")
+check(chatHas("ce compte n'a encore relevé ni reçu aucune banque"), "  nothing held: says so")
+ParsePartoutDB.banks = held
+held["core:bleu"] = nil
 
 -- The guild moved to another core (F13): asked again, nothing recorded meanwhile.
 setSource("Banque Agrume", "bleu", T)

@@ -473,6 +473,11 @@ only between the owner's own characters, never on GUILD or a channel.
     one cooldown; eligibility lost during the delay; four requests to one holder through the
     pacer.
 
+  `/pp banque` outside Parse Partout (a bank alt, #217) lists the banks the account holds, a
+  core's only while the saved `bankSources` still give its guild to that core, with no holders'
+  count. A snapshot recorded on this account keeps its recorder's name (`byName`, never sent),
+  shown as « (ce compte) »; any other recorder is « (non vérifié) ».
+
   Its in-game checklist (two of the owner's clients, both in Parse Partout):
   - the recorder's client: `/pp erreurs` shows « Partage des banques », its `BK` goes out (the
     other client's `ParsePartoutDB.bankAnnounces` holds it after a `/reload`);

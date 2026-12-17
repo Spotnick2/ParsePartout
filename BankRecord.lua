@@ -345,6 +345,10 @@ function read()
     if not okM or secret(money) or type(money) ~= "number" then money = nil end
     local snap = { v = Bank.SNAPSHOT, bank = R.bank, src = R.guild, at = now(), by = API.PlayerGuid(),
                    rank = rank, money = money, items = items }
+    -- The recorder's name, kept only with a snapshot recorded here, never
+    -- sent (#217): /pp banque names this account's character.
+    local me = API.PlayerFullName()
+    if type(me) == "string" and me ~= "" then snap.byName = me end
     local banks = dbTable("banks")
     local key = Bank.StoreKey(snap)
     if Bank.Replaces(banks[key], snap) then
