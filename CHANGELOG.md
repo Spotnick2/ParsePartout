@@ -3,16 +3,18 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.9.0
 
 - **Nouveau : vos alts, reconnus par l'addon.** Parse Partout reconnaît vos personnages : ceux
-  du même compte, et ceux de vos autres comptes Battle.net quand deux sont en ligne en même
-  temps. Il les partage avec la guilde, et l'annuaire de chaque membre qui a l'addon les montre
-  comme une seule personne, avec « Lien confirmé par l'addon » dans l'infobulle. Sans note, et
-  personne ne peut s'ajouter à vous : chaque personnage confirme le lien lui-même.
+  du même compte, et ceux de vos autres comptes WoW du même Battle.net quand deux sont en ligne en
+  même temps. Il les partage avec la guilde, et l'annuaire de chaque membre qui a cette version les
+  montre comme une seule personne, avec « Lien confirmé par l'addon » dans l'infobulle. Sans note,
+  et personne ne peut s'ajouter à vous : chaque personnage confirme le lien lui-même.
+- **À faire** : connectez-vous une minute ou deux sur chacun de vos personnages, hors combat, pour
+  qu'il confirme. Il en manque un ? Repassez sur les autres : ils ne le connaissaient pas encore.
 - Une nouvelle page d'options, **Alts**, liste vos personnages : choisissez votre principal, ou
-  retirez un personnage qui n'est pas le vôtre avec **Pas à moi**. Rien n'est envoyé en combat,
-  et une case arrête tout.
+  retirez un personnage qui n'est pas le vôtre avec **Pas à moi**. Rien n'est envoyé en combat.
+  Vous ne voulez pas partager ? Décochez la case en haut de la page.
 - **Invitations de raid** : un joueur dans deux équipes est invité sur le personnage de
   l'équipe, même quand son principal est un autre.
 - **Nouveau, optionnel : le main dans la discussion.** Quand un membre parle sur un alt, son
@@ -22,12 +24,15 @@ Release notes are in French first, then English.
 ---
 
 - **New: your alts, recognised by the addon.** Parse Partout recognises your characters: this
-  account's, and your other Battle.net accounts' when two are online at the same time. It shares
-  them with the guild, and the directory of every guildmate with the addon shows them as one
-  person, with "Link confirmed by the addon" in the tooltip. No note needed, and nobody can add
-  themselves to you: each character confirms the link itself.
+  account's, and those on your other WoW accounts on the same Battle.net when two are online at the
+  same time. It shares them with the guild, and the directory of every guildmate with this version
+  shows them as one person, with "Link confirmed by the addon" in the tooltip. No note needed, and
+  nobody can add themselves to you: each character confirms the link itself.
+- **To do**: log in on each of your characters for a minute or two, out of combat, so it confirms.
+  One still missing? Log in on the others again: they didn't know it yet.
 - A new options page, **Alts**, lists your characters: pick your main, or remove a character
-  that isn't yours with **Not mine**. Nothing is sent in combat, and one box stops it all.
+  that isn't yours with **Not mine**. Nothing is sent in combat. Don't want to share? Untick the
+  box at the top of the page.
 - **Raid invites**: a player in two teams is invited on that team's character, even when their
   main is another one.
 - **New, optional: the main in chat.** When a guildmate speaks on an alt, their main follows

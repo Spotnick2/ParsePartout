@@ -5,6 +5,23 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.9.0",
+        fr = {
+            "• |cffe8b03aNouveau : vos alts, reconnus par l'addon.|r Parse Partout reconnaît vos personnages : ceux du même compte, et ceux de vos autres comptes WoW du même Battle.net quand deux sont en ligne en même temps. Il les partage avec la guilde, et l'annuaire de chaque membre qui a cette version les montre comme une seule personne, avec « Lien confirmé par l'addon » dans l'infobulle. Sans note, et personne ne peut s'ajouter à vous : chaque personnage confirme le lien lui-même.",
+            "• |cffe8b03aÀ faire|r : connectez-vous une minute ou deux sur chacun de vos personnages, hors combat, pour qu'il confirme. Il en manque un ? Repassez sur les autres : ils ne le connaissaient pas encore.",
+            "• Une nouvelle page d'options, |cffe8b03aAlts|r, liste vos personnages : choisissez votre principal, ou retirez un personnage qui n'est pas le vôtre avec |cffe8b03aPas à moi|r. Rien n'est envoyé en combat. Vous ne voulez pas partager ? Décochez la case en haut de la page.",
+            "• |cffe8b03aInvitations de raid|r : un joueur dans deux équipes est invité sur le personnage de l'équipe, même quand son principal est un autre.",
+            "• |cffe8b03aNouveau, optionnel : le main dans la discussion.|r Quand un membre parle sur un alt, son main suit son nom : « [Ombrelune Vaillefer (Garance)] ». Seulement les liens sûrs, jamais vos propres messages. À cocher dans Options > Parse Partout > |cffe8b03aDiscussion|r, avec un aperçu.",
+        },
+        en = {
+            "• |cffe8b03aNew: your alts, recognised by the addon.|r Parse Partout recognises your characters: this account's, and those on your other WoW accounts on the same Battle.net when two are online at the same time. It shares them with the guild, and the directory of every guildmate with this version shows them as one person, with \"Link confirmed by the addon\" in the tooltip. No note needed, and nobody can add themselves to you: each character confirms the link itself.",
+            "• |cffe8b03aTo do|r: log in on each of your characters for a minute or two, out of combat, so it confirms. One still missing? Log in on the others again: they didn't know it yet.",
+            "• A new options page, |cffe8b03aAlts|r, lists your characters: pick your main, or remove a character that isn't yours with |cffe8b03aNot mine|r. Nothing is sent in combat. Don't want to share? Untick the box at the top of the page.",
+            "• |cffe8b03aRaid invites|r: a player in two teams is invited on that team's character, even when their main is another one.",
+            "• |cffe8b03aNew, optional: the main in chat.|r When a guildmate speaks on an alt, their main follows their name: \"[Ombrelune Vaillefer (Garance)]\". Sure links only, never your own messages. Tick it in Options > Parse Partout > |cffe8b03aChat|r, with a preview.",
+        },
+    },
+    {
         version = "1.8.0",
         fr = {
             "• |cffe8b03aNouveau : la guilde sur la carte du monde.|r Ouvrez la carte : une pastille dorée dit combien de membres sont en ligne dans chaque zone, et les nomme au survol, avec leur niveau et leur équipe. Dans le coin de la carte, le nombre de membres en ligne, et au survol, les lieux les plus fréquentés, donjons et raids compris ; sur la carte d'une zone, ceux qui y sont. Le jeu donne leur zone, jamais leur position. Un clic sur ce coin masque les pastilles, un autre les ramène ; le menu des filtres de la carte a le même choix, |cffe8b03aMembres de la guilde|r.",
