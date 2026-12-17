@@ -30,6 +30,7 @@ Groupes.lua
 GroupesData.lua
 Hello.lua
 Ask.lua
+Share.lua
 CraftersData.lua
 CraftersSlots.lua
 CraftersNeeds.lua
@@ -42,6 +43,7 @@ CoreLeadGate.lua
 ItemNames.lua
 Accounts.lua
 Comm.lua
+ShareLive.lua
 GroupesLive.lua
 Annuaire.lua
 GuildMapData.lua

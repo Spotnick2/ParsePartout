@@ -54,6 +54,7 @@ for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.l
                         { "Annuaire.lua", "CraftersPanel.lua" }, { "CraftersPanel.lua", "Options.lua" },
                         { "Roster.lua", "CoreLeadGate.lua" }, { "CoreLeadGate.lua", "Options.lua" },
                         { "Wire.lua", "Ask.lua" }, { "Ask.lua", "AskLive.lua" }, { "Comm.lua", "AskLive.lua" },
+                        { "Wire.lua", "Share.lua" }, { "Share.lua", "ShareLive.lua" }, { "Comm.lua", "ShareLive.lua" }, { "Roster.lua", "ShareLive.lua" },
                         { "CraftersLive.lua", "CraftersAsk.lua" }, { "CraftersAsk.lua", "AskLive.lua" },
                         { "Roster.lua", "GuildMapLive.lua" }, { "Annuaire.lua", "GuildMapLive.lua" }, { "GuildMapData.lua", "GuildMapLive.lua" },
                         { "GuildMap.lua", "GuildMapLive.lua" }, { "GuildMapLive.lua", "Options.lua" },
