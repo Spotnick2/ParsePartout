@@ -818,6 +818,7 @@ do
     d:Press("Done")
     eq(d:Result(1).check, "FAIL", "Done on a failed setup: step 1 fails")
     eq(d:Result(2).check, "FAIL", "  and the scan after it refuses")
+    check(tostring(d:Result(2).checkDetail):find("/fp steps stop", 1, true), "  saying to stop and start again (Back doesn't poll a wait step)")
     eq(PartoutProbeDB.comptes.samples["both online"], nil, "  saving no sample")
     SlashCmdList.FOREVERPROBE("steps stop")
     SlashCmdList.FOREVERPROBE("partout moi Hugo Vertpré, Inès Roucas")

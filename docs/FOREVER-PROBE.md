@@ -70,11 +70,6 @@ timeout records a FAIL).
 | **R1** `C_EncodingUtil.DeserializeJSON` on made-up JSON: what `null`, `[]` and `{}` become; escapes, `ä` and a surrogate pair; quoted and bare 18-digit ids; whether malformed text raises or returns nil; a 60 KB made-up export, timed, its ids and names kept | The Raid-Helper import (#111): the client's decoder, or one of our own that keeps numbers as their source text (plan section 3). | raidhelper procedure |
 | **R2** A multi-line `EditBox` with `SetMaxLetters(0)`: what `SetText` keeps at 60 KB, 256 KB and 1 MB, and how long `GetText` takes; a 60 KB paste through the clipboard, the longest frame while it lands; a `|` and an accent pasted from outside the game | The paste box: no silent cut, no freeze, and whether a pasted `|` comes back as `||`. | raidhelper procedure |
 | **R3** A real Raid-Helper export pasted and decoded by the client, read by shape only (fields, types, counts; its ids compared with the text's, digit for digit) | The parser's input, decoded in game. The same export, read offline on 2026-12-09, is in #111 (comment 7558806303). | raidhelper procedure |
-| **A1** `C_AccountInfo.IsGUIDRelatedToLocalAccount` on the owner's characters: this account's and his other account's, online and offline (some never played in this client session), at a cold start, after a `/reload` and after a character switch, right away and once the roster is complete (the early scans ask the owner GUIDs found on earlier rosters, since the roster may not be there yet); a count of trues over everyone else (expected 0) | Alts (#5, `docs/ALTS.md` section 1): whether it finds every own character, offline ones on other accounts included. If it does, the Battle.net checks and the imports are cut. | comptes procedure |
-| **A2** `C_BattleNet.GetAccountInfoByGUID` on every owner character, online or not, in both directions, as the other account's character logs out and switches: an answer, the BattleTag equal to `BNGetInfo()`'s, the account id equal, `gameAccountInfo.playerGuid` (optional in 71427's dump) absent, secret, the GUID asked or another (equalities only, never a value); equal BattleTags among everyone else online (expected 0) | The `bnet` source and its revalidation (section 1). Measured on 70124 with both online (AltStable `docs/SYNC-DISCOVERY.md:267-279`); not the logout, the switch, nor `playerGuid`. | comptes procedure |
-| **A3** Which presence events fire as the other account's character logs out and switches (`BN_*`, `CLUB_MEMBER_*`, `GUILD_ROSTER_UPDATE`; counts only) | When to retry the Battle.net check (section 1). | comptes procedure |
-| **A4** The guild club's `isSelf` and `bnetAccountId` on the owner's characters | A cheaper signal from the roster read we already do. | comptes procedure |
-| **A5** The cost of each predicate per call and per batch of 10, 25, 50 and 100 over the whole roster | The frame budget of the scans (nothing may slow the game). | comptes procedure |
 | **A6** A chat line's sender GUID (arg 12): plain, empty or secret, by chat type (guild, officer, party, raid, whisper, say) and context (in combat or not; outside, in a dungeon, in a raid); a plain one on the roster or not, or "roster unknown" while the roster isn't complete | Mains in chat (#63, step E of #5): whether a line can be matched to a character by GUID where it matters. Counts only. | comptes, listening from load (`/fp partout chat`) |
 | **A7** The "has come online" / "has gone offline" lines (`ERR_FRIEND_ONLINE_SS`, `ERR_FRIEND_OFFLINE_S` on `CHAT_MSG_SYSTEM`): a GUID (arg 12), a player link, and whether the name they give is exactly one roster member ("roster unknown" while the roster isn't complete) | The same, for presence lines. Counts only. | comptes, listening from load |
 
@@ -370,6 +365,46 @@ line longer than the blank name and "Passive"; 30 s at most), then compares them
 lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
+
+### Alts (#5): the comptes procedure (2026-12-17, 71427)
+
+Two clients, two WoW accounts of one Battle.net account, enUS, 517 guild members (43 to 45
+online). Runs #783 to #787 (account A: three characters, a `/reload`, a character switch, a cold
+start) and #1148 to #1152 (account B: the same, two characters), each with the other client
+logging out, then switching to another guild character. Every check passed. Equalities only were
+saved: no BattleTag or account id.
+- **A1: `C_AccountInfo.IsGUIDRelatedToLocalAccount` is "this is me".** True for the logged-in
+  character at every sample, from right after login (before the roster) to the cold start. False
+  for every other character of the **same** WoW account (the first one, once switched away) and of the
+  other account, online or not, and for all ~511 other members (0 trues). It finds no alt: #5
+  drops it.
+- **A2: Battle.net sees the other account's character only while it is online.**
+  - Both online: `GetAccountInfoByGUID` gives our BattleTag (equal to `BNGetInfo()`'s), our
+    `bnetAccountID`, and `gameAccountInfo.playerGuid` equal to the GUID asked, in both directions.
+  - Logged out (30 s) or switched away from: nil. The new character answers within the minute;
+    the old GUID gets nothing, never the new character's data.
+  - Right after login, before the roster: the other account's online character already answers
+    (tag equal, `playerGuid` match), but our own `GetAccountInfoByGUID` is still nil, so our
+    account id isn't there to compare; `BNGetInfo()`'s BattleTag is (a 13-character string).
+  - Everyone else: 3 answers among the online members, 0 with our BattleTag.
+- **A3: the events.** Per logout or switch: `BN_FRIEND_INFO_CHANGED` 6 to 25,
+  `BN_INFO_CHANGED` 1, `BN_FRIEND_ACCOUNT_ONLINE` 1 on the switch only (not on a logout to the
+  character screen), `GUILD_ROSTER_UPDATE` 9 to 19. `CLUB_MEMBER_PRESENCE_UPDATED`,
+  `CLUB_MEMBER_UPDATED` and `BN_FRIEND_ACCOUNT_OFFLINE` never fired.
+- **A4: the club adds nothing.** `isSelf` is true for the logged-in character only;
+  `bnetAccountId` is nil for every member, the owner's characters included.
+- **A5: the cost.** Worst batch of 100 calls: 0.06 to 0.07 ms for the predicate, 0.07 ms for
+  Battle.net; about 0.001 ms a call. A full scan of 517 members allocated about 120 KB (the club
+  read included).
+- **A6 and A7, first counts** (listening from load since 2026-12-16, part of it under the
+  version before the "roster unknown" fix, so its off-roster counts are rough; still open):
+  - Outside combat, every chat line's sender GUID was plain (guild 15 + 43 in a raid instance,
+    raid 162, raid leader 101, party 9, whisper 28, say 27).
+  - **In combat in a raid, 11 of 20 guild lines had a secret GUID**; raid (6) and whisper (1)
+    lines stayed plain. No dungeon yet.
+  - The online and offline lines: never a GUID; the name always exactly one roster member
+    (164 online, 214 offline lines); the online line always has a player link, the offline one
+    never.
 
 ### The Armory sheet (#134): the fiche procedure, first run (2026-12-10, 71346)
 
