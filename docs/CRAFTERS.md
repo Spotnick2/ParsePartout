@@ -478,10 +478,16 @@ methods: the taint log):
 - **another addon's page in this window.** WhatsTraining shows its own page from its own tab, as
   we do. Ours closes when WhatsTraining's page shows (`WhatsTrainingCraftingPage`'s `OnShow`, a
   `HookScript` on another addon's frame, when it exists: measured, run #647). The other order
-  doesn't work: our tab's click leaves WhatsTraining's page shown, above ours (run #647), since
-  it closes only on the native tabs and its own tab. The fix belongs in WhatsTraining (requested
-  upstream: fusionpit/WhatsTraining#81). Meanwhile we never hide or move its frames:
-  the UI PR decides whether ours goes above its page, without covering the window's portrait;
+  didn't work: our tab's click left WhatsTraining's page shown, above ours (run #647), since
+  it closes only on the native tabs and its own tab. WhatsTraining fixed it on our request
+  (fusionpit/WhatsTraining#81): its public API, version 2 (12.1.0-beta2), has
+  `WT_API.CloseCraftingPage()` and a `CraftingPageShown` callback (#193). So our page's show
+  calls `CloseCraftingPage()`, which hides only its page and touches no native tab, so nothing
+  closes ours back; its `CraftingPageShown` closes ours, registered while our switch is on, the
+  `OnShow` hook kept alongside. The TOC's `## OptionalDeps: WhatsTraining` loads it first. With an
+  older WhatsTraining (no API, or version 1), we never hide or move its frames: ours goes one
+  level above its page, without covering the window's portrait. Every call into its API is
+  guarded, an error recorded once (`/pp erreurs`, `whatstraining`);
 - **our tab's own native signals.** A native tab's click fires `TRADE_SKILL_SHOW` before our
   `OnMouseUp` hook runs (run #647): both dismiss our page, so the order doesn't matter;
 - **a native selection hides ours.** No single hook sees them all (Codex F1, F2):
@@ -648,8 +654,9 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
 3. **Every native path closes it:** each side tab, the selected one again; a profession spell, a
    tradeskill link, the micro button; Esc and the window's close. The native tab underneath is
    checked again when the switch turns it off.
-4. **WhatsTraining:** its page shown, ours above it and under the portrait; its tab's click closes
-   ours. Its list (level +1000) may still draw over ours: fusionpit/WhatsTraining#81.
+4. **WhatsTraining:** with 12.1.0-beta2 or later (#193), switching between its page and ours,
+   both ways, leaves only one shown. With an older one: its page shown, ours above it and under
+   the portrait; its tab's click closes ours; its list (level +1000) may still draw over ours.
 5. **The drawer:** shut until a row is picked, then sliding out of the window's right edge, the
    side tabs (AltStable's, ours, WhatsTraining's "?") riding its outer edge; its close slides it
    back in and the tabs return. With AltStable's Skills drawer out, ours hangs outside the tab
