@@ -61,8 +61,13 @@ two.
   - Earlier: AltStable `docs/SYNC-DISCOVERY.md:267-279` (70124), the same with both online; one
     side's presence stayed blank for 16+ min there (`:29-46`), not seen in PR A's run. Game-account
     ids are client-local.
-- **`API.AltStableOwns(guid)`** (`Compat.lua:165-178`): AltStable's provenance, `self` or
-  LibAccountSync-proven `own-account`. It is an optional source with no dependency.
+- **AltStable's provenance** (`AltStable.GetCharacterProvenance`, its `docs/PUBLIC-API.md`),
+  an optional source with no dependency. Its two owned kinds differ:
+  - `self`: a character of the WoW account logged in here, scanned by this client;
+  - `own-account`: a character of the player's **other** WoW account, which LibAccountSync proved
+    theirs over Battle.net and which said so first-hand. AltStable keeps it, so it holds offline.
+  - Today's `API.AltStableOwns(guid)` (`Compat.lua:165-178`) folds both into one boolean. PR C
+    replaces it with an adapter that returns the kind (Codex on #178).
 - **`C_AccountInfo.IsGUIDRelatedToLocalAccount(guid)` is "this is me" only (measured, PR A,
   71427):** true for the logged-in character from the first second, false for every other
   character of the same WoW account, of the other account, and of everyone else. Not a source.
@@ -108,7 +113,9 @@ holds:
   (`BNGetInfo()`, both non-empty, not secret), and whose `gameAccountInfo.playerGuid` is that GUID
   (an absent `playerGuid` is accepted, a different one refuses; PR A measured it present and
   matching);
-- `altstable`: `API.AltStableOwns`.
+- `altstable`: AltStable says `self` (this WoW account);
+- `altown`: AltStable says `own-account` (another WoW account, proven by LibAccountSync; it holds
+  while that character is offline).
 
 **Imported** (`src = "via"`, `from = <direct char>`): a member that a first-hand claim (section 2)
 of a **directly proven** character marks as **direct on its own account**. Rules for imported
@@ -117,11 +124,13 @@ members:
 - dropped when their `from` is excluded or revoked, or when `from` publishes a newer claim that no
   longer lists them as `d` (an `i` there withdraws the endorsement);
 - never a source of preferences;
-- **still a candidate for direct proof** (F8). A Battle.net proof upgrades it to `bnet` and ends
-  its dependency on `from`.
+- **still a candidate for direct proof** (F8). A Battle.net proof upgrades it to `bnet`, an
+  AltStable `own-account` one to `altown`, either ending its dependency on `from`.
 
 PR A measured that `IsGUIDRelatedToLocalAccount` knows only the logged-in character (the `local`
-source planned here is cut), and that Battle.net sees only online characters. So the other account's offline characters arrive only as `via` imports.
+source planned here is cut), and that Battle.net sees only online characters. So, unless
+AltStable proved them (`altown`), the other account's offline characters arrive only as `via`
+imports.
 
 **Battle.net checks** (F8). Candidates are the online roster members that are not excluded and
 are not already direct. Each is checked:
@@ -135,7 +144,7 @@ A pass costs well under 0.1 ms for the whole online roster (PR A), so it needs n
 runs in combat. When a proof arrives, the latest claim
 already held from that GUID is applied.
 
-**Revalidation** (F3). A `bnet`, `via` or `altstable` character's claim may bring new members or a
+**Revalidation** (F3). A `bnet`, `altown` or `via` character's claim may bring new members or a
 main preference. Before it is used, that character is checked again when it is online.
 - A **positively different** BattleTag (both readable, not secret) revokes it: `revoked[guid] = at`.
   Its imports go, and a revoked GUID is ineligible for publication, ownership, preference adoption
@@ -164,8 +173,10 @@ main preference. Before it is used, that character is checked again when it is o
 ### 2. The claim: what each logged-in character says
 
 `AL 1 <rev> <main>@<mainAt> <member>...`
-- Each member is `d<guid>` (direct on the sender's account: `account`, `altstable`) or
-  `i<guid>` (bnet or via). GUIDs are compact (`serverId-hex`).
+- Each member is `d<guid>`, direct on the sender's **own WoW account** (`account`, `altstable`),
+  or `i<guid>`, on another account (`bnet`, `altown`, `via`). Only a `d` can be imported (section
+  1), so an AltStable proof of another account is never passed on as first-hand (Codex on #178).
+  GUIDs are compact (`serverId-hex`).
 - The members are this household's characters in the current complete roster that are neither
   excluded nor revoked, the sender included.
 - A member list too long for one line is split over at most 3 lines, through the transport's
@@ -177,7 +188,7 @@ main preference. Before it is used, that character is checked again when it is o
 - `mainAt` follows its own monotonic rule: a choice, automatic included (`-@T`), is stamped once
   when the player makes it.
 - An account adopts a newer `main@mainAt` from a first-hand claim of a **direct** character
-  (bnet, altstable), keeping that timestamp.
+  (bnet, altstable, altown), keeping that timestamp.
 - Equal `mainAt`: the lower canonical value wins (`-`, then the GUID text), so every account and
   client converges (F4).
 - Timestamps more than 5 min ahead of the receiver's `GetServerTime()` are refused.
@@ -399,7 +410,8 @@ cap is 2,000 per guild.
     recorded, and the Annuaire immediately reads notes only.
   - The data tables are never cleared by the switch; only the withdrawal's `rev` is persisted.
 - **Under it**, the player's characters in the guild, each with:
-  - its source: « même compte », « autre compte Battle.net », « AltStable »;
+  - its source: « même compte » (`account`, `altstable`), « autre compte Battle.net » (`bnet`,
+    `altown`, `via`), with « (AltStable) » when AltStable proved it;
   - its state: « détecté » (this account's evidence), or « confirmé » once its own claim lists this one back (F9);
   - « Pas à moi », with an undo.
 - **The main:** a radio group, « Automatique (rang le plus élevé) » plus each character.
@@ -436,7 +448,7 @@ it yet.
 
 **C. Alts core.**
 - `Alts.lua` (the household, the claim, the resolution) and `AltsLive.lua` (the sources:
-  `account`, `bnet`, `altstable`, and `via` imports; the retries, the switch and its removal
+  `account`, `bnet`, `altstable`, `altown`, and `via` imports; the retries, the switch and its removal
   claim).
 - The `Directory.Build` merge and `Roster.Relink`.
 - Tests: `tests/test_alts_core.lua`, plus additions to `test_directory.lua`, `test_alts.lua`,
