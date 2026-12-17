@@ -25,6 +25,7 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
   invite son core, et qu'un raider invite les siens d'un clic.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
+- **La guilde sur la carte du monde** : combien de membres sont en ligne dans chaque zone, et qui.
 - **Les noms d'objets**, sur demande : dans l'infobulle d'un objet, son nom en anglais (ou en
   français, si votre jeu est en anglais).
 - **Les mises à jour** : une ligne quand une version plus récente est sortie, et une fenêtre des
@@ -361,6 +362,20 @@ qui se passe pendant que vous jouez : un niveau pris en votre absence n'est jama
 une nouvelle. La ligne et le son se coupent chacun sur la page d'options **Niveau 60**. Avec GuildSpy
 chargé, c'est lui qui l'annonce : Parse Partout se tait, pour ne pas le dire deux fois.
 
+## La guilde sur la carte du monde
+
+Ouvrez la carte du monde : une pastille dorée sur chaque zone où des membres sont en ligne, avec leur
+nombre. Au survol, leur nom, leur niveau et leur équipe. Sur la carte d'Azeroth, une pastille par
+continent.
+
+- **Dans le coin de la carte** : « 3 ici » sur la carte d'une zone ; « 38 en ligne » sur les autres,
+  et au survol, tous les lieux, donjons et raids compris.
+- **Une zone, jamais une position** : le jeu ne dit rien de plus précis. La pastille est au milieu de
+  la zone, et l'addon n'envoie rien.
+- Votre personnage n'est pas compté.
+- **Pour la masquer** : décochez **Membres de la guilde** dans le menu des filtres de la carte. La page
+  d'options **Carte du monde** l'éteint tout à fait, menu compris.
+
 ## Les noms d'objets
 
 Le jeu est en français, mais un guide, un site ou un coéquipier parle de « Robe of Winter
@@ -425,6 +440,8 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
 | | **Description et outils des recettes** | coché |
 | | **Répondre aux !pp artisan de la guilde** | coché |
+| Carte du monde | **La guilde sur la carte du monde** | coché |
+| | **Afficher les membres de la guilde** (aussi dans le menu des filtres de la carte) | coché |
 | Noms d'objets | **Nom de l'objet dans l'autre langue** | décoché |
 | Versions | **Partager la version de l'addon avec la guilde** | coché |
 | | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
@@ -543,6 +560,7 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
   and for a raider to invite theirs in one click.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
+- **The guild on the world map**: how many guildmates are online in each zone, and who.
 - **Item names**, if you want them: in an item's tooltip, its name in French (or in English,
   when your game is in French).
 - **Updates**: a line when a newer version is out, and a What's new window after each update.
@@ -853,6 +871,19 @@ options page.
 With GuildSpy loaded, GuildSpy announces it and Parse Partout stays silent, so it's never said
 twice.
 
+### The guild on the world map
+
+Open the world map: a gold badge on each zone with guildmates online, with how many. Hover it for
+their names, levels and teams. On the map of Azeroth, one badge per continent.
+
+- **In the map's corner**: "3 here" on a zone's map; "38 online" on the others, and on hover, every
+  place, dungeons and raids included.
+- **A zone, never a position**: the game says nothing finer. The badge sits in the middle of the zone,
+  and the addon sends nothing.
+- Your own character isn't counted.
+- **To hide it**: untick **Guildmates** in the map's filter menu. The **World map** options page
+  turns it off altogether, the menu's entry included.
+
 ### Item names
 
 Your game is in English, but a guide, a site or a guildmate says « Robe de la nuit
@@ -915,6 +946,8 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **Hide offline crafters** (also in the drawer) | unticked |
 | | **Recipe descriptions and tools** | ticked |
 | | **Answer the guild's !pp craft** | ticked |
+| World map | **The guild on the world map** | ticked |
+| | **Show guildmates** (also in the map's filter menu) | ticked |
 | Item names | **The item's name in the other language** | unticked |
 | Versions | **Share the addon's version with the guild** | ticked |
 | | **Tell me when a newer version of the addon is out** | ticked |

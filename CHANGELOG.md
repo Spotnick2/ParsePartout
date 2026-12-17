@@ -5,12 +5,21 @@ Release notes are in French first, then English.
 
 ## Unreleased
 
+- **Nouveau : la guilde sur la carte du monde.** Ouvrez la carte : une pastille dorée dit combien
+  de membres sont en ligne dans chaque zone, et les nomme au survol, avec leur niveau et leur
+  équipe. Dans le coin de la carte, tous les autres, donjons et raids compris. Le jeu donne leur
+  zone, jamais leur position. Pour la masquer, décochez **Membres de la guilde** dans le menu des
+  filtres de la carte.
 - **Noms d'objets** : les quelque 5 800 objets que le serveur ajoute lui-même ont maintenant
   leur nom français, comme l'« Oeil d'Orgrimmar » ; sur un jeu en anglais, leur infobulle
   montre enfin la ligne « In French ».
 
 ---
 
+- **New: the guild on the world map.** Open the map: a gold badge says how many guildmates are
+  online in each zone, and names them when you hover it, with their level and team. In the map's
+  corner, everyone else, dungeons and raids included. The game gives their zone, never their
+  position. To hide it, untick **Guildmates** in the map's filter menu.
 - **Item names**: the 5,800 or so items the server adds itself now have their French names,
   like the Eye of Orgrimmar (« Oeil d'Orgrimmar »); on an English game, their tooltip finally
   shows the "In French" line.

@@ -400,6 +400,17 @@ page("OPTIONS_CRAFTERS", function(f, p)
     hint(f, answer, "OPTIONS_CRAFTERS_ANSWER_HINT")
 end)
 
+-- The guild on the world map (#173): its switch, then under it the tick the
+-- map's own filter menu shares.
+page("OPTIONS_MAP", function(f, p)
+    local head = title(p)
+    local map = check(f, head, -4, -16, "guildMap", "OPTIONS_MAP_ON", on("guildMap"), PP.Settings.SetGuildMap)
+    local mapHint = hint(f, map, "OPTIONS_MAP_HINT")
+    local shown = check(f, mapHint, -4, -4, "guildMapShown", "OPTIONS_MAP_SHOWN", on("guildMapShown"),
+        PP.Settings.SetGuildMapShown, on("guildMap"))
+    hint(f, shown, "OPTIONS_MAP_SHOWN_HINT")
+end)
+
 -- The item names (#151): their switch, off by default.
 page("OPTIONS_ITEMNAMES", function(f, p)
     local head = title(p)

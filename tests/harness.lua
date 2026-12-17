@@ -196,6 +196,65 @@ function newLFGParentFrame(opts)
     return f, fx
 end
 
+-- Blizzard's world map as far as the guild's counts use it (#173;
+-- Blizzard_MapCanvas, forever 71427): WorldMapFrame, its ScrollContainer and
+-- canvas, its accessors, the pins' levels, the map's filter menu through
+-- Menu.ModifyMenu, and C_Map over `maps`: { [id] = { name, parent, rect =
+-- { [shown] = { left, right, top, bottom } } } } and `areas` { [id] = name }.
+-- The frames are guarded. Returns the frame and its driver:
+--   go(id) the map shown; zoom(s) the canvas's scale; size(w, h) the canvas's
+--   size; room(w) the map area's width; focus the canvas has the mouse;
+--   menu() the filter menu opened: its items
+function newWorldMapFrame(maps, areas)
+    local f = CreateFrame("Frame", "WorldMapFrame", UIParent)
+    f:Hide()
+    local container = CreateFrame("ScrollFrame", nil, f)
+    local canvas = CreateFrame("Frame", nil, container)
+    container:SetSize(1000, 660)
+    canvas:SetSize(1002, 668)
+    local fx = { id = 947, scale = 1, focus = false, container = container, canvas = canvas }
+    function f:GetMapID() return fx.id end
+    function f:GetCanvas() return canvas end
+    function f:GetCanvasContainer() return container end
+    function f:GetCanvasScale() return fx.scale end
+    function f:IsCanvasMouseFocus() return fx.focus end
+    local levels = { GetFrameLevelStart = function(_, kind)
+        assert(kind == "PIN_FRAME_LEVEL_MAP_HIGHLIGHT", kind)
+        return 2100
+    end }
+    function f:GetPinFrameLevelsManager() return levels end
+    guard(f, "WorldMapFrame")
+    guard(container, "the map's container")
+    guard(canvas, "the map's canvas")
+    function fx.go(id) fx.id = id end
+    function fx.zoom(s) fx.scale = s end
+    function fx.size(w, h) canvas:SetSize(w, h) end
+    function fx.room(w) container:SetSize(w, w * 0.66) end
+
+    C_Map = rawget(_G, "C_Map") or {}
+    C_Map.GetMapInfo = function(id)
+        local m = maps[id]
+        return m and { mapID = id, name = m.name, parentMapID = m.parent or 0 } or nil
+    end
+    C_Map.GetAreaInfo = function(id) return areas[id] end
+    C_Map.GetMapRectOnMap = function(id, shown)
+        local r = maps[id] and maps[id].rect and maps[id].rect[shown]
+        if r then return r[1], r[2], r[3], r[4] end
+    end
+
+    local modifiers = {}
+    fx.modifiers = modifiers
+    Menu = { ModifyMenu = function(tag, fn) modifiers[#modifiers + 1] = { tag = tag, fn = fn } end }
+    function fx.menu()
+        local root = WoW.menuRoot()
+        for _, m in ipairs(modifiers) do
+            if m.tag == "MENU_WORLD_MAP_TRACKING" then m.fn(f, root, {}) end
+        end
+        return root.items
+    end
+    return f, fx
+end
+
 -- Blizzard's Social window as far as the core invites' tab uses it
 -- (Blizzard_SocialUI, forever 71309: SocialUI.lua, SocialUI.xml,
 -- SocialUITemplates.lua; the social run, M5): SocialUIFrame (410 x 675), its
