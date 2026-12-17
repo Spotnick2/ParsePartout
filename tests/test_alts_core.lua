@@ -399,7 +399,7 @@ eq(shownRows(), "Automatique (le rang le plus élevé), Aline Dubois, Bruno Lefo
    "  « Automatique », this character, then by name")
 eq(altsRow("Aline").info:GetText(), "ce personnage", "  this character")
 check(not altsRow("Aline").button:IsShown(), "  never « Pas à moi »")
-eq(altsRow("Bruno").info:GetText(), "autre compte Battle.net · confirmé", "  Bruno: Battle.net, his claim lists Aline back")
+eq(altsRow("Bruno").info:GetText(), "autre compte (Battle.net) · confirmé", "  Bruno: Battle.net, his claim lists Aline back")
 eq(altsRow("Dora").info:GetText(), "autre compte, par Bruno Lefort · détecté", "  Dora: through Bruno, no claim of her own")
 eq(altsRow("Dora").button:GetText(), "Pas à moi", "  « Pas à moi »")
 check(altsRow("Aline").radio:GetChecked() and not altsRow("Bruno").radio:GetChecked(), "  the main adopted from Bruno, Aline, checked")

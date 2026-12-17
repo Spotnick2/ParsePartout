@@ -220,7 +220,8 @@ main preference. Before it is used, that character is checked again when it is o
 - The next ordinary claim takes a higher `rev`.
 
 The Options hint: turning sharing off withdraws this character's claim now, and each other
-character's when it next logs in. Guildmates who were offline keep the old links until a newer
+character's of this WoW account when it next logs in. The switch is saved per WoW account, so the
+player unticks it on each one (Codex on #190). Guildmates who were offline keep the old links until a newer
 claim reaches them.
 
 ### 3. Resolution on every client (pure `Alts.lua`)

@@ -22,9 +22,13 @@ One row per player: their main, and right under it the alt they're playing now, 
 The arrow unfolds the rest. Looking for an alchemist? Search for the profession, tick **Online
 players**, and right-click to whisper or invite.
 
-Your alts are recognised by the addon itself: this account's characters, and your other
-Battle.net accounts' when two are online at once. Every guildmate with Parse Partout sees them
-as one person, no note needed. Pick your main, or say **Not mine**, in Options > Alts.
+Your alts are recognised by the addon itself: this account's characters, and those on your other
+WoW accounts on the same Battle.net when two are online at once. Log in on each of them so it
+confirms: a guildmate with an up-to-date Parse Partout sees them as one person once their addon has
+received each one's confirmation, no note needed. Pick your main, or say **Not mine**, in Options > Alts.
+
+And in chat, if you want it: when a guildmate speaks on an alt, their main follows their name,
+"[Ombrelune Vaillefer (Garance)]". Tick it in Options > Chat.
 
 ## Right where you look for it
 
@@ -114,9 +118,15 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.8.0
+## New in 1.9.0
 
-**The guild on the world map:** a gold badge on each zone with guildmates online, how many and who,
+**Your alts, recognised by the addon:** your characters show as one person in an up-to-date
+guildmate's directory, without a note, once it has received each one's confirmation. Log in on each
+of them for a minute or two, so it confirms. Your main, and what isn't yours, are in the new **Alts** options page. A player
+in two teams is now invited to the raid on that team's character. And, if you want it, **the main in
+chat**: a guildmate's main after their name when they speak on an alt.
+
+1.8.0 brought **the guild on the world map:** a gold badge on each zone with guildmates online, how many and who,
 and in the map's corner how many are online and the busiest places, dungeons and raids included. One click on that corner hides
 or shows the badges. And if you turned on **an item's name in the other language**, the 5,800 or so
 items the server adds itself now have their French names.
@@ -178,9 +188,12 @@ flèche déplie les autres. Vous cherchez un alchimiste ? Cherchez le métier, c
 ligne**, et un clic droit pour chuchoter ou inviter.
 
 Vos alts sont reconnus par l'addon lui-même : les personnages de ce compte, et ceux de vos
-autres comptes Battle.net quand deux sont en ligne en même temps. Chaque membre qui a Parse
-Partout les voit comme une seule personne, sans note. Choisissez votre principal, ou dites
-**Pas à moi**, dans Options > Alts.
+autres comptes WoW du même Battle.net quand deux sont en ligne en même temps. Connectez-vous
+sur chacun pour qu'il confirme : un membre dont Parse Partout est à jour les voit comme une seule
+personne dès que son addon a reçu la confirmation de chacun, sans note. Choisissez votre principal, ou dites **Pas à moi**, dans Options > Alts.
+
+Et dans la discussion, si vous le voulez : quand un membre parle sur un alt, son main suit son
+nom, « [Ombrelune Vaillefer (Garance)] ». Cochez-le dans Options > Discussion.
 
 ## Là où vous le cherchez
 
@@ -272,9 +285,16 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.8.0
+## Nouveau dans la 1.9.0
 
-**La guilde sur la carte du monde :** une pastille dorée sur chaque zone où des membres sont en
+**Vos alts, reconnus par l'addon :** vos personnages paraissent comme une seule personne dans
+l'annuaire d'un membre à jour, sans note, dès qu'il a reçu la confirmation de chacun. Connectez-vous
+sur chacun, une minute ou deux, pour qu'il confirme. Votre principal, et ce qui n'est pas à vous, se règlent dans la
+nouvelle page d'options **Alts**. Un joueur dans deux équipes est maintenant invité au raid sur le
+personnage de l'équipe. Et, si vous le voulez, **le main dans la discussion** : le main d'un membre
+après son nom quand il parle sur un alt.
+
+La 1.8.0 a apporté **la guilde sur la carte du monde :** une pastille dorée sur chaque zone où des membres sont en
 ligne, combien et qui, et dans le coin de la carte combien sont en ligne et les lieux les plus fréquentés, donjons et raids compris. Un clic
 sur ce coin masque ou ramène les pastilles. Et si vous avez coché **le nom d'un objet dans l'autre
 langue**, les quelque 5 800 objets que le serveur ajoute lui-même ont maintenant leur nom français.

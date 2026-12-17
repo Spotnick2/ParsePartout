@@ -94,7 +94,8 @@ le dernier onglet. Les onglets du jeu restent toujours à un clic.
 
 ## Les notes publiques : comment l'annuaire lit la guilde
 
-L'annuaire lit la liste de la guilde et ses **notes publiques**. Rien n'est envoyé ailleurs.
+L'annuaire lit la liste de la guilde et ses **notes publiques**, et les liens que l'addon partage
+dans la guilde (« Vos alts », plus bas). Rien n'est envoyé ailleurs.
 
 | Note publique | Sens |
 |---|---|
@@ -123,24 +124,33 @@ L'annuaire lit la liste de la guilde et ses **notes publiques**. Rien n'est envo
 
 Parse Partout reconnaît vos personnages tout seul, sans note :
 - ceux du **même compte** : chaque personnage sur lequel vous vous connectez ;
-- ceux de vos **autres comptes Battle.net**, quand deux de vos comptes sont en ligne en même
-  temps (le jeu ne le dit que pour un personnage connecté).
+- ceux de vos **autres comptes WoW du même Battle.net**, quand deux de vos comptes sont en ligne
+  en même temps (le jeu ne le dit que pour un personnage connecté).
 
-Il les partage avec la guilde : dans l'annuaire de chaque membre qui a l'addon, ils deviennent
-une seule personne, et l'infobulle dit **« Lien confirmé par l'addon »**. Un lien ne compte que
-si chaque personnage le confirme lui-même : personne ne peut s'ajouter à vous.
+**À faire :** connectez-vous une minute ou deux sur chacun de vos personnages, hors combat. Chacun
+confirme le lien lui-même, et un membre ne reçoit cette confirmation que s'il est en ligne en même
+temps que ce personnage : les liens arrivent donc peu à peu. S'il en manque un, repassez sur les
+autres : ils ne le connaissaient pas encore à leur dernière connexion.
+
+Il les partage avec la guilde : dans l'annuaire d'un membre qui a la 1.9.0 ou une version plus
+récente, ils deviennent une seule personne dès qu'il a reçu la confirmation de chacun, et l'infobulle dit **« Lien confirmé par l'addon »**.
+Un lien ne compte que si chaque personnage le confirme lui-même : personne ne peut s'ajouter à vous.
 
 - Votre personnage principal, et ceux qui ne sont pas à vous : Options > Parse Partout >
   **Alts**. Le bouton rond choisit le principal (**Automatique** : le rang le plus élevé) ;
   **Pas à moi** retire un personnage pour de bon, **Annuler** le ramène.
-- Un joueur dans deux équipes (un raideur Bleu et un meneur Orange, par exemple) est rangé dans
-  les deux, et les invitations de raid invitent le personnage de l'équipe.
+- Un joueur dans deux équipes (un raideur Bleu et un meneur Orange, par exemple) paraît une seule
+  fois dans l'annuaire, et dans ses deux équipes au tiroir **Équipes**. Les invitations de raid
+  invitent le personnage de l'équipe.
 - Le rang et la section d'une personne viennent de son personnage le plus haut gradé, quel que
   soit le principal choisi.
 - Rien n'est envoyé ni lu en combat. AltStable, s'il est installé, aide aussi, mais l'addon n'en
   a pas besoin.
-- Décochez **Partager mes personnages avec la guilde** pour arrêter : votre lien est retiré tout
-  de suite, et l'annuaire revient aux notes.
+- Décochez **Partager mes personnages avec la guilde** pour arrêter. Le lien de ce personnage
+  est retiré tout de suite, celui de chacun des autres **de ce compte WoW** à sa prochaine connexion,
+  et votre annuaire revient aux notes. Le réglage est propre à chaque compte WoW : décochez la case
+  sur chacun de ceux où vous voulez arrêter. Un membre hors ligne à ce moment garde l'ancien lien jusqu'à ce qu'un plus
+  récent lui parvienne.
 - Les notes publiques restent la règle pour tous ceux qui n'ont pas l'addon.
 
 ## Le main dans la discussion
@@ -664,7 +674,8 @@ always one click away.
 
 ### Public notes: how the directory reads the guild
 
-The directory reads the guild roster and its **public notes**. Nothing is sent anywhere else.
+The directory reads the guild roster and its **public notes**, and the links the addon shares within
+the guild ("Your alts", below). Nothing is sent anywhere else.
 
 | Public note | Meaning |
 |---|---|
@@ -693,24 +704,31 @@ The directory reads the guild roster and its **public notes**. Nothing is sent a
 
 Parse Partout recognises your characters by itself, without a note:
 - those on the **same account**: each character you log in on;
-- those on your **other Battle.net accounts**, when two of your accounts are online at the
-  same time (the game only says so for a character that's logged in).
+- those on your **other WoW accounts on the same Battle.net**, when two of your accounts are
+  online at the same time (the game only says so for a character that's logged in).
 
-It shares them with the guild: in the directory of every guildmate with the addon, they become
-one person, and the tooltip says **"Link confirmed by the addon"**. A link only counts when each
+**To do:** log in on each of your characters for a minute or two, out of combat. Each one confirms
+the link itself, and a guildmate only receives that while online at the same time as the character,
+so the links come in bit by bit. If one is missing, log in on the others again:
+they didn't know it yet the last time.
+
+It shares them with the guild: in the directory of a guildmate with 1.9.0 or newer, they become one
+person once it has received each one's confirmation, and the tooltip says **"Link confirmed by the addon"**. A link only counts when each
 character confirms it itself: nobody can add themselves to you.
 
 - Your main, and the characters that aren't yours: Options > Parse Partout > **Alts**. The round
   button picks the main (**Automatic**: the highest rank); **Not mine** removes a character for
   good, **Undo** brings it back.
-- A player in two teams (a Bleu raider and an Orange core lead, say) is listed in both, and raid
-  invites invite that team's character.
+- A player in two teams (a Bleu raider and an Orange core lead, say) shows once in the directory,
+  and in both teams in the **Teams** drawer. Raid invites invite that team's character.
 - A person's rank and section come from their highest-ranked character, whichever main they
   chose.
 - Nothing is sent or read in combat. AltStable, when installed, helps too, but the addon doesn't
   need it.
-- Untick **Share my characters with the guild** to stop: your link is withdrawn at once, and
-  the directory goes back to the notes.
+- Untick **Share my characters with the guild** to stop. This character's link is withdrawn at
+  once, each other one's **on this WoW account** at its next login, and your directory goes back to
+  the notes. Each WoW account has its own setting: untick the box on each one where you want to stop. A guildmate
+  who was offline keeps the old link until a newer one reaches them.
 - Public notes stay the rule for everyone without the addon.
 
 ### The main in chat
