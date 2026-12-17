@@ -165,15 +165,23 @@ Alts.Beats = beats
 -- A first-hand claim of one of this account's directly proven characters
 -- (section 1, "Imported"): its `d` members come in as `via`, the ones it no
 -- longer lists as `d` go, and its newer main is adopted. Nothing from a
--- `via`, an excluded or a revoked character. True when anything changed.
-function Alts.Absorb(m, from, claim, now, nameOf)
+-- `via`, an excluded or a revoked character. veto(guid), optional: Battle.net
+-- positively contradicts a member, which is then revoked instead of imported,
+-- whatever order the roster is checked in (Codex on #181). True when anything
+-- changed.
+function Alts.Absorb(m, from, claim, now, nameOf, veto)
     local src = sourceOf(m, from)
     if not src or src == "via" or not Alts.Counts(m, from) then return false end
     local changed, keep = false, {}
     for guid, how in pairs(claim.members) do
         if how == "d" and guid ~= from then
-            keep[guid] = true
-            if Alts.Prove(m, guid, "via", nameOf and nameOf(guid), now, from) then changed = true end
+            if sourceOf(m, guid) == nil and m.revoked[guid] == nil and veto and veto(guid) then
+                m.revoked[guid] = now
+                changed = true
+            else
+                keep[guid] = true
+                if Alts.Prove(m, guid, "via", nameOf and nameOf(guid), now, from) then changed = true end
+            end
         end
     end
     if dropImports(m, from, keep) then changed = true end
@@ -244,7 +252,9 @@ end
 -- altsMine (rev, text, wd: whether that text is a withdrawal).
 function Alts.Stamp(m, tokens, now, withdrawal)
     local text = table.concat(tokens, " ")
-    if text ~= m.text then
+    -- A withdrawal is a new rev even when its text is a lone character's
+    -- claim (Codex on #181): its send must be recorded as a withdrawal.
+    if text ~= m.text or (withdrawal == true) ~= (m.wd == true) then
         m.rev = math.max((m.rev or 0) + 1, now)
         m.text, m.wd = text, withdrawal == true
     end

@@ -34,6 +34,8 @@ local parsed = {}            -- GUID -> { text, rev, claim }: the records parsed
 local households, dirty = nil, true
 local listeners = {}
 local passQueued, passDeferred, notifyQueued = false, false, false
+local sessionSent, firstQueued = false, false   -- a claim of ours left this session; our first one's timer
+local firstMissed = false    -- the transport's first send found nothing to say (no complete roster yet)
 
 function Live.On() return PP.db ~= nil and PP.db.alts ~= false end
 
@@ -89,6 +91,11 @@ local function claim()
     if not tokens or (wd and not owes(m, self)) then return nil end
     return { rev = Alts.Stamp(m, tokens, now(), wd), tokens = tokens }
 end
+local function claimOrMiss()
+    local c = claim()
+    if not c and not sessionSent then firstMissed = true end
+    return c
+end
 
 -- A guildmate's saved claim, parsed once per text.
 local function claimOf(guid)
@@ -121,14 +128,36 @@ function Live.OnChange(fn) listeners[#listeners + 1] = fn end
 
 -- Something this account decides changed: the claim is sent again (10 s
 -- later) when its text did, and the households are worked out again.
+-- Until a claim of ours has left this session, the transport's first send
+-- (FIRST_MIN to FIRST_MAX s after the loading screen) carries it. Only when
+-- that one found nothing to say does a change get its own jittered first
+-- send (Codex on #181), so clients logging in together don't send together.
+local function changed()
+    if sessionSent then handle.Changed() return end
+    if not firstMissed or firstQueued then return end
+    firstQueued = true
+    local Share = PP.Share
+    C_Timer.After(Share.FIRST_MIN + math.random() * (Share.FIRST_MAX - Share.FIRST_MIN), function()
+        firstQueued = false
+        if not sessionSent then handle.Changed() end
+    end)
+end
+
 local function touched()
     dirty = true
     local m, self = Live.Mine(), API.PlayerGuid()
     if handle and m and self and rowsSet and Live.On() then
         local tokens = Alts.Tokens(m, self, inRoster)
-        if tokens and table.concat(tokens, " ") ~= m.text then handle.Changed() end
+        if tokens and table.concat(tokens, " ") ~= m.text then changed() end
     end
     notify()
+end
+
+-- Battle.net positively says an online member is someone else's: a new
+-- import is refused and revoked (Codex on #181).
+local function veto(guid)
+    local r = rowsByGuid and rowsByGuid[guid]
+    return r ~= nil and r.online == true and API.BnetMatch(guid) == "other"
 end
 
 -- One character's evidence (section 1). row: its roster row. True when the
@@ -156,7 +185,7 @@ local function check(guid, row)
     local src = Alts.SourceOf(m, guid)
     if src and src ~= "via" and Alts.Counts(m, guid) then
         local p = claimOf(guid)
-        if p and p.claim then changed = Alts.Absorb(m, guid, p.claim, t, nameOf) or changed end
+        if p and p.claim then changed = Alts.Absorb(m, guid, p.claim, t, nameOf, veto) or changed end
     end
     return changed
 end
@@ -196,6 +225,8 @@ end
 -- the claims (F9); nil with the switch off or without a complete roster.
 function Live.Households()
     if not Live.On() or not rowsSet or not handle then return nil end
+    local m = Live.Mine()
+    if households and m and (households.rev ~= m.rev or households.text ~= m.text) then dirty = true end
     if dirty or not households then
         local claims = {}
         for guid in pairs(handle.Records()) do
@@ -204,13 +235,16 @@ function Live.Households()
                 if p and p.claim then claims[guid] = { rev = p.rev, claim = p.claim } end
             end
         end
-        local m, self = Live.Mine(), API.PlayerGuid()
+        local self = API.PlayerGuid()
         if m and self and rowsSet[self] then
-            local tokens = Alts.Tokens(m, self, inRoster)
+            -- Our claim at the rev it goes out with (Codex on #181): stamped
+            -- now, so the send that follows carries the same rev.
+            local tokens, wd = Alts.Tokens(m, self, inRoster)
             local c = tokens and Alts.Parse(tokens, self, now())
-            if c then claims[self] = { rev = m.rev or 0, claim = c } end
+            if c then claims[self] = { rev = Alts.Stamp(m, tokens, now(), wd), claim = c } end
         end
         households = Alts.Resolve(claims, rowsByGuid)
+        households.rev, households.text = m and m.rev, m and m.text
         dirty = false
     end
     return households
@@ -219,7 +253,7 @@ end
 handle = PP.ShareLive.Topic({
     code = "AL", saved = "altsClaims",
     receiving = Live.On,
-    claim = claim,
+    claim = claimOrMiss,
     accept = function(guid, _, tokens) return Alts.Parse(tokens, guid, now()) ~= nil end,
     changed = function(guid)
         parsed[guid] = nil
@@ -232,6 +266,7 @@ handle = PP.ShareLive.Topic({
         end
     end,
     sent = function(rev)
+        sessionSent = true
         local m, self = Live.Mine(), API.PlayerGuid()
         if m and self and rev == m.rev then m.published[self] = { rev = rev, withdrawn = m.wd == true } end
     end,
@@ -270,6 +305,7 @@ end
 PP.Roster.OnChange(function(what)
     if what == "guild" then
         rowsSet, rowsByGuid, parsed, households, dirty = nil, nil, {}, nil, true
+        sessionSent, firstMissed = false, false
         notify()
     elseif what == "rows" then
         local rows = PP.Roster.CompleteRows()
@@ -303,6 +339,7 @@ Live._test = {
     reset = function()
         mine, rowsSet, rowsByGuid, parsed, households, dirty = nil, nil, nil, {}, nil, true
         passQueued, passDeferred, notifyQueued = false, false, false
+        sessionSent, firstQueued, firstMissed = false, false, false
     end,
     handle = function() return handle end,
 }

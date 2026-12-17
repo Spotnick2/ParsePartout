@@ -108,6 +108,14 @@ eq(Alts.Stamp(cm, tokens, T + 50), T, "  unchanged while the text is")
 tokens = Alts.Tokens(cm, A, everyone)
 eq(Alts.Stamp(cm, tokens, T + 50), T + 50, "a change: the clock")
 eq(Alts.Stamp(cm, Alts.Tokens(cm, A, onlyA), T + 50), T + 51, "  and always newer than the last")
+local lone = Alts.Normalize(nil)
+local loneTokens = { "-@0", "d" .. cp(A) }
+local r0 = Alts.Stamp(lone, loneTokens, T)
+local r1 = Alts.Stamp(lone, loneTokens, T, true)
+check(r1 > r0, "a lone character's claim, then the same text as a withdrawal: a newer rev")
+check(lone.wd, "  recorded as a withdrawal")
+eq(Alts.Stamp(lone, loneTokens, T, true), r1, "  and stable")
+check(Alts.Stamp(lone, loneTokens, T) > r1, "  back to a claim: newer again")
 Alts.Exclude(cm, A, T + 60)
 tokens, wd = Alts.Tokens(cm, A, everyone)
 eq(table.concat(tokens, " "), "-@0 d" .. cp(A), "the logged-in character excluded: only a withdrawal")
@@ -166,6 +174,11 @@ eq(am.chars[E], nil, "  E not here")
 Alts.Prove(am, D, "via", nil, T, B)
 check(not Alts.Absorb(am, D, parse("-@0 d" .. cp(D) .. " d" .. cp(E), D), T), "nothing from a via character")
 eq(am.chars[E], nil, "  never imported from an import")
+-- A member Battle.net contradicts is revoked, not imported.
+check(Alts.Absorb(am, B, parse("-@0 d" .. cp(B) .. " d" .. cp(E), B), T, nil, function(g) return g == E end),
+      "a d member Battle.net names someone else's")
+eq(am.chars[E], nil, "  not imported")
+eq(am.revoked[E], T, "  revoked")
 -- A via proven directly survives its source's exclusion.
 Alts.Absorb(am, B, parse("-@0 d" .. cp(B) .. " d" .. cp(C), B), T)
 Alts.Prove(am, C, "bnet", nil, T)
@@ -288,9 +301,12 @@ local ALINE, CARL = "Player-1-0000A11E", "Player-1-0000CA41"
 local BRUNO, DORA = "Player-1-0000B240", "Player-1-0000D07A"
 table.insert(WoW.guild.members, { name = "Bruno Lefort", rank = 2, level = 55, class = "PRIEST", online = true, guid = BRUNO })
 table.insert(WoW.guild.members, { name = "Dora Faure", rank = 3, level = 20, class = "ROGUE", online = false, guid = DORA })
+local EVA = "Player-1-0000E7A0"
+table.insert(WoW.guild.members, { name = "Eva Brun", rank = 3, level = 33, class = "MAGE", online = true, guid = EVA })
 WoW.bnTag = "Moi#1111"
 WoW.bnAccounts[BRUNO] = { battleTag = "Moi#1111", playerGuid = BRUNO }
 WoW.bnAccounts[CARL] = { battleTag = "Autre#2222", playerGuid = CARL }
+WoW.bnAccounts[EVA] = { battleTag = "Autre#4444", playerGuid = EVA }
 
 local PP = loadAddon()
 local Live, Wire = PP.AltsLive, PP.Wire
@@ -314,7 +330,9 @@ local function sentAL()
     return out
 end
 WoW.addonSent = {}
-WoW.advance(PP.Share.FIRST_MAX + 1)
+WoW.advance(PP.Share.DEBOUNCE + 1)
+eq(#sentAL(), 0, "live: the roster complete, the first claim still waits for its random delay")
+WoW.advance(PP.Share.FIRST_MAX)
 local al = sentAL()
 eq(#al, 1, "live: our claim is sent once its delay is over")
 eq(al[1] and al[1].payload, "-@0 d" .. cp(ALINE) .. " i" .. cp(BRUNO), "  Aline's household: herself (d) and Bruno (i)")
@@ -334,11 +352,22 @@ check(h.of[ALINE] and h.of[ALINE] == h.of[BRUNO], "live: Bruno's claim lists Ali
 eq(h.of[ALINE] and h.of[ALINE].main, BRUNO, "  its main, the higher rank")
 eq(lm.chars[DORA] and lm.chars[DORA].src, "via", "  Dora, d on Bruno's account: imported")
 eq(lm.chars[DORA] and lm.chars[DORA].from, BRUNO, "  from Bruno")
+local resolvedRev = lm.rev
 WoW.addonSent = {}
 WoW.advance(PP.Share.DEBOUNCE + 1)
 al = sentAL()
+eq(al[#al] and al[#al].rev, resolvedRev, "  the households were resolved with the rev our claim then goes out with")
 eq(al[#al] and al[#al].payload, "-@0 d" .. cp(ALINE) .. " i" .. cp(BRUNO) .. " i" .. cp(DORA), "  our claim, sent again, lists Dora as i")
 check(al[#al] and al[#al].rev > lm.published[ALINE].rev - 1, "  with a newer rev")
+
+-- Bruno's claim lists Eva as his account's: Battle.net says she's someone
+-- else's, so she is revoked, never imported or published.
+hear("Bruno Lefort", GetServerTime(), "-@0 d" .. cp(BRUNO) .. " d" .. cp(DORA) .. " d" .. cp(EVA) .. " i" .. cp(ALINE))
+eq(lm.chars[EVA], nil, "live: an import Battle.net contradicts isn't imported")
+check(lm.revoked[EVA] ~= nil, "  revoked")
+WoW.addonSent = {}
+WoW.advance(PP.Share.DEBOUNCE + 1)
+for _, x in ipairs(sentAL()) do check(not x.payload:find(cp(EVA), 1, true), "  never published") end
 
 -- Bruno picks a main: adopted, and the household's main.
 now = GetServerTime()
@@ -441,5 +470,43 @@ copyM.rev = 42
 eq(ParsePartoutDB.altsMine.rev, nil, "live: a newer altsMine is read only: the session works on a copy")
 eq(ParsePartoutDB.altsMine.v, 9, "  left as it was")
 eq(copyM.main and copyM.main.guid, "-", "  the copy made whole")
+
+-- A lone character: its claim and its withdrawal are the same text, yet
+-- the withdrawal is a newer rev, recorded as one (Codex on #181).
+PP.AltsLive._test.reset()
+ParsePartoutDB.altsMine, ParsePartoutDB.alts = nil, nil
+WoW.bnAccounts = {}
+-- The roster incomplete when the transport's first send comes: nothing to
+-- say then; once complete, its own random delay, never at once.
+local ghost = { name = "Fantôme Gris", rank = 3, level = 1, class = "MAGE", online = false, guid = "" }
+table.insert(WoW.guild.members, ghost)
+PP.Roster._test.reset()
+PP.Roster.Update()
+WoW.addonSent = {}
+WoW.advance(PP.Share.FIRST_MAX + 1)
+eq(#sentAL(), 0, "live: the roster incomplete at the first send: nothing sent")
+table.remove(WoW.guild.members)
+PP.Roster.Update()
+WoW.advance(PP.Share.DEBOUNCE + 1)
+eq(#sentAL(), 0, "  complete later: not at once")
+WoW.advance(PP.Share.FIRST_MAX)
+al = sentAL()
+eq(#al, 1, "  but after a random delay")
+local lmine = Live.Mine()
+eq(al[#al] and al[#al].payload, "-@0 d" .. cp(ALINE), "live: a lone character's claim")
+local loneRev = al[#al] and al[#al].rev
+check(lmine.published[ALINE] and not lmine.published[ALINE].withdrawn, "  published, not a withdrawal")
+PP.Settings.SetAlts(false)
+WoW.addonSent = {}
+WoW.advance(PP.Share.DEBOUNCE + 1)
+al = sentAL()
+eq(#al, 1, "  the switch off: one withdrawal")
+check(al[1] and loneRev and al[1].rev > loneRev, "  with a newer rev")
+check(lmine.published[ALINE] and lmine.published[ALINE].withdrawn, "  recorded as withdrawn")
+WoW.addonSent = {}
+PP.AltsLive._test.handle().Changed()
+WoW.advance(PP.Share.DEBOUNCE + 1)
+eq(#sentAL(), 0, "  the next login, still off: nothing")
+PP.Settings.SetAlts(true)
 
 done("test_alts_core")
