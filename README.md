@@ -128,11 +128,12 @@ Parse Partout reconnaît vos personnages tout seul, sans note :
   en même temps (le jeu ne le dit que pour un personnage connecté).
 
 **À faire :** connectez-vous une minute ou deux sur chacun de vos personnages, hors combat. Chacun
-confirme le lien lui-même, donc les liens arrivent peu à peu. S'il en manque un, repassez sur les
+confirme le lien lui-même, et un membre ne reçoit cette confirmation que s'il est en ligne en même
+temps que ce personnage : les liens arrivent donc peu à peu. S'il en manque un, repassez sur les
 autres : ils ne le connaissaient pas encore à leur dernière connexion.
 
-Il les partage avec la guilde : dans l'annuaire de chaque membre qui a la 1.9.0 ou une version plus
-récente, ils deviennent une seule personne, et l'infobulle dit **« Lien confirmé par l'addon »**.
+Il les partage avec la guilde : dans l'annuaire d'un membre qui a la 1.9.0 ou une version plus
+récente, ils deviennent une seule personne dès qu'il a reçu la confirmation de chacun, et l'infobulle dit **« Lien confirmé par l'addon »**.
 Un lien ne compte que si chaque personnage le confirme lui-même : personne ne peut s'ajouter à vous.
 
 - Votre personnage principal, et ceux qui ne sont pas à vous : Options > Parse Partout >
@@ -146,8 +147,9 @@ Un lien ne compte que si chaque personnage le confirme lui-même : personne ne p
 - Rien n'est envoyé ni lu en combat. AltStable, s'il est installé, aide aussi, mais l'addon n'en
   a pas besoin.
 - Décochez **Partager mes personnages avec la guilde** pour arrêter. Le lien de ce personnage
-  est retiré tout de suite, celui de chacun des autres à sa prochaine connexion, et votre annuaire
-  revient aux notes. Un membre hors ligne à ce moment garde l'ancien lien jusqu'à ce qu'un plus
+  est retiré tout de suite, celui de chacun des autres **de ce compte WoW** à sa prochaine connexion,
+  et votre annuaire revient aux notes. Le réglage est propre à chaque compte WoW : décochez la case
+  sur chacun de ceux où vous voulez arrêter. Un membre hors ligne à ce moment garde l'ancien lien jusqu'à ce qu'un plus
   récent lui parvienne.
 - Les notes publiques restent la règle pour tous ceux qui n'ont pas l'addon.
 
@@ -706,11 +708,12 @@ Parse Partout recognises your characters by itself, without a note:
   online at the same time (the game only says so for a character that's logged in).
 
 **To do:** log in on each of your characters for a minute or two, out of combat. Each one confirms
-the link itself, so the links come in bit by bit. If one is missing, log in on the others again:
+the link itself, and a guildmate only receives that while online at the same time as the character,
+so the links come in bit by bit. If one is missing, log in on the others again:
 they didn't know it yet the last time.
 
-It shares them with the guild: in the directory of every guildmate with 1.9.0 or newer, they become
-one person, and the tooltip says **"Link confirmed by the addon"**. A link only counts when each
+It shares them with the guild: in the directory of a guildmate with 1.9.0 or newer, they become one
+person once it has received each one's confirmation, and the tooltip says **"Link confirmed by the addon"**. A link only counts when each
 character confirms it itself: nobody can add themselves to you.
 
 - Your main, and the characters that aren't yours: Options > Parse Partout > **Alts**. The round
@@ -723,7 +726,8 @@ character confirms it itself: nobody can add themselves to you.
 - Nothing is sent or read in combat. AltStable, when installed, helps too, but the addon doesn't
   need it.
 - Untick **Share my characters with the guild** to stop. This character's link is withdrawn at
-  once, each other one's at its next login, and your directory goes back to the notes. A guildmate
+  once, each other one's **on this WoW account** at its next login, and your directory goes back to
+  the notes. Each WoW account has its own setting: untick the box on each one where you want to stop. A guildmate
   who was offline keeps the old link until a newer one reaches them.
 - Public notes stay the rule for everyone without the addon.
 

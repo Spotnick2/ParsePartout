@@ -23,9 +23,9 @@ The arrow unfolds the rest. Looking for an alchemist? Search for the profession,
 players**, and right-click to whisper or invite.
 
 Your alts are recognised by the addon itself: this account's characters, and those on your other
-WoW accounts on the same Battle.net when two are online at once. Log in on each of them, and
-every guildmate with an up-to-date Parse Partout sees them as one person, no note needed. Pick your
-main, or say **Not mine**, in Options > Alts.
+WoW accounts on the same Battle.net when two are online at once. Log in on each of them so it
+confirms: a guildmate with an up-to-date Parse Partout sees them as one person once their addon has
+received each one's confirmation, no note needed. Pick your main, or say **Not mine**, in Options > Alts.
 
 And in chat, if you want it: when a guildmate speaks on an alt, their main follows their name,
 "[Ombrelune Vaillefer (Garance)]". Tick it in Options > Chat.
@@ -120,9 +120,9 @@ accounts, for its mains. French first, English too: it follows your game's langu
 
 ## New in 1.9.0
 
-**Your alts, recognised by the addon:** your characters show as one person in every up-to-date
-guildmate's directory, without a note. Log in on each of them for a minute or two, so it
-confirms the link. Your main, and what isn't yours, are in the new **Alts** options page. A player
+**Your alts, recognised by the addon:** your characters show as one person in an up-to-date
+guildmate's directory, without a note, once it has received each one's confirmation. Log in on each
+of them for a minute or two, so it confirms. Your main, and what isn't yours, are in the new **Alts** options page. A player
 in two teams is now invited to the raid on that team's character. And, if you want it, **the main in
 chat**: a guildmate's main after their name when they speak on an alt.
 
@@ -189,8 +189,8 @@ ligne**, et un clic droit pour chuchoter ou inviter.
 
 Vos alts sont reconnus par l'addon lui-même : les personnages de ce compte, et ceux de vos
 autres comptes WoW du même Battle.net quand deux sont en ligne en même temps. Connectez-vous
-sur chacun, et chaque membre dont Parse Partout est à jour les voit comme une seule personne,
-sans note. Choisissez votre principal, ou dites **Pas à moi**, dans Options > Alts.
+sur chacun pour qu'il confirme : un membre dont Parse Partout est à jour les voit comme une seule
+personne dès que son addon a reçu la confirmation de chacun, sans note. Choisissez votre principal, ou dites **Pas à moi**, dans Options > Alts.
 
 Et dans la discussion, si vous le voulez : quand un membre parle sur un alt, son main suit son
 nom, « [Ombrelune Vaillefer (Garance)] ». Cochez-le dans Options > Discussion.
@@ -288,8 +288,8 @@ donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il su
 ## Nouveau dans la 1.9.0
 
 **Vos alts, reconnus par l'addon :** vos personnages paraissent comme une seule personne dans
-l'annuaire de chaque membre à jour, sans note. Connectez-vous sur chacun, une minute ou
-deux, pour qu'il confirme le lien. Votre principal, et ce qui n'est pas à vous, se règlent dans la
+l'annuaire d'un membre à jour, sans note, dès qu'il a reçu la confirmation de chacun. Connectez-vous
+sur chacun, une minute ou deux, pour qu'il confirme. Votre principal, et ce qui n'est pas à vous, se règlent dans la
 nouvelle page d'options **Alts**. Un joueur dans deux équipes est maintenant invité au raid sur le
 personnage de l'équipe. Et, si vous le voulez, **le main dans la discussion** : le main d'un membre
 après son nom quand il parle sur un alt.
