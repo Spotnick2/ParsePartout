@@ -80,6 +80,11 @@ timeout records a FAIL).
 | **B6** `GetGuildBankMoney()`: readable or secret | Gold in a snapshot. | banque procedure |
 | **B7** `GetGuildInfo`'s rank index against the roster's own row, in Parse Partout and in a core's bank guild | The snapshot's `rank` (section 3). Names are never saved: "Parse Partout" or "another guild". | banque procedure |
 | **B8** A whole read: time and allocations | The recorder's frame budget. | banque procedure |
+| **M0** At `PLAYER_ENTERING_WORLD`, the next frame and `LOADING_SCREEN_DISABLED`: `IsInInstance()`, `GetInstanceInfo()`'s type and id, `InCombatLockdown()`, `UnitAffectingCombat("player")`, whether durability reads; entering, leaving, a `/reload` inside and one in combat | The raid plugin's gate (#194, docs/RAID-HELPERS.md section 3.2): whether one read at world entry is enough. | raidseul procedure (every entry is recorded, procedure or not) |
+| **M1** `GetInventoryItemDurability`, every slot: plain or secret, and the values | The repair warning (#195). | raidseul procedure |
+| **M4** `C_PaperDollInfo.GetTemporaryEnchantmentInfo` on each hand, and `GetWeaponEnchantInfo`, with an oil or stone on | The consumables check (#197). Read again at a boss's ready check (M3, raidsoir). | raidseul procedure |
+| **M6** `C_PartyInfo.DoReadyCheck()` and `DoCountdown(10)` from a click, the countdown's cancel (`DoCountdown(0)`): done or blocked, and `START_PLAYER_COUNTDOWN` / `CANCEL_PLAYER_COUNTDOWN` on both clients; a secure button's `/tm 8`, both mouse edges | The leader's toolbar (#206). | raidseul procedure |
+| **M6b** A real repair bot's `UNIT_SPELLCAST_SUCCEEDED` (its id; `FAILED` for a failed attempt), a PARTY message inside a dungeon reaching the other client, `GROUP_LEFT` / `GROUP_JOINED` on leaving and rejoining a party inside | The repair bot (#196) and the plugin's group number (section 3.5). | raidseul procedure (both clients record what arrives) |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -162,6 +167,17 @@ bytes by WHISPER on the test prefix through ChatThrottleLib at BULK (each callba
 40 through a raw pacer, one per 0.5 s (B9). B counts what arrives per run and mode (arrived,
 duplicates, after a higher line, not 250 bytes, how long), never the sender: `/fp partout recu`.
 Never GUILD or a channel. `/reload` both.
+
+**raidseul** (#194, docs/RAID-HELPERS.md section 5; the owner's two clients, in a party, THIS
+one the leader). Every world entry is recorded on both clients, procedure or not: three readings
+(M0) at `PLAYER_ENTERING_WORLD`, the next frame and `LOADING_SCREEN_DISABLED`. The procedure reads
+durability in town (M1), the weapon enchants once an oil or stone is on (M4), starts a ready check
+and a 10 s countdown from the panel's Run and cancels it (M6, blocked actions counted), and shows
+a secure "Skull on target" button (`/tm 8`) out of combat. An engineer's repair bot: its cast
+announced on PARTY (M6b). Then a dungeon: a PARTY message inside, a leave and a rejoin, one
+more message, a `/reload` inside and one in combat, and the way out. Addon messages only on PARTY
+on the test prefix; names and GUIDs by shape. `/fp partout raid` reports what a client recorded.
+Its tests, `tests/test_probe_raid.lua`.
 
 **finder** (#6, one client; a level 60 first, a low character worth a second run). The finder at
 login and now (P1); the class's roles (P11); the activities, each one's size and levels, and every

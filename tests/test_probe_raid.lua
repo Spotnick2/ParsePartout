@@ -1,0 +1,125 @@
+-- PartoutProbe's raidseul procedure (Tools/PartoutProbe/Raid.lua, #194, PR
+-- A): durability and weapon enchants read secret-safe, each world entry's
+-- three readings, the group and countdown events logged by shape, the PARTY
+-- test messages sent and received, the repair cast announced once. Runs
+-- locally only (ForeverProbe is private; CI skips it).
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+-- The client's side: slot 1 broken, slot 5 at half, slot 6 secret, the rest
+-- without durability; an oil on the main hand.
+local DUR = { [1] = { 0, 60 }, [5] = { 40, 80 }, [6] = "secret" }
+GetInventoryItemDurability = function(slot)
+    local d = DUR[slot]
+    if d == "secret" then return WoW.MarkSecret(10, "cur"), 100 end
+    if d then return d[1], d[2] end
+    return nil, nil
+end
+C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function(slot)
+    if slot == 16 then return { enchantID = 2629, remainingTimeMs = 1700000, chargesRemaining = 0, hasExpirationTime = true } end
+    return nil
+end }
+GetWeaponEnchantInfo = function() return true, 1700000, 0, 2629, false end
+local INSTANCE = { inside = false, kind = "none", id = 0 }
+IsInInstance = function() return INSTANCE.inside, INSTANCE.kind end
+GetInstanceInfo = function() return "Invented Halls", INSTANCE.kind, 1, "Normal", 5, 0, false, INSTANCE.id end
+UnitAffectingCombat = function() return false end
+GetRaidTargetIndex = function() return 8 end
+local SENT = {}
+C_ChatInfo.SendAddonMessage = function(prefix, text, channel) SENT[#SENT + 1] = { prefix, text, channel }; return 0 end
+
+loadAddon()
+local FP = loadForeverProbe()
+local P = loadPartoutProbe()
+newChat()
+local R = P.raid
+check(R ~= nil, "Raid.lua loads with the probe (its TOC line)")
+
+-- M1: durability.
+local out = R.durability("test")
+eq(out.readable, 2, "durability: the two readable items")
+eq(out.secret, 1, "  the secret one counted apart")
+eq(out.slots[1].pct, 0, "  a broken item is 0%")
+eq(out.slots[5].pct, 50, "  half")
+check(out.slots[6].curSecret and out.slots[6].cur == "<secret>", "  a secret shown as <secret>, never read")
+check(PartoutProbeDB.raid.reads["durability test"] ~= nil, "  saved under its label")
+
+-- M4: both enchant APIs.
+local en = R.enchants("test")
+eq(en.hands[16].enchantID, "2629", "the main hand's enchant")
+eq(en.hands[17].type, "nil", "  none on the off hand")
+eq(en.legacy[4], "2629", "  the legacy API's id too")
+
+-- M0: a world entry, its three readings.
+INSTANCE.inside, INSTANCE.kind, INSTANCE.id = true, "party", 229
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+WoW.fire("LOADING_SCREEN_DISABLED")
+WoW.advance(0.1)
+local e = PartoutProbeDB.raid.entries[#PartoutProbeDB.raid.entries]
+eq(#e.points, 3, "an entry: PLAYER_ENTERING_WORLD, LOADING_SCREEN_DISABLED and the next frame")
+eq(e.points[1].kind, '"party"', "  the instance type")
+eq(e.points[1].instanceID, "229", "  and its id, GetInstanceInfo's 8th")
+eq(e.points[1].durReadable, 2, "  durability read at that moment")
+check(select(1, R.lastEntry()), "  lastEntry reports it")
+
+-- Group and countdown events: names and GUIDs by shape only.
+WoW.fire("GROUP_LEFT", 1, "Party-0-ABCDEF")
+WoW.fire("GROUP_JOINED", 1, "Party-0-ABCDF0")
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-00000001", 10, 10, true, "Invented Name")
+local log = table.concat(PartoutProbeDB.log, "\n")
+check(not log:find("ABCDEF", 1, true) and not log:find("Invented Name", 1, true), "no GUID or name logged")
+check(log:find("START_PLAYER_COUNTDOWN", 1, true), "  the countdown logged")
+
+-- A PARTY test message: sent on the test prefix, received with its channel.
+R.sendParty("inside")
+eq(SENT[#SENT][1], "ParsePartoutT", "a PARTY message on the test prefix")
+eq(SENT[#SENT][3], "PARTY", "  on PARTY")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP inside 7", "PARTY", "Invented Name")
+local got = PartoutProbeDB.raid.received[#PartoutProbeDB.raid.received]
+eq(got.text, "RP inside 7", "received: the text")
+eq(got.channel, '"PARTY"', "  its channel")
+check(got.sender ~= "Invented Name" and not tostring(got.sender):find("Invented", 1, true), "  its sender by shape only")
+WoW.fire("CHAT_MSG_ADDON", "OtherPrefix", "RP x 1", "PARTY", "Someone")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "XX other", "PARTY", "Someone")
+eq(PartoutProbeDB.raid.received[#PartoutProbeDB.raid.received], got, "  another prefix or kind ignored")
+
+-- M6b: the next successful cast is announced once.
+local before = #SENT
+R.setRepair(true)
+WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0000", 22700)
+eq(#SENT, before + 1, "the repair cast announced on PARTY")
+check(SENT[#SENT][2]:find("bot 22700", 1, true), "  with its spell id")
+WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0001", 22700)
+eq(#SENT, before + 1, "  once only")
+
+-- The procedure through its panel: the durability step passes on arrival;
+-- the leave-and-rejoin check counts only what happened during its step (a
+-- leave and join from before, above, don't).
+do
+    local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
+    local Driver = dofile(root .. "/testing/StepsDriver.lua")
+    local d = Driver.new({ advance = WoW.advance })
+    local Module = ForeverProbe.modules.PartoutProbe
+    d:Start(Module, "raidseul")
+    d:Press("Next")
+    eq(d:Result(2).status, "done", "raidseul: durability read on arrival")
+    WoW.advance(1)
+    while d:At() < 14 do d:Press("Skip") end
+    d:Press("Next")
+    eq(d:Result(14).check, "FAIL", "  the rejoin check ignores a leave and a join from before its step")
+    d:Press("Back")
+    WoW.fire("GROUP_LEFT", 1, "Party-0-1")
+    WoW.fire("GROUP_JOINED", 1, "Party-0-2")
+    d:Press("Next")
+    eq(d:Result(14).check, "PASS", "  and passes on a leave and a join during it")
+    SlashCmdList.FOREVERPROBE("steps stop")
+end
+
+-- The procedure is listed.
+SlashCmdList.FOREVERPROBE("steps")
+local listed = false
+for _, l in ipairs(FP.lines) do if l.text:find("partout raidseul", 1, true) then listed = true end end
+check(listed, "the raidseul procedure is listed")
+
+eq(#newChat(), 0, "nothing in chat")
+done("test_probe_raid")

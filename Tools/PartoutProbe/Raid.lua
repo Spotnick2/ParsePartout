@@ -1,0 +1,367 @@
+-- PartoutProbe, Raid.lua: what the raid and dungeon helpers (#194,
+-- docs/RAID-HELPERS.md section 5) need to know before PR B and PR C.
+--
+--   /fp steps partout raidseul   alone, then in a party with your other
+--                                client, then a dungeon entered and left:
+--                                M0 the gate's moment (PLAYER_ENTERING_WORLD,
+--                                the next frame, LOADING_SCREEN_DISABLED),
+--                                M1 durability, M4 weapon enchants, M6 ready
+--                                check, countdown and a mark from clicks, M6b
+--                                a repair bot, a PARTY message and the group
+--                                events inside the dungeon
+--   /fp partout raid             what this client recorded (entries, group
+--                                events, messages received)
+--
+-- The watcher records every world entry, with or without the procedure, so
+-- the OTHER client needs only the probe deployed. Never saved or logged: a
+-- name, a GUID or a link (their shapes only); zone and instance ids are kept.
+-- Addon messages only on PARTY, on the test prefix, never GUILD or a channel.
+-- Nothing is said in chat: a ready check, a countdown and a mark are the
+-- stimulus, started by the owner's own clicks.
+
+local ADDON, NS = ...
+local Probe = ForeverProbe:Module("PartoutProbe", { api = 1, cmd = "partout" })
+local show, shape = Probe.Show, Probe.Shape
+local function say(msg) Probe:Say("raid: " .. msg) end
+
+local PREFIX = "ParsePartoutT"
+local TAG = "RP"              -- this file's addon messages: "RP <kind> <n>"
+local KEEP = 60               -- entries and events kept
+local SLOTS = 19              -- equipped slots 1-19
+local HANDS = { 16, 17 }      -- main hand, off hand
+
+local function secret(v) return type(issecretvalue) == "function" and issecretvalue(v) or false end
+
+local function db()
+    PartoutProbeDB.raid = PartoutProbeDB.raid or {}
+    local d = PartoutProbeDB.raid
+    d.entries = d.entries or {}     -- M0: each world entry's three readings
+    d.events = d.events or {}       -- group, ready check, countdown, mark, spellcast events, in order
+    d.received = d.received or {}   -- the test messages that arrived here
+    d.reads = d.reads or {}         -- [label] = a durability or enchant read
+    return d
+end
+
+local function push(list, item)
+    list[#list + 1] = item
+    while #list > KEEP do table.remove(list, 1) end
+end
+
+local function event(name, detail)
+    local e = { at = time(), t = GetTime(), event = name, detail = detail }
+    push(db().events, e)
+    say(name .. " " .. (detail or ""))
+    return e
+end
+
+--------------------------------------------------------------------------------
+-- M1: durability, every slot
+--------------------------------------------------------------------------------
+
+local function durability(label)
+    local out = { at = time(), slots = {}, readable = 0, secret = 0, none = 0 }
+    local fn = rawget(_G, "GetInventoryItemDurability")
+    for slot = 1, SLOTS do
+        local ok, cur, max = Probe:Try("GetInventoryItemDurability " .. slot, fn, slot)
+        local s = { cur = show(cur), max = show(max), curSecret = secret(cur), maxSecret = secret(max) }
+        if not ok then
+            s.error = true
+        elseif s.curSecret or s.maxSecret then
+            out.secret = out.secret + 1
+        elseif type(cur) == "number" and type(max) == "number" and max > 0 then
+            out.readable = out.readable + 1
+            s.pct = math.floor(cur / max * 1000 + 0.5) / 10
+        else
+            out.none = out.none + 1
+        end
+        out.slots[slot] = s
+    end
+    if label then db().reads["durability " .. label] = out end
+    local line = string.format("durability %s: %d readable, %d secret, %d without", label or "", out.readable, out.secret, out.none)
+    say(line)
+    return out, line
+end
+
+--------------------------------------------------------------------------------
+-- M4: weapon enchants, both APIs
+--------------------------------------------------------------------------------
+
+local function enchants(label)
+    local out = { at = time(), hands = {} }
+    local get = C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo
+    for _, slot in ipairs(HANDS) do
+        local ok, info = Probe:Try("GetTemporaryEnchantmentInfo " .. slot, get, slot)
+        local h = { ok = ok, secret = secret(info), type = type(info) }
+        if ok and type(info) == "table" and not secret(info) then
+            for _, k in ipairs({ "enchantID", "remainingTimeMs", "chargesRemaining", "hasExpirationTime" }) do
+                local v = info[k]
+                h[k] = show(v)
+                h[k .. "Secret"] = secret(v)
+            end
+        end
+        out.hands[slot] = h
+    end
+    local legacy = Probe.Pack(Probe:Try("GetWeaponEnchantInfo", rawget(_G, "GetWeaponEnchantInfo")))
+    out.legacy = {}
+    for i = 2, legacy.n do out.legacy[i - 1] = show(legacy[i]) end
+    if label then db().reads["enchants " .. label] = out end
+    local line = string.format("enchants %s: main %s, off %s; legacy %s", label or "",
+        Probe.Describe(out.hands[16]), Probe.Describe(out.hands[17]), table.concat(out.legacy, ", "))
+    say(line)
+    return out, line
+end
+
+--------------------------------------------------------------------------------
+-- M0: the gate's moment, recorded at every world entry
+--------------------------------------------------------------------------------
+
+-- Every call through Try: a missing function is logged, never a throw in the
+-- event handler.
+local function snapshot(point)
+    local _, inside, kind = Probe:Try("IsInInstance", rawget(_G, "IsInInstance"))
+    local info = Probe.Pack(Probe:Try("GetInstanceInfo", rawget(_G, "GetInstanceInfo")))
+    table.remove(info, 1)                                  -- Try's ok
+    local _, lock = Probe:Try("InCombatLockdown", rawget(_G, "InCombatLockdown"))
+    local _, fighting = Probe:Try("UnitAffectingCombat", rawget(_G, "UnitAffectingCombat"), "player")
+    local dur = durability(nil)
+    return { point = point, t = GetTime(),
+             inside = show(inside), kind = show(kind),
+             infoType = show(info[2]), instanceID = show(info[8]),
+             lockdown = show(lock), affecting = show(fighting), affectingSecret = secret(fighting),
+             durReadable = dur.readable, durSecret = dur.secret }
+end
+
+local entry
+local function record(point)
+    if not entry then return end
+    local s = snapshot(point)
+    entry.points[#entry.points + 1] = s
+    say(string.format("M0 %s: inside %s %s, info %s id %s, lockdown %s, combat %s, durability %d readable",
+        point, s.inside, s.kind, s.infoType, s.instanceID, s.lockdown, s.affecting, s.durReadable))
+end
+
+--------------------------------------------------------------------------------
+-- M6: the clicks. The steps panel's Run is the owner's click; the mark is a
+-- secure button's /tm macro, both mouse edges, shown only out of combat.
+--------------------------------------------------------------------------------
+
+local mark = CreateFrame("Button", nil, nil, "SecureActionButtonTemplate")
+mark:SetSize(160, 32)
+mark:SetPoint("CENTER", 0, -180)
+mark:RegisterForClicks("AnyUp", "AnyDown")
+mark:SetAttribute("type", "macro")
+mark:SetAttribute("macrotext", "/tm 8")
+mark.text = mark:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+mark.text:SetPoint("CENTER")
+mark.text:SetText("Skull on target")
+mark.bg = mark:CreateTexture(nil, "BACKGROUND")
+mark.bg:SetAllPoints()
+mark.bg:SetColorTexture(0, 0, 0, 0.7)
+mark:Hide()
+local function showMark(on)
+    if InCombatLockdown() then say("mark button: in combat, left as it is"); return end
+    mark:SetShown(on)
+end
+
+local blocked = {}
+NS.lib.onBlocked(function(ev, addon, func)       -- the module's one listener, shared (PartoutProbe.lua)
+    local b = { event = ev, addon = show(addon), func = show(func), t = GetTime() }
+    blocked[#blocked + 1] = b
+    event("BLOCKED", ev .. " " .. b.addon .. " " .. b.func)
+end)
+local function blockedSince(t)
+    local n = 0
+    for _, b in ipairs(blocked) do if b.t >= t then n = n + 1 end end
+    return n
+end
+
+local function click(label, fn, ...)
+    local t = GetTime()
+    local ok, a, b = Probe:Try(label, fn, ...)
+    return { ok = ok, ret = show(a), ret2 = show(b), t = t }
+end
+
+local function seen(name, since)
+    for i = #db().events, 1, -1 do
+        local e = db().events[i]
+        if e.t < since then break end
+        if e.event == name then return e end
+    end
+    return nil
+end
+
+--------------------------------------------------------------------------------
+-- Messages on PARTY, test prefix
+--------------------------------------------------------------------------------
+
+local sent = 0
+local function sendParty(kind)
+    sent = sent + 1
+    local text = string.format("%s %s %d", TAG, kind, sent)
+    local send = C_ChatInfo and C_ChatInfo.SendAddonMessage
+    local ok, res = Probe:Try("SendAddonMessage PARTY", send, PREFIX, text, "PARTY")
+    event("SENT", text .. " ok " .. tostring(ok) .. " result " .. show(res))
+    return ok, show(res)
+end
+
+--------------------------------------------------------------------------------
+-- The watcher
+--------------------------------------------------------------------------------
+
+local repairStep = false   -- M6b: the next successful cast of ours is announced on PARTY
+local ev = CreateFrame("Frame")
+local EVENTS = { "PLAYER_ENTERING_WORLD", "LOADING_SCREEN_DISABLED", "GROUP_JOINED", "GROUP_LEFT",
+                 "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "START_PLAYER_COUNTDOWN",
+                 "CANCEL_PLAYER_COUNTDOWN", "RAID_TARGET_UPDATE", "CHAT_MSG_ADDON" }
+Probe:RegisterEvents(ev, EVENTS)
+local cast = CreateFrame("Frame")
+cast:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+cast:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
+
+ev:SetScript("OnEvent", function(_, name, ...)
+    if name == "PLAYER_ENTERING_WORLD" then
+        local login, reload = ...
+        entry = { at = time(), login = show(login), reload = show(reload), points = {} }
+        push(db().entries, entry)
+        record("PLAYER_ENTERING_WORLD")
+        C_Timer.After(0, function() record("next frame") end)
+    elseif name == "LOADING_SCREEN_DISABLED" then
+        record("LOADING_SCREEN_DISABLED")
+    elseif name == "GROUP_JOINED" or name == "GROUP_LEFT" then
+        local category, guid = ...
+        event(name, "category " .. show(category) .. " party " .. shape(guid))
+    elseif name == "READY_CHECK" then
+        local who, left = ...
+        event(name, "by " .. shape(who) .. " time " .. show(left))
+    elseif name == "READY_CHECK_CONFIRM" then
+        local unit, ready = ...
+        event(name, "unit " .. show(unit) .. " ready " .. show(ready))
+    elseif name == "READY_CHECK_FINISHED" then
+        event(name, "preempted " .. show(...))
+    elseif name == "START_PLAYER_COUNTDOWN" then
+        local by, left, total, inform, byName = ...
+        event(name, string.format("by %s left %s total %s chat %s name %s", shape(by), show(left), show(total), show(inform), shape(byName)))
+    elseif name == "CANCEL_PLAYER_COUNTDOWN" then
+        local by, inform, byName = ...
+        event(name, string.format("by %s chat %s name %s", shape(by), show(inform), shape(byName)))
+    elseif name == "RAID_TARGET_UPDATE" then
+        local _, idx = Probe:Try("GetRaidTargetIndex", rawget(_G, "GetRaidTargetIndex"), "target")
+        event(name, "target's mark " .. show(idx) .. (secret(idx) and " (secret)" or ""))
+    elseif name == "CHAT_MSG_ADDON" then
+        local prefix, text, channel, sender = ...
+        if secret(prefix) or prefix ~= PREFIX or secret(text) or type(text) ~= "string" or text:sub(1, 3) ~= TAG .. " " then return end
+        local _, _, kind = Probe:Try("IsInInstance", rawget(_G, "IsInInstance"))
+        local r = { at = time(), t = GetTime(), text = text, channel = show(channel), sender = shape(sender),
+                    inside = show(kind) }
+        push(db().received, r)
+        say("received " .. text .. " on " .. r.channel .. " from " .. r.sender .. " in " .. r.inside)
+    end
+end)
+
+cast:SetScript("OnEvent", function(_, name, unit, castGUID, spellID)
+    local found, info
+    if not secret(spellID) then found, info = Probe:Try("GetSpellInfo", C_Spell and C_Spell.GetSpellInfo, spellID) end
+    if not found then info = nil end
+    local spell = type(info) == "table" and not secret(info) and info.name or nil
+    event(name, string.format("spell %s%s %s, cast %s", show(spellID), secret(spellID) and " (secret)" or "",
+        show(spell), shape(castGUID)))
+    if name == "UNIT_SPELLCAST_SUCCEEDED" and repairStep then
+        repairStep = false
+        sendParty("bot " .. show(spellID))
+    end
+end)
+
+--------------------------------------------------------------------------------
+-- The report and the procedure
+--------------------------------------------------------------------------------
+
+local function report()
+    local d = db()
+    say(string.format("%d entries, %d events, %d messages received", #d.entries, #d.events, #d.received))
+    for i = math.max(1, #d.entries - 3), #d.entries do
+        local e = d.entries[i]
+        say(string.format("entry %d: login %s reload %s, %d readings", i, e.login, e.reload, #e.points))
+    end
+    for _, r in ipairs(d.received) do say("received " .. r.text .. " on " .. r.channel .. " in " .. r.inside) end
+end
+Probe:Command("raid", function() report() end, "what this client recorded for the raid helpers (#194)")
+
+local function lastEntry()
+    local e = db().entries[#db().entries]
+    if not e then return false, "no entry recorded" end
+    local parts = {}
+    for _, p in ipairs(e.points) do
+        parts[#parts + 1] = string.format("%s: %s %s id %s, lockdown %s, combat %s, durability %d",
+            p.point, p.inside, p.kind, p.instanceID, p.lockdown, p.affecting, p.durReadable)
+    end
+    return #e.points > 0, "reload " .. e.reload .. "; " .. table.concat(parts, " | ")
+end
+
+local mark0, ready0, count0, bot0, group0
+Probe:Steps("raidseul", {
+    title = "Raid helpers (#194): alone, in a party, in a dungeon",
+    { text = "You need: your OTHER client with PartoutProbe, in a party with this character, THIS character the leader. Out of combat, in town.\nHave an oil or a sharpening stone, and a repair bot if this character is an engineer.\n\nPress Next when you're grouped." },
+    { text = "Reading your gear's durability (M1).", auto = true,
+      run = function() local out, line = durability("town"); return out.readable > 0, line end },
+    { text = "Put an oil or a sharpening stone on a weapon (Skip if you have none), then press Next.",
+      check = function() local out, line = enchants("applied"); return out.hands[16] ~= nil, line end },
+    { text = "Press Run: it starts a ready check from this click (M6). Answer it on both clients.",
+      button = "Ready check",
+      run = function() ready0 = GetTime(); local r = click("DoReadyCheck", C_PartyInfo and C_PartyInfo.DoReadyCheck); return r.ok, r end,
+      check = function()
+          local e = ready0 and seen("READY_CHECK", ready0)
+          return e ~= nil and blockedSince(ready0) == 0, string.format("READY_CHECK %s, blocked %d", e and "seen" or "not seen", ready0 and blockedSince(ready0) or -1)
+      end },
+    { text = "Waiting for the ready check to finish. This step ends by itself.",
+      wait = function() return ready0 ~= nil and seen("READY_CHECK_FINISHED", ready0) ~= nil, "no READY_CHECK_FINISHED yet" end, timeout = 60 },
+    { text = "Press Run: a 10-second pull countdown from this click (M6). Watch both clients.",
+      button = "Countdown 10",
+      run = function() count0 = GetTime(); local r = click("DoCountdown 10", C_PartyInfo and C_PartyInfo.DoCountdown, 10); return r.ok, r end,
+      check = function()
+          local e = count0 and seen("START_PLAYER_COUNTDOWN", count0)
+          return e ~= nil and blockedSince(count0) == 0, string.format("START %s, blocked %d", e and e.detail or "not seen", count0 and blockedSince(count0) or -1)
+      end },
+    { text = "Press Run at once, before it reaches 0: it cancels the countdown (DoCountdown 0).",
+      button = "Cancel",
+      run = function() local t = GetTime(); local r = click("DoCountdown 0", C_PartyInfo and C_PartyInfo.DoCountdown, 0); r.cancelled = seen("CANCEL_PLAYER_COUNTDOWN", t) ~= nil; return r.ok, r end },
+    { text = "Did the countdown show and then stop on your OTHER client too?", ask = true },
+    { text = "Target your other character (or any NPC), then click the \"Skull on target\" button in the middle of the screen. This step ends when a mark changes.",
+      when = function() mark0 = GetTime(); showMark(true); return true end,
+      event = "RAID_TARGET_UPDATE",
+      leave = function() showMark(false) end,
+      check = function() return blockedSince(mark0 or 0) == 0, "blocked " .. blockedSince(mark0 or 0) end },
+    { text = "Is the skull on your target? (Then right-click its portrait, Target Marker Icons, None, to clear it.)", ask = true },
+    { text = "Only an engineer with a repair bot: use it now, here (or press Skip). Its cast is announced to your party on the test prefix.",
+      when = function() repairStep = true; bot0 = GetTime(); return true end,
+      wait = function()
+          local e = bot0 and seen("SENT", bot0)
+          if e and e.detail:find(" bot ", 1, true) then return true, e.detail end
+          return false, "no successful cast yet"
+      end, timeout = 120,
+      leave = function() repairStep = false end },
+    { text = "Now the dungeon (M0). Both characters walk into any dungeon's portal. When the loading screen is over, press Next.",
+      check = function() return lastEntry() end },
+    { text = "Inside, out of combat: press Run to send a test message on PARTY (your other client records it).",
+      button = "Send", run = function() return sendParty("inside") end },
+    { when = function() group0 = GetTime(); return true end,
+      text = "Still inside: leave the party (right-click your portrait, Leave Party), then have your OTHER client invite you back at once (before the dungeon puts you out). Press Next once you're back in the party.",
+      check = function()
+          local left = group0 and seen("GROUP_LEFT", group0) ~= nil
+          local joined = group0 and seen("GROUP_JOINED", group0) ~= nil
+          return left and joined, "GROUP_LEFT " .. tostring(left) .. ", GROUP_JOINED " .. tostring(joined)
+      end },
+    { text = "Press Run to send another test message on PARTY, now in the new party.",
+      button = "Send", run = function() return sendParty("rejoined") end },
+    { text = "Still inside, out of combat: /reload (the gate's reload inside an instance).", reload = true },
+    { text = "What the reload's entry read.", auto = true, run = function() return lastEntry() end },
+    { text = "If you can: pull a mob and /reload IN combat (or press Skip).", reload = true },
+    { text = "What that reload read.", auto = true, run = function() return lastEntry() end },
+    { text = "Leave the dungeon (walk out, or leave the party and wait). When the loading screen is over, press Next.",
+      check = function() return lastEntry() end },
+    { text = "Done. On your OTHER client type /fp partout raid, then /reload BOTH clients to save.", reload = true },
+})
+
+NS._test = NS._test or {}
+NS._test.raid = { db = db, durability = durability, enchants = enchants, snapshot = snapshot,
+                  report = report, lastEntry = lastEntry, sendParty = sendParty, mark = mark,
+                  events = ev, cast = cast, setRepair = function(on) repairStep = on end }
