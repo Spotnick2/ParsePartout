@@ -12,7 +12,9 @@
 --   - a native tab's click (OnMouseUp, Blizzard's own test), either page's
 --     OnShow, TRADE_SKILL_SHOW / CLOSE (a profession opened by a spell, a
 --     link, Esc), SKILL_LINES_CHANGED and WhatsTraining's page's OnShow each
---     close our page;
+--     close our page; ours closes WhatsTraining's through its public API
+--     (version 2, fusionpit/WhatsTraining#81, #193), and its
+--     CraftingPageShown callback closes ours;
 --   - the drawer opens when a row is picked and slides out of the window's
 --     right edge, the side tabs riding its outer edge (the window, the
 --     drawer, the tabs: Skilled's docking, the owner's ask on #82): each side
@@ -39,6 +41,9 @@ CraftersTab.NATIVE = { "ProfessionsOverviewTab", "Professions1Tab", "Professions
 CraftersTab.PAGES = { "CraftingPage", "BookPage" }
 -- Another addon's page in this window: ours closes when it shows (run #647).
 CraftersTab.OTHER_PAGES = { "WhatsTrainingCraftingPage" }
+-- WhatsTraining's public API from this version on closes its page and says
+-- when it shows (12.1.0-beta2, #193); an older one keeps the hook and the level.
+CraftersTab.WT_API_MIN = 2
 CraftersTab.EVENTS = { "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "SKILL_LINES_CHANGED" }
 CraftersTab.PAGE = { left = 2, top = -21, right = -2, bottom = 2 }
 CraftersTab.LEVEL = 608          -- the highest level under Blizzard's pages (run #645), when the walk fails
@@ -112,8 +117,9 @@ end
 -- Above Blizzard's pages and above another addon's page shown in the window
 -- (WhatsTraining's: its page at its PortraitContainer's level - 10, run #647),
 -- never above the PortraitContainer: the portrait and the title stay on top.
--- WhatsTraining's list sits higher still; it closes its page only on the
--- native tabs and its own, which only it can fix (fusionpit/WhatsTraining#81).
+-- WhatsTraining's list sits higher still: a WhatsTraining with its API
+-- (version 2) has closed its page before ours shows (CraftersTab.Show); an
+-- older one closes it only on the native tabs and its own (run #647).
 function CraftersTab.LevelFor(f)
     local ok, top = pcall(topLevel, f)
     local pages = (ok and top > 0) and top or CraftersTab.LEVEL
@@ -340,9 +346,54 @@ end
 -- Showing and hiding the page
 --------------------------------------------------------------------------------
 
+-- WhatsTraining's public API (WT_API, read-only), when it is version 2 or
+-- later; nil for an older one or none. Every call into it is guarded: an
+-- error is recorded once (/pp erreurs) and changes nothing of ours.
+local function wtApi()
+    local api = rawget(_G, "WT_API")
+    if type(api) ~= "table" then return nil end
+    local ok, v = pcall(function() return api.version end)
+    if ok and type(v) == "number" and v >= CraftersTab.WT_API_MIN then return api end
+    return nil
+end
+CraftersTab.WhatsTrainingAPI = wtApi
+
+local function wtCall(fn)
+    local ok, err = pcall(fn)
+    if not ok then API.Fail("whatstraining", err) end
+end
+
+-- Its page closes when ours shows: it hides only its own page and touches no
+-- native tab, so nothing closes ours back (its Crafting.lua, closePage).
+local function closeOthers()
+    local api = wtApi()
+    if api then wtCall(function() api.CloseCraftingPage() end) end
+end
+
+-- Its page's show closes ours, by its callback (the contract) as well as by
+-- the OnShow hook (hookOthers: an older WhatsTraining, a frame it renames).
+-- CallbackHandler keeps one callback per owner and event: registering again
+-- replaces it.
+local wtOwner = {}
+local function listenOthers(on)
+    local api = wtApi()
+    if not api then return end
+    wtCall(function()
+        local event = api.Event.CRAFTING_PAGE_SHOWN
+        if on then
+            api.RegisterCallback(wtOwner, event, function()
+                if PP.CraftersLive.On() then CraftersTab.Hide() end
+            end)
+        else
+            api.UnregisterCallback(wtOwner, event)
+        end
+    end)
+end
+
 function CraftersTab.Show()
     local f = window()
     if not (page and f and f:IsShown() and available()) then return false end
+    closeOthers()
     page:SetFrameStrata(f:GetFrameStrata() or "MEDIUM")
     page:SetFrameLevel(CraftersTab.LevelFor(f))
     coverLevels()
@@ -489,6 +540,7 @@ local function build(f)
 end
 
 local function hookOthers()
+    listenOthers(true)
     for _, name in ipairs(CraftersTab.OTHER_PAGES) do
         local other = rawget(_G, name)
         if type(other) == "table" and other.HookScript and not hookedOther[other] then
@@ -565,6 +617,7 @@ function CraftersTab.Toggled()
         if API.AddOnLoaded(CraftersTab.ADDON) then CraftersTab.Attach() end
     else
         listen(false)
+        listenOthers(false)
         CraftersTab.Hide(true)
         giveBack()
         if tab then tab:Hide() end

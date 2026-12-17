@@ -14,6 +14,9 @@ Release notes are in French first, then English.
 - Sur un personnage banquier, Parse Partout demande une seule fois s'il peut relever la banque
   pour le core. Votre réponse se change sur la même page.
 - Pas encore pris en charge : une banque dont vous voyez plus d'un onglet.
+- **Artisans et What's Training** : avec What's Training 12.1.0 ou plus récent, passer de sa
+  page à celle des artisans de la guilde, ou l'inverse, n'en laisse plus qu'une à l'écran dans la
+  fenêtre des métiers.
 
 ---
 
@@ -25,6 +28,9 @@ Release notes are in French first, then English.
 - On a bank character, Parse Partout asks only once whether it may record the bank for the core.
   You can change your answer on the same page.
 - Not supported yet: a bank where you see more than one tab.
+- **Crafters and What's Training**: with What's Training 12.1.0 or newer, switching from its page
+  to the guild crafters' page, or back, now leaves only one of them shown in the profession
+  window.
 
 ## v1.9.0
 

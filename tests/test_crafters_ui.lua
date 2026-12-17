@@ -883,6 +883,69 @@ wt:Show()
 check(not page:IsShown(), "  its show closes ours")
 wt:Hide()
 
+-- WhatsTraining's public API, version 2 (12.1.0-beta2, #193): read-only as
+-- its Api.lua makes it; ours closes its page as it shows, and its
+-- CraftingPageShown callback closes ours.
+local wtCalls, wtCallbacks = { close = 0 }, {}
+local wtImpl = {
+    version = 2,
+    Event = { CRAFTING_PAGE_SHOWN = "CraftingPageShown" },
+    CloseCraftingPage = function() wtCalls.close = wtCalls.close + 1; wt:Hide() end,
+    RegisterCallback = function(owner, event, fn)
+        wtCallbacks[event] = wtCallbacks[event] or {}
+        wtCallbacks[event][owner] = fn
+    end,
+    UnregisterCallback = function(owner, event)
+        if wtCallbacks[event] then wtCallbacks[event][owner] = nil end
+    end,
+}
+local function wtFire(event)
+    for _, fn in pairs(wtCallbacks[event] or {}) do fn(event) end
+end
+local function wtListening()
+    return next(wtCallbacks.CraftingPageShown or {}) ~= nil
+end
+rawset(_G, "WT_API", setmetatable({}, { __index = wtImpl, __metatable = false,
+    __newindex = function() error("WT_API is read-only", 2) end }))
+fx.close()
+fx.open(171)
+WoW.advance(0)
+check(wtListening(), "WhatsTraining's API: our callback registered as the window shows")
+wt:SetFrameLevel(630)
+wt:Show()
+WoW.tabUp(tab, "LeftButton", true)
+eq(wtCalls.close, 1, "  our tab's click closes its page through its API")
+check(not wt:IsShown() and page:IsShown(), "  its page hidden, ours shown")
+eq(page:GetFrameLevel(), Tab.LevelFor(prof), "  ours at its own level, not raised over a closed page")
+check(page:GetFrameLevel() < 615, "  under where its page was: " .. page:GetFrameLevel())
+wtFire("CraftingPageShown")
+check(not page:IsShown() and not tab.SelectedTexture:IsShown(), "  its CraftingPageShown closes ours and unchecks our tab")
+
+-- An older WhatsTraining (version 1): today's hook and level, nothing called.
+wtImpl.version = 1
+wt:SetFrameLevel(615)
+wt:Show()
+WoW.tabUp(tab, "LeftButton", true)
+eq(wtCalls.close, 1, "version 1: its API not called")
+check(wt:IsShown(), "  its page left alone")
+eq(page:GetFrameLevel(), 616, "  ours one above it, as before")
+wt:Hide()
+wt:Show()
+check(not page:IsShown(), "  its show still closes ours (the hook)")
+wt:Hide()
+wtImpl.version = 2
+
+-- Its API raising: our page still shows, the error recorded once.
+PP.failures.whatstraining = nil
+wtImpl.CloseCraftingPage = function() error("boum") end
+WoW.tabUp(tab, "LeftButton", true)
+check(page:IsShown(), "its API raising: our page shows all the same")
+check(PP.failures.whatstraining and tostring(PP.failures.whatstraining):find("boum", 1, true),
+    "  the error recorded for /pp erreurs")
+wtImpl.CloseCraftingPage = function() wtCalls.close = wtCalls.close + 1; wt:Hide() end
+PP.failures.whatstraining = nil
+Tab.Hide()
+
 -- Names in bounded batches; one never answered is given up on.
 Live._test.reset()
 Live.MAX_PENDING = 1
@@ -1425,13 +1488,16 @@ check(not Live._test.events:IsEventRegistered("ITEM_DATA_LOAD_RESULT"), "  no na
 eq(next(Live._test.described()), nil, "  the descriptions asked for forgotten (#112)")
 eq(#Live.Rows({}), 0, "  nothing listed")
 eq(Live.Catalogue(), nil, "  the catalogue released")
+check(not wtListening(), "  WhatsTraining's callback unregistered (#193)")
 fx.close()
 fx.open(171)
 WoW.advance(0)
 check(not tab:IsShown(), "  the window's show brings nothing back")
+check(not wtListening(), "  nor WhatsTraining's callback")
 PP.Settings.SetCrafters(true)
 WoW.advance(0)
 check(tab:IsShown(), "on: the tab is back")
+check(wtListening(), "  WhatsTraining's callback with it")
 
 -- Outside Parse Partout: no tab.
 WoW.guild.name = "Autre Guilde"

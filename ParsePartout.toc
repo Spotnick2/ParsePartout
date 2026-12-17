@@ -8,6 +8,7 @@
 ## X-License: MIT
 ## X-Curse-Project-ID: 1787925
 ## SavedVariables: ParsePartoutDB
+## OptionalDeps: WhatsTraining
 ## AddonCompartmentFunc: ParsePartout_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: ParsePartout_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: ParsePartout_OnAddonCompartmentLeave

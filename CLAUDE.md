@@ -215,7 +215,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   switch `crafters`, which releases everything), **`CraftersTab.lua`** (our side tab, page and
   drawer on `ProfessionsFrame`, FinderTab's rule: no field of Blizzard's frame written; the page
   one level above Blizzard's pages and another addon's (WhatsTraining's), under the
-  `PortraitContainer`; covers over the HIGH rank bars, the page's content a HIGH frame above them; every native path closes it; the drawer
+  `PortraitContainer`; WhatsTraining's page closed through its API, version 2, as ours shows,
+  and ours closed by its `CraftingPageShown` (#193; the TOC's `OptionalDeps`); covers over the HIGH rank bars, the page's content a HIGH frame above them; every native path closes it; the drawer
   opens on a pick and slides out of the window's edge, the side tabs riding its outer edge
   (AltStable's Carry), unless another addon's drawer holds them; the background leaves the
   portrait's corner alone), **`CraftersPanel.lua`** (the page and the drawer, on the owner's mockup in
