@@ -1043,3 +1043,86 @@ function C_BattleNet.GetAccountInfoByGUID(guid)
     if not a then return nil end
     return { battleTag = a.battleTag, bnetAccountID = 1, gameAccountInfo = { playerGuid = a.playerGuid } }
 end
+
+-- The guild bank (#189, the banks' recorder): WoW.guildBank = { tabs = { {
+-- viewable, slots = { [slot] = { id, count, suffix, nolink } } }, ... },
+-- money, loaded = { [tab] = true } } or nil (no bank). A tab not `loaded`
+-- reads empty, as the client's unfilled cache does (FOREVER-PROBE.md, B2).
+-- GUILDBANKBAGSLOTS_CHANGED carries no tab, as on Forever.
+local BANK_LINK = "|cff1eff00|Hitem:%d:0:0:0:0:0:%d:0:30:0:0:0:0|h[Invented]|h|r"
+local function bankTab(tab)
+    local b = WoW.guildBank
+    return b and b.tabs[tab]
+end
+function GetNumGuildBankTabs() return WoW.guildBank and #WoW.guildBank.tabs or 0 end
+function GetGuildBankTabInfo(tab)
+    local t = bankTab(tab)
+    if not t then return nil end
+    return "Invented tab", 133784, t.viewable == true, true, 0
+end
+function GetGuildBankItemInfo(tab, slot)
+    local t = bankTab(tab)
+    local s = t and t.slots[slot]
+    if not s or not WoW.guildBank.loaded[tab] then return nil end
+    return 134400, s[2]
+end
+function GetGuildBankItemLink(tab, slot)
+    local t = bankTab(tab)
+    local s = t and t.slots[slot]
+    if not s or s[4] or not WoW.guildBank.loaded[tab] then return nil end
+    return BANK_LINK:format(s[1], s[3] or 0)
+end
+function GetGuildBankMoney() return WoW.guildBank and WoW.guildBank.money or 0 end
+function QueryGuildBankTab(tab) WoW.guildBankQueries[#WoW.guildBankQueries + 1] = tab end
+function SetCurrentGuildBankTab() error("the addon must never select a guild bank tab") end
+function GetCurrentGuildBankTab() return 1 end
+
+-- The vault: opens through the interaction manager (GUILDBANKFRAME_OPENED
+-- never fires on Forever), then the window's own slots update; closes.
+Enum.PlayerInteractionType = Enum.PlayerInteractionType or {}
+Enum.PlayerInteractionType.GuildBanker = Enum.PlayerInteractionType.GuildBanker or 10
+Enum.PlayerInteractionType.Merchant = Enum.PlayerInteractionType.Merchant or 5
+function WoW.openBank()
+    WoW.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.GuildBanker)
+    for i in ipairs(WoW.guildBank and WoW.guildBank.tabs or {}) do WoW.guildBank.loaded[i] = true end
+    WoW.fire("GUILDBANKBAGSLOTS_CHANGED")
+end
+function WoW.closeBank()
+    WoW.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.GuildBanker)
+end
+
+-- StaticPopup (#189, the banks' consent): StaticPopup_Show keeps what it
+-- showed in WoW.popups; WoW.popupAnswer(dialog, yes) clicks Yes or No.
+StaticPopupDialogs = rawget(_G, "StaticPopupDialogs") or {}
+YES, NO = rawget(_G, "YES") or "Oui", rawget(_G, "NO") or "Non"
+function StaticPopup_Show(which, a1, a2, data)
+    local d = StaticPopupDialogs[which]
+    if not d then return nil end
+    local dialog = { which = which, text = d.text:format(a1 or "", a2 or ""), data = data }
+    WoW.popups[#WoW.popups + 1] = dialog
+    return dialog
+end
+function WoW.popupAnswer(dialog, yes)
+    local d = StaticPopupDialogs[dialog.which]
+    dialog.hidden = true
+    if yes then d.OnAccept(dialog, dialog.data) else d.OnCancel(dialog, dialog.data, "clicked") end
+end
+-- Escape, as StaticPopup_CallEscapeHandler does it on 71427: OnEscape, else
+-- OnCancel with "clicked" unless noCancelOnEscape.
+function WoW.popupEscape(dialog)
+    local d = StaticPopupDialogs[dialog.which]
+    dialog.hidden = true
+    if d.OnEscape then d.OnEscape(dialog, dialog.data, "clicked")
+    elseif d.OnCancel and not d.noCancelOnEscape then d.OnCancel(dialog, dialog.data, "clicked") end
+end
+function StaticPopup_Hide(which)
+    for _, dialog in ipairs(WoW.popups) do
+        if dialog.which == which then dialog.hidden = true end
+    end
+end
+
+local function resetBank()
+    WoW.guildBank, WoW.guildBankQueries, WoW.popups = nil, {}, {}
+end
+table.insert(WoW.onReset, resetBank)
+resetBank()

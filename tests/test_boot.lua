@@ -28,7 +28,7 @@ PP.db = ParsePartoutDB
 -- the first one shown, whichever it is, builds them all. The stub client is a
 -- dev build, so Invitations de raid is listed (#107: only there until the plugin works;
 -- test_corelead checks a release leaves it out).
-eq(#WoW.categories, 11, "the main page and ten module pages")
+eq(#WoW.categories, 12, "the main page and eleven module pages")
 check(WoW.categories[1].registered, "the main page is an AddOns category")
 eq(WoW.categories[1].name, "Parse Partout", "  named after the addon")
 local names = {}
@@ -38,7 +38,7 @@ for i = 2, #WoW.categories do
     check(not c.registered, "  page " .. i .. " isn't a category of its own")
     names[#names + 1] = c.name
 end
-eq(table.concat(names, ", "), "Annuaire, Alts, Discussion, Groupes, Invitations de raid, Artisans, Carte du monde, Noms d'objets, Versions, Niveau 60", "  in order, named in French")
+eq(table.concat(names, ", "), "Annuaire, Alts, Discussion, Groupes, Invitations de raid, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60", "  in order, named in French")
 local pages = PP.Options._test.pages
 local panel = PP.Options._test.panel
 eq(pages[1].frame, panel, "the main page comes first")
@@ -57,14 +57,14 @@ local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, a
     alts = 3, chatMains = 4,
     groupBoard = 5, groupChat = 5, groupSound = 5, groupListedChat = 5, groupListedToast = 5, groupListedCombat = 5,
     coreInvite = 6, coreInviteWhisper = 6, coreInviteGuild = 6, coreInviteSwap = 6,
-    crafters = 7, craftersHideOffline = 7, craftersNeeds = 7, craftersAnswer = 7, guildMap = 8, guildMapShown = 8,
-    itemNames = 9, hello = 10, updateNotice = 10, capChat = 11, capSound = 11 }
+    crafters = 7, craftersHideOffline = 7, craftersNeeds = 7, craftersAnswer = 7, bank = 8, guildMap = 9, guildMapShown = 9,
+    itemNames = 10, hello = 11, updateNotice = 11, capChat = 12, capSound = 12 }
 for name, i in pairs(where) do
     check(PP.Options._test[name]:GetParent() == pages[i].frame, name .. " is on page " .. i)
 end
 -- Every grey line wraps inside the page: the French runs longer (#67).
 local notes = PP.Options._test.notes
-eq(#notes, 30, "thirty grey lines")
+eq(#notes, 36, "thirty-six grey lines")
 for i, fs in ipairs(notes) do
     eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
 end
