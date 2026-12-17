@@ -369,7 +369,7 @@ nombre. Au survol, leur nom, leur niveau et leur équipe. Sur la carte d'Azeroth
 continent.
 
 - **Dans le coin de la carte** : « 3 ici » sur la carte d'une zone ; « 38 en ligne » sur les autres,
-  et au survol, tous les lieux, donjons et raids compris.
+  et au survol, les lieux les plus fréquentés, donjons et raids compris.
 - **Une zone, jamais une position** : le jeu ne dit rien de plus précis. La pastille est au milieu de
   la zone, et l'addon n'envoie rien.
 - Votre personnage n'est pas compté.
@@ -877,8 +877,8 @@ twice.
 Open the world map: a gold badge on each zone with guildmates online, with how many. Hover it for
 their names, levels and teams. On the map of Azeroth, one badge per continent.
 
-- **In the map's corner**: "3 here" on a zone's map; "38 online" on the others, and on hover, every
-  place, dungeons and raids included.
+- **In the map's corner**: "3 here" on a zone's map; "38 online" on the others, and on hover, the
+  busiest places, dungeons and raids included.
 - **A zone, never a position**: the game says nothing finer. The badge sits in the middle of the zone,
   and the addon sends nothing.
 - Your own character isn't counted.

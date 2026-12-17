@@ -59,7 +59,7 @@ own addon answers, it shows in your chat), with nothing written in guild chat. T
 
 Open the world map: a **gold badge** on each zone where guildmates are online, with how many.
 Hover it for their names, levels and teams. In the map's corner, a count of everyone online, and on
-hover, every place they are in, dungeons and raids included; on a zone's map, who is there. The game gives a zone, never a
+hover, the busiest places, dungeons and raids included; on a zone's map, who is there. The game gives a zone, never a
 position, so a badge sits in the middle of its zone. Too much on your map? Click the corner to hide
 the badges, and again to bring them back.
 
@@ -113,7 +113,7 @@ accounts, for its mains. French first, English too: it follows your game's langu
 ## New in 1.8.0
 
 **The guild on the world map:** a gold badge on each zone with guildmates online, how many and who,
-and in the map's corner how many are online and where, dungeons and raids included. One click on that corner hides
+and in the map's corner how many are online and the busiest places, dungeons and raids included. One click on that corner hides
 or shows the badges. And if you turned on **an item's name in the other language**, the 5,800 or so
 items the server adds itself now have their French names.
 
@@ -213,7 +213,7 @@ viennent du pack Parse Partout Armurerie.
 
 Ouvrez la carte du monde : une **pastille dorée** sur chaque zone où des membres sont en ligne, avec
 leur nombre. Au survol, leur nom, leur niveau et leur équipe. Dans le coin de la carte, le nombre de
-membres en ligne, et au survol, tous les lieux où ils sont, donjons et raids compris ; sur la carte
+membres en ligne, et au survol, les lieux les plus fréquentés, donjons et raids compris ; sur la carte
 d'une zone, ceux qui y sont. Le jeu donne
 une zone, jamais une position : la pastille est donc au milieu de sa zone. Votre carte est déjà bien
 remplie ? Un clic sur ce coin masque les pastilles, un autre les ramène.
@@ -266,7 +266,7 @@ donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il su
 ## Nouveau dans la 1.8.0
 
 **La guilde sur la carte du monde :** une pastille dorée sur chaque zone où des membres sont en
-ligne, combien et qui, et dans le coin de la carte combien sont en ligne et où, donjons et raids compris. Un clic
+ligne, combien et qui, et dans le coin de la carte combien sont en ligne et les lieux les plus fréquentés, donjons et raids compris. Un clic
 sur ce coin masque ou ramène les pastilles. Et si vous avez coché **le nom d'un objet dans l'autre
 langue**, les quelque 5 800 objets que le serveur ajoute lui-même ont maintenant leur nom français.
 
