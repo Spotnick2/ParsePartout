@@ -126,7 +126,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` →
+`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
@@ -248,6 +248,17 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `Comm.Send` takes a priority, and a ChatThrottleLib whose queue isn't v32's is never handed a
   message: Comm's own pacer sends, one line per 0.5 s, each checked as it leaves
   (`tests\test_ctl.lua`).
+- **The alts (#5), `docs/ALTS.md`:** each account's household, decided from its own evidence, and
+  shared as an AL record on the shared records. **`Alts.lua`** (pure: `altsMine`'s rules, the
+  sources `account`, `altstable`, `bnet`, `altown` and `via`, exclusion and revocation; the claim,
+  `d` for this WoW account, `i` for another; the resolution into households, pairwise mutual
+  cliques, and their mains), **`AltsLive.lua`** (the evidence: the logged-in character and
+  `craftersOwn`, AltStable's kind (`API.AltStableKind`), Battle.net (`API.BnetMatch`, online only),
+  a direct character's claim; checked on complete roster reads, friend events and 1/3/10/20 min
+  after login, never in combat; `Live.Households()`, `Live.OnChange`). Its switch `alts`, on by
+  default: off, one withdrawal per character that published. PR C1: nothing uses the households
+  yet (C2: the directory, raid invites, crafters; D: the Options page). Tests:
+  `tests\test_alts_core.lua`.
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the

@@ -162,19 +162,61 @@ function API.PlayerGuid()
     return g
 end
 
--- Whether AltStable says a character is the player's own: scanned on this
--- account ("self") or on one of their other accounts, which LibAccountSync
--- proved theirs ("own-account"). Its public API, version 1 with the
--- provenance feature (AltStable's docs/PUBLIC-API.md); false when AltStable
--- isn't there, is another version or can't say. Never a dependency.
-function API.AltStableOwns(guid)
+-- AltStable's word on a character (its public API, version 1 with the
+-- provenance feature; AltStable's docs/PUBLIC-API.md): "self" (scanned on
+-- this WoW account), "own-account" (the player's other WoW account, proven
+-- by LibAccountSync, held while that character is offline), or nil when it
+-- says neither, isn't there, is another version or can't say. Never a
+-- dependency. The two kinds differ for the alts (#5, docs/ALTS.md section 1:
+-- `altstable` and `altown`; Codex on #178).
+function API.AltStableKind(guid)
     local as = rawget(_G, "AltStable")
-    if type(as) ~= "table" or as.PUBLIC_API_VERSION ~= 1 then return false end
+    if type(as) ~= "table" or as.PUBLIC_API_VERSION ~= 1 then return nil end
     local features = as.PUBLIC_API_FEATURES
-    if type(features) ~= "table" or not features.provenance then return false end
-    if type(as.GetCharacterProvenance) ~= "function" then return false end
+    if type(features) ~= "table" or not features.provenance then return nil end
+    if type(as.GetCharacterProvenance) ~= "function" then return nil end
     local ok, kind = pcall(as.GetCharacterProvenance, guid)
-    return ok and (kind == "self" or kind == "own-account") or false
+    if ok and (kind == "self" or kind == "own-account") then return kind end
+    return nil
+end
+
+-- Whether AltStable says a character is the player's own, either kind.
+function API.AltStableOwns(guid)
+    return API.AltStableKind(guid) ~= nil
+end
+
+-- The player's BattleTag (BNGetInfo's second return), or nil: absent, secret
+-- or empty. Compared, never sent or saved (#5).
+function API.BattleTag()
+    local fn = rawget(_G, "BNGetInfo")
+    if type(fn) ~= "function" then return nil end
+    local ok, _, tag = pcall(fn)
+    if not ok or API.IsSecret(tag) or type(tag) ~= "string" or tag == "" then return nil end
+    return tag
+end
+
+-- Whether Battle.net says an online character is on the player's own
+-- Battle.net account (#5, docs/ALTS.md section 1, measured in PR A, 71427):
+-- "match" (its BattleTag is ours), "other" (both readable and different),
+-- or nil (unknown: an answer absent, secret or empty, or one whose playerGuid
+-- names another character). It answers only while the character is online.
+function API.BnetMatch(guid)
+    local mine = API.BattleTag()
+    local bn = rawget(_G, "C_BattleNet")
+    local fn = type(bn) == "table" and bn.GetAccountInfoByGUID
+    if not mine or type(fn) ~= "function" or type(guid) ~= "string" then return nil end
+    local ok, info = pcall(fn, guid)
+    if not ok or API.IsSecret(info) or type(info) ~= "table" then return nil end
+    local tag = info.battleTag
+    if API.IsSecret(tag) or type(tag) ~= "string" or tag == "" then return nil end
+    local game = info.gameAccountInfo
+    if type(game) == "table" and not API.IsSecret(game) then
+        local pg = game.playerGuid
+        if API.IsSecret(pg) then return nil end
+        if pg ~= nil and pg ~= guid then return nil end
+    end
+    if tag == mine then return "match" end
+    return "other"
 end
 
 -- fn on AltStable's `event` (its RegisterCallback), when its public API is
