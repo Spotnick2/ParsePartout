@@ -10,7 +10,8 @@
 --     AuthorOf, who may name it (F14); Resolve, each team's guild and the
 --     table the bank alt reads (bankSources);
 --   - a snapshot (section 5): ItemKey, StoreKey, Replaces.
--- PR C adds the encoding, the identity and the transfer.
+-- PR C adds the snapshot on the wire (Payload, Identity, Newer) and who may
+-- see a bank (MaySee); BankLive.lua carries it.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -218,6 +219,242 @@ function Bank.Count(snap)
         keys, total = keys + 1, total + n
     end
     return keys, total
+end
+
+--------------------------------------------------------------------------------
+-- PR C: a snapshot on the wire (section 6). Its contents are a payload of
+-- space-separated tokens, canonical (the same snapshot always gives the same
+-- text), numbers in base 36 to fit a worst-case bank (F9):
+--   s<name>          the guild it was recorded in, EncodeName'd
+--   m<money>|m-      its gold in copper, or unknown
+--   <id>[.<suffix>][*<count>]   one per item key, sorted; the count left out
+--                    when it is 1
+-- Its hash covers the store key (the bank and, for the guild's, the rank) and
+-- the payload, so `src` too (F2). Its identity, what a client announces:
+--   g<rank>.<at>.<by>.<hash>             Parse Partout's bank, per rank
+--   <team>.<at>.<by>.<hash>.<srctag>     a core's; srctag, the hash of the
+--                                        guild's NameKey, says which guild
+-- `by` is the recorder's GUID without "Player-".
+--------------------------------------------------------------------------------
+
+Bank.MAX_KEYS = 8 * Bank.SLOTS     -- 784: every slot of every tab a different item
+Bank.MAX_LINES = 40                -- BD lines a snapshot may take (F9)
+Bank.MAX_ENTRIES = 14              -- identities one BK record carries: 6 cores, 8 ranks
+Bank.MAX_COUNT = 1e7
+
+local DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+function Bank.B36(n)
+    n = math.floor(n)
+    if n == 0 then return "0" end
+    local neg = n < 0
+    if neg then n = -n end
+    local t = {}
+    while n > 0 do
+        local r = n % 36
+        t[#t + 1] = DIGITS:sub(r + 1, r + 1)
+        n = (n - r) / 36
+    end
+    return (neg and "-" or "") .. table.concat(t):reverse()
+end
+function Bank.UnB36(s)
+    if type(s) ~= "string" or not s:find("^%-?[0-9a-z]+$") or #s > 10 then return nil end
+    if s:sub(1, 1) == "-" then
+        local n = tonumber(s:sub(2), 36)
+        return n and -n or nil
+    end
+    return tonumber(s, 36)
+end
+
+-- A 32-bit hash of a text, in base 36 (at most 7 characters).
+function Bank.Hash(text)
+    local h = 5381
+    for i = 1, #text do h = (h * 33 + text:byte(i)) % 4294967296 end
+    return Bank.B36(h)
+end
+
+-- The tag that names a core's bank guild in its identity.
+function Bank.SourceTag(name)
+    local k = Bank.NameKey(name)
+    return k and Bank.Hash(k) or nil
+end
+
+local function compact(guid)
+    return type(guid) == "string" and guid:match("^Player%-(%d+%-%x+)$") or nil
+end
+
+-- An item key's token, or nil.
+local function itemToken(key, count)
+    local id, suffix = key:match("^(%d+):?(%-?%d*)$")
+    id = tonumber(id)
+    if not id or id <= 0 or type(count) ~= "number" or count < 1 or count > Bank.MAX_COUNT
+        or count ~= math.floor(count) then return nil end
+    local t = Bank.B36(id)
+    if suffix ~= "" then t = t .. "." .. Bank.B36(tonumber(suffix)) end
+    if count ~= 1 then t = t .. "*" .. Bank.B36(count) end
+    return t
+end
+
+-- The snapshot's payload, or nil (an item key or count it can't carry).
+function Bank.Payload(snap)
+    if type(snap) ~= "table" or type(snap.src) ~= "string" or type(snap.items) ~= "table" then return nil end
+    local tokens = {}
+    for key, count in pairs(snap.items) do
+        local t = type(key) == "string" and itemToken(key, count)
+        if not t then return nil end
+        tokens[#tokens + 1] = t
+    end
+    if #tokens > Bank.MAX_KEYS then return nil end
+    table.sort(tokens)
+    local money = type(snap.money) == "number" and snap.money >= 0 and snap.money == math.floor(snap.money)
+        and ("m" .. Bank.B36(snap.money)) or "m-"
+    table.insert(tokens, 1, money)
+    table.insert(tokens, 1, "s" .. Bank.EncodeName(snap.src))
+    return table.concat(tokens, " ")
+end
+
+-- A payload read back: { src, money (or nil), items }, or nil when anything
+-- in it is malformed, repeated or out of range.
+function Bank.ParsePayload(text)
+    if type(text) ~= "string" then return nil end
+    local tokens = {}
+    for tok in text:gmatch("%S+") do
+        tokens[#tokens + 1] = tok
+        if #tokens > Bank.MAX_KEYS + 2 then return nil end
+    end
+    local src = tokens[1] and tokens[1]:match("^s(.+)$")
+    src = src and Bank.DecodeName(src)
+    local clean = src and Bank.CleanName(src)
+    if not clean or clean ~= src then return nil end
+    local m = tokens[2] and tokens[2]:match("^m(.+)$")
+    if not m then return nil end
+    local money
+    if m ~= "-" then
+        money = Bank.UnB36(m)
+        if not money or money < 0 then return nil end
+    end
+    local items, last = {}, nil
+    for i = 3, #tokens do
+        local tok = tokens[i]
+        if last and tok <= last then return nil end    -- canonical: sorted, no repeat
+        last = tok
+        local id, suffix, count = tok:match("^([0-9a-z]+)%.?(%-?[0-9a-z]*)%*?([0-9a-z]*)$")
+        id = Bank.UnB36(id)
+        local n = count == "" and 1 or Bank.UnB36(count)
+        if not id or id <= 0 or not n or n < 1 or n > Bank.MAX_COUNT or (count ~= "" and n == 1) then return nil end
+        local key = tostring(id)
+        if suffix ~= "" then
+            local s = Bank.UnB36(suffix)
+            if not s or s == 0 then return nil end
+            key = key .. ":" .. tostring(s)
+        end
+        if items[key] or itemToken(key, n) ~= tok then return nil end
+        items[key] = n
+    end
+    return { src = src, money = money, items = items }
+end
+
+-- The payload's chunks for BD lines (each fits one line with the largest
+-- header), or nil when it takes more than MAX_LINES.
+function Bank.Chunks(hash, payload)
+    local Wire = PP.Wire
+    local function fits(chunk)
+        return Wire.Encode("BD", hash, Bank.MAX_LINES .. "/" .. Bank.MAX_LINES, chunk) ~= nil
+    end
+    local out, cur = {}, nil
+    for tok in payload:gmatch("%S+") do
+        local try = cur and (cur .. " " .. tok) or tok
+        if fits(try) then
+            cur = try
+        else
+            if not cur or not fits(tok) then return nil end
+            out[#out + 1] = cur
+            cur = tok
+            if #out >= Bank.MAX_LINES then return nil end
+        end
+    end
+    if cur then out[#out + 1] = cur end
+    if #out > Bank.MAX_LINES then return nil end
+    return out
+end
+
+-- A snapshot's identity: { key, bank, rank, team, at, by, hash, tag, text,
+-- payload }, or nil when it can't be carried. Memoised per snapshot table
+-- and its stamp and gold (the recorder updates those in place).
+local memo = setmetatable({}, { __mode = "k" })
+function Bank.Identity(snap)
+    if type(snap) ~= "table" then return nil end
+    local m = memo[snap]
+    if m and m.at == snap.at and m.money == snap.money then return m.id end
+    local by, at = compact(snap.by), snap.at
+    local team = Bank.TeamOf(snap.bank)
+    local guild = snap.bank == Bank.GUILD and type(snap.rank) == "number" and snap.rank >= 0
+    local id
+    if by and type(at) == "number" and at > 0 and at == math.floor(at) and (team or guild) then
+        local payload = Bank.Payload(snap)
+        if payload then
+            local key = Bank.StoreKey(snap)
+            local hash = Bank.Hash(key .. "\n" .. payload)
+            local tag = team and Bank.SourceTag(snap.src) or nil
+            local text = (team or ("g" .. snap.rank)) .. "." .. Bank.B36(at) .. "." .. by .. "." .. hash
+                .. (tag and ("." .. tag) or "")
+            id = { key = key, bank = snap.bank, rank = guild and snap.rank or nil, team = team, at = at,
+                   by = snap.by, hash = hash, tag = tag, text = text, payload = payload }
+        end
+    end
+    memo[snap] = { at = snap.at, money = snap.money, id = id }
+    return id
+end
+
+-- An announced identity read back, or nil. A stamp more than FUTURE s ahead
+-- of `now` is refused.
+function Bank.ParseEntry(text, now)
+    if type(text) ~= "string" or #text > 120 then return nil end
+    local where, at, by, hash, tag = text:match("^(%w+)%.([0-9a-z]+)%.(%d+%-%x+)%.([0-9a-z]+)%.?([0-9a-z]*)$")
+    if not where then return nil end
+    at = Bank.UnB36(at)
+    if not at or at <= 0 or #hash > 7 or (type(now) == "number" and at > now + Bank.FUTURE) then return nil end
+    local e = { at = at, by = "Player-" .. by, hash = hash, text = text }
+    local rank = where:match("^g(%d+)$")
+    if rank then
+        if tag ~= "" then return nil end
+        e.bank, e.rank = Bank.GUILD, tonumber(rank)
+        e.key = Bank.GUILD .. "#" .. e.rank
+    else
+        if not teamKnown(where) or tag == "" or #tag > 7 then return nil end
+        e.bank, e.team, e.tag = Bank.CoreBank(where), where, tag
+        e.key = e.bank
+    end
+    return e
+end
+
+-- Whether identity `a` wins over `b` (section 6, F7): the newer stamp; equal
+-- stamps, the lower recorder, then the lower hash. Nothing wins over itself.
+function Bank.Newer(a, b)
+    if not a then return false end
+    if not b then return true end
+    if a.at ~= b.at then return a.at > b.at end
+    if a.by ~= b.by then return a.by < b.by end
+    return a.hash < b.hash
+end
+
+-- Whether a character may see a bank (section 3), by a model: Parse Partout's
+-- bank of rank r, a character of rank index r (its own, F6); a core's, a
+-- character whose person the directory lists among that core's leaders or
+-- raiders, never through a guessed note link (F6).
+function Bank.MaySee(model, guid, key)
+    local c = type(model) == "table" and model.charOf and model.charOf[guid]
+    if not c then return false end
+    local rank = type(key) == "string" and key:match("^guild#(%d+)$")
+    if rank then return c.rankIndex == tonumber(rank) end
+    local team = Bank.TeamOf(key)
+    if not team or c.linkGuess then return false end
+    local p = model.personOf[guid]
+    local t = model.teams and model.teams[team]
+    if not p or not t then return false end
+    for _, list in ipairs({ t.leaders, t.raiders }) do
+        for _, q in ipairs(list) do if q == p then return true end end
+    end
+    return false
 end
 
 return Bank

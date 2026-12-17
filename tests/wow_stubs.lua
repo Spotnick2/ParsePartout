@@ -520,7 +520,8 @@ C_ChatInfo = {
     end,
     SendAddonMessage = function(prefix, message, chatType, target)
         assert(#message <= 255, "an addon message over 255 bytes")
-        local result = WoW.addonResult or 0
+        -- WoW.addonFailTo[target]: a send to that one answers that code (#189).
+        local result = (WoW.addonFailTo and target and WoW.addonFailTo[target]) or WoW.addonResult or 0
         if result ~= 0 then return result end
         table.insert(WoW.addonSent, { prefix = prefix, message = message, chatType = chatType, target = target })
         if chatType == "GUILD" and guild() then
@@ -1022,8 +1023,12 @@ function WoW.menuRoot()
     return root
 end
 
--- "!pp" questions (#90): IsInInstance answers WoW.inInstance.
-function IsInInstance() return WoW.inInstance == true, WoW.inInstance and "party" or "none" end
+-- "!pp" questions (#90): IsInInstance answers WoW.inInstance: true (a
+-- dungeon), or the instance type itself ("raid", "pvp"; the banks, #189).
+function IsInInstance()
+    if type(WoW.inInstance) == "string" then return true, WoW.inInstance end
+    return WoW.inInstance == true, WoW.inInstance and "party" or "none"
+end
 
 -- WowTestKit #149: GetServerTime (the shared records' revs, #5): a fixed
 -- epoch plus the stub clock, so it moves with WoW.advance.

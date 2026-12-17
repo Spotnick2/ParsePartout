@@ -4,7 +4,7 @@
 14 findings (F1 to F14), all folded in, each change naming its finding. v3 also takes the owner's
 naming default (section 4); v3.1 the owner's order, the data before the view (section 11), with
 Codex's G1 to G3 (a second consult, consensus in one round). PR A, the probe, merged (#191,
-2026-12-17); PR B, the recording, is next (section 11).
+2026-12-17); PR B, the recording (#192, 2026-12-17); PR C, the sharing, is next (section 11).
 
 Some cores keep their bank alts in a guild of their own. Orange's is a guild named "Parse Orange",
 like the core itself: its guild bank
@@ -222,6 +222,16 @@ encoding (the hash covers `src`, F2). Two snapshots are the same only when all s
 - Equal `at`: the lower `by`, then the lower hash.
 - Checked again when an assembled snapshot is committed.
 
+**On the wire (as built in PR C, `Bank.lua`).** A snapshot's contents are a payload of
+space-separated tokens, canonical, numbers in base 36 (F9): `s<guild name, EncodeName'd>`,
+`m<copper>` (or `m-`), then one token per item key, sorted: `<id>[.<suffix>][*<count>]`, the
+count left out when it is 1. A worst-case bank (784 suffixed items) takes 35 `BD` lines. The
+hash (32 bits, base 36) covers the store key and the payload, so the guild and the rank. An
+identity, as `BK` carries it: `g<rank>.<at>.<by>.<hash>` for Parse Partout's bank,
+`<team>.<at>.<by>.<hash>.<srctag>` for a core's, `srctag` the hash of the guild's `NameKey`, so
+a client can tell a remapped bank before pulling it; `by` is the GUID without `Player-`. A
+`BK` record's rev is the character's own counter, as `BG`'s.
+
 **Announce.** Each client publishes one shared record, topic `BK`, listing the identities it
 holds, compactly. At most 14 entries (6 cores and 8 ranks), split over the record's 3 lines.
 - A client republishes only when its holdings change, never because it heard a `BK` (F7).
@@ -246,6 +256,14 @@ Each client that completes a pull announces it, so later clients find more holde
   announcement of the same identity doesn't restart its delay. Eligibility, the assignment,
   freshness and an online holder are checked again as the request starts; the switch going off
   drops every pending pull.
+- **As built (Codex on #215):**
+  - a pull starts with the newest identity whose own delay is over, then falls back to the older
+    ones in order: a newer identity announced since keeps its own delay;
+  - a holder counts as tried only once our `BQ` has left; a request the guards held back
+    (combat, a raid) ends the pull, its holder still a candidate after the cooldown; a send
+    that failed on its way (a timeout, the client's refusal) goes on to the next holder;
+  - our own copy counts for freshness only while its guild is the team's assignment, so a core
+    switched back to its old guild takes that guild's snapshot over a newer one of the other.
 
 **Pull, of the bank the viewer shows (F8).**
 - When the window shows a bank, its client takes the newest eligible identity an online holder
@@ -268,7 +286,11 @@ Each client that completes a pull announces it, so later clients find more holde
 It then whispers `BD <id> <part>/<n> <payload>` lines, **one at a time**: each line is handed to
 `Comm.Send` when the previous one's completion callback comes back. So no line waits out Comm's
 10 s callback timeout behind the others (`Comm.lua:25-26`).
-- Each line's `still()` checks the asker's eligibility, the assignment and the identity again.
+- Each line's `still()` checks the asker's eligibility, the assignment and the identity again,
+  against a settled roster: a complete read with none queued (Codex on #215: a demotion's roster
+  event coalesces for a second, and the model meanwhile shows the old rank). A line held back
+  only for that is sent again once the read lands, checked afresh, within the asker's 60 s;
+  any other no ends the answer.
 - Rate: one answer per asker per minute, four a minute in total, and **at most two answers being
   sent at once** (G2): four full answers through Comm's pacer (2 lines/s) take 80 s, past the
   asker's 60 s. A request over a cap is dropped, as the others are.
@@ -450,6 +472,14 @@ only between the owner's own characters, never on GUILD or a channel.
   - Tests (G1, G2): a pull held by a raid and started after it with no new `BK`; two banks and
     one cooldown; eligibility lost during the delay; four requests to one holder through the
     pacer.
+
+  Its in-game checklist (two of the owner's clients, both in Parse Partout):
+  - the recorder's client: `/pp erreurs` shows « Partage des banques », its `BK` goes out (the
+    other client's `ParsePartoutDB.bankAnnounces` holds it after a `/reload`);
+  - the other client, allowed to see that bank: within about 5 min, `/pp banque` shows it, the
+    same fingerprint on both; `ParsePartoutDB.banks` holds it;
+  - a character not allowed to see it never receives it; Bugsy shows nothing on either;
+  - a new deposit, recorded again: the other client picks it up after the 10 min cooldown.
 - **The trial:** B and C ship in a release with no window. The guild records and shares; the
   owner checks on their own clients that each bank arrives whole and stays current (`/pp banque`,
   `/pp erreurs`, Bugsy) and how the traffic behaves.

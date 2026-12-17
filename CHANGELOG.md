@@ -5,10 +5,13 @@ Release notes are in French first, then English.
 
 ## Unreleased
 
-- **Nouveau : les banques de guilde, relevées.** Quand vous ouvrez le coffre de Parse Partout, ou
-  celui de la guilde de banque d'un core sur un personnage banquier, Parse Partout note ce qu'il
-  contient et son or. Rien n'est encore affiché : ces relevés serviront à voir les banques de
-  n'importe où, dans une prochaine version.
+- **Nouveau : les banques de guilde, relevées et partagées.** Quand vous ouvrez le coffre de
+  Parse Partout, ou celui de la guilde de banque d'un core sur un personnage banquier, Parse
+  Partout note ce qu'il contient et son or. Il passe ensuite ce relevé, en arrière-plan, aux
+  membres qui peuvent voir cette banque : celle de la guilde à votre rang, celle d'un core à ses
+  meneurs et à ses raiders. Rien en combat, ni en raid ou en champ de bataille.
+- Pour l'essai, pas encore de fenêtre : **/pp banque** dit, en texte, quelles banques vous
+  pouvez voir et leur dernier relevé. La fenêtre viendra dans une prochaine version.
 - La guilde de banque d'un core est, par défaut, celle qui porte son nom (Parse Orange pour
   Orange). Son meneur peut en choisir une autre dans Options > Parse Partout > **Banques**.
 - Sur un personnage banquier, Parse Partout demande une seule fois s'il peut relever la banque
@@ -20,9 +23,13 @@ Release notes are in French first, then English.
 
 ---
 
-- **New: the guild banks, recorded.** When you open Parse Partout's vault, or the vault of a
-  core's bank guild on a bank character, Parse Partout notes its contents and gold. Nothing is
-  shown yet: these records will let you see the banks from anywhere, in a later version.
+- **New: the guild banks, recorded and shared.** When you open Parse Partout's vault, or the
+  vault of a core's bank guild on a bank character, Parse Partout notes its contents and gold. It
+  then passes that record, in the background, to the guildmates who may see that bank: the
+  guild's to your rank, a core's to its leads and raiders. Nothing in combat, nor in a raid or a
+  battleground.
+- For the trial, no window yet: **/pp bank** tells you, as text, which banks you may see and
+  their latest record. The window comes in a later version.
 - A core's bank guild is, by default, the one named after it (Parse Orange for Orange). Its lead
   can choose another in Options > Parse Partout > **Banks**.
 - On a bank character, Parse Partout asks only once whether it may record the bank for the core.

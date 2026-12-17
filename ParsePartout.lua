@@ -356,6 +356,7 @@ end
 function Settings.SetBank(on)
     setOnByDefault("bank", on)
     PP.BankRecord.Toggled()
+    PP.BankLive.Toggled()
     PP.Options.Refresh()
 end
 
@@ -445,6 +446,8 @@ local function failures()
     say(L("ALTS_STATE", PP.AltsLive.StateText()))
     -- The banks (#189): off, or what this session recorded and refused.
     say(L("BANK_STATE", PP.BankRecord.StateText()))
+    local share = PP.BankLive.StateText()
+    if share then say(L("BANK_SHARE", share)) end
 end
 
 -- The command list: /partout aide (or help) prints it.
@@ -457,6 +460,7 @@ local function helpLines()
         L("HELP_VERSION"),
         L("HELP_WHATSNEW"),
         L("HELP_GROUPS"),
+        L("HELP_BANK"),
     }
     -- The core invites (#107): only for a character the plugin has a mode for.
     if PP.CoreLeadGate.Available() and PP.CoreLeadGate.Mode() then lines[#lines + 1] = L("HELP_LEAD") end
@@ -475,6 +479,7 @@ local COMMANDS = {
     groupes = "groups", groups = "groups",
     ["démo"] = "demo", demo = "demo",
     meneur = "lead", lead = "lead",
+    banque = "bank", bank = "bank",
 }
 
 local function slash(msg)
@@ -495,6 +500,8 @@ local function slash(msg)
         PP.WhatsNew.Open()
     elseif cmd == "groups" then
         PP.FinderTab.Open()
+    elseif cmd == "bank" then
+        for _, line in ipairs(PP.BankLive.Lines()) do say(line) end
     elseif cmd == "demo" and PP.IsDev() then
         local which, rest = arg:match("^(%S*)%s*(.-)$")
         if which == "armurerie" or which == "armory" then PP.ArmoryDemo.Start(rest)
