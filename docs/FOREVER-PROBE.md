@@ -415,10 +415,23 @@ guild" in the record), rank index 2. One viewable tab (deposit only), 16 occupie
 - **B8:** a whole read of one tab: 0.36 ms, 18 KB.
 - A quick close and reopen: each open its own show, then `GUILDBANKBAGSLOTS_CHANGED` at 0.24 s.
 
-Still open: Parse Partout's own vault (several tabs, B2 and B4 on tabs not shown, the rank rule),
-and **B9**: the murmure run #1164 sent from the client where no target was typed, so every line
-left without one (result 6, `TargetRequired`, 40 times; ChatThrottleLib's callbacks said not sent)
-and nothing arrived. The procedure (rev 2) now waits for the target on the sending client.
+Still open: Parse Partout's own vault (several tabs, B2 and B4 on tabs not shown, the rank rule).
+
+### Core banks (#189): the murmure procedure, B9 (2026-12-17, 71427)
+
+The first run (#1164) was started on the client where no target was typed: every line left
+without one (result 6, `TargetRequired`, 40 times; ChatThrottleLib's callbacks said not sent) and
+nothing arrived. Since rev 2 the procedure waits for the target on the sending client.
+
+Run #1167, from the owner's second account to a character on the first (two Parse Partout
+characters, both online), 40 lines of 250 bytes by WHISPER on the test prefix:
+- **ChatThrottleLib at BULK, nothing else queued:** 40 of 40 arrived, none duplicated, in order,
+  each 250 bytes; every callback said sent. The first lines left at once (its burst), then about
+  one line every 0.45 s: the last at 24.4 s, the receiver's span 23.7 s.
+- **A raw pacer, one line per 0.5 s:** 40 of 40, in order, whole; result 0 each time; 19.6 s.
+- **For the plan:** a maximum-size answer takes about 24 s through ChatThrottleLib alone, inside
+  the 60 s assembly limit (section 6). Two answers at once (G2's cap) share its 800 B/s: about
+  48 s, still inside, with little margin; the cap of two stays.
 
 ### Alts (#5): the comptes procedure (2026-12-17, 71427)
 
