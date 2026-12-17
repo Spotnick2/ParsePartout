@@ -5,6 +5,17 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.8.0",
+        fr = {
+            "• |cffe8b03aNouveau : la guilde sur la carte du monde.|r Ouvrez la carte : une pastille dorée dit combien de membres sont en ligne dans chaque zone, et les nomme au survol, avec leur niveau et leur équipe. Dans le coin de la carte, le nombre de membres en ligne, et au survol, les lieux les plus fréquentés, donjons et raids compris ; sur la carte d'une zone, ceux qui y sont. Le jeu donne leur zone, jamais leur position. Un clic sur ce coin masque les pastilles, un autre les ramène ; le menu des filtres de la carte a le même choix, |cffe8b03aMembres de la guilde|r.",
+            "• |cffe8b03aNoms d'objets|r : les quelque 5 800 objets que le serveur ajoute lui-même ont maintenant leur nom français, comme l'« Oeil d'Orgrimmar » ; sur un jeu en anglais, leur infobulle montre enfin la ligne « In French ».",
+        },
+        en = {
+            "• |cffe8b03aNew: the guild on the world map.|r Open the map: a gold badge says how many guildmates are online in each zone, and names them when you hover it, with their level and team. In the map's corner, how many are online, and on hover, the busiest places, dungeons and raids included; on a zone's map, who is there. The game gives their zone, never their position. Click that corner to hide the badges, and again to bring them back; the map's filter menu has the same choice, |cffe8b03aGuildmates|r.",
+            "• |cffe8b03aItem names|r: the 5,800 or so items the server adds itself now have their French names, like the Eye of Orgrimmar (« Oeil d'Orgrimmar »); on an English game, their tooltip finally shows the \"In French\" line.",
+        },
+    },
+    {
         version = "1.7.1",
         fr = {
             "• |cffe8b03aAnnuaire|r : Parse Rouge rejoint Parse Vert, et sa section disparaît. Un raideur dont la note dit encore « Rouge » se range dans les raideurs sans équipe, jusqu'à ce qu'un officier change sa note pour « Vert ».",
