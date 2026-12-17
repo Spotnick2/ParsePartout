@@ -155,6 +155,22 @@ WoW.guild.name = WoW.guild.wasName
 check(reports[5] and reports[5][1] == false and reports[5][2] == "guild", "  one whose guild changed before it left: never sent")
 WoW.advance(Comm.PACE)
 check(reports[6] and reports[6][1] == true, "  the next one, back home, leaves")
+-- Outer tables like v32's, another version or no Enqueue of its own: not
+-- verified, so the pacer sends (Codex on #180).
+for _, fake in ipairs({
+    { version = 33, Enqueue = function() end, Prio = { BULK = { ByName = {}, Ring = {} } } },
+    { version = 32, Prio = { BULK = { ByName = {}, Ring = {} } } },
+}) do
+    handed = 0
+    fake.SendAddonMessage = function() handed = handed + 1 end
+    ChatThrottleLib = fake
+    WoW.advance(Comm.PACE * 2)
+    WoW.addonSent = {}
+    local r
+    Comm.Send(Wire.Encode("ZZ", "1", "12", "1/1", "v"), "GUILD", nil, function(ok) r = ok end, nil, "BULK")
+    eq(handed, 0, "a library with v32's outer tables but not v32 (version " .. fake.version .. ") gets nothing")
+    eq(#WoW.addonSent, 1, "  the pacer sent it")
+end
 ChatThrottleLib = CTL
 
 done("test_ctl")

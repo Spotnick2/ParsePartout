@@ -235,30 +235,53 @@ Settings = {
 -- ChatThrottleLib v32 (vendored, Libs\ChatThrottleLib): the harness doesn't
 -- load the real one. This double sends through C_ChatInfo at once and calls
 -- back as v32 does, callbackFn(callbackArg, didSend, sendResult); with
--- WoW.ctlHold it keeps them in WoW.ctlHeld until WoW.ctlDeliver(n), and with
--- WoW.ctlNoCallback the callback never comes.
+-- WoW.ctlHold it keeps them until WoW.ctlDeliver(n), and with
+-- WoW.ctlNoCallback the callback never comes. A held message sits where v32
+-- keeps it, Prio[prio].ByName[queue], as v32's message (.f and its fields),
+-- so Comm's guard wraps it as on the client (#5, F6), and delivering calls
+-- its .f; WoW.ctlHeld lists them in order.
 local function ctlSend(m)
     local result = C_ChatInfo.SendAddonMessage(m.prefix, m.text, m.chattype, m.target)
     if m.callback and not WoW.ctlNoCallback then m.callback(m.arg, result == 0, result) end
 end
 function WoW.newCTL()
-    return {
+    local function prio() return { ByName = {}, Ring = {}, Blocked = {} } end
+    local ctl = {
         version = 32,
-        -- v32's queue shape, empty: Comm hands messages only to a library whose
-        -- queue it can guard (#5, F6); this double never queues in it.
-        Prio = { ALERT = { ByName = {} }, NORMAL = { ByName = {} }, BULK = { ByName = {} } },
-        SendAddonMessage = function(self, prio, prefix, text, chattype, target, queueName, callback, arg)
-            assert(#text <= 255, "ChatThrottleLib: message too long")
-            local m = { prio = prio, prefix = prefix, text = text, chattype = chattype, target = target,
-                        queueName = queueName, callback = callback, arg = arg }
-            if WoW.ctlHold then table.insert(WoW.ctlHeld, m) else ctlSend(m) end
-        end,
+        Prio = { ALERT = prio(), NORMAL = prio(), BULK = prio() },
+        Enqueue = function() end,   -- v32's own, which Comm looks for: the double queues itself
     }
+    ctl.SendAddonMessage = function(self, p, prefix, text, chattype, target, queueName, callback, arg)
+        assert(#text <= 255, "ChatThrottleLib: message too long")
+        local m = { prio = p, prefix = prefix, text = text, chattype = chattype, target = target,
+                    queueName = queueName, callback = callback, arg = arg }
+        if not WoW.ctlHold then return ctlSend(m) end
+        local msg = { prefix, text, chattype, target, n = 4, f = C_ChatInfo.SendAddonMessage, entry = m }
+        local name = queueName or prefix
+        local pipe = self.Prio[p].ByName[name]
+        if not pipe then
+            pipe = { name = name }
+            self.Prio[p].ByName[name] = pipe
+        end
+        pipe[#pipe + 1] = msg
+        m.msg, m.pipe, m.ctl = msg, pipe, self
+        table.insert(WoW.ctlHeld, m)
+    end
+    return ctl
 end
 function WoW.ctlDeliver(n)
     local sent = 0
     while #WoW.ctlHeld > 0 and (not n or sent < n) do
-        ctlSend(table.remove(WoW.ctlHeld, 1))
+        local m = table.remove(WoW.ctlHeld, 1)
+        if m.msg then
+            for i, x in ipairs(m.pipe) do if x == m.msg then table.remove(m.pipe, i) break end end
+            if #m.pipe == 0 then m.ctl.Prio[m.prio].ByName[m.pipe.name] = nil end
+            local result = m.msg.f(m.prefix, m.text, m.chattype, m.target)
+            if result == false or result == nil then result = 9 end   -- v32: false is GeneralError
+            if m.callback and not WoW.ctlNoCallback then m.callback(m.arg, result == 0, result) end
+        else
+            ctlSend(m)
+        end
         sent = sent + 1
     end
     return sent

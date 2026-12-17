@@ -486,6 +486,112 @@ eq(#wire, 0, "  once only")
 hold = false
 
 --------------------------------------------------------------------------------
+-- Codex on #180
+--------------------------------------------------------------------------------
+
+-- 1. The ask is owed until it leaves: held back by combat, it goes after.
+reset()
+A = newClient("Aube Ferrand", A_GUID)
+A.core.Entered()
+advance(Share.FIRST_MAX)
+D = newClient("Denis Morel", D_GUID)             -- after A's ask: D heard none
+sent, hold = {}, true
+D.core.Entered()
+advance(Share.FIRST_MIN)
+release(1)                                       -- D's record leaves
+eq(from("Denis Morel", "ZZ"), 1, "the newcomer's record left")
+eq(#wire, 1, "  its ask is queued")
+D.combat = true
+release()
+eq(from("Denis Morel", "AQ"), 0, "  combat as the ask would leave: it doesn't")
+D.combat = false
+D.core.Wake()
+release()
+eq(from("Denis Morel", "AQ"), 1, "  combat over: the ask is sent after all")
+hold = false
+advance(Share.COOLDOWN)                          -- A's answer waits for its cooldown
+check(rec(D, A_GUID) ~= nil, "  and answered")
+hold = true
+-- An ask heard meanwhile settles it instead.
+reset()
+A = newClient("Aube Ferrand", A_GUID)
+A.core.Entered()
+advance(Share.FIRST_MAX)
+D = newClient("Denis Morel", D_GUID)
+sent, hold = {}, true
+D.core.Entered()
+advance(Share.FIRST_MIN)
+release(1)
+D.core.Left()
+release()
+D.core.OnMessage("AQ", { "ZZ" }, "GUILD", "Aube Ferrand")   -- heard in the loading screen: held
+D.core.Entered()
+release()
+eq(from("Denis Morel", "AQ"), 0, "an ask heard before ours could leave settles ours")
+hold = false
+
+-- 2. An answer whose sends all fail frees the reservation: the next ask is answered.
+reset()
+A = newClient("Aube Ferrand", A_GUID)
+A.core.Entered()
+advance(Share.FIRST_MAX + Share.COOLDOWN)
+hold = true
+wire = {}
+A.core.OnMessage("AQ", { "ZZ" }, "GUILD", "Denis Morel")
+advance(Share.ANSWER_MAX)
+eq(#wire, 1, "an ask: the answer is queued")
+table.remove(wire, 1).done(false, 9)
+advance(Share.RETRY)
+eq(#wire, 1, "  failed: retried")
+table.remove(wire, 1).done(false, 9)
+advance(Share.RETRY * 2)
+eq(#wire, 0, "  failed again: given up")
+A.core.OnMessage("AQ", { "ZZ" }, "GUILD", "Denis Morel")
+advance(Share.ANSWER_MAX)
+eq(#wire, 1, "  a later ask is answered again")
+hold, wire = false, {}
+
+-- 3. A departure read in combat changes the stores only once it ends.
+reset()
+B = newClient("Bastien Lory", B_GUID)
+B.core.Entered()
+hear(B, "Aube Ferrand", EPOCH, "a1")
+local seen = #B.changed
+B.combat = true
+hear(B, "Aube Ferrand", EPOCH + 1, "held")
+B.core.Present({ [B_GUID] = true })
+eq(rec(B, A_GUID) and rec(B, A_GUID).text, "a1", "a departure in combat: the record stays for now")
+eq(#B.changed, seen, "  the topic isn't told in combat")
+eq(#B.core._test.buffer(), 0, "  the former member's held line is dropped at once")
+B.combat = false
+B.core.Wake()
+eq(rec(B, A_GUID), nil, "  combat over: retired")
+eq(B.changed[#B.changed], A_GUID, "  and the topic told")
+B.core.Left()
+hear(B, "Céline Varo", EPOCH, "c1")
+B.core.Present({ [B_GUID] = true })
+B.core.Entered()
+eq(rec(B, C_GUID), nil, "a departure in a loading screen: applied before its held lines are handled")
+
+-- 5. The cap holds as records arrive.
+reset()
+B = newClient("Bastien Lory", B_GUID)
+B.core.Entered()
+local cap2 = Share.CAP
+Share.CAP = 3
+for i = 1, 5 do
+    roster["Membre " .. i] = string.format("Player-1-0000E%03d", i)
+    advance(1)
+    hear(B, "Membre " .. i, EPOCH + i, "m" .. i)
+end
+local kept = 0
+for _ in pairs(B.topic.Records()) do kept = kept + 1 end
+eq(kept, 3, "past CAP, adding a record evicts the one heard longest ago")
+eq(rec(B, "Player-1-0000E001"), nil, "  the oldest first")
+check(rec(B, "Player-1-0000E005") ~= nil, "  the newest stays")
+Share.CAP = cap2
+
+--------------------------------------------------------------------------------
 -- ShareLive: the core on the stub client
 --------------------------------------------------------------------------------
 

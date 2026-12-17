@@ -64,11 +64,14 @@ end
 -- not leave in combat or after a loading screen); a no from it is reported
 -- as "stale". A message already reported (its timeout) never leaves: its
 -- sender has moved on, and may have sent it again.
--- Whether this ChatThrottleLib's queue for prio is v32's shape, the one the
--- guard knows: checked BEFORE a message is handed to it (F6).
+-- Whether this ChatThrottleLib is v32, the one whose queue the guard knows:
+-- its version, its own Enqueue, and prio's ring and pipes. Checked BEFORE a
+-- message is handed to it (F6): another copy that kept the outer tables may
+-- queue elsewhere, where the guard couldn't reach (Codex on #180).
 local function guardable(ctl, prio)
+    if ctl.version ~= 32 or type(ctl.Enqueue) ~= "function" then return false end
     local p = type(ctl.Prio) == "table" and ctl.Prio[prio]
-    return type(p) == "table" and type(p.ByName) == "table"
+    return type(p) == "table" and type(p.ByName) == "table" and type(p.Ring) == "table"
 end
 
 local function guardQueued(ctl, prio, text, target, guild, still, held)

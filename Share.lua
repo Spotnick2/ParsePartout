@@ -85,6 +85,7 @@ function Share.NewCore(d)
     local loading, worldGen = true, 0      -- the client starts in a loading screen
     local assemblies, open = {}, 0
     local buffer, draining = {}, false
+    local presentPending, applyPresent     -- a departure read in combat or a loading screen
     local memory = {}                      -- session stores: no saved data, or a newer schema's
 
     local function canSend() return not loading and d.home() and not d.combat() and not d.lockdown() end
@@ -142,25 +143,49 @@ function Share.NewCore(d)
         return out
     end
 
-    local sendRecord
+    local sendRecord, tryAsk
     local function poll(t)
         if t.polling then return end
         t.polling = true
         d.after(Share.POLL, function()
             t.polling = false
             if t.owed then sendRecord(t) end
+            tryAsk(t)
         end)
     end
 
-    local function ask(t)
-        if t.asked then return end
-        t.asked = true
-        if t.heardAsk and d.now() - t.heardAsk < Share.ASK_QUIET then return end
-        if not t.spec.receiving() then return end
-        local text = Wire.Encode("AQ", t.code)
-        local gen = worldGen
-        d.send(text, "GUILD", nil, nil, function() return gen == worldGen and canSend() and t.spec.receiving() end,
-            Share.PRIORITY)
+    -- The session's ask (t.askOwed, once its first record left) is owed
+    -- until it LEAVES: a line held back by combat or a loading screen, or a
+    -- failure, is tried again; an ask heard within ASK_QUIET settles it
+    -- (Codex on #180).
+    function tryAsk(t)
+        if not t.askOwed or t.asking then return end
+        if (t.heardAsk and d.now() - t.heardAsk < Share.ASK_QUIET) or not t.spec.receiving() then
+            t.askOwed = false
+            return
+        end
+        if not canSend() then
+            if not loading and d.home() then poll(t) end
+            return
+        end
+        t.asking = true
+        t.askGen = (t.askGen or 0) + 1
+        local mine, gen = t.askGen, worldGen
+        d.send(Wire.Encode("AQ", t.code), "GUILD", nil, function(ok, code)
+            if mine ~= t.askGen then return end
+            t.asking = false
+            if ok then
+                t.askOwed, t.askFailures = false, 0
+            elseif code == "stale" then
+                tryAsk(t)                      -- held back: again when it can
+            else
+                t.askFailures = (t.askFailures or 0) + 1
+                if t.askFailures < 2 then d.after(Share.RETRY, function() tryAsk(t) end)
+                else t.askOwed, t.askFailures = false, 0 end
+            end
+        end, function()
+            return mine == t.askGen and gen == worldGen and canSend() and t.spec.receiving()
+        end, Share.PRIORITY)
     end
 
     -- Sends the topic's current record, now if it can leave, else as soon as
@@ -204,7 +229,8 @@ function Share.NewCore(d)
                     t.owed, t.pending, t.failures = false, false, 0
                     t.lastSent, t.firstDone = d.now(), true
                     if t.spec.sent then t.spec.sent(rev) end
-                    ask(t)
+                    if not t.askedSession then t.askedSession, t.askOwed = true, true end
+                    tryAsk(t)
                     if t.again then t.again = false; sendRecord(t) end
                 elseif stale or t.again then
                     t.again = false
@@ -214,7 +240,7 @@ function Share.NewCore(d)
                     if t.failures < 2 then
                         d.after(Share.RETRY, function() if t.owed then sendRecord(t) end end)
                     else
-                        t.owed, t.failures = false, 0
+                        t.owed, t.pending, t.failures = false, false, 0   -- the next ask may try again
                     end
                 end
             end, still, Share.PRIORITY)
@@ -254,6 +280,31 @@ function Share.NewCore(d)
         end
     end
 
+    -- Past CAP entries (records and floors): the oldest floors go first, then
+    -- the records heard longest ago. Run at Prune and whenever a new GUID's
+    -- record is added (Codex on #180).
+    local function enforceCap(t, s)
+        local all = {}
+        for guid, f in pairs(s.floors) do all[#all + 1] = { guid = guid, floor = true, at = type(f) == "table" and tonumber(f.at) or 0 } end
+        for guid, r in pairs(s.records) do
+            all[#all + 1] = { guid = guid, at = type(r) == "table" and tonumber(r.heard) or 0 }
+        end
+        if #all <= Share.CAP then return end
+        table.sort(all, function(a, b)
+            if (a.floor and true or false) ~= (b.floor and true or false) then return a.floor == true end
+            if a.at ~= b.at then return a.at < b.at end
+            return a.guid < b.guid
+        end)
+        for i = 1, #all - Share.CAP do
+            local e = all[i]
+            if e.floor then s.floors[e.guid] = nil
+            else
+                s.records[e.guid] = nil
+                if t.spec.changed then t.spec.changed(e.guid) end
+            end
+        end
+    end
+
     local function commit(t, guid, rev, text)
         local s = storeOf(t)
         if not s then return end
@@ -269,7 +320,12 @@ function Share.NewCore(d)
             end
             r.rev, r.text, r.heard = rev, text, d.serverTime()   -- in place: unknown fields kept
         else
+            local new = s.floors[guid] == nil
             s.records[guid] = { rev = rev, text = text, heard = d.serverTime() }
+            s.floors[guid] = nil
+            if new then enforceCap(t, s) end
+            if t.spec.changed then t.spec.changed(guid) end
+            return
         end
         s.floors[guid] = nil
         if t.spec.changed then t.spec.changed(guid) end
@@ -325,7 +381,27 @@ function Share.NewCore(d)
         handleRecord(t, item.guid, item.fields)
     end
 
+    function applyPresent(guids)
+        presentPending = nil
+        for _, t in ipairs(order) do
+            local st = storeOf(t)
+            if st then
+                local gone = {}
+                for guid, r in pairs(st.records) do
+                    if not guids[guid] then gone[#gone + 1] = { guid, r } end
+                end
+                for _, g in ipairs(gone) do
+                    local guid, r = g[1], g[2]
+                    st.records[guid] = nil
+                    st.floors[guid] = { rev = type(r) == "table" and tonumber(r.rev) or 0, at = d.serverTime() }
+                    if t.spec.changed then t.spec.changed(guid) end
+                end
+            end
+        end
+    end
+
     local function drain()
+        if presentPending and canHandle() then applyPresent(presentPending) end
         if draining then return end
         draining = true
         local function step()
@@ -367,10 +443,11 @@ function Share.NewCore(d)
     -- session's first records wait their delay from now.
     function core.Entered()
         loading, worldGen = false, worldGen + 1
+        drain()
         for _, t in ipairs(order) do
             if not t.firstDone then arm(t) elseif t.owed then sendRecord(t) end
+            tryAsk(t)
         end
-        drain()
     end
 
     -- A loading screen starts: sends in flight are dropped (still says no,
@@ -380,13 +457,17 @@ function Share.NewCore(d)
         for _, t in ipairs(order) do
             if t.sending then t.owed = true end
             t.sendGen, t.sending = (t.sendGen or 0) + 1, false
+            t.askGen, t.asking = (t.askGen or 0) + 1, false     -- an ask in flight stays owed
         end
     end
 
     -- Combat ended: held lines are handled, owed records tried.
     function core.Wake()
         drain()
-        for _, t in ipairs(order) do if t.owed and not t.sending then sendRecord(t) end end
+        for _, t in ipairs(order) do
+            if t.owed and not t.sending then sendRecord(t) end
+            tryAsk(t)
+        end
     end
 
     local function forget(code)
@@ -404,14 +485,17 @@ function Share.NewCore(d)
         forget(nil)
         for _, t in ipairs(order) do
             t.sendGen = (t.sendGen or 0) + 1
-            t.sending, t.owed, t.pending, t.again, t.asked, t.firstDone = false, false, false, false, false, false
+            t.sending, t.owed, t.pending, t.again, t.firstDone = false, false, false, false, false
+            t.askGen, t.asking, t.askOwed, t.askedSession = (t.askGen or 0) + 1, false, false, false
             t.lastSent, t.heardAsk, t.failures = nil, nil, 0
             if not loading then arm(t) end
         end
     end
 
     -- A complete roster read: every record whose GUID isn't on it is retired,
-    -- its rev kept as a floor; its held lines and assemblies go.
+    -- its rev kept as a floor. Held lines and assemblies of former members go
+    -- at once; the stores and the topics' changed() wait, in combat or a
+    -- loading screen, for the drain (Codex on #180).
     function core.Present(guids)
         for i = #buffer, 1, -1 do
             if not guids[buffer[i].guid] then table.remove(buffer, i) end
@@ -419,21 +503,7 @@ function Share.NewCore(d)
         for key, a in pairs(assemblies) do
             if not guids[a.guid] then dropAssembly(key) end
         end
-        for _, t in ipairs(order) do
-            local s = storeOf(t)
-            if s then
-                local gone = {}
-                for guid, r in pairs(s.records) do
-                    if not guids[guid] then gone[#gone + 1] = { guid, r } end
-                end
-                for _, g in ipairs(gone) do
-                    local guid, r = g[1], g[2]
-                    s.records[guid] = nil
-                    s.floors[guid] = { rev = type(r) == "table" and tonumber(r.rev) or 0, at = d.serverTime() }
-                    if t.spec.changed then t.spec.changed(guid) end
-                end
-            end
-        end
+        if canHandle() then applyPresent(guids) else presentPending = guids end
     end
 
     -- Floors older than FLOOR_TTL go; past CAP, the oldest floors, then the
@@ -446,26 +516,7 @@ function Share.NewCore(d)
                 for guid, f in pairs(s.floors) do
                     if type(f) ~= "table" or type(f.at) ~= "number" or now - f.at > Share.FLOOR_TTL then s.floors[guid] = nil end
                 end
-                local all = {}
-                for guid, f in pairs(s.floors) do all[#all + 1] = { guid = guid, floor = true, at = f.at } end
-                for guid, r in pairs(s.records) do
-                    all[#all + 1] = { guid = guid, at = type(r) == "table" and tonumber(r.heard) or 0 }
-                end
-                if #all > Share.CAP then
-                    table.sort(all, function(a, b)
-                        if (a.floor and true or false) ~= (b.floor and true or false) then return a.floor == true end
-                        if a.at ~= b.at then return a.at < b.at end
-                        return a.guid < b.guid
-                    end)
-                    for i = 1, #all - Share.CAP do
-                        local e = all[i]
-                        if e.floor then s.floors[e.guid] = nil
-                        else
-                            s.records[e.guid] = nil
-                            if t.spec.changed then t.spec.changed(e.guid) end
-                        end
-                    end
-                end
+                enforceCap(t, s)
             end
         end
     end
@@ -502,7 +553,8 @@ function Share.NewCore(d)
         end
         function h.Toggled()
             forget(t.code)
-            t.pending, t.asked = false, false
+            t.pending = false
+            t.askGen, t.asking, t.askOwed, t.askedSession = (t.askGen or 0) + 1, false, false, false
             if spec.receiving() then t.firstDone = false end
             h.Changed()
         end
