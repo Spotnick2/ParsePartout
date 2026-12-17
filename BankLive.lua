@@ -107,6 +107,17 @@ local function assigned(id)
     return id.team ~= nil and id.tag ~= nil and id.tag == assignedTag(id.team)
 end
 
+-- Our copy of a bank, and its identity, as far as freshness goes: one of a
+-- guild no longer the team's assignment counts as none (Codex on #215), or a
+-- core switched back to its old guild would never take that guild's snapshot
+-- over a newer one of the other.
+local function own(key)
+    local snap = banks()[key]
+    local id = Bank.Identity(snap)
+    if id and assigned(id) then return snap, id end
+    return nil, nil
+end
+
 --------------------------------------------------------------------------------
 -- The announcement (BK)
 --------------------------------------------------------------------------------
@@ -175,7 +186,7 @@ local function candidates()
             for tok in r.text:gmatch("%S+") do
                 local e = Bank.ParseEntry(tok, t)
                 if e and Bank.MaySee(m, self, e.key) and assigned(e)
-                    and Bank.Newer(e, Bank.Identity(banks()[e.key])) and not (tried[e.text] or {})[guid] then
+                    and Bank.Newer(e, select(2, own(e.key))) and not (tried[e.text] or {})[guid] then
                     local k = byKey[e.key] or {}
                     byKey[e.key] = k
                     k[e.text] = k[e.text] or { e = e, holders = {} }
@@ -233,7 +244,7 @@ local function nextHolder()
     repeat
         P.idx, P.h = P.idx + 1, 0
         c = P.ids[P.idx]
-    until not c or Bank.Newer(c.e, Bank.Identity(banks()[P.key]))
+    until not c or Bank.Newer(c.e, select(2, own(P.key)))
     if not c then return finish("timeout") end
     return nextHolder()
 end
@@ -244,12 +255,18 @@ function ask()
     P.gen = (P.gen or 0) + 1
     local gen, holder = P.gen, h
     P.holder, P.parts, P.n, P.got = h, {}, nil, 0
-    tried[c.e.text] = tried[c.e.text] or {}
-    tried[c.e.text][h.guid] = true
     local line = Wire.Encode("BQ", c.e.text)
     local function current() return P and P.gen == gen end
+    -- A holder counts as tried only once our BQ has left (Codex on #215): a
+    -- request the guards held back (combat, a raid) ends this pull, the
+    -- holder still a candidate after the restriction and the cooldown.
     PP.Comm.Send(line, "WHISPER", h.name, function(ok)
-        if current() and not ok then nextHolder() end
+        if ok then
+            tried[c.e.text] = tried[c.e.text] or {}
+            tried[c.e.text][h.guid] = true
+        elseif current() then
+            finish("blocked")
+        end
     end, function() return current() and on() and home() and not busy() end, Live.PRIORITY)
     C_Timer.After(Live.FIRST, function()
         if current() and P.got == 0 then nextHolder() end
@@ -259,10 +276,12 @@ function ask()
     end)
 end
 
-local function start(cand)
+-- From the newest identity whose own delay is over (Codex on #215: a newer
+-- one announced since keeps its jitter), then the older ones in order.
+local function start(cand, first)
     stats.started = stats.started + 1
     lastStart = now()
-    P = { key = cand.key, ids = cand.ids, idx = 1, h = 0 }
+    P = { key = cand.key, ids = cand.ids, idx = first, h = 0 }
     nextHolder()
 end
 
@@ -273,11 +292,11 @@ function evaluate()
     local list = candidates()
     if #list == 0 then return end
     local t = now()
-    local due
+    local due, first
     for _, cand in ipairs(list) do
-        for _, c in ipairs(cand.ids) do
+        for i, c in ipairs(cand.ids) do
             seen[c.e.text] = seen[c.e.text] or (t + Live.DELAY_MIN + math.random() * (Live.DELAY_MAX - Live.DELAY_MIN))
-            if not due and seen[c.e.text] <= t then due = cand end
+            if not due and seen[c.e.text] <= t then due, first = cand, i end
         end
     end
     if due then
@@ -286,7 +305,7 @@ function evaluate()
         if why then
             waiting = why
         else
-            start(due)
+            start(due, first)
         end
     end
     if not P then tick() end
@@ -329,8 +348,9 @@ local function onPart(fields, sender)
         return nextHolder()
     end
     local store = banks()
+    local mine, mineId = own(e.key)
     if not (m and Bank.MaySee(m, API.PlayerGuid(), e.key) and assigned(e)
-            and Bank.Newer(id, Bank.Identity(store[e.key])) and Bank.Replaces(store[e.key], snap)) then
+            and Bank.Newer(id, mineId) and Bank.Replaces(mine, snap)) then
         return finish("stale")
     end
     store[e.key] = snap
@@ -377,8 +397,12 @@ local function onRequest(fields, sender)
     answers.times[#answers.times + 1] = t
     answers.active = answers.active + 1
     local guid, n = row.guid, #chunks
+    -- Checked as each line leaves, against a settled roster (Codex on #215):
+    -- while a roster event's read is queued, the model may still show a rank
+    -- the asker just lost.
     local function still()
         if not on() or not home() or busy() then return false end
+        if not PP.Roster.CompleteRows() or PP.Roster.Pending() then return false end
         local r = PP.Roster.Lookup(sender)
         local mm = model()
         return r ~= nil and r.guid == guid and r.name == sender and mm ~= nil

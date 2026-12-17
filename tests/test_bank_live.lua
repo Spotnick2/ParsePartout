@@ -199,10 +199,14 @@ hear("BQ", "Dora Faure", "WHISPER", bigId.text)
 WoW.ctlDeliver(1)
 eq(#sent("BD", "Dora Faure"), 1, "the first line left")
 HOME.members[4].rank = 4                                   -- Dora: Member
-PP.Roster.Update()
+WoW.fire("GUILD_ROSTER_UPDATE")                            -- its read queued, not landed
+check(PP.Roster.Pending(), "(the roster's read is queued)")
+WoW.ctlDeliver()
+eq(#sent("BD", "Dora Faure"), 1, "Dora demoted, the roster not read yet: no further line leaves (Codex on #215)")
+WoW.advance(2)
 WoW.ctlDeliver()
 WoW.ctlHold = false
-eq(#sent("BD", "Dora Faure"), 1, "Dora demoted: no further line leaves")
+eq(#sent("BD", "Dora Faure"), 1, "  nor once it is read")
 HOME.members[4].rank = 3
 PP.Roster.Update()
 
@@ -274,9 +278,12 @@ fresh()
 local S2 = snapOf("core:orange", "Parse Orange", T + 30, BANKALT, 3, { ["2589"] = 61 })
 local S3 = snapOf("core:orange", "Parse Orange", T + 20, BANKALT, 3, { ["2589"] = 62 })
 local s2, s3 = Bank.Identity(S2), Bank.Identity(S3)
+local dmin0, dmax0 = Live.DELAY_MIN, Live.DELAY_MAX
+Live.DELAY_MIN, Live.DELAY_MAX = 60, 60                    -- both due at once: the newest first
 announce("Bruno Lefort", s2.text)
 announce("Dora Faure", s2.text, s3.text)
 untilAsked(Live.DELAY_MAX + Live.TICK)
+Live.DELAY_MIN, Live.DELAY_MAX = dmin0, dmax0
 eq(bq("Bruno Lefort"), s2.text, "the newest identity, its first holder by name")
 eq(bq("Dora Faure"), nil, "  one holder at a time")
 WoW.advance(Live.FIRST + 0.5)
@@ -294,6 +301,7 @@ eq(Live._test.pull(), nil, "  over")
 fresh()
 local S4 = snapOf("core:orange", "Parse Orange", T + 40, BANKALT, 3, { ["2589"] = 63 })
 announce("Bruno Lefort", Bank.Identity(S4).text)
+announce("Dora Faure", Bank.Identity(S4).text)            -- her older ones no longer held
 untilAsked(Live.DELAY_MAX + Live.TICK)
 check(bq("Bruno Lefort") ~= nil, "a fourth asked")
 answer("Bruno Lefort", S4, true)
@@ -351,6 +359,55 @@ WoW.advance(Live.DELAY_MAX + Live.TICK)
 eq(select(2, bq()), 0, "a holder offline: never asked")
 HOME.members[3].online = true
 PP.Roster.Update()
+
+-- Our copy of a guild no longer the team's counts as none (Codex on #215):
+-- Orange back on Parse Orange, an older Parse Orange snapshot is taken.
+fresh()
+ParsePartoutDB.banks["core:orange"] = snapOf("core:orange", "Autre Coffre", GetServerTime(), BANKALT, 3, { ["2589"] = 70 })
+local S8 = snapOf("core:orange", "Parse Orange", T + 90, BANKALT, 3, { ["2589"] = 71 })
+announce("Bruno Lefort", Bank.Identity(S8).text)
+check(untilAsked(Live.DELAY_MAX + Live.TICK), "a newer snapshot of a guild no longer Orange's: Parse Orange's older one still asked")
+answer("Bruno Lefort", S8)
+eq(banks()["core:orange"].items["2589"], 71, "  and saved over it")
+
+-- A BQ the guards held back (combat) ends the pull; its holder stays a
+-- candidate, asked after the cooldown (Codex on #215).
+fresh()
+local S9 = snapOf("core:orange", "Parse Orange", T + 100, BANKALT, 3, { ["2589"] = 72 })
+announce("Bruno Lefort", Bank.Identity(S9).text)
+WoW.ctlHold = true
+for _ = 1, Live.DELAY_MAX + Live.TICK do
+    if Live._test.pull() then break end
+    WoW.advance(1)
+end
+check(Live._test.pull() ~= nil, "a pull started, its BQ queued")
+WoW.combat = true
+WoW.ctlDeliver()
+WoW.ctlHold = false
+eq(#sent("BQ"), 0, "  combat before it left: never sent")
+eq(Live._test.pull(), nil, "  the pull ended")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+check(untilAsked(Live.COOLDOWN + Live.TICK * 2), "after the cooldown, Bruno asked again")
+eq(bq("Bruno Lefort"), Bank.Identity(S9).text, "  for the same snapshot")
+answer("Bruno Lefort", S9)
+eq(banks()["core:orange"].items["2589"], 72, "  saved")
+
+-- A newer identity announced later keeps its own delay (Codex on #215): the
+-- older one's delay starts the pull, with the older one.
+fresh()
+local dmin, dmax = Live.DELAY_MIN, Live.DELAY_MAX
+Live.DELAY_MIN, Live.DELAY_MAX = 60, 60
+local older = snapOf("core:orange", "Parse Orange", T + 110, BANKALT, 3, { ["2589"] = 73 })
+local newer = snapOf("core:orange", "Parse Orange", T + 120, BANKALT, 3, { ["2589"] = 74 })
+announce("Dora Faure", Bank.Identity(older).text)
+WoW.advance(55)
+announce("Bruno Lefort", Bank.Identity(newer).text)
+check(untilAsked(Live.TICK * 2), "the older one's delay over: a pull")
+eq(bq("Dora Faure"), Bank.Identity(older).text, "  for the older snapshot, from its holder")
+eq(bq("Bruno Lefort"), nil, "  the newer one not asked before its own delay")
+Live.DELAY_MIN, Live.DELAY_MAX = dmin, dmax
+answer("Dora Faure", older)
 
 -- The switch off: inert.
 fresh()
