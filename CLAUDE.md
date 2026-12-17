@@ -126,7 +126,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` →
+`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
@@ -268,6 +268,17 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   « détecté »/« confirmé », the main's round button with « Automatique », « Pas à moi » and
   « Annuler »), `/pp erreurs`' line (`Live.StateText()`).
   Tests: `tests\test_alts_core.lua`, and households in `test_directory`, `test_core_invite*`.
+- **Mains in chat (#63, step E of #5), `docs/MAINS-IN-CHAT.md`:** a guildmate's main after their
+  name when they speak on an alt, `[Ombrelune Vaillefer (Garance)]`. **`ChatMains.lua`** (pure:
+  `MainOf`, sure links only: an addon household or an explicit note, never a guess, an unlinked
+  root or the player; the formats `first`, `full`, `short`; the presence lines' patterns from the
+  client's `ERR_FRIEND_ONLINE_SS`/`ERR_FRIEND_OFFLINE_S`), **`ChatMainsLive.lua`** (Blizzard's
+  `ChatFrameUtil.AddSenderNameFilter` on an explicit list of chat events, GlassChat's Levels
+  route, and a `CHAT_MSG_SYSTEM` message filter for the presence lines, never in a dedicated
+  whisper window, only on a complete newest read; both added while the switch is on, removed
+  when off). Its switch `chatMains`, **off by default**, its page « Discussion » with
+  `chatMainsWhere`, `chatMainsPresence`, `chatMainsFormat` and a preview. Tests:
+  `tests\test_chat_mains.lua` (the stub's two registries, Blizzard-shaped, in `wow_stubs.lua`).
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
   fanfare (`PlaySound(888, "SFX")`), from the difference between two complete roster reads
   (`Roster.CompleteRows`): never the session's first read, so never back-dated. The line and the
@@ -371,7 +382,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Alts (#5), Groupes, Invitations de raid (#107), Artisans, Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Artisans, Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
   Choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
   delay, a `WowStyle1DropdownTemplate` (#107's UX pass, the owner's spec).

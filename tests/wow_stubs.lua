@@ -679,6 +679,52 @@ ChatFrameUtil.InsertLink = function(text) table.insert(WoW.inserted, text); retu
 ChatFrameUtil.GetActiveWindow = function() return WoW.activeBox end
 ChatFrameUtil.OpenChat = function(text, frame) table.insert(WoW.opened, { text = text, frame = frame }) end
 function DressUpLink(link) table.insert(WoW.dressed, link); return true end
+
+-- The chat's two filter registries (#63; Blizzard_ChatFrameBase/Shared/
+-- ChatFrameFilters.lua), deduplicated by function as Blizzard's are:
+--   WoW.senderName(event, name, arg1..arg14): the sender-name filters in
+--     order, as GetDecoratedSenderName runs them; a nil keeps the name.
+--   WoW.chatFilter(frame, event, arg1..arg14): an event's message filters,
+--     as ProcessMessageEventFilters does: a true first return discards the
+--     line; a second return replaces the arguments with every return from
+--     the second on; else the next filter. Gives (discard, arg1..argN).
+WoW.senderFilters, WoW.messageFilters = {}, {}
+local function indexOf(list, fn)
+    for i, f in ipairs(list) do if f == fn then return i end end
+end
+ChatFrameUtil.AddSenderNameFilter = function(fn)
+    if not indexOf(WoW.senderFilters, fn) then table.insert(WoW.senderFilters, fn) end
+end
+ChatFrameUtil.RemoveSenderNameFilter = function(fn)
+    local i = indexOf(WoW.senderFilters, fn)
+    if i then table.remove(WoW.senderFilters, i) end
+end
+ChatFrameUtil.AddMessageEventFilter = function(event, fn)
+    WoW.messageFilters[event] = WoW.messageFilters[event] or {}
+    if not indexOf(WoW.messageFilters[event], fn) then table.insert(WoW.messageFilters[event], fn) end
+end
+ChatFrameUtil.RemoveMessageEventFilter = function(event, fn)
+    local list = WoW.messageFilters[event]
+    local i = list and indexOf(list, fn)
+    if i then table.remove(list, i) end
+end
+function WoW.senderName(event, name, ...)
+    for _, fn in ipairs(WoW.senderFilters) do
+        local out = fn(event, name, ...)
+        if out ~= nil then name = out end
+    end
+    return name
+end
+local function pack(...) return { n = select("#", ...), ... } end
+function WoW.chatFilter(frame, event, ...)
+    local args = pack(...)
+    for _, fn in ipairs(WoW.messageFilters[event] or {}) do
+        local r = pack(fn(frame, event, unpack(args, 1, args.n)))
+        if r[1] then return true end
+        if r[2] then args = pack(unpack(r, 2, r.n)) end
+    end
+    return false, unpack(args, 1, args.n)
+end
 DEFAULT_CHAT_FRAME = { name = "ChatFrame1" }
 -- An active chat edit box with a draft, its caret at `cursor` (the end by
 -- default): Insert puts text at the caret, as EditBox:Insert does.

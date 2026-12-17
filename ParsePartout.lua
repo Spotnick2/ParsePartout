@@ -42,6 +42,10 @@ local DEFAULTS = {
     guildMapShown = true,         -- ...and under it, the tick in the map's own filter menu
     itemNames = false,   -- an item's name in the other language (#151, ItemNames.lua): its switch, opt-in; off, never loaded, inert
     alts = true,         -- the alts shared with the guild (#5, AltsLive.lua): its switch; off, one withdrawal, then nothing sent, received or recorded
+    chatMains = false,   -- a guildmate's main in chat (#63, ChatMainsLive.lua): its switch, opt-in; off, no filter registered
+    chatMainsWhere = "all",       -- ...where: "all" or "guild" (guild and officer chat)
+    chatMainsPresence = true,     -- ...also in the login and logout lines
+    chatMainsFormat = "first",    -- ...the main's name: "first", "full" or "short" (ChatMains.FORMATS)
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -320,6 +324,31 @@ function Settings.SetCoreInviteHold(t)
 end
 -- "Nom de l'objet dans l'autre langue" (#151, docs/ITEM-NAMES.md section 4): its
 -- switch, off by default. On loads the names the first time; off is inert.
+-- Mains in chat (#63, docs/MAINS-IN-CHAT.md): the switch, opt-in, then
+-- where, the presence lines and the format.
+function Settings.SetChatMains(on)
+    setOnByDefault("chatMains", on)
+    PP.ChatMainsLive.Sync()
+    PP.Options.Refresh()
+end
+function Settings.SetChatMainsPresence(on)
+    setOnByDefault("chatMainsPresence", on)
+    PP.Options.Refresh()
+end
+-- False for a value that isn't a choice; the setting is left as it was.
+function Settings.SetChatMainsWhere(v)
+    if v ~= "all" and v ~= "guild" then return false end
+    if v == DEFAULTS.chatMainsWhere then PP.db.chatMainsWhere = nil else PP.db.chatMainsWhere = v end
+    PP.Options.Refresh()
+    return true
+end
+function Settings.SetChatMainsFormat(v)
+    if PP.ChatMains.Format(v) ~= v then return false end
+    if v == DEFAULTS.chatMainsFormat then PP.db.chatMainsFormat = nil else PP.db.chatMainsFormat = v end
+    PP.Options.Refresh()
+    return true
+end
+
 function Settings.SetItemNames(on)
     setOnByDefault("itemNames", on)
     PP.ItemNames.Toggled()

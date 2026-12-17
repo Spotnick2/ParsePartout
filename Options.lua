@@ -8,7 +8,7 @@
 -- One page ran past the bottom of the Settings panel (#67), so the main page
 -- holds what belongs to the whole addon (the window, What's new, the minimap
 -- button, the languages) and each feature module has a page of its own, as
--- GlassChat does: Annuaire, Alts, Groupes, Meneurs, Artisans, Versions, Niveau 60. A new module adds its
+-- GlassChat does: Annuaire, Alts, Discussion, Groupes, Meneurs, Artisans, Versions, Niveau 60. A new module adds its
 -- page to PAGES. Every control of every page is built on the first show of any
 -- of them. The list's names are read in the language at login: a category's
 -- name is Blizzard's field, never written after registration, so a language
@@ -326,6 +326,53 @@ page("OPTIONS_ALTS", function(f, p)
         end
         for i = n + 1, #rows do rows[i]:Hide() end
         content:SetHeight(math.max(1, n * Options.ALTS_ROW))
+    end
+end)
+
+-- Mains in chat (#63, docs/MAINS-IN-CHAT.md): the switch, opt-in, then under
+-- it where, the presence lines and the format, greyed out while it is off;
+-- under the format, a preview of an invented guild line, redrawn on each
+-- choice.
+Options.PREVIEW_ALT = { name = "Ombrelune Vaillefer", classToken = "MAGE" }      -- invented
+Options.PREVIEW_MAIN = { name = "Garance Brisefer", classToken = "WARRIOR" }
+page("OPTIONS_CHAT", function(f, p)
+    local head = title(p)
+    local enabled = function() return PP.db.chatMains == true end
+    local switch = check(f, head, -4, -16, "chatMains", "OPTIONS_CHAT_ON", enabled, PP.Settings.SetChatMains)
+    local switchHint = hint(f, switch, "OPTIONS_CHAT_HINT")
+    local where = label(f, "OPTIONS_CHAT_WHERE", "GameFontNormal")
+    where:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", 0, -12)
+    local lastWhere, whereGroup = radios(f, where,
+        { { "all", "OPTIONS_CHAT_WHERE_all" }, { "guild", "OPTIONS_CHAT_WHERE_guild" } },
+        function() return PP.db.chatMainsWhere end, PP.Settings.SetChatMainsWhere)
+    Options._test.chatMainsWhere = whereGroup
+    local presence = check(f, lastWhere, -4, -8, "chatMainsPresence", "OPTIONS_CHAT_PRESENCE",
+        on("chatMainsPresence"), PP.Settings.SetChatMainsPresence, enabled)
+    local format = label(f, "OPTIONS_CHAT_FORMAT", "GameFontNormal")
+    format:SetPoint("TOPLEFT", presence, "BOTTOMLEFT", 4, -12)
+    local choices = {}
+    for _, v in ipairs(PP.ChatMains.FORMATS) do choices[#choices + 1] = { v, "OPTIONS_CHAT_FORMAT_" .. v } end
+    local lastFormat, formatGroup = radios(f, format, choices, function() return PP.db.chatMainsFormat end,
+        PP.Settings.SetChatMainsFormat)
+    Options._test.chatMainsFormat = formatGroup
+    local previewLabel = label(f, "OPTIONS_CHAT_PREVIEW", "GameFontNormalSmall")
+    previewLabel:SetPoint("TOPLEFT", lastFormat, "BOTTOMLEFT", 0, -12)
+    local preview = f:CreateFontString(nil, "ARTWORK", "ChatFontNormal")
+    preview:SetPoint("TOPLEFT", previewLabel, "BOTTOMLEFT", 0, -4)
+    preview:SetWidth(Options.NOTE_WIDTH)
+    preview:SetJustifyH("LEFT")
+    Options._test.chatMainsPreview = preview
+    refreshers[#refreshers + 1] = function()
+        local alt, main = Options.PREVIEW_ALT, Options.PREVIEW_MAIN
+        local colors = rawget(_G, "RAID_CLASS_COLORS")
+        local cc = type(colors) == "table" and colors[alt.classToken]
+        local name = cc and type(cc.colorStr) == "string" and ("|c" .. cc.colorStr .. alt.name .. "|r") or alt.name
+        name = PP.ChatMains.Decorate(name, alt, main, PP.db.chatMainsFormat, colors)
+        preview:SetText("|cff40ff40" .. L("OPTIONS_CHAT_PREVIEW_LINE", name, L("OPTIONS_CHAT_PREVIEW_TEXT")) .. "|r")
+        local isOn = enabled()
+        for _, group in ipairs({ whereGroup, formatGroup }) do
+            for _, rb in ipairs(group) do if isOn then rb:Enable() else rb:Disable() end end
+        end
     end
 end)
 

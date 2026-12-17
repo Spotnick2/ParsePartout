@@ -15,6 +15,9 @@ Release notes are in French first, then English.
   et une case arrête tout.
 - **Invitations de raid** : un joueur dans deux équipes est invité sur le personnage de
   l'équipe, même quand son principal est un autre.
+- **Nouveau, optionnel : le main dans la discussion.** Quand un membre parle sur un alt, son
+  main suit son nom : « [Ombrelune Vaillefer (Garance)] ». Seulement les liens sûrs, jamais vos
+  propres messages. À cocher dans Options > Parse Partout > **Discussion**, avec un aperçu.
 
 ---
 
@@ -27,6 +30,9 @@ Release notes are in French first, then English.
   that isn't yours with **Not mine**. Nothing is sent in combat, and one box stops it all.
 - **Raid invites**: a player in two teams is invited on that team's character, even when their
   main is another one.
+- **New, optional: the main in chat.** When a guildmate speaks on an alt, their main follows
+  their name: "[Ombrelune Vaillefer (Garance)]". Sure links only, never your own messages. Tick
+  it in Options > Parse Partout > **Chat**, with a preview.
 
 ## v1.8.0
 

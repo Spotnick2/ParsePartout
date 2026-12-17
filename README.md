@@ -143,6 +143,18 @@ si chaque personnage le confirme lui-même : personne ne peut s'ajouter à vous.
   de suite, et l'annuaire revient aux notes.
 - Les notes publiques restent la règle pour tous ceux qui n'ont pas l'addon.
 
+## Le main dans la discussion
+
+Optionnel : Options > Parse Partout > **Discussion**, **Afficher le main d'un membre qui parle
+sur un alt**. Quand un membre parle sur un alt, son main suit son nom :
+`[Ombrelune Vaillefer (Garance)] : on part dans 5 ?`
+
+- Seulement les liens sûrs : ceux que l'addon a confirmés, et les notes `Main: Prénom Nom`.
+  Jamais un lien deviné, jamais vos propres messages.
+- Partout (guilde, chuchotements, groupe, raid, dire, crier, canaux) ou seulement la guilde et
+  les officiers ; aussi quand un membre se connecte ou se déconnecte.
+- Le nom du main : son prénom, son nom complet, ou les deux prénoms, avec un aperçu.
+
 ## L'Armurerie
 
 Le jeu ne donne ni le niveau d'un métier ni les recettes d'un membre. L'Armurerie de Blizzard,
@@ -452,6 +464,10 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Fiche de l'Armurerie** (sous la précédente) | coché |
 | Alts | **Partager mes personnages avec la guilde** | coché |
 | | vos personnages : le principal (**Automatique**), **Pas à moi** | automatique |
+| Discussion | **Afficher le main d'un membre qui parle sur un alt** | décoché |
+| | **Où** : Partout, ou Guilde et officiers seulement | partout |
+| | **Aussi quand un membre se connecte ou se déconnecte** | coché |
+| | **Le nom du main** : son prénom, son nom complet, ou les deux prénoms | son prénom |
 | Groupes | **Tableau des groupes de la guilde** | coché |
 | | **Annoncer chaque nouvelle candidature dans la discussion** | coché |
 | | **Jouer un son à chaque nouvelle candidature** | coché |
@@ -696,6 +712,18 @@ character confirms it itself: nobody can add themselves to you.
 - Untick **Share my characters with the guild** to stop: your link is withdrawn at once, and
   the directory goes back to the notes.
 - Public notes stay the rule for everyone without the addon.
+
+### The main in chat
+
+Optional: Options > Parse Partout > **Chat**, **Show a guildmate's main when they speak on an
+alt**. When a guildmate speaks on an alt, their main follows their name:
+`[Ombrelune Vaillefer (Garance)]: leaving in 5?`
+
+- Sure links only: those the addon confirmed, and `Main: First Surname` notes. Never a guessed
+  link, never your own messages.
+- Everywhere (guild, whispers, party, raid, say, yell, channels) or guild and officer chat only;
+  also when a guildmate logs in or out.
+- The main's name: their first name, their full name, or both first names, with a preview.
 
 ### The Armory
 
@@ -985,6 +1013,10 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **Armory sheet** (under the previous one) | ticked |
 | Alts | **Share my characters with the guild** | ticked |
 | | your characters: the main (**Automatic**), **Not mine** | automatic |
+| Chat | **Show a guildmate's main when they speak on an alt** | unticked |
+| | **Where**: Everywhere, or Guild and officer chat only | everywhere |
+| | **Also when a guildmate logs in or out** | ticked |
+| | **The main's name**: their first name, full name, or both first names | first name |
 | Groups | **Guild group board** | ticked |
 | | **Say each new application in chat** | ticked |
 | | **Play a sound for each new application** | ticked |
