@@ -32,6 +32,7 @@ Hello.lua
 Ask.lua
 Share.lua
 Alts.lua
+ChatMains.lua
 CraftersData.lua
 CraftersSlots.lua
 CraftersNeeds.lua
@@ -46,6 +47,7 @@ Accounts.lua
 Comm.lua
 ShareLive.lua
 AltsLive.lua
+ChatMainsLive.lua
 GroupesLive.lua
 Annuaire.lua
 GuildMapData.lua
