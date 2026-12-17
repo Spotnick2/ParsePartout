@@ -1,10 +1,14 @@
 -- Comm.lua: ParsePartout's guild transport (#18), and the live version check
 -- built on it. The transport is the base later features share (#3, #4):
 --   - the prefix "ParsePartout", registered at load;
---   - sending through ChatThrottleLib (vendored, NORMAL priority), whose
---     callback says whether the message left; without the library, the
---     client's own call, whose result says it. A callback that never comes
---     counts as a failure after SEND_TIMEOUT;
+--   - sending through ChatThrottleLib (vendored; NORMAL priority unless the
+--     sender says, the shared records BULK), whose callback says whether the
+--     message left; without the library, the client's own call, whose result
+--     says it. A callback that never comes counts as a failure after
+--     SEND_TIMEOUT. A ChatThrottleLib whose queue isn't v32's (another
+--     addon's newer copy) is never handed a message: its queue couldn't be
+--     guarded, so our own pacer sends instead, one line per PACE s, each
+--     checked as it leaves (#5, F6);
 --   - receiving: every argument checked for a secret before anything else,
 --     our own GUILD echo dropped (the server echoes it as "First Surname"),
 --     except for the kinds in KEEP_ECHO, the text decoded (Wire) and handed
@@ -19,6 +23,7 @@ PP.Comm = Comm
 
 Comm.PRIORITY = "NORMAL"
 Comm.SEND_TIMEOUT = 10
+Comm.PACE = 0.5                 -- s between the pacer's lines
 Comm.QUEUE = "ParsePartout"     -- our own pipe in ChatThrottleLib's queue
 -- The kinds whose GUILD echo reaches their handler: a "!pp" claim (#90) wins
 -- only once its own echo is back (docs/CRAFTERS-CHAT.md 5.3, Codex F2).
@@ -59,9 +64,16 @@ end
 -- not leave in combat or after a loading screen); a no from it is reported
 -- as "stale". A message already reported (its timeout) never leaves: its
 -- sender has moved on, and may have sent it again.
-local function guardQueued(ctl, text, target, guild, still, held)
-    local prio = type(ctl.Prio) == "table" and ctl.Prio[Comm.PRIORITY]
-    local pipe = type(prio) == "table" and type(prio.ByName) == "table" and prio.ByName[Comm.QUEUE]
+-- Whether this ChatThrottleLib's queue for prio is v32's shape, the one the
+-- guard knows: checked BEFORE a message is handed to it (F6).
+local function guardable(ctl, prio)
+    local p = type(ctl.Prio) == "table" and ctl.Prio[prio]
+    return type(p) == "table" and type(p.ByName) == "table"
+end
+
+local function guardQueued(ctl, prio, text, target, guild, still, held)
+    local p = type(ctl.Prio) == "table" and ctl.Prio[prio]
+    local pipe = type(p) == "table" and type(p.ByName) == "table" and p.ByName[Comm.QUEUE]
     local msg = type(pipe) == "table" and pipe[#pipe]
     if type(msg) ~= "table" or msg[2] ~= text or msg[4] ~= target or type(msg.f) ~= "function" then return end
     local send = msg.f
@@ -73,12 +85,34 @@ local function guardQueued(ctl, text, target, guild, still, held)
     end
 end
 
+-- The pacer: lines in order, one per PACE s, each checked as it leaves.
+local paced, pacing = {}, false
+local function pace()
+    local m = table.remove(paced, 1)
+    if not m then pacing = false return end
+    if not m.held.over then
+        if m.guild == nil or API.GuildKey() ~= m.guild then
+            m.finish(false, "guild")
+        elseif m.still and not m.still() then
+            m.finish(false, "stale")
+        else
+            local ok, result = pcall(C_ChatInfo.SendAddonMessage, Wire.PREFIX, m.text, m.channel, m.target)
+            if not ok then m.finish(false, "error") else m.finish(result == 0, result) end
+        end
+        C_Timer.After(Comm.PACE, pace)
+    else
+        pace()                          -- reported already (its timeout): the next one at once
+    end
+end
+
 -- Sends one line. done(ok, code), if given, is called exactly once: when the
 -- message left (ok), or failed or never reported (code: the client's result,
 -- "error" or "timeout"). A message that doesn't fit was never built (Wire).
 -- still(), optional, must say yes when the message leaves, now or later from
--- ChatThrottleLib's queue; otherwise it never does (code "stale").
-function Comm.Send(text, channel, target, done, still)
+-- ChatThrottleLib's queue or the pacer; otherwise it never does (code
+-- "stale"). prio, optional: ChatThrottleLib's priority (NORMAL).
+function Comm.Send(text, channel, target, done, still, prio)
+    prio = prio or Comm.PRIORITY
     local called, held = false, {}
     local function finish(ok, code)
         if called then return end
@@ -94,10 +128,17 @@ function Comm.Send(text, channel, target, done, still)
     if still and not still() then return finish(false, "stale") end
     local ctl = rawget(_G, "ChatThrottleLib")
     if type(ctl) == "table" and type(ctl.SendAddonMessage) == "function" then
-        local ok = pcall(ctl.SendAddonMessage, ctl, Comm.PRIORITY, Wire.PREFIX, text, channel, target, Comm.QUEUE,
+        if not guardable(ctl, prio) then
+            paced[#paced + 1] = { text = text, channel = channel, target = target, finish = finish, still = still,
+                                  guild = guild, held = held }
+            if done then C_Timer.After(Comm.SEND_TIMEOUT, function() finish(false, "timeout") end) end
+            if not pacing then pacing = true; pace() end
+            return
+        end
+        local ok = pcall(ctl.SendAddonMessage, ctl, prio, Wire.PREFIX, text, channel, target, Comm.QUEUE,
             function(_, didSend, result) finish(didSend == true, held.stale and "stale" or result) end)
         if not ok then return finish(false, "error") end
-        if not called then guardQueued(ctl, text, target, guild, still, held) end
+        if not called then guardQueued(ctl, prio, text, target, guild, still, held) end
         if done then C_Timer.After(Comm.SEND_TIMEOUT, function() finish(false, "timeout") end) end
         return
     end
@@ -258,6 +299,7 @@ API.RegisterEvents(frame, { "CHAT_MSG_ADDON", "PLAYER_LOGIN", "PLAYER_ENTERING_W
                             "PLAYER_REGEN_ENABLED" })
 
 Comm._test = {
-    reset = function() registered, check, hello = false, nil, nil end,
+    reset = function() registered, check, hello, paced, pacing = false, nil, nil, {}, false end,
+    paced = function() return paced end,
     store = store,
 }

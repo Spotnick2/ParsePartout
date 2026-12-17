@@ -244,6 +244,9 @@ end
 function WoW.newCTL()
     return {
         version = 32,
+        -- v32's queue shape, empty: Comm hands messages only to a library whose
+        -- queue it can guard (#5, F6); this double never queues in it.
+        Prio = { ALERT = { ByName = {} }, NORMAL = { ByName = {} }, BULK = { ByName = {} } },
         SendAddonMessage = function(self, prio, prefix, text, chattype, target, queueName, callback, arg)
             assert(#text <= 255, "ChatThrottleLib: message too long")
             local m = { prio = prio, prefix = prefix, text = text, chattype = chattype, target = target,
@@ -950,3 +953,8 @@ end
 
 -- "!pp" questions (#90): IsInInstance answers WoW.inInstance.
 function IsInInstance() return WoW.inInstance == true, WoW.inInstance and "party" or "none" end
+
+-- WowTestKit #149: GetServerTime (the shared records' revs, #5): a fixed
+-- epoch plus the stub clock, so it moves with WoW.advance.
+WoW.serverEpoch = WoW.serverEpoch or 1797000000
+function GetServerTime() return WoW.serverEpoch + math.floor(WoW.now or 0) end
