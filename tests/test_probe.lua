@@ -661,6 +661,19 @@ do
 
     SlashCmdList.FOREVERPROBE("partout moi Hugo Vertpré, inès roucas")
     eq(#Co.db().other, 2, "moi saves the owner's other-account names")
+    local okSetup, whySetup = Co.setupCheck()
+    check(okSetup, "the setup passes when every declared name is one roster row")
+    SlashCmdList.FOREVERPROBE("partout moi Hugo Vertpré, Inès Rouca")
+    okSetup, whySetup = Co.setupCheck()
+    check(not okSetup and whySetup:find("Inès Rouca (not on the roster)", 1, true), "  a mistyped name fails it, and is named")
+    SlashCmdList.FOREVERPROBE("partout moi Hugo Vertpré, inès roucas")
+    local held, heldOwn = WoW.guild.members, {}
+    for k, v in pairs(Co.db().own) do heldOwn[k] = v end
+    WoW.guild.members = {}   -- (the stub's player GUID then is a default one, recorded: put back)
+    okSetup, whySetup = Co.setupCheck()
+    WoW.guild.members = held
+    Co.db().own = heldOwn
+    check(not okSetup and whySetup:find("isn't complete", 1, true), "  so does a roster not complete yet")
     local s = Co.scan("test")
     check(s ~= nil, "a scan runs")
     eq(#s.chars, 3, "  the owner's three characters on the roster are reported")
@@ -762,7 +775,13 @@ do
     chat("CHAT_MSG_SYSTEM", "|Hplayer:Carl Martin|h[Carl Martin]|h has come online.", "", "")
     chat("CHAT_MSG_SYSTEM", "Carl Martin has gone offline.", "", "")
     chat("CHAT_MSG_SYSTEM", "You are now AFK.", "", "")
+    -- A member who joins: the roster update makes the next line read a fresh roster.
+    table.insert(WoW.guild.members, { name = "Noé Arcand", rank = 5, level = 5, class = "WARRIOR", online = true, guid = "Player-1-0000D0D0" })
+    WoW.fire("GUILD_ROSTER_UPDATE")
+    chat("CHAT_MSG_OFFICER", "bonjour", "Noé Arcand", "Player-1-0000D0D0")
+    table.remove(WoW.guild.members)
     local ch = PartoutProbeDB.comptes.chat
+    eq(ch.CHAT_MSG_OFFICER.outside.guidOnRoster, 1, "a member who just joined is on the roster after its update")
     eq(ch.CHAT_MSG_GUILD.outside.guidRosterUnknown, 1, "a line heard before the roster is complete: unknown")
     eq(ch.ERR_FRIEND_OFFLINE_S.outside.nameRosterUnknown, 1, "  an offline line too")
     eq(ch.CHAT_MSG_GUILD.outside.n, 4, "guild lines are counted by context")

@@ -413,7 +413,8 @@ local CHAT = { "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_PARTY", "CHAT_MSG
                "CHAT_MSG_RAID_LEADER", "CHAT_MSG_WHISPER", "CHAT_MSG_SAY" }
 -- The roster for the chat verdicts: nil while it isn't complete (at load, or
 -- names secret), so a line heard then is counted "roster unknown", never a
--- miss (Codex on #174). A complete read is kept 30 s, an incomplete one 5 s.
+-- miss (Codex on #174). A complete read is kept 30 s, or until the next
+-- GUILD_ROSTER_UPDATE; an incomplete one 5 s.
 local rosterCache = { at = -1000 }
 local function rosterIndex()
     if GetTime() - rosterCache.at > (rosterCache.complete and 30 or 5) then
@@ -487,10 +488,13 @@ local function onChat(event, text, _, _, _, _, _, _, _, _, _, _, guid)
     end
 end
 local chatFrame = CreateFrame("Frame")
-local chatEvents = { "CHAT_MSG_SYSTEM" }
+local chatEvents = { "CHAT_MSG_SYSTEM", "GUILD_ROSTER_UPDATE" }
 for _, e in ipairs(CHAT) do chatEvents[#chatEvents + 1] = e end
 Probe:RegisterEvents(chatFrame, chatEvents)
 chatFrame:SetScript("OnEvent", function(_, event, ...)
+    -- A roster update: the next line is judged on a fresh read, so a member
+    -- who just joined isn't counted off the roster (Codex on #174).
+    if event == "GUILD_ROSTER_UPDATE" then rosterCache.at = -1000 return end
     local ok, err = pcall(onChat, event, ...)
     if not ok then say("chat listener error: " .. show(err)) end
 end)
@@ -516,6 +520,31 @@ Probe:Command("chat", function() chatReport() end, "#63: what chat lines carried
 local loader = CreateFrame("Frame")
 Probe:RegisterEvents(loader, { "PLAYER_LOGIN" })
 loader:SetScript("OnEvent", function() if PartoutProbeDB then recordSelf() end end)
+
+-- The first step: a complete roster, and EVERY declared name exactly one
+-- roster row, else the names to fix are said (the owner's own names), so a
+-- typo can't silently drop a character from A1 and A2 (Codex on #174).
+local function setupCheck()
+    recordSelf()
+    local rows, complete = roster()
+    if not complete then
+        if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+        return false, "the guild roster isn't complete yet: wait a few seconds, then press Next again"
+    end
+    local d = db()
+    if #d.other == 0 then return false, "no character declared: /fp partout moi <Name>, <Name>" end
+    local count = {}
+    for _, r in ipairs(rows) do local k = lower(r.name); count[k] = (count[k] or 0) + 1 end
+    local bad = {}
+    for _, n in ipairs(d.other) do
+        local c = count[lower(n)] or 0
+        if c ~= 1 then bad[#bad + 1] = n .. (c == 0 and " (not on the roster)" or " (several rows)") end
+    end
+    if #bad > 0 then return false, "fix with /fp partout moi, then Next: " .. table.concat(bad, ", ") end
+    local mine, other = 0, 0
+    for _, o in pairs(owners(rows)) do if o.kind == "other" then other = other + 1 else mine = mine + 1 end end
+    return true, string.format("%d character(s) of this account and all %d declared on the other one(s) found on the roster", mine, other)
+end
 
 local function rosterComplete()
     local _, complete, total = roster()
@@ -558,16 +587,9 @@ end, "one scan now: the account predicate, the club and Battle.net over the rost
 
 Probe:Steps("comptes", {
     title = "Alts (#5): which client APIs know your characters on both accounts",
-    rev = 2,
+    rev = 3,
     { text = "Two clients:\n- THIS one on a character of one account, in Parse Partout;\n- your OTHER account's client logged in on a guild character.\n\nOut of combat. Type /fp partout moi <Name>, <Name> with the names of ALL your guild characters on your OTHER account(s), then press Next.",
-      check = function()
-          recordSelf()
-          local rows = roster()
-          local own = owners(rows)
-          local mine, other = 0, 0
-          for _, o in pairs(own) do if o.kind == "other" then other = other + 1 else mine = mine + 1 end end
-          return other > 0, string.format("%d character(s) of this account and %d declared on the other one(s) found on the roster", mine, other)
-      end },
+      check = function() return setupCheck() end },
     { text = "Both clients online: scanning.", auto = true, run = function() eventsSince(); return true end,
       check = scanStep("both online") },
     { text = "On your OTHER client, log out to the character screen and stay there. Wait 30 seconds, then press Next.",
@@ -596,4 +618,4 @@ Probe:Steps("comptes", {
 
 NS._test = NS._test or {}
 NS._test.comptes = { scan = scan, cost = cost, roster = roster, owners = owners, ownerList = ownerList, eventsSince = eventsSince,
-                     recordSelf = recordSelf, M = M, db = db }
+                     recordSelf = recordSelf, setupCheck = setupCheck, M = M, db = db }
