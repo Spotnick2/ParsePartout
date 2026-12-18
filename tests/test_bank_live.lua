@@ -462,6 +462,32 @@ eq(bq("Bruno Lefort"), nil, "  the newer one not asked before its own delay")
 Live.DELAY_MIN, Live.DELAY_MAX = dmin, dmax
 answer("Dora Faure", older)
 
+-- A finished pull's timers never move the next one on (V3): pull A answered
+-- at once, pull B started before A's first-line timer fires.
+fresh()
+local cool, dmin2, dmax2 = Live.COOLDOWN, Live.DELAY_MIN, Live.DELAY_MAX
+Live.COOLDOWN, Live.DELAY_MIN, Live.DELAY_MAX = 0, 5, 5
+local A = snapOf("core:orange", "Parse Orange", T + 130, BANKALT, 3, { ["2589"] = 75 })
+local B = snapOf("core:orange", "Parse Orange", T + 140, BANKALT, 3, { ["2589"] = 76 })
+announce("Bruno Lefort", Bank.Identity(A).text)
+untilAsked(Live.TICK * 2)
+local askedA = GetTime()
+answer("Bruno Lefort", A)
+eq(banks()["core:orange"].items["2589"], 75, "V3: pull A answered at once")
+clear()
+announce("Gaspard Roy", Bank.Identity(B).text)
+announce("Hugo Petit", Bank.Identity(B).text)
+untilAsked(Live.TICK * 2)
+eq(bq("Gaspard Roy"), Bank.Identity(B).text, "  pull B: Gaspard asked first")
+local askedB = GetTime()
+check(askedB - askedA < Live.FIRST, "  (before A's first-line timer)")
+WoW.advance(askedA + Live.FIRST + 0.5 - GetTime())
+eq(bq("Hugo Petit"), nil, "  A's timer fired: Hugo not asked, B keeps Gaspard")
+WoW.advance(askedB + Live.FIRST + 0.5 - GetTime())
+eq(bq("Hugo Petit"), Bank.Identity(B).text, "  Gaspard's own first-line timer: Hugo next")
+answer("Hugo Petit", B)
+Live.COOLDOWN, Live.DELAY_MIN, Live.DELAY_MAX = cool, dmin2, dmax2
+
 -- The switch off: inert.
 fresh()
 PP.Settings.SetBank(false)

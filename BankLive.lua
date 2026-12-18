@@ -253,10 +253,13 @@ function ask()
     local c = P.ids[P.idx]
     local h = c.holders[P.h]
     P.gen = (P.gen or 0) + 1
-    local gen, holder = P.gen, h
+    local pull, gen, holder = P, P.gen, h
     P.holder, P.parts, P.n, P.got = h, {}, nil, 0
     local line = Wire.Encode("BQ", c.e.text)
-    local function current() return P and P.gen == gen end
+    -- The pull this request belongs to, not only its generation: each pull
+    -- starts its own at 1, and a finished pull's timer must never move the
+    -- next one on (V3, CORE-BANK.md 7.6).
+    local function current() return P ~= nil and P == pull and P.gen == gen end
     -- A holder counts as tried only once our BQ has left (Codex on #215): a
     -- request the guards held back (combat, a raid) ends this pull, the
     -- holder still a candidate after the restriction and the cooldown.
