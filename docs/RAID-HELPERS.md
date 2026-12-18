@@ -274,25 +274,80 @@ the stimulus, started by the owner's own click.
   the countdown comes from the spell's known cooldown, never from reading it (#196, #199).
   Forever re-ids some spells (Buffy's note): #199 confirms its own spells' ids.
 
-**`raidsoir`: a raid night, the second account in the raid.**
-- **M2** `READY_CHECK`, `READY_CHECK_CONFIRM`, `READY_CHECK_FINISHED` and
-  `GetReadyCheckStatus(unit)`: plain or secret, in town and in front of a boss (#205).
-- **M3** At that ready check: `ShouldAurasBeSecret()`, the player's own aura read, one group
-  member's index walk, `ADDON_RESTRICTION_STATE_CHANGED`'s states, and M4 again (#197, #198,
-  #210). A blocked read is unknown; a by-name nil never proves an absence.
-- **M5** For each raid member: `UnitGroupRolesAssigned` (GlassRaidFrames saw `DAMAGER` on a
-  priest: check it on the raid's known healers), `UnitPowerType`, `UnitPowerMax` (plain or
-  secret), and the measured curve technique on raid tokens, out of combat and in combat (#204).
-- **M8** An addon message on RAID from the second account, in combat at a boss: delivered or not,
-  and its payload readable (#199, #212).
-- **M9** A raid member's real death and return in combat: which transitions are seen (`UNIT_DIED`
-  and `UnitIsDeadOrGhost` are known to work in a two-person raid, GlassRaidFrames) (#202, #212).
-- **M10** `ENCOUNTER_START` and `ENCOUNTER_END` on Forever's raid bosses: fired, their payload, a
-  wipe's, and whether one ever goes missing as in GlassPearls' dungeon (#211, #212, #213).
+**`raidsoir`: a raid night, the second account in the raid.** Only what no sibling measured
+(a sweep of the sibling repos' probe docs and the porting guide, 2026-12-18); each item cites
+what is already known, so the probe reads only the gap.
+- **M2** The ready check, at a raid in front of a boss: `READY_CHECK`, `READY_CHECK_CONFIRM`,
+  `READY_CHECK_FINISHED` and `GetReadyCheckStatus(raidN)` for every member, plain or secret
+  (#205). Known: `GetReadyCheckStatus("player")` waiting/ready/nil in a party out of combat
+  (LibShowcase, 70959); the raid tokens and a boss are the gap.
+- **M3** At that ready check, out of combat in the raid: `ShouldAurasBeSecret()` and
+  `ADDON_RESTRICTION_STATE_CHANGED`'s states, then the player's own aura walk and one raid
+  member's, and M4 again (#197, #198, #210). Known: at a dungeon boss the Encounter and Chat
+  restrictions go active **before the pull** and auras turn secret out of combat
+  (GlassActionBars, 71037); aura reads are plain out of combat in the open world and throw in
+  combat (Priestly, GlassRaidFrames). The gap is a raid's ready check, between pulls. A blocked
+  read is unknown; a by-name nil never proves an absence.
+- **M5** For each raid member: `UnitGroupRolesAssigned`, `UnitPowerType`, `UnitPowerMax` (plain
+  or secret) on `raidN`, and the alpha curve into `UnitPowerPercent` on those tokens, out of
+  combat and in combat (#204). Known: roles plain but a priest reads `DAMAGER` (one spec per
+  class, GlassRaidFrames 70009), so healers can't be told by role; current power secret for every
+  unit, the max plain only for your own (GlassUnitFrames); the curve works with a secret max on
+  your own units (the porting guide, 70009). The gap is `raidN`, and how a healer is told apart.
+- **M8** An addon message on RAID from the second account at a boss, in combat: its result and
+  whether it arrives (#199, #212). Known: PARTY and RAID deliver in combat in the open world, 0
+  is success, 3 a throttle, 5 not grouped (NodeRadar, 70790); the Chat restriction goes active at
+  a boss (GlassActionBars), so the boss is the gap.
+- **M9** A raid member's real death and return in combat: `UNIT_DIED` for a player, then
+  `UnitIsDeadOrGhost`, `INCOMING_RESURRECT_CHANGED`, `UnitHasIncomingResurrection` and the return
+  (#202, #212). Known: the combat log is forbidden (Stakeout); `UNIT_DIED` carries a GUID for
+  nearby NPC deaths, in combat too (Stakeout, ForeverCombatAssistant); `UnitIsDeadOrGhost` plain
+  in combat for a party member (GlassRaidFrames); a party member's `UNIT_SPELLCAST_SUCCEEDED`
+  spell id is secret (Magely, 70959), so a battle rez can't be seen from its cast.
+- **M10** `ENCOUNTER_START` and `ENCOUNTER_END` at Forever's raid bosses: a kill's and a wipe's
+  (#211, #212, #213). Known in a dungeon: both plain, DungeonEncounter ids, the end while still
+  in combat, no `BOSS_KILL`, and a summoned boss's end missing (GlassPearls, 71346). The gap is
+  raids, and a wipe.
 - **M11** The actual Judgement of Wisdom on `boss1` or `target` in combat: identified while
-  present, or not. A throwing read or an unusable identity ends it (#203).
-- **M12** The loot window after a boss: `LOOT_READY`, `LOOT_OPENED`, the slots' links and
-  `GetLootSourceInfo`, on two clients, under the guild's loot mode (#213).
+  present, or not (#203). Known: an aura index read throws in combat (Priestly); Blizzard's own
+  aura container shows a player's debuffs on an enemy (GlassActionBars), addon code doesn't read
+  them. A throwing read or an unusable identity ends it.
+- **M12** The loot window after a raid boss: `LOOT_READY`, `LOOT_OPENED`, `GetLootSlotLink` and
+  `GetLootSourceInfo`, on two clients, under the guild's loot mode (#213). Known in a dungeon:
+  rows readable at `LOOT_READY`, `GetLootSourceInfo` plain creature GUIDs, a second
+  `LOOT_READY` after `LOOT_OPENED`, nothing secret (GlassPearls). The gap is a raid's loot mode
+  and the link read.
+
+**`outils`: in town, the two characters in one raid group (#206).** No raid night: a raid
+group of two, this client leader first, a training dummy and any NPC to mark. Each button below
+is built exactly as section 8.2 binds it.
+- **M13** The bar's secure buttons (`SecureActionButtonTemplate`, Blizzard's
+  `SECURE_ACTIONS.raidtarget`):
+  - a mark button (`*type1` `raidtarget`, `action` `set`, `shift-action1` `clear`): left click on
+    an unmarked target, on one already wearing that mark, on one wearing another mark;
+    Shift-left on a target wearing another mark. `set` compares `GetRaidTargetIndex(unit)`, which
+    reads secret on a marked unit (Stakeout): does the compare work in secure code, or raise?
+    Out of combat and in combat (the dummy). `clear` and `clear-all` compare nothing;
+  - « Effacer » (`type1`/`action1` `clear`, `type2`/`action2` `clear-all`);
+  - « Suivante » (`type1` `raidtarget`, `action1` `set`, `useOnKeyDown` false, both edges
+    registered): one mark per click, on the release; `PostClick`'s calls per click and their
+    `down`; `SetAttribute("marker", n)` from `PostClick` out of combat; a right click places
+    nothing (no `type2`) and its ordinary handler resets the order, on an unmarked target too;
+  - `SetAlpha` on the bar in combat (the porting guide measured it on 70959: checked on these
+    buttons);
+  - the visibility driver `[@raid1,exists] show; hide` (the porting guide: `[group:raid]` reads
+    false in combat): the bar **stays shown when combat starts**, hides when this character is
+    removed from the raid in combat, shows again when invited back;
+  - permission, the other character leader: this character a plain member, promoted to
+    assistant, demoted, then « tout le monde est assistant » on and off. At each step: a mark,
+    `clear-all`, `DoReadyCheck`, `DoCountdown(10)`, each refused or not and the client's message,
+    `ADDON_ACTION_BLOCKED`/`FORBIDDEN`; `UnitIsGroupLeader("player")`,
+    `UnitIsGroupAssistant("player")` and `IsEveryoneAssistant()` (plain or secret: does the third
+    change the second?); which of `GROUP_ROSTER_UPDATE`, `PARTY_LEADER_CHANGED` and
+    `PARTY_LEADER_CHANGED`'s neighbours fire; a demotion in combat: the buttons harmless;
+  - the countdown: one left to finish on its own (which events fire, and when), and one started
+    by the other client, cancelled from this one as assistant; `START_PLAYER_COUNTDOWN`'s
+    `timeRemaining` plain or secret.
 
 Results with the build go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the porting guide.
 
@@ -303,6 +358,9 @@ Results with the build go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the
 - **PR C**: the repair bot (#196), after M6c: seen by each client, nothing sent. `Comm.Send`'s
   group channels (section 3.5) come with the first feature that needs them: #196 only if M6c
   sends it to its fallback, else #199.
+- **PR D**: the raid tools bar's plan (section 8) and the probe's `outils` (M13) and `raidsoir`
+  (M2 to M12) procedures; no addon code.
+- **PR E**: the raid tools bar (#206), after M13.
 - Then one PR per step of the roadmap, each planned in its own issue once its measurements are in.
 
 ## 7. Decided in the review (Codex, round 1)
@@ -311,3 +369,122 @@ Results with the build go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the
    zone events, no roster gate; no second read (M0 found the first right).
 2. One `PLUGIN_API` for both plugins, each with its own `ns.ok`.
 3. The order holds; #205's responses may ship on M2 alone.
+
+## 8. Step 3: the raid tools bar (#206)
+
+A small movable bar, « Outils de raid », for a raid's leader and assistants: marks for a trash
+pack, a ready check and a pull countdown, all the game's own, so raiders without Parse Partout
+see them. A feature of the plugin, **off by default** (the issue: opt-in), in raids.
+
+### 8.1 What it shows
+
+Two sections, each with its own switch so a player who has these in another addon hides them
+(the issue):
+1. **Marks**: the eight marks, skull first (a left click puts that mark on the target,
+   Shift-left-click clears the target's mark); **« Effacer »** (a left click clears the target's
+   mark, a right click clears every mark); **« Suivante »**, the next mark of the order: the
+   player targets a mob and clicks, then the next, and so on, its icon showing the mark it will
+   place. A right click on it starts the order again; the end of combat does too (the pack is
+   dead).
+2. **Ready check and pull**: **« Appel »** (`C_PartyInfo.DoReadyCheck()`; its results are
+   #205's) and **« Pull 10 »** (`C_PartyInfo.DoCountdown(n)`, the seconds from the setting: 5, 10
+   or 15). While a countdown runs, whoever started it, the same button reads « Annuler » and
+   cancels it (`DoCountdown(0)`). Nothing is written to chat or announced: the game's own
+   countdown is what raiders see (the issue: never echo another addon's).
+
+The order is fixed for now: skull, cross, moon, square (8, 7, 5, 6, the issue's); past its last
+mark it stays on the last. An order of the player's own is a follow-up if the guild asks. World
+markers are not in this step (the issue: a follow-up). No auto-marking, ever: every mark is one
+click of the player's on their own target.
+
+### 8.2 How it marks
+
+Blizzard's own secure action (`SecureTemplates.lua`, `SECURE_ACTIONS.raidtarget`) calls the
+protected `SetRaidTarget`; no macro text. Each attribute names its mouse button (a bare `type`
+would act on every button):
+
+| Button | Attributes |
+|---|---|
+| A mark | `*type1` `raidtarget`, `action` `set`, `shift-action1` `clear`, `marker` its index |
+| « Effacer » | `type1` `raidtarget`, `action1` `clear`; `type2` `raidtarget`, `action2` `clear-all` |
+| « Suivante » | `type1` `raidtarget`, `action1` `set`, `marker` the order's current mark; no `type2` |
+
+- `set` never toggles: a second click on a target already wearing that mark keeps it. It
+  compares the secret `GetRaidTargetIndex` in secure code; if M13 finds that raises, only the
+  setting buttons fall back to `/tm !N` macros (Stakeout measured those); `clear` and
+  `clear-all` stay as they are.
+- **« Suivante »** registers both mouse edges with `useOnKeyDown` false, so its action runs on
+  the release (for a real mouse click Blizzard's code acts on the release anyway). Its
+  `PostClick` (our code) advances the order **once per left-button release**, out of combat,
+  while the feature is on, with permission and a target; it then sets the next `marker` and the
+  icon together. In combat an attribute can't change, so the button keeps its mark until the
+  end of combat (its tooltip says so). A right click has no secure action: its handler resets
+  the order, out of combat only. Advancing counts eligible clicks: a mark can't be confirmed by
+  reading it back (secret).
+- No restricted snippet (`SecureHandlerWrapScript`): an in-combat advance is a follow-up, only
+  if asked.
+
+### 8.3 Who may use it, and when it shows
+
+- **Shown in a raid group only**, through a state driver, **`[@raid1,exists] show; hide`**: the
+  client runs it securely, in combat too. `[group:raid]` can't be used: it reads false in combat,
+  in a state driver as well (the porting guide, 70450), so the bar would vanish at each pull.
+- **Permission**: in a raid, marks, the ready check and the countdown are the leader's and the
+  assistants' (or everyone's with « tout le monde est assistant »). Read from
+  `UnitIsGroupLeader("player")`, `UnitIsGroupAssistant("player")` and, unless M13 shows the
+  second already follows it, `IsEveryoneAssistant()`, secret-checked, on the events M13 finds
+  firing at a promotion, a demotion and that toggle, and at Enable. Without permission the bar
+  is dimmed (`SetAlpha`, allowed in combat), its tooltips say why, and « Appel » and « Pull »
+  (ordinary buttons) are disabled; a mark's click is refused by the client (M13 records how). An
+  unreadable permission disables the ordinary buttons until a readable one returns; the
+  protected ones are the client's to refuse.
+- **Moving it**: dragged by its handle, out of combat only (a secure frame can't move in
+  combat), its place saved (`raidToolsPos`), with a « Verrouiller » setting.
+
+### 8.4 In the plugin
+
+- A row in `Gate.FEATURES`: `{ key = "tools", setting = "raidTools", where = { raid = true } }`,
+  `raidTools` **off** by default. Turning it on loads the plugin in a raid like any feature.
+- `Enable`: the bar is built once, out of combat (the plugin loads out of combat; an `Enable` in
+  combat, raid A to raid B in a fight, waits for `PLAYER_REGEN_ENABLED`), then its driver
+  registered.
+- **`Disable` is immediate for everything but the protected frame** (the kill switch, section
+  3.3): the events unregistered, « Appel » and « Pull » disabled, the order's advance and reset
+  stopped, the countdown's label timer cancelled. Out of combat the driver is unregistered and
+  the bar hidden at once; in combat only those two wait for `PLAYER_REGEN_ENABLED`, and the
+  bar's mark buttons, which can't be hidden, are dimmed meanwhile. The deferred step compares
+  `ns.Activation("tools")` with the number it captured (`ns.Current` can't be used there: it is
+  false once the feature is off), so an off then on before the end of combat, or leaving the
+  instance in a fight, does the right thing.
+- **Settings while it runs**: `Raid.Refresh()` calls nothing for a feature that stays on in the
+  same context, so the feature has its own `Apply()`, called by its setters and on a language
+  change (`PP.Raid.Apply(key)` when the plugin is loaded): the sections' layout, the pull's
+  seconds, the lock, the texts. A change in combat is recorded and applied at the end of
+  combat; the order's cursor resets with it.
+- **The countdown button**: « Annuler » from `START_PLAYER_COUNTDOWN` to
+  `CANCEL_PLAYER_COUNTDOWN`, or until its `timeRemaining` runs out if M13 finds a natural end
+  fires nothing (a new start replaces the previous expiry). Both events are
+  `SecretInChatMessagingLockdown` in the client's documentation: a secret `timeRemaining`
+  means « Annuler » until a cancel or a fixed 15 s.
+- Settings: `raidTools` (off), `raidToolsMarks`, `raidToolsPull` (on), `raidToolsPullSeconds`
+  (10), `raidToolsLock` (off), all on the « Raid et donjons » page under the feature's switch.
+- Files: `Plugins/Raid/Tools.lua` (pure: the order, its advance and reset, permission from the
+  reads, the layout from the switches, the countdown button's state) and
+  `Plugins/Raid/ToolsLive.lua` (the frames, the attributes, the events).
+
+### 8.5 Tests
+
+The pure core (the order: advance once per eligible release, reset on a right click, at the end
+of combat and on a settings change; permission with secrets and unreadable reads; the layout;
+the countdown's state with a natural end and a secret `timeRemaining`), and the live file through
+the stub's secure buttons: each button's attributes as the table says, the driver's condition,
+nothing protected changed in combat until its end, Disable immediate for the ordinary buttons
+and deferred for the frame (off then end of combat, off then on before it, leaving the instance
+in a fight), `Apply` on a setting and a language change, inert when off.
+
+### 8.6 In game (its PR)
+
+The bar loads only in a raid instance, so the two characters, in a raid group, walk into any
+raid's entrance (no boss needed), then a real raid: the marks on mobs, « Suivante » through the
+order and its reset after a fight, « Appel » and « Pull 10 » then « Annuler » seen on the other
+client, the bar dimmed as a plain member, hidden on leaving the group.
