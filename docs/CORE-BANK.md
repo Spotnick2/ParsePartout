@@ -320,7 +320,8 @@ account. That is accepted for v1.
 ## 7. The view (PR D)
 
 The owner's calls (2026-12-18):
-- AltStable's Warband Bank layout, in a native window with Forever's look.
+- AltStable's Warband Bank layout, in a native window with Forever's look (then dressed as the
+  game's guild bank, 7.2).
 - Single and Combined kept.
 - AltStable's bottom switch (Personal Bank / Warband) becomes **Banque de la guilde / Banque du
   core**.
@@ -368,41 +369,55 @@ V1 and V3 were bugs in the merged PRs B and C; D1 fixes them first, in their own
 
 ### 7.2 The window
 
-`ParsePartoutBank` is a native `PortraitFrameTemplate`, with `Window.lua`'s pattern:
-- `API.SafeFrame`, with a plain fallback;
-- the portrait `Media/Portrait.tga`;
-- movable, its place saved (`bankWindowPoint`), closed by Esc (`UISpecialFrames`) and its close
-  button.
+**Dressed as the game's own guild bank** (the owner, 2026-12-17, on Astra's mockups for #220;
+`Blizzard_GuildBankUI.xml`, Mainline, build 71542: its textures, sizes and anchors). The first
+D1 window was AltStable's Warband look in a portrait frame; the owner chose this one before #220
+merged. The layout's logic stays: the tabs, Single and Combined, the paging and the states.
 
-It has a fixed size, about 800 × 580 (no resize in v1). From the top:
+`ParsePartoutBank` is a `BasicFrameTemplate` (the vault's own), through `API.SafeFrame` with a
+plain fallback. It is movable, its place saved (`bankWindowPoint`), and closed by Esc
+(`UISpecialFrames`) and its close button. Fixed at 750 × 456: the vault's 428, plus room for the
+tabs' names in Combined. From the top:
 
-1. **The title bar:** « Banques ».
-2. **The header:**
-   - the bank's name, « Banque de la guilde » or « Banque du core Orange »;
-   - beside it, greyed, the guild it is read from (« Parse Orange »);
-   - on the right, the gold (`C_CurrencyInfo.GetCoinTextureString`, V2; « or inconnu » when
-     `m-`);
-   - under it, « Relevé il y a 3 h » (`Annuaire.Ago`). Its tooltip names the recorder as
-     `/pp banque` does: « (ce compte) », « (non vérifié) » or « un personnage hors de la
-     guilde », and the fingerprint.
-3. **The controls row:** Single and Combined (`UIPanelButtonTemplate`, the active one with
-   `LockHighlight`, as the Annuaire's, V11), and the search box (`SearchBoxTemplate`, as the
-   Annuaire's).
-4. **The grid:**
-   - The look is AltStable's: icons 34 px on a 40 px stride, a 1 px quality border, the count at
-     the bottom right (`1.2k` past 999), and empty slots as faint boxes filling the view.
-   - Single shows one tab's grid, about 16 cells a row. Combined shows three tabs side by side,
-     with « < » and « > » when there are more than three.
-   - The grid scrolls by rows with the mouse wheel and a slim scroll bar (ArmoryDrawer's).
-5. **The rail**, on the right: one icon button per tab, the tabs on screen edged in gold, their
-   names in the tooltip. « Autre » appears only while it has items.
-6. **The bottom switch:** « Banque de la guilde », then one button per core bank the player may
-   see, labelled « Banque du core Orange ». The active one is gold. A player who may see one
-   bank still sees its single button, so the window always says which bank it shows. Outside
-   Parse Partout, where an account may hold several ranks' guild banks, each guild bank button
-   says its rank: « Banque de la guilde (rang 3) » (V6).
-7. **The footer**, small and grey: « Lecture seule », and « Mise à jour en cours… » only while a
-   pull of the bank shown runs (V7).
+1. **The crest** above the frame: the vault's ornament (`UI-GuildBankFrame-EmblemBorder`) around
+   a tabard in four quarters.
+   - The bank of the player's own guild (its `src` is `API.GuildKey()`) wears the live tabard,
+     `GetGuildTabardFiles()`.
+   - Any other bank, or a guild without an emblem, wears our emblem (`Media/Logo.tga`, 40 × 40) on
+     the vault's default cloth (180159 and 180158, `UpdateTabard`'s fallback). Our emblem is never
+     drawn over a live tabard.
+   - Every quarter is set on each draw, so nothing of the bank shown before stays.
+2. **The frame:** the red marble (`GuildVaultBG`), the metal border's outer and inner rings
+   (`Corners`, `VertTile`, `HorizTile`), and the black between them.
+3. **The title plate** (`UI-TabNameBorder`): the tab shown, « Matériaux (lecture seule) », or
+   « Côte à côte (lecture seule) », or, in a state without a grid, the bank's name. The search
+   (`SearchBoxTemplate`) sits at the top right, where the vault has its own.
+4. **The grid:** the vault's slot columns (`UI-GuildBankFrame-Slots`, 100 × 311, two slots across
+   and seven down), the items in its slots, 37 px, a square quality border
+   (`Interface\Common\WhiteIconFrame`) and the count at the bottom right (`1.2k` past 999).
+   - Single shows one tab in the vault's seven columns, 98 slots. A longer tab stacks more bands
+     of columns below and scrolls, six columns across so the scroll bar has the seventh's room.
+   - Combined shows three tabs side by side, two columns each, the tab's icon and name above, with
+     « < » and « > » when there are more than three.
+5. **The rail**, outside the right edge: the vault's side tabs (`UI-GuildBankFrame-Tab`, the
+   quick-slot ring), the tabs on screen checked, their names in the tooltip. « Autre » appears
+   only while it has items.
+6. **Under the black:** the bank's name and, greyed, the guild it is read from; Un onglet and
+   Côte à côte on the right, where the vault has Retirer and Déposer, the chosen one edged in gold.
+7. **The money bar** (`ThinGoldEdgeTemplate`): « Relevé il y a 3 h » on the left (`Annuaire.Ago`;
+   its tooltip names the recorder as `/pp banque` does: « (ce compte) », « (non vérifié) » or
+   « un personnage hors de la guilde », and the fingerprint), « Mise à jour en cours… » while a
+   pull of the bank shown runs (V7), a newer record announced in gold, and the gold on the right
+   (`C_CurrencyInfo.GetCoinTextureString`, V2; « or inconnu » when `m-`).
+8. **The bank tabs** under the frame, the client's own bottom tabs (`PanelTabButtonTemplate`):
+   « Banque de la guilde », then one per core bank the player may see, « Banque du core Orange »;
+   the bank shown is the selected tab. A player who may see one bank still sees its tab, so the
+   window always says which bank it shows. Outside Parse Partout, where an account may hold
+   several ranks' guild banks, each guild bank's tab says its rank: « Banque de la guilde (rang 3) »
+   (V6). When they don't all fit, arrows page them, and a bank newly shown comes into view.
+
+A state without a grid (nothing known, announced, no items, no bank) shows its line in the black,
+with no columns, rail, search or views.
 
 **The tabs, fixed in v1.** Each has its French and English name in `Locale.lua`:
 - « Matériaux » (trade goods and reagents);
@@ -555,10 +570,11 @@ answer cooldown.
 - **`test_bank_panel.lua`, on the stub client:**
   - the window opens and closes, and its place is saved;
   - the header: name, guild, gold, age, recorder;
-  - the grid: counts and empty slots;
+  - the grid: counts, the vault's slot columns, a long tab's second band;
   - Single and Combined;
   - the rail and « Autre »;
-  - the bottom switch, for one bank and for two cores;
+  - the bank tabs, for one bank, two cores and too many to fit;
+  - the crest: the own guild's tabard, our emblem elsewhere, nothing left from the bank before;
   - the four states;
   - the search dims;
   - a tooltip's line;
@@ -739,12 +755,13 @@ only between the owner's own characters, never on GUILD or a channel.
   keeps the text; the Annuaire's « Banque » button. The background pull stays.
 
   Its in-game checklist (`/pp demo banque` on a dev build first, then the owner's two clients):
-  - `/pp demo banque`: the window's look, Un onglet and Côte à côte, the rail with « Autre », the
+  - `/pp demo banque`: the window's look (the vault's frame, crest, slot columns, side tabs and
+    bottom tabs, against the vault itself), Un onglet and Côte à côte, the rail with « Autre », the
     arrows in Côte à côte, the search dimming, the tooltips with « Dans la banque : N », Maj-clic
     and Ctrl-clic on a cloak with a suffix, the window moved and its place kept after `/reload`;
   - the Annuaire's « Banque » button left of Groupes (or of Équipes when Groupes is hidden);
   - the real banks: the guild's and a core's, the header (guild, gold, age, the recorder in the
-    tooltip), the bottom switch;
+    tooltip), the bank tabs, the live tabard on the guild's own bank;
   - opening on a bank whose newer record is announced: « Mise à jour en cours… », then the new
     snapshot without reopening;
   - combat or a loading screen: the window closes and won't open, one line says why;

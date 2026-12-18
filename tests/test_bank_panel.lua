@@ -141,7 +141,7 @@ eq(text("gold"), "581g 23s 45c", "  its gold, with the client's coins")
 eq(T_.texts().age.text:GetText(), "Relevé il y a 3 h", "  its age")
 check(T_.texts().age.tip[1]:find("Relevé par Banque Orange", 1, true) == 1, "  the recorder in the age's tooltip")
 eq(text("newer"), "", "  no newer record announced")
-eq(text("footer"), "Lecture seule", "the footer: read only")
+eq(text("footer"), "", "the money bar: no update under way")
 
 -- Single: the selected tab (Matériaux by default after the repair: tab 1).
 ParsePartoutDB.bankView, ParsePartoutDB.bankTabSel = "single", 1
@@ -152,23 +152,30 @@ local linen = cellOf("2589")
 check(not linen.border:IsShown(), "a common item: no border")
 eq(linen.count:GetText(), "1.2k", "  a count past 999: 1.2k")
 eq(cellOf("4306").count:GetText(), "5", "  a count")
-check(#shownCells() > #items, "  the rest of the grid: empty slots")
+eq(text("plate"), "Matériaux (lecture seule)", "  the title plate: the tab, read only")
+local function columnsShown()
+    local n = 0
+    for _, c in ipairs(T_.columns()) do if c:IsShown() then n = n + 1 end end
+    return n
+end
+eq(columnsShown(), 7, "  the guild bank's seven slot columns")
+eq(T_.columns()[1]:GetTexture(), "Interface\\GuildBankFrame\\UI-GuildBankFrame-Slots", "  its own slot art")
 local heads = 0
 for _, h in ipairs(T_.heads()) do if h:IsShown() then heads = heads + 1 end end
-eq(heads, 1, "  one tab's title")
+eq(heads, 0, "  no head over one tab: its name is on the plate")
 
 -- The rail: four tabs, no « Autre » (every item claimed), the shown one edged.
 local rail = {}
 for _, b in ipairs(T_.rail()) do if b:IsShown() then rail[#rail + 1] = b end end
 eq(#rail, 4, "the rail: the four fixed tabs, no Autre")
-check(rail[1].edge:IsShown() and not rail[2].edge:IsShown(), "  the shown tab edged")
+check(rail[1]:GetChecked() and not rail[2]:GetChecked(), "  the shown tab checked")
 click(rail[3])
 eq(ParsePartoutDB.bankTabSel, 3, "a rail click selects its tab")
 eq(#filled(), 2, "  Équipement: the cloak's two suffixes apart")
 local cl = cellOf("14094:12745")
 check(cl.border:IsShown(), "  an uncommon item: its quality border")
 eq(cl.border:GetTexture(), "Interface\\Common\\WhiteIconFrame", "  square, never the item buttons' round atlas")
-eq(rail[3].edge:GetTexture(), "Interface\\Common\\WhiteIconFrame", "  the shown tab's edge square too")
+check(rail[3]:GetChecked() and not rail[1]:GetChecked(), "  the tab clicked checked, the other not")
 
 -- Combined: three tabs side by side.
 click(T_.buttons().combined)
@@ -176,6 +183,8 @@ eq(ParsePartoutDB.bankView, "combined", "Combined saved")
 heads = 0
 for _, h in ipairs(T_.heads()) do if h:IsShown() then heads = heads + 1 end end
 eq(heads, 3, "  three tabs' titles")
+eq(columnsShown(), 6, "  two slot columns a tab")
+eq(text("plate"), "Côte à côte (lecture seule)", "  the plate says the view")
 eq(#filled(), 3, "  the three tabs ending on the one selected: Consommables, Équipement, Recettes")
 check(T_.buttons().prev:IsShown() and T_.buttons().next:IsShown(), "  four pages: the arrows")
 check(T_.buttons().prev:IsEnabled() and not T_.buttons().next:IsEnabled(), "  at the end: only back")
@@ -196,6 +205,24 @@ for _, b in ipairs(T_.rail()) do if b:IsShown() then rail[#rail + 1] = b end end
 eq(#rail, 5, "  the rail: Autre after the tabs, while it has items")
 eq(rail[5].key, "other", "  Autre last")
 eq(bankButtons(), "Banque de la guilde|Banque du core Orange", "the switch: one button per bank")
+
+-- The crest: the guild's own tabard on its bank, our emblem on another's,
+-- nothing of the bank before left behind (Astra on #220).
+local E = T_.emblem()
+check(E.crest:IsShown(), "the crest: no tabard to read, our emblem")
+eq(E.cloth[1]:GetTexture(), 180159, "  on the guild bank's default cloth")
+GetGuildTabardFiles = function() return 1001, 1002, 1003, 1004, 1005, 1006 end
+Panel.Draw()
+check(not E.crest:IsShown(), "  the player's own guild's bank: its live tabard, our emblem never over it")
+check(E.cloth[1]:GetTexture() == 1001 and E.cloth[3]:GetTexture() == 1002, "  its cloth")
+check(E.mark[2]:GetTexture() == 1003 and E.mark[4]:GetTexture() == 1004, "  its emblem")
+check(E.border[1]:GetTexture() == 1005 and E.border[3]:GetTexture() == 1006, "  its border")
+click(T_.banks()[2])
+check(E.crest:IsShown(), "  a core's bank in another guild: our emblem")
+check(E.cloth[2]:GetTexture() == 180159 and E.cloth[4]:GetTexture() == 180158, "  on the default cloth")
+check(E.mark[1]:GetTexture() == nil and E.border[2]:GetTexture() == nil, "  no piece of the tabard left")
+GetGuildTabardFiles = nil
+click(T_.banks()[1])
 
 --------------------------------------------------------------------------------
 -- Late item data, the tooltip, the clicks
@@ -273,6 +300,9 @@ ParsePartoutDB.banks["core:orange"] = snapOf("core:orange", "Parse Orange", T - 
 Panel.Draw()
 eq(text("empty"), "Aucun objet enregistré pour cette banque.", "a record with no items: the neutral line, never a reason guessed")
 check(text("empty") and T_.texts().empty:IsShown() and #filled() == 0, "  no grid")
+check(columnsShown() == 0 and not T_.search():IsShown(), "  no slot columns, no search")
+check(not T_.buttons().single:IsShown() and not T_.buttons().combined:IsShown(), "  no views")
+eq(text("plate"), "Banque du core Orange (lecture seule)", "  the plate names the bank")
 eq(text("gold"), "0g 0s 0c", "  its gold still shown")
 local railShown = 0
 for _, b in ipairs(T_.rail()) do if b:IsShown() then railShown = railShown + 1 end end
@@ -294,14 +324,14 @@ WoW.addonSent = {}
 Panel.Open("core:orange")
 eq(sentBQ(), 1, "Want: opening on a bank with a newer record asks a holder at once")
 check(Live._test.pull() ~= nil, "  a pull runs")
-eq(text("footer"), "Lecture seule  ·  Mise à jour en cours…", "  the footer says it updates")
+eq(text("footer"), "Mise à jour en cours…", "  the money bar says it updates")
 check(not Live.Want("core:orange"), "  never a second while one runs")
 answer("Bruno Lefort", s2)
 check(Live._test.pull() == nil, "  the pull completes")
 ParsePartoutDB.bankTabSel = 2
 Panel.Draw()
 eq(cellOf("929") and cellOf("929").entry.count, 9, "  the window shows the new snapshot")
-eq(text("footer"), "Lecture seule", "  the footer back to read only")
+eq(text("footer"), "", "  and no longer once done")
 
 -- V5: one holder announcing two banks: the second not asked within its minute.
 local g2 = snapOf(Bank.GUILD, "Parse Partout", T - 30, { ["2589"] = 41 })
@@ -496,7 +526,7 @@ local function visible()
     for i, btn in ipairs(T_.banks()) do
         if btn:IsShown() then
             local _, _, _, x = btn:GetPoint(1)
-            check(x + btn:GetWidth() <= 12 + Panel.SWITCH_W + 0.5, "  button " .. i .. " inside the row")
+            check(x + btn:GetWidth() <= 7 + Panel.SWITCH_W + 0.5, "  tab " .. i .. " inside the row")
             out[#out + 1] = btn.key
         end
     end
@@ -525,6 +555,28 @@ check(hasBleu, "  a bank newly shown comes into view")
 Panel.Close()
 check(Panel.ShowDemo({ { key = "guild#0", holders = 0 }, { key = "core:orange", holders = 0 } }), "two banks")
 check(not B.swPrev:IsShown() and not B.swNext:IsShown(), "  they fit: no arrows")
+Panel.Close()
+
+--------------------------------------------------------------------------------
+-- A long tab: the columns stack, six across to leave the bar its room
+--------------------------------------------------------------------------------
+
+local function big(n)
+    local its = {}
+    for i = 1, n do its["2589:" .. (1000 + i)] = 1 end
+    return { { key = "guild#0", holders = 0, snap = snapOf(Bank.GUILD, "Parse Partout", T - 60, its) } }
+end
+ParsePartoutDB.bankView, ParsePartoutDB.bankTabSel = "single", 1
+check(Panel.ShowDemo(big(Panel.SINGLE_SLOTS)), "a tab of 98 items")
+eq(#filled(), 98, "  every item drawn")
+eq(columnsShown(), 7, "  the seven columns hold them: nothing to scroll")
+Panel.Close()
+check(Panel.ShowDemo(big(Panel.SINGLE_SLOTS + 1)), "99 items")
+eq(#filled(), 99, "  every item drawn")
+eq(columnsShown(), 12, "  six columns across, a second band below")
+local _, _, _, cx, cy = cellOf("2589:1085"):GetPoint(1)
+eq(cy, -(311 + 3), "  the 85th item: the second band's first row (12 a row)")
+eq(cx, 7, "  in its first slot")
 Panel.Close()
 
 done("test_bank_panel")

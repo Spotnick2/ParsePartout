@@ -307,8 +307,10 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   window (section 7): **`BankTabs.lua`** (pure: AltStable's Warband tabs, the categories by
   classID, the fixed tabs and « Autre », `Distribute`, `Pages`, `RepairSelection`,
   `CombinedWindow`; `Entries`, `Match` through `Directory.Lower`, `ItemString`, a suffix as a
-  bonus ID), **`BankPanel.lua`** (`ParsePartoutBank`, Window.lua's pattern: the header, Un
-  onglet and Côte à côte, the search dims, the grid, the rail, one bottom button per bank;
+  bonus ID), **`BankPanel.lua`** (`ParsePartoutBank`, dressed as the game's guild bank,
+  `Blizzard_GuildBankUI`'s textures and numbers: the crest (the live tabard on the player's own
+  guild's bank, else our emblem on the default cloth), the plate, the slot columns, the side
+  tabs as the rail, Un onglet and Côte à côte, the search dims, the money bar, one bottom tab per bank;
   everything from `BankLive.Banks()` on each redraw, never a copy; a cell's tooltip keyed by bank
   and item; Shift/Ctrl only with the client's full link; closed in combat and loading screens,
   never opened then), **`BankDemo.lua`** (`/pp demo banque`, dev builds); in BankLive,

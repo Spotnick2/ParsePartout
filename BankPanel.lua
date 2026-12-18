@@ -1,8 +1,11 @@
--- BankPanel.lua: the bank window (#189, docs/CORE-BANK.md section 7). A native
--- portrait frame (Window.lua's pattern), built on first show: the bank's name,
--- its guild, its gold and its age; Single and Combined, the search; the grid
--- of item cells (AltStable's Warband Bank look); the tabs' rail; the bottom
--- switch, one button per bank the player may see. Read only.
+-- BankPanel.lua: the bank window (#189, docs/CORE-BANK.md section 7). Dressed
+-- as the client's own guild bank (Blizzard_GuildBankUI, Mainline: its
+-- textures, its layout, its numbers), on Astra's mockups for #220: the crest
+-- above (the live tabard for the player's own guild, else our emblem), the
+-- red marble and metal border, a title plate, the slot columns, the side
+-- tabs, the bank's name with Un onglet / Côte à côte, a money bar with the
+-- age and the gold, and one bottom tab per bank. Built on first show. Read
+-- only.
 --
 -- What it shows comes from BankLive.Banks() on every redraw (V6): it keeps no
 -- copy, and a bank the player may no longer see leaves at once. It never opens
@@ -15,17 +18,22 @@ local L = function(...) return PP.L(...) end
 local Panel = {}
 PP.BankPanel = Panel
 
-Panel.WIDTH, Panel.HEIGHT = 800, 580
+-- The guild bank's measures (Blizzard_GuildBankUI.xml): a 100 x 311 column
+-- holds two slots across and seven down, 37 px buttons 7 px apart, the second
+-- 12 px right of the first; columns 3 px apart, the first at 18, -59.
+Panel.WIDTH, Panel.HEIGHT = 750, 456
 local FRAME_NAME = "ParsePartoutBank"
-local PAD, ICON, STRIDE = 12, 34, 40
-local HEAD_H = 92          -- the header and the controls row, from the content's top
-local TITLE_H = 26         -- a tab's title above its grid
-local FOOT_H = 40          -- the bottom switch and the footer
-local RAIL_W, RAIL_BTN = 52, 38
-local SCROLL_W = 22
-local COL_GAP = 16
+local ICON = 37
+local COL_W, COL_H, COL_GAP = 100, 311, 3
+local SLOT_X, SLOT_Y, SLOT_DX, SLOT_DY = 7, 3, 49, 44
+local ROWS = 7                     -- slots down one column texture
+local GRID_X, GRID_Y = 18, 59      -- the first column, from the frame's top left
+local HEAD_H = 23                  -- Côte à côte: each tab's name above its columns
+local PANEL_GAP = 22               -- Côte à côte: between two tabs' columns
 local ARROW_W = 24
-Panel.STALE = 7 * 86400    -- past this, the age is drawn in orange (AltStable's BANK_STALE)
+Panel.GRID_W = 7 * (COL_W + COL_GAP) - COL_GAP   -- the guild bank's seven columns
+local GUILDBANK = "Interface\\GuildBankFrame\\"
+Panel.STALE = 7 * 86400            -- past this, the age is drawn in orange (AltStable's BANK_STALE)
 local STALE_COLOR = "|cffff9933"
 local GOLD = { 0.91, 0.69, 0.23 }
 -- The square frame Blizzard's own square item icons wear (the Black Market,
@@ -33,15 +41,20 @@ local GOLD = { 0.91, 0.69, 0.23 }
 -- auctionhouse-itemicon-border-white, draws a circle on Forever (the owner's
 -- screenshots, 2026-12-17).
 local SQUARE_EDGE = "Interface\\Common\\WhiteIconFrame"
+-- The crest's fallback cloth, the one the guild bank uses for a guild with no
+-- emblem (Blizzard_GuildBankUI.lua, UpdateTabard): Background_49 upper and
+-- lower. Our emblem goes on it, never over a live tabard (Astra on #220).
+local CLOTH_UPPER, CLOTH_LOWER = 180159, 180158
+local EMBLEM = "Interface\\AddOns\\ParsePartout\\Media\\Logo"
 
-local frame, content, scroll, child, emptyFS, newerFS, footerFS, searchBox
+local frame, scroll, child, emptyFS, newerFS, footerFS, searchBox, plate
 local nameFS, srcFS, goldFS, ageBtn, singleBtn, combinedBtn, prevBtn, nextBtn
-local cells, heads, railBtns, bankBtns = {}, {}, {}, {}
+local cells, heads, railBtns, bankBtns, columns = {}, {}, {}, {}, {}
 local redrawQueued = false
 local pending = {}         -- item id -> true while asked, false once answered
 local cols, window, shownKey, shownBank = {}, nil, nil, nil
-local swPrev, swNext, swFirst, swShown = nil, nil, 1, nil   -- the bank switch's arrows, its first button, the bank it last brought into view
-Panel.SWITCH_W = Panel.WIDTH - 6 - 2 * PAD - 120   -- the row's room, the footer's text kept clear
+local swPrev, swNext, swFirst, swShown = nil, nil, 1, nil   -- the bank tabs' arrows, the first tab shown, the bank last brought into view
+Panel.SWITCH_W = Panel.WIDTH - 14  -- the bottom tabs' room under the frame
 local query = ""
 local demo                 -- BankDemo's list while it shows, else nil
 
@@ -146,15 +159,12 @@ local function cellClick(self)
     end
 end
 
+-- An item's cell, over a slot of the column art.
 local function getCell(i)
     local c = cells[i]
     if c then return c end
     c = CreateFrame("Button", nil, child)
     c:SetSize(ICON, ICON)
-    c.bg = c:CreateTexture(nil, "BACKGROUND")
-    c.bg:SetPoint("TOPLEFT", -2, 2)
-    c.bg:SetPoint("BOTTOMRIGHT", 2, -2)
-    c.bg:SetAtlas("bags-item-slot64")
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetAllPoints(c)
     c.border = c:CreateTexture(nil, "OVERLAY")
@@ -170,64 +180,89 @@ local function getCell(i)
     return c
 end
 
--- One cell, an item or (nil) an empty slot. A cell that changes item, or
--- empties, loses the tooltip it had (V10).
+-- One cell's item. A cell that changes item loses the tooltip it had (V10).
 local function fill(c, e)
-    if c.tipFor and (not e or tostring(shownKey) .. "|" .. e.key ~= c.tipFor) then cellLeave(c) end
+    if c.tipFor and tostring(shownKey) .. "|" .. e.key ~= c.tipFor then cellLeave(c) end
     c.entry = e
-    if e then
-        c.icon:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-        c.icon:Show()
-        c.count:SetText(PP.BankTabs.CountText(e.count))
-        local ok, r, g, bl = false, nil, nil, nil
-        if type(e.quality) == "number" and e.quality >= 2 then ok, r, g, bl = pcall(C_Item.GetItemQualityColor, e.quality) end
-        if ok and type(r) == "number" then
-            c.border:SetVertexColor(r, g, bl)
-            c.border:Show()
-        else
-            c.border:Hide()
-        end
-        local match = PP.BankTabs.Match(e, query)
-        c.icon:SetDesaturated(not match)
-        c:SetAlpha(match and 1 or 0.3)
+    c.icon:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    c.count:SetText(PP.BankTabs.CountText(e.count))
+    local ok, r, g, bl = false, nil, nil, nil
+    if type(e.quality) == "number" and e.quality >= 2 then ok, r, g, bl = pcall(C_Item.GetItemQualityColor, e.quality) end
+    if ok and type(r) == "number" then
+        c.border:SetVertexColor(r, g, bl)
+        c.border:Show()
     else
-        c.icon:Hide()
         c.border:Hide()
-        c.count:SetText("")
-        c:SetAlpha(1)
     end
+    local match = PP.BankTabs.Match(e, query)
+    c.icon:SetDesaturated(not match)
+    c:SetAlpha(match and 1 or 0.3)
 end
 
+-- A column of the guild bank's slot art: two slots across, seven down.
+local function getColumn(i)
+    local t = columns[i]
+    if t then return t end
+    t = child:CreateTexture(nil, "BACKGROUND")
+    t:SetTexture(GUILDBANK .. "UI-GuildBankFrame-Slots")
+    t:SetTexCoord(0, 0.78125, 0, 0.607421875)
+    t:SetSize(COL_W, COL_H)
+    columns[i] = t
+    return t
+end
+
+-- Côte à côte: a tab's icon and name above its columns.
 local function getHead(i)
     local h = heads[i]
     if h then return h end
-    h = CreateFrame("Frame", nil, content)
-    h:SetHeight(TITLE_H)
-    h.icon = h:CreateTexture(nil, "ARTWORK")
-    h.icon:SetSize(20, 20)
+    h = CreateFrame("Frame", nil, frame)
+    h:SetHeight(HEAD_H - 3)
     h.name = h:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    h.name:SetPoint("CENTER", h, "CENTER", 10, 0)
+    h.icon = h:CreateTexture(nil, "ARTWORK")
+    h.icon:SetSize(18, 18)
+    h.icon:SetPoint("RIGHT", h.name, "LEFT", -5, 0)
     heads[i] = h
     return h
 end
 
+-- A tab of the rail, the guild bank's own side tab (GuildBankTabTemplate):
+-- its frame art, a check button with the quick-slot ring, checked while its
+-- tab is on screen.
 local function getRail(i)
     local b = railBtns[i]
     if b then return b end
-    b = CreateFrame("Button", nil, content)
-    b:SetSize(RAIL_BTN, RAIL_BTN)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
+    local t = CreateFrame("Frame", nil, frame)
+    t:SetSize(42, 50)
+    t:SetPoint("TOPLEFT", frame, "TOPRIGHT", -1, -17 - (i - 1) * 50)
+    local art = t:CreateTexture(nil, "BACKGROUND")
+    art:SetTexture(GUILDBANK .. "UI-GuildBankFrame-Tab")
+    art:SetSize(64, 64)
+    art:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 0)
+    b = CreateFrame("CheckButton", nil, t)
+    b.tab = t
+    b:SetSize(36, 34)
+    b:SetPoint("TOPLEFT", t, "TOPLEFT", 2, -8)
+    b.icon = b:CreateTexture(nil, "BORDER")
     b.icon:SetAllPoints(b)
-    b.edge = b:CreateTexture(nil, "OVERLAY")
-    b.edge:SetPoint("TOPLEFT", -2, 2)
-    b.edge:SetPoint("BOTTOMRIGHT", 2, -2)
-    b.edge:SetTexture(SQUARE_EDGE)
-    b.edge:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+    b:SetNormalTexture("Interface\\Buttons\\UI-Quickslot2")
+    local n = b:GetNormalTexture()
+    if n then
+        n:ClearAllPoints()
+        n:SetSize(60, 60)
+        n:SetPoint("CENTER", b, "CENTER", 0, -1)
+    end
+    b:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
+    local ct = b:GetCheckedTexture()
+    if ct then ct:SetBlendMode("ADD") end
     b:SetScript("OnClick", function(self)
         db().bankTabSel = self.key
         Panel.Draw()
     end)
     b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(self.tip or "", 1, 1, 1)
         GameTooltip:Show()
     end)
@@ -236,10 +271,12 @@ local function getRail(i)
     return b
 end
 
+-- A bank's tab under the frame, the client's own bottom tab.
 local function getBankBtn(i)
     local b = bankBtns[i]
     if b then return b end
-    b = button(content, 180, 24, function(self)
+    b = CreateFrame("Button", FRAME_NAME .. "Tab" .. i, frame, "PanelTabButtonTemplate")
+    b:SetScript("OnClick", function(self)
         db().bankShown = self.key
         Panel.Draw()
         if not demo then PP.BankLive.Want(self.key) end
@@ -248,12 +285,130 @@ local function getBankBtn(i)
     return b
 end
 
+-- A thin gold edge around the view button chosen (Astra's mockups).
+local function edge(b)
+    b.edges = {}
+    local function line(p1, p2, w, h)
+        local t = b:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        t:SetPoint(p1, b, p1, 0, 0)
+        t:SetPoint(p2, b, p2, 0, 0)
+        if w then t:SetWidth(w) else t:SetHeight(h) end
+        b.edges[#b.edges + 1] = t
+    end
+    line("TOPLEFT", "TOPRIGHT", nil, 2)
+    line("BOTTOMLEFT", "BOTTOMRIGHT", nil, 2)
+    line("TOPLEFT", "BOTTOMLEFT", 2, nil)
+    line("TOPRIGHT", "BOTTOMRIGHT", 2, nil)
+end
+local function chosen(b, on)
+    for _, t in ipairs(b.edges) do t:SetShown(on) end
+    if on then b:LockHighlight() else b:UnlockHighlight() end
+end
+
+-- The guild bank's metal frame (Blizzard_GuildBankUI.xml, GuildBankFrame's
+-- BORDER layer): outer and inner corners, the tiles between them.
+local CORNER = {
+    BOTTOMLEFT = { 0.015625, 0.515625, 0.00390625, 0.12890625 },
+    BOTTOMRIGHT = { 0.015625, 0.515625, 0.13671875, 0.26171875 },
+    TOPRIGHT = { 0.015625, 0.515625, 0.26953125, 0.39453125 },
+    TOPLEFT = { 0.015625, 0.515625, 0.40234375, 0.52734375 },
+}
+local function metal(f)
+    local function corner(point, rel, x, y)
+        local t = f:CreateTexture(nil, "BORDER")
+        t:SetTexture(GUILDBANK .. "Corners")
+        t:SetSize(32, 32)
+        t:SetPoint(point, rel or f, point, x, y)
+        t:SetTexCoord(unpack(CORNER[point]))
+        return t
+    end
+    local function tile(file, a1, r1, p1, x1, y1, a2, r2, p2, x2, y2, horiz)
+        local t = f:CreateTexture(nil, "BORDER")
+        t:SetTexture(GUILDBANK .. file, "REPEAT", "REPEAT")
+        if horiz then t:SetHorizTile(true) else t:SetVertTile(true) end
+        t:SetPoint(a1, r1, p1, x1, y1)
+        t:SetPoint(a2, r2, p2, x2, y2)
+        return t
+    end
+    local function ring(bl, br, tr, tl)
+        tile("VertTile", "TOPLEFT", tl, "BOTTOMLEFT", -3, 0, "BOTTOMLEFT", bl, "TOPLEFT", -3, 0)
+        tile("VertTile", "TOPRIGHT", tr, "BOTTOMRIGHT", 4, 0, "BOTTOMRIGHT", br, "TOPRIGHT", 4, 0)
+        tile("HorizTile", "TOPLEFT", tl, "TOPRIGHT", 0, 3, "TOPRIGHT", tr, "TOPLEFT", 0, 3, true)
+        tile("HorizTile", "BOTTOMLEFT", bl, "BOTTOMRIGHT", 0, -5, "BOTTOMRIGHT", br, "BOTTOMLEFT", 0, -5, true)
+    end
+    local bl, br = corner("BOTTOMLEFT", nil, -2, 21), corner("BOTTOMRIGHT", nil, 0, 21)
+    local tr, tl = corner("TOPRIGHT", nil, 0, -18), corner("TOPLEFT", nil, -2, -18)
+    ring(bl, br, tr, tl)
+    local ibl, ibr = corner("BOTTOMLEFT", bl, 14, 32), corner("BOTTOMRIGHT", br, -9, 32)
+    local itr, itl = corner("TOPRIGHT", tr, -9, -35), corner("TOPLEFT", tl, 14, -35)
+    ring(ibl, ibr, itr, itl)
+    local marble = f:CreateTexture(nil, "BACKGROUND")
+    marble:SetTexture(GUILDBANK .. "GuildVaultBG", "REPEAT", "REPEAT")
+    marble:SetHorizTile(true)
+    marble:SetVertTile(true)
+    marble:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -20)
+    marble:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 20)
+    local black = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+    black:SetColorTexture(0, 0, 0, 1)
+    black:SetPoint("TOPLEFT", itl, "TOPLEFT", 4, -4)
+    black:SetPoint("BOTTOMRIGHT", ibr, "BOTTOMRIGHT", -4, 3)
+end
+
+-- The crest above the frame (GuildBankFrame's Emblem): the metal ornament,
+-- the tabard's cloth, emblem and border in four quarters, and our emblem.
+local function emblem(f)
+    local e = CreateFrame("Frame", nil, f)
+    e:SetSize(700, 80)
+    e:SetPoint("TOP", f, "TOP", -70, 59)
+    local left = e:CreateTexture(nil, "ARTWORK")
+    left:SetTexture(GUILDBANK .. "UI-GuildBankFrame-EmblemBorder")
+    left:SetSize(512, 80)
+    left:SetPoint("TOPLEFT", e, "TOPLEFT", 0, 0)
+    left:SetTexCoord(0, 1, 0, 0.3125)
+    local right = e:CreateTexture(nil, "ARTWORK")
+    right:SetTexture(GUILDBANK .. "UI-GuildBankFrame-EmblemBorder")
+    right:SetSize(512, 79)
+    right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, -1)
+    right:SetTexCoord(0, 1, 0.31640625, 0.625)
+    local function quarters(layer)
+        local ul = e:CreateTexture(nil, layer)
+        ul:SetSize(40, 40)
+        ul:SetTexCoord(0.5, 1, 0, 1)
+        local ur = e:CreateTexture(nil, layer)
+        ur:SetSize(40, 40)
+        ur:SetTexCoord(1, 0.5, 0, 1)
+        local bl = e:CreateTexture(nil, layer)
+        bl:SetSize(40, 20)
+        bl:SetTexCoord(0.5, 1, 0, 1)
+        local br = e:CreateTexture(nil, layer)
+        br:SetSize(40, 20)
+        br:SetTexCoord(1, 0.5, 0, 1)
+        return { ul, ur, bl, br }
+    end
+    e.cloth, e.border, e.mark = quarters("BACKGROUND"), quarters("BORDER"), quarters("BORDER")
+    local ul = e.cloth[1]
+    ul:SetPoint("TOP", e, "TOP", 56, -19)
+    for _, q in ipairs({ e.cloth, e.border, e.mark }) do
+        if q ~= e.cloth then q[1]:SetPoint("TOPLEFT", ul, "TOPLEFT", 0, 0) end
+        q[2]:SetPoint("LEFT", q[1], "RIGHT", 0, 0)
+        q[3]:SetPoint("TOP", q[1], "BOTTOM", 0, 0)
+        q[4]:SetPoint("LEFT", q[3], "RIGHT", 0, 0)
+    end
+    e.crest = e:CreateTexture(nil, "BORDER", nil, 7)
+    e.crest:SetTexture(EMBLEM)
+    e.crest:SetSize(40, 40)
+    e.crest:SetPoint("CENTER", ul, "BOTTOMRIGHT", 0, 8)
+    return e
+end
+
 local function build()
-    local f, native = API.SafeFrame("Frame", UIParent, "PortraitFrameTemplate", "PortraitContainer", FRAME_NAME)
+    local f, native = API.SafeFrame("Frame", UIParent, "BasicFrameTemplate", "CloseButton", FRAME_NAME)
     f:SetSize(Panel.WIDTH, Panel.HEIGHT)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
+    f:SetClampRectInsets(0, 41, 59, -32)   -- the crest above, the rail right, the tabs below stay on screen
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
@@ -265,93 +420,110 @@ local function build()
     end)
     f:Hide()
     table.insert(UISpecialFrames, FRAME_NAME)
-    if native and f.SetPortraitToAsset then
-        f:SetPortraitToAsset(PP.Window.PORTRAIT)
-    else
-        f.bg = f:CreateTexture(nil, "BACKGROUND")
-        f.bg:SetAllPoints(f)
-        f.bg:SetColorTexture(0.05, 0.05, 0.06, 0.95)
-        f.fallbackTitle = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-        f.fallbackTitle:SetPoint("TOP", f, "TOP", 0, -6)
+    if not native then
         local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
         f.CloseButton = close
     end
-    f.native = native
     frame = f
+    metal(f)
+    f.emblem = emblem(f)
 
-    content = CreateFrame("Frame", nil, f)
-    content:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -22)
-    content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
-    content:SetFrameLevel(f:GetFrameLevel() + 2)
+    -- The title plate (TabTitleBG): the tab, or the bank, and « lecture seule ».
+    plate = { }
+    plate.mid = f:CreateTexture(nil, "OVERLAY")
+    plate.mid:SetTexture(GUILDBANK .. "UI-TabNameBorder")
+    plate.mid:SetTexCoord(0.0625, 0.546875, 0, 0.5625)
+    plate.mid:SetSize(10, 18)
+    plate.mid:SetPoint("TOP", f, "TOP", 0, -30)
+    plate.left = f:CreateTexture(nil, "OVERLAY")
+    plate.left:SetTexture(GUILDBANK .. "UI-TabNameBorder")
+    plate.left:SetTexCoord(0, 0.0625, 0, 0.5625)
+    plate.left:SetSize(8, 18)
+    plate.left:SetPoint("RIGHT", plate.mid, "LEFT", 0, 0)
+    plate.right = f:CreateTexture(nil, "OVERLAY")
+    plate.right:SetTexture(GUILDBANK .. "UI-TabNameBorder")
+    plate.right:SetTexCoord(0.546875, 0.609375, 0, 0.5625)
+    plate.right:SetSize(8, 18)
+    plate.right:SetPoint("LEFT", plate.mid, "RIGHT", 0, 0)
+    plate.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    plate.text:SetPoint("CENTER", plate.mid, "CENTER", 0, 1)
 
-    -- The header: the bank and its guild, the gold, the age.
-    nameFS = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")
-    nameFS:SetPoint("TOPLEFT", content, "TOPLEFT", 60, -10)
-    srcFS = content:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+    searchBox = API.SafeFrame("EditBox", f, "SearchBoxTemplate", "Instructions")
+    searchBox:SetSize(150, 20)
+    searchBox:SetAutoFocus(false)
+    searchBox:SetPoint("TOPRIGHT", f, "TOPRIGHT", -15, -32)
+    searchBox:HookScript("OnTextChanged", function(self)     -- the template keeps its own (CraftersPanel's way)
+        query = self:GetText() or ""
+        Panel.Dim()
+    end)
+
+    -- The grid: a scroll frame over the columns, its child holding them all.
+    scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
+    if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
+    child = CreateFrame("Frame", nil, scroll)
+    child:SetSize(1, 1)
+    scroll:SetScrollChild(child)
+
+    -- Côte à côte's arrows, in the tabs' names row.
+    prevBtn = button(f, ARROW_W, 20, function() Panel.Step(-1) end)
+    prevBtn:SetText("<")
+    prevBtn:SetPoint("TOPLEFT", f, "TOPLEFT", GRID_X, -GRID_Y)
+    nextBtn = button(f, ARROW_W, 20, function() Panel.Step(1) end)
+    nextBtn:SetText(">")
+    nextBtn:SetPoint("TOPRIGHT", f, "TOPLEFT", GRID_X + Panel.GRID_W, -GRID_Y)
+
+    emptyFS = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    emptyFS:SetPoint("CENTER", f, "CENTER", 0, 0)
+    emptyFS:SetWidth(560)
+
+    -- Under the black: the bank and its guild, Un onglet and Côte à côte
+    -- (where the guild bank has Retirer and Déposer).
+    nameFS = f:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    nameFS:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 33)
+    srcFS = f:CreateFontString(nil, "ARTWORK", "GameFontDisable")
     srcFS:SetPoint("LEFT", nameFS, "RIGHT", 8, 0)
-    goldFS = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    goldFS:SetPoint("TOPRIGHT", content, "TOPRIGHT", -PAD, -12)
-    ageBtn = CreateFrame("Button", nil, content)
-    ageBtn:SetSize(260, 16)
-    ageBtn:SetPoint("TOPLEFT", nameFS, "BOTTOMLEFT", 0, -4)
+    combinedBtn = button(f, 110, 21, function() db().bankView = "combined"; Panel.Draw() end)
+    combinedBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 30)     -- the vault's Déposer
+    edge(combinedBtn)
+    singleBtn = button(f, 110, 21, function() db().bankView = "single"; Panel.Draw() end)
+    singleBtn:SetPoint("RIGHT", combinedBtn, "LEFT", -6, 0)
+    edge(singleBtn)
+
+    -- The money bar (MoneyFrameBG): the record's age, an update under way, a
+    -- newer record announced, the gold.
+    local bar = CreateFrame("Frame", nil, f, "ThinGoldEdgeTemplate")
+    bar:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 1, 25)
+    bar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 2)
+    ageBtn = CreateFrame("Button", nil, f)
+    ageBtn:SetSize(220, 16)
+    ageBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 8, 6)
+    ageBtn:SetFrameLevel(bar:GetFrameLevel() + 2)
     ageBtn.text = ageBtn:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     ageBtn.text:SetPoint("LEFT", ageBtn, "LEFT", 0, 0)
     ageBtn:SetScript("OnEnter", function(self)
         if not self.tip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
         for i, line in ipairs(self.tip) do
             if i == 1 then GameTooltip:SetText(line, 1, 1, 1) else GameTooltip:AddLine(line, 0.8, 0.8, 0.8, true) end
         end
         GameTooltip:Show()
     end)
     ageBtn:SetScript("OnLeave", function(self) if GameTooltip:GetOwner() == self then GameTooltip:Hide() end end)
-    newerFS = content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    newerFS:SetPoint("TOPRIGHT", goldFS, "BOTTOMRIGHT", 0, -6)
+    footerFS = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    footerFS:SetPoint("LEFT", ageBtn.text, "RIGHT", 10, 0)
+    newerFS = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    newerFS:SetPoint("BOTTOM", f, "BOTTOM", 0, 7)
     newerFS:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    goldFS = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    goldFS:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 6)
 
-    -- The controls row: Single, Combined, the search.
-    singleBtn = button(content, 110, 22, function() db().bankView = "single"; Panel.Draw() end)
-    singleBtn:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -56)
-    combinedBtn = button(content, 110, 22, function() db().bankView = "combined"; Panel.Draw() end)
-    combinedBtn:SetPoint("LEFT", singleBtn, "RIGHT", 6, 0)
-    searchBox = API.SafeFrame("EditBox", content, "SearchBoxTemplate", "Instructions")
-    searchBox:SetSize(220, 20)
-    searchBox:SetAutoFocus(false)
-    searchBox:SetPoint("TOPRIGHT", content, "TOPRIGHT", -PAD - 4, -57)
-    searchBox:HookScript("OnTextChanged", function(self)     -- the template keeps its own (CraftersPanel's way)
-        query = self:GetText() or ""
-        Panel.Dim()
-    end)
-
-    -- Combined's paging arrows.
-    prevBtn = button(content, ARROW_W, 22, function() Panel.Step(-1) end)
-    prevBtn:SetText("<")
-    nextBtn = button(content, ARROW_W, 22, function() Panel.Step(1) end)
-    nextBtn:SetText(">")
-
-    -- The bank switch's arrows, shown only when its buttons don't fit.
-    swPrev = button(content, ARROW_W, 22, function() swFirst = math.max(1, swFirst - 1); Panel.Draw() end)
+    -- The bank tabs' arrows, shown only when the tabs don't all fit.
+    swPrev = button(f, ARROW_W, 22, function() swFirst = math.max(1, swFirst - 1); Panel.Draw() end)
     swPrev:SetText("<")
-    swPrev:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", PAD, 9)
-    swNext = button(content, ARROW_W, 22, function() swFirst = swFirst + 1; Panel.Draw() end)   -- clamped by the next draw
+    swPrev:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 7, -2)
+    swNext = button(f, ARROW_W, 22, function() swFirst = swFirst + 1; Panel.Draw() end)   -- clamped by the next draw
     swNext:SetText(">")
-
-    -- The grid: a scroll frame, its child holding every row.
-    scroll = CreateFrame("ScrollFrame", nil, content, "ScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -(HEAD_H + TITLE_H))
-    scroll:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -(RAIL_W + SCROLL_W), FOOT_H)
-    if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
-    child = CreateFrame("Frame", nil, scroll)
-    child:SetSize(1, 1)
-    scroll:SetScrollChild(child)
-
-    emptyFS = content:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-    emptyFS:SetPoint("CENTER", scroll, "CENTER", 0, 0)
-    emptyFS:SetWidth(460)
-
-    footerFS = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    footerFS:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -PAD, 12)
 
     f:SetScript("OnShow", function() Panel.Draw() end)
     f:SetScript("OnHide", function()
@@ -366,14 +538,13 @@ end
 -- Drawing
 --------------------------------------------------------------------------------
 
-local function title()
-    local t = L("BANK_WINDOW_TITLE")
-    if frame.native and frame.SetTitle then frame:SetTitle(t)
-    elseif frame.fallbackTitle then frame.fallbackTitle:SetText(t) end
-end
-
 local function hideFrom(pool, from)
     for i = from, #pool do pool[i]:Hide() end
+end
+
+local function setPlate(text)
+    plate.text:SetText(L("BANK_WINDOW_PLATE", text))
+    plate.mid:SetWidth((plate.text:GetStringWidth() or 0) + 20)
 end
 
 local function guildOf(b)
@@ -386,10 +557,39 @@ local function guildOf(b)
     return PP.Directory.GUILD_NAME
 end
 
+-- The crest: the live tabard when the bank's guild is the player's own
+-- (GetGuildTabardFiles takes no guild), else our emblem on the default cloth,
+-- never over a live tabard's mark (Astra on #220). Every quarter is set each
+-- time, so nothing of the bank shown before stays.
+local function crest(src)
+    local e = frame.emblem
+    local files
+    if src and src == API.GuildKey() then
+        local fn = rawget(_G, "GetGuildTabardFiles")
+        local ok, bu, bl, mu, ml, ru, rl = false, nil, nil, nil, nil, nil, nil
+        if type(fn) == "function" then ok, bu, bl, mu, ml, ru, rl = pcall(fn) end
+        if ok and not (API.IsSecret(bu) or API.IsSecret(mu) or API.IsSecret(ru)) and mu then
+            files = { bu, bl, mu, ml, ru, rl }
+        end
+    end
+    local live = files ~= nil
+    files = files or { CLOTH_UPPER, CLOTH_LOWER }
+    local sets = { { e.cloth, files[1], files[2] }, { e.mark, files[3], files[4] }, { e.border, files[5], files[6] } }
+    for _, s in ipairs(sets) do
+        s[1][1]:SetTexture(s[2])
+        s[1][2]:SetTexture(s[2])
+        s[1][3]:SetTexture(s[3])
+        s[1][4]:SetTexture(s[3])
+    end
+    e.crest:SetShown(not live)
+    e.live = live
+end
+
 local function header(b, outside)
     nameFS:SetText(PP.BankLive.BankName(b.key, outside))
     local src = guildOf(b)
     srcFS:SetText(src and ("(" .. src .. ")") or "")
+    crest(src)
     local snap = b.snap
     if snap then
         local money = type(snap.money) == "number" and C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString
@@ -405,6 +605,7 @@ local function header(b, outside)
         ageBtn:Show()
     else
         goldFS:SetText("")
+        ageBtn.text:SetText("")
         ageBtn.tip = nil
         ageBtn:Hide()
     end
@@ -416,29 +617,45 @@ local function header(b, outside)
     newerFS:SetText(b.newer and b.snap and L("BANK_WINDOW_NEWER") or "")
 end
 
--- The bottom switch: one button per bank. When they don't all fit in the
--- row (a bank alt holding several ranks' snapshots, Codex on #220), arrows
--- page it, and the bank shown is always on screen.
+local function tabWidth(btn)
+    local resize = rawget(_G, "PanelTemplates_TabResize")
+    if type(resize) == "function" and btn.Text then pcall(resize, btn, 0) end
+    local w = btn:GetWidth()
+    if type(w) ~= "number" or w < 40 then
+        local fs = btn:GetFontString()
+        w = (fs and fs:GetStringWidth() or 100) + 40
+        btn:SetWidth(w)
+    end
+    return w
+end
+
+local function selectTab(btn, on)
+    local fn = rawget(_G, on and "PanelTemplates_SelectTab" or "PanelTemplates_DeselectTab")
+    if type(fn) == "function" and btn.LeftActive and pcall(fn, btn) then return end
+    if on then btn:LockHighlight() else btn:UnlockHighlight() end
+end
+
+-- The bank tabs under the frame, one per bank. When they don't all fit
+-- (a bank alt holding several ranks' snapshots, Codex on #220), arrows page
+-- them, and a bank newly shown is brought into view.
 local function switch(list, current)
     local n, widths, total, at = #list, {}, 0, 1
     for i, b in ipairs(list) do
         local btn = getBankBtn(i)
         btn.key = b.key
         btn:SetText(PP.BankLive.BankName(b.key, list.outside))
-        local fs = btn:GetFontString()
-        widths[i] = math.max(140, (fs and fs:GetStringWidth() or 120) + 28)
-        btn:SetWidth(widths[i])
-        total = total + widths[i] + (i > 1 and 6 or 0)
+        widths[i] = tabWidth(btn)
+        total = total + widths[i] + (i > 1 and 1 or 0)
         if b.key == current then at = i end
     end
     local first, last = 1, n
     local paged = total > Panel.SWITCH_W
     if paged then
-        local room = Panel.SWITCH_W - 2 * (ARROW_W + 6)
+        local room = Panel.SWITCH_W - 2 * (ARROW_W + 4)
         local function lastFrom(f)
             local used, l = 0, f
             for i = f, n do
-                used = used + widths[i] + (i > f and 6 or 0)
+                used = used + widths[i] + (i > f and 1 or 0)
                 if used > room and i > f then break end
                 l = i
             end
@@ -453,14 +670,14 @@ local function switch(list, current)
         last = lastFrom(first)
     end
     swFirst, swShown = first, current
-    local x = PAD + (paged and ARROW_W + 6 or 0)
+    local x = 7 + (paged and ARROW_W + 4 or 0)
     for i, b in ipairs(list) do
         local btn = bankBtns[i]
         if i >= first and i <= last then
             btn:ClearAllPoints()
-            btn:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", x, 8)
-            x = x + widths[i] + 6
-            if b.key == current then btn:LockHighlight() else btn:UnlockHighlight() end
+            btn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, -30)
+            x = x + widths[i] + 1
+            selectTab(btn, b.key == current)
             btn:Show()
         else
             btn:Hide()
@@ -471,7 +688,7 @@ local function switch(list, current)
     swNext:SetShown(paged)
     if paged then
         swNext:ClearAllPoints()
-        swNext:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", x, 9)
+        swNext:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", x + 3, -2)
         swPrev:SetEnabled(first > 1)
         swNext:SetEnabled(last < n)
     end
@@ -483,90 +700,104 @@ local function rail(pages, shown)
         local meta = PP.BankTabs.Meta(key)
         b.key, b.tip = key, L(meta.label)
         b.icon:SetTexture(meta.icon)
-        b.edge:SetShown(shown[key] == true)
-        b:ClearAllPoints()
-        b:SetPoint("TOPRIGHT", content, "TOPRIGHT", -(RAIL_W - RAIL_BTN) / 2, -(HEAD_H + (i - 1) * (RAIL_BTN + 8)))
+        b:SetChecked(shown[key] == true)
+        b.tab:Show()
         b:Show()
     end
-    hideFrom(railBtns, #pages + 1)
+    for i = #pages + 1, #railBtns do railBtns[i].tab:Hide(); railBtns[i]:Hide() end
 end
 
--- The columns into the scroll child: every row, at least enough to fill the
--- view, so a tab reads as a bank with empty slots.
-local function grid()
-    local width = (scroll:GetWidth() or 0)
-    if width < STRIDE then width = Panel.WIDTH - 2 * PAD - RAIL_W - SCROLL_W end
-    local paging = window and #window.pages > PP.BankTabs.COMBINED
-    local left = paging and ARROW_W or 0
-    local usable = width - (paging and 2 * ARROW_W or 0)
+-- The columns and the items. Un onglet: the guild bank's seven columns, its
+-- fourteen slots across (six when it must scroll: the bar takes the
+-- seventh's room). Côte à côte: two columns a tab, each tab's name above. A
+-- tab longer than seven rows stacks another column art below, and the
+-- scroll frame scrolls, its bar right of the columns; a full view never does.
+Panel.SINGLE_SLOTS = 7 * 2 * ROWS
+local function grid(paging)
     local n = math.max(1, #cols)
-    local colW = (usable - (n - 1) * COL_GAP) / n
-    local perRow = math.max(1, math.floor((colW + (STRIDE - ICON)) / STRIDE))
-    local visible = math.max(1, math.floor(((scroll:GetHeight() or 0) + (STRIDE - ICON)) / STRIDE))
-    local rows = visible
-    for _, col in ipairs(cols) do rows = math.max(rows, math.ceil(#col.entries / perRow)) end
-    child:SetSize(width, rows * STRIDE - (STRIDE - ICON))   -- no trailing gap: a full view never scrolls
-    local ci = 0
-    for c, col in ipairs(cols) do
-        local x0 = left + (c - 1) * (colW + COL_GAP)
-        local gridW = perRow * STRIDE - (STRIDE - ICON)
-        local gx = x0 + math.floor((colW - gridW) / 2)
-        local h = getHead(c)
-        h:ClearAllPoints()
-        h:SetPoint("TOPLEFT", scroll, "TOPLEFT", x0, TITLE_H)
-        h:SetWidth(colW)
-        h.name:SetText(col.title)
-        h.icon:SetTexture(col.icon)
-        h.icon:ClearAllPoints()
-        h.name:ClearAllPoints()
-        if n > 1 then
-            h.icon:SetPoint("LEFT", h, "LEFT", 0, 0)
-            h.icon:Show()
-            h.name:SetPoint("LEFT", h.icon, "RIGHT", 6, 0)
-        else
-            h.icon:Hide()
-            h.name:SetPoint("CENTER", h, "CENTER", 0, 0)
-        end
-        h:Show()
-        for r = 0, rows - 1 do
-            for k = 1, perRow do
-                ci = ci + 1
-                local cell = getCell(ci)
-                cell:ClearAllPoints()
-                cell:SetPoint("TOPLEFT", child, "TOPLEFT", gx + (k - 1) * STRIDE, -(r * STRIDE))
-                fill(cell, col.entries[r * perRow + k])
-                cell:Show()
+    local per = 2
+    if n == 1 then per = #cols[1].entries > Panel.SINGLE_SLOTS and 6 or 7 end
+    local panelW = per * (COL_W + COL_GAP) - COL_GAP
+    local across = per * 2
+    local blocks = 1
+    for _, col in ipairs(cols) do blocks = math.max(blocks, math.ceil(math.ceil(#col.entries / across) / ROWS)) end
+    local total = n * panelW + (n - 1) * PANEL_GAP
+    local x0 = math.floor((Panel.GRID_W - total) / 2)
+    scroll:ClearAllPoints()
+    scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", GRID_X + x0, -(GRID_Y + (n > 1 and HEAD_H or 0)))
+    scroll:SetSize(total, COL_H)
+    child:SetSize(total, blocks * COL_H)
+    local ti, ci = 0, 0
+    for p, col in ipairs(cols) do
+        local px = (p - 1) * (panelW + PANEL_GAP)
+        for blk = 0, blocks - 1 do
+            for c = 0, per - 1 do
+                ti = ti + 1
+                local t = getColumn(ti)
+                t:ClearAllPoints()
+                t:SetPoint("TOPLEFT", child, "TOPLEFT", px + c * (COL_W + COL_GAP), -blk * COL_H)
+                t:Show()
             end
         end
+        if n > 1 then
+            local h = getHead(p)
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", frame, "TOPLEFT", GRID_X + x0 + px, -GRID_Y)
+            h:SetWidth(panelW)
+            h.name:SetText(col.title)
+            h.icon:SetTexture(col.icon)
+            h:Show()
+        end
+        for k, e in ipairs(col.entries) do
+            local i = k - 1
+            local row, inRow = math.floor(i / across), i % across
+            local c, sub = math.floor(inRow / 2), inRow % 2
+            local blk, r = math.floor(row / ROWS), row % ROWS
+            ci = ci + 1
+            local cell = getCell(ci)
+            cell:ClearAllPoints()
+            cell:SetPoint("TOPLEFT", child, "TOPLEFT", px + c * (COL_W + COL_GAP) + SLOT_X + sub * SLOT_DX,
+                          -(blk * COL_H + SLOT_Y + r * SLOT_DY))
+            fill(cell, e)
+            cell:Show()
+        end
     end
-    hideFrom(cells, ci + 1)
-    hideFrom(heads, #cols + 1)
-    if paging then
-        prevBtn:ClearAllPoints()
-        prevBtn:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, TITLE_H - 2)
-        nextBtn:ClearAllPoints()
-        nextBtn:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 0, TITLE_H - 2)
+    for i = ci + 1, #cells do
+        if cells[i].tipFor then cellLeave(cells[i]) end
+        cells[i].entry = nil
+        cells[i]:Hide()
     end
+    hideFrom(columns, ti + 1)
+    hideFrom(heads, n > 1 and #cols + 1 or 1)
+    prevBtn:SetShown(paging and true or false)
+    nextBtn:SetShown(paging and true or false)
 end
 
+-- Nothing to lay out: a state's line in the black, no grid, no tools.
 local function clearGrid()
     cols, window = {}, nil
-    for _, c in ipairs(cells) do if c.tipFor then cellLeave(c) end end
-    hideFrom(cells, 1)
+    for _, c in ipairs(cells) do
+        if c.tipFor then cellLeave(c) end
+        c.entry = nil
+        c:Hide()
+    end
+    hideFrom(columns, 1)
     hideFrom(heads, 1)
-    hideFrom(railBtns, 1)
+    for _, b in ipairs(railBtns) do b.tab:Hide(); b:Hide() end
     prevBtn:Hide()
     nextBtn:Hide()
+    searchBox:Hide()
+    singleBtn:Hide()
+    combinedBtn:Hide()
 end
 
 function Panel.Draw()
     if not frame or not frame:IsShown() then return end
-    title()
     singleBtn:SetText(L("BANK_WINDOW_SINGLE"))
     combinedBtn:SetText(L("BANK_WINDOW_COMBINED"))
     if searchBox.Instructions then searchBox.Instructions:SetText(L("BANK_WINDOW_SEARCH")) end
-    if view() == "combined" then combinedBtn:LockHighlight(); singleBtn:UnlockHighlight()
-    else singleBtn:LockHighlight(); combinedBtn:UnlockHighlight() end
+    chosen(singleBtn, view() == "single")
+    chosen(combinedBtn, view() == "combined")
 
     local list, why = demo, nil
     if not list then list, why = PP.BankLive.Banks() end
@@ -577,11 +808,12 @@ function Panel.Draw()
     end
     shownKey, shownBank = b and b.key or nil, b
     switch(list or {}, shownKey)
-    footerFS:SetText(L("BANK_WINDOW_READONLY") .. ((b and b.pulling) and ("  ·  " .. L("BANK_WINDOW_PULLING")) or ""))
+    footerFS:SetText((b and b.pulling) and L("BANK_WINDOW_PULLING") or "")
     if not b then
         header({ key = "guild#0" }, false)
-        nameFS:SetText(L("BANK_WINDOW_TITLE"))
+        nameFS:SetText("")
         srcFS:SetText("")
+        setPlate(L("BANK_WINDOW_TITLE"))
         clearGrid()
         emptyFS:SetText(not list and L(why == "off" and "BANK_LIST_OFF" or "BANK_LIST_NOROSTER")
             or L(list.outside and "BANK_LIST_OUTSIDE_NONE" or "BANK_LIST_NOBANK"))
@@ -590,6 +822,7 @@ function Panel.Draw()
     end
     header(b, list.outside)
     if not b.snap then
+        setPlate(PP.BankLive.BankName(b.key, list.outside))
         clearGrid()
         emptyFS:SetText(L(b.newest and "BANK_WINDOW_ANNOUNCED" or "BANK_WINDOW_NONE"))
         emptyFS:Show()
@@ -599,12 +832,16 @@ function Panel.Draw()
     if #entries == 0 then
         -- A record with no items: no tab bought, none the recorder could
         -- see, or an empty one; the snapshot can't say which (Astra on #220).
+        setPlate(PP.BankLive.BankName(b.key, list.outside))
         clearGrid()
         emptyFS:SetText(L("BANK_WINDOW_NO_ITEMS"))
         emptyFS:Show()
         return
     end
     emptyFS:Hide()
+    searchBox:Show()
+    singleBtn:Show()
+    combinedBtn:Show()
 
     local perTab, other = PP.BankTabs.Distribute(entries)
     local pages = PP.BankTabs.Pages(#PP.BankTabs.TABS, #other > 0)
@@ -618,10 +855,11 @@ function Panel.Draw()
         keys = {}
         for i = first, first + width - 1 do keys[#keys + 1] = pages[i] end
         window = { first = first, width = width, pages = pages }
+        setPlate(L("BANK_WINDOW_COMBINED"))
+    else
+        setPlate(L(PP.BankTabs.Meta(sel).label))
     end
     local paging = window and #pages > PP.BankTabs.COMBINED
-    prevBtn:SetShown(paging and true or false)
-    nextBtn:SetShown(paging and true or false)
     if paging then
         prevBtn:SetEnabled(window.first > 1)
         nextBtn:SetEnabled(window.first + window.width - 1 < #pages)
@@ -635,7 +873,7 @@ function Panel.Draw()
         shown[key] = true
     end
     rail(pages, shown)
-    grid()
+    grid(paging)
     -- A tooltip still over the same item of the same bank: set again, its
     -- count current.
     local owner = GameTooltip:GetOwner()
@@ -643,6 +881,7 @@ function Panel.Draw()
         if c == owner and c.tipFor and c:IsShown() and c.entry then cellEnter(c) end
     end
 end
+
 
 -- The search dims what doesn't match, in every column on screen; it never
 -- hides or reorders anything.
@@ -771,12 +1010,14 @@ Panel._test = {
     frame = function() return frame end,
     cells = function() return cells end,
     heads = function() return heads end,
+    columns = function() return columns end,
+    emblem = function() return frame and frame.emblem end,
     rail = function() return railBtns end,
     banks = function() return bankBtns end,
     shown = function() return shownKey end,
     search = function() return searchBox end,
     texts = function() return { name = nameFS, src = srcFS, gold = goldFS, age = ageBtn, newer = newerFS,
-                               empty = emptyFS, footer = footerFS } end,
+                               empty = emptyFS, footer = footerFS, plate = plate and plate.text } end,
     buttons = function() return { single = singleBtn, combined = combinedBtn, prev = prevBtn, next = nextBtn,
                                   swPrev = swPrev, swNext = swNext } end,
     pending = function() return pending end,

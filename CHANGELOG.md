@@ -11,7 +11,7 @@ Release notes are in French first, then English.
   membres qui peuvent voir cette banque : celle de la guilde à votre rang, celle d'un core à ses
   meneurs et à ses raiders. Rien en combat, ni en raid ou en champ de bataille.
 - **La fenêtre des banques** : **/pp banque**, ou le bouton **Banque** de l'Annuaire, ouvre
-  les banques que vous pouvez voir, de n'importe où. Leur contenu est rangé par onglets
+  les banques que vous pouvez voir, de n'importe où, dans le décor du coffre de guilde du jeu. Leur contenu est rangé par onglets
   (Matériaux, Consommables, Équipement, Recettes, Autre), un seul ou trois côte à côte, avec une
   recherche, leur or et l'âge du relevé. Un relevé plus récent annoncé est demandé dès que vous
   ouvrez la banque. Lecture seule ; jamais en combat ni pendant un écran de chargement.
@@ -34,7 +34,7 @@ Release notes are in French first, then English.
   guild's to your rank, a core's to its leads and raiders. Nothing in combat, nor in a raid or a
   battleground.
 - **The bank window**: **/pp bank**, or the Directory's **Bank** button, opens the banks you
-  may see, from anywhere. Their contents are sorted into tabs (Materials, Consumables, Equipment,
+  may see, from anywhere, dressed as the game's guild vault. Their contents are sorted into tabs (Materials, Consumables, Equipment,
   Recipes, Other), one or three side by side, with a search, their gold and the record's age. A
   newer record announced is asked for as soon as you open the bank. Read only; never in combat or
   during a loading screen.
