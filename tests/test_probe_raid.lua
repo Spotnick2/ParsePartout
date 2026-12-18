@@ -156,6 +156,46 @@ do
     local saved_ = table.concat(PartoutProbeDB.log, "\n")
     for _, b in ipairs(PartoutProbeDB.raid.bots) do for k, v in pairs(b) do saved_ = saved_ .. tostring(v) end end
     check(not saved_:find("Invented", 1, true) and not saved_:find("0000B4265F", 1, true), "  no name or GUID saved or logged")
+    -- A group member's bot cast: the deployment, without its GUID (Codex on #219).
+    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid3", "Cast-1", 22704)
+    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid4", "Cast-2", WoW.MarkSecret(22704, "spell"))
+    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid5", "Cast-3", 133)
+    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate2", "Cast-4", 22704)
+    local deploys = PartoutProbeDB.raid.deploys
+    eq(#deploys, 1, "a group member's bot cast: recorded, only it")
+    eq(deploys[1].spell, 22704, "  its spell")
+    eq(deploys[1].group, "raid", "  from the raid, no unit or name")
+    eq(c.groupCasts, 3, "  group casts counted, a nameplate's not")
+    eq(c.groupCastSecret, 1, "  a secret spell id counted apart")
+    WoW.advance(61)
+    WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    local last = PartoutProbeDB.raid.bots[#PartoutProbeDB.raid.bots]
+    eq(last.sinceCast, 61, "  a sighting after it says how long after")
+
+    -- The witness procedure: Seen, then mouseover, target and nameplate.
+    local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
+    local Driver = dofile(root .. "/testing/StepsDriver.lua")
+    local d = Driver.new({ advance = WoW.advance })
+    d:Start(ForeverProbe.modules.PartoutProbe, "bot")
+    d:Press("Next")
+    d:Press("Seen")
+    local w = PartoutProbeDB.raid.witnesses[1]
+    check(w ~= nil and w.inside == '"raid"', "bot: Seen opens a witness, in the raid")
+    UNITS.mouseover = UNITS.nameplate4                       -- the bot, its GUID secret
+    WoW.fire("UPDATE_MOUSEOVER_UNIT")
+    d:Advance(2)
+    eq(d:Result(3).check, "FAIL", "  a secret GUID on mouseover: the step ends, failed")
+    check(tostring(d:Result(3).detail):find("mouseover: secret", 1, true), "  its shape recorded")
+    UNITS.target = UNITS.nameplate1                          -- the bot, readable
+    WoW.fire("PLAYER_TARGET_CHANGED")
+    d:Advance(2)
+    eq(d:Result(4).check, "PASS", "  the target read as the bot: passes")
+    eq(d:At(), 5, "  then the nameplate")
+    d:Advance(62)
+    eq(d:Result(5).status, "timeout", "  no nameplate in a minute: a timeout, itself a result")
+    local saved_w = ""
+    for _, u in ipairs(w.units) do for _, v in pairs(u) do saved_w = saved_w .. tostring(v) end end
+    check(not saved_w:find("Invented", 1, true) and not saved_w:find("0000B4265F", 1, true), "  no name or GUID in the witness")
     for _, k in ipairs({ "UnitExists", "UnitGUID", "UnitName", "UnitIsPlayer", "UnitPlayerControlled" }) do rawset(_G, k, saved[k]) end
     INSTANCE.inside, INSTANCE.kind = true, "party"
 end

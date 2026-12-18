@@ -325,6 +325,15 @@ end)
 -- plain, UnitPlayerControlled, combat, the friendly nameplates CVar), and per
 -- instance type counts of the creature units seen and how many had a secret
 -- GUID. Never a name, a GUID or anything of a player.
+--
+-- Zero sightings alone can't tell "no bot" from "a bot the client can't
+-- read" (Codex on #219), so two witnesses that don't depend on the GUID: a
+-- group member's bot cast (UNIT_SPELLCAST_SUCCEEDED on raidN/partyN, its
+-- spell id plain; per instance type, how many group casts had a secret
+-- one), and the `bot` procedure, where the owner says "I see one" and then
+-- mouses over it, targets it and looks at its nameplate: while a witness
+-- is open, every creature unit those sources show is recorded by its shape
+-- (bot id, another NPC, or a secret GUID), never its name or GUID.
 --------------------------------------------------------------------------------
 
 local BOT_NPCS = { [14337] = "Field Repair Bot 74A", [254695] = "Repair Bot", [277849] = "Portable Repair Bot" }
@@ -345,6 +354,27 @@ local function counts(kind)
 end
 
 local lastBot = {}   -- [source] = GetTime() of its last saved sighting, one a minute per source
+local WITNESS_SECONDS, WITNESS_UNITS = 300, 30
+local witness        -- the open witness, from the `bot` procedure's Seen press
+
+local function witnessOpen()
+    return witness ~= nil and GetTime() - witness.gt < WITNESS_SECONDS
+end
+
+-- A creature unit's shape while a witness is open: "bot" with its id, "npc"
+-- (another NPC id), "secret" (a secret GUID) or "other" (no NPC id).
+local function witnessed(source, id, guid, unit)
+    if not witnessOpen() or #witness.units >= WITNESS_UNITS then return end
+    local shape = secret(guid) and "secret" or (id and BOT_NPCS[id] and "bot") or (id and "npc") or "other"
+    local _, controlled = Probe:Try("UnitPlayerControlled", rawget(_G, "UnitPlayerControlled"), unit)
+    local _, name = Probe:Try("UnitName", rawget(_G, "UnitName"), unit)
+    push(witness.units, { after = math.floor(GetTime() - witness.gt), source = source, shape = shape,
+                          npc = shape == "bot" and id or nil, controlled = show(controlled), nameSecret = secret(name) })
+end
+
+-- The last group bot cast, for a sighting's sinceCast.
+local lastCast
+
 local function sighted(unit, source)
     local okE, exists = Probe:Try("UnitExists", rawget(_G, "UnitExists"), unit)
     if not okE or secret(exists) or not exists then return end
@@ -358,8 +388,9 @@ local function sighted(unit, source)
     if secret(guid) then c.secretGuid = c.secretGuid + 1 end
     local id = npcOf(guid)
     if id then c.npc = c.npc + 1 end
+    witnessed(source, id, guid, unit)
     if not (id and BOT_NPCS[id]) then return end
-    if lastBot[source] and GetTime() - lastBot[source] < 60 then return end
+    if not witnessOpen() and lastBot[source] and GetTime() - lastBot[source] < 60 then return end
     lastBot[source] = GetTime()
     local _, name = Probe:Try("UnitName", rawget(_G, "UnitName"), unit)
     local _, controlled = Probe:Try("UnitPlayerControlled", rawget(_G, "UnitPlayerControlled"), unit)
@@ -370,12 +401,36 @@ local function sighted(unit, source)
     d.bots = d.bots or {}
     local b = { at = time(), npc = id, bot = BOT_NPCS[id], source = source, unit = show(unit), inside = kind,
                 nameSecret = secret(name), controlled = show(controlled), friendlyPlates = show(friends),
-                combat = show(lock) }
+                combat = show(lock), sinceCast = lastCast and math.floor(GetTime() - lastCast) or nil }
     push(d.bots, b)
     while #d.bots > SIGHTINGS do table.remove(d.bots, 1) end
     say(string.format("M6c: %s (%d) from %s in %s, name secret %s, player-controlled %s, friendly plates %s, combat %s",
         b.bot, id, source, kind, tostring(b.nameSecret), b.controlled, b.friendlyPlates, b.combat))
 end
+
+-- A group member's bot cast: the deployment, independent of the bot's GUID.
+local casts = CreateFrame("Frame")
+Probe:RegisterEvents(casts, { "UNIT_SPELLCAST_SUCCEEDED" })
+casts:SetScript("OnEvent", function(_, _, unit, _, spellID)
+    local ok, err = pcall(function()
+        if secret(unit) or type(unit) ~= "string" then return end
+        local group = unit:match("^(raid)%d+$") or unit:match("^(party)%d+$")
+        if not group then return end
+        local _, _, kind = Probe:Try("IsInInstance", rawget(_G, "IsInInstance"))
+        kind = (not secret(kind) and type(kind) == "string") and kind or "?"
+        local c = counts(kind)
+        c.groupCasts = (c.groupCasts or 0) + 1
+        if secret(spellID) then c.groupCastSecret = (c.groupCastSecret or 0) + 1; return end
+        if not isBot(spellID) then return end
+        lastCast = GetTime()
+        local d = db()
+        d.deploys = d.deploys or {}
+        push(d.deploys, { at = time(), spell = spellID, group = group, inside = kind })
+        while #d.deploys > SIGHTINGS do table.remove(d.deploys, 1) end
+        say(string.format("M6c: a group member's repair bot cast (%d) in %s", spellID, kind))
+    end)
+    if not ok then say("M6c: ERROR " .. show(err)) end
+end)
 
 local near = CreateFrame("Frame")
 Probe:RegisterEvents(near, { "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" })
@@ -402,6 +457,14 @@ local function report()
     for i = math.max(1, #d.entries - 3), #d.entries do
         local e = d.entries[i]
         say(string.format("entry %d: login %s reload %s, %d readings", i, e.login, e.reload, #e.points))
+    end
+    for _, w in ipairs(d.deploys or {}) do
+        say(string.format("bot cast %d by %s in %s", w.spell, w.group, w.inside))
+    end
+    for _, w in ipairs(d.witnesses or {}) do
+        local by = {}
+        for _, u in ipairs(w.units) do by[#by + 1] = u.source .. ":" .. u.shape end
+        say(string.format("witness in %s: %s", w.inside, #by > 0 and table.concat(by, ", ") or "nothing read"))
     end
     for _, b in ipairs(d.bots or {}) do
         say(string.format("bot %s from %s in %s", b.bot, b.source, b.inside))
@@ -550,6 +613,48 @@ Probe:Steps("raidseul", {
     { text = "Leave the dungeon (walk out, or leave the party and wait). When the loading screen is over, press Next.",
       check = function() return lastEntry() end },
     { text = "Done. On your OTHER client type /fp partout raid, then /reload BOTH clients to save. (The bot's message there carries the number this client logged as SENT.)", reload = true },
+})
+
+-- M6c's witness: the owner sees a bot, then each source is tried on it. The
+-- wait ends on anything that source showed; the check is whether it read
+-- the bot (a secret GUID ends the step too: that is the answer).
+local function witnessFrom(source, needBot)
+    return function()
+        if not witness then return false, "press Seen first" end
+        local shapes = {}
+        for _, u in ipairs(witness.units) do
+            if u.source == source then shapes[#shapes + 1] = u.shape end
+        end
+        if #shapes == 0 then return false, "nothing from " .. source .. " yet" end
+        local bot = false
+        for _, sh in ipairs(shapes) do if sh == "bot" then bot = true end end
+        return bot or not needBot, source .. ": " .. table.concat(shapes, ", ")
+    end
+end
+Probe:Steps("bot", {
+    title = "Raid helpers (#196): a repair bot, witnessed",
+    rev = 1,
+    { text = "For a raid night. When you SEE an engineer's repair bot standing near you, press Seen (one per run is enough)." },
+    { text = "A repair bot is standing near you: press Seen.", button = "Seen",
+      run = function()
+          local _, _, kind = Probe:Try("IsInInstance", rawget(_G, "IsInInstance"))
+          local cvar = rawget(_G, "C_CVar")
+          local _, plates = Probe:Try("GetCVar", type(cvar) == "table" and cvar.GetCVar, "nameplateShowFriends")
+          witness = { gt = GetTime(), at = time(), inside = show(kind), friendlyPlates = show(plates), units = {} }
+          local d = db()
+          d.witnesses = d.witnesses or {}
+          push(d.witnesses, witness)
+          while #d.witnesses > 10 do table.remove(d.witnesses, 1) end
+          return true, "witness open in " .. witness.inside .. ", friendly plates " .. witness.friendlyPlates
+      end },
+    { text = "Put your mouse over the bot (no click). This step ends by itself.",
+      wait = witnessFrom("mouseover"), timeout = 60, check = witnessFrom("mouseover", true) },
+    { text = "Click the bot to target it. This step ends by itself.",
+      wait = witnessFrom("target"), timeout = 60, check = witnessFrom("target", true) },
+    { text = "Friendly nameplates on (Shift-V if they're off), look at the bot. This step ends by itself.",
+      wait = witnessFrom("nameplate"), timeout = 60, check = witnessFrom("nameplate", true) },
+    { text = "Was it a repair bot (Field Repair Bot 74A, Repair Bot or Portable Repair Bot)?", ask = true },
+    { text = "Done. /reload when the raid allows it, to save.", reload = true },
 })
 
 NS._test = NS._test or {}

@@ -183,7 +183,9 @@ raid` reports what a client recorded; the bot's `<n>` matches the sender's `SENT
 Beside the procedure, always on, a passive watcher (M6c) reads every nameplate as it appears,
 the target and the mouseover: a repair bot's NPC id from a plain GUID is saved with how it
 was seen, and per instance type only counts of creatures and secret GUIDs, never a name or a
-GUID. Its tests: `tests/test_probe_raid.lua`.
+GUID. So that zero sightings mean something, two witnesses (Codex on #219): a group member's bot
+cast, and `/fp steps partout bot`, where the owner presses Seen at a bot and each source
+(mouseover, target, nameplate) is tried on it, its shape recorded. Its tests: `tests/test_probe_raid.lua`.
 
 **finder** (#6, one client; a level 60 first, a low character worth a second run). The finder at
 login and now (P1); the class's roles (P11); the activities, each one's size and levels, and every

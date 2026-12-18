@@ -257,6 +257,13 @@ the stimulus, started by the owner's own click.
   `UnitPlayerControlled` (Stakeout skips player-controlled units: a summoned bot might be one),
   combat, and the friendly nameplates CVar; per instance type, how many creature GUIDs were
   secret. Always on in the probe; the owner only plays (#196).
+  **Zero sightings decide nothing alone** (Codex on #219): they can't tell "no bot" from "a bot
+  the client can't read". Two witnesses that don't depend on the bot's GUID: a group member's
+  bot cast (`UNIT_SPELLCAST_SUCCEEDED` on `raidN`/`partyN`, its spell id plain; per instance type,
+  how many group casts read secret), and the guided `/fp steps partout bot`: the owner presses
+  Seen at a bot, then mouses over it, targets it and looks at its nameplate, each source's result
+  recorded (the bot read, another NPC, or a secret GUID). The fallback is chosen only from a
+  witnessed deployment: at least one `bot` run, or a sighting-free raid with a recorded cast.
 - **M7, already measured**: the player's own `UNIT_SPELLCAST_SENT/START/SUCCEEDED/FAILED` keep a
   plain spell id and cast GUID in combat, and `C_Spell.GetSpellCooldown`'s start and duration turn
   secret (ForeverCombatAssistant's `docs/FOREVER-PROBE.md`). So a caster announces its cast, and
