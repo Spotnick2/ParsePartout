@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: |cffe8b03aParse|r Partout : Raid et donjons
+## Notes: Parse Partout's raid and dungeon helpers. Loaded by Parse Partout only in an instance where one of its features is on.
+## Notes-frFR: Les aides de raid et de donjon de Parse Partout. Chargé par Parse Partout seulement dans une instance où l'une de ses fonctions est activée.
+## Author: Spotnick
+## IconTexture: Interface\AddOns\ParsePartout\Media\Logo
+## Version: @project-version@
+## X-License: MIT
+## Dependencies: ParsePartout
+## LoadOnDemand: 1
+
+Contract.lua
+Raid.lua
+Repair.lua
+RepairLive.lua

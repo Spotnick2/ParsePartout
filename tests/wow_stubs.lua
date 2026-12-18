@@ -1030,6 +1030,29 @@ function IsInInstance()
     return WoW.inInstance == true, WoW.inInstance and "party" or "none"
 end
 
+-- The raid helpers (#194): GetInstanceInfo's 8th return is WoW.instanceID
+-- (nil outside); UnitAffectingCombat("player") is WoW.unitCombat, else
+-- WoW.combat (after a /reload in combat the lockdown reads false while this
+-- is true, FOREVER-PROBE.md, raidseul); the equipped slots' durability is
+-- WoW.durability[slot] = { cur, max } and their links WoW.equipLinks[slot].
+function GetInstanceInfo()
+    local kind = select(2, IsInInstance())
+    return "Instance", kind, 0, "", 40, 0, false, WoW.instanceID
+end
+function UnitAffectingCombat(unit)
+    if unit ~= "player" then return false end
+    if WoW.unitCombat ~= nil then return WoW.unitCombat end
+    return WoW.combat == true
+end
+function GetInventoryItemDurability(slot)
+    local d = WoW.durability and WoW.durability[slot]
+    if not d then return nil, nil end
+    return d[1], d[2]
+end
+function GetInventoryItemLink(unit, slot)
+    return WoW.equipLinks and WoW.equipLinks[slot]
+end
+
 -- WowTestKit #149: GetServerTime (the shared records' revs, #5): a fixed
 -- epoch plus the stub clock, so it moves with WoW.advance.
 WoW.serverEpoch = WoW.serverEpoch or 1797000000

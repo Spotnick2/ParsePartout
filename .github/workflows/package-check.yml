@@ -133,8 +133,9 @@ jobs:
       # the XML loads, LICENSE, Media/*.tga), and under
       # Libs/LibForeverRecipes-1.0 its XML, every file it loads and LICENSE;
       # and beside it the plugins (.pkgmeta move-folders), the core leads'
-      # (#107, ParsePartout_CoreLead) and the item names (#151,
-      # ParsePartout_ItemNames): each its TOC and every Lua file that TOC
+      # (#107, ParsePartout_CoreLead), the item names (#151,
+      # ParsePartout_ItemNames) and the raid helpers (#194,
+      # ParsePartout_Raid): each its TOC and every Lua file that TOC
       # loads. NOTHING else.
       - name: The package is exactly the addon and its libraries
         run: |
@@ -157,7 +158,7 @@ jobs:
             echo "$rec/LICENSE"
             tr -d '\r' < "$LIBFOREVERRECIPES/LibForeverRecipes-1.0.xml" | perl -0pe 's/<!--.*?-->//gs' |
               sed -n 's/.*<Script file="\([^"]*\)".*/\1/p' | tr '\\' '/' | sed "s|^|$rec/|"
-            for pair in CoreLead:ParsePartout_CoreLead ItemNames:ParsePartout_ItemNames; do
+            for pair in CoreLead:ParsePartout_CoreLead ItemNames:ParsePartout_ItemNames Raid:ParsePartout_Raid; do
               dir=${pair%%:*}
               plug=${pair#*:}
               echo "$plug/$plug.toc"
@@ -196,7 +197,7 @@ jobs:
           v=$(tr -d '\r' < unpacked/ParsePartout/ParsePartout.toc | sed -n 's/^## Version: *//p')
           echo "packaged version: '$v'"
           case "$v" in ''|'@project-version@'|dev) echo "version not substituted"; exit 1 ;; esac
-          for plug in ParsePartout_CoreLead ParsePartout_ItemNames; do
+          for plug in ParsePartout_CoreLead ParsePartout_ItemNames ParsePartout_Raid; do
             p=$(tr -d '\r' < "unpacked/$plug/$plug.toc" | sed -n 's/^## Version: *//p')
             echo "$plug version: '$p'"
             test "$p" = "$v" || { echo "$plug's TOC version differs from Parse Partout's"; exit 1; }

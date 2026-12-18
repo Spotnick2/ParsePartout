@@ -52,7 +52,7 @@ for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.l
                         { "Crafters.lua", "CraftersLive.lua" }, { "CraftersData.lua", "CraftersLive.lua" }, { "CraftersSlots.lua", "CraftersLive.lua" }, { "CraftersNeeds.lua", "CraftersLive.lua" }, { "Roster.lua", "CraftersLive.lua" },
                         { "Armory.lua", "CraftersLive.lua" }, { "CraftersLive.lua", "CraftersTab.lua" }, { "CraftersTab.lua", "CraftersPanel.lua" },
                         { "Annuaire.lua", "CraftersPanel.lua" }, { "CraftersPanel.lua", "Options.lua" },
-                        { "Roster.lua", "CoreLeadGate.lua" }, { "CoreLeadGate.lua", "Options.lua" },
+                        { "Roster.lua", "CoreLeadGate.lua" }, { "CoreLeadGate.lua", "Options.lua" }, { "CoreLeadGate.lua", "RaidGate.lua" }, { "RaidGate.lua", "Options.lua" },
                         { "Wire.lua", "Ask.lua" }, { "Ask.lua", "AskLive.lua" }, { "Comm.lua", "AskLive.lua" },
                         { "Wire.lua", "Share.lua" }, { "Share.lua", "ShareLive.lua" }, { "Comm.lua", "ShareLive.lua" }, { "Roster.lua", "ShareLive.lua" },
                         { "Share.lua", "Alts.lua" }, { "Alts.lua", "AltsLive.lua" }, { "Alts.lua", "ChatMains.lua" }, { "ChatMains.lua", "ChatMainsLive.lua" }, { "AltsLive.lua", "ChatMainsLive.lua" }, { "ShareLive.lua", "AltsLive.lua" },
@@ -63,13 +63,14 @@ for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.l
     check(at[pair[1]] and at[pair[2]] and at[pair[1]] < at[pair[2]], pair[1] .. " loads before " .. pair[2])
 end
 
--- The plugins' TOCs: the core leads' (#107) and the item names (#151, docs/ITEM-NAMES.md
--- section 5). Load-on-demand, after Parse Partout, our version token, no saved variables of
+-- The plugins' TOCs: the core leads' (#107), the item names (#151, docs/ITEM-NAMES.md
+-- section 5) and the raid helpers (#194, docs/RAID-HELPERS.md section 3). Load-on-demand, after Parse Partout, our version token, no saved variables of
 -- their own; the item names' TOC lists both data files (the deploy and the zip's inventory
 -- read the files from the TOC, so only this catches a TOC that drops one, Codex F4).
 local PLUGINS = {
     { dir = "Plugins/CoreLead/", name = "ParsePartout_CoreLead" },
     { dir = "Plugins/ItemNames/", name = "ParsePartout_ItemNames", files = { "en.lua", "fr.lua" } },
+    { dir = "Plugins/Raid/", name = "ParsePartout_Raid", files = { "Contract.lua", "Raid.lua", "Repair.lua", "RepairLive.lua" } },
 }
 local pkgmeta = io.open(".pkgmeta"):read("*a")
 -- The move-folders block: its indented lines, in any order.

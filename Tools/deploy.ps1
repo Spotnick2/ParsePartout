@@ -39,7 +39,8 @@
 
     The plugins are their own load-on-demand addons: Plugins\CoreLead goes to
     AddOns\ParsePartout_CoreLead (#107, docs/CORE-INVITE.md section 2) and
-    Plugins\ItemNames to AddOns\ParsePartout_ItemNames (#151, docs/ITEM-NAMES.md),
+    Plugins\ItemNames to AddOns\ParsePartout_ItemNames (#151, docs/ITEM-NAMES.md)
+    and Plugins\Raid to AddOns\ParsePartout_Raid (#194, docs/RAID-HELPERS.md),
     what the packager's move-folders does, each TOC stamped like ours, its
     files the ones its TOC lists. Plugins\ never goes into AddOns\ParsePartout.
 
@@ -255,10 +256,12 @@ function Copy-AddOn($from, $to, $files) {
 Copy-AddOn $RepoRoot $dest $files
 
 # The load-on-demand plugins, each its TOC and the Lua it lists, nothing else:
-# the core leads' (#107) and the item names (#151, docs/ITEM-NAMES.md section 5).
+# the core leads' (#107), the item names (#151, docs/ITEM-NAMES.md section 5)
+# and the raid and dungeon helpers (#194, docs/RAID-HELPERS.md section 3).
 $plugins = @(
     @{ Source = "Plugins\CoreLead";  Name = "ParsePartout_CoreLead" },
-    @{ Source = "Plugins\ItemNames"; Name = "ParsePartout_ItemNames" }
+    @{ Source = "Plugins\ItemNames"; Name = "ParsePartout_ItemNames" },
+    @{ Source = "Plugins\Raid";      Name = "ParsePartout_Raid" }
 )
 foreach ($plugin in $plugins) {
     $pluginName = $plugin.Name

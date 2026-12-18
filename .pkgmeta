@@ -20,10 +20,12 @@ externals:
 # The plugins, each its own load-on-demand addon folder beside ParsePartout in
 # the same zip (AltStable's pattern; the packager leaves an empty
 # ParsePartout/Plugins, which the client ignores): the core leads' (#107,
-# docs/CORE-INVITE.md section 2) and the item names (#151, docs/ITEM-NAMES.md).
+# docs/CORE-INVITE.md section 2), the item names (#151, docs/ITEM-NAMES.md)
+# and the raid and dungeon helpers (#194, docs/RAID-HELPERS.md section 3).
 move-folders:
   ParsePartout/Plugins/CoreLead: ParsePartout_CoreLead
   ParsePartout/Plugins/ItemNames: ParsePartout_ItemNames
+  ParsePartout/Plugins/Raid: ParsePartout_Raid
 
 manual-changelog:
   filename: CHANGELOG.md

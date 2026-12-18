@@ -204,8 +204,10 @@ through `PP.Settings` and calls `Gate.Toggled()`. Radio groups for choices (the 
   middle of the screen in our own frame (never Blizzard's `RaidWarningFrame`), a chat line naming
   the lowest readable item (its slot's name when the item's name isn't loaded), and a sound.
   Nothing is sent.
-- **In combat at the entry**: the alert waits for the end of combat (with the activation number),
-  then the scan runs once. Durability itself stays readable in combat (M0, run #816), so the wait
+- **In combat at the entry**: the alert waits for the end of combat, then the scan runs once.
+  Its one delayed thing is that `PLAYER_REGEN_ENABLED` registration, which `Disable` removes, so
+  a leave, an off or a new entry cancels it without the activation number (built, `ns.Current`,
+  for the features whose delayed work outlives an event). Durability itself stays readable in combat (M0, run #816), so the wait
   is only for the alert.
 - **Unreadable**: if nothing is readable, nothing is shown; it never claims the gear is fine.
 - **On by default**, its own switch; raids only for now (dungeons could be an option later).
@@ -213,6 +215,18 @@ through `PP.Settings` and calls `Gate.Toggled()`. Radio groups for choices (the 
   missing items, one slot secret beside a broken one, nothing readable), the framework (raid A to
   raid B, on inside a raid, an off and on while an alert waits for combat), the gate (loads only in a raid with the feature on, waits for combat, a refusal recorded
   once, never with everything off), the plugin's contract, and inert when off.
+
+### In game (PR B)
+
+Deploy, `/reload`, then:
+1. Outside, `/pp erreurs`: « Raid et donjons : pas chargés ».
+2. Your gear below 50 %, enter a raid: the large line, the chat line naming the item, the sound;
+   `/pp erreurs`: « chargés, actif : l'avertissement de réparation ».
+3. A `/reload` inside: the alert again. Leave: « chargés, rien d'actif ici ».
+4. Enter a raid in combat (or `/reload` in a fight inside): nothing until the fight ends, then
+   the alert, once.
+5. Options > Raid et donjons: off then into a raid, nothing; 75 %, the alert at a lower wear.
+6. A dungeon: nothing loads (raids only).
 
 ## 5. What to measure
 
