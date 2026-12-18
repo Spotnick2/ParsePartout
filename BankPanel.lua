@@ -28,6 +28,11 @@ local ARROW_W = 24
 Panel.STALE = 7 * 86400    -- past this, the age is drawn in orange (AltStable's BANK_STALE)
 local STALE_COLOR = "|cffff9933"
 local GOLD = { 0.91, 0.69, 0.23 }
+-- The square frame Blizzard's own square item icons wear (the Black Market,
+-- the mount journal), tinted by quality. The item buttons' atlas,
+-- auctionhouse-itemicon-border-white, draws a circle on Forever (the owner's
+-- screenshots, 2026-12-17).
+local SQUARE_EDGE = "Interface\\Common\\WhiteIconFrame"
 
 local frame, content, scroll, child, emptyFS, newerFS, footerFS, searchBox
 local nameFS, srcFS, goldFS, ageBtn, singleBtn, combinedBtn, prevBtn, nextBtn
@@ -152,7 +157,7 @@ local function getCell(i)
     c.icon:SetAllPoints(c)
     c.border = c:CreateTexture(nil, "OVERLAY")
     c.border:SetAllPoints(c)
-    c.border:SetAtlas("auctionhouse-itemicon-border-white")
+    c.border:SetTexture(SQUARE_EDGE)
     c.count = c:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     c.count:SetPoint("BOTTOMRIGHT", -2, 2)
     c:RegisterForClicks("LeftButtonUp")
@@ -211,9 +216,9 @@ local function getRail(i)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints(b)
     b.edge = b:CreateTexture(nil, "OVERLAY")
-    b.edge:SetPoint("TOPLEFT", -3, 3)
-    b.edge:SetPoint("BOTTOMRIGHT", 3, -3)
-    b.edge:SetAtlas("auctionhouse-itemicon-border-white")
+    b.edge:SetPoint("TOPLEFT", -2, 2)
+    b.edge:SetPoint("BOTTOMRIGHT", 2, -2)
+    b.edge:SetTexture(SQUARE_EDGE)
     b.edge:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
     b:SetScript("OnClick", function(self)
         db().bankTabSel = self.key
@@ -441,7 +446,7 @@ local function grid()
     local visible = math.max(1, math.floor(((scroll:GetHeight() or 0) + (STRIDE - ICON)) / STRIDE))
     local rows = visible
     for _, col in ipairs(cols) do rows = math.max(rows, math.ceil(#col.entries / perRow)) end
-    child:SetSize(width, rows * STRIDE)
+    child:SetSize(width, rows * STRIDE - (STRIDE - ICON))   -- no trailing gap: a full view never scrolls
     local ci = 0
     for c, col in ipairs(cols) do
         local x0 = left + (c - 1) * (colW + COL_GAP)

@@ -149,6 +149,7 @@ Panel.Draw()
 local items = filled()
 eq(#items, 2, "Single, Matériaux: the two cloths")
 local linen = cellOf("2589")
+check(not linen.border:IsShown(), "a common item: no border")
 eq(linen.count:GetText(), "1.2k", "  a count past 999: 1.2k")
 eq(cellOf("4306").count:GetText(), "5", "  a count")
 check(#shownCells() > #items, "  the rest of the grid: empty slots")
@@ -164,6 +165,10 @@ check(rail[1].edge:IsShown() and not rail[2].edge:IsShown(), "  the shown tab ed
 click(rail[3])
 eq(ParsePartoutDB.bankTabSel, 3, "a rail click selects its tab")
 eq(#filled(), 2, "  Équipement: the cloak's two suffixes apart")
+local cl = cellOf("14094:12745")
+check(cl.border:IsShown(), "  an uncommon item: its quality border")
+eq(cl.border:GetTexture(), "Interface\\Common\\WhiteIconFrame", "  square, never the item buttons' round atlas")
+eq(rail[3].edge:GetTexture(), "Interface\\Common\\WhiteIconFrame", "  the shown tab's edge square too")
 
 -- Combined: three tabs side by side.
 click(T_.buttons().combined)
