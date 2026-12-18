@@ -220,13 +220,15 @@ local function parse(text)
 end
 
 --------------------------------------------------------------------------------
--- The repair bots (M6b): their use spells. Two known from Wowhead Forever
--- (22704 Field Repair Bot 74A, 1263034 Repair Bot, the camping one), and each
--- bot item's own use spell asked of the client (18232 Field Repair Bot 74A,
--- 279949 Repair Bot, 287961 Portable Repair Bot), so a re-id still matches.
+-- The repair bots (M6b): the spells that summon them, from the client's
+-- SpellEffect at 71427 and 71542 (effect 28, summon: 22700 Field Repair Bot
+-- 74A, NPC 14337; 1307385 Repair Bot, 254695; 1324661 Portable Repair Bot,
+-- 277849), and each bot item's own use spell asked of the client (18232,
+-- 279949, 287961), so a re-id still matches. Never 22704 or 1263034: those
+-- craft the item (effect 24), and a craft deploys nothing (Codex on #219).
 --------------------------------------------------------------------------------
 
-local BOT_SPELLS = { [22704] = true, [1263034] = true }
+local BOT_SPELLS = { [22700] = true, [1307385] = true, [1324661] = true }
 local BOT_ITEMS = { 18232, 279949, 287961 }
 local function isBot(spellID)
     if secret(spellID) or type(spellID) ~= "number" then return false end
@@ -328,12 +330,14 @@ end)
 --
 -- Zero sightings alone can't tell "no bot" from "a bot the client can't
 -- read" (Codex on #219), so two witnesses that don't depend on the GUID: a
--- group member's bot cast (UNIT_SPELLCAST_SUCCEEDED on raidN/partyN, its
+-- group member's bot summon (UNIT_SPELLCAST_SUCCEEDED on raidN/partyN, its
 -- spell id plain; per instance type, how many group casts had a secret
 -- one), and the `bot` procedure, where the owner says "I see one" and then
--- mouses over it, targets it and looks at its nameplate: while a witness
--- is open, every creature unit those sources show is recorded by its shape
--- (bot id, another NPC, or a secret GUID), never its name or GUID.
+-- reads each source on that bot on purpose: the mouseover by typing
+-- /fp partout bot with the cursor on it, the target and every nameplate shown
+-- by a Read press. Each read is recorded by its shape (the bot, another NPC,
+-- a secret GUID, nothing), never a name or a GUID; anything but the bot or a
+-- secret GUID on the unit named is inconclusive.
 --------------------------------------------------------------------------------
 
 local BOT_NPCS = { [14337] = "Field Repair Bot 74A", [254695] = "Repair Bot", [277849] = "Portable Repair Bot" }
@@ -354,22 +358,58 @@ local function counts(kind)
 end
 
 local lastBot = {}   -- [source] = GetTime() of its last saved sighting, one a minute per source
-local WITNESS_SECONDS, WITNESS_UNITS = 300, 30
 local witness        -- the open witness, from the `bot` procedure's Seen press
 
-local function witnessOpen()
-    return witness ~= nil and GetTime() - witness.gt < WITNESS_SECONDS
-end
-
--- A creature unit's shape while a witness is open: "bot" with its id, "npc"
--- (another NPC id), "secret" (a secret GUID) or "other" (no NPC id).
-local function witnessed(source, id, guid, unit)
-    if not witnessOpen() or #witness.units >= WITNESS_UNITS then return end
-    local shape = secret(guid) and "secret" or (id and BOT_NPCS[id] and "bot") or (id and "npc") or "other"
+-- One unit read on purpose: "bot" (one of BOT_NPCS), "secret" (its GUID is
+-- secret: the client can't tell), or inconclusive: "npc" (another NPC id),
+-- "player", "other" (no NPC id), "none" (no such unit).
+local function shapeOf(unit)
+    local okE, exists = Probe:Try("UnitExists", rawget(_G, "UnitExists"), unit)
+    if not okE or secret(exists) or not exists then return { shape = "none" } end
+    local _, isPlayer = Probe:Try("UnitIsPlayer", rawget(_G, "UnitIsPlayer"), unit)
+    if isPlayer == true then return { shape = "player" } end
+    local _, guid = Probe:Try("UnitGUID", rawget(_G, "UnitGUID"), unit)
     local _, controlled = Probe:Try("UnitPlayerControlled", rawget(_G, "UnitPlayerControlled"), unit)
     local _, name = Probe:Try("UnitName", rawget(_G, "UnitName"), unit)
-    push(witness.units, { after = math.floor(GetTime() - witness.gt), source = source, shape = shape,
-                          npc = shape == "bot" and id or nil, controlled = show(controlled), nameSecret = secret(name) })
+    local id = npcOf(guid)
+    local shape = secret(guid) and "secret" or (id and BOT_NPCS[id] and "bot") or (id and "npc") or "other"
+    return { shape = shape, npc = shape == "bot" and id or nil, controlled = show(controlled), nameSecret = secret(name) }
+end
+
+local CONCLUSIVE = { bot = true, secret = true }
+
+-- Saves one attempt of the open witness: its source and what it read.
+local function attempt(source, r)
+    if not witness then return false, "press Seen first" end
+    r.source, r.after = source, math.floor(GetTime() - witness.gt)
+    push(witness.attempts, r)
+    while #witness.attempts > 20 do table.remove(witness.attempts, 1) end
+    local verdict = CONCLUSIVE[r.shape] and r.shape or "inconclusive (" .. r.shape .. "): go Back and try again"
+    say(string.format("M6c witness: %s read %s", source, verdict))
+    return r.shape == "bot", source .. ": " .. verdict
+end
+
+-- The mouseover, read by a typed command: the cursor stays on the bot.
+local function readMouseover() return attempt("mouseover", shapeOf("mouseover")) end
+Probe:Command("bot", function() readMouseover() end, "the bot procedure: read the unit under the cursor (#196)")
+
+-- Every nameplate shown now, at the press: the bot's, or how many creature
+-- plates hid their GUID (inconclusive), or none at all.
+local function readPlates()
+    local plates, hidden = 0, 0
+    for i = 1, 40 do
+        local r = shapeOf("nameplate" .. i)
+        if r.shape ~= "none" and r.shape ~= "player" then
+            plates = plates + 1
+            if r.shape == "bot" then
+                r.plates = plates
+                return attempt("nameplate", r)
+            end
+            if r.shape == "secret" then hidden = hidden + 1 end
+        end
+    end
+    return attempt("nameplate", { shape = plates == 0 and "none" or (hidden > 0 and "hidden" or "npc"),
+                                  plates = plates, hidden = hidden })
 end
 
 -- The last group bot cast, for a sighting's sinceCast.
@@ -388,9 +428,8 @@ local function sighted(unit, source)
     if secret(guid) then c.secretGuid = c.secretGuid + 1 end
     local id = npcOf(guid)
     if id then c.npc = c.npc + 1 end
-    witnessed(source, id, guid, unit)
     if not (id and BOT_NPCS[id]) then return end
-    if not witnessOpen() and lastBot[source] and GetTime() - lastBot[source] < 60 then return end
+    if lastBot[source] and GetTime() - lastBot[source] < 60 then return end
     lastBot[source] = GetTime()
     local _, name = Probe:Try("UnitName", rawget(_G, "UnitName"), unit)
     local _, controlled = Probe:Try("UnitPlayerControlled", rawget(_G, "UnitPlayerControlled"), unit)
@@ -463,7 +502,7 @@ local function report()
     end
     for _, w in ipairs(d.witnesses or {}) do
         local by = {}
-        for _, u in ipairs(w.units) do by[#by + 1] = u.source .. ":" .. u.shape end
+        for _, a in ipairs(w.attempts) do by[#by + 1] = a.source .. ":" .. a.shape end
         say(string.format("witness in %s: %s", w.inside, #by > 0 and table.concat(by, ", ") or "nothing read"))
     end
     for _, b in ipairs(d.bots or {}) do
@@ -551,7 +590,7 @@ end
 local mark0, bot0, group0
 Probe:Steps("raidseul", {
     title = "Raid helpers (#194): alone, in a party, in a dungeon",
-    rev = 3,   -- 3: step 9 names its button, Cancel (the owner, run #814)
+    rev = 4,   -- 3: step 9 names its button, Cancel (the owner, run #814); 4: the bot's summon spells, not its crafts (Codex on #219)
     { text = "You need: your OTHER client with PartoutProbe, in a party with this character, THIS character the leader. Out of combat, in town.\nHave an oil or a sharpening stone, and a repair bot if this character is an engineer.\n\nPress Next when you're grouped." },
     { text = "Reading your gear's durability (M1).", auto = true,
       run = function() local out, line = durability("town"); return out.readable > 0, line end },
@@ -615,44 +654,49 @@ Probe:Steps("raidseul", {
     { text = "Done. On your OTHER client type /fp partout raid, then /reload BOTH clients to save. (The bot's message there carries the number this client logged as SENT.)", reload = true },
 })
 
--- M6c's witness: the owner sees a bot, then each source is tried on it. The
--- wait ends on anything that source showed; the check is whether it read
--- the bot (a secret GUID ends the step too: that is the answer).
-local function witnessFrom(source, needBot)
+-- M6c's witness: the owner sees a bot, then reads each source on it on
+-- purpose. A step passes only when it read the bot; a secret GUID fails it
+-- (the answer), anything else says to go Back and try again.
+local function lastFrom(source, missing)
     return function()
-        if not witness then return false, "press Seen first" end
-        local shapes = {}
-        for _, u in ipairs(witness.units) do
-            if u.source == source then shapes[#shapes + 1] = u.shape end
+        local last
+        -- Only reads no earlier check judged (Seen starts a new list), so a
+        -- Back and Next needs a new read.
+        for _, a in ipairs(witness and witness.attempts or {}) do
+            if a.source == source and not a.judged then last = a end
         end
-        if #shapes == 0 then return false, "nothing from " .. source .. " yet" end
-        local bot = false
-        for _, sh in ipairs(shapes) do if sh == "bot" then bot = true end end
-        return bot or not needBot, source .. ": " .. table.concat(shapes, ", ")
+        if not last then return false, missing end
+        for _, a in ipairs(witness.attempts) do
+            if a.source == source then a.judged = true end
+        end
+        local verdict = CONCLUSIVE[last.shape] and last.shape or "inconclusive (" .. last.shape .. "): go Back and try again"
+        return last.shape == "bot", source .. ": " .. verdict
     end
 end
 Probe:Steps("bot", {
     title = "Raid helpers (#196): a repair bot, witnessed",
-    rev = 1,
-    { text = "For a raid night. When you SEE an engineer's repair bot standing near you, press Seen (one per run is enough)." },
+    rev = 2,   -- 2: each source read on purpose, the summon spells (Codex on #219)
+    { text = "For a raid night. When you SEE an engineer's repair bot standing near you, press Next." },
     { text = "A repair bot is standing near you: press Seen.", button = "Seen",
       run = function()
           local _, _, kind = Probe:Try("IsInInstance", rawget(_G, "IsInInstance"))
           local cvar = rawget(_G, "C_CVar")
           local _, plates = Probe:Try("GetCVar", type(cvar) == "table" and cvar.GetCVar, "nameplateShowFriends")
-          witness = { gt = GetTime(), at = time(), inside = show(kind), friendlyPlates = show(plates), units = {} }
+          witness = { gt = GetTime(), at = time(), inside = show(kind), friendlyPlates = show(plates), attempts = {} }
           local d = db()
           d.witnesses = d.witnesses or {}
           push(d.witnesses, witness)
           while #d.witnesses > 10 do table.remove(d.witnesses, 1) end
           return true, "witness open in " .. witness.inside .. ", friendly plates " .. witness.friendlyPlates
       end },
-    { text = "Put your mouse over the bot (no click). This step ends by itself.",
-      wait = witnessFrom("mouseover"), timeout = 60, check = witnessFrom("mouseover", true) },
-    { text = "Click the bot to target it. This step ends by itself.",
-      wait = witnessFrom("target"), timeout = 60, check = witnessFrom("target", true) },
-    { text = "Friendly nameplates on (Shift-V if they're off), look at the bot. This step ends by itself.",
-      wait = witnessFrom("nameplate"), timeout = 60, check = witnessFrom("nameplate", true) },
+    { text = "Put your mouse over the bot and, WITHOUT moving it, type /fp partout bot in chat (Enter). Then press Next.",
+      check = lastFrom("mouseover", "no /fp partout bot typed in this step") },
+    { text = "Click the bot to target it, then press Read.", button = "Read",
+      run = function() attempt("target", shapeOf("target")); return true end,
+      check = lastFrom("target", "nothing read") },
+    { text = "Friendly nameplates on: press Shift-V (twice if they were already on), look at the bot, then press Read.",
+      button = "Read", run = function() readPlates(); return true end,
+      check = lastFrom("nameplate", "nothing read") },
     { text = "Was it a repair bot (Field Repair Bot 74A, Repair Bot or Portable Repair Bot)?", ask = true },
     { text = "Done. /reload when the raid allows it, to save.", reload = true },
 })
@@ -660,5 +704,5 @@ Probe:Steps("bot", {
 NS._test = NS._test or {}
 NS._test.raid = { db = db, durability = durability, enchants = enchants, snapshot = snapshot,
                   report = report, lastEntry = lastEntry, sendParty = sendParty, mark = mark, parse = parse,
-                  isBot = isBot, entryRead = entryRead, npcOf = npcOf, near = near,
+                  isBot = isBot, entryRead = entryRead, npcOf = npcOf, near = near, readPlates = readPlates,
                   events = ev, cast = cast, setRepair = function(on) repairStep = on end }

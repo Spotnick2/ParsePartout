@@ -171,9 +171,10 @@ durability in town (M1) and the weapon enchants once an oil or stone is on (M4).
 10 s countdown and its cancel are each called from the panel's Run, with the call's own return
 and any blocked action recorded, then a step of their own waits up to 10 s for their event (M6).
 A secure "Skull on target" button (`/tm 8`) shows out of combat. Then a dungeon: a PARTY message
-from a click; an engineer's repair bot used inside, its cast recognised (spells 22704 and
-1263034, and each bot item's own use spell from `C_Item.GetItemSpell`: items 18232, 279949,
-287961) and announced on PARTY from the spell event's handler, counted only on a `Success`
+from a click; an engineer's repair bot used inside, its cast recognised (the summon spells
+22700, 1307385 and 1324661, from the client's SpellEffect, effect 28 for NPCs 14337, 254695 and
+277849; never 22704 or 1263034, which craft the item; and each bot item's own use spell from
+`C_Item.GetItemSpell`: items 18232, 279949, 287961) and announced on PARTY from the spell event's handler, counted only on a `Success`
 result (M6b); a leave and a rejoin; one more message. A `/reload` inside and one in combat each
 have a reading step that waits for that session's reload entry with its readings in, and is
 passed over when the reload was skipped. Addon messages are only on PARTY, on the test prefix, in
@@ -184,8 +185,10 @@ Beside the procedure, always on, a passive watcher (M6c) reads every nameplate a
 the target and the mouseover: a repair bot's NPC id from a plain GUID is saved with how it
 was seen, and per instance type only counts of creatures and secret GUIDs, never a name or a
 GUID. So that zero sightings mean something, two witnesses (Codex on #219): a group member's bot
-cast, and `/fp steps partout bot`, where the owner presses Seen at a bot and each source
-(mouseover, target, nameplate) is tried on it, its shape recorded. Its tests: `tests/test_probe_raid.lua`.
+summon, and `/fp steps partout bot`, where the owner presses Seen at a bot and reads each source
+on it on purpose: the mouseover by typing `/fp partout bot` with the cursor on it, the target
+and every nameplate shown by a Read press. Each read's shape is recorded (the bot, a secret GUID,
+or inconclusive: another NPC, a player, nothing) and judged once. Its tests: `tests/test_probe_raid.lua`.
 
 **finder** (#6, one client; a level 60 first, a low character worth a second run). The finder at
 login and now (P1); the class's roles (P11); the activities, each one's size and levels, and every

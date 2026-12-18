@@ -259,11 +259,15 @@ the stimulus, started by the owner's own click.
   secret. Always on in the probe; the owner only plays (#196).
   **Zero sightings decide nothing alone** (Codex on #219): they can't tell "no bot" from "a bot
   the client can't read". Two witnesses that don't depend on the bot's GUID: a group member's
-  bot cast (`UNIT_SPELLCAST_SUCCEEDED` on `raidN`/`partyN`, its spell id plain; per instance type,
-  how many group casts read secret), and the guided `/fp steps partout bot`: the owner presses
-  Seen at a bot, then mouses over it, targets it and looks at its nameplate, each source's result
-  recorded (the bot read, another NPC, or a secret GUID). The fallback is chosen only from a
-  witnessed deployment: at least one `bot` run, or a sighting-free raid with a recorded cast.
+  bot summon (`UNIT_SPELLCAST_SUCCEEDED` on `raidN`/`partyN` with 22700, 1307385 or 1324661, the
+  client's summon spells for NPCs 14337, 254695 and 277849; never 22704 or 1263034, which craft
+  the item; per instance type, how many group casts read secret), and the guided
+  `/fp steps partout bot`: the owner presses Seen at a bot, then reads each source on that bot on
+  purpose: the mouseover by typing `/fp partout bot` with the cursor still on it, the target and
+  every nameplate shown (a plate up before Seen included) by a Read press. A read of the bot
+  passes, a secret GUID fails (the answer); another NPC, a player or nothing is inconclusive and
+  says to go Back and try again. The fallback is chosen only from a witnessed deployment: a `bot`
+  run with a conclusive result, or a sighting-free raid with a recorded summon.
 - **M7, already measured**: the player's own `UNIT_SPELLCAST_SENT/START/SUCCEEDED/FAILED` keep a
   plain spell id and cast GUID in combat, and `C_Spell.GetSpellCooldown`'s start and duration turn
   secret (ForeverCombatAssistant's `docs/FOREVER-PROBE.md`). So a caster announces its cast, and
