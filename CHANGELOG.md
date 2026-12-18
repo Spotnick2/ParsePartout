@@ -25,6 +25,14 @@ Release notes are in French first, then English.
 - **Artisans et What's Training** : avec What's Training 12.1.0 ou plus récent, passer de sa
   page à celle des artisans de la guilde, ou l'inverse, n'en laisse plus qu'une à l'écran dans la
   fenêtre des métiers.
+- **Noms d'objets** : les objets que Blizzard a ajoutés le 17 décembre (Gangrebrant, Élan
+  druidique gris, …) ont aussi leur nom dans l'autre langue.
+- **Nouveau : les aides de raid et de donjon**, une extension chargée seulement dans une instance
+  où l'une d'elles sert, jamais ailleurs. La première : **réparez avant le raid.** En entrant dans
+  un raid, si votre objet le plus usé est sous 50 % (ou 25 %, ou 75 %, à votre choix), un grand
+  message, une ligne dans la discussion qui nomme l'objet et un son vous le rappellent. Si vous
+  entrez en combat, le rappel attend la fin du combat. Rien n'est envoyé. Options > Parse
+  Partout > **Raid et donjons**.
 
 ---
 
@@ -48,6 +56,13 @@ Release notes are in French first, then English.
 - **Crafters and What's Training**: with What's Training 12.1.0 or newer, switching from its page
   to the guild crafters' page, or back, now leaves only one of them shown in the profession
   window.
+- **Item names**: the items Blizzard added on December 17 (Felbrand, Gray Druid Moose Mount, …)
+  have their name in the other language too.
+- **New: the raid and dungeon helpers**, an extension loaded only in an instance where one of them
+  is useful, never elsewhere. The first: **repair before the raid.** When you enter a raid and
+  your most worn item is below 50% (or 25%, or 75%, your choice), a large message, a chat line
+  naming the item and a sound remind you. If you're in combat, the reminder waits until the
+  fight ends. Nothing is sent. Options > Parse Partout > **Raids and dungeons**.
 
 ## v1.9.0
 

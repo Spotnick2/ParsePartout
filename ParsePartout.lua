@@ -47,6 +47,9 @@ local DEFAULTS = {
     chatMainsPresence = true,     -- ...also in the login and logout lines
     chatMainsFormat = "first",    -- ...the main's name: "first", "full" or "short" (ChatMains.FORMATS)
     bank = true,         -- the banks (#189, BankRecord.lua): its switch; off, nothing recorded, asked, sent or received
+    raidHelpers = true,  -- the raid and dungeon helpers (#194, RaidGate.lua): its switch; off, never loaded, inert
+    raidRepair = true,            -- ...and under it, the repair warning on entering a raid (#195)
+    raidRepairThreshold = 50,     -- ...below this durability, in percent: 25, 50 or 75
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -363,6 +366,31 @@ function Settings.SetBank(on)
     PP.Options.Refresh()
 end
 
+-- The raid and dungeon helpers (#194, docs/RAID-HELPERS.md section 3.4): the
+-- module's switch, then each feature's, then its finer settings.
+function Settings.SetRaidHelpers(on)
+    setOnByDefault("raidHelpers", on)
+    PP.RaidGate.Toggled()
+    PP.Options.Refresh()
+end
+function Settings.SetRaidRepair(on)
+    setOnByDefault("raidRepair", on)
+    PP.RaidGate.Toggled()
+    PP.Options.Refresh()
+end
+Settings.RAID_REPAIR_THRESHOLDS = { 25, 50, 75 }
+-- False for a threshold that isn't one of the choices; the setting is left as it was.
+function Settings.SetRaidRepairThreshold(percent)
+    local valid = false
+    for _, t in ipairs(Settings.RAID_REPAIR_THRESHOLDS) do
+        if percent == t then valid = true end
+    end
+    if not valid then return false end
+    if percent == DEFAULTS.raidRepairThreshold then PP.db.raidRepairThreshold = nil else PP.db.raidRepairThreshold = percent end
+    PP.Options.Refresh()
+    return true
+end
+
 function Settings.SetItemNames(on)
     setOnByDefault("itemNames", on)
     PP.ItemNames.Toggled()
@@ -443,6 +471,8 @@ local function failures()
     -- The core leads' plugin (#107): loaded and how, or why not.
     local lead = PP.CoreLeadGate.StateText()
     if lead then say(L("COREINV_STATE", lead)) end
+    -- The raid and dungeon helpers (#194): off, loaded and what runs, or why not.
+    say(L("RAID_STATE", PP.RaidGate.StateText()))
     -- The item names (#151): off, loaded, or why not.
     say(L("ITEMNAMES_STATE", PP.ItemNames.StateText()))
     -- The alts (#5): off, waiting for a roster, or what they know.

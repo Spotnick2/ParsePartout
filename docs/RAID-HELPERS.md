@@ -52,8 +52,8 @@ it, because they're used in town.
 | Step | Issues | Why here |
 |---|---|---|
 | 1. The plugin and the repair warning | #194, #195 | The foundation, proved end to end by the smallest feature: one read of the player's own gear, on by default. Needs M0 and M1. |
-| 2. The repair bot | #196 | The plugin's group messages (RAID or PARTY), on the simplest payload: the engineer's own cast. On by default. Brings `Comm.Send`'s group channels (section 3.3). Needs M6b, between fights only. |
-| 3. The raid tools bar | #206 | Native marks, ready check and countdown: they work for raiders without the addon too. Needs M6. |
+| 2. The repair bot | #196 | On by default. **Seen, not announced** (the owner, 2026-12-17: Stakeout's way, its Questie integration): each client spots the bot itself, by its NPC id read from a plain creature GUID on a nameplate, the target or the mouseover; nothing sent, and no engineer needs Parse Partout. Needs M6c, in a raid. If M6c shows the GUIDs or the plates aren't there in raids, it falls back to the engineer's own announcement on the group (section 3.5, M6b). |
+| 3. The raid tools bar | #206 | Native marks, ready check and countdown: they work for raiders without the addon too. Needs M6 (measured). Marking and targeting start from Stakeout's measurements (its `docs/FOREVER-PROBE.md`, sections 1, 5 and 9, and `range`): `SetRaidTarget` is protected and `TargetUnit` forbidden, so a mark is a secure `/tm` macro on the player's click; `/tm N` toggles and `/tm !N` keeps; a marked unit's index reads back secret. |
 | 4. The ready check | #205 (responses), #197, #198 | One hook on the ready check, three views. #205's responses need only M2 and can ship alone if M3 or M4 fail. #197 and #198 need M3 and M4; #198 embeds LibGroupBuffs. #205's preparation details come after #197 and #198. |
 | 5. Dungeon and gear | #201, #200 | Independent and local; #201 follows GlassPearls' measured behaviour, #200 needs its generator. Either can move forward whenever a raid step waits for a measurement. |
 | 6. Cooldowns and recovery | #199, then #212, #202 | One mechanism: the caster's client announces (M7, measured). Needs M8 and M9; #212 also M10. |
@@ -114,11 +114,15 @@ here only: the plugin reads it from the gate, so the two can't disagree.
 The gate loads the plugin when, all at once:
 1. the module's switch, `raidHelpers` (**on by default**), is on;
 2. at least one feature in the catalogue is on **and** runs in the current instance type;
-3. out of combat; else at `PLAYER_REGEN_ENABLED`, where the whole gate is read again.
+3. out of combat, read as `InCombatLockdown() or UnitAffectingCombat("player")`: after a `/reload`
+   in combat the lockdown still reads false at `PLAYER_ENTERING_WORLD` while
+   `UnitAffectingCombat` is already true (M0, run #816); else at `PLAYER_REGEN_ENABLED`, where the
+   whole gate is read again.
 
 It's read at `PLAYER_ENTERING_WORLD` (an instance is only entered or left through a loading
-screen) and on every switch change. M0 checks that `IsInInstance()` is already right at that
-event; a second, delayed read is added only if M0 shows it isn't. **No guild condition and no
+screen) and on every switch change. M0 measured `IsInInstance()` and `GetInstanceInfo()` already
+right at that event, entering, leaving and after a `/reload` inside (71427), so there is no
+second, delayed read. **No guild condition and no
 group condition**: a feature that reads only the player works for anyone running Parse Partout,
 alone in the raid too; one that needs guild data or a group says so itself.
 
@@ -200,14 +204,29 @@ through `PP.Settings` and calls `Gate.Toggled()`. Radio groups for choices (the 
   middle of the screen in our own frame (never Blizzard's `RaidWarningFrame`), a chat line naming
   the lowest readable item (its slot's name when the item's name isn't loaded), and a sound.
   Nothing is sent.
-- **In combat at the entry**: the alert waits for the end of combat (with the activation number),
-  then the scan runs once. M0 says what the combat reads return at world entry.
+- **In combat at the entry**: the alert waits for the end of combat, then the scan runs once.
+  Its one delayed thing is that `PLAYER_REGEN_ENABLED` registration, which `Disable` removes, so
+  a leave, an off or a new entry cancels it without the activation number (built, `ns.Current`,
+  for the features whose delayed work outlives an event). Durability itself stays readable in combat (M0, run #816), so the wait
+  is only for the alert.
 - **Unreadable**: if nothing is readable, nothing is shown; it never claims the gear is fine.
 - **On by default**, its own switch; raids only for now (dungeons could be an option later).
 - Tests: the pure core (the lowest item, exactly at the threshold, broken, zero-maximum and
   missing items, one slot secret beside a broken one, nothing readable), the framework (raid A to
   raid B, on inside a raid, an off and on while an alert waits for combat), the gate (loads only in a raid with the feature on, waits for combat, a refusal recorded
   once, never with everything off), the plugin's contract, and inert when off.
+
+### In game (PR B)
+
+Deploy, `/reload`, then:
+1. Outside, `/pp erreurs`: « Raid et donjons : pas chargés ».
+2. Your gear below 50 %, enter a raid: the large line, the chat line naming the item, the sound;
+   `/pp erreurs`: « chargés, actif : l'avertissement de réparation ».
+3. A `/reload` inside: the alert again. Leave: « chargés, rien d'actif ici ».
+4. Enter a raid in combat (or `/reload` in a fight inside): nothing until the fight ends, then
+   the alert, once.
+5. Options > Raid et donjons: off then into a raid, nothing; 75 %, the alert at a lower wear.
+6. A dungeon: nothing loads (raids only).
 
 ## 5. What to measure
 
@@ -228,10 +247,27 @@ the stimulus, started by the owner's own click.
   and the countdown's cancel: done, blocked or `ADDON_ACTION_FORBIDDEN`, and
   `START_PLAYER_COUNTDOWN`'s payload on the second client; a secure button's `/tm` macro, both
   mouse edges registered, placing a mark, out of combat (#206). Needs a party as leader.
-- **M6b** A real repair bot (Field Repair Bot 74A or Forever's own, ids from the Wowhead tool):
-  the engineer's `UNIT_SPELLCAST_SUCCEEDED` and its id, no SUCCEEDED for a failed attempt, and a
-  PARTY message from it reaching the second client inside a dungeon, between fights; and
-  `GROUP_LEFT` / `GROUP_JOINED` on leaving and joining a party inside the dungeon (#196).
+- **M6b** A PARTY message reaching the second client inside a dungeon, and `GROUP_LEFT` /
+  `GROUP_JOINED` on leaving and joining a party inside it (measured, run #814). The engineer's own
+  cast is the fallback route only, and the owner has no bot to cast: its pieces are measured
+  apart (M7, and a message sent from code, not a click).
+- **M6c** A repair bot seen nearby, passively, in a raid (Stakeout's way): `NAME_PLATE_UNIT_ADDED`,
+  the target and the mouseover; for each unit, its GUID plain or secret and its NPC id (14337
+  Field Repair Bot 74A, 254695 Repair Bot, 277849 Portable Repair Bot, from Wowhead Forever),
+  `UnitPlayerControlled` (Stakeout skips player-controlled units: a summoned bot might be one),
+  combat, and the friendly nameplates CVar; per instance type, how many creature GUIDs were
+  secret. Always on in the probe; the owner only plays (#196).
+  **Zero sightings decide nothing alone** (Codex on #219): they can't tell "no bot" from "a bot
+  the client can't read". Two witnesses that don't depend on the bot's GUID: a group member's
+  bot summon (`UNIT_SPELLCAST_SUCCEEDED` on `raidN`/`partyN` with 22700, 1307385 or 1324661, the
+  client's summon spells for NPCs 14337, 254695 and 277849; never 22704 or 1263034, which craft
+  the item; per instance type, how many group casts read secret), and the guided
+  `/fp steps partout bot`: the owner presses Seen at a bot, then reads each source on that bot on
+  purpose: the mouseover by typing `/fp partout bot` with the cursor still on it, the target and
+  every nameplate shown (a plate up before Seen included) by a Read press. A read of the bot
+  passes, a secret GUID fails (the answer); another NPC, a player or nothing is inconclusive and
+  says to go Back and try again. The fallback is chosen only from a witnessed deployment: a `bot`
+  run with a conclusive result, or a sighting-free raid with a recorded summon.
 - **M7, already measured**: the player's own `UNIT_SPELLCAST_SENT/START/SUCCEEDED/FAILED` keep a
   plain spell id and cast GUID in combat, and `C_Spell.GetSpellCooldown`'s start and duration turn
   secret (ForeverCombatAssistant's `docs/FOREVER-PROBE.md`). So a caster announces its cast, and
@@ -264,12 +300,14 @@ Results with the build go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the
 
 - **PR A**: this plan and the probe's `Raid.lua` (no addon code).
 - **PR B**: the plugin, its gate and Options page, and the repair warning (#195), after M0 and M1.
-- **PR C**: `Comm.Send`'s group channels (section 3.5) and the repair bot (#196), after M6b.
+- **PR C**: the repair bot (#196), after M6c: seen by each client, nothing sent. `Comm.Send`'s
+  group channels (section 3.5) come with the first feature that needs them: #196 only if M6c
+  sends it to its fallback, else #199.
 - Then one PR per step of the roadmap, each planned in its own issue once its measurements are in.
 
 ## 7. Decided in the review (Codex, round 1)
 
 1. The gate's triggers: `PLAYER_ENTERING_WORLD`, the switches and the combat wait. No polling, no
-   zone events, no roster gate; a second read only if M0 asks for it.
+   zone events, no roster gate; no second read (M0 found the first right).
 2. One `PLUGIN_API` for both plugins, each with its own `ns.ok`.
 3. The order holds; #205's responses may ship on M2 alone.

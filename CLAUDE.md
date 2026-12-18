@@ -128,7 +128,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `BankTabs.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` → `BankLive.lua` →
+`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `BankTabs.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `RaidGate.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` → `BankLive.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `BankPanel.lua` → `BankDemo.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
@@ -343,6 +343,22 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   <équipe> | non` makes the logged-in character that mode whatever its rank, for the session
   (the owner's characters aren't all leaders). The gate never loads while a roster event's read
   is queued (`Roster.Pending()`, Codex on #119).
+- **The raid and dungeon helpers (#194), `docs/RAID-HELPERS.md`:** a third load-on-demand
+  addon in the same zip, `ParsePartout_Raid`, from **`Plugins\Raid\`** (`Contract.lua`, as
+  CoreLead's; `Raid.lua` the framework: `ns.Feature{ key, Enable(ctx), Disable }`,
+  `PP.Raid.Refresh()` enables, disables, or both on a context change (raid A to raid B), each
+  call pcall'd, an activation number per feature (`ns.Current`) for anything delayed;
+  `Repair.lua` and `RepairLive.lua`, the repair warning #195: one scan of the equipped
+  durability per raid entry, strictly below `raidRepairThreshold` (25/50/75), our own large
+  line, a chat line and the raid warning's sound, waiting for the end of combat). **`RaidGate.lua`**
+  loads it: `Gate.FEATURES` (each feature's key, setting and instance types, which the
+  plugin reads), the switch `raidHelpers` on, a feature on and running in `IsInInstance`'s type,
+  out of combat (the lockdown OR `UnitAffectingCombat("player")`: after a `/reload` in combat the
+  lockdown reads false at the world entry, raidseul run #816), at every
+  `PLAYER_ENTERING_WORLD` and switch change; a refusal recorded once, never retried;
+  `Gate.Context()`, `Gate.Runs(key, kind)`, `StateText()` for `/pp erreurs`. Options page
+  « Raid et donjons ». Tests: `tests\test_raid.lua`. Measured: the probe's `raidseul`
+  (FOREVER-PROBE.md), and its passive repair bot watcher (M6c, #196).
 - **The guild on the world map (#173), `docs/GUILD-MAP.md`:** how many guildmates are online in
   each zone, from the roster's zone text alone (never a position; nothing sent). **`GuildMap.lua`**
   (the core, pure: places, a bubble per direct child of the map shown, the corner badge),
@@ -422,7 +438,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
   Choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
   delay, a `WowStyle1DropdownTemplate` (#107's UX pass, the owner's spec).
