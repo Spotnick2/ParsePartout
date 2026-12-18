@@ -84,13 +84,13 @@ local ignored = PartoutProbeDB.raid.ignored or 0
 WoW.fire("CHAT_MSG_ADDON", "OtherPrefix", "RP inside 1", "PARTY", "Someone")
 WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP inside 8", "RAID", "Someone")
 WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP inside 9 Invented Name", "PARTY", "Someone")
-WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP bot 22704", "PARTY", "Someone")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP bot 22700", "PARTY", "Someone")
 eq(PartoutProbeDB.raid.received[#PartoutProbeDB.raid.received], got, "another prefix, channel or form isn't kept")
 eq(PartoutProbeDB.raid.ignored, ignored + 3, "  the test prefix's others counted")
 check(not table.concat(PartoutProbeDB.log, "\n"):find("Invented Name", 1, true), "  and nothing of them logged")
-WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP bot 22704 4", "PARTY", "Someone")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP bot 22700 4", "PARTY", "Someone")
 got = PartoutProbeDB.raid.received[#PartoutProbeDB.raid.received]
-check(got.kind == "bot" and got.spell == 22704 and got.n == 4, "the bot's form: its spell and number")
+check(got.kind == "bot" and got.spell == 22700 and got.n == 4, "the bot's form: its spell and number")
 
 -- A send's result: only Success counts.
 C_ChatInfo.SendAddonMessage = function(prefix, text, channel) SENT[#SENT + 1] = { prefix, text, channel }; return 3 end
@@ -101,19 +101,135 @@ eq(R.sendParty("inside"), true, "  a Success is")
 -- M6b: a repair bot's successful cast is announced once, from the event.
 C_Item = C_Item or {}
 C_Item.GetItemSpell = function(item) if item == 287961 then return "Portable Repair Bot", 1299999 end end
-check(R.isBot(22704) and R.isBot(1263034), "the known bot spells")
+check(R.isBot(22700) and R.isBot(1307385) and R.isBot(1324661), "the bot summons")
+check(not R.isBot(22704) and not R.isBot(1263034), "  never the crafts: a craft deploys nothing")
 check(R.isBot(1299999), "  and a bot item's own use spell, asked of the client")
 check(not R.isBot(133), "  not any other spell")
 local before = #SENT
 R.setRepair(true)
 WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0000", 133)
 eq(#SENT, before, "another spell's cast isn't announced")
-WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0000", 22704)
+WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0000", 22700)
 eq(#SENT, before + 1, "the bot's cast announced on PARTY")
-check(SENT[#SENT][2]:find("^RP bot 22704 %d+$"), "  in the bot's form")
-WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0001", 22704)
+check(SENT[#SENT][2]:find("^RP bot 22700 %d+$"), "  in the bot's form")
+WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0001", 22700)
 eq(#SENT, before + 1, "  once only")
 R.setRepair(false)
+
+-- M6c: a repair bot seen nearby, by its NPC id from a plain GUID.
+do
+    local UNITS = {
+        nameplate1 = { guid = "Creature-0-4615-0-389-14337-0000B4265F", name = "Field Repair Bot 74A" },
+        nameplate2 = { guid = "Creature-0-4615-0-389-1553-0000342808", name = "Greater Duskbat" },
+        nameplate3 = { guid = "Player-1-00000001", name = "Invented Name", player = true },
+        nameplate4 = { guid = "secret", name = "Invented Bot" },
+    }
+    local saved = {}
+    for _, k in ipairs({ "UnitExists", "UnitGUID", "UnitName", "UnitIsPlayer", "UnitPlayerControlled" }) do saved[k] = rawget(_G, k) end
+    rawset(_G, "UnitExists", function(u) return UNITS[u] ~= nil end)
+    rawset(_G, "UnitGUID", function(u)
+        local x = UNITS[u]
+        if x and x.guid == "secret" then return WoW.MarkSecret("Creature-0-1-0-1-277849-1", "guid") end
+        return x and x.guid
+    end)
+    rawset(_G, "UnitName", function(u) return UNITS[u] and UNITS[u].name end)
+    rawset(_G, "UnitIsPlayer", function(u) return UNITS[u] ~= nil and UNITS[u].player == true end)
+    rawset(_G, "UnitPlayerControlled", function() return false end)
+    eq(R.npcOf("Creature-0-4615-0-389-14337-0000B4265F"), 14337, "npcOf: a creature GUID's NPC id")
+    eq(R.npcOf("Player-1-00000001"), nil, "  none for a player")
+    INSTANCE.inside, INSTANCE.kind = true, "raid"
+    for _, u in ipairs({ "nameplate2", "nameplate3", "nameplate4", "nameplate1" }) do WoW.fire("NAME_PLATE_UNIT_ADDED", u) end
+    local bots = PartoutProbeDB.raid.bots
+    eq(#bots, 1, "M6c: the bot is saved, and only it")
+    eq(bots[1].npc, 14337, "  its NPC id")
+    eq(bots[1].source, "nameplate", "  where it was seen")
+    eq(bots[1].inside, "raid", "  in what")
+    local c = PartoutProbeDB.raid.units.raid
+    eq(c.seen, 3, "  creatures counted")
+    eq(c.secretGuid, 1, "  a secret GUID counted")
+    eq(c.npc, 2, "  NPC ids read")
+    eq(c.player, 1, "  a player counted apart")
+    WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    eq(#PartoutProbeDB.raid.bots, 1, "  one sighting a minute per source")
+    WoW.advance(61)
+    WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    eq(#PartoutProbeDB.raid.bots, 2, "  then another")
+    local saved_ = table.concat(PartoutProbeDB.log, "\n")
+    for _, b in ipairs(PartoutProbeDB.raid.bots) do for k, v in pairs(b) do saved_ = saved_ .. tostring(v) end end
+    check(not saved_:find("Invented", 1, true) and not saved_:find("0000B4265F", 1, true), "  no name or GUID saved or logged")
+    -- A group member's bot cast: the deployment, without its GUID (Codex on #219).
+    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid6", "Cast-0", 22704)     -- crafting the item
+    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid3", "Cast-1", 22700)     -- the summon
+    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid4", "Cast-2", WoW.MarkSecret(424242, "spell"))
+    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid5", "Cast-3", 133)
+    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate2", "Cast-4", 22700)
+    local deploys = PartoutProbeDB.raid.deploys
+    eq(#deploys, 1, "a group member's bot summon: recorded, only it (a craft isn't)")
+    eq(deploys[1].spell, 22700, "  its spell")
+    eq(deploys[1].group, "raid", "  from the raid, no unit or name")
+    eq(c.groupCasts, 4, "  group casts counted, a nameplate's not")
+    eq(c.groupCastSecret, 1, "  a secret spell id counted apart")
+    WoW.advance(61)
+    WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    local last = PartoutProbeDB.raid.bots[#PartoutProbeDB.raid.bots]
+    eq(last.sinceCast, 61, "  a sighting after it says how long after")
+
+    -- The witness procedure: Seen, then each source read on purpose.
+    local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
+    local Driver = dofile(root .. "/testing/StepsDriver.lua")
+    local d = Driver.new({ advance = WoW.advance })
+    d:Start(ForeverProbe.modules.PartoutProbe, "bot")
+    d:Press("Next")
+    UNITS.mouseover = UNITS.nameplate2                       -- another NPC, before the step
+    WoW.fire("UPDATE_MOUSEOVER_UNIT")
+    d:Press("Seen")
+    local w = PartoutProbeDB.raid.witnesses[1]
+    check(w ~= nil and w.inside == '"raid"', "bot: Seen opens a witness, in the raid")
+    eq(#w.attempts, 0, "  passing over another NPC records nothing")
+    d:Press("Next")
+    eq(d:Result(3).check, "FAIL", "  the mouseover step without the command fails")
+    check(tostring(d:Result(3).checkDetail):find("no /fp partout bot", 1, true), "  saying so")
+    d:Press("Back")
+    SlashCmdList.FOREVERPROBE("partout bot")
+    check(tostring(w.attempts[#w.attempts].shape) == "npc", "  the command on another NPC: inconclusive")
+    UNITS.mouseover = UNITS.nameplate1                       -- the bot
+    SlashCmdList.FOREVERPROBE("partout bot")
+    d:Press("Next")
+    eq(d:Result(3).check, "PASS", "  the command on the bot: passes")
+    d:Press("Back")
+    d:Advance(1)
+    d:Press("Next")
+    eq(d:Result(3).check, "FAIL", "  back again, no new command: the earlier read doesn't count")
+    UNITS.target = UNITS.nameplate4                          -- the bot, its GUID secret
+    d:Press("Read")
+    eq(d:Result(4).check, "FAIL", "  a secret GUID on the target: fails")
+    check(tostring(d:Result(4).checkDetail):find("target: secret", 1, true), "  conclusive, said")
+    d:Press("Read")
+    eq(d:Result(5).check, "PASS", "  the bot's plate, there before Seen: found by the scan")
+    eq(w.attempts[#w.attempts].plates, 1, "  the scan counts the creature plates before it")
+    d:Press("Back")
+    local bot = UNITS.nameplate1
+    UNITS.nameplate1 = nil
+    d:Press("Read")
+    eq(d:Result(5).check, "FAIL", "  no bot plate, a secret one: fails")
+    check(tostring(d:Result(5).checkDetail):find("inconclusive (hidden)", 1, true), "  inconclusive")
+    UNITS.nameplate1 = bot
+    local saved_w = ""
+    for _, u in ipairs(w.attempts) do for _, v in pairs(u) do saved_w = saved_w .. tostring(v) end end
+    check(not saved_w:find("Invented", 1, true) and not saved_w:find("0000B4265F", 1, true), "  no name or GUID in the witness")
+    -- An earlier revision's records: the report goes on (Codex on #219).
+    table.insert(PartoutProbeDB.raid.witnesses, 1, { gt = 0, at = 0, inside = '"raid"', units = { { source = "mouseover", shape = "npc" } } })
+    table.insert(PartoutProbeDB.raid.deploys, 1, { at = 0, spell = 22704, group = "raid", inside = "raid" })
+    newChat()
+    SlashCmdList.FOREVERPROBE("partout raid")
+    local rep = table.concat(PartoutProbeDB.log, "\n")
+    check(rep:find("an earlier revision's, inconclusive", 1, true), "  an old witness: reported inconclusive")
+    check(rep:find("craft 22704), ignored", 1, true), "  an old craft row: not a deployment")
+    check(rep:find("bot summon 22700 by raid", 1, true), "  the summon still reported")
+    check(rep:find("witness in \"raid\": mouseover:", 1, true), "  and the new witness after them")
+    for _, k in ipairs({ "UnitExists", "UnitGUID", "UnitName", "UnitIsPlayer", "UnitPlayerControlled" }) do rawset(_G, k, saved[k]) end
+    INSTANCE.inside, INSTANCE.kind = true, "party"
+end
 
 -- The procedure through its panel.
 local RC = {}

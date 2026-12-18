@@ -541,6 +541,29 @@ end, nil, function() return PP.CoreLeadGate.Available() end)
 -- The guild crafters (#8): their switch, then under it Masquer hors ligne,
 -- the recipes' description and Requiert line (#112), and answering the
 -- guild's "!pp craft" (#90).
+-- The raid and dungeon helpers (#194, docs/RAID-HELPERS.md section 3.4): the
+-- module's switch, then each built feature's, where it runs said in its hint,
+-- its finer settings under it.
+page("OPTIONS_RAID", function(f, p)
+    local head = title(p)
+    local raid = check(f, head, -4, -16, "raidHelpers", "OPTIONS_RAID_ON", on("raidHelpers"), PP.Settings.SetRaidHelpers)
+    local raidHint = hint(f, raid, "OPTIONS_RAID_HINT")
+    local repair = check(f, raidHint, -4, -8, "raidRepair", "OPTIONS_RAID_REPAIR", on("raidRepair"),
+        PP.Settings.SetRaidRepair, on("raidHelpers"))
+    local repairHint = hint(f, repair, "OPTIONS_RAID_REPAIR_HINT")
+    local threshold = label(f, "OPTIONS_RAID_THRESHOLD", "GameFontNormal")
+    threshold:SetPoint("TOPLEFT", repairHint, "BOTTOMLEFT", 0, -12)
+    local choices = {}
+    for _, t in ipairs(PP.Settings.RAID_REPAIR_THRESHOLDS) do choices[#choices + 1] = { t, "OPTIONS_RAID_T" .. t } end
+    local _, group = radios(f, threshold, choices, function() return PP.db.raidRepairThreshold end,
+        PP.Settings.SetRaidRepairThreshold)
+    Options._test.raidThreshold = group
+    refreshers[#refreshers + 1] = function()
+        local live = PP.db.raidHelpers ~= false and PP.db.raidRepair ~= false
+        for _, rb in ipairs(group) do if live then rb:Enable() else rb:Disable() end end
+    end
+end)
+
 page("OPTIONS_CRAFTERS", function(f, p)
     local head = title(p)
     local crafters = check(f, head, -4, -16, "crafters", "OPTIONS_CRAFTERS_ON", on("crafters"), PP.Settings.SetCrafters)

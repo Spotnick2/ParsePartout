@@ -80,11 +80,7 @@ timeout records a FAIL).
 | **B6** `GetGuildBankMoney()`: readable or secret | Gold in a snapshot. | banque procedure |
 | **B7** `GetGuildInfo`'s rank index against the roster's own row, in Parse Partout and in a core's bank guild | The snapshot's `rank` (section 3). Names are never saved: "Parse Partout" or "another guild". | banque procedure |
 | **B8** A whole read: time and allocations | The recorder's frame budget. | banque procedure |
-| **M0** At `PLAYER_ENTERING_WORLD`, the next frame and `LOADING_SCREEN_DISABLED`: `IsInInstance()`, `GetInstanceInfo()`'s type and id, `InCombatLockdown()`, `UnitAffectingCombat("player")`, whether durability reads; entering, leaving, a `/reload` inside and one in combat | The raid plugin's gate (#194, docs/RAID-HELPERS.md section 3.2): whether one read at world entry is enough. | raidseul procedure (every entry is recorded, procedure or not) |
-| **M1** `GetInventoryItemDurability`, every slot: plain or secret, and the values | The repair warning (#195). | raidseul procedure |
-| **M4** `C_PaperDollInfo.GetTemporaryEnchantmentInfo` on each hand, and `GetWeaponEnchantInfo`, with an oil or stone on | The consumables check (#197). Read again at a boss's ready check (M3, raidsoir). | raidseul procedure |
-| **M6** `C_PartyInfo.DoReadyCheck()` and `DoCountdown(10)` from a click, the countdown's cancel (`DoCountdown(0)`): done or blocked, and `START_PLAYER_COUNTDOWN` / `CANCEL_PLAYER_COUNTDOWN` on both clients; a secure button's `/tm 8`, both mouse edges | The leader's toolbar (#206). | raidseul procedure |
-| **M6b** A real repair bot's `UNIT_SPELLCAST_SUCCEEDED` (its id; `FAILED` for a failed attempt), a PARTY message inside a dungeon reaching the other client, `GROUP_LEFT` / `GROUP_JOINED` on leaving and rejoining a party inside | The repair bot (#196) and the plugin's group number (section 3.5). | raidseul procedure (both clients record what arrives) |
+| **M6c** A repair bot seen nearby in a raid: `NAME_PLATE_UNIT_ADDED`, the target and the mouseover; the GUID plain or secret, its NPC id (14337, 254695, 277849), `UnitPlayerControlled`, combat, the friendly nameplates CVar; per instance type, creature GUIDs seen and secret | The repair bot (#196), seen by each client, nothing sent (the owner: Stakeout's way). The engineer's own cast stays unmeasured: the owner has no bot. | the probe's passive watcher, always on (`/fp partout raid` reports it) |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -175,16 +171,24 @@ durability in town (M1) and the weapon enchants once an oil or stone is on (M4).
 10 s countdown and its cancel are each called from the panel's Run, with the call's own return
 and any blocked action recorded, then a step of their own waits up to 10 s for their event (M6).
 A secure "Skull on target" button (`/tm 8`) shows out of combat. Then a dungeon: a PARTY message
-from a click; an engineer's repair bot used inside, its cast recognised (spells 22704 and
-1263034, and each bot item's own use spell from `C_Item.GetItemSpell`: items 18232, 279949,
-287961) and announced on PARTY from the spell event's handler, counted only on a `Success`
+from a click; an engineer's repair bot used inside, its cast recognised (the summon spells
+22700, 1307385 and 1324661, from the client's SpellEffect, effect 28 for NPCs 14337, 254695 and
+277849; never 22704 or 1263034, which craft the item; and each bot item's own use spell from
+`C_Item.GetItemSpell`: items 18232, 279949, 287961) and announced on PARTY from the spell event's handler, counted only on a `Success`
 result (M6b); a leave and a rejoin; one more message. A `/reload` inside and one in combat each
 have a reading step that waits for that session's reload entry with its readings in, and is
 passed over when the reload was skipped. Addon messages are only on PARTY, on the test prefix, in
 three forms (`RP inside <n>`, `RP rejoined <n>`, `RP bot <spell> <n>`). The receiver keeps their
 parsed fields and only counts anything else. Names and GUIDs are logged by shape. `/fp partout
-raid` reports what a client recorded; the bot's `<n>` matches the sender's `SENT` line. Its
-tests: `tests/test_probe_raid.lua`.
+raid` reports what a client recorded; the bot's `<n>` matches the sender's `SENT` line.
+Beside the procedure, always on, a passive watcher (M6c) reads every nameplate as it appears,
+the target and the mouseover: a repair bot's NPC id from a plain GUID is saved with how it
+was seen, and per instance type only counts of creatures and secret GUIDs, never a name or a
+GUID. So that zero sightings mean something, two witnesses (Codex on #219): a group member's bot
+summon, and `/fp steps partout bot`, where the owner presses Seen at a bot and reads each source
+on it on purpose: the mouseover by typing `/fp partout bot` with the cursor on it, the target
+and every nameplate shown by a Read press. Each read's shape is recorded (the bot, a secret GUID,
+or inconclusive: another NPC, a player, nothing) and judged once. Its tests: `tests/test_probe_raid.lua`.
 
 **finder** (#6, one client; a level 60 first, a low character worth a second run). The finder at
 login and now (P1); the class's roles (P11); the activities, each one's size and levels, and every
@@ -429,6 +433,42 @@ line longer than the blank name and "Passive"; 30 s at most), then compares them
 lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
+
+### Raid helpers (#194): the raidseul procedure, first run (2026-12-17, 71427)
+
+Runs #814 to #817 on the leader (a priest), the owner's other account in the party; in
+Orgrimmar, then Ragefire Chasm (instance id 389). All 24 steps ran but the repair bot
+(step 16), skipped.
+- **M0, the gate's moment.** At `PLAYER_ENTERING_WORLD`, `IsInInstance()` and `GetInstanceInfo()`
+  were already right: `party` and 389 on the way in, after a `/reload` inside and after a
+  `/reload` in combat; `none` on the way out. `LOADING_SCREEN_DISABLED` came before the next
+  frame's reading each time. **A `/reload` in combat: at `PLAYER_ENTERING_WORLD`
+  `InCombatLockdown()` was false and `UnitAffectingCombat("player")` true; at
+  `LOADING_SCREEN_DISABLED` and on the next frame both were true.** So the gate reads combat as
+  either one (RAID-HELPERS.md 3.2), and needs no second, delayed read. Durability read 10 slots
+  at every reading, in combat too.
+- **M1, durability.** `GetInventoryItemDurability` on slots 1-19: 10 plain pairs, none secret,
+  9 slots without durability (nil, nil).
+- **M4, weapon enchants.** With a Minor Mana Oil on the main hand,
+  `C_PaperDollInfo.GetTemporaryEnchantmentInfo(16)` returned a plain table (enchant 2624, about
+  29 min left, no charges, `hasExpirationTime` true); slot 17 nil. `GetWeaponEnchantInfo()` gave
+  the same values. Out of combat in town; a boss's ready check (M3) is still open.
+- **M6, the leader's tools.** From the panel's click, `C_PartyInfo.DoReadyCheck()` (returns
+  nothing), `DoCountdown(10)` (true) and `DoCountdown(0)` (true, cancels) all ran with no blocked
+  action. Both clients got `READY_CHECK` (initiator name, 35 s), `READY_CHECK_CONFIRM` (the unit
+  and its answer, plain), `READY_CHECK_FINISHED`, `START_PLAYER_COUNTDOWN` (the initiator's GUID
+  and name, 10 and 10, `informChat` true) and `CANCEL_PLAYER_COUNTDOWN`; the other client showed
+  the countdown and its stop. The secure `/tm 8` button placed the skull out of combat (the
+  owner: yes). After it, `GetRaidTargetIndex("target")` read a **secret** on the leader (the
+  porting guide's known rule for a marked unit), plain nil once cleared.
+- **M6b, without the bot.** Inside the dungeon, two PARTY messages on the test prefix (`result`
+  0, Success) reached the other client, the second after the leader left the party and was
+  invited back. The sender receives its own PARTY message too: a handler skips the player's own.
+  `GROUP_LEFT` and `GROUP_JOINED` both fired inside the instance on both clients, category 1, a
+  party GUID each time. The repair bot's own cast wasn't measured: the owner has no bot to
+  cast. #196 now goes by sight instead (M6c, the probe's passive watcher).
+- Step 9's text said "Press Run" where the button reads Cancel (the owner's note): fixed in
+  rev 3. Step 6 was ended by hand once; the log has `READY_CHECK_FINISHED` on both clients.
 
 ### Core banks (#189): the banque procedure, first run (2026-12-17, 71427)
 
