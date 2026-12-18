@@ -181,14 +181,18 @@ end
 Bank.SNAPSHOT = 1
 
 -- An item's key from its link: its ID, plus ":<suffix>" when it has a random
--- suffix (the item string's 7th field). Nil for anything else.
+-- suffix. On Forever a suffix is a bonus ID (CORE-BANK.md 7.1, V1): field 13
+-- is the bonus count, the IDs follow; the 7th field is always empty, and a
+-- modifier (1:28:<n>) may come after the bonus list. Over 82 143 measured
+-- links the count was never above 1: the first bonus ID is the suffix. Nil
+-- for anything else.
 function Bank.ItemKey(link)
     if type(link) ~= "string" then return nil end
     local s = link:match("|Hitem:([%-%d:]+)|h") or link:match("^item:([%-%d:]+)$")
     if not s then return nil end
     local f = {}
     for n in (s .. ":"):gmatch("([%-%d]*):") do f[#f + 1] = tonumber(n) or 0 end
-    local id, suffix = f[1], f[7] or 0
+    local id, suffix = f[1], ((f[13] or 0) >= 1 and f[14]) or 0
     if type(id) ~= "number" or id <= 0 then return nil end
     if suffix ~= 0 then return string.format("%d:%d", id, suffix) end
     return string.format("%d", id)

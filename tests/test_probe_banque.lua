@@ -14,7 +14,9 @@ Enum.PlayerInteractionType = Enum.PlayerInteractionType or { GuildBanker = 10, M
 -- count is secret; tab 3 one stack. A tab not `loaded` reads empty (the
 -- client's unfilled cache). A query loads its tab 0.1 s later and fires
 -- GUILDBANKBAGSLOTS_CHANGED (no tab argument), except for a tab in `silent`.
-local LINK = "|cff1eff00|Hitem:%d:0:0:0:0:0:%d:0:30:0:0:0:0|h[Invented]|h|r"
+-- Forever's item string: a suffix is a bonus ID after field 13 (CORE-BANK.md 7.1).
+local LINK = "|cff1eff00|Hitem:%d::::::::30:1482:::%s|h[Invented]|h|r"
+local function link(id, bonus) return LINK:format(id, (bonus and bonus ~= 0) and ("1:" .. bonus .. ":1:28:2") or "") end
 local BANK = {
     tabs = {
         { viewable = true, slots = { [1] = { 2589, 20 }, [2] = { 2589, 7 }, [5] = { 6266, 1, 1203 },
@@ -40,7 +42,7 @@ end
 GetGuildBankItemLink = function(tab, slot)
     local s = BANK.tabs[tab].slots[slot]
     if not s or s[4] == "nolink" or not BANK.loaded[tab] then return nil end
-    return LINK:format(s[1], s[3] or 0)
+    return link(s[1], s[3])
 end
 QueryGuildBankTab = function(tab)
     BANK.queried[#BANK.queried + 1] = tab
@@ -70,10 +72,10 @@ local B = P.banque
 check(B ~= nil, "Banque.lua loads with the probe (its TOC line)")
 
 -- The item string's id and suffix.
-local id, suffix = B.linkParts(LINK:format(6266, 1203))
+local id, suffix = B.linkParts(link(6266, 1203))
 eq(id, 6266, "linkParts: the item id")
-eq(suffix, 1203, "  and the random suffix (the 7th field)")
-eq(select(2, B.linkParts(LINK:format(2589, 0))), 0, "  none is 0")
+eq(suffix, 1203, "  and the random suffix (a bonus ID)")
+eq(select(2, B.linkParts(link(2589))), 0, "  none is 0")
 
 -- A read, window closed.
 local r = B.read("closed")

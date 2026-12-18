@@ -124,7 +124,7 @@ local function linkParts(link)
     if not s then return nil end
     local f = {}
     for n in (s .. ":"):gmatch("([%-%d]*):") do f[#f + 1] = tonumber(n) or 0 end
-    return f[1], f[7] or 0
+    return f[1], ((f[13] or 0) >= 1 and f[14]) or 0   -- the suffix is a bonus ID (CORE-BANK.md 7.1)
 end
 
 -- A djb2 hash of a text, kept within 2^31.
