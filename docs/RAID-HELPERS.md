@@ -114,11 +114,15 @@ here only: the plugin reads it from the gate, so the two can't disagree.
 The gate loads the plugin when, all at once:
 1. the module's switch, `raidHelpers` (**on by default**), is on;
 2. at least one feature in the catalogue is on **and** runs in the current instance type;
-3. out of combat; else at `PLAYER_REGEN_ENABLED`, where the whole gate is read again.
+3. out of combat, read as `InCombatLockdown() or UnitAffectingCombat("player")`: after a `/reload`
+   in combat the lockdown still reads false at `PLAYER_ENTERING_WORLD` while
+   `UnitAffectingCombat` is already true (M0, run #816); else at `PLAYER_REGEN_ENABLED`, where the
+   whole gate is read again.
 
 It's read at `PLAYER_ENTERING_WORLD` (an instance is only entered or left through a loading
-screen) and on every switch change. M0 checks that `IsInInstance()` is already right at that
-event; a second, delayed read is added only if M0 shows it isn't. **No guild condition and no
+screen) and on every switch change. M0 measured `IsInInstance()` and `GetInstanceInfo()` already
+right at that event, entering, leaving and after a `/reload` inside (71427), so there is no
+second, delayed read. **No guild condition and no
 group condition**: a feature that reads only the player works for anyone running Parse Partout,
 alone in the raid too; one that needs guild data or a group says so itself.
 
@@ -201,7 +205,8 @@ through `PP.Settings` and calls `Gate.Toggled()`. Radio groups for choices (the 
   the lowest readable item (its slot's name when the item's name isn't loaded), and a sound.
   Nothing is sent.
 - **In combat at the entry**: the alert waits for the end of combat (with the activation number),
-  then the scan runs once. M0 says what the combat reads return at world entry.
+  then the scan runs once. Durability itself stays readable in combat (M0, run #816), so the wait
+  is only for the alert.
 - **Unreadable**: if nothing is readable, nothing is shown; it never claims the gear is fine.
 - **On by default**, its own switch; raids only for now (dungeons could be an option later).
 - Tests: the pure core (the lowest item, exactly at the threshold, broken, zero-maximum and
@@ -270,6 +275,6 @@ Results with the build go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the
 ## 7. Decided in the review (Codex, round 1)
 
 1. The gate's triggers: `PLAYER_ENTERING_WORLD`, the switches and the combat wait. No polling, no
-   zone events, no roster gate; a second read only if M0 asks for it.
+   zone events, no roster gate; no second read (M0 found the first right).
 2. One `PLUGIN_API` for both plugins, each with its own `ns.ok`.
 3. The order holds; #205's responses may ship on M2 alone.

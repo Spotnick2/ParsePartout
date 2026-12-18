@@ -406,7 +406,7 @@ end
 local mark0, bot0, group0
 Probe:Steps("raidseul", {
     title = "Raid helpers (#194): alone, in a party, in a dungeon",
-    rev = 2,
+    rev = 3,   -- 3: step 9 names its button, Cancel (the owner, run #814)
     { text = "You need: your OTHER client with PartoutProbe, in a party with this character, THIS character the leader. Out of combat, in town.\nHave an oil or a sharpening stone, and a repair bot if this character is an engineer.\n\nPress Next when you're grouped." },
     { text = "Reading your gear's durability (M1).", auto = true,
       run = function() local out, line = durability("town"); return out.readable > 0, line end },
@@ -423,7 +423,7 @@ Probe:Steps("raidseul", {
     clickStep("Press Run: a 10-second pull countdown from this click (M6). Watch both clients.",
         "Countdown 10", "DoCountdown 10", "DoCountdown", 10, "countAt"),
     eventStep("Waiting for the countdown to start. This step ends by itself.", "START_PLAYER_COUNTDOWN", "countAt"),
-    clickStep("Press Run at once, before it reaches 0: it cancels the countdown (DoCountdown 0).",
+    clickStep("Press Cancel at once, before it reaches 0: it cancels the countdown (DoCountdown 0).",
         "Cancel", "DoCountdown 0", "DoCountdown", 0, "cancelAt"),
     eventStep("Waiting for the cancel. This step ends by itself.", "CANCEL_PLAYER_COUNTDOWN", "cancelAt"),
     { text = "Did the countdown show and then stop on your OTHER client too?", ask = true },

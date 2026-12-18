@@ -80,11 +80,7 @@ timeout records a FAIL).
 | **B6** `GetGuildBankMoney()`: readable or secret | Gold in a snapshot. | banque procedure |
 | **B7** `GetGuildInfo`'s rank index against the roster's own row, in Parse Partout and in a core's bank guild | The snapshot's `rank` (section 3). Names are never saved: "Parse Partout" or "another guild". | banque procedure |
 | **B8** A whole read: time and allocations | The recorder's frame budget. | banque procedure |
-| **M0** At `PLAYER_ENTERING_WORLD`, the next frame and `LOADING_SCREEN_DISABLED`: `IsInInstance()`, `GetInstanceInfo()`'s type and id, `InCombatLockdown()`, `UnitAffectingCombat("player")`, whether durability reads; entering, leaving, a `/reload` inside and one in combat | The raid plugin's gate (#194, docs/RAID-HELPERS.md section 3.2): whether one read at world entry is enough. | raidseul procedure (every entry is recorded, procedure or not) |
-| **M1** `GetInventoryItemDurability`, every slot: plain or secret, and the values | The repair warning (#195). | raidseul procedure |
-| **M4** `C_PaperDollInfo.GetTemporaryEnchantmentInfo` on each hand, and `GetWeaponEnchantInfo`, with an oil or stone on | The consumables check (#197). Read again at a boss's ready check (M3, raidsoir). | raidseul procedure |
-| **M6** `C_PartyInfo.DoReadyCheck()` and `DoCountdown(10)` from a click, the countdown's cancel (`DoCountdown(0)`): done or blocked, and `START_PLAYER_COUNTDOWN` / `CANCEL_PLAYER_COUNTDOWN` on both clients; a secure button's `/tm 8`, both mouse edges | The leader's toolbar (#206). | raidseul procedure |
-| **M6b** A real repair bot's `UNIT_SPELLCAST_SUCCEEDED` (its id; `FAILED` for a failed attempt), a PARTY message inside a dungeon reaching the other client, `GROUP_LEFT` / `GROUP_JOINED` on leaving and rejoining a party inside | The repair bot (#196) and the plugin's group number (section 3.5). | raidseul procedure (both clients record what arrives) |
+| **M6b** A real repair bot's `UNIT_SPELLCAST_SUCCEEDED` (its id; `FAILED` for a failed attempt) and the PARTY message sent from that event's handler inside a dungeon (the rest of M6b: Measured, below) | The repair bot (#196). Needs an engineer with a bot. | raidseul procedure, step 16 |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -429,6 +425,41 @@ line longer than the blank name and "Passive"; 30 s at most), then compares them
 lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
+
+### Raid helpers (#194): the raidseul procedure, first run (2026-12-17, 71427)
+
+Runs #814 to #817 on the leader (a priest), the owner's other account in the party; in
+Orgrimmar, then Ragefire Chasm (instance id 389). All 24 steps ran but the repair bot
+(step 16), skipped.
+- **M0, the gate's moment.** At `PLAYER_ENTERING_WORLD`, `IsInInstance()` and `GetInstanceInfo()`
+  were already right: `party` and 389 on the way in, after a `/reload` inside and after a
+  `/reload` in combat; `none` on the way out. `LOADING_SCREEN_DISABLED` came before the next
+  frame's reading each time. **A `/reload` in combat: at `PLAYER_ENTERING_WORLD`
+  `InCombatLockdown()` was false and `UnitAffectingCombat("player")` true; at
+  `LOADING_SCREEN_DISABLED` and on the next frame both were true.** So the gate reads combat as
+  either one (RAID-HELPERS.md 3.2), and needs no second, delayed read. Durability read 10 slots
+  at every reading, in combat too.
+- **M1, durability.** `GetInventoryItemDurability` on slots 1-19: 10 plain pairs, none secret,
+  9 slots without durability (nil, nil).
+- **M4, weapon enchants.** With a Minor Mana Oil on the main hand,
+  `C_PaperDollInfo.GetTemporaryEnchantmentInfo(16)` returned a plain table (enchant 2624, about
+  29 min left, no charges, `hasExpirationTime` true); slot 17 nil. `GetWeaponEnchantInfo()` gave
+  the same values. Out of combat in town; a boss's ready check (M3) is still open.
+- **M6, the leader's tools.** From the panel's click, `C_PartyInfo.DoReadyCheck()` (returns
+  nothing), `DoCountdown(10)` (true) and `DoCountdown(0)` (true, cancels) all ran with no blocked
+  action. Both clients got `READY_CHECK` (initiator name, 35 s), `READY_CHECK_CONFIRM` (the unit
+  and its answer, plain), `READY_CHECK_FINISHED`, `START_PLAYER_COUNTDOWN` (the initiator's GUID
+  and name, 10 and 10, `informChat` true) and `CANCEL_PLAYER_COUNTDOWN`; the other client showed
+  the countdown and its stop. The secure `/tm 8` button placed the skull out of combat (the
+  owner: yes). After it, `GetRaidTargetIndex("target")` read a **secret** on the leader (the
+  porting guide's known rule for a marked unit), plain nil once cleared.
+- **M6b, without the bot.** Inside the dungeon, two PARTY messages on the test prefix (`result`
+  0, Success) reached the other client, the second after the leader left the party and was
+  invited back. The sender receives its own PARTY message too: a handler skips the player's own.
+  `GROUP_LEFT` and `GROUP_JOINED` both fired inside the instance on both clients, category 1, a
+  party GUID each time. The repair bot's own cast and its event-sent message are still open.
+- Step 9's text said "Press Run" where the button reads Cancel (the owner's note): fixed in
+  rev 3. Step 6 was ended by hand once; the log has `READY_CHECK_FINISHED` on both clients.
 
 ### Core banks (#189): the banque procedure, first run (2026-12-17, 71427)
 
