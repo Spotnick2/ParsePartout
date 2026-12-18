@@ -35,6 +35,7 @@ Share.lua
 Alts.lua
 ChatMains.lua
 Bank.lua
+BankTabs.lua
 CraftersData.lua
 CraftersSlots.lua
 CraftersNeeds.lua
@@ -63,6 +64,8 @@ ArmoryTalentTree.lua
 ArmoryDrawer.lua
 ArmoryDemo.lua
 Window.lua
+BankPanel.lua
+BankDemo.lua
 Releases.lua
 WhatsNew.lua
 GuildTab.lua

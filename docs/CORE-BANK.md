@@ -731,12 +731,26 @@ only between the owner's own characters, never on GUILD or a channel.
     same fingerprint on both; `ParsePartoutDB.banks` holds it;
   - a character not allowed to see it never receives it; Bugsy shows nothing on either;
   - a new deposit, recorded again: the other client picks it up after the 10 min cooldown.
-- **The trial:** B and C ship in a release with no window. The guild records and shares; the
-  owner checks on their own clients that each bank arrives whole and stays current (`/pp banque`,
-  `/pp erreurs`, Bugsy) and how the traffic behaves.
-- **D, after the trial, when the owner decides:** the view (`BankTabs.lua`, `BankPanel.lua`), the
-  entry points, the rest of the Options page; the window then starts pulls, and the background
-  pull stays or goes on what the trial shows.
+- **The trial** ran on the owner's two accounts (2026-12-17, #189): recording, announcing and
+  the pull worked, the same fingerprint on both. The owner then chose to ship B, C and D in one
+  release (section 1).
+- **D1 (the window, section 7):** `BankTabs.lua`, `BankPanel.lua`, `BankDemo.lua`;
+  `Live.Banks`, `Live.Want`, `Live.OnChange`; `/pp banque` opens the window, `/pp banque texte`
+  keeps the text; the Annuaire's « Banque » button. The background pull stays.
+
+  Its in-game checklist (`/pp demo banque` on a dev build first, then the owner's two clients):
+  - `/pp demo banque`: the window's look, Un onglet and Côte à côte, the rail with « Autre », the
+    arrows in Côte à côte, the search dimming, the tooltips with « Dans la banque : N », Maj-clic
+    and Ctrl-clic on a cloak with a suffix, the window moved and its place kept after `/reload`;
+  - the Annuaire's « Banque » button left of Groupes (or of Équipes when Groupes is hidden);
+  - the real banks: the guild's and a core's, the header (guild, gold, age, the recorder in the
+    tooltip), the bottom switch;
+  - opening on a bank whose newer record is announced: « Mise à jour en cours… », then the new
+    snapshot without reopening;
+  - combat or a loading screen: the window closes and won't open, one line says why;
+  - on the bank alt outside Parse Partout: the account's banks, the guild bank with its rank;
+  - Bugsy shows nothing.
+- **D2 (section 7.7):** the side tab on `GuildBankFrame`.
 
 ## 12. Settled with Codex, and the owner's open call
 

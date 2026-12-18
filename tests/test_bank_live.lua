@@ -278,7 +278,7 @@ check(sent("BK")[1] and sent("BK")[1].f[4]:find(s1.text, 1, true) ~= nil, "  and
 
 -- /pp banque.
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("Banque du core Orange %(Parse Orange%) : relevée"), "/pp banque: Orange's bank")
 check(chatHas("annoncée par 1 ; empreinte " .. s1.hash), "  its holders and its fingerprint")
 check(chatHas("Banque de la guilde %(Parse Partout%)"), "  the guild's bank")
@@ -291,17 +291,17 @@ for k, v in pairs(mine) do theirs[k] = v end
 theirs.byName, theirs.by = nil, HOME.members[4].guid
 ParsePartoutDB.banks["guild#3"] = theirs
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("Banque de la guilde %(Parse Partout%) : relevée [^;]*par Dora Faure %(non vérifié%)"),
       "  received from a guildmate: named, unverified")
 ParsePartoutDB.banks["guild#3"] = mine
 check(chatHas("7777") == false and chatHas("0 po"), "  its gold in gold pieces")
-SlashCmdList.PARSEPARTOUT("bank")
+SlashCmdList.PARSEPARTOUT("bank text")
 check(chatHas("Banque du core Orange"), "/pp bank: the same")
 local homeName = WoW.guild.name
 WoW.guild.name = ""                                        -- in a guild, its name unreadable
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("pas encore lue"), "the guild's name unreadable: waits for the roster (Codex on #218)")
 check(not chatHas("Hors de Parse Partout"), "  never the account's view")
 WoW.guild.name = homeName
@@ -500,7 +500,7 @@ WoW.advance(PP.Share.FIRST_MAX + PP.Share.DEBOUNCE + 1)
 eq(#sent("BK"), 0, "  no announcement")
 eq(Live.StateText(), nil, "  /pp erreurs: no sharing line")
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("désactivées"), "  /pp banque says it is off")
 PP.Settings.SetBank(true)
 

@@ -1,0 +1,447 @@
+-- BankPanel.lua (#189, docs/CORE-BANK.md section 7, PR D1) on the stub client:
+-- the bank window (its place, header, grid, views, rail, switch, states,
+-- search, tooltip, clicks, late item data), Live.Banks and Live.Want, the
+-- combat and loading-screen rules, outside Parse Partout, the switch,
+-- /pp banque and its text, the Annuaire's button. Every name is invented.
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+local ALINE, BRUNO, DORA = "Player-1-0000A11E", "Player-1-0000B240", "Player-1-0000D07A"
+local BANKALT = "Player-1-0000BA4C"
+WoW.guild.ranks = { "Guild Master", "Officier", "Core Lead", "Raider", "Member" }
+WoW.guild.members[1].rank, WoW.guild.members[1].note, WoW.guild.myRank = 3, "Parse Orange", 3  -- Aline: Orange raider
+WoW.guild.members[1].guid = ALINE
+local function member(name, rank, guid, note)
+    table.insert(WoW.guild.members, { name = name, rank = rank, level = 60, class = "PRIEST", online = true,
+                                      guid = guid, note = note })
+end
+member("Bruno Lefort", 2, BRUNO, "Parse Orange")      -- Orange's lead
+member("Dora Faure", 3, DORA, "Parse Orange")         -- an Orange raider
+
+-- Items: two cloths, a potion, a cloak with two suffixes, a quest item (Autre).
+WoW.items[2589] = { name = "Étoffe de lin", icon = 132889, class = 7, sub = 5, quality = 1 }
+WoW.items[4306] = { name = "Étoffe de soie", icon = 132905, class = 7, sub = 5, quality = 1 }
+WoW.items[929] = { name = "Potion de soins", icon = 134830, class = 0, sub = 1, quality = 1 }
+WoW.items[14094] = { name = "Cape de rôdeur", icon = 133762, class = 4, sub = 1, quality = 2, equip = "INVTYPE_CLOAK" }
+WoW.items[5060] = { name = "Clé inventée", icon = 134237, class = 12, sub = 0, quality = 1, cold = true }
+
+local PP = loadAddon()
+local Live, Rec, Bank, Wire, Panel = PP.BankLive, PP.BankRecord, PP.Bank, PP.Wire, PP.BankPanel
+local T_ = Panel._test
+PP.Roster.Update()
+WoW.advance(Rec.COALESCE + 0.1)
+local T = GetServerTime()
+
+local function hear(kind, sender, channel, ...)
+    WoW.fire("CHAT_MSG_ADDON", "ParsePartout", Wire.Encode(kind, ...), channel, sender, sender, 0, 0, "", 0)
+end
+local revs = {}
+local function announce(sender, ...)
+    revs[sender] = (revs[sender] or T) + 1
+    hear("BK", sender, "GUILD", "1", tostring(revs[sender]), "1/1", table.concat({ ... }, " "))
+end
+local function sentBQ()
+    local n = 0
+    for _, m in ipairs(WoW.addonSent) do
+        if Wire.Decode(m.message) == "BQ" then n = n + 1 end
+    end
+    return n
+end
+local function snapOf(bank, src, at, items, money)
+    return { v = 1, bank = bank, src = src, at = at, by = BANKALT, byName = "Banque Orange", rank = 3,
+             money = money or 50000, items = items }
+end
+local function answer(sender, snap)
+    local id = Bank.Identity(snap)
+    local ch = Bank.Chunks(id.hash, id.payload)
+    for i, c in ipairs(ch) do hear("BD", sender, "WHISPER", id.hash, i .. "/" .. #ch, c) end
+end
+local function fresh()
+    Panel.Close()
+    Live._test.reset()
+    WoW.addonSent = {}
+    WoW.advance(Live.WANT_GAP + 1)
+end
+local function click(w, button) w._scripts.OnClick(w, button or "LeftButton") end
+local function shownCells()
+    local out = {}
+    for _, c in ipairs(T_.cells()) do if c:IsShown() then out[#out + 1] = c end end
+    return out
+end
+local function filled()
+    local out = {}
+    for _, c in ipairs(shownCells()) do if c.entry then out[#out + 1] = c end end
+    return out
+end
+local function cellOf(key)
+    for _, c in ipairs(filled()) do if c.entry.key == key then return c end end
+end
+local function text(name) return T_.texts()[name]:GetText() end
+local function bankButtons()
+    local out = {}
+    for _, b in ipairs(T_.banks()) do if b:IsShown() then out[#out + 1] = b:GetText() end end
+    return table.concat(out, "|")
+end
+
+-- The snapshots: Orange's core bank, held; the guild's bank (rank 3), held.
+local orange = snapOf("core:orange", "Parse Orange", T - 3 * 3600,
+    { ["2589"] = 1234, ["4306"] = 5, ["929"] = 3, ["14094:12745"] = 1, ["14094:12746"] = 1 }, 5812345)
+local guild = snapOf(Bank.GUILD, "Parse Partout", T - 9 * 86400, { ["2589"] = 40, ["5060"] = 1 }, 1234)
+ParsePartoutDB.banks["core:orange"], ParsePartoutDB.banks["guild#3"] = orange, guild
+
+--------------------------------------------------------------------------------
+-- Live.Banks: the one list
+--------------------------------------------------------------------------------
+
+local list = Live.Banks()
+eq(#list, 2, "Live.Banks: the guild's bank and Orange's")
+eq(list[1].key, "guild#3", "  the guild's bank first, at the player's rank")
+eq(list[2].key, "core:orange", "  then Orange's core bank")
+check(list[2].snap == orange, "  each with its snapshot")
+eq(list[2].id.hash, Bank.Identity(orange).hash, "  and its identity")
+
+--------------------------------------------------------------------------------
+-- Opening, closing, the place
+--------------------------------------------------------------------------------
+
+SlashCmdList.PARSEPARTOUT("banque")
+local f = T_.frame()
+check(f ~= nil and f:IsShown(), "/pp banque opens the window")
+local found = false
+for _, n in ipairs(UISpecialFrames) do if n == "ParsePartoutBank" then found = true end end
+check(found, "  Esc closes it (UISpecialFrames)")
+eq(T_.shown(), "guild#3", "  on the first bank listed")
+SlashCmdList.PARSEPARTOUT("banque")
+check(not f:IsShown(), "/pp banque again closes it")
+WoW.inserted = {}
+newChat()
+SlashCmdList.PARSEPARTOUT("banque texte")
+check(not f:IsShown(), "/pp banque texte: no window")
+check(chatHas("Banque de la guilde"), "  the text list, as before")
+newChat()
+SlashCmdList.PARSEPARTOUT("bank text")
+check(chatHas("Parse Orange"), "/pp bank text: the same in English words")
+
+Panel.Open()
+f._left, f._top = 300, 700
+f._scripts.OnDragStop(f)
+eq(ParsePartoutDB.bankWindowPoint and ParsePartoutDB.bankWindowPoint.x, 300, "a move saves the window's place")
+Panel.DockBeside(nil)
+check(ParsePartoutDB.bankWindowPoint.y == 700, "  docking saves nothing")
+
+--------------------------------------------------------------------------------
+-- The header, the grid, the views, the rail
+--------------------------------------------------------------------------------
+
+Panel.Open("core:orange")
+eq(T_.shown(), "core:orange", "Open(key): that bank")
+eq(text("name"), "Banque du core Orange", "header: the core bank's name")
+eq(text("src"), "(Parse Orange)", "  its guild, greyed")
+eq(text("gold"), "581g 23s 45c", "  its gold, with the client's coins")
+eq(T_.texts().age.text:GetText(), "Relevé il y a 3 h", "  its age")
+check(T_.texts().age.tip[1]:find("Relevé par Banque Orange", 1, true) == 1, "  the recorder in the age's tooltip")
+eq(text("newer"), "", "  no newer record announced")
+eq(text("footer"), "Lecture seule", "the footer: read only")
+
+-- Single: the selected tab (Matériaux by default after the repair: tab 1).
+ParsePartoutDB.bankView, ParsePartoutDB.bankTabSel = "single", 1
+Panel.Draw()
+local items = filled()
+eq(#items, 2, "Single, Matériaux: the two cloths")
+local linen = cellOf("2589")
+eq(linen.count:GetText(), "1.2k", "  a count past 999: 1.2k")
+eq(cellOf("4306").count:GetText(), "5", "  a count")
+check(#shownCells() > #items, "  the rest of the grid: empty slots")
+local heads = 0
+for _, h in ipairs(T_.heads()) do if h:IsShown() then heads = heads + 1 end end
+eq(heads, 1, "  one tab's title")
+
+-- The rail: four tabs, no « Autre » (every item claimed), the shown one edged.
+local rail = {}
+for _, b in ipairs(T_.rail()) do if b:IsShown() then rail[#rail + 1] = b end end
+eq(#rail, 4, "the rail: the four fixed tabs, no Autre")
+check(rail[1].edge:IsShown() and not rail[2].edge:IsShown(), "  the shown tab edged")
+click(rail[3])
+eq(ParsePartoutDB.bankTabSel, 3, "a rail click selects its tab")
+eq(#filled(), 2, "  Équipement: the cloak's two suffixes apart")
+
+-- Combined: three tabs side by side.
+click(T_.buttons().combined)
+eq(ParsePartoutDB.bankView, "combined", "Combined saved")
+heads = 0
+for _, h in ipairs(T_.heads()) do if h:IsShown() then heads = heads + 1 end end
+eq(heads, 3, "  three tabs' titles")
+eq(#filled(), 3, "  the three tabs ending on the one selected: Consommables, Équipement, Recettes")
+check(T_.buttons().prev:IsShown() and T_.buttons().next:IsShown(), "  four pages: the arrows")
+check(T_.buttons().prev:IsEnabled() and not T_.buttons().next:IsEnabled(), "  at the end: only back")
+click(T_.buttons().prev)
+eq(ParsePartoutDB.bankTabSel, 1, "  back: the page before the window, selected")
+eq(#filled(), 5, "  Matériaux, Consommables, Équipement: two cloths, the potion, two cloaks")
+click(T_.buttons().single)
+eq(ParsePartoutDB.bankView, "single", "Single saved")
+
+-- The guild's bank: « Autre » (a key) and an old record.
+click(T_.banks()[1])
+eq(ParsePartoutDB.bankShown, "guild#3", "the bottom switch: the guild's bank")
+eq(text("name"), "Banque de la guilde", "  its name")
+eq(text("src"), "(Parse Partout)", "  its guild")
+check(T_.texts().age.text:GetText():find("|cffff9933", 1, true) ~= nil, "  past 7 days: the age in orange")
+rail = {}
+for _, b in ipairs(T_.rail()) do if b:IsShown() then rail[#rail + 1] = b end end
+eq(#rail, 5, "  the rail: Autre after the tabs, while it has items")
+eq(rail[5].key, "other", "  Autre last")
+eq(bankButtons(), "Banque de la guilde|Banque du core Orange", "the switch: one button per bank")
+
+--------------------------------------------------------------------------------
+-- Late item data, the tooltip, the clicks
+--------------------------------------------------------------------------------
+
+click(rail[5])
+local key = cellOf("5060")
+check(key ~= nil and key.entry.name == nil, "an item not loaded yet: shown, its name asked for")
+local asked = false
+for _, id in ipairs(WoW.itemRequests) do if id == 5060 then asked = true end end
+check(asked, "  RequestLoadItemDataByID")
+key._scripts.OnEnter(key)
+check(GameTooltip._link == "item:5060", "a cell's tooltip: its item string")
+eq(GameTooltip._lines[#GameTooltip._lines], "Dans la banque : 1", "  and how many are in the bank")
+WoW.answerItems()
+WoW.advance(0.01)
+local warm = cellOf("5060")
+eq(warm.entry.name, "Clé inventée", "the item's data arrived: the grid drawn again")
+eq(GameTooltip._lines[1], "Clé inventée", "  the cold tooltip set again, with its name (V10)")
+eq(GameTooltip._lines[#GameTooltip._lines], "Dans la banque : 1", "  and our line")
+warm._scripts.OnLeave(warm)
+
+Panel.Open("core:orange")
+ParsePartoutDB.bankTabSel = 3
+Panel.Draw()
+local cloak = cellOf("14094:12746")
+WoW.modifiers.CHATLINK = true
+WoW.inserted = {}
+click(cloak)
+WoW.modifiers.CHATLINK = nil
+check(WoW.inserted[1] and WoW.inserted[1]:find("item:14094::::::::::::1:12746", 1, true) ~= nil,
+      "Shift-click: the client's full link with its suffix (V10)")
+WoW.modifiers.DRESSUP = true
+WoW.dressed = {}
+click(cloak)
+WoW.modifiers.DRESSUP = nil
+check(WoW.dressed[1] and WoW.dressed[1]:find("1:12746", 1, true) ~= nil, "Ctrl-click: dressed up with its suffix")
+WoW.items[14094].cold = true
+WoW.inserted = {}
+WoW.modifiers.CHATLINK = true
+click(cloak)
+WoW.modifiers.CHATLINK = nil
+eq(#WoW.inserted, 0, "  no full link yet: nothing linked, never the plain id")
+WoW.items[14094].cold = nil
+
+--------------------------------------------------------------------------------
+-- The search
+--------------------------------------------------------------------------------
+
+ParsePartoutDB.bankTabSel = 1
+Panel.Draw()
+local box = T_.search()
+box:SetText("SOIE")
+check(cellOf("4306"):GetAlpha() == 1, "the search: a match stays bright (accents, case)")
+check(cellOf("2589"):GetAlpha() < 1 and cellOf("2589").icon._desaturated, "  the rest dimmed, never hidden")
+box:SetText("")
+check(cellOf("2589"):GetAlpha() == 1, "  cleared: all bright")
+
+--------------------------------------------------------------------------------
+-- The states
+--------------------------------------------------------------------------------
+
+ParsePartoutDB.banks["core:orange"] = nil
+Panel.Draw()
+eq(text("empty"), "Aucun relevé de cette banque pour l'instant.", "nothing known: its line")
+eq(#filled(), 0, "  an empty grid")
+local s2 = snapOf("core:orange", "Parse Orange", T - 60, { ["929"] = 9 })
+Live._test.reset()
+announce("Bruno Lefort", Bank.Identity(s2).text)
+eq(text("empty"), "Un relevé est annoncé, pas encore reçu.", "announced, not received: its line")
+ParsePartoutDB.banks["core:orange"] = orange
+Panel.Draw()
+eq(text("newer"), "Un relevé plus récent est annoncé.", "a newer one announced over the shown one: the gold line")
+fresh()
+
+--------------------------------------------------------------------------------
+-- Want: the window's pull
+--------------------------------------------------------------------------------
+
+ParsePartoutDB.banks["core:orange"] = orange
+Live._test.reset()
+WoW.addonSent = {}
+announce("Bruno Lefort", Bank.Identity(s2).text)
+WoW.advance(Live.WANT_GAP + 1)
+Live._test.reset()
+WoW.addonSent = {}
+Panel.Open("core:orange")
+eq(sentBQ(), 1, "Want: opening on a bank with a newer record asks a holder at once")
+check(Live._test.pull() ~= nil, "  a pull runs")
+eq(text("footer"), "Lecture seule  ·  Mise à jour en cours…", "  the footer says it updates")
+check(not Live.Want("core:orange"), "  never a second while one runs")
+answer("Bruno Lefort", s2)
+check(Live._test.pull() == nil, "  the pull completes")
+ParsePartoutDB.bankTabSel = 2
+Panel.Draw()
+eq(cellOf("929") and cellOf("929").entry.count, 9, "  the window shows the new snapshot")
+eq(text("footer"), "Lecture seule", "  the footer back to read only")
+
+-- V5: one holder announcing two banks: the second not asked within its minute.
+local g2 = snapOf(Bank.GUILD, "Parse Partout", T - 30, { ["2589"] = 41 })
+announce("Bruno Lefort", Bank.Identity(s2).text, Bank.Identity(g2).text)
+WoW.addonSent = {}
+click(T_.banks()[1])
+eq(sentBQ(), 0, "V5: a switch within 60 s of the last pull asks nothing")
+WoW.advance(Live.WANT_GAP)
+check(Live.Want("guild#3"), "  past it, the second bank's pull starts")
+eq(sentBQ(), 1, "  one BQ")
+fresh()
+
+-- Not in combat; an announcement for the bank shown starts one.
+Panel.Open("core:orange")
+WoW.combat = true
+check(not Live.Want("core:orange"), "Want: never in combat")
+WoW.combat = false
+Panel.Close()
+
+-- V7: an announcement from an offline holder starts nothing until it is online.
+local s3 = snapOf("core:orange", "Parse Orange", T - 10, { ["929"] = 10 })
+Live._test.reset()
+WoW.advance(Live.WANT_GAP + 1)
+local function row(guid) for _, m in ipairs(WoW.guild.members) do if m.guid == guid then return m end end end
+row(DORA).online = false
+PP.Roster.Update()
+WoW.advance(Rec.COALESCE + 0.1)
+Panel.Open("core:orange")
+WoW.addonSent = {}
+announce("Dora Faure", Bank.Identity(s3).text)
+eq(sentBQ(), 0, "V7: announced by an offline holder: nothing asked")
+check(Live._test.pull() == nil, "  no pull")
+row(DORA).online = true
+PP.Roster.Update()
+WoW.advance(Rec.COALESCE + 0.1)
+announce("Dora Faure", Bank.Identity(s3).text)
+eq(sentBQ(), 1, "  heard again from it online: asked at once (the bank shown)")
+fresh()
+
+--------------------------------------------------------------------------------
+-- V6: what the player may see, re-read on every redraw
+--------------------------------------------------------------------------------
+
+ParsePartoutDB.banks["core:orange"] = orange
+Panel.Open("core:orange")
+ParsePartoutDB.bankTabSel = 1
+Panel.Draw()
+local hovered = cellOf("2589")
+hovered._scripts.OnEnter(hovered)
+check(GameTooltip:GetOwner() == hovered, "a cell hovered")
+WoW.guild.members[1].note = ""                 -- Aline leaves Orange
+PP.Roster.Update()
+WoW.advance(Rec.COALESCE + 0.1)
+check(T_.shown() ~= "core:orange", "V6: no longer Orange's: its bank leaves the window")
+eq(T_.shown(), "guild#3", "  back on the first bank listed")
+check(GameTooltip:GetOwner() ~= hovered or not GameTooltip:IsShown(), "  the hovered cell's tooltip gone")
+eq(bankButtons(), "Banque de la guilde", "  one button left")
+WoW.guild.members[1].note = "Parse Orange"
+PP.Roster.Update()
+WoW.advance(Rec.COALESCE + 0.1)
+eq(bankButtons(), "Banque de la guilde|Banque du core Orange", "  back in Orange: its button again")
+
+-- A demotion: the guild's bank at another rank.
+ParsePartoutDB.bankShown = "guild#3"
+WoW.guild.members[1].rank = 4
+PP.Roster.Update()
+WoW.advance(Rec.COALESCE + 0.1)
+check(T_.shown() ~= "guild#3", "  a rank change: the old rank's guild bank leaves")
+WoW.guild.members[1].rank = 3
+PP.Roster.Update()
+WoW.advance(Rec.COALESCE + 0.1)
+
+-- Orange's assignment cleared: no button.
+Live._test.reset()
+local realTeam = Rec.Team
+Rec.Team = function(t) if t == "orange" then return nil end return realTeam(t) end
+Panel.Draw()
+eq(bankButtons(), "Banque de la guilde", "  a core's assignment cleared: its button gone")
+Rec.Team = realTeam
+Panel.Draw()
+
+-- An unreadable guild name: the window waits, as /pp banque does.
+local name = WoW.guild.name
+WoW.guild.name = nil
+Panel.Draw()
+eq(text("empty"), PP.L("BANK_LIST_NOROSTER"), "  the guild's name unread: the window waits")
+WoW.guild.name = name
+Panel.Draw()
+Panel.Close()
+
+--------------------------------------------------------------------------------
+-- V4: combat and loading screens; a queued redraw dropped
+--------------------------------------------------------------------------------
+
+WoW.combat = true
+newChat()
+check(not Panel.Open(), "never opened in combat")
+check(chatHas("pas en combat"), "  one line says why")
+WoW.combat = false
+Panel.Open()
+WoW.fire("PLAYER_REGEN_DISABLED")
+check(not T_.frame():IsShown(), "combat starting closes it")
+Panel.Open()
+WoW.fire("PLAYER_LEAVING_WORLD")
+check(not T_.frame():IsShown(), "a loading screen closes it")
+check(not Panel.Open(), "  and it can't open during one")
+WoW.fire("PLAYER_ENTERING_WORLD")
+check(Panel.Open(), "  open again after")
+
+-- A redraw queued, then the window closed: it never runs.
+WoW.items[5060].cold = true
+T_.pending()[5060] = nil
+ParsePartoutDB.bankShown, ParsePartoutDB.bankTabSel = "guild#3", "other"
+Panel.Draw()
+local draws = 0
+local realDraw = Panel.Draw
+Panel.Draw = function() draws = draws + 1; return realDraw() end
+WoW.answerItems()
+Panel.Close()
+WoW.advance(0.01)
+eq(draws, 0, "a redraw queued, the window closed before it: dropped")
+Panel.Draw = realDraw
+
+--------------------------------------------------------------------------------
+-- The switch, outside Parse Partout, the Annuaire's button
+--------------------------------------------------------------------------------
+
+Panel.Open()
+PP.Settings.SetBank(false)
+check(not T_.frame():IsShown(), "the switch off closes the window")
+newChat()
+check(not Panel.Open(), "  and it won't open")
+check(chatHas("désactivé"), "  one line says so")
+local ann = PP.Annuaire
+SlashCmdList.PARSEPARTOUT("")
+local apanel = ann.Panel()
+check(not apanel.bank:IsShown(), "  the Annuaire's Banque button hidden")
+PP.Settings.SetBank(true)
+check(apanel.bank:IsShown(), "the switch on: the Annuaire's Banque button")
+eq(apanel.bank:GetText(), "Banque", "  its label")
+click(apanel.bank)
+check(T_.frame():IsShown(), "  it opens the window")
+Panel.Close()
+SlashCmdList.PARSEPARTOUT("")
+
+-- Outside Parse Partout: the account's banks, the rank in the guild bank's name.
+WoW.guild.name = "Parse Orange"
+PP.Roster.Update()
+WoW.advance(Rec.COALESCE + 0.1)
+local out = Live.Banks()
+check(out and out.outside, "outside Parse Partout: the account's view")
+Panel.Open()
+eq(bankButtons(), "Banque du core Orange|Banque de la guilde (rang 4)", "  its banks listed by key, the guild bank with its rank")
+eq(T_.shown(), "guild#3", "  the bank shown last kept")
+Panel.Close()
+
+done("test_bank_panel")

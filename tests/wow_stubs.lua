@@ -970,6 +970,13 @@ function C_Item.GetItemInfo(link)
     local full = "|cffffffff|H" .. tostring(link):match("item:[%d:%-]*") .. "|h[" .. it.name .. "]|h|r"
     return it.name, full, it.quality
 end
+-- Money as the client writes it with coin icons (the bank window, #189): the
+-- stub writes "<g>g <s>s <c>c" so a test can read it.
+C_CurrencyInfo = {
+    GetCoinTextureString = function(copper)
+        return string.format("%dg %ds %dc", math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100)
+    end,
+}
 -- The item links a modified click handed to the client.
 WoW.modifiedClicks = {}
 function HandleModifiedItemClick(link) table.insert(WoW.modifiedClicks, link); return true end
