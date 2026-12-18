@@ -40,6 +40,8 @@ local cells, heads, railBtns, bankBtns = {}, {}, {}, {}
 local redrawQueued = false
 local pending = {}         -- item id -> true while asked, false once answered
 local cols, window, shownKey, shownBank = {}, nil, nil, nil
+local swPrev, swNext, swFirst, swShown = nil, nil, 1, nil   -- the bank switch's arrows, its first button, the bank it last brought into view
+Panel.SWITCH_W = Panel.WIDTH - 6 - 2 * PAD - 120   -- the row's room, the footer's text kept clear
 local query = ""
 local demo                 -- BankDemo's list while it shows, else nil
 
@@ -328,6 +330,13 @@ local function build()
     nextBtn = button(content, ARROW_W, 22, function() Panel.Step(1) end)
     nextBtn:SetText(">")
 
+    -- The bank switch's arrows, shown only when its buttons don't fit.
+    swPrev = button(content, ARROW_W, 22, function() swFirst = math.max(1, swFirst - 1); Panel.Draw() end)
+    swPrev:SetText("<")
+    swPrev:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", PAD, 9)
+    swNext = button(content, ARROW_W, 22, function() swFirst = swFirst + 1; Panel.Draw() end)   -- clamped by the next draw
+    swNext:SetText(">")
+
     -- The grid: a scroll frame, its child holding every row.
     scroll = CreateFrame("ScrollFrame", nil, content, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -(HEAD_H + TITLE_H))
@@ -399,23 +408,73 @@ local function header(b, outside)
         ageBtn.tip = nil
         ageBtn:Hide()
     end
+    -- Hovered while the snapshot changed (a fresher one, another bank):
+    -- the tooltip follows, or goes with the age (Codex on #220).
+    if GameTooltip:GetOwner() == ageBtn then
+        if ageBtn.tip then ageBtn:GetScript("OnEnter")(ageBtn) else GameTooltip:Hide() end
+    end
     newerFS:SetText(b.newer and b.snap and L("BANK_WINDOW_NEWER") or "")
 end
 
+-- The bottom switch: one button per bank. When they don't all fit in the
+-- row (a bank alt holding several ranks' snapshots, Codex on #220), arrows
+-- page it, and the bank shown is always on screen.
 local function switch(list, current)
-    local x = PAD
+    local n, widths, total, at = #list, {}, 0, 1
     for i, b in ipairs(list) do
         local btn = getBankBtn(i)
         btn.key = b.key
         btn:SetText(PP.BankLive.BankName(b.key, list.outside))
-        btn:SetWidth(math.max(140, (btn:GetFontString() and btn:GetFontString():GetStringWidth() or 120) + 28))
-        btn:ClearAllPoints()
-        btn:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", x, 8)
-        x = x + btn:GetWidth() + 6
-        if b.key == current then btn:LockHighlight() else btn:UnlockHighlight() end
-        btn:Show()
+        local fs = btn:GetFontString()
+        widths[i] = math.max(140, (fs and fs:GetStringWidth() or 120) + 28)
+        btn:SetWidth(widths[i])
+        total = total + widths[i] + (i > 1 and 6 or 0)
+        if b.key == current then at = i end
     end
-    hideFrom(bankBtns, #list + 1)
+    local first, last = 1, n
+    local paged = total > Panel.SWITCH_W
+    if paged then
+        local room = Panel.SWITCH_W - 2 * (ARROW_W + 6)
+        local function lastFrom(f)
+            local used, l = 0, f
+            for i = f, n do
+                used = used + widths[i] + (i > f and 6 or 0)
+                if used > room and i > f then break end
+                l = i
+            end
+            return l
+        end
+        first = math.max(1, math.min(swFirst, n))
+        while first > 1 and lastFrom(first - 1) >= n do first = first - 1 end   -- no room left empty at the end
+        if current ~= swShown then             -- a bank newly shown comes into view; paging leaves it
+            if at < first then first = at end
+            while lastFrom(first) < at do first = first + 1 end
+        end
+        last = lastFrom(first)
+    end
+    swFirst, swShown = first, current
+    local x = PAD + (paged and ARROW_W + 6 or 0)
+    for i, b in ipairs(list) do
+        local btn = bankBtns[i]
+        if i >= first and i <= last then
+            btn:ClearAllPoints()
+            btn:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", x, 8)
+            x = x + widths[i] + 6
+            if b.key == current then btn:LockHighlight() else btn:UnlockHighlight() end
+            btn:Show()
+        else
+            btn:Hide()
+        end
+    end
+    hideFrom(bankBtns, n + 1)
+    swPrev:SetShown(paged)
+    swNext:SetShown(paged)
+    if paged then
+        swNext:ClearAllPoints()
+        swNext:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", x, 9)
+        swPrev:SetEnabled(first > 1)
+        swNext:SetEnabled(last < n)
+    end
 end
 
 local function rail(pages, shown)
@@ -709,6 +768,7 @@ Panel._test = {
     search = function() return searchBox end,
     texts = function() return { name = nameFS, src = srcFS, gold = goldFS, age = ageBtn, newer = newerFS,
                                empty = emptyFS, footer = footerFS } end,
-    buttons = function() return { single = singleBtn, combined = combinedBtn, prev = prevBtn, next = nextBtn } end,
+    buttons = function() return { single = singleBtn, combined = combinedBtn, prev = prevBtn, next = nextBtn,
+                                  swPrev = swPrev, swNext = swNext } end,
     pending = function() return pending end,
 }

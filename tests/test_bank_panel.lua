@@ -355,6 +355,30 @@ PP.Roster.Update()
 WoW.advance(Rec.COALESCE + 0.1)
 eq(bankButtons(), "Banque de la guilde|Banque du core Orange", "  back in Orange: its button again")
 
+-- The age's tooltip hovered while the snapshot changes (Codex on #220).
+Panel.Open("core:orange")
+local age = T_.texts().age
+age._scripts.OnEnter(age)
+check(GameTooltip._lines[1]:find("Banque Orange", 1, true) ~= nil, "the age hovered: the recorder")
+local fresher = snapOf("core:orange", "Parse Orange", T - 5, { ["929"] = 4 })
+fresher.byName = "Garde Coffre"
+ParsePartoutDB.banks["core:orange"] = fresher
+Panel.Draw()
+check(GameTooltip:GetOwner() == age and GameTooltip._lines[1]:find("Garde Coffre", 1, true) ~= nil,
+      "  a fresher snapshot shown: the tooltip names its recorder")
+eq(GameTooltip._lines[2], "Empreinte " .. Bank.Identity(fresher).hash, "  and its fingerprint")
+WoW.guild.members[1].note = ""                 -- out of Orange: back on the guild's bank
+PP.Roster.Update()
+WoW.advance(Rec.COALESCE + 0.1)
+eq(GameTooltip._lines[2], "Empreinte " .. Bank.Identity(guild).hash, "  another bank shown: the tooltip follows it")
+ParsePartoutDB.banks["guild#3"] = nil
+Panel.Draw()
+check(GameTooltip:GetOwner() ~= age, "  a bank with no snapshot: the tooltip goes")
+ParsePartoutDB.banks["guild#3"], ParsePartoutDB.banks["core:orange"] = guild, orange
+WoW.guild.members[1].note = "Parse Orange"
+PP.Roster.Update()
+WoW.advance(Rec.COALESCE + 0.1)
+
 -- A demotion: the guild's bank at another rank.
 ParsePartoutDB.bankShown = "guild#3"
 WoW.guild.members[1].rank = 4
@@ -447,6 +471,51 @@ check(out and out.outside, "outside Parse Partout: the account's view")
 Panel.Open()
 eq(bankButtons(), "Banque du core Orange|Banque de la guilde (rang 4)", "  its banks listed by key, the guild bank with its rank")
 eq(T_.shown(), "guild#3", "  the bank shown last kept")
+Panel.Close()
+
+--------------------------------------------------------------------------------
+-- Many banks: the switch pages, every bank reachable (Codex on #220)
+--------------------------------------------------------------------------------
+
+local many = { outside = true }
+for r = 0, 4 do many[#many + 1] = { key = "guild#" .. r, holders = 0 } end
+for _, t in ipairs({ "orange", "bleu", "vert" }) do many[#many + 1] = { key = "core:" .. t, holders = 0 } end
+check(Panel.ShowDemo(many), "eight banks in the window")
+local B = T_.buttons()
+local function visible()
+    local out = {}
+    for i, btn in ipairs(T_.banks()) do
+        if btn:IsShown() then
+            local _, _, _, x = btn:GetPoint(1)
+            check(x + btn:GetWidth() <= 12 + Panel.SWITCH_W + 0.5, "  button " .. i .. " inside the row")
+            out[#out + 1] = btn.key
+        end
+    end
+    return out
+end
+local seen = visible()
+check(#seen < 8 and seen[1] == "guild#0", "  not all fit: the first ones, the shown bank among them")
+check(B.swPrev:IsShown() and B.swNext:IsShown(), "  the switch's arrows")
+check(not B.swPrev:IsEnabled() and B.swNext:IsEnabled(), "  at the start: only forward")
+local guard = 0
+while B.swNext:IsEnabled() and guard < 10 do click(B.swNext); guard = guard + 1 end
+seen = visible()
+eq(seen[#seen], "core:vert", "  forward to the end: the last bank reachable")
+check(B.swPrev:IsEnabled() and not B.swNext:IsEnabled(), "  at the end: only back")
+eq(T_.shown(), "guild#0", "  paging never changes the bank shown")
+for _, btn in ipairs(T_.banks()) do if btn:IsShown() and btn.key == "core:vert" then click(btn) end end
+eq(T_.shown(), "core:vert", "  the last bank shown")
+check(visible()[#visible()] == "core:vert", "  and still on screen")
+while B.swPrev:IsEnabled() do click(B.swPrev) end
+eq(visible()[1], "guild#0", "  back to the start")
+ParsePartoutDB.bankShown = "core:bleu"
+Panel.Draw()
+local hasBleu = false
+for _, k in ipairs(visible()) do if k == "core:bleu" then hasBleu = true end end
+check(hasBleu, "  a bank newly shown comes into view")
+Panel.Close()
+check(Panel.ShowDemo({ { key = "guild#0", holders = 0 }, { key = "core:orange", holders = 0 } }), "two banks")
+check(not B.swPrev:IsShown() and not B.swNext:IsShown(), "  they fit: no arrows")
 Panel.Close()
 
 done("test_bank_panel")
