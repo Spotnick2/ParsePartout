@@ -724,6 +724,7 @@ local function grid(paging)
     local total = n * panelW + (n - 1) * PANEL_GAP
     local x0 = math.floor((Panel.GRID_W - total) / 2)
     frame:SetHeight(Panel.HEIGHT + (n > 1 and HEAD_H or 0))   -- never an empty band under one tab
+    scroll:Show()
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", GRID_X + x0, -(GRID_Y + (n > 1 and HEAD_H or 0)))
     scroll:SetSize(total, COL_H)
@@ -778,6 +779,7 @@ end
 local function clearGrid()
     cols, window = {}, nil
     frame:SetHeight(Panel.HEIGHT)
+    scroll:Hide()                              -- its bar goes with the grid (Codex on #220)
     for _, c in ipairs(cells) do
         if c.tipFor then cellLeave(c) end
         c.entry = nil
@@ -1013,6 +1015,7 @@ Panel._test = {
     cells = function() return cells end,
     heads = function() return heads end,
     columns = function() return columns end,
+    scroll = function() return scroll end,
     emblem = function() return frame and frame.emblem end,
     rail = function() return railBtns end,
     banks = function() return bankBtns end,

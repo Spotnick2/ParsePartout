@@ -580,6 +580,17 @@ eq(columnsShown(), 12, "  six columns across, a second band below")
 local _, _, _, cx, cy = cellOf("2589:1085"):GetPoint(1)
 eq(cy, -(311 + 3), "  the 85th item: the second band's first row (12 a row)")
 eq(cx, 7, "  in its first slot")
+check(T_.scroll():IsShown(), "  the grid's scroll frame shown")
+local longBank = big(Panel.SINGLE_SLOTS + 1)[1]
+local twoBanks = { longBank, { key = "core:orange", holders = 0 } }
+Panel.Close()
+check(Panel.ShowDemo(twoBanks), "a long tab, then a bank with no record (Codex on #220)")
+ParsePartoutDB.bankShown = "core:orange"
+Panel.Draw()
+check(not T_.scroll():IsShown(), "  the empty state: no scroll frame, so no bar left from the bank before")
+ParsePartoutDB.bankShown = "guild#0"
+Panel.Draw()
+check(T_.scroll():IsShown() and #filled() == 99, "  back on the long tab: the scroll frame again")
 Panel.Close()
 
 done("test_bank_panel")
