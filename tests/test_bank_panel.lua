@@ -159,6 +159,7 @@ local function columnsShown()
     return n
 end
 eq(columnsShown(), 7, "  the guild bank's seven slot columns")
+eq(T_.frame():GetHeight(), 428, "  the vault's height: no empty band under the columns")
 eq(T_.columns()[1]:GetTexture(), "Interface\\GuildBankFrame\\UI-GuildBankFrame-Slots", "  its own slot art")
 local heads = 0
 for _, h in ipairs(T_.heads()) do if h:IsShown() then heads = heads + 1 end end
@@ -184,6 +185,7 @@ heads = 0
 for _, h in ipairs(T_.heads()) do if h:IsShown() then heads = heads + 1 end end
 eq(heads, 3, "  three tabs' titles")
 eq(columnsShown(), 6, "  two slot columns a tab")
+eq(T_.frame():GetHeight(), 428 + 23, "  taller by the tabs' names row")
 eq(text("plate"), "Côte à côte (lecture seule)", "  the plate says the view")
 eq(#filled(), 3, "  the three tabs ending on the one selected: Consommables, Équipement, Recettes")
 check(T_.buttons().prev:IsShown() and T_.buttons().next:IsShown(), "  four pages: the arrows")
@@ -301,6 +303,7 @@ Panel.Draw()
 eq(text("empty"), "Aucun objet enregistré pour cette banque.", "a record with no items: the neutral line, never a reason guessed")
 check(text("empty") and T_.texts().empty:IsShown() and #filled() == 0, "  no grid")
 check(columnsShown() == 0 and not T_.search():IsShown(), "  no slot columns, no search")
+eq(T_.frame():GetHeight(), 428, "  the vault's height")
 check(not T_.buttons().single:IsShown() and not T_.buttons().combined:IsShown(), "  no views")
 eq(text("plate"), "Banque du core Orange (lecture seule)", "  the plate names the bank")
 eq(text("gold"), "0g 0s 0c", "  its gold still shown")

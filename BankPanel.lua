@@ -21,7 +21,7 @@ PP.BankPanel = Panel
 -- The guild bank's measures (Blizzard_GuildBankUI.xml): a 100 x 311 column
 -- holds two slots across and seven down, 37 px buttons 7 px apart, the second
 -- 12 px right of the first; columns 3 px apart, the first at 18, -59.
-Panel.WIDTH, Panel.HEIGHT = 750, 456
+Panel.WIDTH, Panel.HEIGHT = 750, 428   -- the vault's; Côte à côte adds its names' row (HEAD_H)
 local FRAME_NAME = "ParsePartoutBank"
 local ICON = 37
 local COL_W, COL_H, COL_GAP = 100, 311, 3
@@ -723,6 +723,7 @@ local function grid(paging)
     for _, col in ipairs(cols) do blocks = math.max(blocks, math.ceil(math.ceil(#col.entries / across) / ROWS)) end
     local total = n * panelW + (n - 1) * PANEL_GAP
     local x0 = math.floor((Panel.GRID_W - total) / 2)
+    frame:SetHeight(Panel.HEIGHT + (n > 1 and HEAD_H or 0))   -- never an empty band under one tab
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", GRID_X + x0, -(GRID_Y + (n > 1 and HEAD_H or 0)))
     scroll:SetSize(total, COL_H)
@@ -776,6 +777,7 @@ end
 -- Nothing to lay out: a state's line in the black, no grid, no tools.
 local function clearGrid()
     cols, window = {}, nil
+    frame:SetHeight(Panel.HEIGHT)
     for _, c in ipairs(cells) do
         if c.tipFor then cellLeave(c) end
         c.entry = nil

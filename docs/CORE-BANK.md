@@ -376,8 +376,8 @@ merged. The layout's logic stays: the tabs, Single and Combined, the paging and 
 
 `ParsePartoutBank` is a `BasicFrameTemplate` (the vault's own), through `API.SafeFrame` with a
 plain fallback. It is movable, its place saved (`bankWindowPoint`), and closed by Esc
-(`UISpecialFrames`) and its close button. Fixed at 750 × 456: the vault's 428, plus room for the
-tabs' names in Combined. From the top:
+(`UISpecialFrames`) and its close button. 750 × 428, the vault's size; 23 px taller in Combined, for the
+tabs' names (an empty band under one tab, the owner's screenshots, 2026-12-17). From the top:
 
 1. **The crest** above the frame: the vault's ornament (`UI-GuildBankFrame-EmblemBorder`) around
    a tabard in four quarters.
