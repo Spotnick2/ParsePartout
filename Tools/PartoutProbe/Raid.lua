@@ -317,6 +317,82 @@ cast:SetScript("OnEvent", function(_, name, unit, castGUID, spellID)
 end)
 
 --------------------------------------------------------------------------------
+-- M6c, a repair bot seen nearby (the owner, 2026-12-17: Stakeout's way, its
+-- Questie integration): every unit a client is shown, from a nameplate, the
+-- target or the mouseover, its NPC id read from a plain creature GUID. Always
+-- on, nothing to do: the owner plays, a bot comes up in a raid. Saved: each
+-- bot sighting (its NPC id, where it was seen, whether its GUID and name were
+-- plain, UnitPlayerControlled, combat, the friendly nameplates CVar), and per
+-- instance type counts of the creature units seen and how many had a secret
+-- GUID. Never a name, a GUID or anything of a player.
+--------------------------------------------------------------------------------
+
+local BOT_NPCS = { [14337] = "Field Repair Bot 74A", [254695] = "Repair Bot", [277849] = "Portable Repair Bot" }
+local SIGHTINGS = 40
+
+local function npcOf(guid)
+    if secret(guid) or type(guid) ~= "string" then return nil end
+    local kind, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
+    return nil
+end
+
+local function counts(kind)
+    local d = db()
+    d.units = d.units or {}
+    d.units[kind] = d.units[kind] or { seen = 0, secretGuid = 0, npc = 0, player = 0 }
+    return d.units[kind]
+end
+
+local lastBot = {}   -- [source] = GetTime() of its last saved sighting, one a minute per source
+local function sighted(unit, source)
+    local okE, exists = Probe:Try("UnitExists", rawget(_G, "UnitExists"), unit)
+    if not okE or secret(exists) or not exists then return end
+    local _, _, kind = Probe:Try("IsInInstance", rawget(_G, "IsInInstance"))
+    kind = (not secret(kind) and type(kind) == "string") and kind or "?"
+    local c = counts(kind)
+    local _, isPlayer = Probe:Try("UnitIsPlayer", rawget(_G, "UnitIsPlayer"), unit)
+    if isPlayer == true then c.player = c.player + 1; return end
+    c.seen = c.seen + 1
+    local _, guid = Probe:Try("UnitGUID", rawget(_G, "UnitGUID"), unit)
+    if secret(guid) then c.secretGuid = c.secretGuid + 1 end
+    local id = npcOf(guid)
+    if id then c.npc = c.npc + 1 end
+    if not (id and BOT_NPCS[id]) then return end
+    if lastBot[source] and GetTime() - lastBot[source] < 60 then return end
+    lastBot[source] = GetTime()
+    local _, name = Probe:Try("UnitName", rawget(_G, "UnitName"), unit)
+    local _, controlled = Probe:Try("UnitPlayerControlled", rawget(_G, "UnitPlayerControlled"), unit)
+    local cvar = rawget(_G, "C_CVar")
+    local _, friends = Probe:Try("GetCVar", type(cvar) == "table" and cvar.GetCVar, "nameplateShowFriends")
+    local _, lock = Probe:Try("InCombatLockdown", rawget(_G, "InCombatLockdown"))
+    local d = db()
+    d.bots = d.bots or {}
+    local b = { at = time(), npc = id, bot = BOT_NPCS[id], source = source, unit = show(unit), inside = kind,
+                nameSecret = secret(name), controlled = show(controlled), friendlyPlates = show(friends),
+                combat = show(lock) }
+    push(d.bots, b)
+    while #d.bots > SIGHTINGS do table.remove(d.bots, 1) end
+    say(string.format("M6c: %s (%d) from %s in %s, name secret %s, player-controlled %s, friendly plates %s, combat %s",
+        b.bot, id, source, kind, tostring(b.nameSecret), b.controlled, b.friendlyPlates, b.combat))
+end
+
+local near = CreateFrame("Frame")
+Probe:RegisterEvents(near, { "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" })
+near:SetScript("OnEvent", function(_, name, unit)
+    local ok, err = pcall(function()
+        if name == "NAME_PLATE_UNIT_ADDED" then
+            if not secret(unit) and type(unit) == "string" then sighted(unit, "nameplate") end
+        elseif name == "PLAYER_TARGET_CHANGED" then
+            sighted("target", "target")
+        else
+            sighted("mouseover", "mouseover")
+        end
+    end)
+    if not ok then say("M6c: ERROR " .. show(err)) end
+end)
+
+--------------------------------------------------------------------------------
 -- The report and the procedure
 --------------------------------------------------------------------------------
 
@@ -326,6 +402,12 @@ local function report()
     for i = math.max(1, #d.entries - 3), #d.entries do
         local e = d.entries[i]
         say(string.format("entry %d: login %s reload %s, %d readings", i, e.login, e.reload, #e.points))
+    end
+    for _, b in ipairs(d.bots or {}) do
+        say(string.format("bot %s from %s in %s", b.bot, b.source, b.inside))
+    end
+    for kind, c in pairs(d.units or {}) do
+        say(string.format("units in %s: %d creatures, %d secret GUIDs, %d NPC ids read, %d players", kind, c.seen, c.secretGuid, c.npc, c.player))
     end
     for _, r in ipairs(d.received) do
         say(string.format("received %s #%d%s in %s", r.kind, r.n, r.spell and (" spell " .. r.spell) or "", r.inside))
@@ -473,5 +555,5 @@ Probe:Steps("raidseul", {
 NS._test = NS._test or {}
 NS._test.raid = { db = db, durability = durability, enchants = enchants, snapshot = snapshot,
                   report = report, lastEntry = lastEntry, sendParty = sendParty, mark = mark, parse = parse,
-                  isBot = isBot, entryRead = entryRead,
+                  isBot = isBot, entryRead = entryRead, npcOf = npcOf, near = near,
                   events = ev, cast = cast, setRepair = function(on) repairStep = on end }

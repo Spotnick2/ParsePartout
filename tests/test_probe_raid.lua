@@ -115,6 +115,51 @@ WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0001", 22704)
 eq(#SENT, before + 1, "  once only")
 R.setRepair(false)
 
+-- M6c: a repair bot seen nearby, by its NPC id from a plain GUID.
+do
+    local UNITS = {
+        nameplate1 = { guid = "Creature-0-4615-0-389-14337-0000B4265F", name = "Field Repair Bot 74A" },
+        nameplate2 = { guid = "Creature-0-4615-0-389-1553-0000342808", name = "Greater Duskbat" },
+        nameplate3 = { guid = "Player-1-00000001", name = "Invented Name", player = true },
+        nameplate4 = { guid = "secret", name = "Invented Bot" },
+    }
+    local saved = {}
+    for _, k in ipairs({ "UnitExists", "UnitGUID", "UnitName", "UnitIsPlayer", "UnitPlayerControlled" }) do saved[k] = rawget(_G, k) end
+    rawset(_G, "UnitExists", function(u) return UNITS[u] ~= nil end)
+    rawset(_G, "UnitGUID", function(u)
+        local x = UNITS[u]
+        if x and x.guid == "secret" then return WoW.MarkSecret("Creature-0-1-0-1-277849-1", "guid") end
+        return x and x.guid
+    end)
+    rawset(_G, "UnitName", function(u) return UNITS[u] and UNITS[u].name end)
+    rawset(_G, "UnitIsPlayer", function(u) return UNITS[u] ~= nil and UNITS[u].player == true end)
+    rawset(_G, "UnitPlayerControlled", function() return false end)
+    eq(R.npcOf("Creature-0-4615-0-389-14337-0000B4265F"), 14337, "npcOf: a creature GUID's NPC id")
+    eq(R.npcOf("Player-1-00000001"), nil, "  none for a player")
+    INSTANCE.inside, INSTANCE.kind = true, "raid"
+    for _, u in ipairs({ "nameplate2", "nameplate3", "nameplate4", "nameplate1" }) do WoW.fire("NAME_PLATE_UNIT_ADDED", u) end
+    local bots = PartoutProbeDB.raid.bots
+    eq(#bots, 1, "M6c: the bot is saved, and only it")
+    eq(bots[1].npc, 14337, "  its NPC id")
+    eq(bots[1].source, "nameplate", "  where it was seen")
+    eq(bots[1].inside, "raid", "  in what")
+    local c = PartoutProbeDB.raid.units.raid
+    eq(c.seen, 3, "  creatures counted")
+    eq(c.secretGuid, 1, "  a secret GUID counted")
+    eq(c.npc, 2, "  NPC ids read")
+    eq(c.player, 1, "  a player counted apart")
+    WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    eq(#PartoutProbeDB.raid.bots, 1, "  one sighting a minute per source")
+    WoW.advance(61)
+    WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    eq(#PartoutProbeDB.raid.bots, 2, "  then another")
+    local saved_ = table.concat(PartoutProbeDB.log, "\n")
+    for _, b in ipairs(PartoutProbeDB.raid.bots) do for k, v in pairs(b) do saved_ = saved_ .. tostring(v) end end
+    check(not saved_:find("Invented", 1, true) and not saved_:find("0000B4265F", 1, true), "  no name or GUID saved or logged")
+    for _, k in ipairs({ "UnitExists", "UnitGUID", "UnitName", "UnitIsPlayer", "UnitPlayerControlled" }) do rawset(_G, k, saved[k]) end
+    INSTANCE.inside, INSTANCE.kind = true, "party"
+end
+
 -- The procedure through its panel.
 local RC = {}
 C_PartyInfo.DoReadyCheck = function() RC[#RC + 1] = "ready"; C_Timer.After(0.5, function() WoW.fire("READY_CHECK", "Invented Name", 30) end) end

@@ -52,8 +52,8 @@ it, because they're used in town.
 | Step | Issues | Why here |
 |---|---|---|
 | 1. The plugin and the repair warning | #194, #195 | The foundation, proved end to end by the smallest feature: one read of the player's own gear, on by default. Needs M0 and M1. |
-| 2. The repair bot | #196 | The plugin's group messages (RAID or PARTY), on the simplest payload: the engineer's own cast. On by default. Brings `Comm.Send`'s group channels (section 3.3). Needs M6b, between fights only. |
-| 3. The raid tools bar | #206 | Native marks, ready check and countdown: they work for raiders without the addon too. Needs M6. |
+| 2. The repair bot | #196 | On by default. **Seen, not announced** (the owner, 2026-12-17: Stakeout's way, its Questie integration): each client spots the bot itself, by its NPC id read from a plain creature GUID on a nameplate, the target or the mouseover; nothing sent, and no engineer needs Parse Partout. Needs M6c, in a raid. If M6c shows the GUIDs or the plates aren't there in raids, it falls back to the engineer's own announcement on the group (section 3.5, M6b). |
+| 3. The raid tools bar | #206 | Native marks, ready check and countdown: they work for raiders without the addon too. Needs M6 (measured). Marking and targeting start from Stakeout's measurements (its `docs/FOREVER-PROBE.md`, sections 1, 5 and 9, and `range`): `SetRaidTarget` is protected and `TargetUnit` forbidden, so a mark is a secure `/tm` macro on the player's click; `/tm N` toggles and `/tm !N` keeps; a marked unit's index reads back secret. |
 | 4. The ready check | #205 (responses), #197, #198 | One hook on the ready check, three views. #205's responses need only M2 and can ship alone if M3 or M4 fail. #197 and #198 need M3 and M4; #198 embeds LibGroupBuffs. #205's preparation details come after #197 and #198. |
 | 5. Dungeon and gear | #201, #200 | Independent and local; #201 follows GlassPearls' measured behaviour, #200 needs its generator. Either can move forward whenever a raid step waits for a measurement. |
 | 6. Cooldowns and recovery | #199, then #212, #202 | One mechanism: the caster's client announces (M7, measured). Needs M8 and M9; #212 also M10. |
@@ -233,10 +233,16 @@ the stimulus, started by the owner's own click.
   and the countdown's cancel: done, blocked or `ADDON_ACTION_FORBIDDEN`, and
   `START_PLAYER_COUNTDOWN`'s payload on the second client; a secure button's `/tm` macro, both
   mouse edges registered, placing a mark, out of combat (#206). Needs a party as leader.
-- **M6b** A real repair bot (Field Repair Bot 74A or Forever's own, ids from the Wowhead tool):
-  the engineer's `UNIT_SPELLCAST_SUCCEEDED` and its id, no SUCCEEDED for a failed attempt, and a
-  PARTY message from it reaching the second client inside a dungeon, between fights; and
-  `GROUP_LEFT` / `GROUP_JOINED` on leaving and joining a party inside the dungeon (#196).
+- **M6b** A PARTY message reaching the second client inside a dungeon, and `GROUP_LEFT` /
+  `GROUP_JOINED` on leaving and joining a party inside it (measured, run #814). The engineer's own
+  cast is the fallback route only, and the owner has no bot to cast: its pieces are measured
+  apart (M7, and a message sent from code, not a click).
+- **M6c** A repair bot seen nearby, passively, in a raid (Stakeout's way): `NAME_PLATE_UNIT_ADDED`,
+  the target and the mouseover; for each unit, its GUID plain or secret and its NPC id (14337
+  Field Repair Bot 74A, 254695 Repair Bot, 277849 Portable Repair Bot, from Wowhead Forever),
+  `UnitPlayerControlled` (Stakeout skips player-controlled units: a summoned bot might be one),
+  combat, and the friendly nameplates CVar; per instance type, how many creature GUIDs were
+  secret. Always on in the probe; the owner only plays (#196).
 - **M7, already measured**: the player's own `UNIT_SPELLCAST_SENT/START/SUCCEEDED/FAILED` keep a
   plain spell id and cast GUID in combat, and `C_Spell.GetSpellCooldown`'s start and duration turn
   secret (ForeverCombatAssistant's `docs/FOREVER-PROBE.md`). So a caster announces its cast, and
@@ -269,7 +275,9 @@ Results with the build go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the
 
 - **PR A**: this plan and the probe's `Raid.lua` (no addon code).
 - **PR B**: the plugin, its gate and Options page, and the repair warning (#195), after M0 and M1.
-- **PR C**: `Comm.Send`'s group channels (section 3.5) and the repair bot (#196), after M6b.
+- **PR C**: the repair bot (#196), after M6c: seen by each client, nothing sent. `Comm.Send`'s
+  group channels (section 3.5) come with the first feature that needs them: #196 only if M6c
+  sends it to its fallback, else #199.
 - Then one PR per step of the roadmap, each planned in its own issue once its measurements are in.
 
 ## 7. Decided in the review (Codex, round 1)
