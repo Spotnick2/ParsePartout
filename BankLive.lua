@@ -517,14 +517,55 @@ local function bankName(key)
     return team and PP.L("BANK_NAME_CORE", PP.L("TEAM_" .. team)) or key
 end
 
+-- Who recorded a snapshot (#217): this account's character, by the name kept
+-- when it was recorded here; else the guildmate its GUID names, unverified.
+local function recorder(snap)
+    if type(snap.byName) == "string" and snap.byName ~= "" then return PP.L("BANK_RECORDER_OWN", snap.byName) end
+    local by = PP.Roster.ByGuid(snap.by)
+    if by and by.name then return PP.L("BANK_RECORDER", by.name) end
+    return PP.L("BANK_UNKNOWN_RECORDER")
+end
+
 local function gold(money)
     if type(money) ~= "number" then return PP.L("BANK_GOLD_UNKNOWN") end
     return PP.L("BANK_GOLD", math.floor(money / 10000))
 end
 
 -- The lines /pp banque prints: each bank the player may see now.
+-- Outside Parse Partout (a bank alt, #217): the banks this account holds,
+-- a core's only while the account's saved resolution still gives its guild
+-- to that core; no directory, so no holders and no eligibility.
+local function outside()
+    local sources = dbTable("bankSources") or {}
+    local keys, store = {}, banks()
+    for key, snap in pairs(store) do
+        local team = type(snap) == "table" and Bank.TeamOf(snap.bank)
+        local src = team and type(snap.src) == "string" and sources[Bank.NameKey(snap.src)]
+        if type(snap) == "table" and (snap.bank == Bank.GUILD or (type(src) == "table" and src.team == team)) then
+            keys[#keys + 1] = key
+        end
+    end
+    if #keys == 0 then return { PP.L("BANK_LIST_OUTSIDE_NONE") } end   -- none current (Codex on #218)
+    table.sort(keys)
+    local out, st = { PP.L("BANK_LIST_OUTSIDE") }, serverNow()
+    for _, key in ipairs(keys) do
+        local snap = store[key]
+        local n, total = Bank.Count(snap)
+        local id = Bank.Identity(snap)
+        out[#out + 1] = PP.L("BANK_LIST_LOCAL", bankName(key), tostring(snap.src), PP.Annuaire.Ago(snap.at, st),
+            gold(snap.money), n, total, recorder(snap), id and id.hash or "-")
+    end
+    return out
+end
+
 function Live.Lines()
     if not on() then return { PP.L("BANK_LIST_OFF") } end
+    -- The account's view only where we know we are outside Parse Partout:
+    -- in a guild whose name can't be read yet, the rank and team checks wait
+    -- for the roster (Codex on #218).
+    local g = API.GuildKey()
+    if g == nil and IsInGuild() then return { PP.L("BANK_LIST_NOROSTER") } end
+    if g ~= PP.Directory.GUILD_NAME then return outside() end
     local m, self = model(), API.PlayerGuid()
     if not m or not self then return { PP.L("BANK_LIST_NOROSTER") } end
     local keys = {}
@@ -554,10 +595,8 @@ function Live.Lines()
         local id = Bank.Identity(snap)
         if snap and id and assigned(id) then
             local n, total = Bank.Count(snap)
-            local by = PP.Roster.ByGuid(snap.by)
             out[#out + 1] = PP.L("BANK_LIST_LINE", bankName(key), snap.src, PP.Annuaire.Ago(snap.at, st),
-                gold(snap.money), n, total, by and by.name or PP.L("BANK_UNKNOWN_RECORDER"),
-                holders[id.text] or 0, id.hash)
+                gold(snap.money), n, total, recorder(snap), holders[id.text] or 0, id.hash)
             if Bank.Newer(newest[key], id) then out[#out + 1] = PP.L("BANK_LIST_NEWER") end
         else
             out[#out + 1] = PP.L(newest[key] and "BANK_LIST_KNOWN" or "BANK_LIST_NONE", bankName(key))

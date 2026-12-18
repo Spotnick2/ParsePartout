@@ -282,9 +282,29 @@ SlashCmdList.PARSEPARTOUT("banque")
 check(chatHas("Banque du core Orange %(Parse Orange%) : relevée"), "/pp banque: Orange's bank")
 check(chatHas("annoncée par 1 ; empreinte " .. s1.hash), "  its holders and its fingerprint")
 check(chatHas("Banque de la guilde %(Parse Partout%)"), "  the guild's bank")
+check(chatHas("par Aline [^;]*%(ce compte%) ; annoncée"), "  recorded here: by this account's character (#217)")
+check(chatHas("Banque du core Orange %(Parse Orange%) : relevée [^;]*par un personnage hors de la guilde %(non vérifié%)"),
+      "  received, by a character outside the guild: unverified")
+local mine = banks()["guild#3"]
+local theirs = {}
+for k, v in pairs(mine) do theirs[k] = v end
+theirs.byName, theirs.by = nil, HOME.members[4].guid
+ParsePartoutDB.banks["guild#3"] = theirs
+newChat()
+SlashCmdList.PARSEPARTOUT("banque")
+check(chatHas("Banque de la guilde %(Parse Partout%) : relevée [^;]*par Dora Faure %(non vérifié%)"),
+      "  received from a guildmate: named, unverified")
+ParsePartoutDB.banks["guild#3"] = mine
 check(chatHas("7777") == false and chatHas("0 po"), "  its gold in gold pieces")
 SlashCmdList.PARSEPARTOUT("bank")
 check(chatHas("Banque du core Orange"), "/pp bank: the same")
+local homeName = WoW.guild.name
+WoW.guild.name = ""                                        -- in a guild, its name unreadable
+newChat()
+SlashCmdList.PARSEPARTOUT("banque")
+check(chatHas("pas encore lue"), "the guild's name unreadable: waits for the roster (Codex on #218)")
+check(not chatHas("Hors de Parse Partout"), "  never the account's view")
+WoW.guild.name = homeName
 newChat()
 SlashCmdList.PARSEPARTOUT("erreurs")
 check(chatHas("Partage des banques : 1 demande%(s%) commencée%(s%), 1 reçue%(s%)"), "/pp erreurs: the counters")
