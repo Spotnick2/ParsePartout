@@ -497,13 +497,24 @@ local function report()
         local e = d.entries[i]
         say(string.format("entry %d: login %s reload %s, %d readings", i, e.login, e.reload, #e.points))
     end
+    -- Records an earlier revision saved (Codex on #219): a cast is evidence
+    -- only for a summon spell (rev 1 also kept the crafts), and a witness
+    -- without `attempts` (rev 1's passive `units`) proves nothing.
     for _, w in ipairs(d.deploys or {}) do
-        say(string.format("bot cast %d by %s in %s", w.spell, w.group, w.inside))
+        if isBot(w.spell) then
+            say(string.format("bot summon %d by %s in %s", w.spell, w.group, w.inside))
+        else
+            say(string.format("not a deployment (an earlier revision's craft %s), ignored", show(w.spell)))
+        end
     end
     for _, w in ipairs(d.witnesses or {}) do
-        local by = {}
-        for _, a in ipairs(w.attempts) do by[#by + 1] = a.source .. ":" .. a.shape end
-        say(string.format("witness in %s: %s", w.inside, #by > 0 and table.concat(by, ", ") or "nothing read"))
+        if type(w.attempts) ~= "table" then
+            say(string.format("witness in %s: an earlier revision's, inconclusive", show(w.inside)))
+        else
+            local by = {}
+            for _, a in ipairs(w.attempts) do by[#by + 1] = a.source .. ":" .. a.shape end
+            say(string.format("witness in %s: %s", w.inside, #by > 0 and table.concat(by, ", ") or "nothing read"))
+        end
     end
     for _, b in ipairs(d.bots or {}) do
         say(string.format("bot %s from %s in %s", b.bot, b.source, b.inside))

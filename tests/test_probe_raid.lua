@@ -160,7 +160,7 @@ do
     -- A group member's bot cast: the deployment, without its GUID (Codex on #219).
     WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid6", "Cast-0", 22704)     -- crafting the item
     WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid3", "Cast-1", 22700)     -- the summon
-    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid4", "Cast-2", WoW.MarkSecret(22700, "spell"))
+    WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid4", "Cast-2", WoW.MarkSecret(424242, "spell"))
     WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "raid5", "Cast-3", 133)
     WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate2", "Cast-4", 22700)
     local deploys = PartoutProbeDB.raid.deploys
@@ -217,6 +217,16 @@ do
     local saved_w = ""
     for _, u in ipairs(w.attempts) do for _, v in pairs(u) do saved_w = saved_w .. tostring(v) end end
     check(not saved_w:find("Invented", 1, true) and not saved_w:find("0000B4265F", 1, true), "  no name or GUID in the witness")
+    -- An earlier revision's records: the report goes on (Codex on #219).
+    table.insert(PartoutProbeDB.raid.witnesses, 1, { gt = 0, at = 0, inside = '"raid"', units = { { source = "mouseover", shape = "npc" } } })
+    table.insert(PartoutProbeDB.raid.deploys, 1, { at = 0, spell = 22704, group = "raid", inside = "raid" })
+    newChat()
+    SlashCmdList.FOREVERPROBE("partout raid")
+    local rep = table.concat(PartoutProbeDB.log, "\n")
+    check(rep:find("an earlier revision's, inconclusive", 1, true), "  an old witness: reported inconclusive")
+    check(rep:find("craft 22704), ignored", 1, true), "  an old craft row: not a deployment")
+    check(rep:find("bot summon 22700 by raid", 1, true), "  the summon still reported")
+    check(rep:find("witness in \"raid\": mouseover:", 1, true), "  and the new witness after them")
     for _, k in ipairs({ "UnitExists", "UnitGUID", "UnitName", "UnitIsPlayer", "UnitPlayerControlled" }) do rawset(_G, k, saved[k]) end
     INSTANCE.inside, INSTANCE.kind = true, "party"
 end
