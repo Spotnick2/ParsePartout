@@ -23,7 +23,7 @@ open.
 ## 2. The data
 
 - **Source:** the client's `ItemSparse` in enUS and frFR (`Display_lang`), from
-  `References/Forever/db` through the shared `wago.py`, at a pinned build (1.60.1.71427 today).
+  `References/Forever/db` through the shared `wago.py`, at a pinned build (1.60.1.71542 today, #221).
 - **Measured at 71427:** 19,466 rows in each language, every one named in both. 1,395 have the
   same name in both (`Scholomance`-style proper names); 18,071 differ. Names take 417 KB in
   English and 513 KB in French as UTF-8.
@@ -40,11 +40,14 @@ open.
   `wago.py where ItemSparse --hotfix [--locale frFR]`. At 71427, hotfix 115108: **25,273**
   English names and **25,278** French ones (#162: the owner ran the client in French once on
   2026-12-16, and one login filled its cache; a copy is kept in
-  `References/Forever/db/frFR/cache/`). Every English id has its French name.
+  `References/Forever/db/frFR/cache/`). Every English id has its French name. At 71542, hotfix
+  115169 (#221, the owner's French login of 2026-12-17, its cache copied there too): **25,287**
+  in each language, 14 English names and 9 French ones more (Felbrand, 278985, « Gangrebrant »,
+  among them); the other 5 new English ids were the French-only ones below.
 - **A cache also holds the rows its client asked for**, items it has seen, so two clients'
-  caches differ a little: 5 items only the French one has (Feast of Winter Veil's
-  « Déguisement pour le Voile d'hiver », 17712, among them) are kept in `fr.lua` with no
-  English line. `Tools/item_names.py` checks the build's own French rows against the English
+  caches differ a little: at 71427, 5 items only the French one had (Feast of Winter Veil's
+  « Déguisement pour le Voile d'hiver », 17712, among them) were kept in `fr.lua` with no
+  English line; at 71542 both caches have them. `Tools/item_names.py` checks the build's own French rows against the English
   names, never these.
 - **Size at 71427, hotfix 115108:** `en.lua` 832 KB, `fr.lua` 955 KB; loaded in stock Lua 5.1,
   about 2.0 MB and 2.1 MB after a collect (section 7 measures it in the client, before #162).
