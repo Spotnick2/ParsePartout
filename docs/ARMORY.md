@@ -514,7 +514,8 @@ to, type }`: 2 a prerequisite, 3 required, 0 drawn only). The generator stops on
 off the grid (50 px of tolerance: two warlock nodes sit 10 px off), two nodes on a cell, a block
 that isn't one group or one SkillLine, a node without exactly one entry, a definition in two
 nodes, an edge across trees, a class its spells' ClassMask contradicts. At 71346: 9 classes,
-467 nodes, 74 edges, 36 KB. `--check` tells whether the committed files are current
+467 nodes, 74 edges, 36 KB; at 71542 (#221) the same, but Iron Will (node 113570) has 3 ranks,
+no longer 5. `--check` tells whether the committed files are current
 (`test_armory_talents` runs it where the tables are). A new build's tables are adopted by
 changing `talent_build` in a PR, as the recipe table is.
 
