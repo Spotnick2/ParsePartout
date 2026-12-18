@@ -387,11 +387,15 @@ top:
      `GetGuildTabardFiles()`.
    - Any other bank, or a guild without an emblem, wears Parse Partout's crest: our emblem
      (`Media/BankCrest.tga`, 40 × 40, Astra's transparent redraw of the logo; `Logo.tga` is an
-     opaque square) on the client's own royal blue cloth with a gold border (tier 0 pieces from
-     `GuildTabardBackground` colour 22, 180105 and 180104, and `GuildTabardBorder` style 0 colour
-     12, 180187 and 180186; build 71542; the colour tables' columns are R, G, B whatever their
-     header says, colour 49 being the vault's white 180159). Our emblem is never drawn over a
-     live tabard.
+     opaque square) on Parse Partout's own cloth and border. The window reads them from the
+     guild's tabard whenever it draws at home and keeps them for the account (`bankTabard`,
+     display only; never another guild's, never the plain white of a guild without an emblem),
+     so a core bank in another guild wears the guild's real colours with our sack in place of its
+     emblem (Astra on #220). An account never home since wears the client's royal blue cloth and
+     gold border (tier 0 pieces: `GuildTabardBackground` colour 31, 180123 and 180122;
+     `GuildTabardBorder` style 0 colour 16, 180195 and 180194; build 71542). The colour tables'
+     columns are Red, Blue, Green, as their header says: read as R, G, B, colours 22 and 12 drew
+     green and purple in game. Our emblem is never drawn over a live tabard.
    - Every quarter is set on each draw, so nothing of the bank shown before stays.
 2. **The frame:** the red marble (`GuildVaultBG`), the metal border's outer and inner rings
    (`Corners`, `VertTile`, `HorizTile`), and the black between them.
@@ -566,7 +570,8 @@ answer cooldown.
   tooltip and its queued redraw dropped. The side tab hides in combat. Background pulls keep
   their own guards. It isn't drawn while hidden.
 - **Saved data:** only the display choices, `bankWindowPoint`, `bankView`, `bankTabSel` and
-  `bankShown`, all account-wide. Nothing about another player.
+  `bankShown`, and the crest's `bankTabard` (Parse Partout's cloth and border file ids), all
+  account-wide. Nothing about another player.
 
 ### 7.9 Tests
 

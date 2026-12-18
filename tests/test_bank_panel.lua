@@ -218,8 +218,13 @@ eq(bankButtons(), "Banque de la guilde|Banque du core Orange", "the switch: one 
 local E = T_.emblem()
 check(E.crest:IsShown(), "the crest: no tabard to read, our emblem")
 eq(E.crest:GetTexture(), "Interface\\AddOns\\ParsePartout\\Media\\BankCrest", "  the transparent crest, never Logo.tga's square")
-check(E.cloth[1]:GetTexture() == 180105 and E.cloth[3]:GetTexture() == 180104, "  on the royal blue cloth")
-check(E.border[2]:GetTexture() == 180187 and E.border[4]:GetTexture() == 180186, "  with the gold border")
+check(E.cloth[1]:GetTexture() == 180123 and E.cloth[3]:GetTexture() == 180122, "  never home with a tabard: the royal blue cloth")
+check(E.border[2]:GetTexture() == 180195 and E.border[4]:GetTexture() == 180194, "  with the gold border")
+check(ParsePartoutDB.bankTabard == nil, "  nothing kept")
+GetGuildTabardFiles = function() return 180159, 180158, nil, nil, nil, nil end
+Panel.Draw()
+check(E.crest:IsShown() and E.cloth[1]:GetTexture() == 180123, "  a guild without an emblem: our crest on the blue")
+check(ParsePartoutDB.bankTabard == nil, "  and the vault's plain white never kept")
 local tga = io.open("Media/BankCrest.tga", "rb")
 local head = tga and tga:read(18)
 if tga then tga:close() end
@@ -232,10 +237,14 @@ check(not E.crest:IsShown(), "  the player's own guild's bank: its live tabard, 
 check(E.cloth[1]:GetTexture() == 1001 and E.cloth[3]:GetTexture() == 1002, "  its cloth")
 check(E.mark[2]:GetTexture() == 1003 and E.mark[4]:GetTexture() == 1004, "  its emblem")
 check(E.border[1]:GetTexture() == 1005 and E.border[3]:GetTexture() == 1006, "  its border")
+local kept = ParsePartoutDB.bankTabard
+check(kept and kept[1] == 1001 and kept[2] == 1002 and kept[3] == 1005 and kept[4] == 1006,
+      "  at home: Parse Partout's cloth and border kept for the account")
 click(T_.banks()[2])
 check(E.crest:IsShown(), "  a core's bank in another guild: our emblem")
-check(E.cloth[2]:GetTexture() == 180105 and E.cloth[4]:GetTexture() == 180104, "  on the royal blue cloth")
-check(E.mark[1]:GetTexture() == nil and E.border[1]:GetTexture() == 180187, "  no piece of the tabard left, the gold border back")
+check(E.cloth[2]:GetTexture() == 1001 and E.cloth[4]:GetTexture() == 1002, "  on Parse Partout's own cloth")
+check(E.border[1]:GetTexture() == 1005 and E.border[4]:GetTexture() == 1006, "  and border")
+check(E.mark[1]:GetTexture() == nil and E.mark[4]:GetTexture() == nil, "  its emblem never: ours instead, nothing of it left")
 GetGuildTabardFiles = nil
 click(T_.banks()[1])
 
@@ -526,6 +535,16 @@ check(out and out.outside, "outside Parse Partout: the account's view")
 Panel.Open()
 eq(bankButtons(), "Banque du core Orange|Banque de la guilde (rang 4)", "  its banks listed by key, the guild bank with its rank")
 eq(T_.shown(), "guild#3", "  the bank shown last kept")
+GetGuildTabardFiles = function() return 2001, 2002, 2003, 2004, 2005, 2006 end
+Panel.Draw()
+check(E.crest:IsShown() and E.cloth[1]:GetTexture() == 1001 and E.border[3]:GetTexture() == 1006,
+      "  Parse Partout's bank: its kept cloth and border, our emblem")
+eq(ParsePartoutDB.bankTabard[1], 1001, "  another guild's tabard never kept as Parse Partout's")
+ParsePartoutDB.bankShown = "core:orange"
+Panel.Draw()
+check(not E.crest:IsShown() and E.cloth[1]:GetTexture() == 2001 and E.mark[1]:GetTexture() == 2003,
+      "  the bank of the guild the alt is in: its live tabard")
+GetGuildTabardFiles = nil
 Panel.Close()
 
 --------------------------------------------------------------------------------

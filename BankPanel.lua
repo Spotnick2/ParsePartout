@@ -45,13 +45,15 @@ local GOLD = { 0.91, 0.69, 0.23 }
 -- auctionhouse-itemicon-border-white, draws a circle on Forever (the owner's
 -- screenshots, 2026-12-17).
 local SQUARE_EDGE = "Interface\\Common\\WhiteIconFrame"
--- Parse Partout's crest where no live tabard shows: the client's own tabard
--- pieces at tier 0 (GuildTabardBackground, GuildTabardBorder, build 71542),
--- the royal blue cloth (colour 22, RGB 4,71,195; the vault's own fallback,
--- 180159/180158, is colour 49, white) and border style 0 in gold (colour 12,
--- 123,103,0), with our emblem on it (Media/BankCrest.tga, Astra's
--- transparent redraw of the logo). Never over a live tabard (Astra on #220).
-Panel.CREST_FILES = { 180105, 180104, nil, nil, 180187, 180186 }
+-- The crest's cloth and border before the account has read Parse Partout's
+-- own tabard (crest(), below): the client's tier 0 tabard pieces
+-- (GuildTabardBackground, GuildTabardBorder, build 71542), royal blue
+-- (colour 31, RGB 44,106,174) and border style 0 in gold (colour 16,
+-- 249,204,48). The colour tables' columns are Red, Blue, Green, as their
+-- header says: read as R,G,B, 22 and 12 drew green and purple in game
+-- (#220). Our emblem goes on it (Media/BankCrest.tga, Astra's transparent
+-- redraw of the logo), never over a live tabard.
+Panel.CREST_FILES = { 180123, 180122, nil, nil, 180195, 180194 }
 local EMBLEM = "Interface\\AddOns\\ParsePartout\\Media\\BankCrest"
 local AMBER = "|cffc8963c"         -- « (lecture seule) », apart from the tab's name
 
@@ -568,22 +570,43 @@ local function guildOf(b)
 end
 
 -- The crest: the live tabard when the bank's guild is the player's own
--- (GetGuildTabardFiles takes no guild), else our emblem on the default cloth,
--- never over a live tabard's mark (Astra on #220). Every quarter is set each
--- time, so nothing of the bank shown before stays.
+-- (GetGuildTabardFiles takes no guild), else our emblem on Parse Partout's
+-- cloth and border, never over a live tabard's mark (Astra on #220). Every
+-- quarter is set each time, so nothing of the bank shown before stays.
+--
+-- Parse Partout's cloth and border come from its own tabard: read whenever
+-- the window draws at home, kept for the account (`bankTabard`, display
+-- only), so a core bank in another guild wears the guild's real colours.
+-- An account never home since wears CREST_FILES' royal blue and gold.
+local function tabardFiles()
+    local fn = rawget(_G, "GetGuildTabardFiles")
+    if type(fn) ~= "function" then return nil end
+    local r = { pcall(fn) }
+    if not r[1] then return nil end
+    for i = 2, 7 do if API.IsSecret(r[i]) then return nil end end
+    if not r[4] then return nil end            -- no emblem: the vault's white, not a tabard
+    return { r[2], r[3], r[4], r[5], r[6], r[7] }
+end
+local function savedCloth()
+    local t = db().bankTabard
+    if type(t) ~= "table" then return nil end
+    for i = 1, 4 do if type(t[i]) ~= "number" then return nil end end
+    return { t[1], t[2], nil, nil, t[3], t[4] }
+end
 local function crest(src)
     local e = frame.emblem
+    local here = API.GuildKey()
     local files
-    if src and src == API.GuildKey() then
-        local fn = rawget(_G, "GetGuildTabardFiles")
-        local ok, bu, bl, mu, ml, ru, rl = false, nil, nil, nil, nil, nil, nil
-        if type(fn) == "function" then ok, bu, bl, mu, ml, ru, rl = pcall(fn) end
-        if ok and not (API.IsSecret(bu) or API.IsSecret(mu) or API.IsSecret(ru)) and mu then
-            files = { bu, bl, mu, ml, ru, rl }
+    local own = here and tabardFiles()
+    if own then
+        if src == here then files = own end
+        if here == PP.Directory.GUILD_NAME and type(own[1]) == "number" and type(own[2]) == "number"
+            and type(own[5]) == "number" and type(own[6]) == "number" then
+            db().bankTabard = { own[1], own[2], own[5], own[6] }
         end
     end
     local live = files ~= nil
-    files = files or Panel.CREST_FILES
+    files = files or savedCloth() or Panel.CREST_FILES
     local sets = { { e.cloth, files[1], files[2] }, { e.mark, files[3], files[4] }, { e.border, files[5], files[6] } }
     for _, s in ipairs(sets) do
         s[1][1]:SetTexture(s[2])
