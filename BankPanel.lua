@@ -595,9 +595,18 @@ function Panel.Draw()
         emptyFS:Show()
         return
     end
+    local entries = PP.BankTabs.Entries(b.snap, itemInfo)
+    if #entries == 0 then
+        -- A record with no items: no tab bought, none the recorder could
+        -- see, or an empty one; the snapshot can't say which (Astra on #220).
+        clearGrid()
+        emptyFS:SetText(L("BANK_WINDOW_NO_ITEMS"))
+        emptyFS:Show()
+        return
+    end
     emptyFS:Hide()
 
-    local perTab, other = PP.BankTabs.Distribute(PP.BankTabs.Entries(b.snap, itemInfo))
+    local perTab, other = PP.BankTabs.Distribute(entries)
     local pages = PP.BankTabs.Pages(#PP.BankTabs.TABS, #other > 0)
     local sel = PP.BankTabs.RepairSelection(db().bankTabSel or 1, pages)
     db().bankTabSel = sel

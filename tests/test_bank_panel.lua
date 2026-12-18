@@ -269,6 +269,15 @@ eq(text("empty"), "Un relevé est annoncé, pas encore reçu.", "announced, not 
 ParsePartoutDB.banks["core:orange"] = orange
 Panel.Draw()
 eq(text("newer"), "Un relevé plus récent est annoncé.", "a newer one announced over the shown one: the gold line")
+ParsePartoutDB.banks["core:orange"] = snapOf("core:orange", "Parse Orange", T - 30, {}, 0)
+Panel.Draw()
+eq(text("empty"), "Aucun objet enregistré pour cette banque.", "a record with no items: the neutral line, never a reason guessed")
+check(text("empty") and T_.texts().empty:IsShown() and #filled() == 0, "  no grid")
+eq(text("gold"), "0g 0s 0c", "  its gold still shown")
+local railShown = 0
+for _, b in ipairs(T_.rail()) do if b:IsShown() then railShown = railShown + 1 end end
+eq(railShown, 0, "  no rail")
+ParsePartoutDB.banks["core:orange"] = orange
 fresh()
 
 --------------------------------------------------------------------------------
