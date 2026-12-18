@@ -545,7 +545,7 @@ local function outside()
             keys[#keys + 1] = key
         end
     end
-    if #keys == 0 then return { PP.L("BANK_LIST_OUTSIDE_NONE") } end
+    if #keys == 0 then return { PP.L("BANK_LIST_OUTSIDE_NONE") } end   -- none current (Codex on #218)
     table.sort(keys)
     local out, st = { PP.L("BANK_LIST_OUTSIDE") }, serverNow()
     for _, key in ipairs(keys) do
@@ -560,7 +560,12 @@ end
 
 function Live.Lines()
     if not on() then return { PP.L("BANK_LIST_OFF") } end
-    if not API.GuildKey() or API.GuildKey() ~= PP.Directory.GUILD_NAME then return outside() end
+    -- The account's view only where we know we are outside Parse Partout:
+    -- in a guild whose name can't be read yet, the rank and team checks wait
+    -- for the roster (Codex on #218).
+    local g = API.GuildKey()
+    if g == nil and IsInGuild() then return { PP.L("BANK_LIST_NOROSTER") } end
+    if g ~= PP.Directory.GUILD_NAME then return outside() end
     local m, self = model(), API.PlayerGuid()
     if not m or not self then return { PP.L("BANK_LIST_NOROSTER") } end
     local keys = {}

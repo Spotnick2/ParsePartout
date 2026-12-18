@@ -298,6 +298,13 @@ ParsePartoutDB.banks["guild#3"] = mine
 check(chatHas("7777") == false and chatHas("0 po"), "  its gold in gold pieces")
 SlashCmdList.PARSEPARTOUT("bank")
 check(chatHas("Banque du core Orange"), "/pp bank: the same")
+local homeName = WoW.guild.name
+WoW.guild.name = ""                                        -- in a guild, its name unreadable
+newChat()
+SlashCmdList.PARSEPARTOUT("banque")
+check(chatHas("pas encore lue"), "the guild's name unreadable: waits for the roster (Codex on #218)")
+check(not chatHas("Hors de Parse Partout"), "  never the account's view")
+WoW.guild.name = homeName
 newChat()
 SlashCmdList.PARSEPARTOUT("erreurs")
 check(chatHas("Partage des banques : 1 demande%(s%) commencée%(s%), 1 reçue%(s%)"), "/pp erreurs: the counters")

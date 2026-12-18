@@ -350,7 +350,12 @@ local held = ParsePartoutDB.banks
 ParsePartoutDB.banks = {}
 newChat()
 SlashCmdList.PARSEPARTOUT("banque")
-check(chatHas("ce compte n'a encore relevé ni reçu aucune banque"), "  nothing held: says so")
+check(chatHas("aucun relevé de banque à jour sur ce compte"), "  nothing held: says so")
+ParsePartoutDB.banks = { ["core:bleu"] = held["core:bleu"] }
+newChat()
+SlashCmdList.PARSEPARTOUT("banque")
+check(chatHas("aucun relevé de banque à jour sur ce compte"), "  only a bank of a guild no longer its core's: none current (Codex on #218)")
+check(not chatHas("Vieux Coffre"), "  and not listed")
 ParsePartoutDB.banks = held
 held["core:bleu"] = nil
 
