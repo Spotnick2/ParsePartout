@@ -19,7 +19,7 @@ table with no English row, so a bad input can't silently shrink the output. The 
 adds on request differ between two clients (each holds the items it has seen), so an id
 only the French cache has is kept and counted (#162).
 
-    python Tools/item_names.py [--build 1.60.1.71427] [--en <csv>] [--fr <csv>] [--check]
+    python Tools/item_names.py [--build 1.60.1.71542] [--en <csv>] [--fr <csv>] [--check]
 
 --check exits 1 when a file differs from what it would write.
 """
@@ -33,7 +33,7 @@ import sys
 REFS = 'C:/Projects/WoW/References'
 DB = REFS + '/Forever/db'
 WAGO = REFS + '/Tools/Wago/wago.py'
-BUILD = '1.60.1.71427'
+BUILD = '1.60.1.71542'
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(REPO, 'Plugins', 'ItemNames')
 FORMAT = 1
