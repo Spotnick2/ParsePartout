@@ -21,7 +21,10 @@ PP.BankPanel = Panel
 -- The guild bank's measures (Blizzard_GuildBankUI.xml): a 100 x 311 column
 -- holds two slots across and seven down, 37 px buttons 7 px apart, the second
 -- 12 px right of the first; columns 3 px apart, the first at 18, -59.
-Panel.WIDTH, Panel.HEIGHT = 750, 428   -- the vault's; Côte à côte adds its names' row (HEAD_H)
+-- The vault's 428 px and the names' row Côte à côte needs (HEAD_H): one
+-- height for both views, so nothing at the bottom moves on a switch; one tab
+-- sits centred in the room (the owner and Astra, #220).
+Panel.WIDTH, Panel.HEIGHT = 750, 428 + 23
 local FRAME_NAME = "ParsePartoutBank"
 local ICON = 37
 local COL_W, COL_H, COL_GAP = 100, 311, 3
@@ -29,6 +32,7 @@ local SLOT_X, SLOT_Y, SLOT_DX, SLOT_DY = 7, 3, 49, 44
 local ROWS = 7                     -- slots down one column texture
 local GRID_X, GRID_Y = 18, 59      -- the first column, from the frame's top left
 local HEAD_H = 23                  -- Côte à côte: each tab's name above its columns
+local SINGLE_DROP = 11             -- Un onglet: half that row above its columns, half below
 local PANEL_GAP = 22               -- Côte à côte: between two tabs' columns
 local ARROW_W = 24
 Panel.GRID_W = 7 * (COL_W + COL_GAP) - COL_GAP   -- the guild bank's seven columns
@@ -41,11 +45,15 @@ local GOLD = { 0.91, 0.69, 0.23 }
 -- auctionhouse-itemicon-border-white, draws a circle on Forever (the owner's
 -- screenshots, 2026-12-17).
 local SQUARE_EDGE = "Interface\\Common\\WhiteIconFrame"
--- The crest's fallback cloth, the one the guild bank uses for a guild with no
--- emblem (Blizzard_GuildBankUI.lua, UpdateTabard): Background_49 upper and
--- lower. Our emblem goes on it, never over a live tabard (Astra on #220).
-local CLOTH_UPPER, CLOTH_LOWER = 180159, 180158
-local EMBLEM = "Interface\\AddOns\\ParsePartout\\Media\\Logo"
+-- Parse Partout's crest where no live tabard shows: the client's own tabard
+-- pieces at tier 0 (GuildTabardBackground, GuildTabardBorder, build 71542),
+-- the royal blue cloth (colour 22, RGB 4,71,195; the vault's own fallback,
+-- 180159/180158, is colour 49, white) and border style 0 in gold (colour 12,
+-- 123,103,0), with our emblem on it (Media/BankCrest.tga, Astra's
+-- transparent redraw of the logo). Never over a live tabard (Astra on #220).
+Panel.CREST_FILES = { 180105, 180104, nil, nil, 180187, 180186 }
+local EMBLEM = "Interface\\AddOns\\ParsePartout\\Media\\BankCrest"
+local AMBER = "|cffc8963c"         -- « (lecture seule) », apart from the tab's name
 
 local frame, scroll, child, emptyFS, newerFS, footerFS, searchBox, plate
 local nameFS, srcFS, goldFS, ageBtn, singleBtn, combinedBtn, prevBtn, nextBtn
@@ -107,7 +115,9 @@ end
 -- Saved choices (account-wide, display only)
 --------------------------------------------------------------------------------
 
-local function view() return db().bankView == "combined" and "combined" or "single" end
+-- Côte à côte unless the player chose Un onglet (the owner, #220: raiders
+-- see materials and consumables at once).
+local function view() return db().bankView == "single" and "single" or "combined" end
 local function savePoint()
     local left, top = frame:GetLeft(), frame:GetTop()
     if left and top and not frame.docked then db().bankWindowPoint = { x = left, y = top } end
@@ -543,7 +553,7 @@ local function hideFrom(pool, from)
 end
 
 local function setPlate(text)
-    plate.text:SetText(L("BANK_WINDOW_PLATE", text))
+    plate.text:SetText(text .. " " .. AMBER .. L("BANK_WINDOW_READONLY") .. "|r")
     plate.mid:SetWidth((plate.text:GetStringWidth() or 0) + 20)
 end
 
@@ -573,7 +583,7 @@ local function crest(src)
         end
     end
     local live = files ~= nil
-    files = files or { CLOTH_UPPER, CLOTH_LOWER }
+    files = files or Panel.CREST_FILES
     local sets = { { e.cloth, files[1], files[2] }, { e.mark, files[3], files[4] }, { e.border, files[5], files[6] } }
     for _, s in ipairs(sets) do
         s[1][1]:SetTexture(s[2])
@@ -585,6 +595,27 @@ local function crest(src)
     e.live = live
 end
 
+-- The gold as the vault shows it: gold, silver and copper, zeros included
+-- (« 580 0 0 »), in the client's own coin strings (GetMoneyString's
+-- GOLD_AMOUNT_TEXTURE and its two siblings). Without them, the client's
+-- GetCoinTextureString, which leaves zeros out; « or inconnu » for `m-`.
+function Panel.Coins(money)
+    if type(money) ~= "number" then return PP.BankLive.Gold(money) end
+    local g, sv, c = rawget(_G, "GOLD_AMOUNT_TEXTURE"), rawget(_G, "SILVER_AMOUNT_TEXTURE"), rawget(_G, "COPPER_AMOUNT_TEXTURE")
+    if type(g) == "string" and type(sv) == "string" and type(c) == "string" then
+        local ok, text = pcall(function()
+            return g:format(math.floor(money / 10000), 0, 0) .. " " .. sv:format(math.floor(money / 100) % 100, 0, 0)
+                .. " " .. c:format(money % 100, 0, 0)
+        end)
+        if ok then return text end
+    end
+    local okG, coin = false, nil
+    if C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString then
+        okG, coin = pcall(C_CurrencyInfo.GetCoinTextureString, money)
+    end
+    return okG and type(coin) == "string" and coin or PP.BankLive.Gold(money)
+end
+
 local function header(b, outside)
     nameFS:SetText(PP.BankLive.BankName(b.key, outside))
     local src = guildOf(b)
@@ -592,10 +623,7 @@ local function header(b, outside)
     crest(src)
     local snap = b.snap
     if snap then
-        local money = type(snap.money) == "number" and C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString
-        local okG, coin = false, nil
-        if money then okG, coin = pcall(C_CurrencyInfo.GetCoinTextureString, snap.money) end
-        goldFS:SetText(okG and type(coin) == "string" and coin or PP.BankLive.Gold(snap.money))
+        goldFS:SetText(Panel.Coins(snap.money))
         local st = GetServerTime()
         local age = L("BANK_WINDOW_AGE", PP.Annuaire.Ago(snap.at, st))
         if st - snap.at > Panel.STALE then age = STALE_COLOR .. age .. "|r" end
@@ -723,10 +751,9 @@ local function grid(paging)
     for _, col in ipairs(cols) do blocks = math.max(blocks, math.ceil(math.ceil(#col.entries / across) / ROWS)) end
     local total = n * panelW + (n - 1) * PANEL_GAP
     local x0 = math.floor((Panel.GRID_W - total) / 2)
-    frame:SetHeight(Panel.HEIGHT + (n > 1 and HEAD_H or 0))   -- never an empty band under one tab
     scroll:Show()
     scroll:ClearAllPoints()
-    scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", GRID_X + x0, -(GRID_Y + (n > 1 and HEAD_H or 0)))
+    scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", GRID_X + x0, -(GRID_Y + (n > 1 and HEAD_H or SINGLE_DROP)))
     scroll:SetSize(total, COL_H)
     child:SetSize(total, blocks * COL_H)
     local ti, ci = 0, 0
@@ -778,7 +805,6 @@ end
 -- Nothing to lay out: a state's line in the black, no grid, no tools.
 local function clearGrid()
     cols, window = {}, nil
-    frame:SetHeight(Panel.HEIGHT)
     scroll:Hide()                              -- its bar goes with the grid (Codex on #220)
     for _, c in ipairs(cells) do
         if c.tipFor then cellLeave(c) end

@@ -443,6 +443,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Media\Logo.tga`**: the TOC icon, the guild tab's icon and the panel's emblem: 256×256, 32-bit
   uncompressed TGA, a crop of `docs/images/logo.png` without the lettering
   (`magick docs/images/logo.png -crop 900x900+177+40 +repage -resize 256x256 -alpha set -type TrueColorAlpha -compress none Media/Logo.tga`).
+- **`Media\BankCrest.tga`** (#189): the bank window's crest where no live tabard shows: 256×256,
+  32-bit uncompressed TGA with transparency, Astra's redraw of the logo (#220; `Logo.tga` is an
+  opaque square), re-encoded with `magick <it> -alpha set -type TrueColorAlpha -compress none`.
 - **`Media\Portrait.tga`**: the window's round portrait: 128×128, a tighter crop on the ring and key
   (`magick docs/images/logo.png -crop 760x760+247+170 +repage -resize 128x128 -alpha set -type TrueColorAlpha -compress none Media/Portrait.tga`).
 - A `/reload` loads a new texture, a new file or a TOC change (porting guide §5, #13). A full

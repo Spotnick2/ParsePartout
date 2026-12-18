@@ -376,21 +376,28 @@ merged. The layout's logic stays: the tabs, Single and Combined, the paging and 
 
 `ParsePartoutBank` is a `BasicFrameTemplate` (the vault's own), through `API.SafeFrame` with a
 plain fallback. It is movable, its place saved (`bankWindowPoint`), and closed by Esc
-(`UISpecialFrames`) and its close button. 750 × 428, the vault's size; 23 px taller in Combined, for the
-tabs' names (an empty band under one tab, the owner's screenshots, 2026-12-17). From the top:
+(`UISpecialFrames`) and its close button. 750 × 451: the vault's 428 and the tabs' names row
+Combined needs, the same in every view so nothing at the bottom moves on a switch; Single's
+columns sit centred, 11 px of black above and below (the owner and Astra, 2026-12-17). From the
+top:
 
 1. **The crest** above the frame: the vault's ornament (`UI-GuildBankFrame-EmblemBorder`) around
    a tabard in four quarters.
    - The bank of the player's own guild (its `src` is `API.GuildKey()`) wears the live tabard,
      `GetGuildTabardFiles()`.
-   - Any other bank, or a guild without an emblem, wears our emblem (`Media/Logo.tga`, 40 × 40) on
-     the vault's default cloth (180159 and 180158, `UpdateTabard`'s fallback). Our emblem is never
-     drawn over a live tabard.
+   - Any other bank, or a guild without an emblem, wears Parse Partout's crest: our emblem
+     (`Media/BankCrest.tga`, 40 × 40, Astra's transparent redraw of the logo; `Logo.tga` is an
+     opaque square) on the client's own royal blue cloth with a gold border (tier 0 pieces from
+     `GuildTabardBackground` colour 22, 180105 and 180104, and `GuildTabardBorder` style 0 colour
+     12, 180187 and 180186; build 71542; the colour tables' columns are R, G, B whatever their
+     header says, colour 49 being the vault's white 180159). Our emblem is never drawn over a
+     live tabard.
    - Every quarter is set on each draw, so nothing of the bank shown before stays.
 2. **The frame:** the red marble (`GuildVaultBG`), the metal border's outer and inner rings
    (`Corners`, `VertTile`, `HorizTile`), and the black between them.
 3. **The title plate** (`UI-TabNameBorder`): the tab shown, « Matériaux (lecture seule) », or
-   « Côte à côte (lecture seule) », or, in a state without a grid, the bank's name. The search
+   « Côte à côte (lecture seule) », or, in a state without a grid, the bank's name; « (lecture
+   seule) » in a muted amber, apart from the name. The search
    (`SearchBoxTemplate`) sits at the top right, where the vault has its own.
 4. **The grid:** the vault's slot columns (`UI-GuildBankFrame-Slots`, 100 × 311, two slots across
    and seven down), the items in its slots, 37 px, a square quality border
@@ -408,7 +415,9 @@ tabs' names (an empty band under one tab, the owner's screenshots, 2026-12-17). 
    its tooltip names the recorder as `/pp banque` does: « (ce compte) », « (non vérifié) » or
    « un personnage hors de la guilde », and the fingerprint), « Mise à jour en cours… » while a
    pull of the bank shown runs (V7), a newer record announced in gold, and the gold on the right
-   (`C_CurrencyInfo.GetCoinTextureString`, V2; « or inconnu » when `m-`).
+   as the vault shows it, zeros included (« 580 0 0 », the client's `GOLD_AMOUNT_TEXTURE` and its
+   siblings, `GetMoneyString`'s; else `C_CurrencyInfo.GetCoinTextureString`, V2; « or inconnu »
+   when `m-`). In English the banks are « Guild Bank » and « Orange Core Bank » (Astra on #220).
 8. **The bank tabs** under the frame, the client's own bottom tabs (`PanelTabButtonTemplate`):
    « Banque de la guilde », then one per core bank the player may see, « Banque du core Orange »;
    the bank shown is the selected tab. A player who may see one bank still sees its tab, so the
@@ -428,7 +437,8 @@ with no columns, rail, search or views.
 
 They are AltStable's defaults: there is no tab editor and no gear. The selection
 (`bankTabSel`), the view (`bankView`) and the last bank shown (`bankShown`) are saved for the
-account.
+account. A player who never chose a view gets Combined (the owner, #220: a raider sees materials
+and consumables at once).
 
 ### 7.3 The cells
 

@@ -152,14 +152,16 @@ local linen = cellOf("2589")
 check(not linen.border:IsShown(), "a common item: no border")
 eq(linen.count:GetText(), "1.2k", "  a count past 999: 1.2k")
 eq(cellOf("4306").count:GetText(), "5", "  a count")
-eq(text("plate"), "Matériaux (lecture seule)", "  the title plate: the tab, read only")
+eq(text("plate"), "Matériaux |cffc8963c(lecture seule)|r", "  the title plate: the tab, « lecture seule » in amber")
 local function columnsShown()
     local n = 0
     for _, c in ipairs(T_.columns()) do if c:IsShown() then n = n + 1 end end
     return n
 end
 eq(columnsShown(), 7, "  the guild bank's seven slot columns")
-eq(T_.frame():GetHeight(), 428, "  the vault's height: no empty band under the columns")
+eq(T_.frame():GetHeight(), 451, "  one height for both views")
+local _, _, _, _, sy = T_.scroll():GetPoint(1)
+eq(sy, -(59 + 11), "  one tab centred: half the names' row above its columns, half below")
 eq(T_.columns()[1]:GetTexture(), "Interface\\GuildBankFrame\\UI-GuildBankFrame-Slots", "  its own slot art")
 local heads = 0
 for _, h in ipairs(T_.heads()) do if h:IsShown() then heads = heads + 1 end end
@@ -178,15 +180,18 @@ check(cl.border:IsShown(), "  an uncommon item: its quality border")
 eq(cl.border:GetTexture(), "Interface\\Common\\WhiteIconFrame", "  square, never the item buttons' round atlas")
 check(rail[3]:GetChecked() and not rail[1]:GetChecked(), "  the tab clicked checked, the other not")
 
--- Combined: three tabs side by side.
+-- Combined: three tabs side by side (a window not paged yet).
+Panel._first = nil
 click(T_.buttons().combined)
 eq(ParsePartoutDB.bankView, "combined", "Combined saved")
 heads = 0
 for _, h in ipairs(T_.heads()) do if h:IsShown() then heads = heads + 1 end end
 eq(heads, 3, "  three tabs' titles")
 eq(columnsShown(), 6, "  two slot columns a tab")
-eq(T_.frame():GetHeight(), 428 + 23, "  taller by the tabs' names row")
-eq(text("plate"), "Côte à côte (lecture seule)", "  the plate says the view")
+eq(T_.frame():GetHeight(), 451, "  the same height: nothing at the bottom moves")
+_, _, _, _, sy = T_.scroll():GetPoint(1)
+eq(sy, -(59 + 23), "  the columns under the names' row")
+eq(text("plate"), "Côte à côte |cffc8963c(lecture seule)|r", "  the plate says the view")
 eq(#filled(), 3, "  the three tabs ending on the one selected: Consommables, Équipement, Recettes")
 check(T_.buttons().prev:IsShown() and T_.buttons().next:IsShown(), "  four pages: the arrows")
 check(T_.buttons().prev:IsEnabled() and not T_.buttons().next:IsEnabled(), "  at the end: only back")
@@ -212,7 +217,15 @@ eq(bankButtons(), "Banque de la guilde|Banque du core Orange", "the switch: one 
 -- nothing of the bank before left behind (Astra on #220).
 local E = T_.emblem()
 check(E.crest:IsShown(), "the crest: no tabard to read, our emblem")
-eq(E.cloth[1]:GetTexture(), 180159, "  on the guild bank's default cloth")
+eq(E.crest:GetTexture(), "Interface\\AddOns\\ParsePartout\\Media\\BankCrest", "  the transparent crest, never Logo.tga's square")
+check(E.cloth[1]:GetTexture() == 180105 and E.cloth[3]:GetTexture() == 180104, "  on the royal blue cloth")
+check(E.border[2]:GetTexture() == 180187 and E.border[4]:GetTexture() == 180186, "  with the gold border")
+local tga = io.open("Media/BankCrest.tga", "rb")
+local head = tga and tga:read(18)
+if tga then tga:close() end
+check(head ~= nil and head:byte(3) == 2 and head:byte(13) + 256 * head:byte(14) == 256
+      and head:byte(15) + 256 * head:byte(16) == 256 and head:byte(17) == 32,
+      "  Media/BankCrest.tga: an uncompressed 256 x 256 TGA with its alpha")
 GetGuildTabardFiles = function() return 1001, 1002, 1003, 1004, 1005, 1006 end
 Panel.Draw()
 check(not E.crest:IsShown(), "  the player's own guild's bank: its live tabard, our emblem never over it")
@@ -221,8 +234,8 @@ check(E.mark[2]:GetTexture() == 1003 and E.mark[4]:GetTexture() == 1004, "  its 
 check(E.border[1]:GetTexture() == 1005 and E.border[3]:GetTexture() == 1006, "  its border")
 click(T_.banks()[2])
 check(E.crest:IsShown(), "  a core's bank in another guild: our emblem")
-check(E.cloth[2]:GetTexture() == 180159 and E.cloth[4]:GetTexture() == 180158, "  on the default cloth")
-check(E.mark[1]:GetTexture() == nil and E.border[2]:GetTexture() == nil, "  no piece of the tabard left")
+check(E.cloth[2]:GetTexture() == 180105 and E.cloth[4]:GetTexture() == 180104, "  on the royal blue cloth")
+check(E.mark[1]:GetTexture() == nil and E.border[1]:GetTexture() == 180187, "  no piece of the tabard left, the gold border back")
 GetGuildTabardFiles = nil
 click(T_.banks()[1])
 
@@ -303,9 +316,9 @@ Panel.Draw()
 eq(text("empty"), "Aucun objet enregistré pour cette banque.", "a record with no items: the neutral line, never a reason guessed")
 check(text("empty") and T_.texts().empty:IsShown() and #filled() == 0, "  no grid")
 check(columnsShown() == 0 and not T_.search():IsShown(), "  no slot columns, no search")
-eq(T_.frame():GetHeight(), 428, "  the vault's height")
+eq(T_.frame():GetHeight(), 451, "  the same height")
 check(not T_.buttons().single:IsShown() and not T_.buttons().combined:IsShown(), "  no views")
-eq(text("plate"), "Banque du core Orange (lecture seule)", "  the plate names the bank")
+eq(text("plate"), "Banque du core Orange |cffc8963c(lecture seule)|r", "  the plate names the bank")
 eq(text("gold"), "0g 0s 0c", "  its gold still shown")
 local railShown = 0
 for _, b in ipairs(T_.rail()) do if b:IsShown() then railShown = railShown + 1 end end
@@ -592,5 +605,24 @@ ParsePartoutDB.bankShown = "guild#0"
 Panel.Draw()
 check(T_.scroll():IsShown() and #filled() == 99, "  back on the long tab: the scroll frame again")
 Panel.Close()
+
+--------------------------------------------------------------------------------
+-- The default view, the coins
+--------------------------------------------------------------------------------
+
+ParsePartoutDB.bankView = nil
+check(Panel.ShowDemo({ { key = "guild#0", holders = 0, snap = guild } }), "a player who never chose a view")
+local hs = 0
+for _, h in ipairs(T_.heads()) do if h:IsShown() then hs = hs + 1 end end
+check(hs > 1, "  opens on Côte à côte (the owner, #220)")
+Panel.Close()
+ParsePartoutDB.bankView = "single"
+
+GOLD_AMOUNT_TEXTURE, SILVER_AMOUNT_TEXTURE, COPPER_AMOUNT_TEXTURE = "%dG", "%dS", "%dC"
+eq(Panel.Coins(5800000), "580G 0S 0C", "the gold as the vault shows it: zeros included")
+eq(Panel.Coins(5812345), "581G 23S 45C", "  each coin")
+GOLD_AMOUNT_TEXTURE, SILVER_AMOUNT_TEXTURE, COPPER_AMOUNT_TEXTURE = nil, nil, nil
+eq(Panel.Coins(5812345), "581g 23s 45c", "  without the client's strings: GetCoinTextureString")
+check(Panel.Coins(nil) == PP.BankLive.Gold(nil), "  unknown gold: its words")
 
 done("test_bank_panel")
