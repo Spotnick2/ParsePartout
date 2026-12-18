@@ -76,25 +76,49 @@ eq(SENT[#SENT][1], "ParsePartoutT", "a PARTY message on the test prefix")
 eq(SENT[#SENT][3], "PARTY", "  on PARTY")
 WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP inside 7", "PARTY", "Invented Name")
 local got = PartoutProbeDB.raid.received[#PartoutProbeDB.raid.received]
-eq(got.text, "RP inside 7", "received: the text")
-eq(got.channel, '"PARTY"', "  its channel")
-check(got.sender ~= "Invented Name" and not tostring(got.sender):find("Invented", 1, true), "  its sender by shape only")
-WoW.fire("CHAT_MSG_ADDON", "OtherPrefix", "RP x 1", "PARTY", "Someone")
-WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "XX other", "PARTY", "Someone")
-eq(PartoutProbeDB.raid.received[#PartoutProbeDB.raid.received], got, "  another prefix or kind ignored")
+eq(got.kind, "inside", "received: the parsed kind")
+eq(got.n, 7, "  its number")
+eq(got.text, nil, "  never the text itself")
+check(not tostring(got.sender):find("Invented", 1, true), "  its sender by shape only")
+local ignored = PartoutProbeDB.raid.ignored or 0
+WoW.fire("CHAT_MSG_ADDON", "OtherPrefix", "RP inside 1", "PARTY", "Someone")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP inside 8", "RAID", "Someone")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP inside 9 Invented Name", "PARTY", "Someone")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP bot 22704", "PARTY", "Someone")
+eq(PartoutProbeDB.raid.received[#PartoutProbeDB.raid.received], got, "another prefix, channel or form isn't kept")
+eq(PartoutProbeDB.raid.ignored, ignored + 3, "  the test prefix's others counted")
+check(not table.concat(PartoutProbeDB.log, "\n"):find("Invented Name", 1, true), "  and nothing of them logged")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RP bot 22704 4", "PARTY", "Someone")
+got = PartoutProbeDB.raid.received[#PartoutProbeDB.raid.received]
+check(got.kind == "bot" and got.spell == 22704 and got.n == 4, "the bot's form: its spell and number")
 
--- M6b: the next successful cast is announced once.
+-- A send's result: only Success counts.
+C_ChatInfo.SendAddonMessage = function(prefix, text, channel) SENT[#SENT + 1] = { prefix, text, channel }; return 3 end
+eq(R.sendParty("inside"), false, "a refused send isn't a success")
+C_ChatInfo.SendAddonMessage = function(prefix, text, channel) SENT[#SENT + 1] = { prefix, text, channel }; return 0 end
+eq(R.sendParty("inside"), true, "  a Success is")
+
+-- M6b: a repair bot's successful cast is announced once, from the event.
+C_Item = C_Item or {}
+C_Item.GetItemSpell = function(item) if item == 287961 then return "Portable Repair Bot", 1299999 end end
+check(R.isBot(22704) and R.isBot(1263034), "the known bot spells")
+check(R.isBot(1299999), "  and a bot item's own use spell, asked of the client")
+check(not R.isBot(133), "  not any other spell")
 local before = #SENT
 R.setRepair(true)
-WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0000", 22700)
-eq(#SENT, before + 1, "the repair cast announced on PARTY")
-check(SENT[#SENT][2]:find("bot 22700", 1, true), "  with its spell id")
-WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0001", 22700)
+WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0000", 133)
+eq(#SENT, before, "another spell's cast isn't announced")
+WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0000", 22704)
+eq(#SENT, before + 1, "the bot's cast announced on PARTY")
+check(SENT[#SENT][2]:find("^RP bot 22704 %d+$"), "  in the bot's form")
+WoW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0001", 22704)
 eq(#SENT, before + 1, "  once only")
+R.setRepair(false)
 
--- The procedure through its panel: the durability step passes on arrival;
--- the leave-and-rejoin check counts only what happened during its step (a
--- leave and join from before, above, don't).
+-- The procedure through its panel.
+local RC = {}
+C_PartyInfo.DoReadyCheck = function() RC[#RC + 1] = "ready"; C_Timer.After(0.5, function() WoW.fire("READY_CHECK", "Invented Name", 30) end) end
+C_PartyInfo.DoCountdown = function(n) RC[#RC + 1] = n; return true end
 do
     local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
     local Driver = dofile(root .. "/testing/StepsDriver.lua")
@@ -103,22 +127,76 @@ do
     d:Start(Module, "raidseul")
     d:Press("Next")
     eq(d:Result(2).status, "done", "raidseul: durability read on arrival")
-    WoW.advance(1)
-    while d:At() < 14 do d:Press("Skip") end
     d:Press("Next")
-    eq(d:Result(14).check, "FAIL", "  the rejoin check ignores a leave and a join from before its step")
+    -- The ready check: the event comes after the click's handler returned.
+    eq(d:At(), 4, "the ready check's click")
+    d:Press("Ready check")
+    eq(RC[1], "ready", "  DoReadyCheck called from the click")
+    eq(d:At(), 5, "  then a step waits for its event")
+    d:Advance(1)
+    eq(d:Result(5).check, "PASS", "  READY_CHECK a moment later passes")
+    WoW.fire("READY_CHECK_FINISHED", false)
+    d:Advance(1)
+    eq(d:At(), 7, "  the finish ends the next")
+    d:Press("Countdown 10")
+    check(tostring(d:Result(7).detail):find("returned true", 1, true), "the countdown's own return is recorded")
+    WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-00000001", 10, 10, true, "Invented Name")
+    d:Advance(1)
+    eq(d:Result(8).check, "PASS", "  its START seen after the click")
+    d:Press("Cancel")
+    d:Advance(11)
+    eq(d:Result(10).status, "timeout", "a cancel with no CANCEL event times out")
+    -- The leave and rejoin counts only what happened during its step.
+    WoW.advance(1)
+    while d:At() < 17 do d:Press("Skip") end
+    d:Press("Next")
+    eq(d:Result(17).check, "FAIL", "the rejoin check ignores a leave and a join from before its step")
     d:Press("Back")
     WoW.fire("GROUP_LEFT", 1, "Party-0-1")
     WoW.fire("GROUP_JOINED", 1, "Party-0-2")
     d:Press("Next")
-    eq(d:Result(14).check, "PASS", "  and passes on a leave and a join during it")
+    eq(d:Result(17).check, "PASS", "  and passes on a leave and a join during it")
+    -- A reload skipped: its reading is passed over.
+    while d:At() < 19 do d:Press("Skip") end
+    d:Press("Skip")
+    eq(d:Result(20).status, "skipped", "a skipped reload: its reading passed over")
+    eq(d:Result(20).skippedBy, "when", "  by its when")
+    -- A real reload in combat: the reading waits for this session's entry.
+    eq(d:At(), 21, "the combat reload")
+    -- A complete reload entry saved by the session before: never this reload's.
+    WoW.fire("PLAYER_ENTERING_WORLD", false, true)
+    WoW.advance(0.1)
+    WoW.fire("LOADING_SCREEN_DISABLED")
+    WoW.advance(1)
+    WoW.combat = true
+    d:Reload(function()
+        WoW.frames = {}
+        loadForeverProbe()
+        loadPartoutProbe()
+    end)
+    eq(d:At(), 22, "  resumes on its reading")
+    d:Advance(2)
+    eq(d:At(), 22, "  which waits: no entry in this session yet (the saved one doesn't count)")
+    WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+    WoW.advance(0.1)
+    WoW.fire("LOADING_SCREEN_DISABLED")
+    d:Advance(2)
+    eq(d:At(), 22, "  nor an entry that isn't a reload")
+    WoW.fire("PLAYER_ENTERING_WORLD", false, true)
+    WoW.advance(0.1)
+    WoW.fire("LOADING_SCREEN_DISABLED")
+    d:Advance(1)
+    eq(d:Result(22).status, "done", "  done once the entry's readings are in")
+    eq(d:Result(22).check, "PASS", "  and the entry was in combat")
+    WoW.combat = false
     SlashCmdList.FOREVERPROBE("steps stop")
 end
 
 -- The procedure is listed.
 SlashCmdList.FOREVERPROBE("steps")
 local listed = false
-for _, l in ipairs(FP.lines) do if l.text:find("partout raidseul", 1, true) then listed = true end end
+-- ForeverProbe: the host loaded at the reload above.
+for _, l in ipairs(ForeverProbe.lines) do if l.text:find("partout raidseul", 1, true) then listed = true end end
 check(listed, "the raidseul procedure is listed")
 
 eq(#newChat(), 0, "nothing in chat")

@@ -191,24 +191,59 @@ local function seen(name, since)
 end
 
 --------------------------------------------------------------------------------
--- Messages on PARTY, test prefix
+-- Messages on PARTY, test prefix. Three forms only, parsed on receipt (Codex
+-- on #216): "RP inside <n>", "RP rejoined <n>", "RP bot <spell> <n>".
 --------------------------------------------------------------------------------
 
+local SUCCESS = (Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success) or 0
 local sent = 0
 local function sendParty(kind)
     sent = sent + 1
     local text = string.format("%s %s %d", TAG, kind, sent)
     local send = C_ChatInfo and C_ChatInfo.SendAddonMessage
     local ok, res = Probe:Try("SendAddonMessage PARTY", send, PREFIX, text, "PARTY")
-    event("SENT", text .. " ok " .. tostring(ok) .. " result " .. show(res))
-    return ok, show(res)
+    local e = event("SENT", text .. " ok " .. tostring(ok) .. " result " .. show(res))
+    e.kind, e.n = kind:match("^(%a+)"), sent
+    e.sentOK = ok and not secret(res) and res == SUCCESS
+    return e.sentOK, e.detail
+end
+
+local function parse(text)
+    local n = text:match("^RP inside (%d+)$")
+    if n then return { kind = "inside", n = tonumber(n) } end
+    n = text:match("^RP rejoined (%d+)$")
+    if n then return { kind = "rejoined", n = tonumber(n) } end
+    local spell
+    spell, n = text:match("^RP bot (%d+) (%d+)$")
+    if spell then return { kind = "bot", spell = tonumber(spell), n = tonumber(n) } end
+    return nil
+end
+
+--------------------------------------------------------------------------------
+-- The repair bots (M6b): their use spells. Two known from Wowhead Forever
+-- (22704 Field Repair Bot 74A, 1263034 Repair Bot, the camping one), and each
+-- bot item's own use spell asked of the client (18232 Field Repair Bot 74A,
+-- 279949 Repair Bot, 287961 Portable Repair Bot), so a re-id still matches.
+--------------------------------------------------------------------------------
+
+local BOT_SPELLS = { [22704] = true, [1263034] = true }
+local BOT_ITEMS = { 18232, 279949, 287961 }
+local function isBot(spellID)
+    if secret(spellID) or type(spellID) ~= "number" then return false end
+    if BOT_SPELLS[spellID] then return true end
+    local get = C_Item and C_Item.GetItemSpell
+    for _, item in ipairs(BOT_ITEMS) do
+        local ok, _, id = Probe:Try("GetItemSpell " .. item, get, item)
+        if ok and not secret(id) and id == spellID then return true end
+    end
+    return false
 end
 
 --------------------------------------------------------------------------------
 -- The watcher
 --------------------------------------------------------------------------------
 
-local repairStep = false   -- M6b: the next successful cast of ours is announced on PARTY
+local repairStep = false   -- M6b: a bot's successful cast is announced on PARTY, once
 local ev = CreateFrame("Frame")
 local EVENTS = { "PLAYER_ENTERING_WORLD", "LOADING_SCREEN_DISABLED", "GROUP_JOINED", "GROUP_LEFT",
                  "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "START_PLAYER_COUNTDOWN",
@@ -249,12 +284,19 @@ ev:SetScript("OnEvent", function(_, name, ...)
         event(name, "target's mark " .. show(idx) .. (secret(idx) and " (secret)" or ""))
     elseif name == "CHAT_MSG_ADDON" then
         local prefix, text, channel, sender = ...
-        if secret(prefix) or prefix ~= PREFIX or secret(text) or type(text) ~= "string" or text:sub(1, 3) ~= TAG .. " " then return end
+        if secret(prefix) or prefix ~= PREFIX or secret(text) or type(text) ~= "string" then return end
+        if text:sub(1, 3) ~= TAG .. " " then return end
+        local msg = not secret(channel) and channel == "PARTY" and parse(text)
+        if not msg then
+            -- Anything else on the test prefix: counted, never kept.
+            db().ignored = (db().ignored or 0) + 1
+            return
+        end
         local _, _, kind = Probe:Try("IsInInstance", rawget(_G, "IsInInstance"))
-        local r = { at = time(), t = GetTime(), text = text, channel = show(channel), sender = shape(sender),
-                    inside = show(kind) }
-        push(db().received, r)
-        say("received " .. text .. " on " .. r.channel .. " from " .. r.sender .. " in " .. r.inside)
+        msg.at, msg.t, msg.sender, msg.inside = time(), GetTime(), shape(sender), show(kind)
+        push(db().received, msg)
+        say(string.format("received %s #%d%s on PARTY from %s in %s", msg.kind, msg.n,
+            msg.spell and (" spell " .. msg.spell) or "", msg.sender, msg.inside))
     end
 end)
 
@@ -263,11 +305,14 @@ cast:SetScript("OnEvent", function(_, name, unit, castGUID, spellID)
     if not secret(spellID) then found, info = Probe:Try("GetSpellInfo", C_Spell and C_Spell.GetSpellInfo, spellID) end
     if not found then info = nil end
     local spell = type(info) == "table" and not secret(info) and info.name or nil
-    event(name, string.format("spell %s%s %s, cast %s", show(spellID), secret(spellID) and " (secret)" or "",
-        show(spell), shape(castGUID)))
-    if name == "UNIT_SPELLCAST_SUCCEEDED" and repairStep then
+    local bot = isBot(spellID)
+    event(name, string.format("spell %s%s %s, cast %s%s", show(spellID), secret(spellID) and " (secret)" or "",
+        show(spell), shape(castGUID), bot and ", a repair bot" or ""))
+    if name == "UNIT_SPELLCAST_SUCCEEDED" and repairStep and bot then
         repairStep = false
-        sendParty("bot " .. show(spellID))
+        local _, _, kind = Probe:Try("IsInInstance", rawget(_G, "IsInInstance"))
+        say("the bot's cast, in " .. show(kind) .. ": announced from the event's handler")
+        sendParty("bot " .. spellID)
     end
 end)
 
@@ -277,17 +322,18 @@ end)
 
 local function report()
     local d = db()
-    say(string.format("%d entries, %d events, %d messages received", #d.entries, #d.events, #d.received))
+    say(string.format("%d entries, %d events, %d messages received, %d ignored", #d.entries, #d.events, #d.received, d.ignored or 0))
     for i = math.max(1, #d.entries - 3), #d.entries do
         local e = d.entries[i]
         say(string.format("entry %d: login %s reload %s, %d readings", i, e.login, e.reload, #e.points))
     end
-    for _, r in ipairs(d.received) do say("received " .. r.text .. " on " .. r.channel .. " in " .. r.inside) end
+    for _, r in ipairs(d.received) do
+        say(string.format("received %s #%d%s in %s", r.kind, r.n, r.spell and (" spell " .. r.spell) or "", r.inside))
+    end
 end
 Probe:Command("raid", function() report() end, "what this client recorded for the raid helpers (#194)")
 
-local function lastEntry()
-    local e = db().entries[#db().entries]
+local function describe(e)
     if not e then return false, "no entry recorded" end
     local parts = {}
     for _, p in ipairs(e.points) do
@@ -296,34 +342,90 @@ local function lastEntry()
     end
     return #e.points > 0, "reload " .. e.reload .. "; " .. table.concat(parts, " | ")
 end
+local function lastEntry() return describe(db().entries[#db().entries]) end
 
-local mark0, ready0, count0, bot0, group0
+-- A reload's reading (Codex on #216): the procedure resumes at PLAYER_LOGIN,
+-- before this session's PLAYER_ENTERING_WORLD, so the step waits for THIS
+-- session's entry, flagged a reload, with its readings in. A reload step the
+-- owner skipped leaves the same session: its reading is passed over.
+local SESSION = tostring(time()) .. ":" .. tostring(GetTime())
+local function markReload(label)
+    return function() db().reloadMark = { label = label, session = SESSION }; return true end
+end
+local function reloaded(label)
+    local m = db().reloadMark
+    if not m or m.label ~= label then return false, "no reload asked" end
+    if m.session == SESSION then return false, "no reload happened: the step was skipped" end
+    return true
+end
+local function entryRead()
+    if not entry then return false, "waiting for this session's world entry" end
+    if entry.reload ~= "true" then return false, "this session's entry isn't a reload" end
+    local pew, nextFrame, lsd
+    for _, p in ipairs(entry.points) do
+        if p.point == "PLAYER_ENTERING_WORLD" then pew = p
+        elseif p.point == "next frame" then nextFrame = p
+        elseif p.point == "LOADING_SCREEN_DISABLED" then lsd = p end
+    end
+    if not (pew and nextFrame) then return false, "waiting for the entry's readings" end
+    if not lsd and GetTime() - pew.t < 5 then return false, "waiting for LOADING_SCREEN_DISABLED" end
+    local ok, line = describe(entry)
+    return ok, line .. (lsd and "" or " | no LOADING_SCREEN_DISABLED within 5 s")
+end
+local function inCombatAtEntry()
+    local p = entry and entry.points[1]
+    return p ~= nil and (p.lockdown == "true" or p.affecting == "true"), p and ("lockdown " .. p.lockdown .. ", combat " .. p.affecting) or "no reading"
+end
+
+-- A click's call and the event it should bring, as two steps (Codex on
+-- #216): the event may come after the click's handler returns.
+local function clickStep(text, button, label, name, arg, key)
+    return { text = text, button = button,
+      run = function()
+          local t = GetTime()
+          db()[key] = t
+          local r = click(label, C_PartyInfo and C_PartyInfo[name], arg)   -- looked up at the click
+          return r.ok, string.format("%s: call %s, returned %s, blocked so far %d", label,
+              r.ok and "ran" or "raised", r.ret, blockedSince(t))
+      end }
+end
+local function eventStep(text, name, key)
+    return { text = text,
+      wait = function()
+          local t = db()[key]
+          local e = t and seen(name, t)
+          if e then return true, e.detail end
+          return false, "no " .. name .. " yet"
+      end, timeout = 10,
+      check = function()
+          local t = db()[key] or 0
+          return seen(name, t) ~= nil and blockedSince(t) == 0, string.format("%s %s, blocked %d", name, seen(name, t) and "seen" or "not seen", blockedSince(t))
+      end }
+end
+
+local mark0, bot0, group0
 Probe:Steps("raidseul", {
     title = "Raid helpers (#194): alone, in a party, in a dungeon",
+    rev = 2,
     { text = "You need: your OTHER client with PartoutProbe, in a party with this character, THIS character the leader. Out of combat, in town.\nHave an oil or a sharpening stone, and a repair bot if this character is an engineer.\n\nPress Next when you're grouped." },
     { text = "Reading your gear's durability (M1).", auto = true,
       run = function() local out, line = durability("town"); return out.readable > 0, line end },
     { text = "Put an oil or a sharpening stone on a weapon (Skip if you have none), then press Next.",
       check = function() local out, line = enchants("applied"); return out.hands[16] ~= nil, line end },
-    { text = "Press Run: it starts a ready check from this click (M6). Answer it on both clients.",
-      button = "Ready check",
-      run = function() ready0 = GetTime(); local r = click("DoReadyCheck", C_PartyInfo and C_PartyInfo.DoReadyCheck); return r.ok, r end,
-      check = function()
-          local e = ready0 and seen("READY_CHECK", ready0)
-          return e ~= nil and blockedSince(ready0) == 0, string.format("READY_CHECK %s, blocked %d", e and "seen" or "not seen", ready0 and blockedSince(ready0) or -1)
-      end },
+    clickStep("Press Run: it starts a ready check from this click (M6). Answer it on both clients.",
+        "Ready check", "DoReadyCheck", "DoReadyCheck", nil, "readyAt"),
+    eventStep("Waiting for the ready check to start. This step ends by itself.", "READY_CHECK", "readyAt"),
     { text = "Waiting for the ready check to finish. This step ends by itself.",
-      wait = function() return ready0 ~= nil and seen("READY_CHECK_FINISHED", ready0) ~= nil, "no READY_CHECK_FINISHED yet" end, timeout = 60 },
-    { text = "Press Run: a 10-second pull countdown from this click (M6). Watch both clients.",
-      button = "Countdown 10",
-      run = function() count0 = GetTime(); local r = click("DoCountdown 10", C_PartyInfo and C_PartyInfo.DoCountdown, 10); return r.ok, r end,
-      check = function()
-          local e = count0 and seen("START_PLAYER_COUNTDOWN", count0)
-          return e ~= nil and blockedSince(count0) == 0, string.format("START %s, blocked %d", e and e.detail or "not seen", count0 and blockedSince(count0) or -1)
-      end },
-    { text = "Press Run at once, before it reaches 0: it cancels the countdown (DoCountdown 0).",
-      button = "Cancel",
-      run = function() local t = GetTime(); local r = click("DoCountdown 0", C_PartyInfo and C_PartyInfo.DoCountdown, 0); r.cancelled = seen("CANCEL_PLAYER_COUNTDOWN", t) ~= nil; return r.ok, r end },
+      wait = function()
+          local t = db().readyAt
+          return t ~= nil and seen("READY_CHECK_FINISHED", t) ~= nil, "no READY_CHECK_FINISHED yet"
+      end, timeout = 60 },
+    clickStep("Press Run: a 10-second pull countdown from this click (M6). Watch both clients.",
+        "Countdown 10", "DoCountdown 10", "DoCountdown", 10, "countAt"),
+    eventStep("Waiting for the countdown to start. This step ends by itself.", "START_PLAYER_COUNTDOWN", "countAt"),
+    clickStep("Press Run at once, before it reaches 0: it cancels the countdown (DoCountdown 0).",
+        "Cancel", "DoCountdown 0", "DoCountdown", 0, "cancelAt"),
+    eventStep("Waiting for the cancel. This step ends by itself.", "CANCEL_PLAYER_COUNTDOWN", "cancelAt"),
     { text = "Did the countdown show and then stop on your OTHER client too?", ask = true },
     { text = "Target your other character (or any NPC), then click the \"Skull on target\" button in the middle of the screen. This step ends when a mark changes.",
       when = function() mark0 = GetTime(); showMark(true); return true end,
@@ -331,18 +433,18 @@ Probe:Steps("raidseul", {
       leave = function() showMark(false) end,
       check = function() return blockedSince(mark0 or 0) == 0, "blocked " .. blockedSince(mark0 or 0) end },
     { text = "Is the skull on your target? (Then right-click its portrait, Target Marker Icons, None, to clear it.)", ask = true },
-    { text = "Only an engineer with a repair bot: use it now, here (or press Skip). Its cast is announced to your party on the test prefix.",
+    { text = "Now the dungeon (M0). Both characters walk into any dungeon's portal. When the loading screen is over, press Next.",
+      check = function() return lastEntry() end },
+    { text = "Inside, out of combat: press Run to send a test message on PARTY from this click (your other client records it).",
+      button = "Send", run = function() return sendParty("inside") end },
+    { text = "Only an engineer with a repair bot: use it now, here inside, out of combat (or press Skip). Its cast is announced to your party from the spell event's handler, not a click (M6b).",
       when = function() repairStep = true; bot0 = GetTime(); return true end,
       wait = function()
           local e = bot0 and seen("SENT", bot0)
-          if e and e.detail:find(" bot ", 1, true) then return true, e.detail end
-          return false, "no successful cast yet"
+          if e and e.kind == "bot" then return e.sentOK, e.detail end
+          return false, "no repair bot cast yet"
       end, timeout = 120,
       leave = function() repairStep = false end },
-    { text = "Now the dungeon (M0). Both characters walk into any dungeon's portal. When the loading screen is over, press Next.",
-      check = function() return lastEntry() end },
-    { text = "Inside, out of combat: press Run to send a test message on PARTY (your other client records it).",
-      button = "Send", run = function() return sendParty("inside") end },
     { when = function() group0 = GetTime(); return true end,
       text = "Still inside: leave the party (right-click your portrait, Leave Party), then have your OTHER client invite you back at once (before the dungeon puts you out). Press Next once you're back in the party.",
       check = function()
@@ -352,16 +454,24 @@ Probe:Steps("raidseul", {
       end },
     { text = "Press Run to send another test message on PARTY, now in the new party.",
       button = "Send", run = function() return sendParty("rejoined") end },
-    { text = "Still inside, out of combat: /reload (the gate's reload inside an instance).", reload = true },
-    { text = "What the reload's entry read.", auto = true, run = function() return lastEntry() end },
-    { text = "If you can: pull a mob and /reload IN combat (or press Skip).", reload = true },
-    { text = "What that reload read.", auto = true, run = function() return lastEntry() end },
+    { text = "Still inside, out of combat: /reload (the gate's reload inside an instance).", reload = true,
+      when = markReload("inside") },
+    { text = "Reading this reload's world entry. This step ends by itself.",
+      when = function() return reloaded("inside") end,
+      wait = entryRead, timeout = 30 },
+    { text = "If you can: pull a mob and /reload IN combat (or press Skip).", reload = true,
+      when = markReload("combat") },
+    { text = "Reading that reload's world entry. This step ends by itself.",
+      when = function() return reloaded("combat") end,
+      wait = entryRead, timeout = 30,
+      check = inCombatAtEntry },
     { text = "Leave the dungeon (walk out, or leave the party and wait). When the loading screen is over, press Next.",
       check = function() return lastEntry() end },
-    { text = "Done. On your OTHER client type /fp partout raid, then /reload BOTH clients to save.", reload = true },
+    { text = "Done. On your OTHER client type /fp partout raid, then /reload BOTH clients to save. (The bot's message there carries the number this client logged as SENT.)", reload = true },
 })
 
 NS._test = NS._test or {}
 NS._test.raid = { db = db, durability = durability, enchants = enchants, snapshot = snapshot,
-                  report = report, lastEntry = lastEntry, sendParty = sendParty, mark = mark,
+                  report = report, lastEntry = lastEntry, sendParty = sendParty, mark = mark, parse = parse,
+                  isBot = isBot, entryRead = entryRead,
                   events = ev, cast = cast, setRepair = function(on) repairStep = on end }
