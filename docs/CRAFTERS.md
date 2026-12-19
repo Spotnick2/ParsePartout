@@ -104,6 +104,16 @@ guides (Skilled's job).
   didn't name (843 and 2284), so it and `CraftersSlots.lua` are regenerated at 71427.
   Parse Partout went from r7 to r9.
 
+  **r10 and r11 (#251).** r10 adds four optional fields (LibForeverRecipes#20): `items` (the
+  recipe items that teach it), `ilearn`, `favor` (its price in Merchant's Favor) and `cd` (a
+  fixed key for its shared cooldown, not a text to show). Parse Partout reads none of them yet.
+  r11 removes seven spells the client files under no trade-skill category, so no profession
+  window lists them (LibForeverRecipes#24): 818 (the old Basic Campfire; 1229737 stays), 1213638
+  Smelt Obsidian-Infused Thorium Bar, 13262 Disenchant, 43308 Find Fish, and 1235230, 1235236
+  and 1235244. That leaves 2184 recipes, and no field r9 has changes on them. Mining's own spell
+  (1235230) was the only recipe needing a Mining Pick (tool 165), so `CraftersNeeds.lua` drops it,
+  regenerated at 71427; `CraftersSlots.lua` doesn't change. Parse Partout went from r9 to r11.
+
   Not in r1: how many items one craft makes, the teaching items, Merchant's Favor prices,
   cooldown groups. AltStable keeps those until its own move to the library, whose contract is
   settled then. Positional fields keep the file small. The API hides the layout.

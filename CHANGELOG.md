@@ -38,6 +38,8 @@ Release notes are in French first, then English.
   **Buffs** de la barre d'outils fait de même à tout moment. Jamais en combat, et un membre
   dont les buffs ne se lisent pas n'est jamais nommé. Désactivé par défaut : Options > Parse
   Partout > Raid et donjons.
+- **Artisans :** la liste ne montre plus sept sorts qui ne sont pas des recettes (un ancien feu de
+  camp en double, le désenchantement, la recherche de poissons…). Aucune autre recette ne change.
 
 ---
 
@@ -73,6 +75,8 @@ Release notes are in French first, then English.
   per buff with the names and their group. The tools bar's **Buffs** button does the same at
   any time. Never in combat, and a member whose buffs can't be read is never named. Off by
   default: Options > Parse Partout > Raids and dungeons.
+- **Crafters:** the list no longer shows seven spells that aren't recipes (the old, duplicate
+  Basic Campfire, Disenchant, Find Fish…). No other recipe changes.
 
 ## v1.10.0
 
