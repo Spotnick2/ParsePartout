@@ -775,9 +775,15 @@ the buffs a player can cast) come later and reuse this section's rules.
 
 ### 9.1 What it reports
 
-- **The members:** the player and each `partyN`/`raidN` that exists, is connected, isn't dead or
-  a ghost, and whose class token reads plainly. A member whose auras can't be read (a raise, a
-  secret aura or spell id) is **unknown**, never missing, and isn't named.
+- **The members:** in a raid, each `raidN` (the player is one of them); in a party, `player`
+  and each `partyN`. Those tokens hold no pets. A member counts when it exists, is connected,
+  isn't dead or a ghost, and its class token reads plainly. A member whose auras can't be read
+  (a raise, a secret aura or spell id, the walk failing partway: its partial result dropped) is
+  **unknown**, never missing, and isn't named. **A member not visible (`UnitIsVisible` false)
+  whose walk finds no aura at all is unknown too**: M16 read a far, invisible member's auras
+  plainly, but not yet an empty read across a zone (M16b). Range is never read
+  (`UnitInRange` is secret, M16).
+- **The secrecy is checked first:** the aura, then its spell id, before any comparison.
 - **The buffs** (first version), each counted only when a connected member of the class that
   casts it is in the group, and only on members it applies to:
 
@@ -786,14 +792,17 @@ the buffs a player can cast) come later and reuse this section's rules.
   | Robustesse / Fortitude | Priest | everyone | Power Word: Fortitude, Prayer of Fortitude |
   | Marque du fauve / Mark of the Wild | Druid | everyone | Mark of the Wild, Gift of the Wild |
   | Intelligence / Intellect | Mage | mana classes (`UnitPowerType` isn't read: by class token, MAGE PRIEST WARLOCK DRUID PALADIN SHAMAN HUNTER) | Arcane Intellect, Arcane Brilliance |
-  | Bénédiction / Blessing | Paladin | everyone: **any one** blessing counts | Blessing of Might, Wisdom, Kings, Light; Greater Blessing of Might, Wisdom, Kings (71542 has no Salvation, Sanctuary or Greater Light) |
+  | Bénédiction / Blessing | Paladin | everyone: **any one** of the listed upkeep blessings counts (Freedom, Protection, Sacrifice don't) | Blessing of Might, Wisdom, Kings; Greater Blessing of Might, Wisdom, Kings (71542 has no Salvation or Sanctuary; its one Blessing of Light, 26650, is a dummy aura no player has, so it's left out) |
   | Bien nourri / Well Fed | (none) | everyone | Well Fed (30 ids at 71542, 1249521 measured) |
 
-  Left out: Divine Spirit (a talent), Shadow Protection (situational), Battle Shout (short,
-  the warrior's own party). Which blessing each class should get is a paladin's assignment,
+  Left out: Divine Spirit (a talent), Shadow Protection (situational), Battle Shout (two
+  minutes, recast in the fight). A provider counts when **connected, dead or alive** (a dead
+  priest is rezzed and buffs); a dead **recipient** isn't counted. A druid or priest in a form
+  is still a provider and a recipient. Which blessing each class should get is a paladin's assignment,
   not a rule: the first version only names someone with none.
 - **The ids are generated**, `Plugins/Raid/BuffsData.lua`, by `Tools/raid_buffs.py [--check]`
-  from the SpellName table at the pinned build, by the English names above (every rank and
+  from the SpellName table at the pinned build, by **exact** English names (19707, between two
+  Well Fed ids, is « Hate to 50% ») (every rank and
   Forever's own ids come with them). A name match that isn't the buff can only make a member
   look buffed, never missing. A listed name with no id fails the generator (a rename to look at).
   Never edited by hand.
@@ -811,45 +820,61 @@ In the communications' language (`PP.LComm`), each line 255 bytes at most:
 
 ### 9.3 When it's sent
 
-- **Automatic:** at `READY_CHECK` on the client that started it (`UnitIsUnit("player",
-  initiator)`, M16), whether it came from the bar's « Appel », its key, the raid frame or
-  `/readycheck`. M16 measured group lines sent from the event and from a timer getting through,
-  out of an instance.
-- **By hand:** « Buffs », a button in the bar's ready-check section (beside « Appel » and «
-  Pull »), shown while the report's switch is on, greyed for a plain member like « Appel ». Its
-  click reads and posts the same list, no ready check started. No key of its own in this pass.
-- **Every send is checked:** the switch on, out of combat (the lockdown or
-  `UnitAffectingCombat("player")`), leader or assistant (`UnitIsGroupLeader`,
-  `UnitIsGroupAssistant`), `C_Secrets.ShouldAurasBeSecret()` not true, and
-  `C_ChatInfo.InChatMessagingLockdown()` not true before **each** line. A refusal posts nothing
-  more and says why in the player's chat (`PP.L`), once per check.
+- **Automatic: `READY_CHECK` is the only trigger**, on the client that started it, whether
+  the check came from the bar's « Appel », its key, the raid frame or `/readycheck` (a click that
+  fails to start a check posts nothing). The event is `SecretInChatMessagingLockdown`: the
+  lockdown is read first, the initiator must not be a secret, and `UnitIsUnit("player",
+  initiator)` must read a plain true (Blizzard's own test). M16 measured group lines sent from
+  the event getting through, out of an instance.
+- **By hand:** « Buffs », a button in the bar's `raidToolsPull` section (beside « Appel » and «
+  Pull »), shown while the report is active (the bar's layout reconcile), greyed for a plain
+  member like « Appel ». Its click goes through the same entry point, no ready check started,
+  and is refused at once when the report isn't active (a relayout held by combat included).
+  No key of its own in this pass. Two posts for one check can't happen: the event and the
+  click are separate triggers, and each posts once.
+- **One entry point for both triggers checks, before reading anything:** the feature active,
+  out of combat (`Gate.InCombat()`, the lockdown or `UnitAffectingCombat("player")`), leader or
+  assistant (the bar's own permission read, a plain true), a home group
+  (`IsInGroup(LE_PARTY_CATEGORY_HOME)`: RAID and PARTY reach the home group, so a group that is
+  only an instance group gets no report), and `C_Secrets.ShouldAurasBeSecret()` not true. That
+  group decides both the roster and the channel. Then one aura walk per member, the lines
+  built, and sent at once in one loop: `C_ChatInfo.InChatMessagingLockdown()` read before
+  **each** line, the first refusal ending the loop. A refusal says why in the player's chat
+  (`PP.L`) once. No queue, timer, retry or cache: nothing is delayed, so nothing goes stale.
 - **On RAID in a raid group, PARTY in a party**, the group deciding (3.5). Never GUILD, a
   channel or a whisper. The lines go out at once through `C_ChatInfo.SendChatMessage`, through
   one helper, `API.GroupChat(text, channel)`, which reads the lockdown and pcalls the send.
-- **Inside a raid instance** it's still unmeasured (M16b): the first raid night with the report
-  on is its check, and a line refused there (the lockdown, a raise) goes to `/pp erreurs`. If
-  the event path is refused there and a click isn't, the automatic report moves into « Appel »'s
-  `PostClick` (the bar's start only) and the raid frame's start loses it.
+- **Inside a raid instance** it's still unmeasured (**M16b**): the first raid night with the
+  report on is its check, both clients watching, at a boss: the whole block (up to six lines)
+  arriving from `READY_CHECK`, and a buffed member across a zone line read or unknown. A line
+  refused there (the lockdown, a raise) goes to `/pp erreurs`. If the event path fails there,
+  that is reported back to the owner, not worked around.
 
 ### 9.4 In the plugin
 
 - **A feature of the framework**, `report`, in `Gate.FEATURES` with its switch `raidReadyReport`,
-  **off by default**, under `raidHelpers`; where it runs: raids, dungeons and the world (a group
+  **off by default** (`raidReadyReport = false` in the defaults: `Gate.Runs` reads an absent
+  setting as on), under `raidHelpers`; its setter calls `Gate.Toggled()` and `Gate.Apply("tools")`
+  (`Raid.Refresh()` leaves a running bar alone in the same context); where it runs: raids, dungeons and the world (a group
   forming in town checks too).
 - **`Plugins/Raid/Report.lua`**, pure: `Report.Read(units, read)` (each member: known, the buffs
   it has, unknown), `Report.Missing(members, rules)`, `Report.Lines(missing, L, inRaid)`. Every
   client call injected.
 - **`Plugins/Raid/ReportLive.lua`**: `READY_CHECK` while enabled, the checks, the sends; the bar's
-  button calls `ReportLive.Post("manual")`.
+  button calls `ReportLive.Post("manual")`. The plugin's TOC loads `BuffsData.lua`, `Report.lua`
+  and `ReportLive.lua` before the bar's files.
 - **Options**, « Raid et donjons »: the switch « Annoncer les buffs manquants à l'appel » and its
   grey line on what is sent and where; the bar's page gets nothing (the button follows the
   switch).
 
 ### 9.5 Tests
 
-`tests/test_raid_report.lua`: each rule (a class missing, a class present but offline or dead,
-a warrior without Intellect, any blessing counts, Well Fed by each id), unknown members never
-named, the header's counts, subgroups, the 255-byte cut and `+N`, the 6-line cap, French and
+`tests/test_raid_report.lua`: each rule (a class missing, a provider offline (not counted) or
+dead but connected (counted), a dead recipient, a warrior without Intellect, any listed blessing
+counts and Freedom doesn't, Well Fed by each id), the player listed once in a raid (the sole
+missing member: header 1), an invisible member with an empty walk unknown and with auras read,
+a walk failing partway dropped, unknown members never named, a secret initiator, an instance-only
+group, the header's counts, subgroups, the 255-byte cut and `+N`, the 6-line cap, French and
 English by `commLanguage`; the sends: only on our own ready check, only leader or assistant,
 none in combat, the lockdown before each line (a lockdown set after the first stops the rest),
 RAID or PARTY, the switch off is inert; the bar's button and its greying. Mutation-tested.
