@@ -793,7 +793,7 @@ the buffs a player can cast) come later and reuse this section's rules.
   | Marque du fauve / Mark of the Wild | Druid | everyone | Mark of the Wild, Gift of the Wild |
   | Intelligence / Intellect | Mage | mana classes (`UnitPowerType` isn't read: by class token, MAGE PRIEST WARLOCK DRUID PALADIN SHAMAN HUNTER) | Arcane Intellect, Arcane Brilliance |
   | Bénédiction / Blessing | Paladin | everyone: **any one** of the listed upkeep blessings counts (Freedom, Protection, Sacrifice don't) | Blessing of Might, Wisdom, Kings; Greater Blessing of Might, Wisdom, Kings (71542 has no Salvation or Sanctuary; its one Blessing of Light, 26650, is a dummy aura no player has, so it's left out) |
-  | Bien nourri / Well Fed | (none) | everyone | the **combat** Well Fed ids only (below) |
+  | Bien nourri / Well Fed | (none) | everyone | the **combat** food buffs only, Well Fed or not (below) |
 
   Left out: Divine Spirit (a talent), Shadow Protection (situational), Battle Shout (two
   minutes, recast in the fight). A provider counts when **connected, dead or alive** (a dead
@@ -808,13 +808,27 @@ the buffs a player can cast) come later and reuse this section's rules.
   Never edited by hand.
 - **Food is a combat food (the owner, 2026-12-19).** 71542 has 30 « Well Fed » spells, and some
   are no use in a raid: 1249521, the one M16 measured, gives Fishing +8 and 5% more experience.
-  The generator keeps a Well Fed id only when one of its SpellEffect auras is a combat stat
-  with a value above 0: a stat (29), mana per 5 (24), spell damage (13), healing (135), attack
-  power (99), ranged attack power (124) or crit (290): 23 of the 30 at 71542. Left out: Fishing,
+  And some food buffs have another name (Codex on #248): Dirge's Kickin' Chimaerok Chops (item
+  21023) eats spell 25660, which triggers 25661, « Increased Stamina », +25 Stamina. So the
+  generator gathers the candidates from three sources, then filters them:
+  - every exact « Well Fed » spell;
+  - every spell a Food & Drink item's spell triggers (Item class 0, subclass 5, through
+    ItemXItemEffect and ItemEffect, then SpellEffect's `EffectTriggerSpell`, followed three levels
+    deep). This finds 25661 and Blessed Sunfruit's 18125;
+  - a short list of ids in its configuration, for foods whose buff the server applies with no
+    link in the tables: 18192 (Grilled Squid, Agility), 18194 (Nightfin Soup, mana per 5), 22730
+    (Runn Tum Tuber Surprise, Intellect), 18141 (Blessed Sunfruit Juice, Spirit). `--check`
+    fails when one of them no longer exists or no longer has a combat aura.
+
+  **The filter:** a candidate stays only when one of its SpellEffect auras is a combat stat with
+  a value above 0. The combat stats are a stat (29), mana per 5 (24), spell damage (13), healing
+  (135), attack power (99), ranged attack power (124) and crit (290). This drops eating and
+  drinking themselves (84, 85), alcohol and the « Well Fed » spells with no combat effect: Fishing,
   another skill (1249907), the Westfall-only speed foods (1248688, 1294007), a dummy (1283082),
-  1319310 (aura 674) and a stat worth 0 (1302064). `--check` fails on a Well Fed id with an aura
-  it doesn't classify, so a new build's food is looked at, not guessed. Someone on fishing or
-  experience food is reported as missing food.
+  1319310 (aura 674) and a stat worth 0 (1302064). At 71542, 23 of the 30 « Well Fed » spells
+  stay. `--check` also fails on a « Well Fed » id or a triggered buff whose auras it doesn't
+  classify, so a new build's food is looked at, not guessed. Someone on fishing or experience
+  food is reported as missing food.
 
 ### 9.2 The lines
 
@@ -880,7 +894,7 @@ In the communications' language (`PP.LComm`), each line 255 bytes at most:
 
 `tests/test_raid_report.lua`: each rule (a class missing, a provider offline (not counted) or
 dead but connected (counted), a dead recipient, a warrior without Intellect, any listed blessing
-counts and Freedom doesn't, Well Fed by each id), the player listed once in a raid (the sole
+counts and Freedom doesn't, Well Fed by each id, 25661 and 18192 counted as food, 1249521 not), the player listed once in a raid (the sole
 missing member: header 1), an invisible member with an empty walk unknown and with auras read,
 a walk failing partway dropped, unknown members never named, a secret initiator, an instance-only
 group, the header's counts, subgroups, the 255-byte cut and `+N`, the 6-line cap, French and
