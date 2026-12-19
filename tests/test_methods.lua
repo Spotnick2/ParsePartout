@@ -245,6 +245,44 @@ badge._scripts.OnLeave(badge)
 for _, it in ipairs(wfx.menu()) do if it.select then it.select(); it.select() end end
 worldMap:Hide()
 
+-- The bank window (#189, CORE-BANK.md 7.9): a snapshot with an item of each
+-- tab and one in Autre, every view, the rail, the switch, the search, a cell's
+-- tooltip and clicks, an item arriving late, the demo, the Annuaire's button.
+WoW.items[2589] = { name = "Étoffe de lin", class = 7, quality = 1 }
+WoW.items[14094] = { name = "Cape", class = 4, quality = 2 }
+WoW.items[5060] = { name = "Clé", class = 12, quality = 1, cold = true }
+ParsePartoutDB.banks = ParsePartoutDB.banks or {}
+ParsePartoutDB.banks["guild#5"] = { v = 1, bank = "guild", src = "Parse Partout", at = GetServerTime() - 60,
+    by = "Player-1-00000001", rank = 5, money = 12345, items = { ["2589"] = 20, ["14094:12745"] = 1, ["5060"] = 1 } }
+WoW.fire("PLAYER_ENTERING_WORLD")   -- out of the loading screen fireAllRegistered left
+SlashCmdList.PARSEPARTOUT("banque")
+local BP = PP.BankPanel._test
+for _, b in ipairs(BP.rail()) do if b:IsShown() then click(b); b._scripts.OnEnter(b); b._scripts.OnLeave(b) end end
+click(BP.buttons().combined)
+click(BP.buttons().prev)
+click(BP.buttons().single)
+for _, c in ipairs(BP.cells()) do
+    if c:IsShown() and c.entry then c._scripts.OnEnter(c); click(c); c._scripts.OnLeave(c) end
+end
+local age = BP.texts().age
+age._scripts.OnEnter(age)
+age._scripts.OnLeave(age)
+BP.search():SetText("lin")
+BP.search():SetText("")
+WoW.answerItems()
+WoW.advance(0.01)
+for _, b in ipairs(BP.banks()) do if b:IsShown() then click(b) end end
+local bf = BP.frame()
+bf._scripts.OnDragStart(bf)
+bf._scripts.OnDragStop(bf)
+PP.BankPanel.Close()
+SlashCmdList.PARSEPARTOUT("demo banque")
+PP.BankPanel.Close()
+SlashCmdList.PARSEPARTOUT("")
+local ap = PP.Annuaire.Panel()
+if ap.bank:IsShown() then click(ap.bank) end
+PP.BankPanel.Close()
+
 local recorded = Kit.checkMethods({ allow = {
     ["Frame:ScrollToNearest"] = "ScrollBoxListMixin:ScrollToNearest, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:813)",
     ["Frame:SetDataProvider"] = "ScrollBoxListMixin:SetDataProvider, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:703, ScrollTemplates.xml:4)",

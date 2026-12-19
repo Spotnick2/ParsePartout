@@ -152,9 +152,14 @@ teams = Bank.Resolve(model, { [notesLead.guid] = { team = "orange", name = "pars
 eq(teams.orange.refused, "twice", "  compared without case")
 
 -- Snapshots.
-local LINK = "|cff1eff00|Hitem:%d:0:0:0:0:0:%d:0:30:0:0:0:0|h[Invented]|h|r"
-eq(Bank.ItemKey(LINK:format(2589, 0)), "2589", "ItemKey: the item's ID")
-eq(Bank.ItemKey(LINK:format(6266, 1203)), "6266:1203", "  with its random suffix")
+-- Forever's real item strings (V1): the suffix is a bonus ID after field 13.
+local LINK = "|cff1eff00|Hitem:%d::::::::30:1482:::%s|h[Invented]|h|r"
+local function link(id, bonus) return LINK:format(id, bonus and ("1:" .. bonus .. ":1:28:2") or "") end
+eq(Bank.ItemKey(link(2589)), "2589", "ItemKey: the item's ID")
+eq(Bank.ItemKey(link(14094, 12745)), "14094:12745", "  with its random suffix, a bonus ID (V1)")
+eq(Bank.ItemKey(link(14094, 12746)), "14094:12746", "  another suffix of the same item: its own key")
+eq(Bank.ItemKey("|cff1eff00|Hitem:14094::::::::10:1482:::1:12745|h[x]|h|r"), "14094:12745", "  the measured link")
+eq(Bank.ItemKey("item:14094:0:0:0:0:0:999:0"), "14094", "  a 7th field is never a suffix")
 eq(Bank.ItemKey("item:2589"), "2589", "  an item string")
 eq(Bank.ItemKey("|Hspell:133|h[x]|h"), nil, "  not an item: nil")
 eq(Bank.ItemKey(nil), nil, "  nil: nil")

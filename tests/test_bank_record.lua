@@ -339,7 +339,7 @@ eq(banks()["core:orange"].byName, "Basile Coffre", "the recorder's name kept wit
 ParsePartoutDB.banks["core:bleu"] = { v = Bank.SNAPSHOT, bank = "core:bleu", src = "Vieux Coffre", at = T - 10,
                                       by = BANKALT, rank = 2, money = 5, items = { ["2589"] = 1 } }
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("Hors de Parse Partout : les banques que ce compte a relevées ou reçues"), "/pp banque outside Parse Partout: the account's banks")
 check(chatHas("Banque du core Orange %(Banque Agrume%) : relevée"), "  Orange's, its guild still Orange's")
 check(chatHas("par Basile Coffre %(ce compte%) ; empreinte " .. Bank.Identity(banks()["core:orange"]).hash),
@@ -349,11 +349,11 @@ check(not chatHas("pas encore lue"), "  never the roster's wait")
 local held = ParsePartoutDB.banks
 ParsePartoutDB.banks = {}
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("aucun relevé de banque à jour sur ce compte"), "  nothing held: says so")
 ParsePartoutDB.banks = { ["core:bleu"] = held["core:bleu"] }
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("aucun relevé de banque à jour sur ce compte"), "  only a bank of a guild no longer its core's: none current (Codex on #218)")
 check(not chatHas("Vieux Coffre"), "  and not listed")
 ParsePartoutDB.banks = held

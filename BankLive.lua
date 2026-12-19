@@ -218,10 +218,22 @@ local function tick()
     end)
 end
 
+-- The window's listeners (CORE-BANK.md 7.4): a snapshot saved, an
+-- announcement heard, a pull started or ended.
+local listeners = {}
+function Live.OnChange(fn) listeners[#listeners + 1] = fn end
+local function notify(what)
+    for _, fn in ipairs(listeners) do
+        local ok, err = pcall(fn, what)
+        if not ok then API.Fail("bank listener", err) end
+    end
+end
+
 local function finish(result)
     if not P then return end
     local key = P.key
     P = nil
+    notify("pull")
     if result == "completed" then
         stats.completed = stats.completed + 1
     elseif result == "timeout" then
@@ -253,10 +265,13 @@ function ask()
     local c = P.ids[P.idx]
     local h = c.holders[P.h]
     P.gen = (P.gen or 0) + 1
-    local gen, holder = P.gen, h
+    local pull, gen, holder = P, P.gen, h
     P.holder, P.parts, P.n, P.got = h, {}, nil, 0
     local line = Wire.Encode("BQ", c.e.text)
-    local function current() return P and P.gen == gen end
+    -- The pull this request belongs to, not only its generation: each pull
+    -- starts its own at 1, and a finished pull's timer must never move the
+    -- next one on (V3, CORE-BANK.md 7.6).
+    local function current() return P ~= nil and P == pull and P.gen == gen end
     -- A holder counts as tried only once our BQ has left (Codex on #215): a
     -- request the guards held back (combat, a raid) ends this pull, the
     -- holder still a candidate after the restriction and the cooldown.
@@ -288,6 +303,7 @@ local function start(cand, first)
     stats.started = stats.started + 1
     lastStart = now()
     P = { key = cand.key, ids = cand.ids, idx = first, h = 0 }
+    notify("pull")
     nextHolder()
 end
 
@@ -361,6 +377,7 @@ local function onPart(fields, sender)
     end
     store[e.key] = snap
     finish("completed")
+    notify("saved")
     announceIfChanged()
 end
 
@@ -465,7 +482,7 @@ handle = PP.ShareLive.Topic({
         for _, tok in ipairs(tokens) do if not Bank.ParseEntry(tok, t) then return false end end
         return true
     end,
-    changed = function() evaluate() end,
+    changed = function() evaluate(); notify("heard") end,
     sent = function() sentText = claimText() end,
 })
 
@@ -499,6 +516,9 @@ end)
 API.RegisterEvents(frame, { "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "PLAYER_REGEN_ENABLED",
                             "ZONE_CHANGED_NEW_AREA" })
 
+-- Whether a loading screen is on (the window never opens then, V4).
+function Live.Loading() return loading end
+
 -- The switch (Settings.SetBank): off ends the pull and drops what waits.
 function Live.Toggled()
     P, seen, tried, waiting = nil, {}, {}, nil
@@ -510,8 +530,11 @@ end
 -- /pp banque and /pp erreurs
 --------------------------------------------------------------------------------
 
-local function bankName(key)
+-- A bank's name; outside Parse Partout a guild bank says its rank (V6: an
+-- account may hold several).
+function Live.BankName(key, withRank)
     local rank = key:match("^guild#(%d+)$")
+    if rank and withRank then return PP.L("BANK_NAME_GUILD_RANK", tonumber(rank) + 1) end
     if rank then return PP.L("BANK_NAME_GUILD") end
     local team = Bank.TeamOf(key)
     return team and PP.L("BANK_NAME_CORE", PP.L("TEAM_" .. team)) or key
@@ -537,43 +560,41 @@ end
 -- to that core; no directory, so no holders and no eligibility.
 local function outside()
     local sources = dbTable("bankSources") or {}
-    local keys, store = {}, banks()
+    local list, store = { outside = true }, banks()
     for key, snap in pairs(store) do
         local team = type(snap) == "table" and Bank.TeamOf(snap.bank)
         local src = team and type(snap.src) == "string" and sources[Bank.NameKey(snap.src)]
         if type(snap) == "table" and (snap.bank == Bank.GUILD or (type(src) == "table" and src.team == team)) then
-            keys[#keys + 1] = key
+            list[#list + 1] = { key = key, snap = snap, id = Bank.Identity(snap), holders = 0 }
         end
     end
-    if #keys == 0 then return { PP.L("BANK_LIST_OUTSIDE_NONE") } end   -- none current (Codex on #218)
-    table.sort(keys)
-    local out, st = { PP.L("BANK_LIST_OUTSIDE") }, serverNow()
-    for _, key in ipairs(keys) do
-        local snap = store[key]
-        local n, total = Bank.Count(snap)
-        local id = Bank.Identity(snap)
-        out[#out + 1] = PP.L("BANK_LIST_LOCAL", bankName(key), tostring(snap.src), PP.Annuaire.Ago(snap.at, st),
-            gold(snap.money), n, total, recorder(snap), id and id.hash or "-")
-    end
-    return out
+    table.sort(list, function(a, b) return a.key < b.key end)
+    return list
 end
 
-function Live.Lines()
-    if not on() then return { PP.L("BANK_LIST_OFF") } end
+-- The banks the player may see now (V6, CORE-BANK.md 7.4): the window's and
+-- /pp banque's one list. Returns the list, or nil and why: "off", or
+-- "noroster" (the roster, or the guild's name, not read yet). At home, each
+-- { key, snap, id, newest, newer, holders, pulling }: snap only while its
+-- guild is still the bank's assignment; a core whose assignment was cleared
+-- or refused isn't listed. Outside Parse Partout (#217), list.outside, the
+-- account's banks with no holders.
+function Live.Banks()
+    if not on() then return nil, "off" end
     -- The account's view only where we know we are outside Parse Partout:
     -- in a guild whose name can't be read yet, the rank and team checks wait
     -- for the roster (Codex on #218).
     local g = API.GuildKey()
-    if g == nil and IsInGuild() then return { PP.L("BANK_LIST_NOROSTER") } end
+    if g == nil and IsInGuild() then return nil, "noroster" end
     if g ~= PP.Directory.GUILD_NAME then return outside() end
     local m, self = model(), API.PlayerGuid()
-    if not m or not self then return { PP.L("BANK_LIST_NOROSTER") } end
+    if not m or not self then return nil, "noroster" end
     local keys = {}
     local c = m.charOf[self]
     if c and type(c.rankIndex) == "number" then keys[#keys + 1] = Bank.GUILD .. "#" .. c.rankIndex end
     for _, t in ipairs(PP.Directory.TEAMS) do
         local key = Bank.CoreBank(t.key)
-        if Bank.MaySee(m, self, key) then keys[#keys + 1] = key end
+        if Bank.MaySee(m, self, key) and assignedTag(t.key) then keys[#keys + 1] = key end
     end
     -- The holders announcing each identity, and the newest known per bank.
     local holders, newest = {}, {}
@@ -589,22 +610,68 @@ function Live.Lines()
             end
         end
     end
-    local out = {}
+    local list = {}
     for _, key in ipairs(keys) do
-        local snap = banks()[key]
-        local id = Bank.Identity(snap)
-        if snap and id and assigned(id) then
-            local n, total = Bank.Count(snap)
-            out[#out + 1] = PP.L("BANK_LIST_LINE", bankName(key), snap.src, PP.Annuaire.Ago(snap.at, st),
-                gold(snap.money), n, total, recorder(snap), holders[id.text] or 0, id.hash)
-            if Bank.Newer(newest[key], id) then out[#out + 1] = PP.L("BANK_LIST_NEWER") end
+        local snap, id = own(key)
+        list[#list + 1] = {
+            key = key, snap = snap, id = id, newest = newest[key],
+            newer = Bank.Newer(newest[key], id) and newest[key] or nil,
+            holders = id and holders[id.text] or 0,
+            pulling = P ~= nil and P.key == key,
+        }
+    end
+    return list
+end
+
+function Live.Lines()
+    local list, why = Live.Banks()
+    if why == "off" then return { PP.L("BANK_LIST_OFF") } end
+    if not list then return { PP.L("BANK_LIST_NOROSTER") } end
+    local st, out = serverNow(), {}
+    if list.outside then
+        if #list == 0 then return { PP.L("BANK_LIST_OUTSIDE_NONE") } end   -- none current (Codex on #218)
+        out[1] = PP.L("BANK_LIST_OUTSIDE")
+        for _, b in ipairs(list) do
+            local n, total = Bank.Count(b.snap)
+            out[#out + 1] = PP.L("BANK_LIST_LOCAL", Live.BankName(b.key, true), tostring(b.snap.src),
+                PP.Annuaire.Ago(b.snap.at, st), gold(b.snap.money), n, total, recorder(b.snap), b.id and b.id.hash or "-")
+        end
+        return out
+    end
+    for _, b in ipairs(list) do
+        if b.snap then
+            local n, total = Bank.Count(b.snap)
+            out[#out + 1] = PP.L("BANK_LIST_LINE", Live.BankName(b.key), b.snap.src, PP.Annuaire.Ago(b.snap.at, st),
+                gold(b.snap.money), n, total, recorder(b.snap), b.holders, b.id.hash)
+            if b.newer then out[#out + 1] = PP.L("BANK_LIST_NEWER") end
         else
-            out[#out + 1] = PP.L(newest[key] and "BANK_LIST_KNOWN" or "BANK_LIST_NONE", bankName(key))
+            out[#out + 1] = PP.L(b.newest and "BANK_LIST_KNOWN" or "BANK_LIST_NONE", Live.BankName(b.key))
         end
     end
-    if #keys == 0 then out[#out + 1] = PP.L("BANK_LIST_NOBANK") end
+    if #list == 0 then out[#out + 1] = PP.L("BANK_LIST_NOBANK") end
     return out
 end
+
+-- The window starts a pull (7.6): at once for the bank shown, past the
+-- background's delay and cooldown, through the same candidates and pull; when
+-- no pull runs, nothing forbids one (busy()), and none started in the last
+-- WANT_GAP s (V5: one holder may announce two banks, and its per-asker cap
+-- would refuse the second within its minute). True when one started.
+Live.WANT_GAP = 60
+function Live.Want(key)
+    if P or not on() or not home() or busy() then return false end
+    if lastStart and now() - lastStart < Live.WANT_GAP then return false end
+    for _, cand in ipairs(candidates()) do
+        if cand.key == key then
+            start(cand, 1)
+            return true
+        end
+    end
+    return false
+end
+
+-- Recorder and gold, as the list writes them, for the window's header.
+Live.Recorder, Live.Gold = recorder, gold
 
 -- /pp erreurs: the session's counters (G3).
 function Live.StateText()

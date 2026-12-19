@@ -278,7 +278,7 @@ check(sent("BK")[1] and sent("BK")[1].f[4]:find(s1.text, 1, true) ~= nil, "  and
 
 -- /pp banque.
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("Banque du core Orange %(Parse Orange%) : relevée"), "/pp banque: Orange's bank")
 check(chatHas("annoncée par 1 ; empreinte " .. s1.hash), "  its holders and its fingerprint")
 check(chatHas("Banque de la guilde %(Parse Partout%)"), "  the guild's bank")
@@ -291,17 +291,17 @@ for k, v in pairs(mine) do theirs[k] = v end
 theirs.byName, theirs.by = nil, HOME.members[4].guid
 ParsePartoutDB.banks["guild#3"] = theirs
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("Banque de la guilde %(Parse Partout%) : relevée [^;]*par Dora Faure %(non vérifié%)"),
       "  received from a guildmate: named, unverified")
 ParsePartoutDB.banks["guild#3"] = mine
 check(chatHas("7777") == false and chatHas("0 po"), "  its gold in gold pieces")
-SlashCmdList.PARSEPARTOUT("bank")
+SlashCmdList.PARSEPARTOUT("bank text")
 check(chatHas("Banque du core Orange"), "/pp bank: the same")
 local homeName = WoW.guild.name
 WoW.guild.name = ""                                        -- in a guild, its name unreadable
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("pas encore lue"), "the guild's name unreadable: waits for the roster (Codex on #218)")
 check(not chatHas("Hors de Parse Partout"), "  never the account's view")
 WoW.guild.name = homeName
@@ -462,6 +462,32 @@ eq(bq("Bruno Lefort"), nil, "  the newer one not asked before its own delay")
 Live.DELAY_MIN, Live.DELAY_MAX = dmin, dmax
 answer("Dora Faure", older)
 
+-- A finished pull's timers never move the next one on (V3): pull A answered
+-- at once, pull B started before A's first-line timer fires.
+fresh()
+local cool, dmin2, dmax2 = Live.COOLDOWN, Live.DELAY_MIN, Live.DELAY_MAX
+Live.COOLDOWN, Live.DELAY_MIN, Live.DELAY_MAX = 0, 5, 5
+local A = snapOf("core:orange", "Parse Orange", T + 130, BANKALT, 3, { ["2589"] = 75 })
+local B = snapOf("core:orange", "Parse Orange", T + 140, BANKALT, 3, { ["2589"] = 76 })
+announce("Bruno Lefort", Bank.Identity(A).text)
+untilAsked(Live.TICK * 2)
+local askedA = GetTime()
+answer("Bruno Lefort", A)
+eq(banks()["core:orange"].items["2589"], 75, "V3: pull A answered at once")
+clear()
+announce("Gaspard Roy", Bank.Identity(B).text)
+announce("Hugo Petit", Bank.Identity(B).text)
+untilAsked(Live.TICK * 2)
+eq(bq("Gaspard Roy"), Bank.Identity(B).text, "  pull B: Gaspard asked first")
+local askedB = GetTime()
+check(askedB - askedA < Live.FIRST, "  (before A's first-line timer)")
+WoW.advance(askedA + Live.FIRST + 0.5 - GetTime())
+eq(bq("Hugo Petit"), nil, "  A's timer fired: Hugo not asked, B keeps Gaspard")
+WoW.advance(askedB + Live.FIRST + 0.5 - GetTime())
+eq(bq("Hugo Petit"), Bank.Identity(B).text, "  Gaspard's own first-line timer: Hugo next")
+answer("Hugo Petit", B)
+Live.COOLDOWN, Live.DELAY_MIN, Live.DELAY_MAX = cool, dmin2, dmax2
+
 -- The switch off: inert.
 fresh()
 PP.Settings.SetBank(false)
@@ -474,7 +500,7 @@ WoW.advance(PP.Share.FIRST_MAX + PP.Share.DEBOUNCE + 1)
 eq(#sent("BK"), 0, "  no announcement")
 eq(Live.StateText(), nil, "  /pp erreurs: no sharing line")
 newChat()
-SlashCmdList.PARSEPARTOUT("banque")
+SlashCmdList.PARSEPARTOUT("banque texte")
 check(chatHas("désactivées"), "  /pp banque says it is off")
 PP.Settings.SetBank(true)
 

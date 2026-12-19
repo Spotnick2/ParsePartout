@@ -97,6 +97,7 @@ function Settings.SetLanguage(choice)
     PP.GroupesPanel.Refresh()
     PP.CraftersTab.Refresh()
     PP.GuildMapLive.Refresh()
+    PP.BankPanel.Refresh()
     PP.CoreLeadGate.Check()     -- the core invites' page, when loaded
     return true
 end
@@ -360,6 +361,8 @@ function Settings.SetBank(on)
     setOnByDefault("bank", on)
     PP.BankRecord.Toggled()
     PP.BankLive.Toggled()
+    PP.BankPanel.Toggled()
+    PP.Annuaire.Refresh()
     PP.Options.Refresh()
 end
 
@@ -491,6 +494,7 @@ local function helpLines()
         L("HELP_WHATSNEW"),
         L("HELP_GROUPS"),
         L("HELP_BANK"),
+        L("HELP_BANK_TEXT"),
     }
     -- The core invites (#107): only for a character the plugin has a mode for.
     if PP.CoreLeadGate.Available() and PP.CoreLeadGate.Mode() then lines[#lines + 1] = L("HELP_LEAD") end
@@ -531,10 +535,15 @@ local function slash(msg)
     elseif cmd == "groups" then
         PP.FinderTab.Open()
     elseif cmd == "bank" then
-        for _, line in ipairs(PP.BankLive.Lines()) do say(line) end
+        if arg == "texte" or arg == "text" then
+            for _, line in ipairs(PP.BankLive.Lines()) do say(line) end
+        else
+            PP.BankPanel.Toggle()
+        end
     elseif cmd == "demo" and PP.IsDev() then
         local which, rest = arg:match("^(%S*)%s*(.-)$")
         if which == "armurerie" or which == "armory" then PP.ArmoryDemo.Start(rest)
+        elseif which == "banque" or which == "bank" then PP.BankDemo.Start()
         else PP.GroupesDemo.Start(arg) end
     elseif cmd == "lead" and PP.CoreLeadGate.Available() then
         for _, line in ipairs(PP.CoreLeadGate.Command(arg)) do say(line) end

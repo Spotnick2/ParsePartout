@@ -970,6 +970,13 @@ function C_Item.GetItemInfo(link)
     local full = "|cffffffff|H" .. tostring(link):match("item:[%d:%-]*") .. "|h[" .. it.name .. "]|h|r"
     return it.name, full, it.quality
 end
+-- Money as the client writes it with coin icons (the bank window, #189): the
+-- stub writes "<g>g <s>s <c>c" so a test can read it.
+C_CurrencyInfo = {
+    GetCoinTextureString = function(copper)
+        return string.format("%dg %ds %dc", math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100)
+    end,
+}
 -- The item links a modified click handed to the client.
 WoW.modifiedClicks = {}
 function HandleModifiedItemClick(link) table.insert(WoW.modifiedClicks, link); return true end
@@ -1077,7 +1084,12 @@ end
 -- money, loaded = { [tab] = true } } or nil (no bank). A tab not `loaded`
 -- reads empty, as the client's unfilled cache does (FOREVER-PROBE.md, B2).
 -- GUILDBANKBAGSLOTS_CHANGED carries no tab, as on Forever.
-local BANK_LINK = "|cff1eff00|Hitem:%d:0:0:0:0:0:%d:0:30:0:0:0:0|h[Invented]|h|r"
+-- Forever's item string (CORE-BANK.md 7.1, V1): a suffix is a bonus ID,
+-- field 13 the count, then the IDs and a modifier; the 7th field empty.
+local function bankLink(id, bonus)
+    local tail = (bonus and bonus ~= 0) and ("1:" .. bonus .. ":1:28:2") or ""
+    return ("|cff1eff00|Hitem:%d::::::::30:1482:::%s|h[Invented]|h|r"):format(id, tail)
+end
 local function bankTab(tab)
     local b = WoW.guildBank
     return b and b.tabs[tab]
@@ -1098,7 +1110,7 @@ function GetGuildBankItemLink(tab, slot)
     local t = bankTab(tab)
     local s = t and t.slots[slot]
     if not s or s[4] or not WoW.guildBank.loaded[tab] then return nil end
-    return BANK_LINK:format(s[1], s[3] or 0)
+    return bankLink(s[1], s[3])
 end
 function GetGuildBankMoney() return WoW.guildBank and WoW.guildBank.money or 0 end
 function QueryGuildBankTab(tab) WoW.guildBankQueries[#WoW.guildBankQueries + 1] = tab end

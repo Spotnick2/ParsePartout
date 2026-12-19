@@ -739,6 +739,11 @@ local function build()
     groups:SetPoint("RIGHT", teams, "LEFT", -6, 0)
     groups:SetScript("OnClick", function() PP.FinderTab.Open() end)
     panel.groups = groups
+    -- The banks (#189): our bank window.
+    local bank = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    bank:SetSize(96, 22)
+    bank:SetScript("OnClick", function() PP.BankPanel.Toggle() end)
+    panel.bank = bank
 
     local search = CreateFrame("EditBox", nil, panel, "SearchBoxTemplate")
     search:SetSize(170, 20)
@@ -942,6 +947,13 @@ function Annuaire.Refresh()
     panel.teams:SetText(L("BUTTON_TEAMS"))
     panel.groups:SetText(L("BUTTON_GROUPS"))
     panel.groups:SetShown(PP.GroupesLive.On())
+    -- Left of Groupes, or of Équipes when Groupes is hidden (V11); shown while
+    -- the banks are on and the player may see at least one.
+    local banks = PP.BankLive.Banks()
+    panel.bank:SetText(L("BUTTON_BANK"))
+    panel.bank:SetShown(banks ~= nil and #banks > 0)
+    panel.bank:ClearAllPoints()
+    panel.bank:SetPoint("RIGHT", panel.groups:IsShown() and panel.groups or panel.teams, "LEFT", -6, 0)
     panel.versions:SetText(L("BUTTON_VERSIONS"))
     panel.versions:SetShown(PP.MayCheckVersions())
     panel.teams:ClearAllPoints()

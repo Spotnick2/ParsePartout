@@ -4,7 +4,8 @@
 14 findings (F1 to F14), all folded in, each change naming its finding. v3 also takes the owner's
 naming default (section 4); v3.1 the owner's order, the data before the view (section 11), with
 Codex's G1 to G3 (a second consult, consensus in one round). PR A, the probe, merged (#191,
-2026-12-17); PR B, the recording (#192, 2026-12-17); PR C, the sharing, is next (section 11).
+2026-12-17); PR B, the recording (#192, 2026-12-17); PR C, the sharing (#215, 2026-12-17), tried
+on two accounts; PR D, the view, is next (section 7, reviewed to consensus 2026-12-18).
 
 Some cores keep their bank alts in a guild of their own. Orange's is a guild named "Parse Orange",
 like the core itself: its guild bank
@@ -273,7 +274,8 @@ Each client that completes a pull announces it, so later clients find more holde
   exhausted, the next newest identity that is still newer than its own copy comes next (F8).
 - Requests to one holder go one at a time. A newer announcement while the window is open starts
   over.
-- With the view built, nothing is pulled while the window is closed.
+- The background pull stays with the view built (the trial showed it works, 7.6 supersedes
+  the earlier "nothing is pulled while the window is closed", V5).
 
 **Answer (F6, F9).** A holder answers a `BQ` only if all of these hold:
 - it came on `WHISPER`, in the live home guild;
@@ -315,39 +317,314 @@ screen; requests heard then are dropped, not queued.
 **A bank alt on an account with no Parse Partout character.** Its snapshots never leave that
 account. That is accepted for v1.
 
-## 7. The view
+## 7. The view (PR D)
 
-**Layout: the Warband Bank model, extracted (F11).** `PP.BankTabs` (pure) takes from AltStable's
-`WarbandTabs.lua` (MIT, the same author, credited):
-- the categories by `classID`;
-- the default tabs and the "Other" tab;
-- the distribution of items into tabs;
-- the Single and Combined pages.
+The owner's calls (2026-12-18):
+- AltStable's Warband Bank layout, in a native window with Forever's look (then dressed as the
+  game's guild bank, 7.2).
+- Single and Combined kept.
+- AltStable's bottom switch (Personal Bank / Warband) becomes **Banque de la guilde / Banque du
+  core**.
+- No separate trial release: B, C and D ship together.
+- `/pp banque` opens the window; the text list stays as `/pp banque texte`.
 
-It leaves out rulesets, factions, the tab editor and the `AltStableWarbandModel` global. The
-original reads `AltStable.RULESETS` when it loads, so a copy would fail without AltStable. The
-labels move to `Locale.lua`. The category tabs are **fixed defaults in v1** (section 12).
+The trial (two of the owner's accounts, 2026-12-17) showed the background pull works, so it stays:
+a bank is usually already there when the window opens. A guildmate who logs in after an
+announcement can wait up to about 15 minutes for one (Share's answer cooldown, then the pull
+delay). The window shortens that (7.6).
 
-The frames are Parse Partout's own: `AltStableWarband.lua`'s view is 3,500 lines tied to
-AltStable. Item cells use Parse Partout's clicks (`CraftersPanel.Modified`: Shift links, Ctrl
-dresses up), and the window has a search box.
+Reviewed with Codex (gpt-6.3-astra, high), consensus in 3 rounds (2026-12-18): findings V1 to
+V11, all accepted, each change below naming its own; V8 with our own watcher instead of a hook.
+V1 and V3 were bugs in the merged PRs B and C; D1 fixes them first, in their own commits.
 
-**The window:** `ParsePartoutBank`, a native `PortraitFrameTemplate` like `Window.lua`, movable,
-its place saved, closed by Esc. Its header:
-- the bank (« Guilde » or « Parse Orange », a choice only when the player may see more than one);
-- the gold;
-- « Relevé il y a 3 h », with the recorder's name on hover, marked as reported by the snapshot.
+### 7.1 Files
 
-An item's tooltip is the game's, plus « Dans la banque : 12 ».
+- **`BankTabs.lua`, pure.** It takes from AltStable's `Plugins/Warband/WarbandTabs.lua` (MIT, the
+  same author, credited in the file and in LICENSE) only:
+  - `CategoryOf(classID)`;
+  - the default tabs;
+  - `Distribute`, `Pages`, `RepairSelection`, `CombinedWindow`.
 
-**The entry points:**
-- `/pp banque` (`/pp bank`);
-- a « Banque » button in the Annuaire's header;
-- **a side tab on `GuildBankFrame`** while it is open, like GuildTab's on the guild window: no
-  field of Blizzard's frame written. It opens our window docked beside the bank (`Dock.lua`).
+  It leaves out rulesets, factions, the tab editor and its `AltStable.RULESETS` read. It adds:
+  - `Entries(snap, info)`: one entry per item key, with its count. `info(key)` is injected and
+    returns `icon, classID, name, quality`.
+  - The sort: class, then quality descending, then name, then id, then key, as AltStable's.
+  - `Match(entry, query)`: a plain, case-insensitive find on the name.
+  - `ItemString(key)`: `item:<id>` for a plain key, and for a suffixed one the measured form,
+    `item:<id>` then eleven empty fields (the enchantment's included), then `1:<bonus>`:
+    `item:14094::::::::::::1:12745`, `ArmorySheet.ItemString`'s layout and
+    `test_armory_sheet.lua`'s value, the test's expected literal.
+  - **V1, in `Bank.lua` (a fix to PR B):** Forever's random suffix is a **bonus ID**, not the
+    item string's 7th field, which is always empty (porting guide, the AH bonus IDs; AltStable's
+    `item:14094::::::::10:1482:::1:12745`). `Bank.ItemKey` reads field 13, the bonus count, and
+    keys an item with one or more bonus IDs `<id>:<first bonus>`. Over 82 143 measured links the
+    count was never more than 1. The wire format doesn't change. A snapshot recorded before the
+    fix has its suffixed copies summed under the plain id, and the next visit replaces it. The
+    fixtures in `test_bank.lua`, `test_bank_record.lua` and `wow_stubs.lua` take real-format links.
+  - Tests: `tests/test_bank_tabs.lua`.
+- **`BankPanel.lua`:** the window, built on first show.
+- **`BankDemo.lua`** (dev builds): `/pp demo banque` shows the window on an invented snapshot of
+  real client items. It is never stored, never sent and never announced.
+- **`BankGuildTab.lua`:** the side tab on `GuildBankFrame` (PR D2, 7.7).
 
-The minimap menu entry is cut from v1. The player's own bank (`BankFrame`) gets no tab: AltStable
-covers personal banks.
+### 7.2 The window
+
+**Dressed as the game's own guild bank** (the owner, 2026-12-17, on Astra's mockups for #220;
+`Blizzard_GuildBankUI.xml`, Mainline, build 71542: its textures, sizes and anchors). The first
+D1 window was AltStable's Warband look in a portrait frame; the owner chose this one before #220
+merged. The layout's logic stays: the tabs, Single and Combined, the paging and the states.
+
+`ParsePartoutBank` is a `BasicFrameTemplate` (the vault's own), through `API.SafeFrame` with a
+plain fallback. It is movable, its place saved (`bankWindowPoint`), and closed by Esc
+(`UISpecialFrames`) and its close button. 750 × 451: the vault's 428 and the tabs' names row
+Combined needs, the same in every view so nothing at the bottom moves on a switch; Single's
+columns sit centred, 11 px of black above and below (the owner and Astra, 2026-12-17). From the
+top:
+
+1. **The crest** above the frame: the vault's ornament (`UI-GuildBankFrame-EmblemBorder`) around
+   a tabard in four quarters.
+   - The bank of the player's own guild (its `src` is `API.GuildKey()`) wears the live tabard,
+     `GetGuildTabardFiles()`.
+   - Any other bank, or a guild without an emblem, wears Parse Partout's crest: our emblem
+     (`Media/BankCrest.tga`, 40 × 40, Astra's transparent redraw of the logo; `Logo.tga` is an
+     opaque square) on Parse Partout's own cloth and border. The window reads them from the
+     guild's tabard whenever it draws at home and keeps them for the account (`bankTabard`,
+     display only; never another guild's, never the plain white of a guild without an emblem),
+     so a core bank in another guild wears the guild's real colours with our sack in place of its
+     emblem (Astra on #220). An account never home since wears the client's royal blue cloth and
+     gold border (tier 0 pieces: `GuildTabardBackground` colour 31, 180123 and 180122;
+     `GuildTabardBorder` style 0 colour 16, 180195 and 180194; build 71542). The colour tables'
+     columns are Red, Blue, Green, as their header says: read as R, G, B, colours 22 and 12 drew
+     green and purple in game. Our emblem is never drawn over a live tabard.
+   - Every quarter is set on each draw, so nothing of the bank shown before stays.
+2. **The frame:** the red marble (`GuildVaultBG`), the metal border's outer and inner rings
+   (`Corners`, `VertTile`, `HorizTile`), and the black between them.
+3. **The title plate** (`UI-TabNameBorder`): the tab shown, « Matériaux (lecture seule) », or
+   « Côte à côte (lecture seule) », or, in a state without a grid, the bank's name; « (lecture
+   seule) » in a muted amber, apart from the name. The search
+   (`SearchBoxTemplate`) sits at the top right, where the vault has its own.
+4. **The grid:** the vault's slot columns (`UI-GuildBankFrame-Slots`, 100 × 311, two slots across
+   and seven down), the items in its slots, 37 px, a square quality border
+   (`Interface\Common\WhiteIconFrame`) and the count at the bottom right (`1.2k` past 999).
+   - Single shows one tab in the vault's seven columns, 98 slots. A longer tab stacks more bands
+     of columns below and scrolls, six columns across so the scroll bar has the seventh's room.
+   - Combined shows three tabs side by side, two columns each, the tab's icon and name above, with
+     « < » and « > » when there are more than three.
+5. **The rail**, outside the right edge: the vault's side tabs (`UI-GuildBankFrame-Tab`, the
+   quick-slot ring), the tabs on screen checked, their names in the tooltip. « Autre » appears
+   only while it has items.
+6. **Under the black:** the bank's name and, greyed, the guild it is read from; Un onglet and
+   Côte à côte on the right, where the vault has Retirer and Déposer, the chosen one edged in gold.
+7. **The money bar** (`ThinGoldEdgeTemplate`): « Relevé il y a 3 h » on the left (`Annuaire.Ago`;
+   its tooltip names the recorder as `/pp banque` does: « (ce compte) », « (non vérifié) » or
+   « un personnage hors de la guilde », and the fingerprint), « Mise à jour en cours… » while a
+   pull of the bank shown runs (V7), a newer record announced in gold, and the gold on the right
+   as the vault shows it, zeros included (« 580 0 0 », the client's `GOLD_AMOUNT_TEXTURE` and its
+   siblings, `GetMoneyString`'s; else `C_CurrencyInfo.GetCoinTextureString`, V2; « or inconnu »
+   when `m-`). In English the banks are « Guild Bank » and « Orange Core Bank » (Astra on #220).
+8. **The bank tabs** under the frame, the client's own bottom tabs (`PanelTabButtonTemplate`):
+   « Banque de la guilde », then one per core bank the player may see, « Banque du core Orange »;
+   the bank shown is the selected tab. A player who may see one bank still sees its tab, so the
+   window always says which bank it shows. Outside Parse Partout, where an account may hold
+   several ranks' guild banks, each guild bank's tab says its rank: « Banque de la guilde (rang 3) »
+   (V6). When they don't all fit, arrows page them, and a bank newly shown comes into view.
+
+A state without a grid (nothing known, announced, no items, no bank) shows its line in the black,
+with no columns, rail, search or views.
+
+**The tabs, fixed in v1.** Each has its French and English name in `Locale.lua`:
+- « Matériaux » (trade goods and reagents);
+- « Consommables »;
+- « Équipement »;
+- « Recettes »;
+- « Autre », for what no tab claims.
+
+They are AltStable's defaults: there is no tab editor and no gear. The selection
+(`bankTabSel`), the view (`bankView`) and the last bank shown (`bankShown`) are saved for the
+account. A player who never chose a view gets Combined (the owner, #220: a raider sees materials
+and consumables at once).
+
+### 7.3 The cells
+
+- **The entry's details:**
+  - `C_Item.GetItemInfoInstant` (V2) gives the icon and the class at once.
+  - `C_Item.GetItemInfo` gives the name, the quality and the full link, or nothing until the
+    client has it.
+  - For a suffixed key, the item string is asked first, then the plain id for a temporary name
+    only (AltStable's `BuildEntries`).
+  - An item not cached is asked once, through ArmoryDrawer's pair:
+    `C_Item.RequestLoadItemDataByID` and `ITEM_DATA_LOAD_RESULT`, redrawn on the next frame
+    with a token, coalesced. A token is dropped when the window hides, switches bank or turns
+    off (V4, V10).
+- **Its tooltip:** `GameTooltip:SetHyperlink(itemString)`, then a grey line « Dans la banque :
+  12 ». The tooltip is set again on the redraw after an item's data arrives (the client rebuilds
+  a cold tooltip and drops our line, AltStable's measure), and hidden when its cell changes item
+  or empties (V10).
+- **Its clicks:** Shift links it into the chat box and Ctrl dresses it up, through
+  `CraftersPanel.Modified`'s calls (`API.InsertLink`, `API.DressUpLink`), with the client's full
+  link for the exact item string. Without one yet, the click asks for it and does nothing; a
+  suffixed item is never linked by its plain id (V10). A plain click does nothing.
+- **The search** dims what doesn't match, in every column on screen, through `Directory.Lower`
+  (accents, V11). It never hides or reorders anything (AltStable's `ApplySearchDim`).
+
+### 7.4 Which banks, and their states
+
+**One list, two readers (V6).** `Live.Banks()` returns the banks the player may see now, each
+`{ key, snap, id, newest, holders, pulling }`, and both the window and `/pp banque`'s text read
+it. At home: `guild#<the player's rank>`, then each core bank `MaySee` allows **whose guild is
+still assigned**: a core whose assignment was cleared or refused gets no button. The window
+re-reads it on every redraw, and `bankShown` is only a preference: a bank no longer in the list
+(a demotion, a team change, a remap) clears the grid, the header and the tooltip at once, and the
+window falls back to the first bank listed.
+
+Each bank shows the stored snapshot, or one of these states (V7: an announcement may come from
+an offline holder, so nothing promises a transfer):
+- **Nothing known:** « Aucun relevé de cette banque pour l'instant. »
+- **Announced, not received:** « Un relevé est annoncé, pas encore reçu. »
+- **A newer one announced** over the shown snapshot: a gold line under the header, « Un relevé
+  plus récent est annoncé. »
+- **Old:** past 7 days, « Relevé il y a 9 j » is drawn in orange (AltStable's `BANK_STALE`).
+
+Outside Parse Partout (a bank alt, #217), the window shows what `/pp banque` shows there: the
+account's banks, a core's only while `bankSources` still gives its guild to that core. There are
+no holders and no pulls. In a guild whose name can't be read yet, the window waits like
+`/pp banque` (#218).
+
+The window redraws on `BankRecord.OnChange` ("saved", "resolved"), on BankLive's new
+`Live.OnChange` (a snapshot taken from the wire, an announcement heard, a pull started or ended),
+and on the roster's "rows" and "guild" notifications (V6: outside Parse Partout a guild change
+can be followed by "same"). It reads everything through `Live.Banks()`, so it keeps no copy of
+its own.
+
+### 7.5 Entry points
+
+- `/pp banque` (`/pp bank`) opens or closes the window. `/pp banque texte` (`/pp bank text`) is
+  today's list. The help lines name both.
+- **A « Banque » button in the Annuaire's header**, left of « Groupes », or of « Équipes » when
+  « Groupes » is hidden (V11), shown while `bank` is on and the player may see at least one bank.
+  `Settings.SetBank` refreshes it, and `Settings.SetLanguage` the window (V11).
+- **The minimap button:** none in v1, as decided. Shift-left-click stays the board's.
+- **The side tab on `GuildBankFrame`:** PR D2 (7.7).
+
+### 7.6 The window starts pulls
+
+`Live.Want(key)`, called when the window shows a bank, when the player switches to it, and when
+an announcement arrives for the bank shown (V7), starts a pull at once for that bank, through the
+same `candidates()`, `start()`, assembly and answer paths as a background pull (V5), when all of
+these hold:
+- an online, untried holder announces an identity newer than our copy;
+- no pull is running;
+- `busy()` says nothing (combat, a loading screen, chat lockdown, a raid, a battleground);
+- **no pull of any kind started in the last 60 s** (the existing `lastStart`, V5). One holder
+  may announce two banks, and its per-asker cap would refuse the second within its minute.
+
+It skips the 60-300 s delay and the 10-minute cooldown, which only space the background pulls
+of a guild where everyone hears the same announcement. A window is one player's click, and its
+pull counts in the background's cooldown like any other.
+
+**V3, in `BankLive.lua` (a fix to PR C):** a pull's timers check the pull they belong to, not
+only its generation. Each new pull restarted its generation at 1, so the first-line timer of a
+pull just finished could advance the next one. `ask()` captures the pull table and its callbacks
+require `P == pull and P.gen == gen`. The background's 10-minute cooldown hid it.
+
+It changes nothing on the answering side: the asker's limits (one answer per asker a minute,
+four a minute, two at once) still bound what a holder sends, and the order is the same: newest
+identity first, holders by name, then the next identity.
+
+Not done: an `AQ BK` at window open. Records persist across sessions (`bankAnnounces`), so a
+player usually already knows the holders. A newcomer's first session can still wait out Share's
+answer cooldown.
+
+### 7.7 PR D2: the side tab on `GuildBankFrame`
+
+- `Blizzard_GuildBankUI` loads on demand. The tab is built at its `ADDON_LOADED`, or at once if
+  it is already loaded. It is our own `RightSideTabTemplate` button, parented to
+  `GuildBankFrame`, outside Blizzard's `BankTabs` and `Tabs` arrays, shown with the frame
+  (`HookScript("OnShow")`) and placed at once when the frame is already shown.
+- **Its place (V8):** under the lowest **shown** `GuildBankTab<n>` (one to eight, enabled or
+  not: the money log disables them without hiding them), or at the first tab's place when none
+  shows. Blizzard's `UpdateTabs` shows and hides them from many paths (a purchase, the leader's
+  purchase tab, a mode change), so our tab watches: its own `OnUpdate`, throttled to 0.25 s,
+  re-anchors it when the lowest shown tab changes. No Blizzard method is hooked and no field of
+  its frame written (GuildTab's and GuildMapLive's rule).
+- Its icon is Parse Partout's logo, and its tooltip « Banques Parse Partout ». A click opens our
+  window on the bank of the guild whose vault this is, decided as `BankRecord`'s vault does
+  (`API.GuildKey()`, then `bankSources[Bank.NameKey(guild)]`, V8):
+  - Parse Partout's own vault: the guild's bank at the player's rank;
+  - a core's bank guild: that core's bank, its empty state when no snapshot is held yet. Never
+    another bank.
+- **Docking (V9):** our window is placed with its own `SetPoint` beside the vault's right edge,
+  clear of the vault's side tabs and ours, or in its usual place when it wouldn't fit on screen.
+  The docked place is never saved over the player's `bankWindowPoint`. `Dock.lua` isn't used.
+- The tab is not shown on a vault whose guild is neither Parse Partout nor a core's bank guild.
+- A hidden tab gets no `OnUpdate`, so its showing is decided apart from its placing: the frame's
+  `OnShow`, the end of combat and the switch turned on show it again while the vault stays open;
+  once shown, its watcher keeps it placed.
+
+### 7.8 The switch, combat, saved data
+
+- **`bank` off:** the window closes and can't open, the Annuaire button and the side tab hide,
+  and `/pp banque` says it is off. Nothing is sent or pulled.
+- **Combat and loading screens (V4, the standing rule):** the window doesn't open then (one line
+  in chat says why), and an open one closes at `PLAYER_REGEN_DISABLED` or a loading screen, its
+  tooltip and its queued redraw dropped. The side tab hides in combat. Background pulls keep
+  their own guards. It isn't drawn while hidden.
+- **Saved data:** only the display choices, `bankWindowPoint`, `bankView`, `bankTabSel` and
+  `bankShown`, and the crest's `bankTabard` (Parse Partout's cloth and border file ids), all
+  account-wide. Nothing about another player.
+
+### 7.9 Tests
+
+- **`test_bank_tabs.lua`, pure:**
+  - categories and the distribution, with « Autre » only when needed;
+  - the pages, a repaired selection, Combined's sticky window and paging;
+  - the sort, the search match (accents), the item strings.
+- **`test_bank.lua`, V1:** two real-format links of one id with different bonus IDs, recorded,
+  carried in the payload and rebuilt as two item strings; a plain link; a link with a modifier
+  after its bonus list.
+- **`test_bank_panel.lua`, on the stub client:**
+  - the window opens and closes, and its place is saved;
+  - the header: name, guild, gold, age, recorder;
+  - the grid: counts, the vault's slot columns, a long tab's second band;
+  - Single and Combined;
+  - the rail and « Autre »;
+  - the bank tabs, for one bank, two cores and too many to fit;
+  - the crest: the own guild's tabard, our emblem elsewhere, nothing left from the bank before;
+  - the four states;
+  - the search dims;
+  - a tooltip's line;
+  - Shift and Ctrl clicks;
+  - an item's details arriving late, and the redraw;
+  - `Want`: starts at once, not in combat, not within 60 s of any pull, not while a pull runs;
+    again on an announcement for the bank shown; an offline-only announcement starts nothing
+    until a holder comes online (V7);
+  - V3: pull A completes, pull B starts, A's first-line timer fires: B is untouched;
+  - V5: one holder announcing two banks, the second asked within its minute;
+  - V6: an authorized snapshot shown, then a demotion, a team removed, the guild cleared or
+    remapped, while a cell is hovered: the grid and the tooltip clear; a saved `bankShown` on a
+    character of another rank; an unreadable guild name;
+  - V4, V10: a redraw queued, then a bank switch, a close, the switch off or combat before it
+    fires; a cold tooltip set again;
+  - outside Parse Partout;
+  - the switch off;
+  - `/pp banque` and `/pp banque texte`;
+  - the Annuaire button.
+- **`test_bank_guildtab.lua` (D2):** a stub `GuildBankFrame`; the tab's place under the lowest
+  shown bank tab, with none shown, with the leader's purchase tab, after a purchase while open,
+  in each of the four modes; the docking; which bank it opens, and the empty state; hidden in
+  combat and on another guild's vault.
+- **`test_methods`** exercises the window and the side tab explicitly, since it checks only the
+  methods its own paths call.
+
+### 7.10 Delivery
+
+- **D1:** first the V1 and V3 fixes, each its own commit; then `BankTabs.lua`, `BankPanel.lua`,
+  `BankDemo.lua`, `Live.Banks`, `Live.Want` and `Live.OnChange`, `/pp banque` and its `texte`,
+  the Annuaire button, the Locale keys, and the plan's in-game checklist.
+- **D2:** the side tab on `GuildBankFrame`.
+
+Then the release prep for v1.10.0: the README, the CurseForge page and the changelog, French
+first.
 
 ## 8. Settings, packaging
 
@@ -485,12 +762,27 @@ only between the owner's own characters, never on GUILD or a channel.
     same fingerprint on both; `ParsePartoutDB.banks` holds it;
   - a character not allowed to see it never receives it; Bugsy shows nothing on either;
   - a new deposit, recorded again: the other client picks it up after the 10 min cooldown.
-- **The trial:** B and C ship in a release with no window. The guild records and shares; the
-  owner checks on their own clients that each bank arrives whole and stays current (`/pp banque`,
-  `/pp erreurs`, Bugsy) and how the traffic behaves.
-- **D, after the trial, when the owner decides:** the view (`BankTabs.lua`, `BankPanel.lua`), the
-  entry points, the rest of the Options page; the window then starts pulls, and the background
-  pull stays or goes on what the trial shows.
+- **The trial** ran on the owner's two accounts (2026-12-17, #189): recording, announcing and
+  the pull worked, the same fingerprint on both. The owner then chose to ship B, C and D in one
+  release (section 1).
+- **D1 (the window, section 7):** `BankTabs.lua`, `BankPanel.lua`, `BankDemo.lua`;
+  `Live.Banks`, `Live.Want`, `Live.OnChange`; `/pp banque` opens the window, `/pp banque texte`
+  keeps the text; the Annuaire's « Banque » button. The background pull stays.
+
+  Its in-game checklist (`/pp demo banque` on a dev build first, then the owner's two clients):
+  - `/pp demo banque`: the window's look (the vault's frame, crest, slot columns, side tabs and
+    bottom tabs, against the vault itself), Un onglet and Côte à côte, the rail with « Autre », the
+    arrows in Côte à côte, the search dimming, the tooltips with « Dans la banque : N », Maj-clic
+    and Ctrl-clic on a cloak with a suffix, the window moved and its place kept after `/reload`;
+  - the Annuaire's « Banque » button left of Groupes (or of Équipes when Groupes is hidden);
+  - the real banks: the guild's and a core's, the header (guild, gold, age, the recorder in the
+    tooltip), the bank tabs, the live tabard on the guild's own bank;
+  - opening on a bank whose newer record is announced: « Mise à jour en cours… », then the new
+    snapshot without reopening;
+  - combat or a loading screen: the window closes and won't open, one line says why;
+  - on the bank alt outside Parse Partout: the account's banks, the guild bank with its rank;
+  - Bugsy shows nothing.
+- **D2 (section 7.7):** the side tab on `GuildBankFrame`.
 
 ## 12. Settled with Codex, and the owner's open call
 
