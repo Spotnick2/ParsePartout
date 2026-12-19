@@ -50,6 +50,11 @@ local DEFAULTS = {
     raidHelpers = true,  -- the raid and dungeon helpers (#194, RaidGate.lua): its switch; off, never loaded, inert
     raidRepair = true,            -- ...and under it, the repair warning on entering a raid (#195)
     raidRepairThreshold = 50,     -- ...below this durability, in percent: 25, 50 or 75
+    raidTools = false,            -- ...the raid tools bar (#206), opt-in; its place is raidToolsPos, saved when dragged
+    raidToolsMarks = true,        -- ...its marks section
+    raidToolsPull = true,         -- ...its ready check and pull section
+    raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
+    raidToolsLock = false,        -- ...locked in place
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -99,6 +104,7 @@ function Settings.SetLanguage(choice)
     PP.GuildMapLive.Refresh()
     PP.BankPanel.Refresh()
     PP.CoreLeadGate.Check()     -- the core invites' page, when loaded
+    PP.RaidGate.Apply()         -- the raid plugin's texts, when loaded
     return true
 end
 
@@ -388,6 +394,36 @@ function Settings.SetRaidRepairThreshold(percent)
     end
     if not valid then return false end
     if percent == DEFAULTS.raidRepairThreshold then PP.db.raidRepairThreshold = nil else PP.db.raidRepairThreshold = percent end
+    PP.Options.Refresh()
+    return true
+end
+-- The raid tools bar (#206, docs/RAID-HELPERS.md section 8): its switch,
+-- off by default, loads the plugin like any feature; its finer settings
+-- reach a running bar through Gate.Apply (its layout waits for the end of
+-- combat there).
+function Settings.SetRaidTools(on)
+    setOnByDefault("raidTools", on)
+    PP.RaidGate.Toggled()
+    PP.Options.Refresh()
+end
+local function setRaidTools(key, on)
+    setOnByDefault(key, on)
+    PP.RaidGate.Apply("tools")
+    PP.Options.Refresh()
+end
+function Settings.SetRaidToolsMarks(on) setRaidTools("raidToolsMarks", on) end
+function Settings.SetRaidToolsPull(on) setRaidTools("raidToolsPull", on) end
+function Settings.SetRaidToolsLock(on) setRaidTools("raidToolsLock", on) end
+Settings.RAID_TOOLS_SECONDS = { 5, 10, 15 }
+-- False for seconds that aren't one of the choices; the setting is left as it was.
+function Settings.SetRaidToolsPullSeconds(seconds)
+    local valid = false
+    for _, s in ipairs(Settings.RAID_TOOLS_SECONDS) do
+        if seconds == s then valid = true end
+    end
+    if not valid then return false end
+    if seconds == DEFAULTS.raidToolsPullSeconds then PP.db.raidToolsPullSeconds = nil else PP.db.raidToolsPullSeconds = seconds end
+    PP.RaidGate.Apply("tools")
     PP.Options.Refresh()
     return true
 end

@@ -1,0 +1,93 @@
+-- Tools.lua: the raid tools bar's core, pure (#206, docs/RAID-HELPERS.md
+-- section 8). Every client read is handed in: ToolsLive.lua feeds it.
+--
+-- The order « Suivante » walks, who may use the bar, which buttons it shows,
+-- and the countdown button's state. Measured by the probe's outils (M13, run
+-- #844, 71542): `set` keeps a mark already there, a plain member's clicks
+-- are refused silently, UnitIsGroupAssistant already reads true under
+-- « tout le monde est assistant », and a countdown that runs out fires no
+-- CANCEL_PLAYER_COUNTDOWN.
+
+local _, ns = ...
+if not ns.ok then return end
+
+local Tools = {}
+ns.Tools = Tools
+
+-- The marks, skull first (the client's indices: 8 skull ... 1 star).
+Tools.MARKS = { 8, 7, 6, 5, 4, 3, 2, 1 }
+-- « Suivante »'s order: skull, cross, moon, square (the issue's). Past its
+-- last mark it stays on the last.
+Tools.ORDER = { 8, 7, 5, 6 }
+Tools.PULL_SECONDS = { 5, 10, 15 }
+Tools.DEFAULT_PULL = 10
+-- A countdown whose time left can't be read shows « Annuler » this long.
+Tools.UNKNOWN_COUNTDOWN = 15
+
+-- The next cursor after an eligible click, never past the order's end.
+function Tools.Advance(cursor)
+    return math.min((cursor or 1) + 1, #Tools.ORDER)
+end
+
+-- Whether a left release on « Suivante » advances the order: out of
+-- combat (an attribute can't change in combat), the feature on, the player
+-- allowed, and a target. A mark can't be read back (secret): each eligible
+-- click counts.
+function Tools.Advances(t)
+    return t.combat ~= true and t.on == true and t.allowed == "yes" and t.target == true
+end
+
+-- Who may use the bar: "yes" (leader or assistant, which « tout le monde
+-- est assistant » already makes true), "no", or "unknown" when a read is
+-- secret or missing. A readable true settles it whatever the other says.
+function Tools.Permission(leader, assistant, isSecret)
+    local unknown = false
+    local reads = { leader, assistant }
+    for i = 1, 2 do
+        local v = reads[i]
+        if isSecret(v) or type(v) ~= "boolean" then
+            unknown = true
+        elseif v then
+            return "yes"
+        end
+    end
+    return unknown and "unknown" or "no"
+end
+
+-- The buttons shown, left to right, from the two sections' switches.
+function Tools.Layout(marks, pull)
+    local keys = {}
+    if marks then
+        for _, m in ipairs(Tools.MARKS) do keys[#keys + 1] = "mark" .. m end
+        keys[#keys + 1] = "clear"
+        keys[#keys + 1] = "next"
+    end
+    if pull then
+        keys[#keys + 1] = "ready"
+        keys[#keys + 1] = "pull"
+    end
+    return keys
+end
+
+-- The pull's seconds: one of PULL_SECONDS, else the default.
+function Tools.PullSeconds(n)
+    for _, s in ipairs(Tools.PULL_SECONDS) do
+        if n == s then return s end
+    end
+    return Tools.DEFAULT_PULL
+end
+
+-- The countdown button's state: until when it reads « Annuler ». A start
+-- sets it from the time left (a secret or unreadable one: UNKNOWN_COUNTDOWN),
+-- a new start replaces it, a cancel clears it, and it runs out by itself (a
+-- natural end fires nothing).
+function Tools.Started(now, remaining, isSecret)
+    if isSecret(remaining) or type(remaining) ~= "number" or remaining <= 0 then
+        return now + Tools.UNKNOWN_COUNTDOWN
+    end
+    return now + remaining
+end
+
+function Tools.Running(untilTime, now)
+    return untilTime ~= nil and now < untilTime
+end

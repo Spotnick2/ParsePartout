@@ -3,6 +3,29 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## Unreleased
+
+- **Nouveau : la barre d'outils de raid**, pour le meneur du raid et ses assistants. Les huit
+  marques sur votre cible, **Effacer** (clic droit : toutes les marques), **Suivante**, qui
+  passe d'elle-même du crâne à la croix, à la lune puis au carré, un **Appel** et un **Pull**
+  de 10 secondes (5 ou 15 à votre choix), qui devient **Annuler** pendant le compte à rebours.
+  Ce sont les marques, l'appel et le compte à rebours du jeu : tout le raid les voit, même sans
+  Parse Partout. La barre se montre seulement en groupe de raid, dans un raid, et reste en
+  combat ; sans les droits de meneur ou d'assistant, elle s'estompe et dit pourquoi. Glissez-la
+  par le logo, ou verrouillez-la. Désactivée par défaut : Options > Parse Partout > **Raid et
+  donjons**.
+
+---
+
+- **New: the raid tools bar**, for the raid's leader and assistants. The eight marks on your
+  target, **Clear** (right-click: every mark), **Next**, which moves on by itself from the skull
+  to the cross, the moon and the square, a **Ready** check and a 10-second **Pull** (5 or 15 if
+  you prefer), which turns **Cancel** while the countdown runs. They're the game's own marks,
+  ready check and countdown: the whole raid sees them, even without Parse Partout. The bar shows
+  only in a raid group, in a raid, and stays in combat; without the leader's or an assistant's
+  rights it fades and says why. Drag it by the logo, or lock it. Off by default: Options >
+  Parse Partout > **Raids and dungeons**.
+
 ## v1.10.0
 
 - **Nouveau : les banques de guilde, relevées et partagées.** Quand vous ouvrez le coffre de

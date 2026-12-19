@@ -30,6 +30,7 @@ Gate.ADDON = "ParsePartout_Raid"
 -- from here, so the two can't disagree.
 Gate.FEATURES = {
     { key = "repair", setting = "raidRepair", where = { raid = true } },
+    { key = "tools", setting = "raidTools", where = { raid = true } },
 }
 
 -- "idle", "waiting" (for the end of combat), "loaded" or "refused".
@@ -133,6 +134,16 @@ end
 -- A switch changed (Settings.SetRaidHelpers and each feature's): on, the gate
 -- is read; off, a loaded plugin turns that feature off in its Refresh.
 function Gate.Toggled() Gate.Check() end
+
+-- A feature's finer setting or the language changed: a loaded plugin's
+-- features take it (PP.Raid.Apply); nothing loads for it.
+function Gate.Apply(key)
+    if status ~= "loaded" then return end
+    local Raid = rawget(PP, "Raid")
+    if type(Raid) ~= "table" or type(Raid.Apply) ~= "function" then return end
+    local ok, err = pcall(Raid.Apply, key)
+    if not ok then API.Fail("raid apply", err) end
+end
 
 local entry = CreateFrame("Frame")
 entry:SetScript("OnEvent", function() Gate.Check() end)

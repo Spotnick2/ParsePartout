@@ -357,18 +357,26 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   addon in the same zip, `ParsePartout_Raid`, from **`Plugins\Raid\`** (`Contract.lua`, as
   CoreLead's; `Raid.lua` the framework: `ns.Feature{ key, Enable(ctx), Disable }`,
   `PP.Raid.Refresh()` enables, disables, or both on a context change (raid A to raid B), each
-  call pcall'd, an activation number per feature (`ns.Current`) for anything delayed;
+  call pcall'd, an activation number per feature (`ns.Current`) for anything delayed, and
+  `PP.Raid.Apply(key)` for a feature's finer setting or the language (`Gate.Apply`);
   `Repair.lua` and `RepairLive.lua`, the repair warning #195: one scan of the equipped
   durability per raid entry, strictly below `raidRepairThreshold` (25/50/75), our own large
-  line, a chat line and the raid warning's sound, waiting for the end of combat). **`RaidGate.lua`**
+  line, a chat line and the raid warning's sound, waiting for the end of combat;
+  `Tools.lua` (pure) and `ToolsLive.lua`, the raid tools bar #206, `raidTools` **off by
+  default**: the eight marks, « Effacer », « Suivante » (skull, cross, moon, square) as
+  Blizzard's secure `raidtarget` action, « Appel » and « Pull » (`C_PartyInfo`), shown by an
+  `[@raid1,exists]` driver, dimmed and greyed only without leader or assistant, never for
+  combat; one `reconcile` changes the protected side, out of combat or at its end (Disable,
+  Apply, a drag's stop); its place `raidToolsPos`). **`RaidGate.lua`**
   loads it: `Gate.FEATURES` (each feature's key, setting and instance types, which the
   plugin reads), the switch `raidHelpers` on, a feature on and running in `IsInInstance`'s type,
   out of combat (the lockdown OR `UnitAffectingCombat("player")`: after a `/reload` in combat the
   lockdown reads false at the world entry, raidseul run #816), at every
   `PLAYER_ENTERING_WORLD` and switch change; a refusal recorded once, never retried;
   `Gate.Context()`, `Gate.Runs(key, kind)`, `StateText()` for `/pp erreurs`. Options page
-  « Raid et donjons ». Tests: `tests\test_raid.lua`. Measured: the probe's `raidseul`
-  (FOREVER-PROBE.md), and its passive repair bot watcher (M6c, #196).
+  « Raid et donjons ». Tests: `tests\test_raid.lua`, `tests\test_raid_tools.lua`. Measured: the
+  probe's `raidseul` (FOREVER-PROBE.md), its passive repair bot watcher (M6c, #196), and
+  `outils` (M13, run #844, the bar's secure buttons and permissions).
 - **The guild on the world map (#173), `docs/GUILD-MAP.md`:** how many guildmates are online in
   each zone, from the roster's zone text alone (never a position; nothing sent). **`GuildMap.lua`**
   (the core, pure: places, a bubble per direct child of the map shown, the corner badge),
