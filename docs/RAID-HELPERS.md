@@ -516,8 +516,11 @@ its key in its top right, the way action bars do (`ActionBarActionButtonMixin:Up
 - **`Tools.Grid`** (pure) places the cells. It follows Apotheca's `GridLayout`:
   - horizontal, the buttons flow left to right in `rows` rows;
   - vertical, top to bottom in `rows` columns.
-- **Dividers and handle:** a single line keeps its dividers, turned sideways in a column; a grid of
-  two lines or more has none. The handle sits on the left of a horizontal bar and on top of a
+- **Dividers and handle:** a divider stands inside a line wherever the section changes, turned
+  sideways in a column; none at a line's start, the break itself separating. In a grid of two
+  lines or more (#245, the owner), a line with dividers is longer, so each line is centred on
+  the longest, which sets the bar's length; the lines keep the same count of buttons, and the
+  three textures suffice (there are only three section changes). The handle sits on the left of a horizontal bar and on top of a
   vertical one, 28 px beside 32 px icons. The frame and rim scale with the icon.
 - **Never off the screen** (Codex on #232): when the bar's length (the grid, the handle and the
   padding) would pass the screen's (UIParent's height, or width), `Tools.Fit` adds lines until
@@ -728,7 +731,8 @@ d'outils de raid » first (off by default).
     the dividers with a section turned off.
 11. **The layout (#233):** the bar's own page.
     - Vertical: the handle on top, the dividers lying sideways.
-    - Two rows, then three columns.
+    - Two rows, then three columns: a divider inside a row where the section changes, each row
+      centred (#245).
     - The size at 20 and at 60, the padding at 0.
     - The sliders' ends and values, greyed with the bar off.
     - A change in a fight comes at its end.

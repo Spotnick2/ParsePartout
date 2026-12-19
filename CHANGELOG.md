@@ -18,7 +18,8 @@ Release notes are in French first, then English.
   défaut, les donjons ou le monde extérieur si vous les cochez. Elle reste en combat ; sans les
   droits nécessaires, elle s'estompe et dit pourquoi (en groupe, tout le monde peut marquer,
   mais l'appel et le pull restent au meneur). Glissez-la par le logo, ou verrouillez-la.
-  Horizontale ou verticale, sur une à quatre rangées, la taille et l'espacement des icônes à
+  Horizontale ou verticale, sur une à quatre rangées (chacune centrée, un séparateur entre
+  ses groupes de boutons), la taille et l'espacement des icônes à
   votre goût, sur sa propre page d'options. Elle peut aussi porter les signaux du jeu
   (**Attaquer**, **Aider**, **Avertissement**, **J'arrive**) : une case à cocher. Ceux-là sont
   à tout le groupe, meneur ou non, sauf si le meneur les a réservés (Restreindre les
@@ -44,7 +45,8 @@ Release notes are in French first, then English.
   group in the content you choose: raids by default, dungeons or the open world if you tick
   them. It stays in combat; without the rights it needs it fades and says why (in a party anyone
   can mark, but the ready check and pull stay the leader's). Drag it by the logo, or lock it.
-  Horizontal or vertical, on one to four rows, with the icons' size and spacing to your taste,
+  Horizontal or vertical, on one to four rows (each centred, a divider between its groups of
+  buttons), with the icons' size and spacing to your taste,
   on its own options page. It can also carry the game's pings (**Attack**, **Assist**,
   **Warning**, **On My Way**): one tick box. Those are the whole group's, leader or not,
   unless the leader restricted them (Restrict Pings To: they then grey out, and their tooltip
