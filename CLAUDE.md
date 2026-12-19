@@ -10,7 +10,10 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.9.0** (2026-12-17: the alts recognised and shared, #5, PRs #180 to #183, #186, #188;
+**Status: v1.10.0** (2026-12-19: the guild's banks, recorded, shared and shown from anywhere, #189,
+PRs #191, #192, #215, #218, #220, #225; the raid and dungeon helpers' plugin and its repair
+warning, #194, #195, PRs #216, #219).
+v1.9.0 (2026-12-17: the alts recognised and shared, #5, PRs #180 to #183, #186, #188;
 a guildmate's main in chat, #63, PR #184).
 v1.8.0 (2026-12-17: the guild on the world map, #173, PR #175, its corner badge the
 switch, #176, PR #177; the French names of the server-added items, #162, PR #163).
