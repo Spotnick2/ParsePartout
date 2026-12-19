@@ -34,6 +34,8 @@ Gate.FEATURES = {
     { key = "repair", setting = "raidRepair", where = { raid = true } },
     { key = "tools", setting = "raidTools",
         where = { raid = "raidToolsRaid", party = "raidToolsDungeon", none = "raidToolsWorld" } },
+    -- The missing buffs report (#205): wherever a group checks, town included.
+    { key = "report", setting = "raidReadyReport", where = { raid = true, party = true, none = true } },
 }
 
 -- "idle", "waiting" (for the end of combat), "loaded" or "refused".

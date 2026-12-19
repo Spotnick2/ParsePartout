@@ -767,6 +767,11 @@ d'outils de raid » first (off by default).
 
 ## 9. Step 4a: the missing buffs in raid chat (#205)
 
+**Built** (its PR, 2026-12-19): `Tools/raid_buffs.py` and `Plugins/Raid/BuffsData.lua`,
+`Report.lua`, `ReportLive.lua`, `API.GroupChat` and `API.ChatLockdown` (Compat), « Buffs » on
+the bar; tests `tests/test_raid_report.lua` and `Tools/tests/test_raid_buffs.py`. Unmeasured:
+M16b, its first raid night (9.6).
+
 The owner's scope (2026-12-19, on #205): when the leader or an assistant starts a ready check,
 their client posts who is missing a class buff or Well Fed to the group, in RaidBuffStatus's
 format (behaviour only, All Rights Reserved), and a button on the bar posts the same list on
@@ -889,7 +894,9 @@ In the communications' language (`PP.LComm`), each line 255 bytes at most:
   it has, unknown), `Report.Missing(members, rules)`, `Report.Lines(missing, L, inRaid)`. Every
   client call injected.
 - **`Plugins/Raid/ReportLive.lua`**: `READY_CHECK` while enabled, the checks, the sends; the bar's
-  button calls `ReportLive.Post("manual")`. The plugin's TOC loads `BuffsData.lua`, `Report.lua`
+  button calls `ReportLive.Post("manual")`. Its Enable and Disable call the bar's
+  `ToolsLive.ReportChanged()`, which lays the bar out again (at the fight's end in one), so «
+  Buffs » follows the report whatever turned it on or off. The plugin's TOC loads `BuffsData.lua`, `Report.lua`
   and `ReportLive.lua` before the bar's files.
 - **Options**, « Raid et donjons »: the switch « Annoncer les buffs manquants à l'appel » and its
   grey line on what is sent and where; the bar's page gets nothing (the button follows the
@@ -916,4 +923,7 @@ Two characters grouped, then a raid group, in the open world, then in a raid ins
 2. A check from the raid frame and from `/readycheck`: the lines too.
 3. The other client starts a check as assistant: only it posts.
 4. As a plain member: the bar's « Buffs » greyed, nothing posted.
-5. In a raid instance: the lines, or `/pp erreurs` saying why not.
+5. In a raid instance: the lines, or `/pp erreurs` saying why not: a line refused (« la
+   discussion est bloquée ici »), or a ready check that came while the chat was locked (« Un
+   appel a eu lieu pendant que la discussion était bloquée »), recorded without reading who
+   started it.

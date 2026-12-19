@@ -178,7 +178,8 @@ function Tools.Binding(key)
     return nil
 end
 
-function Tools.Layout(marks, pull, pings)
+-- `buffs`: the missing buffs report active (#205), « Buffs » after « Appel ».
+function Tools.Layout(marks, pull, pings, buffs)
     local keys = {}
     if marks then
         for _, m in ipairs(Tools.MARKS) do keys[#keys + 1] = "mark" .. m end
@@ -190,6 +191,7 @@ function Tools.Layout(marks, pull, pings)
     end
     if pull then
         keys[#keys + 1] = "ready"
+        if buffs then keys[#keys + 1] = "buffs" end
         keys[#keys + 1] = "pull"
     end
     return keys

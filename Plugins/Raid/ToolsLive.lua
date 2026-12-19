@@ -507,6 +507,15 @@ local function pullClick()
     if not active or permission() ~= "yes" then return end
     call("DoCountdown", running() and 0 or pullSeconds())
 end
+-- « Buffs » (#205): the report's own entry point, which refuses at once
+-- when the report isn't active (a relayout held by a fight included).
+local function reportOn()
+    local r = ns.ReportLive
+    return r ~= nil and r.Active() == true
+end
+local function buffsClick()
+    if active and ns.ReportLive then ns.ReportLive.Post("manual") end
+end
 
 local function build()
     bar = CreateFrame("Frame", "ParsePartoutRaidTools", UIParent)
@@ -602,6 +611,8 @@ local function build()
 
     buttons.ready = plain(function() readyClick() end, function() return L("RAID_TOOLS_READY"), L("RAID_TOOLS_READY_TIP") end,
         "Interface\\RaidFrame\\ReadyCheck-Ready", 4)
+    buttons.buffs = plain(function() buffsClick() end, function() return L("RAID_TOOLS_BUFFS"), L("RAID_TOOLS_BUFFS_TIP") end,
+        "Interface\\Icons\\Spell_Holy_WordFortitude", 0)
     buttons.pull = plain(function() pullClick() end, function()
         if running() then return L("RAID_TOOLS_CANCEL"), L("RAID_TOOLS_CANCEL_TIP") end
         return L("RAID_TOOLS_PULL", pullSeconds()), L("RAID_TOOLS_PULL_TIP", pullSeconds())
@@ -750,7 +761,7 @@ end
 -- the bar's size and its saved place. Returns how many buttons show.
 local function layout()
     local keys = Tools.Layout(PP.db.raidToolsMarks ~= false, PP.db.raidToolsPull ~= false,
-        PP.db.raidToolsPings == true)
+        PP.db.raidToolsPings == true, reportOn())
     for _, b in pairs(buttons) do b:Hide() end
     for _, d in ipairs(dividers) do d:Hide() end
     pingMacros()
@@ -814,7 +825,7 @@ end
 local function refresh()
     if not bar then return end
     local can = active and permission() == "yes"
-    for _, key in ipairs({ "ready", "pull" }) do
+    for _, key in ipairs({ "ready", "buffs", "pull" }) do
         buttons[key]:SetEnabled(can)
         buttons[key].icon:SetDesaturated(not can)
     end
@@ -906,6 +917,12 @@ local function reconcile(regen)
     if wasPending and not Live.PendingOff() then PP.Options.Refresh() end
 end
 waiter:SetScript("OnEvent", function() reconcile(true) end)
+
+-- The report turned on or off (#205, its Enable and Disable): « Buffs »
+-- appears or goes, out of combat (reconcile waits for the fight's end).
+function Live.ReportChanged()
+    if active then reconcile() end
+end
 dragWatch:SetScript("OnEvent", function()
     if not API.InCombat() then Live.StopMoving() end
 end)

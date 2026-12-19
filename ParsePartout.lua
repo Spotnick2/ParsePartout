@@ -51,6 +51,7 @@ local DEFAULTS = {
     raidRepair = true,            -- ...and under it, the repair warning on entering a raid (#195)
     raidRepairThreshold = 50,     -- ...below this durability, in percent: 25, 50 or 75
     raidTools = false,            -- ...the raid tools bar (#206), opt-in; its place is raidToolsPos, saved when dragged
+    raidReadyReport = false,      -- ...the missing buffs in group chat at the player's ready check (#205), opt-in
     raidToolsMarks = true,        -- ...its marks section
     raidToolsPull = true,         -- ...its ready check and pull section
     raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
@@ -397,6 +398,14 @@ end
 function Settings.SetRaidRepair(on)
     setOnByDefault("raidRepair", on)
     PP.RaidGate.Toggled()
+    PP.Options.Refresh()
+end
+-- The missing buffs report (#205): its switch, off by default; the bar's
+-- « Buffs » follows it (the feature's Enable and Disable relay the bar).
+function Settings.SetRaidReadyReport(on)
+    setOnByDefault("raidReadyReport", on)
+    PP.RaidGate.Toggled()
+    PP.RaidGate.Apply("tools")
     PP.Options.Refresh()
 end
 Settings.RAID_REPAIR_THRESHOLDS = { 25, 50, 75 }

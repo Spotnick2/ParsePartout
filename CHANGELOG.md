@@ -30,6 +30,14 @@ Release notes are in French first, then English.
   la créature sous la souris, sinon votre cible, même en combat, comme celui de la marque
   suivante ; avec Maj, son marqueur au sol sous la souris.
   Désactivée par défaut : Options > Parse Partout > **Barre d'outils de raid**.
+- **Nouveau : les buffs manquants à l'appel.** Quand vous lancez un appel comme meneur ou
+  assistant, Parse Partout écrit dans la discussion du raid (ou du groupe) qui n'a pas ses buffs
+  de classe (Robustesse, Marque du fauve, Intelligence, une Bénédiction, chacun seulement si sa
+  classe est dans le groupe) ou une nourriture de combat (pas celle de pêche ou d'expérience) :
+  `PP :: Buffs manquants : 3`, puis une ligne par buff avec les noms et leur groupe. Le bouton
+  **Buffs** de la barre d'outils fait de même à tout moment. Jamais en combat, et un membre
+  dont les buffs ne se lisent pas n'est jamais nommé. Désactivé par défaut : Options > Parse
+  Partout > Raid et donjons.
 
 ---
 
@@ -58,6 +66,13 @@ Release notes are in French first, then English.
   too: it marks the creature under the mouse, else your target, even in combat, as the next
   mark's does; with Shift, its ground marker under the mouse.
   Off by default: Options > Parse Partout > **Raid tools bar**.
+- **New: missing buffs at the ready check.** When you start a ready check as leader or
+  assistant, Parse Partout writes in raid (or party) chat who lacks their class buffs
+  (Fortitude, Mark of the Wild, Intellect, a Blessing, each only when its class is in the group)
+  or a combat food (not the fishing or experience one): `PP :: Missing buffs: 3`, then one line
+  per buff with the names and their group. The tools bar's **Buffs** button does the same at
+  any time. Never in combat, and a member whose buffs can't be read is never named. Off by
+  default: Options > Parse Partout > Raids and dungeons.
 
 ## v1.10.0
 
