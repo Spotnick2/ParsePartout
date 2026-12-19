@@ -38,7 +38,8 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 
 Tout cela ne fonctionne que pour les membres de la guilde **Parse Partout** : ailleurs, pas
 d'onglet, rien n'est lu ni envoyé, et `/pp` le dit. Seuls les noms d'objets et les aides de raid
-marchent partout, et, sur un personnage banquier, les banques que votre compte a relevées.
+marchent partout, et, sur tout personnage hors de Parse Partout, les relevés de banque que votre
+compte a faits ou reçus.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/annuaire.jpg" alt="L'annuaire dans la fenêtre Guilde et communautés : la direction, puis une équipe de raid, avec le niveau, le rang et l'équipe, la zone et les métiers de chacun" width="780">
@@ -427,8 +428,10 @@ combat, ni en raid ou en champ de bataille.
 la guilde à votre rang au coffre de Parse Partout, celle du core au coffre de sa guilde de banque.
 Fermer le coffre la ferme aussi.
 
-**Sur un personnage banquier**, hors de Parse Partout, `/pp banque` montre les banques que votre
-compte a relevées. `/pp banque texte` donne la même liste en texte.
+**Hors de Parse Partout**, sur tout personnage, même sans guilde, `/pp banque` montre les relevés
+que votre compte a faits ou reçus sur un personnage de Parse Partout. Relever la banque d'un core
+demande un personnage banquier dans sa guilde de banque. `/pp banque texte` donne la même liste en
+texte.
 
 Pas encore pris en charge : une banque dont vous voyez plus d'un onglet. Décochez **Relever les
 banques de guilde** (page **Banques**) pour tout arrêter : rien n'est alors relevé, envoyé ni
@@ -594,10 +597,11 @@ autre client en anglais. Les noms des pages d'options changent de langue au `/re
 ## Bon à savoir
 
 - **Seulement dans Parse Partout.** Dans une autre guilde, ou sans guilde, l'addon ne lit et
-  n'envoie rien ; `/pp` le dit. Sauf les noms d'objets, les aides de raid, et, sur un personnage
-  banquier, le relevé de la banque d'un core et les banques que votre compte a relevées.
-- **Une banque a l'âge de son dernier relevé.** Ce que la fenêtre montre date de la dernière
-  ouverture du coffre par un membre qui pouvait le voir ; son âge est en bas de la fenêtre.
+  n'envoie rien ; `/pp` le dit. Sauf les noms d'objets, les aides de raid, le relevé de la banque
+  d'un core sur un personnage banquier, et les relevés de banque que votre compte a faits ou reçus.
+- **L'âge en bas de la fenêtre est celui du relevé montré.** Un relevé se fait à l'ouverture du
+  coffre par un membre qui en voit au plus un onglet ; un personnage qui en voit plusieurs ne relève
+  rien, et le relevé précédent reste.
 - **Une liste complète, ou la dernière.** L'annuaire n'utilise qu'une liste complète de la
   guilde. Si le jeu n'en donne qu'une partie, il garde la dernière liste complète et le signale.
   La case **Afficher les membres hors ligne** de l'onglet Membres ne change que la liste de
@@ -694,7 +698,8 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 
 All of it works only for members of the **Parse Partout** guild: anywhere else there's no tab,
 nothing is read or sent, and `/pp` says so. Only the item names and the raid helpers work
-anywhere, and, on a bank character, the banks your account recorded.
+anywhere, and, on any character outside Parse Partout, the bank records your account made or
+received.
 
 ### The directory
 
@@ -1057,8 +1062,9 @@ battleground.
 at your rank at Parse Partout's vault, the core's bank at its bank guild's vault. Closing the vault
 closes it too.
 
-**On a bank character**, outside Parse Partout, `/pp bank` shows the banks your account recorded.
-`/pp bank text` gives the same list as text.
+**Outside Parse Partout**, on any character, even one without a guild, `/pp bank` shows the
+records your account made or received on a Parse Partout character. Recording a core's bank takes
+a bank character in its bank guild. `/pp bank text` gives the same list as text.
 
 Not supported yet: a bank where you see more than one tab. Untick **Record the guild banks** (the
 **Banks** page) to stop it all: nothing is then recorded, sent or received.
@@ -1218,10 +1224,11 @@ names change language at the next `/reload`.
 ### Good to know
 
 - **Only in Parse Partout.** In another guild, or with none, the addon reads and sends nothing;
-  `/pp` says so. Except the item names, the raid helpers, and, on a bank character, recording a
-  core's bank and the banks your account recorded.
-- **A bank is as old as its last record.** What the window shows dates from the last time a
-  guildmate who could see the vault opened it; its age is at the bottom of the window.
+  `/pp` says so. Except the item names, the raid helpers, recording a core's bank on a bank
+  character, and the bank records your account made or received.
+- **The age at the bottom of the window is the shown record's.** A record is made when a guildmate
+  who sees at most one of the vault's tabs opens it; a character who sees several records nothing,
+  and the previous record stays.
 - **A complete roster, or the last one.** The directory uses only a complete guild roster. When
   the game gives part of it, it keeps the last complete one and says so. The Roster tab's **Show
   offline members** box only changes Blizzard's own list.

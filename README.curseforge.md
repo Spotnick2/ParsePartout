@@ -100,8 +100,9 @@ instead.
 The guild's bank at your rank, and your core's, in a window dressed as the game's guild vault:
 `/pp bank`, the directory's **Bank** button, or the Parse Partout tab right in the vault. The
 contents are sorted into Materials, Consumables, Equipment and Recipes, three side by side, with a
-search, the bank's gold and the record's age. Each time a guildmate opens the vault, their addon
-records it and passes it on to the guildmates who may see it. Read only, never in combat.
+search, the bank's gold and the record's age. When a guildmate opens the vault, their addon records it
+and passes it on to the guildmates who may see it (not yet when they see more than one of its
+tabs: the previous record stays). Read only, never in combat.
 
 ## Repair before the raid
 
@@ -180,7 +181,7 @@ Install Parse Partout, log in on your Parse Partout character, and open the guil
 for the banks. The **Guild crafters** tab is in your profession window.
 
 **For members of the Parse Partout guild on WoW Forever.** Anywhere else, it stays quiet, except for the item names if you
-tick them, the raid helpers, and a core's bank on a bank character.
+tick them, the raid helpers, and the bank records your account made or received.
 
 **[Full guide, notes and options](https://github.com/Spotnick2/ParsePartout#english)** ·
 **[Report a bug or suggest a feature](https://github.com/Spotnick2/ParsePartout/issues)**
@@ -286,8 +287,9 @@ le groupe de quelqu'un d'autre, sauf assistant d'un raid), on suggère plutôt a
 La banque de la guilde à votre rang, et celle de votre core, dans une fenêtre au décor du coffre de
 guilde du jeu : `/pp banque`, le bouton **Banque** de l'annuaire, ou l'onglet Parse Partout
 directement au coffre. Le contenu est rangé en Matériaux, Consommables, Équipement et Recettes,
-trois côte à côte, avec une recherche, l'or de la banque et l'âge du relevé. Chaque fois qu'un
-membre ouvre le coffre, son addon le relève et le passe aux membres qui peuvent le voir. En lecture
+trois côte à côte, avec une recherche, l'or de la banque et l'âge du relevé. Quand un membre ouvre
+le coffre, son addon le relève et le passe aux membres qui peuvent le voir (pas encore quand il en
+voit plus d'un onglet : le relevé précédent reste). En lecture
 seule, jamais en combat.
 
 ## Réparez avant le raid
@@ -376,7 +378,8 @@ invitations de raid, et **`/pp banque`** pour les banques. L'onglet **Artisans d
 dans votre fenêtre des métiers.
 
 **Pour les membres de la guilde Parse Partout sur WoW Forever.** Ailleurs, il reste discret, sauf les noms
-d'objets si vous les cochez, les aides de raid, et la banque d'un core sur un personnage banquier.
+d'objets si vous les cochez, les aides de raid, et les relevés de banque que votre compte a faits
+ou reçus.
 
 **[Le guide complet, les notes et les options](https://github.com/Spotnick2/ParsePartout#readme)** ·
 **[Signaler un bogue ou proposer une idée](https://github.com/Spotnick2/ParsePartout/issues)**
