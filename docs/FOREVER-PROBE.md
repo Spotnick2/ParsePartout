@@ -81,7 +81,7 @@ timeout records a FAIL).
 | **B7** `GetGuildInfo`'s rank index against the roster's own row, in Parse Partout and in a core's bank guild | The snapshot's `rank` (section 3). Names are never saved: "Parse Partout" or "another guild". | banque procedure |
 | **B8** A whole read: time and allocations | The recorder's frame budget. | banque procedure |
 | **M6c** A repair bot seen nearby in a raid: `NAME_PLATE_UNIT_ADDED`, the target and the mouseover; the GUID plain or secret, its NPC id (14337, 254695, 277849), `UnitPlayerControlled`, combat, the friendly nameplates CVar; per instance type, creature GUIDs seen and secret | The repair bot (#196), seen by each client, nothing sent (the owner: Stakeout's way). The engineer's own cast stays unmeasured: the owner has no bot. | the probe's passive watcher, always on (`/fp partout raid` reports it) |
-| **M13** The raid tools bar's secure buttons (Blizzard's `raidtarget` action, section 8.2's bindings): `set` on an unmarked target, the same mark and another mark (a secret `GetRaidTargetIndex` compared in secure code), Shift `clear`, `clear-all`, in and out of combat; Suivante's `PostClick` per edge and its `SetAttribute("marker")` out of combat; `SetAlpha` and the `[@raid1,exists]` driver in combat; the permission walk (member, assistant, everyone assistant, a demotion in combat): marks, `DoReadyCheck`, `DoCountdown`, the client's messages, the three reads and their events; a countdown's natural end, another player's cancelled | The raid tools bar (#206, docs/RAID-HELPERS.md section 8): whether `set` holds or the setting buttons fall back to `/tm !N`, the advance's edge, the permission events, the countdown button's end. | outils procedure |
+| **M13**, what run #844 left open (the rest: Measured, below): a plain member's clicks **out of combat** (run #844's "member" was still assistant: handing the lead keeps it); the bar shown again when invited back and the group converted to a raid (step 53 read it while still a party); `DoReadyCheck` and `DoCountdown` from an assistant **in combat** | The raid tools bar (#206): its tooltips and greying, its re-show, « Appel » and « Pull » in a fight. | the bar's own in-game check (RAID-HELPERS.md 8.6) |
 | **M2 M3 M5 M8 to M12** A raid night: the ready check's statuses by `raidN`, the restriction states and aura walks at it, roles, power type, max and the colour curve's alpha path by `raidN`, class with power and alpha path, a targeted healer read whole (optional), snapshots every 30 s of each encounter, a RAID test message 10 s into each encounter, deaths and resurrections by poll and event, `ENCOUNTER_START`/`END` with a wipe, Judgement of Wisdom on `boss1` by id, the loot window by shape | The ready-check, cooldown and death features (#205, #197, #198, #199, #202, #204, #211, #212, #213) and #203: only what no sibling measured (docs/RAID-HELPERS.md section 5). | raidsoir, passive: each client asks to arm on entering a raid instance |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
@@ -490,6 +490,47 @@ line longer than the blank name and "Passive"; 30 s at most), then compares them
 lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
+
+### The raid tools bar (#206): the outils procedure, first run (2026-12-18, 71542)
+
+Run #844 on the leader, the owner's other account in the same raid group of two, outside a town
+with hostile mobs; all 54 steps. Bugsy recorded nothing for the probe or Parse Partout.
+- **The marks, Blizzard's `raidtarget` action.** `set` on an unmarked target placed the mark;
+  `set` again with the same mark kept it (0 `RAID_TARGET_UPDATE`: the secret
+  `GetRaidTargetIndex` is compared in secure code without raising); `set` with another mark on a
+  marked target replaced it; Shift (`shift-action1` `clear`) and « Effacer »'s left click cleared
+  the target's; its right click (`clear-all`) cleared every mark. **No `/tm` fallback is needed.**
+  After a set, `GetRaidTargetIndex("target")` reads secret; after a clear, plain nil.
+- **In combat** (a mob hitting the leader): skull, cross, skull again and Effacer all marked
+  (11 updates, nothing blocked), the bar stayed shown under its `[@raid1,exists]` driver, and
+  `SetAlpha(0.5)` on the bar took (0.502). The owner read that half alpha as "the bar is
+  disabled in combat": dimming tells a player the bar is off, so the bar dims only for a
+  missing permission, never for combat.
+- **« Suivante ».** `PostClick` ran on both edges of each click (3 up, 3 down for 3 clicks), one
+  mark per click on the release, skull, cross then moon (the owner: yes); `SetAttribute("marker")`
+  from `PostClick` out of combat took; a right release reset it. In combat its `PostClick` held
+  (no advance), as designed. Step 15 failed on 2 mark updates where none were wanted, its
+  reset itself right (cursor 1): most likely step 14's marks being cleared, as its question
+  asked, after its answer (the log kept only the last 150 records).
+- **Permission.** Handing the lead to the other character left this one **assistant** (the
+  leader becomes an assistant, `GROUP_ROSTER_UPDATE` and `PARTY_LEADER_CHANGED` once each).
+  « Tout le monde est assistant » makes `UnitIsGroupAssistant("player")` true (with
+  `IsEveryoneAssistant()` true): the bar needs only the leader and assistant reads. Every
+  promotion, demotion and that toggle fired `GROUP_ROSTER_UPDATE`, in combat too, and the reads
+  stayed plain in combat. As assistant and as everyone assistant: marks, a ready check, a
+  countdown and cancelling **another player's** countdown (`DoCountdown(0)`) all worked.
+  `DoReadyCheck()` returns nothing; its popup shows only on the other clients, never the
+  initiator's (`READY_CHECK` still fires there).
+- **Demoted in combat** (a plain member): the set, the clear-all, the ready check and the
+  countdown were all refused **silently**: no mark change, no `ADDON_ACTION_BLOCKED`, no
+  `UI_ERROR_MESSAGE`; only `DoCountdown(10)` says so, returning **false** (`DoReadyCheck()`
+  nil). The owner: the mark stayed. So the bar greys « Appel » and « Pull » from the reads
+  itself: a refused click shows nothing.
+- **The countdown.** `START_PLAYER_COUNTDOWN`'s `timeRemaining` (its second argument) was a plain
+  number (5, 10), and a countdown left to run out fired **no** `CANCEL_PLAYER_COUNTDOWN`
+  (8 s watched): the bar's « Annuler » ends on its own, from the time left.
+- **The group.** Removed from the raid in combat, the bar hid by its driver. Invited back, the
+  check ran while the group was still a party (`IsInRaid` false): inconclusive (still open).
 
 ### Raid helpers (#194): the raidseul procedure, first run (2026-12-17, 71427)
 

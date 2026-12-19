@@ -555,12 +555,34 @@ page("OPTIONS_RAID", function(f, p)
     threshold:SetPoint("TOPLEFT", repairHint, "BOTTOMLEFT", 0, -12)
     local choices = {}
     for _, t in ipairs(PP.Settings.RAID_REPAIR_THRESHOLDS) do choices[#choices + 1] = { t, "OPTIONS_RAID_T" .. t } end
-    local _, group = radios(f, threshold, choices, function() return PP.db.raidRepairThreshold end,
+    local lastThreshold, group = radios(f, threshold, choices, function() return PP.db.raidRepairThreshold end,
         PP.Settings.SetRaidRepairThreshold)
     Options._test.raidThreshold = group
+
+    -- The raid tools bar (#206, section 8): opt-in, its sections, the pull's
+    -- seconds and the lock under it.
+    local tools = check(f, lastThreshold, -28, -16, "raidTools", "OPTIONS_RAID_TOOLS",
+        function() return PP.db.raidTools == true end, PP.Settings.SetRaidTools, on("raidHelpers"))
+    local toolsHint = hint(f, tools, "OPTIONS_RAID_TOOLS_HINT")
+    local function toolsOn() return PP.db.raidHelpers ~= false and PP.db.raidTools == true end
+    local marks = check(f, toolsHint, -4, -4, "raidToolsMarks", "OPTIONS_RAID_TOOLS_MARKS", on("raidToolsMarks"),
+        PP.Settings.SetRaidToolsMarks, toolsOn)
+    local pull = check(f, marks, 0, -2, "raidToolsPull", "OPTIONS_RAID_TOOLS_PULL", on("raidToolsPull"),
+        PP.Settings.SetRaidToolsPull, toolsOn)
+    local lock = check(f, pull, 0, -2, "raidToolsLock", "OPTIONS_RAID_TOOLS_LOCK",
+        function() return PP.db.raidToolsLock == true end, PP.Settings.SetRaidToolsLock, toolsOn)
+    local seconds = label(f, "OPTIONS_RAID_TOOLS_SECONDS", "GameFontNormal")
+    seconds:SetPoint("TOPLEFT", lock, "BOTTOMLEFT", 4, -10)
+    local pulls = {}
+    for _, s in ipairs(PP.Settings.RAID_TOOLS_SECONDS) do pulls[#pulls + 1] = { s, "OPTIONS_RAID_TOOLS_S" .. s } end
+    local _, pullGroup = radios(f, seconds, pulls, function() return PP.db.raidToolsPullSeconds end,
+        PP.Settings.SetRaidToolsPullSeconds)
+    Options._test.raidToolsSeconds = pullGroup
     refreshers[#refreshers + 1] = function()
         local live = PP.db.raidHelpers ~= false and PP.db.raidRepair ~= false
         for _, rb in ipairs(group) do if live then rb:Enable() else rb:Disable() end end
+        local pullLive = toolsOn() and PP.db.raidToolsPull ~= false
+        for _, rb in ipairs(pullGroup) do if pullLive then rb:Enable() else rb:Disable() end end
     end
 end)
 

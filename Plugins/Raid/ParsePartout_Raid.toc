@@ -13,3 +13,5 @@ Contract.lua
 Raid.lua
 Repair.lua
 RepairLive.lua
+Tools.lua
+ToolsLive.lua

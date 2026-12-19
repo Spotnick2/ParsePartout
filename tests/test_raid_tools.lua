@@ -1,0 +1,397 @@
+-- The raid tools bar (#206, docs/RAID-HELPERS.md section 8): its pure core
+-- (Tools.lua: the order, permission, the layout, the countdown's state) and
+-- the bar on the client (ToolsLive.lua): opt-in, each button's secure
+-- attributes, the [@raid1,exists] driver, « Suivante » advancing once per
+-- eligible release, « Appel » and « Pull » from the permission, the
+-- countdown's « Annuler » until a cancel or its end, nothing protected
+-- touched in combat (Disable, Apply and a drag's stop wait for its end), the
+-- place saved, the language. Off, nothing loads or runs.
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+-- The plugin, loaded as the client would (test_raid's loader).
+local PLUGIN, DIR = "ParsePartout_Raid", "Plugins/Raid/"
+local loads = 0
+local stubLoad = C_AddOns.LoadAddOn
+C_AddOns.LoadAddOn = function(name)
+    if name ~= PLUGIN then return stubLoad(name) end
+    loads = loads + 1
+    local ns = {}
+    for line in io.open(DIR .. PLUGIN .. ".toc"):lines() do
+        line = line:gsub("%s+$", "")
+        if line:match("%.lua$") and not line:match("^#") then assert(loadfile(DIR .. line))(PLUGIN, ns) end
+    end
+    ParsePartout._raidNs = ns
+    return true, nil
+end
+
+-- The target, and the party calls the bar makes.
+local TARGET = true
+function UnitExists(unit) if unit == "target" then return TARGET end return false end
+local calls = {}
+C_PartyInfo.DoReadyCheck = function() calls[#calls + 1] = "ready" end
+C_PartyInfo.DoCountdown = function(n) calls[#calls + 1] = "countdown " .. tostring(n); return true end
+RAID_TARGET_8, RAID_TARGET_7 = "Crâne", "Croix"
+
+local function enter(kind, id)
+    WoW.inInstance = kind
+    WoW.instanceID = id
+    WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+end
+local function fight()
+    WoW.combat = true
+    WoW.fire("PLAYER_REGEN_DISABLED")
+    WoW.step(0.2)
+end
+local function regen()
+    WoW.combat, WoW.unitCombat = false, nil
+    WoW.fire("PLAYER_REGEN_ENABLED")
+    WoW.step(0.2)
+end
+local function roster(group)
+    WoW.group = group
+    WoW.fire("GROUP_ROSTER_UPDATE")
+    WoW.step(0.2)
+end
+local function blocked() return #WoW.blocked end
+
+-- ===================== The core, pure =====================
+do
+    local ns = { ok = true }
+    assert(loadfile(DIR .. "Tools.lua"))(PLUGIN, ns)
+    local T = ns.Tools
+    local S = {}
+    -- A secret keeps its type on the client: 7.5 is a secret number here.
+    local function isSecret(v) return v == S or v == 7.5 end
+    eq(T.Advance(1), 2, "core: the order advances")
+    eq(T.Advance(#T.ORDER), #T.ORDER, "  and stays on its last mark")
+    eq(T.ORDER[1] .. T.ORDER[2] .. T.ORDER[3] .. T.ORDER[4], "8756", "  skull, cross, moon, square")
+    local base = { combat = false, on = true, allowed = "yes", target = true }
+    eq(T.Advances(base), true, "core: out of combat, on, allowed, a target: advances")
+    for k, v in pairs({ combat = true, on = false, allowed = "no", target = false }) do
+        local t = {}
+        for a, b in pairs(base) do t[a] = b end
+        t[k] = v
+        eq(T.Advances(t), false, "  not with " .. k .. " " .. tostring(v))
+    end
+    eq(T.Advances({ combat = false, on = true, allowed = "unknown", target = true }), false, "  not while unknown")
+    eq(T.Permission(true, false, isSecret), "yes", "core: the leader may")
+    eq(T.Permission(false, true, isSecret), "yes", "  an assistant may")
+    eq(T.Permission(false, false, isSecret), "no", "  a plain member may not")
+    eq(T.Permission(S, false, isSecret), "unknown", "  a secret read: unknown")
+    eq(T.Permission(S, true, isSecret), "yes", "  a readable true settles it")
+    eq(T.Permission(nil, false, isSecret), "unknown", "  a missing read: unknown")
+    eq(#T.Layout(true, true), 12, "core: both sections: eight marks, Effacer, Suivante, Appel, Pull")
+    eq(T.Layout(true, true)[1], "mark8", "  skull first")
+    eq(T.Layout(true, false)[10], "next", "  marks alone end on Suivante")
+    eq(T.Layout(false, true)[1], "ready", "  pull alone: Appel then Pull")
+    eq(#T.Layout(false, false), 0, "  neither: nothing")
+    eq(T.PullSeconds(15), 15, "core: 15 s is a pull")
+    eq(T.PullSeconds(7), 10, "  7 isn't: the default")
+    eq(T.Started(100, 5, isSecret), 105, "core: a countdown runs for its time left")
+    eq(T.Started(100, S, isSecret), 100 + T.UNKNOWN_COUNTDOWN, "  a secret time left: the fixed length")
+    eq(T.Started(100, 7.5, isSecret), 100 + T.UNKNOWN_COUNTDOWN, "  a secret number: never compared, the fixed length")
+    eq(T.Started(100, nil, isSecret), 100 + T.UNKNOWN_COUNTDOWN, "  none: the fixed length")
+    eq(T.Running(105, 104.9), true, "  running before its end")
+    eq(T.Running(105, 105), false, "  over at its end (a natural end fires nothing)")
+    eq(T.Running(nil, 0), false, "  none: not running")
+end
+
+-- ===================== Opt-in: off, nothing loads =====================
+WoW.inInstance = false
+local PP = loadAddon()
+WoW.CONDITIONS.exists = function(_, unit) return unit == "raid1" and WoW.group ~= nil and WoW.group.raid == true end
+local Gate = PP.RaidGate
+PP.Settings.SetRaidRepair(false)
+WoW.group = { raid = true, leader = true, units = { { guid = "Player-1-0000000A", name = "Brisa Ventclair" } } }
+enter("raid", 409)
+eq(loads, 0, "the bar is off by default: with the repair warning off, a raid loads nothing")
+eq(Gate.Runs("tools", "raid"), false, "  Runs says no")
+eq(rawget(ParsePartoutDB, "raidTools"), nil, "  nothing saved")
+
+-- ===================== On in a raid: the bar =====================
+PP.Settings.SetRaidTools(true)
+eq(rawget(ParsePartoutDB, "raidTools"), true, "turned on: saved")
+eq(loads, 1, "  inside a raid: the plugin loads")
+eq(Gate.StateText(), PP.L("RAID_STATE_ACTIVE", PP.L("RAID_FEATURE_tools")), "  /pp erreurs: active, the bar")
+eq(Gate.Runs("tools", "party"), false, "  never in a dungeon")
+local Live = PP._raidNs.ToolsLive
+local bar, B = Live._test.bar(), Live._test.buttons()
+check(bar ~= nil, "  the bar is built")
+eq(WoW.stateDrivers[bar]["state-visibility"], "[@raid1,exists] show; hide", "  its driver: a unit test, never [group:raid]")
+check(bar:IsShown(), "  shown in a raid group")
+eq(bar:GetAlpha(), 1, "  the leader: not dimmed")
+check(B.ready:IsEnabled() and B.pull:IsEnabled(), "  Appel and Pull enabled")
+eq(B.ready:GetText(), "Appel", "  « Appel »")
+eq(B.pull:GetText(), "Pull 10", "  « Pull 10 »")
+
+-- Each button's attributes (section 8.2): each names its mouse button.
+local skull = B.mark8
+eq(skull:GetAttribute("*type1"), "raidtarget", "the skull: raidtarget on the left button")
+eq(skull:GetAttribute("action"), "set", "  set")
+eq(skull:GetAttribute("shift-action1"), "clear", "  Shift-left clears")
+eq(skull:GetAttribute("marker"), 8, "  marker 8")
+eq(skull:GetAttribute("useOnKeyDown"), false, "  acts on the release")
+eq(skull:GetAttribute("type"), nil, "  no bare type")
+eq(B.mark1:GetAttribute("marker"), 1, "the star: marker 1")
+eq(B.clear:GetAttribute("type1") .. " " .. B.clear:GetAttribute("action1"), "raidtarget clear", "Effacer: left clears")
+eq(B.clear:GetAttribute("type2") .. " " .. B.clear:GetAttribute("action2"), "raidtarget clear-all", "  right clears every mark")
+eq(B.next:GetAttribute("type1") .. " " .. B.next:GetAttribute("action1"), "raidtarget set", "Suivante: left sets")
+eq(B.next:GetAttribute("type2"), nil, "  no type2: a right click marks nothing")
+eq(B.next:GetAttribute("marker"), 8, "  starts on the skull")
+local n = #WoW.secureActions
+WoW.click(skull, "LeftButton", true)
+eq(#WoW.secureActions, n, "a press does nothing")
+WoW.click(skull, "LeftButton", false)
+eq(WoW.secureActions[#WoW.secureActions].type, "raidtarget", "  the release marks")
+
+-- « Suivante »: once per eligible left release.
+local function next(mouse, down) WoW.click(B.next, mouse or "LeftButton", down or false) end
+local ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
+next("LeftButton", true)
+eq(Live._test.cursor(), 1, "Suivante: a press doesn't advance")
+next()
+eq(Live._test.cursor(), 2, "  a release with a target advances")
+next("MiddleButton")
+eq(Live._test.cursor(), 2, "  a middle release: nothing")
+eq(B.next:GetAttribute("marker"), 7, "  the cross next")
+eq(B.next.icon:GetTexture(), ICON .. 7, "  its icon with it")
+TARGET = false
+next()
+eq(Live._test.cursor(), 2, "  no target: no advance")
+TARGET = WoW.Secret("target")
+next()
+eq(Live._test.cursor(), 2, "  a secret target read: no advance")
+TARGET = true
+next()
+next()
+next()
+eq(Live._test.cursor(), 4, "  past the square it stays there")
+eq(B.next:GetAttribute("marker"), 6, "  on the square")
+next("RightButton")
+eq(Live._test.cursor(), 1, "  a right release starts again")
+eq(B.next:GetAttribute("marker"), 8, "  at the skull")
+
+-- Permission: dimmed, Appel and Pull disabled; the events refresh it.
+roster({ raid = true, units = WoW.group.units })
+eq(bar:GetAlpha(), Live.DIM, "a plain member: the bar dimmed")
+check(not B.ready:IsEnabled() and not B.pull:IsEnabled(), "  Appel and Pull disabled")
+WoW.click(B.ready)
+WoW.click(B.pull)
+eq(#calls, 0, "  their clicks do nothing")
+B.ready._scripts.OnClick(B.ready, "LeftButton")
+B.pull._scripts.OnClick(B.pull, "LeftButton")
+eq(#calls, 0, "  nor their handlers, should a click reach one")
+next()
+eq(Live._test.cursor(), 1, "  Suivante doesn't advance")
+WoW.enter(skull)
+local function has(lines, text) for _, l in ipairs(lines) do if l == text then return true end end return false end
+check(has(GameTooltip._lines, PP.L("RAID_TOOLS_DENIED")), "  a tooltip says why")
+WoW.leave(skull)
+roster({ raid = true, assistant = true, units = WoW.group.units })
+eq(bar:GetAlpha(), 1, "an assistant: lit")
+check(B.ready:IsEnabled(), "  Appel enabled")
+local secretLead = WoW.Secret("leader")
+local plainLeader, plainAssistant = UnitIsGroupLeader, UnitIsGroupAssistant
+UnitIsGroupLeader = function() return secretLead end
+UnitIsGroupAssistant = function() return false end
+WoW.fire("PARTY_LEADER_CHANGED")
+eq(bar:GetAlpha(), Live.DIM, "a secret read: dimmed until a readable one")
+check(not B.pull:IsEnabled(), "  Pull disabled")
+UnitIsGroupLeader, UnitIsGroupAssistant = plainLeader, plainAssistant
+WoW.fire("PARTY_LEADER_CHANGED")
+check(B.pull:IsEnabled(), "  readable again: enabled")
+
+-- Appel, Pull, and « Annuler » until a cancel or the countdown's end.
+WoW.click(B.ready)
+eq(calls[#calls], "ready", "Appel: the game's ready check")
+WoW.click(B.pull)
+eq(calls[#calls], "countdown 10", "Pull: the game's countdown, 10 s")
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 10, 10, true, "Brisa Ventclair")
+eq(B.pull:GetText(), "Annuler", "  a countdown runs: « Annuler »")
+WoW.click(B.pull)
+eq(calls[#calls], "countdown 0", "  a click cancels it")
+WoW.fire("CANCEL_PLAYER_COUNTDOWN", "Player-1-0000000A")
+eq(B.pull:GetText(), "Pull 10", "  the cancel: « Pull 10 » again")
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 5, 5, true)
+WoW.advance(4.9)
+eq(B.pull:GetText(), "Annuler", "a 5 s countdown: « Annuler » at 4.9 s")
+WoW.advance(0.3)
+eq(B.pull:GetText(), "Pull 10", "  over at its end, with no event (M13)")
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 5, 5, true)
+WoW.advance(3)
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 10, 10, true)
+WoW.advance(2.5)
+eq(B.pull:GetText(), "Annuler", "a new start replaces the first one's end")
+WoW.advance(8)
+eq(B.pull:GetText(), "Pull 10", "  and ends at its own")
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", WoW.Secret("remaining"), 10, true)
+WoW.advance(14.5)
+eq(B.pull:GetText(), "Annuler", "a secret time left: « Annuler » for the fixed length")
+WoW.advance(1)
+eq(B.pull:GetText(), "Pull 10", "  then over")
+eq(PP.Settings.SetRaidToolsPullSeconds(7), false, "7 s isn't a pull")
+eq(PP.Settings.SetRaidToolsPullSeconds(15), true, "15 s is")
+eq(rawget(ParsePartoutDB, "raidToolsPullSeconds"), 15, "  saved")
+eq(B.pull:GetText(), "Pull 15", "  the button says so")
+WoW.click(B.pull)
+eq(calls[#calls], "countdown 15", "  and starts 15 s")
+PP.Settings.SetRaidToolsPullSeconds(10)
+eq(rawget(ParsePartoutDB, "raidToolsPullSeconds"), nil, "  10, the default: not saved")
+
+-- ===================== Combat: nothing protected touched =====================
+next()
+eq(Live._test.cursor(), 2, "before the pull: Suivante on the cross")
+fight()
+check(bar:IsShown(), "in combat: the bar stays (the driver, never [group:raid])")
+eq(bar:GetAlpha(), 1, "  not dimmed: the marks work in combat (M13)")
+next()
+eq(Live._test.cursor(), 2, "  Suivante holds its mark in combat")
+eq(B.next:GetAttribute("marker"), 7, "  its attribute unchanged")
+next("RightButton")
+eq(Live._test.cursor(), 2, "  a right click doesn't reset in combat")
+eq(blocked(), 0, "  nothing refused")
+WoW.combat, WoW.unitCombat = false, true
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(Live._test.cursor(), 1, "the end of combat: Suivante back on the skull (the pack is dead)")
+eq(B.next:GetAttribute("marker"), 8, "  its attribute, even with UnitAffectingCombat still true")
+WoW.unitCombat = nil
+eq(B.next:GetAttribute("marker"), 8, "  its attribute too")
+
+-- The group: hidden out of a raid, in combat too; back with the raid.
+fight()
+roster(nil)
+check(not bar:IsShown(), "removed from the raid in combat: hidden by the driver")
+regen()
+roster({ raid = false, leader = true, units = {} })
+check(not bar:IsShown(), "  a party: still hidden")
+roster({ raid = true, leader = true, units = { { guid = "Player-1-0000000A", name = "Brisa Ventclair" } } })
+check(bar:IsShown(), "  a raid again: shown")
+
+-- A setting while it runs: at once out of combat, at the end of combat in one.
+PP.Settings.SetRaidToolsMarks(false)
+check(not skull:IsShown() and B.ready:IsShown(), "the marks off: only Appel and Pull")
+PP.Settings.SetRaidToolsMarks(true)
+check(skull:IsShown(), "  back on: the marks again")
+local wide = bar:GetWidth()
+next()
+fight()
+PP.Settings.SetRaidToolsPull(false)
+check(B.pull:IsShown(), "the pull off in combat: the layout waits")
+eq(Live._test.cursor(), 2, "  Suivante keeps its place, as its mark does")
+eq(blocked(), 0, "  nothing refused")
+WoW.combat, WoW.unitCombat = false, true
+WoW.fire("PLAYER_REGEN_ENABLED")
+WoW.unitCombat = nil
+check(not B.pull:IsShown() and not B.ready:IsShown(), "  the end of combat: Appel and Pull gone")
+eq(Live._test.cursor(), 1, "  and Suivante back on the skull")
+check(bar:GetWidth() < wide, "  the bar narrower")
+PP.Settings.SetRaidToolsMarks(false)
+eq(Live._test.driver(), false, "both sections off: no driver")
+check(not bar:IsShown(), "  the bar hidden")
+PP.Settings.SetRaidToolsMarks(true)
+PP.Settings.SetRaidToolsPull(true)
+check(bar:IsShown() and Live._test.driver(), "  back on: shown")
+
+-- The language: the texts follow.
+PP.Settings.SetLanguage("en")
+eq(B.ready:GetText(), "Ready", "in English: « Ready »")
+eq(B.pull:GetText(), "Pull 10", "  « Pull 10 »")
+PP.Settings.SetLanguage("fr")
+eq(B.ready:GetText(), "Appel", "  back in French")
+
+-- ===================== Off: Disable =====================
+PP.Settings.SetRaidTools(false)
+eq(Live._test.driver(), false, "turned off out of combat: the driver gone")
+check(not bar:IsShown(), "  hidden at once")
+eq(rawget(ParsePartoutDB, "raidTools"), nil, "  off, the default: not saved")
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 10, 10, true)
+eq(B.pull:GetText(), "Pull 10", "  inert: a countdown isn't followed")
+PP.Settings.SetRaidTools(true)
+check(bar:IsShown(), "back on: shown")
+
+fight()
+PP.Settings.SetRaidTools(false)
+check(bar:IsShown(), "turned off in combat: the bar can't hide yet")
+eq(bar:GetAlpha(), Live.DIM, "  dimmed meanwhile")
+check(not B.ready:IsEnabled() and not B.pull:IsEnabled(), "  Appel and Pull disabled at once")
+eq(blocked(), 0, "  nothing refused")
+regen()
+check(not bar:IsShown(), "  the end of combat: hidden")
+eq(Live._test.driver(), false, "  its driver gone")
+
+PP.Settings.SetRaidTools(true)
+fight()
+PP.Settings.SetRaidTools(false)
+PP.Settings.SetRaidTools(true)
+eq(blocked(), 0, "off then on in one fight: nothing refused")
+regen()
+check(bar:IsShown() and Live._test.driver(), "  the end of combat: the bar stays, its driver too")
+eq(bar:GetAlpha(), 1, "  lit")
+
+fight()
+enter("none", nil)
+eq(blocked(), 0, "the raid left in a fight: nothing refused")
+regen()
+check(not bar:IsShown(), "  the end of combat: hidden")
+eq(#PP.Raid.Active(), 0, "  nothing active")
+enter("raid", 409)
+check(bar:IsShown(), "a raid again: shown")
+
+-- ===================== Moving it =====================
+local handle = Live._test.handle()
+handle._scripts.OnDragStart(handle)
+check(bar._moving, "the handle drags the bar out of combat")
+handle._scripts.OnDragStop(handle)
+check(not bar._moving, "  and stops it")
+local pos = PP.db.raidToolsPos
+check(type(pos) == "table" and pos.point == "CENTER" and pos.y == -200, "  its place saved")
+handle._scripts.OnDragStart(handle)
+fight()
+handle._scripts.OnDragStop(handle)
+eq(blocked(), 0, "a drag ending in combat: nothing refused")
+check(bar._moving, "  still moving until the end of combat")
+regen()
+check(not bar._moving, "  stopped at the end of combat")
+PP.Settings.SetRaidToolsLock(true)
+handle._scripts.OnDragStart(handle)
+check(not bar._moving, "locked: the handle doesn't drag")
+PP.Settings.SetRaidToolsLock(false)
+fight()
+handle._scripts.OnDragStart(handle)
+check(not bar._moving, "in combat: no drag")
+eq(blocked(), 0, "  not even tried")
+regen()
+
+-- ===================== The Options page =====================
+local page
+for _, p in ipairs(PP.Options._test.pages) do if p.key == "OPTIONS_RAID" then page = p end end
+page.frame:Show()
+local T = PP.Options._test
+check(T.raidTools:GetParent() == page.frame, "the bar's switch on « Raid et donjons »")
+check(T.raidTools:GetChecked(), "  checked")
+eq(#T.raidToolsSeconds, 3, "  three pulls")
+PP.Settings.SetRaidTools(false)
+check(not T.raidToolsMarks:IsEnabled() and not T.raidToolsLock:IsEnabled(), "  off: its settings greyed")
+check(not T.raidToolsSeconds[1]:IsEnabled(), "  and the pulls")
+PP.Settings.SetRaidTools(true)
+check(T.raidToolsMarks:IsEnabled() and T.raidToolsSeconds[1]:IsEnabled(), "  on: live")
+PP.Settings.SetRaidToolsPull(false)
+check(not T.raidToolsSeconds[2]:IsEnabled(), "  the pull off: its seconds greyed")
+PP.Settings.SetRaidToolsPull(true)
+PP.Settings.SetRaidHelpers(false)
+check(not T.raidTools:IsEnabled(), "  the module off: the bar's switch greyed")
+check(not bar:IsShown(), "  and the bar gone")
+PP.Settings.SetRaidHelpers(true)
+page.frame:Hide()
+
+-- Apply reaches only a feature that is on.
+local applied = 0
+PP._raidNs.Feature({ key = "idle", Enable = function() end, Disable = function() end,
+    Apply = function() applied = applied + 1 end })
+PP.Settings.SetLanguage("en")
+PP.Settings.SetLanguage("fr")
+eq(applied, 0, "a language change: Apply never reaches a feature that is off")
+
+eq(loads, 1, "all along: loaded once")
+done("test_raid_tools")

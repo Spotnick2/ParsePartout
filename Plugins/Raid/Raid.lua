@@ -80,6 +80,16 @@ function Raid.Refresh()
     end
 end
 
+-- A setting or the language changed: each feature on with an Apply (one
+-- feature's, or every one's) takes it. Refresh calls nothing for a feature
+-- that stays on in the same context.
+function Raid.Apply(key)
+    for _, k in ipairs(order) do
+        local f = features[k]
+        if f.on and f.spec.Apply and (key == nil or key == k) then call(f, "Apply") end
+    end
+end
+
 -- The keys of the features on now, for /pp erreurs.
 function Raid.Active()
     local on = {}

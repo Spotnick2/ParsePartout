@@ -325,7 +325,7 @@ what is already known, so the probe reads only the gap.
 **`outils`: in town, the two characters in one raid group (#206).** No raid night: a raid
 group of two, this client leader first, a hostile mob to hold them in combat (Forever has no training dummy) and any NPC to mark. Each button below
 is built exactly as section 8.2 binds it.
-- **M13** The bar's secure buttons (`SecureActionButtonTemplate`, Blizzard's
+- **M13** (measured: run #844, 71542, docs/FOREVER-PROBE.md) The bar's secure buttons (`SecureActionButtonTemplate`, Blizzard's
   `SECURE_ACTIONS.raidtarget`):
   - a mark button (`*type1` `raidtarget`, `action` `set`, `shift-action1` `clear`): left click on
     an unmarked target, on one already wearing that mark, on one wearing another mark;
@@ -414,9 +414,8 @@ would act on every button):
 | « Suivante » | `type1` `raidtarget`, `action1` `set`, `marker` the order's current mark; no `type2` |
 
 - `set` never toggles: a second click on a target already wearing that mark keeps it. It
-  compares the secret `GetRaidTargetIndex` in secure code; if M13 finds that raises, only the
-  setting buttons fall back to `/tm !N` macros (Stakeout measured those); `clear` and
-  `clear-all` stay as they are.
+  compares the secret `GetRaidTargetIndex` in secure code, which M13 measured working, in and out
+  of combat (run #844): no `/tm` macro.
 - **« Suivante »** registers both mouse edges with `useOnKeyDown` false, so its action runs on
   the release (for a real mouse click Blizzard's code acts on the release anyway). Its
   `PostClick` (our code) advances the order **once per left-button release**, out of combat,
@@ -435,13 +434,15 @@ would act on every button):
   in a state driver as well (the porting guide, 70450), so the bar would vanish at each pull.
 - **Permission**: in a raid, marks, the ready check and the countdown are the leader's and the
   assistants' (or everyone's with « tout le monde est assistant »). Read from
-  `UnitIsGroupLeader("player")`, `UnitIsGroupAssistant("player")` and, unless M13 shows the
-  second already follows it, `IsEveryoneAssistant()`, secret-checked, on the events M13 finds
-  firing at a promotion, a demotion and that toggle, and at Enable. Without permission the bar
+  `UnitIsGroupLeader("player")` and `UnitIsGroupAssistant("player")`, secret-checked: M13 found
+  the second already true under « tout le monde est assistant », so `IsEveryoneAssistant()` isn't
+  read. Read again on `GROUP_ROSTER_UPDATE` (M13: it fires at every promotion, demotion and that
+  toggle, in combat too) and `PARTY_LEADER_CHANGED`, and at Enable. Without permission the bar
   is dimmed (`SetAlpha`, allowed in combat), its tooltips say why, and « Appel » and « Pull »
-  (ordinary buttons) are disabled; a mark's click is refused by the client (M13 records how). An
-  unreadable permission disables the ordinary buttons until a readable one returns; the
-  protected ones are the client's to refuse.
+  (ordinary buttons) are disabled: the client refuses a plain member's clicks **silently** (M13:
+  no message, no blocked action; only `DoCountdown` returns false), so the bar has to say it. An
+  unreadable permission does the same until a readable one returns. **Never dimmed for combat**:
+  the marks work in a fight, and the owner read M13's dimmed bar as switched off.
 - **Moving it**: dragged by its handle, out of combat only (a secure frame can't move in
   combat), its place saved (`raidToolsPos`), with a « Verrouiller » setting.
 
@@ -449,27 +450,32 @@ would act on every button):
 
 - A row in `Gate.FEATURES`: `{ key = "tools", setting = "raidTools", where = { raid = true } }`,
   `raidTools` **off** by default. Turning it on loads the plugin in a raid like any feature.
-- `Enable`: the bar is built once, out of combat (the plugin loads out of combat; an `Enable` in
-  combat, raid A to raid B in a fight, waits for `PLAYER_REGEN_ENABLED`), then its driver
-  registered.
+- **One reconcile for the protected side** (built): the bar's building, layout, place, «
+  Suivante »'s mark and its driver are changed by one function that makes them match the
+  feature's state **as it is when it runs**. Out of combat it runs at once; in combat it waits
+  for `PLAYER_REGEN_ENABLED`. So an off then on in one fight, a raid left in a fight, or raid A to
+  raid B leave the right bar at the end of combat with no activation number to compare.
+- `Enable`: its events registered, then the reconcile: the bar built once (the plugin loads out
+  of combat), laid out, its driver registered.
 - **`Disable` is immediate for everything but the protected frame** (the kill switch, section
   3.3): the events unregistered, « Appel » and « Pull » disabled, the order's advance and reset
-  stopped, the countdown's label timer cancelled. Out of combat the driver is unregistered and
-  the bar hidden at once; in combat only those two wait for `PLAYER_REGEN_ENABLED`, and the
-  bar's mark buttons, which can't be hidden, are dimmed meanwhile. The deferred step compares
-  `ns.Activation("tools")` with the number it captured (`ns.Current` can't be used there: it is
-  false once the feature is off), so an off then on before the end of combat, or leaving the
-  instance in a fight, does the right thing.
+  stopped, the countdown's label timer dropped. Out of combat the driver is unregistered and
+  the bar hidden at once; in combat that waits for the reconcile, and the bar's mark buttons,
+  which can't be hidden, are dimmed meanwhile.
+- **A drag that ends in combat**: `StopMovingOrSizing` is refused on a frame parenting secure
+  buttons, so the bar is stopped, and its place saved, by the reconcile at the end of combat.
 - **Settings while it runs**: `Raid.Refresh()` calls nothing for a feature that stays on in the
   same context, so the feature has its own `Apply()`, called by its setters and on a language
   change (`PP.Raid.Apply(key)` when the plugin is loaded): the sections' layout, the pull's
-  seconds, the lock, the texts. A change in combat is recorded and applied at the end of
-  combat; the order's cursor resets with it.
+  seconds, the lock, the texts. The texts change at once; the layout goes through the
+  reconcile (at the end of combat in a fight); the order's cursor resets with it.
+  `PP.RaidGate.Apply(key)` calls it when the plugin is loaded, and does nothing otherwise.
 - **The countdown button**: « Annuler » from `START_PLAYER_COUNTDOWN` to
-  `CANCEL_PLAYER_COUNTDOWN`, or until its `timeRemaining` runs out if M13 finds a natural end
-  fires nothing (a new start replaces the previous expiry). Both events are
+  `CANCEL_PLAYER_COUNTDOWN`, or until its `timeRemaining` runs out: M13 found a natural end fires
+  nothing, and `timeRemaining` plain (a new start replaces the previous expiry). Both events are
   `SecretInChatMessagingLockdown` in the client's documentation: a secret `timeRemaining`
-  means « Annuler » until a cancel or a fixed 15 s.
+  means « Annuler » until a cancel or a fixed 15 s. A click on « Annuler » cancels any
+  countdown, another player's too (M13).
 - Settings: `raidTools` (off), `raidToolsMarks`, `raidToolsPull` (on), `raidToolsPullSeconds`
   (10), `raidToolsLock` (off), all on the « Raid et donjons » page under the feature's switch.
 - Files: `Plugins/Raid/Tools.lua` (pure: the order, its advance and reset, permission from the
@@ -489,6 +495,20 @@ in a fight), `Apply` on a setting and a language change, inert when off.
 ### 8.6 In game (its PR)
 
 The bar loads only in a raid instance, so the two characters, in a raid group, walk into any
-raid's entrance (no boss needed), then a real raid: the marks on mobs, « Suivante » through the
-order and its reset after a fight, « Appel » and « Pull 10 » then « Annuler » seen on the other
-client, the bar dimmed as a plain member, hidden on leaving the group.
+raid's entrance (no boss needed), then a real raid. Options > Raid et donjons > « Barre d'outils
+de raid » first (off by default).
+1. The bar below the middle of the screen, lit as leader; each button's tooltip.
+2. The marks on mobs: a mark, the same again (kept), another (replaced), Shift-click, «
+   Effacer »'s left and right clicks.
+3. « Suivante » through skull, cross, moon, square, then held on the square; its right click;
+   in a fight it keeps its mark, and after the fight it is back on the skull.
+4. « Appel » (the other client gets the popup) and « Pull 10 », which turns « Annuler »; a
+   click cancels it on both; left to run out, « Pull 10 » comes back by itself.
+5. **Still open from M13:** as a plain member out of combat (demoted, not after a handover,
+   which leaves the old leader assistant), the bar dimmed, « Appel » and « Pull » greyed, their
+   tooltips saying why. As assistant **in combat**, « Appel » and « Pull » (unmeasured).
+6. Removed from the raid (in combat too) it hides; **invited back and converted to a raid, it
+   shows again** (M13 read it too early, still a party).
+7. Dragged by the emblem, it stays there after a `/reload`; « Verrouiller la barre » stops the
+   drag. The marks or the pull section off: the bar narrower; both off: gone.
+8. Turned off in a fight: Appel and Pull greyed, the bar dimmed, gone at the end of the fight.
