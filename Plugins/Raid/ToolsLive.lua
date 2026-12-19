@@ -270,6 +270,7 @@ local function keyButton(name)
     b:Hide()
     return b
 end
+Live.PLAIN = "plain"   -- a key bound with Shift clicks this "button" (Codex on #244)
 
 -- A mark's key (#241): the unit under the mouse, else the target. With the
 -- ground markers on, Shift + the key places its ground marker under the
@@ -385,7 +386,13 @@ local function groundActions()
     end
     buttons.clear:SetAttribute("type2", on and "worldmarker" or "raidtarget")
     buttons.clear:SetAttribute("action2", on and "clear" or "clear-all")
-    for m, k in pairs(markKeys or {}) do k:SetAttribute("*macrotext1", markMacro(m)) end
+    for m, k in pairs(markKeys or {}) do
+        k:SetAttribute("*macrotext1", markMacro(m))
+        -- The player's key itself has Shift (Shift-F8): the mark alone, as
+        -- bound; Shift can't also mean the ground (Codex on #244).
+        k:SetAttribute("*type-" .. Live.PLAIN, "macro")
+        k:SetAttribute("*macrotext-" .. Live.PLAIN, Live.TM .. " [@mouseover,exists][] " .. m)
+    end
 end
 -- The gold lines: insecure textures, so in combat too.
 local function placed()
@@ -667,19 +674,22 @@ end
 local function keySync()
     if not bar then return end
     local want, sig = {}, {}
-    local function add(action, target)
+    -- `shifted`: a key with Shift in it clicks the PLAIN button, so the mark's
+    -- Shift never turns the player's own chord into a ground marker.
+    local function add(action, target, shifted)
         local ok, k1, k2 = pcall(GetBindingKey, action)
         if not ok then return end
         for _, k in ipairs({ k1, k2 }) do
             if type(k) == "string" and k ~= "" then
-                want[#want + 1] = { k, target }
-                sig[#sig + 1] = k .. "=" .. target
+                local click = (shifted and k:find("SHIFT-", 1, true)) and Live.PLAIN or "LeftButton"
+                want[#want + 1] = { k, target, click }
+                sig[#sig + 1] = k .. "=" .. target .. "/" .. click
             end
         end
     end
     if active and PP.db.raidToolsMarks ~= false then
         add("PARSEPARTOUT_RAID_NEXT", Live.NEXT_KEY)
-        for _, m in ipairs(Tools.MARKS) do add("PARSEPARTOUT_RAID_MARK" .. m, Live.MARK_KEY .. m) end
+        for _, m in ipairs(Tools.MARKS) do add("PARSEPARTOUT_RAID_MARK" .. m, Live.MARK_KEY .. m, true) end
     end
     local s = table.concat(sig, " ")
     if s == appliedKeys then keysPending = false return end
@@ -687,7 +697,7 @@ local function keySync()
     keysPending = false
     appliedKeys = s
     ClearOverrideBindings(bar)
-    for _, w in ipairs(want) do SetOverrideBindingClick(bar, true, w[1], w[2], "LeftButton") end
+    for _, w in ipairs(want) do SetOverrideBindingClick(bar, true, w[1], w[2], w[3] or "LeftButton") end
 end
 
 -- A key's body (Bindings.xml through PP.RaidKey). Appel and Pull run their

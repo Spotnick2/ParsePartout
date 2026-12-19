@@ -483,7 +483,11 @@ its key in its top right, the way action bars do (`ActionBarActionButtonMixin:Up
     `/wm [mod:shift,@cursor] <n>` then `/tm [nomod:shift,@mouseover,exists][nomod:shift] <m>`.
     M15c measured that Shift + the key reaches the key's override (when the player bound
     nothing to Shift + that key: the client's own rule). With the ground markers off, the key's
-    macro is the mark alone.
+    macro is the mark alone. A key the player bound with Shift in it (Shift-F8) clicks the
+    key's button as `plain` (`Live.PLAIN`, `*macrotext-plain`), the mark alone: Shift is
+    already theirs, never a ground marker (Codex on #244).
+  - **Off in a fight:** the mark keys stay set until its end, as Suivante's; the pending
+    messages name both, and their Shift's ground marker (Codex on #244).
   - **Measured (M15c, run #888):** the toggles, the client's placement and Esc, in combat
     too, on the bar's own skull.
   - **The bar turned off in a fight** (Codex on #232): the cover stops the mouse at once, but

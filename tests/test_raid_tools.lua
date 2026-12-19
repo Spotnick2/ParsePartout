@@ -958,6 +958,21 @@ do
     MOUSEOVER = false
     eq(#WoW.secureActions, 1, "  a press: one action, on the release")
     eq(WoW.secureActions[1].macrotext, MK[8]:GetAttribute("*macrotext1"), "  its macro")
+    eq(WoW.overrideBindings.F8.button, "LeftButton", "  a key without Shift: the left button")
+    -- A key the player bound with Shift (Codex on #244): the mark, never the ground.
+    KEYS.PARSEPARTOUT_RAID_MARK3 = "SHIFT-F6"
+    WoW.fire("UPDATE_BINDINGS")
+    eq(WoW.overrideBindings["SHIFT-F6"].button, Live.PLAIN, "Shift-F6 bound to the diamond: its plain button")
+    WoW.secureActions = {}
+    SHIFT = true
+    WoW.pressKey("SHIFT-F6", true)
+    WoW.pressKey("SHIFT-F6", false)
+    SHIFT = false
+    eq(WoW.secureActions[1] and WoW.secureActions[1].macrotext, "/tm [@mouseover,exists][] 3",
+        "  pressed (Shift held): the mark alone, no ground marker")
+    KEYS.PARSEPARTOUT_RAID_MARK3 = nil
+    WoW.fire("UPDATE_BINDINGS")
+    check(not WoW.overrideBindings["SHIFT-F6"], "  unbound: released")
     PP.Settings.SetRaidToolsMarks(false)
     check(not WoW.overrideBindings.F8, "  the marks off: released")
     newChat()
@@ -966,9 +981,15 @@ do
     check(#said == 1 and said[1]:find(PP.L("RAID_TOOLS_KEY_OFF"), 1, true), "  the binding's body: off here")
     PP.Settings.SetRaidToolsMarks(true)
     check(WoW.overrideBindings.F8, "  on again: set")
+    check(not WoW.overrideBindings.F7 and not WoW.overrideBindings.F5, "  Suivante unbound: a mark's key alone")
+    newChat()
     fight()
     PP.Settings.SetRaidTools(false)
     eq(PP.RaidGate.ToolsPending(), true, "  off in a fight with a mark's key: pending")
+    local told = newChat()
+    check(#told == 1 and told[1]:find(PP.L("RAID_TOOLS_OFF_FIGHT"), 1, true), "  the chat line said (Codex on #244)")
+    check(PP.L("RAID_TOOLS_OFF_FIGHT"):find("marques", 1, true), "  it names the marks' keys")
+    check(tipHas(Live._test.cover(), PP.L("RAID_TOOLS_OFF_PENDING")), "  the cover's tooltip too")
     regen()
     check(not WoW.overrideBindings.F8, "  released at its end")
     PP.Settings.SetRaidTools(true)
@@ -1013,7 +1034,9 @@ check(WoW.overrideBindings.F7 ~= nil, "the bar off in a fight: its key held unti
 check(layer:IsShown(), "  an armed layer too")
 eq(blocked(), 0, "  nothing tried, nothing blocked")
 eq(PP.RaidGate.ToolsPending(), true, "  pending, and the gate says so (Codex on #232)")
-check(chatHas(PP.L("RAID_TOOLS_OFF_FIGHT"), 1, true), "  a line says what still answers")
+local offSaid = false
+for _, line in ipairs(WoW.chat) do if line:find(PP.L("RAID_TOOLS_OFF_FIGHT"), 1, true) then offSaid = true end end
+check(offSaid, "  a line says what still answers")
 local cover0 = Live._test.cover()
 check(cover0:IsShown(), "  the bar covered")
 check(tipHas(cover0, PP.L("RAID_TOOLS_OFF_PENDING")), "  its tooltip says what still answers")
