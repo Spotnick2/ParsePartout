@@ -668,9 +668,20 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
         function() return S.RaidToolsValue("raidToolsIconSize") end, S.SetRaidToolsIconSize, toolsOn, px)
     local padding = slider(f, size, -2, -22, "raidToolsIconPadding", "OPTIONS_RAID_TOOLS_PADDING", S.RAID_TOOLS_PADDING,
         function() return S.RaidToolsValue("raidToolsIconPadding") end, S.SetRaidToolsIconPadding, toolsOn)
-    -- A ping without a target (#236), under the layout.
+    -- The pings (#240, #236), under the layout: the modifier that pings the
+    -- target, the swap, then the target click with no target.
+    local modLabel = label(f, "OPTIONS_RAID_TOOLS_PING_MODIFIER", "GameFontNormal")
+    modLabel:SetPoint("TOPLEFT", padding, "BOTTOMLEFT", -2, -30)
+    local lastMod, modGroup = radios(f, modLabel, {
+        { "SHIFT", "RAID_TOOLS_CLICK_SHIFT" }, { "CTRL", "RAID_TOOLS_CLICK_CTRL" },
+        { "ALT", "RAID_TOOLS_CLICK_ALT" } },
+        function() return S.RaidToolsPingModifier() end, S.SetRaidToolsPingModifier)
+    Options._test.raidToolsPingModifier = modGroup
+    local function pingsOn() return toolsOn() and PP.db.raidToolsPings == true end
+    local invert = check(f, lastMod, -4, -4, "raidToolsPingInvert", "OPTIONS_RAID_TOOLS_PING_INVERT",
+        function() return PP.db.raidToolsPingInvert == true end, S.SetRaidToolsPingInvert, pingsOn)
     local noTarget = label(f, "OPTIONS_RAID_TOOLS_PING_NO_TARGET", "GameFontNormal")
-    noTarget:SetPoint("TOPLEFT", padding, "BOTTOMLEFT", -2, -30)
+    noTarget:SetPoint("TOPLEFT", invert, "BOTTOMLEFT", 4, -10)
     local _, pingGroup = radios(f, noTarget, {
         { "CLICK", "OPTIONS_RAID_TOOLS_PING_CLICK" }, { "SELF", "OPTIONS_RAID_TOOLS_PING_SELF" },
         { "NONE", "OPTIONS_RAID_TOOLS_PING_NONE" } },
@@ -679,6 +690,7 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
     refreshers[#refreshers + 1] = function()
         local pingsLive = toolsOn() and PP.db.raidToolsPings == true
         for _, rb in ipairs(pingGroup) do if pingsLive then rb:Enable() else rb:Disable() end end
+        for _, rb in ipairs(modGroup) do if pingsLive then rb:Enable() else rb:Disable() end end
         local pullLive = toolsOn() and PP.db.raidToolsPull ~= false
         for _, rb in ipairs(pullGroup) do if pullLive then rb:Enable() else rb:Disable() end end
         for _, rb in ipairs(orientGroup) do if toolsOn() then rb:Enable() else rb:Disable() end end

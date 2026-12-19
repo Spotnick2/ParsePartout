@@ -785,6 +785,14 @@ C_Texture = { GetAtlasInfo = function(name) return WoW.atlases[name] end }
 -- (RestrictedEnvironment.lua's DIRECT_MACRO_CONDITIONAL_NAMES), read at call
 -- time so a test's own UnitExists is the one the snippet sees.
 WoW.SECURE_SCOPE.UnitExists = function(...) return UnitExists(...) end
+-- WowTestKit #156 too: the modifier reads the client's restricted
+-- environment has (RestrictedEnvironment.lua:88), the stub's when defined.
+for _, name in ipairs({ "IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown" }) do
+    WoW.SECURE_SCOPE[name] = function()
+        local fn = rawget(_G, name)
+        return fn and fn() or nil
+    end
+end
 -- WowTestKit #157: the global override-binding functions (the kit models a
 -- snippet's SetBindingClick only), into the same WoW.overrideBindings that
 -- WoW.pressKey clicks; protected in combat, refused into WoW.blocked.

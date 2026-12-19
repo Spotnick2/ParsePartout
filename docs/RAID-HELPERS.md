@@ -483,11 +483,20 @@ between the marks' order and Appel, its switch `raidToolsPings` **off by default
   2 Warning, 3 On My Way, 4 Assist), so it works in combat like the marks. The unit matters:
   a `/ping` without one pings what the cursor is on (`PingManager:SendMacroPing`), our own bar
   (Codex on #232).
-- **Without a target (#236, measured: FOREVER-PROBE.md M14):** the setting
-  `raidToolsPingNoTarget`, « Un signal sans cible : », offers three choices.
-  - **`CLICK`, the default:** the button's wrapped `OnClick`, a restricted snippet that also
-    runs in combat, reads `UnitExists("target")`. With no target, it shows the click layer
-    instead of running the macro.
+- **The spot by default, the target with a modifier (#240, the owner, 2026-12-19):** pinging
+  your own target is of little use, so a plain click shows the click layer, even with a target.
+  A click with the modifier (`raidToolsPingModifier`: `SHIFT` by default, `CTRL` or `ALT`) runs
+  the macro, on the target. `raidToolsPingInvert` swaps the two.
+  - The button's wrapped `OnClick` decides. It is a restricted snippet, so it also runs in
+    combat, and it reads the modifier (`IsShiftKeyDown` and the others) and `UnitExists("target")`.
+  - Its attributes `pingmod` and `pinginvert` are set at the layout, out of combat. A change
+    in a fight comes at its end.
+  - **The unit under the mouse can't be pinged by a click.** At the click the mouse is on the
+    button, and through the layer the world's mouseover is empty (M14). The game's own ping
+    keys reach it, and #238 shows them on the buttons.
+- **The target click without a target (#236, measured: FOREVER-PROBE.md M14):** the setting
+  `raidToolsPingNoTarget`, « Sur la cible, quand il n'y en a pas : », offers three choices.
+  - **`CLICK`, the default:** the snippet shows the click layer, as for the spot.
   - **The click layer:** a full-screen secure button at `FULLSCREEN_DIALOG` with `useOnKeyDown`
     false. Its left release runs `/ping [@cursor] <n>` at the ground under the mouse, then
     hides it. A right click cancels.
@@ -658,8 +667,9 @@ d'outils de raid » first (off by default).
     - The sliders' ends and values, greyed with the bar off.
     - A change in a fight comes at its end.
     - The saved place still holds after a resize.
-12. **The pings (#234, #236):** each button's ping on the target, then each choice without
-    one, as a plain raider too:
+12. **The pings (#234, #236, #240):** a plain click pings the spot clicked next, even with a
+    target. Maj-clic pings the target, then each choice without one, as a plain raider too.
+    Ctrl and Alt as the modifier, and the swap.
     - **The layer:** its text, a click on the ground, a right click, and in combat.
     - **« Se place sur vous »** and **« Rien »**.
     - The client's cooldown. Seen by a party member and by a raider. A raid with pings

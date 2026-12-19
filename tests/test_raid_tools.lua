@@ -36,6 +36,21 @@ C_PartyInfo.DoCountdown = function(n) calls[#calls + 1] = "countdown " .. tostri
 RAID_TARGET_8, RAID_TARGET_7 = "Crâne", "Croix"
 -- The game's key bindings (#238): an action's key, and its short text.
 local KEYS = {}
+-- The modifiers held (#240), read by the ping's snippet and the kit.
+local SHIFT, CTRL, ALT = false, false, false
+function IsShiftKeyDown() return SHIFT end
+function IsControlKeyDown() return CTRL end
+function IsAltKeyDown() return ALT end
+-- A tooltip line holding a text (the ping's body has two lines).
+local function tipHas(b, text)
+    WoW.enter(b)
+    local found = false
+    for _, l in ipairs(GameTooltip._lines) do
+        if tostring(l):find(text, 1, true) then found = true end
+    end
+    WoW.leave(b)
+    return found
+end
 function GetBindingKey(action) return KEYS[action] end
 function GetBindingText(key, abbrev) return abbrev == 1 and ("s:" .. key) or key end
 
@@ -256,10 +271,10 @@ next()
 eq(Live._test.cursor(), 2, "  a release with a target advances")
 next("MiddleButton")
 eq(Live._test.cursor(), 2, "  a middle release: nothing")
-IsShiftKeyDown = function() return true end
+SHIFT = true
 n = #WoW.secureActions
 next()
-IsShiftKeyDown = nil
+SHIFT = false
 eq(#WoW.secureActions, n + 1, "  a Shift-left release marks too")
 eq(Live._test.cursor(), 3, "  and advances with its mark")
 next("RightButton")
@@ -538,13 +553,31 @@ eq(B.pingAttack:GetAttribute("pinglayer"), "/ping [@cursor] 1", "  the layer's p
 eq(layer:GetFrameStrata(), "FULLSCREEN_DIALOG", "  the layer above the UI")
 eq(layer:GetAttribute("useOnKeyDown"), false, "  acting on the release, the only edge it takes")
 check(not layer:IsShown(), "  hidden")
+eq(B.pingAttack:GetAttribute("pingmod"), "SHIFT", "the target's modifier: Shift by default (#240)")
 WoW.secureActions = {}
 TARGET = true
 WoW.click(B.pingWarning, "LeftButton", false)
-eq(#WoW.secureActions, 1, "with a target: the button's own ping")
+check(layer:IsShown(), "a plain click, even with a target: the layer (#240)")
+eq(#WoW.secureActions, 0, "  nothing sent yet")
+WoW.click(layer, "RightButton", false)
+SHIFT = true
+WoW.click(B.pingWarning, "LeftButton", false)
+SHIFT = false
+eq(#WoW.secureActions, 1, "Maj-clic with a target: the button's own ping")
 eq(lastAction().macrotext, "/ping [@target,exists] 2", "  on the target")
 check(not layer:IsShown(), "  no layer")
+CTRL = true
+WoW.click(B.pingWarning, "LeftButton", false)
+CTRL = false
+check(layer:IsShown(), "  Ctrl isn't the modifier: the layer")
+WoW.click(layer, "RightButton", false)
 TARGET = false
+SHIFT = true
+WoW.click(B.pingWarning, "LeftButton", false)
+SHIFT = false
+check(layer:IsShown(), "Maj-clic without a target, « cliquer » (the default): the layer")
+WoW.click(layer, "RightButton", false)
+eq(#WoW.secureActions, 1, "  nothing sent")
 WoW.click(B.pingWarning, "LeftButton", true)
 check(not layer:IsShown(), "no target: the press shows nothing")
 WoW.click(B.pingWarning, "RightButton", false)
@@ -576,28 +609,76 @@ check(layer:IsShown(), "a plain raider: the same, pings are everyone's")
 WoW.click(layer, "RightButton", false)
 roster({ raid = true, leader = true, units = WoW.group.units })
 WoW.enter(B.pingAttack)
-check(has(GameTooltip._lines, PP.L("RAID_TOOLS_PING_TIP_CLICK")), "  its tooltip says to click a spot")
 WoW.leave(B.pingAttack)
+check(tipHas(B.pingAttack, PP.L("RAID_TOOLS_PING_TIP_SPOT", "Clic")), "  its tooltip: a click, the spot")
+check(tipHas(B.pingAttack, PP.L("RAID_TOOLS_PING_TIP_TARGET_CLICK", "Maj-clic")), "  Maj-clic, the target")
 
 eq(PP.Settings.SetRaidToolsPingNoTarget("FLOOR"), false, "an unknown choice is refused")
 eq(PP.Settings.SetRaidToolsPingNoTarget("SELF"), true, "« sur vous »")
 eq(rawget(ParsePartoutDB, "raidToolsPingNoTarget"), "SELF", "  saved")
 eq(B.pingOnMyWay:GetAttribute("*macrotext1"), "/ping [@target,exists][@player] 3", "  the target, else the player")
 WoW.secureActions = {}
+SHIFT = true
 WoW.click(B.pingOnMyWay, "LeftButton", false)
-check(not layer:IsShown(), "  no layer")
+SHIFT = false
+check(not layer:IsShown(), "  Maj-clic without a target: no layer")
 eq(lastAction().macrotext, "/ping [@target,exists][@player] 3", "  the button's own ping")
-WoW.enter(B.pingOnMyWay)
-check(has(GameTooltip._lines, PP.L("RAID_TOOLS_PING_TIP_SELF")), "  its tooltip says so")
-WoW.leave(B.pingOnMyWay)
+check(tipHas(B.pingOnMyWay, PP.L("RAID_TOOLS_PING_TIP_TARGET_SELF", "Maj-clic")), "  its tooltip says so")
+WoW.click(B.pingOnMyWay, "LeftButton", false)
+check(layer:IsShown(), "  a plain click: still the spot")
+WoW.click(layer, "RightButton", false)
 PP.Settings.SetRaidToolsPingNoTarget("NONE")
 eq(B.pingOnMyWay:GetAttribute("*macrotext1"), "/ping [@target,exists] 3", "« rien »: the target only")
+SHIFT = true
 WoW.click(B.pingOnMyWay, "LeftButton", false)
-check(not layer:IsShown(), "  no layer")
-WoW.enter(B.pingOnMyWay)
-check(has(GameTooltip._lines, PP.L("RAID_TOOLS_PING_TIP")), "  its tooltip: nothing without a target")
-WoW.leave(B.pingOnMyWay)
+SHIFT = false
+check(not layer:IsShown(), "  Maj-clic: no layer")
+check(tipHas(B.pingOnMyWay, PP.L("RAID_TOOLS_PING_TIP_TARGET_NONE", "Maj-clic")), "  its tooltip: nothing without a target")
 PP.Settings.SetRaidToolsPingNoTarget("CLICK")
+-- The modifier and the swap (#240).
+eq(PP.Settings.SetRaidToolsPingModifier("META"), false, "an unknown modifier is refused")
+eq(PP.Settings.SetRaidToolsPingModifier("ALT"), true, "Alt chosen")
+eq(rawget(ParsePartoutDB, "raidToolsPingModifier"), "ALT", "  saved")
+TARGET = true
+WoW.secureActions = {}
+SHIFT = true
+WoW.click(B.pingAttack, "LeftButton", false)
+SHIFT = false
+check(layer:IsShown(), "  Maj no longer: the layer")
+WoW.click(layer, "RightButton", false)
+ALT = true
+WoW.click(B.pingAttack, "LeftButton", false)
+ALT = false
+eq(#WoW.secureActions, 1, "  Alt-clic: one ping")
+eq(lastAction().macrotext, "/ping [@target,exists] 1", "  on the target")
+check(tipHas(B.pingAttack, PP.L("RAID_TOOLS_PING_TIP_TARGET_CLICK", "Alt-clic")), "  the tooltip names Alt-clic")
+PP.Settings.SetRaidToolsPingInvert(true)
+eq(rawget(ParsePartoutDB, "raidToolsPingInvert"), true, "the swap: saved")
+WoW.click(B.pingAttack, "LeftButton", false)
+eq(#WoW.secureActions, 2, "  a plain click: the target")
+check(not layer:IsShown(), "  no layer")
+ALT = true
+WoW.click(B.pingAttack, "LeftButton", false)
+ALT = false
+check(layer:IsShown(), "  Alt-clic: the spot")
+WoW.click(layer, "RightButton", false)
+check(tipHas(B.pingAttack, PP.L("RAID_TOOLS_PING_TIP_SPOT", "Alt-clic")), "  the tooltip: Alt-clic, the spot")
+check(tipHas(B.pingAttack, PP.L("RAID_TOOLS_PING_TIP_TARGET_CLICK", "Clic")), "  a click, the target")
+fight()
+PP.Settings.SetRaidToolsPingInvert(false)
+WoW.click(B.pingAttack, "LeftButton", false)
+eq(#WoW.secureActions, 3, "  turned back in a fight: the target until its end")
+regen()
+WoW.click(B.pingAttack, "LeftButton", false)
+check(layer:IsShown(), "  after it: a plain click, the spot")
+WoW.click(layer, "RightButton", false)
+eq(rawget(ParsePartoutDB, "raidToolsPingInvert"), nil, "  off, the default: not saved")
+PP.Settings.SetRaidToolsPingModifier("SHIFT")
+eq(rawget(ParsePartoutDB, "raidToolsPingModifier"), nil, "Shift again, the default: not saved")
+ParsePartoutDB.raidToolsPingModifier = "META"
+eq(PP.Settings.RaidToolsPingModifier(), "SHIFT", "  a hand-edited value reads as the default")
+ParsePartoutDB.raidToolsPingModifier = nil
+TARGET = false
 eq(rawget(ParsePartoutDB, "raidToolsPingNoTarget"), nil, "back to the default: not saved")
 ParsePartoutDB.raidToolsPingNoTarget = "FLOOR"
 eq(PP.Settings.RaidToolsPingNoTarget(), "CLICK", "  a hand-edited value reads as the default")
@@ -946,7 +1027,15 @@ check(T.raidToolsPingNoTarget[1]:IsEnabled(), "  live with them on")
 T.raidToolsPingNoTarget[2]:Click()
 eq(rawget(ParsePartoutDB, "raidToolsPingNoTarget"), "SELF", "  « Se place sur vous » clicked: saved")
 T.raidToolsPingNoTarget[1]:Click()
+eq(#T.raidToolsPingModifier, 3, "  the target's modifier: three choices (#240)")
+check(T.raidToolsPingModifier[1]:GetChecked() and T.raidToolsPingModifier[1]:IsEnabled(), "  Maj-clic by default, live")
+T.raidToolsPingModifier[2]:Click()
+eq(rawget(ParsePartoutDB, "raidToolsPingModifier"), "CTRL", "  Ctrl-clic clicked: saved")
+T.raidToolsPingModifier[1]:Click()
+check(T.raidToolsPingInvert:IsEnabled(), "  the swap live")
 PP.Settings.SetRaidToolsPings(false)
+check(not T.raidToolsPingModifier[1]:IsEnabled() and not T.raidToolsPingInvert:IsEnabled(),
+    "  both greyed with the pings off")
 check(T.raidTools:GetChecked(), "  checked")
 check(T.raidToolsRaid:GetChecked() and not T.raidToolsDungeon:GetChecked() and not T.raidToolsWorld:GetChecked(),
     "  where: raids only, by default")

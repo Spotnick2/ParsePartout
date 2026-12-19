@@ -58,7 +58,7 @@ local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, a
     groupBoard = 5, groupChat = 5, groupSound = 5, groupListedChat = 5, groupListedToast = 5, groupListedCombat = 5,
     coreInvite = 6, coreInviteWhisper = 6, coreInviteGuild = 6, coreInviteSwap = 6,
     raidHelpers = 7, raidRepair = 7,
-    raidTools = 8, raidToolsMarks = 8, raidToolsPull = 8, raidToolsPings = 8, raidToolsKeybinds = 8, raidToolsLock = 8, raidToolsRaid = 8, raidToolsRows = 8,
+    raidTools = 8, raidToolsMarks = 8, raidToolsPull = 8, raidToolsPings = 8, raidToolsKeybinds = 8, raidToolsPingInvert = 8, raidToolsLock = 8, raidToolsRaid = 8, raidToolsRows = 8,
     raidToolsIconSize = 8, raidToolsIconPadding = 8,
     crafters = 9, craftersHideOffline = 9, craftersNeeds = 9, craftersAnswer = 9, bank = 10, guildMap = 11, guildMapShown = 11,
     itemNames = 12, hello = 13, updateNotice = 13, capChat = 14, capSound = 14 }

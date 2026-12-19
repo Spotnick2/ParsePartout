@@ -238,11 +238,19 @@ local function pingLayer()
         [[ self:Hide() ]])
 end
 
+-- A ping's tooltip (#240): which click pings the spot, which the target,
+-- and what the target click does without one.
+local function pingTip()
+    local S = PP.Settings
+    local plain, held = L("RAID_TOOLS_CLICK"), L("RAID_TOOLS_CLICK_" .. S.RaidToolsPingModifier())
+    local spot, target = plain, held
+    if PP.db.raidToolsPingInvert == true then spot, target = held, plain end
+    return L("RAID_TOOLS_PING_TIP_SPOT", spot) .. "\n"
+        .. L("RAID_TOOLS_PING_TIP_TARGET_" .. S.RaidToolsPingNoTarget(), target)
+end
+
 local function pingButton(p)
-    local b = secure(function()
-        local m = PP.Settings.RaidToolsPingNoTarget()
-        return pingName(p), L(m == "NONE" and "RAID_TOOLS_PING_TIP" or "RAID_TOOLS_PING_TIP_" .. m)
-    end, pingPermission)
+    local b = secure(function() return pingName(p), pingTip() end, pingPermission)
     b.icon:SetAtlas("Ping_Wheel_Icon_" .. p.kit)
     local slash = rawget(_G, "SLASH_PING1")
     if type(slash) ~= "string" or slash == "" then slash = "/ping" end
@@ -250,10 +258,17 @@ local function pingButton(p)
     b:SetAttribute("*type1", "macro")
     b:SetAttribute("pinglayer", slash .. " [@cursor] " .. p.n)
     SecureHandlerSetFrameRef(b, "layer", layer)
-    -- No target and « cliquer un endroit »: the layer instead of the macro.
+    -- The spot by default, the target with the modifier (#240), or the
+    -- other way round. The target click runs the macro: the target, else
+    -- the player (« sur vous ») or nothing (« rien »); with no target and
+    -- « cliquer un endroit », the layer as for the spot.
     SecureHandlerWrapScript(b, "OnClick", header, [[
-        if down or button ~= "LeftButton" or self:GetAttribute("pingmode") ~= "CLICK" then return end
-        if UnitExists("target") then return end
+        if down or button ~= "LeftButton" then return end
+        local mod = self:GetAttribute("pingmod")
+        local held = (mod == "SHIFT" and IsShiftKeyDown()) or (mod == "CTRL" and IsControlKeyDown())
+            or (mod == "ALT" and IsAltKeyDown())
+        if self:GetAttribute("pinginvert") then held = not held end
+        if held and (UnitExists("target") or self:GetAttribute("pingmode") ~= "CLICK") then return end
         local layer = self:GetFrameRef("layer")
         layer:SetAttribute("*macrotext1", self:GetAttribute("pinglayer"))
         layer:Show()
@@ -273,6 +288,8 @@ local function pingMacros()
         local b = buttons[p.key]
         b:SetAttribute("*macrotext1", b.slash .. " " .. unit .. b.n)
         b:SetAttribute("pingmode", m)
+        b:SetAttribute("pingmod", PP.Settings.RaidToolsPingModifier())
+        b:SetAttribute("pinginvert", PP.db.raidToolsPingInvert == true)
     end
 end
 

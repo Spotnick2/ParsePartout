@@ -56,6 +56,8 @@ local DEFAULTS = {
     raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
     raidToolsPings = false,       -- ...the game's pings (#234), opt-in
     raidToolsPingNoTarget = "CLICK", -- ...a ping without a target (#236): CLICK, SELF or NONE
+    raidToolsPingModifier = "SHIFT", -- ...the click on the target (#240): SHIFT, CTRL or ALT
+    raidToolsPingInvert = false,  -- ...the plain click on the target, the modifier on the spot
     raidToolsKeybinds = true,     -- ...the game's keys on its buttons (#238)
     raidToolsLock = false,        -- ...locked in place
     raidToolsRaid = true,         -- ...shown in raids (#229),
@@ -445,6 +447,25 @@ function Settings.SetRaidToolsPingNoTarget(v)
     PP.Options.Refresh()
     return true
 end
+-- The pings' modifier (#240): the click that pings the target.
+Settings.RAID_TOOLS_PING_MODIFIERS = { "SHIFT", "CTRL", "ALT" }
+local function modifierChoice(v)
+    for _, c in ipairs(Settings.RAID_TOOLS_PING_MODIFIERS) do if v == c then return true end end
+    return false
+end
+function Settings.RaidToolsPingModifier()
+    local v = PP.db.raidToolsPingModifier
+    if modifierChoice(v) then return v end
+    return DEFAULTS.raidToolsPingModifier
+end
+function Settings.SetRaidToolsPingModifier(v)
+    if not modifierChoice(v) then return false end
+    if v == DEFAULTS.raidToolsPingModifier then PP.db.raidToolsPingModifier = nil else PP.db.raidToolsPingModifier = v end
+    PP.RaidGate.Apply("tools")
+    PP.Options.Refresh()
+    return true
+end
+function Settings.SetRaidToolsPingInvert(on) setRaidTools("raidToolsPingInvert", on) end
 function Settings.SetRaidToolsKeybinds(on) setRaidTools("raidToolsKeybinds", on) end
 function Settings.SetRaidToolsLock(on) setRaidTools("raidToolsLock", on) end
 -- Where it shows (#229): the gate reads again, so the plugin loads there, or

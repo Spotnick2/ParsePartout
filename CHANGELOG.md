@@ -19,8 +19,8 @@ Release notes are in French first, then English.
   Horizontale ou verticale, sur une à quatre rangées, la taille et l'espacement des icônes à
   votre goût, sur sa propre page d'options. Elle peut aussi porter les signaux du jeu
   (**Attaquer**, **Aider**, **Avertissement**, **J'arrive**) : une case à cocher. Ceux-là sont
-  à tout le groupe, meneur ou non : sur votre cible, ou sans cible, à l'endroit que vous cliquez
-  ensuite (ou sur vous, au choix). Comme sur les barres d'action, chaque bouton montre son
+  à tout le groupe, meneur ou non : un clic, puis un clic sur l'endroit à signaler ;
+  Maj-clic, sur votre cible (le modificateur se choisit, et les deux s'inversent). Comme sur les barres d'action, chaque bouton montre son
   raccourci clavier ; la marque suivante, l'appel et le pull ont les leurs dans les
   raccourcis du jeu, sous « Parse Partout ».
   Désactivée par défaut : Options > Parse Partout > **Barre d'outils de raid**.
@@ -39,8 +39,9 @@ Release notes are in French first, then English.
   can mark, but the ready check and pull stay the leader's). Drag it by the logo, or lock it.
   Horizontal or vertical, on one to four rows, with the icons' size and spacing to your taste,
   on its own options page. It can also carry the game's pings (**Attack**, **Assist**,
-  **Warning**, **On My Way**): one tick box. Those are the whole group's, leader or not: on
-  your target, or without one, on the spot you click next (or on you, if you prefer). As on
+  **Warning**, **On My Way**): one tick box. Those are the whole group's, leader or not: a
+  click, then a click on the spot to ping; Shift-click, on your target (the modifier is yours
+  to choose, and the two can be swapped). As on
   action bars, each button shows its key binding; the next mark, the ready check and the pull
   have their own in the game's Key Bindings, under "Parse Partout".
   Off by default: Options > Parse Partout > **Raid tools bar**.
