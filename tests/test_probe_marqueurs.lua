@@ -388,6 +388,35 @@ do
     G.target = false
 end
 
+-- Stopped early (Codex on #243): the panel and the key go with it, at
+-- once out of combat, at the fight's end in it.
+do
+    local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
+    local Driver = dofile(root .. "/testing/StepsDriver.lua")
+    local d = Driver.new({ advance = WoW.advance })
+    d:Start(ForeverProbe.modules.PartoutProbe, "marqueursclic")
+    d:Press("Next")
+    check(S.panel2:IsShown() and WoW.overrideBindings[S.KEY] ~= nil, "marqueursclic armed")
+    d:Press("Stop")
+    check(not S.panel2:IsShown(), "  Stop: the panel hidden")
+    eq(WoW.overrideBindings[S.KEY], nil, "  the key given back")
+    d:Start(ForeverProbe.modules.PartoutProbe, "marqueurscible")
+    d:Press("Next")
+    check(WoW.overrideBindings[S.KEY] ~= nil, "marqueurscible armed")
+    WoW.blocked = {}
+    WoW.combat = true
+    WoW.fire("PLAYER_REGEN_DISABLED")
+    d:Start(ForeverProbe.modules.PartoutProbe, "marqueursclic")
+    check(WoW.overrideBindings[S.KEY] ~= nil and S.panel:IsShown(), "  replaced in combat: kept until its end")
+    local ours = 0   -- ForeverProbe's own reload button hides itself in combat
+    for _, b in ipairs(WoW.blocked) do if not tostring(b):find("^ForeverProbe") then ours = ours + 1 end end
+    eq(ours, 0, "  nothing of ours tried in combat")
+    WoW.combat = false
+    WoW.fire("PLAYER_REGEN_ENABLED")
+    check(not S.panel:IsShown() and not S.panel2:IsShown(), "  the fight's end: the panels hidden")
+    eq(WoW.overrideBindings[S.KEY], nil, "  the key given back")
+end
+
 -- Nothing by name in the log.
 for _, e in ipairs(S.db().log) do
     check(not tostring(e.detail):find("Player%-"), "no GUID in a record: " .. tostring(e.detail))

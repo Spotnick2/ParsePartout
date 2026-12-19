@@ -292,6 +292,31 @@ local function disarm()
     return true
 end
 
+-- Stopped early (Stop, another procedure started, Codex on #243): the panel
+-- and the key go now, or at the fight's end when the client is locked down.
+local releaseLater = false
+local function release()
+    if combat() then
+        releaseLater = true
+        say("in combat: the panel and the key go when the fight ends")
+        return false
+    end
+    releaseLater = false
+    return disarm()
+end
+local function stopped(def)
+    for _, step in ipairs(def) do
+        local own = step.leave
+        step.leave = function(outcome)
+            if own then own(outcome) end
+            if outcome == "stopped" and not releaseLater and (armed or panel:IsShown() or panel2:IsShown()) then
+                release()
+            end
+        end
+    end
+    return def
+end
+
 NS.lib.onBlocked(function(ev, addon, func)
     if not armed then return end
     log("BLOCKED", ev .. " " .. show(addon) .. " " .. show(func))
@@ -301,6 +326,7 @@ local ev = CreateFrame("Frame")
 Probe:RegisterEvents(ev, { "UI_ERROR_MESSAGE", "RAID_TARGET_UPDATE", "PLAYER_REGEN_DISABLED",
     "PLAYER_REGEN_ENABLED" })
 ev:SetScript("OnEvent", function(_, name, ...)
+    if name == "PLAYER_REGEN_ENABLED" and releaseLater then release() end
     if not armed then return end
     if name == "UI_ERROR_MESSAGE" then
         local kind, text = ...
@@ -418,13 +444,13 @@ local steps = {
       end },
     { text = "Are all the ground markers gone, on both clients?", ask = true },
     { text = "Done. /reload to save (the panel and the key go with it).", reload = true,
-      leave = function(outcome) if outcome ~= "back" then disarm() end end },
+      leave = function(outcome) if outcome ~= "back" then release() end end },
 }
-Probe:Steps("marqueurs", steps)
+Probe:Steps("marqueurs", stopped(steps))
 
 -- Only the target fallback, the toggle and the ! form: run #879's presses
 -- there had no NPC selected.
-Probe:Steps("marqueurscible", {
+Probe:Steps("marqueurscible", stopped({
     title = "Raid tools bar (#241): the key's mark on the SELECTED NPC when nothing is under the mouse (M15b)",
     rev = 1,
     { text = "You need: your other client in a GROUP with this character, THIS character the leader, near a few NPCs, out of combat.\n\nWhile this runs, the probe borrows the key " .. KEY .. " (given back at the end).\n\nPress Next when you're grouped." },
@@ -438,8 +464,8 @@ Probe:Steps("marqueurscible", {
     { when = start, text = HOLD .. "press " .. KEY .. " TWICE, then Next.", check = keyed("false", "true", nil, 2) },
     { text = "Is the skull ON the selected NPC after the two presses (it should stay, not toggle)?", ask = true },
     { text = "Done. /reload to save (the panel and the key go with it).", reload = true,
-      leave = function(outcome) if outcome ~= "back" then disarm() end end },
-})
+      leave = function(outcome) if outcome ~= "back" then release() end end },
+}))
 
 local function report()
     local d = db()
@@ -489,7 +515,7 @@ local function markUpdated(label, which, inCombat)
     end
 end
 
-Probe:Steps("marqueursclic", {
+Probe:Steps("marqueursclic", stopped({
     title = "Raid tools bar (#242 rework): the game's own mark and ground marker actions, Shift + key (M15c)",
     rev = 1,
     { text = "You need: your other client in a GROUP with this character, THIS character the leader, near a few NPCs and a hostile mob, out of combat, no ground marker down.\n\nWhile this runs, the probe borrows the key " .. KEY .. " (given back at the end).\n\nPress Next when you're grouped." },
@@ -542,8 +568,8 @@ Probe:Steps("marqueursclic", {
       end },
     { text = "Are every mark and every ground marker gone?", ask = true },
     { text = "Done. /reload to save (the panel and the key go with it).", reload = true,
-      leave = function(outcome) if outcome ~= "back" then disarm() end end },
-})
+      leave = function(outcome) if outcome ~= "back" then release() end end },
+}))
 
 NS._test = NS._test or {}
 NS._test.marqueurs = { db = db, key = key, overlay = overlay, panel = panel, sol = sol, clear = clear,
