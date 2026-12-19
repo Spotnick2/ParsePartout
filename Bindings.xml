@@ -1,0 +1,14 @@
+<Bindings>
+    <!-- The raid tools bar's own keys (#239, docs/RAID-HELPERS.md section 8.1):
+         the buttons the game has no binding for. Their names are Locale.lua's,
+         set by RaidGate.BindingNames; the header is the category's global. -->
+    <Binding name="PARSEPARTOUT_RAID_NEXT" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("next")
+    </Binding>
+    <Binding name="PARSEPARTOUT_RAID_READY" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("ready")
+    </Binding>
+    <Binding name="PARSEPARTOUT_RAID_PULL" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("pull")
+    </Binding>
+</Bindings>

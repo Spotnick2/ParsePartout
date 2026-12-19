@@ -367,7 +367,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   Blizzard's secure `raidtarget` action, « Appel » and « Pull » (`C_PartyInfo`), the game's
   pings (#234, `raidToolsPings`, off by default: secure `/ping [@target,exists] <n>` macros; with
   no target, #236's `raidToolsPingNoTarget`: a full-screen click layer, `/ping [@cursor]`, by a
-  wrapped snippet, or the player, or nothing), shown by an
+  wrapped snippet, or the player, or nothing), each button's key in its corner (#238,
+  `raidToolsKeybinds`), and Parse Partout's own keys for Suivante, Appel and Pull (#239: the
+  root `Bindings.xml`, not in the TOC, `PP.RaidKey`, Suivante's an override click), shown by an
   `[@raid1,exists]`/`[@party1,exists]` driver in the content ticked (`raidToolsRaid`,
   `raidToolsDungeon`, `raidToolsWorld`, #229; in a party anyone marks), dimmed and greyed only
   without leader or assistant, never for

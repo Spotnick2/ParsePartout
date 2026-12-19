@@ -177,3 +177,30 @@ Gate._test = {
         status, refusal = "idle", nil
     end,
 }
+
+--------------------------------------------------------------------------------
+-- The raid tools bar's own keys (#239, Bindings.xml): Suivante, Appel and
+-- Pull, which the game has no binding for. Their names in Key Bindings, in
+-- the addon's language (at login and on a language change).
+--------------------------------------------------------------------------------
+
+function Gate.BindingNames()
+    BINDING_HEADER_PARSEPARTOUT = "Parse Partout"
+    BINDING_NAME_PARSEPARTOUT_RAID_NEXT = PP.L("RAID_TOOLS_KEY_NEXT")
+    BINDING_NAME_PARSEPARTOUT_RAID_READY = PP.L("RAID_TOOLS_KEY_READY")
+    BINDING_NAME_PARSEPARTOUT_RAID_PULL = PP.L("RAID_TOOLS_KEY_PULL")
+end
+
+-- A key's body: the bar's, once the plugin is loaded (PP.RaidToolsKey),
+-- else a line saying the bar isn't active here. Suivante's key reaches it
+-- only when no override took the key (ToolsLive's keySync).
+function PP.RaidKey(which)
+    local key = PP.RaidToolsKey
+    if type(key) == "function" then
+        local ok, err = pcall(key, which)
+        if not ok then API.Fail("raid key", err) end
+        return
+    end
+    API.Print(PP.L("RAID_TOOLS_KEY_OFF"))
+end
+

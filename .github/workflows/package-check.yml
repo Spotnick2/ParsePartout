@@ -144,6 +144,7 @@ jobs:
           lib=ParsePartout/Libs/LibGlass-1.0
           {
             echo ParsePartout/ParsePartout.toc
+            echo ParsePartout/Bindings.xml
             echo ParsePartout/LICENSE
             tr -d '\r' < ParsePartout.toc | grep -v '^#' | grep '\.lua$' | tr '\\' '/' | sed 's|^|ParsePartout/|'
             ls Media/*.tga | sed 's|^|ParsePartout/|'

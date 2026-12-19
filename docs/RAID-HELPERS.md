@@ -434,8 +434,22 @@ its key in its top right, the way action bars do (`ActionBarActionButtonMixin:Up
 - **When:** at each layout and at `UPDATE_BINDINGS`. These are font strings, so it works in
   combat too.
 - **Switch:** `raidToolsKeybinds`, on by default.
-- **No game binding:** « Suivante », « Appel » and « Pull » show nothing. Parse Partout's own
-  bindings for them, GlassPearls' pattern, are #239.
+- **Parse Partout's own keys (#239, GlassPearls' pattern):** the game has no binding for
+  « Suivante », « Appel » or « Pull », so the root `Bindings.xml` declares three under
+  « Parse Partout »: `PARSEPARTOUT_RAID_NEXT`, `_READY`, `_PULL`.
+  - It is the main addon's, since the plugin is load-on-demand. It isn't in the TOC: the client
+    reads it by name. The deploy copies it, and CI's package check expects it.
+  - `RaidGate.BindingNames` sets their names from `Locale.lua`, at login and on a language
+    change.
+  - Each body calls `PP.RaidKey(which)`. That runs the plugin's `Live.Key` once the plugin is
+    loaded, and otherwise prints that the bar isn't active here.
+  - **« Appel » and « Pull »:** the key runs the button's click, the same checks included,
+    since `DoReadyCheck` and `DoCountdown` aren't protected. A refused key prints why.
+  - **« Suivante »** is a secure `raidtarget` action. So the player's key(s) for it become an
+    override binding that clicks the named button, `ParsePartoutRaidToolsNext`
+    (`SetOverrideBindingClick`). It is set while the bar is active with its marks and cleared
+    otherwise, out of combat only. A change in a fight waits for its end, and the binding's
+    own body then says so.
 
 **Its layout (#233, the owner, 2026-12-18): Apotheca's four settings**, on the bar's own page.
 - **Orientation** (radios): horizontal or vertical.
@@ -648,7 +662,12 @@ d'outils de raid » first (off by default).
     one, as a plain raider too:
     - **The layer:** its text, a click on the ground, a right click, and in combat.
     - **« Se place sur vous »** and **« Rien »**.
-13. **The keys (#238):** a mark and a ping bound in Key Bindings show their key's short form.
-    The key changes live, and the labels hide with the switch. The client's
-    cooldown. Seen by a party member and by a raider. A raid with pings restricted to its
-    leaders shows the client's error for a plain raider.
+    - The client's cooldown. Seen by a party member and by a raider. A raid with pings
+      restricted to its leaders shows the client's error for a plain raider.
+13. **The keys (#238, #239):**
+    - A mark and a ping bound in Key Bindings show their key's short form. The key changes
+      live, and the labels hide with the switch.
+    - « Parse Partout » in Key Bindings, its three keys named in the addon's language.
+    - Suivante's key: one mark per press, the order advancing, in and out of combat. A rebind
+      in a fight takes effect at its end.
+    - Appel's and Pull's keys as leader. As a plain member they only print the refusal.

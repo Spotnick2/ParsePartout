@@ -125,13 +125,17 @@ Tools.PINGS = {
     { key = "pingOnMyWay", n = 3, kit = "OnMyWay" },
 }
 
--- The game's key binding a button does the same as (#238), nil when the
--- game has none (Suivante, Appel, Pull): the marks' RAIDTARGET<n>, Effacer's
--- RAIDTARGETNONE, the pings' PING<KIT> (Blizzard_PingUI's Bindings.xml).
+-- The key binding a button does the same as (#238): the game's for the
+-- marks (RAIDTARGET<n>), Effacer (RAIDTARGETNONE) and the pings (PING<KIT>,
+-- Blizzard_PingUI's Bindings.xml); Parse Partout's own for the rest (#239).
 function Tools.Binding(key)
     local m = key:match("^mark(%d)$")
     if m then return "RAIDTARGET" .. m end
     if key == "clear" then return "RAIDTARGETNONE" end
+    -- The game has none for these: Parse Partout's own (#239, Bindings.xml).
+    if key == "next" then return "PARSEPARTOUT_RAID_NEXT" end
+    if key == "ready" then return "PARSEPARTOUT_RAID_READY" end
+    if key == "pull" then return "PARSEPARTOUT_RAID_PULL" end
     for _, p in ipairs(Tools.PINGS) do
         if p.key == key then return "PING" .. p.kit:upper() end
     end

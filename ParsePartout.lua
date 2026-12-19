@@ -115,6 +115,7 @@ function Settings.SetLanguage(choice)
     PP.BankPanel.Refresh()
     PP.CoreLeadGate.Check()     -- the core invites' page, when loaded
     PP.RaidGate.Apply()         -- the raid plugin's texts, when loaded
+    PP.RaidGate.BindingNames()  -- its keys' names in Key Bindings (#239)
     return true
 end
 
@@ -701,6 +702,7 @@ boot:SetScript("OnEvent", function(_, event, arg1)
         start("itemnames", PP.ItemNames.Start)
         start("guildmap", PP.GuildMapLive.Start)
         start("ask", PP.AskLive.Start)
+        start("raidkeys", PP.RaidGate.BindingNames)
     end
 end)
 API.RegisterEvents(boot, { "ADDON_LOADED", "PLAYER_LOGIN" })

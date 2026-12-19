@@ -48,6 +48,8 @@ local active = false     -- between Enable and Disable
 local driver = false     -- the visibility driver registered
 local bar, handle
 local layer, header                -- the pings' click layer and its secure header (#236)
+Live.NEXT = "ParsePartoutRaidToolsNext"   -- « Suivante », clicked by its key by name (#239)
+local appliedKeys, keysPending     -- Suivante's override keys as set, and a change waiting for combat's end
 local buttons = {}
 local cursor = 1
 local countdownUntil, countdownToken
@@ -175,9 +177,9 @@ end
 
 -- A secure button, a mark's or a ping's: both mouse edges registered,
 -- acting on the release. `perm`: the marks' by default.
-local function secure(tip, perm)
+local function secure(tip, perm, name)
     perm = perm or markPermission
-    local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
+    local b = CreateFrame("Button", name, bar, "SecureActionButtonTemplate")
     dress(b, 3)
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("useOnKeyDown", false)
@@ -358,6 +360,15 @@ local function plate()
     return bar
 end
 
+-- « Appel » and « Pull », from their button or their key (#239).
+local function readyClick()
+    if active and permission() == "yes" then call("DoReadyCheck") end
+end
+local function pullClick()
+    if not active or permission() ~= "yes" then return end
+    call("DoCountdown", running() and 0 or pullSeconds())
+end
+
 local function build()
     bar = CreateFrame("Frame", "ParsePartoutRaidTools", UIParent)
     bar:SetSize(PAD * 2 + 28, PAD * 2 + 32)
@@ -419,9 +430,10 @@ local function build()
     buttons.clear:SetAttribute("type2", "raidtarget")
     buttons.clear:SetAttribute("action2", "clear-all")
 
+    -- Named: its own key clicks it by name (#239, keySync).
     buttons.next = secure(function()
         return L("RAID_TOOLS_NEXT"), L("RAID_TOOLS_NEXT_TIP", markName(Tools.ORDER[cursor]))
-    end)
+    end, nil, Live.NEXT)
     -- "*": a Shift, Ctrl or Alt left click marks too, so no advance ever
     -- goes without its mark (a bare type1 matches no modified click).
     buttons.next:SetAttribute("*type1", "raidtarget")
@@ -435,14 +447,9 @@ local function build()
     pingLayer()
     for _, p in ipairs(Tools.PINGS) do buttons[p.key] = pingButton(p) end
 
-    buttons.ready = plain(function()
-        if active and permission() == "yes" then call("DoReadyCheck") end
-    end, function() return L("RAID_TOOLS_READY"), L("RAID_TOOLS_READY_TIP") end,
+    buttons.ready = plain(function() readyClick() end, function() return L("RAID_TOOLS_READY"), L("RAID_TOOLS_READY_TIP") end,
         "Interface\\RaidFrame\\ReadyCheck-Ready", 4)
-    buttons.pull = plain(function()
-        if not active or permission() ~= "yes" then return end
-        call("DoCountdown", running() and 0 or pullSeconds())
-    end, function()
+    buttons.pull = plain(function() pullClick() end, function()
         if running() then return L("RAID_TOOLS_CANCEL"), L("RAID_TOOLS_CANCEL_TIP") end
         return L("RAID_TOOLS_PULL", pullSeconds()), L("RAID_TOOLS_PULL_TIP", pullSeconds())
     end, "Interface\\Icons\\INV_Misc_PocketWatch_01", 0)
@@ -503,6 +510,47 @@ local function hotkeys()
     end
 end
 
+-- Suivante's key (#239): a secure raidtarget action, so its key is an
+-- override binding that clicks the button by name (GlassPearls' fishing
+-- key), the player's own key(s) for PARSEPARTOUT_RAID_NEXT, set while the
+-- bar is on with its marks, cleared otherwise. Out of combat only: a change
+-- in a fight waits for its end. The signature first: our own calls raise
+-- UPDATE_BINDINGS, which finds it done.
+local function keySync()
+    if not bar then return end
+    local want = {}
+    if active and PP.db.raidToolsMarks ~= false then
+        local ok, k1, k2 = pcall(GetBindingKey, "PARSEPARTOUT_RAID_NEXT")
+        if ok then
+            for _, k in ipairs({ k1, k2 }) do
+                if type(k) == "string" and k ~= "" then want[#want + 1] = k end
+            end
+        end
+    end
+    local sig = table.concat(want, " ")
+    if sig == appliedKeys then keysPending = false return end
+    if API.InCombat() then keysPending = true return end
+    keysPending = false
+    appliedKeys = sig
+    ClearOverrideBindings(bar)
+    for _, k in ipairs(want) do SetOverrideBindingClick(bar, true, k, Live.NEXT, "LeftButton") end
+end
+
+-- A key's body (Bindings.xml through PP.RaidKey). Appel and Pull run their
+-- button's click (DoReadyCheck and DoCountdown aren't protected); Suivante's
+-- comes here only when no override took the key.
+local function say(key) API.Print(L(key)) end
+function Live.Key(which)
+    if which == "next" then
+        say((active and API.InCombat()) and "RAID_TOOLS_KEY_WAIT" or "RAID_TOOLS_KEY_OFF")
+        return
+    end
+    if not active or not bar or PP.db.raidToolsPull == false then return say("RAID_TOOLS_KEY_OFF") end
+    if permission() ~= "yes" then return say("RAID_TOOLS_DENIED") end
+    if which == "ready" then readyClick() elseif which == "pull" then pullClick() end
+end
+PP.RaidToolsKey = Live.Key
+
 -- The layout settings as saved, each its default when it isn't a choice.
 function Live.Settings()
     local S = PP.Settings
@@ -558,6 +606,7 @@ local function layout()
         b:Show()
     end
     hotkeys()
+    keySync()
     for i, p in ipairs(divs) do
         local d = dividers[i]
         d:ClearAllPoints()
@@ -660,6 +709,7 @@ local function reconcile(regen)
     if bar and not want then bar:Hide() end
     -- A layer left open by a ping whose bar or section went away.
     if layer and (not want or PP.db.raidToolsPings ~= true) then layer:Hide() end
+    keySync()                  -- Suivante's key goes with the bar
     refresh()
 end
 waiter:SetScript("OnEvent", function() reconcile(true) end)
@@ -723,12 +773,14 @@ events:SetScript("OnEvent", function(_, event, _, remaining)
         countdownEnds()
     elseif event == "UPDATE_BINDINGS" then
         hotkeys()
+        keySync()
     elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
         reconcile()    -- the screen's room changed: Tools.Fit again
     elseif event == "PLAYER_REGEN_ENABLED" then
         -- The pack is dead: « Suivante » starts again at the skull.
         cursor = 1
         if bar and not API.InCombat() then setCursor(1) end
+        if keysPending then keySync() end
         refresh()
     else
         refresh()

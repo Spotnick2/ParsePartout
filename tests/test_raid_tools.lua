@@ -104,8 +104,9 @@ do
     eq(T.Binding("mark8"), "RAIDTARGET8", "core: the skull's game binding (#238)")
     eq(T.Binding("clear"), "RAIDTARGETNONE", "  Effacer's")
     eq(T.Binding("pingOnMyWay"), "PINGONMYWAY", "  J'arrive's")
-    eq(T.Binding("next"), nil, "  Suivante has none")
-    eq(T.Binding("pull"), nil, "  nor Pull")
+    eq(T.Binding("next"), "PARSEPARTOUT_RAID_NEXT", "  Suivante: Parse Partout's own (#239)")
+    eq(T.Binding("ready"), "PARSEPARTOUT_RAID_READY", "  Appel's")
+    eq(T.Binding("pull"), "PARSEPARTOUT_RAID_PULL", "  Pull's")
     eq(T.PullSeconds(15), 15, "core: 15 s is a pull")
     eq(T.PullSeconds(7), 10, "  7 isn't: the default")
     eq(T.Started(100, 5, isSecret), 105, "core: a countdown runs for its time left")
@@ -614,7 +615,7 @@ eq(bar:GetWidth(), 528, "  the bar as it was")
 
 -- ===================== The game's keys (#238) =====================
 check(not B.mark8.hotkey:IsShown(), "no binding: no key shown")
-eq(B.next.hotkey, nil, "Suivante: no key label at all")
+check(not B.next.hotkey:IsShown(), "Suivante, unbound: nothing either")
 KEYS.RAIDTARGET8, KEYS.RAIDTARGETNONE = "SHIFT-1", "SHIFT-0"
 WoW.fire("UPDATE_BINDINGS")
 check(B.mark8.hotkey:IsShown(), "a binding made: the skull shows it")
@@ -637,6 +638,64 @@ check(B.mark8.hotkey:IsShown(), "  shown again")
 KEYS.RAIDTARGET8, KEYS.RAIDTARGETNONE, KEYS.RAIDTARGET7 = nil, nil, nil
 WoW.fire("UPDATE_BINDINGS")
 check(not B.mark8.hotkey:IsShown(), "a binding removed: gone")
+
+-- ===================== Parse Partout's own keys (#239) =====================
+check(BINDING_HEADER_PARSEPARTOUT == "Parse Partout", "Key Bindings: our header")
+eq(BINDING_NAME_PARSEPARTOUT_RAID_NEXT, PP.L("RAID_TOOLS_KEY_NEXT"), "  Suivante's name, in French")
+eq(BINDING_NAME_PARSEPARTOUT_RAID_PULL, "Barre de raid : le pull (compte à rebours)", "  Pull's")
+PP.Settings.SetLanguage("en")
+eq(BINDING_NAME_PARSEPARTOUT_RAID_PULL, "Raid bar: the pull (countdown)", "  a language change: English")
+PP.Settings.SetLanguage("auto")
+local xml = io.open("Bindings.xml"):read("*a")
+for _, name in ipairs({ "NEXT", "READY", "PULL" }) do
+    check(xml:find('<Binding name="PARSEPARTOUT_RAID_' .. name .. '" category="BINDING_HEADER_PARSEPARTOUT">', 1, true),
+        "  Bindings.xml declares " .. name)
+end
+check(xml:find('ParsePartout.RaidKey("ready")', 1, true), "  Appel's body calls PP.RaidKey")
+-- Suivante: the player's key becomes an override that clicks the button by name.
+eq(Live.NEXT, B.next:GetName(), "Suivante is named for its key")
+KEYS.PARSEPARTOUT_RAID_NEXT = "F5"
+WoW.fire("UPDATE_BINDINGS")
+local o = WoW.overrideBindings.F5
+check(o and o.name == Live.NEXT and o.button == "LeftButton", "a key bound: F5 clicks Suivante")
+eq(B.next.hotkey:GetText(), "s:F5", "  its label")
+local at = Live._test.cursor()
+WoW.pressKey("F5", true)
+WoW.pressKey("F5", false)
+eq(Live._test.cursor(), at % 8 + 1, "  a press marks and advances, as a click")
+fight()
+KEYS.PARSEPARTOUT_RAID_NEXT = "F6"
+WoW.fire("UPDATE_BINDINGS")
+check(WoW.overrideBindings.F5 and not WoW.overrideBindings.F6, "  rebound in combat: waits")
+newChat()
+PP.RaidKey("next")
+check(newChat()[1] and chatHas(PP.L("RAID_TOOLS_KEY_WAIT"), 1, true), "  the binding's body meanwhile: ready after combat")
+regen()
+check(WoW.overrideBindings.F6 and not WoW.overrideBindings.F5, "  combat's end: F6 now")
+PP.Settings.SetRaidToolsMarks(false)
+check(not WoW.overrideBindings.F6, "  the marks off: released")
+PP.Settings.SetRaidToolsMarks(true)
+check(WoW.overrideBindings.F6, "  back on: set again")
+-- Appel and Pull: the key runs the button's click.
+calls = {}
+PP.RaidKey("ready")
+eq(calls[#calls], "ready", "Appel's key: the ready check")
+PP.RaidKey("pull")
+eq(calls[#calls], "countdown 10", "Pull's key: the countdown")
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 10, 10, true)
+PP.RaidKey("pull")
+eq(calls[#calls], "countdown 0", "  again while it runs: cancels")
+WoW.fire("CANCEL_PLAYER_COUNTDOWN", "Player-1-0000000A")
+PP.Settings.SetRaidToolsPull(false)
+local n = #calls
+newChat()
+PP.RaidKey("pull")
+eq(#calls, n, "  its section off: nothing")
+check(chatHas(PP.L("RAID_TOOLS_KEY_OFF"), 1, true), "  and a line says so")
+PP.Settings.SetRaidToolsPull(true)
+KEYS.PARSEPARTOUT_RAID_NEXT = nil
+WoW.fire("UPDATE_BINDINGS")
+check(not WoW.overrideBindings.F6, "the key unbound: no override left")
 
 -- ===================== Its layout (#233, Apotheca's settings) =====================
 local wide0, tall0 = bar:GetWidth(), bar:GetHeight()
