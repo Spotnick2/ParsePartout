@@ -722,7 +722,9 @@ local function reconcile(regen)
         if not active then
             coverBar()
             -- Turned off by the player while something still answers: said once.
-            if not pendingTold and PP.db.raidTools == false and Live.PendingOff() then
+            -- Either switch, the bar's or the module's (Codex on #232).
+            local byPlayer = PP.db.raidTools == false or PP.db.raidHelpers == false
+            if not pendingTold and byPlayer and Live.PendingOff() then
                 pendingTold = true
                 API.Print(L("RAID_TOOLS_OFF_FIGHT"))
             end

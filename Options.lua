@@ -595,6 +595,16 @@ page("OPTIONS_RAID", function(f, p)
     local head = title(p)
     local raid = check(f, head, -4, -16, "raidHelpers", "OPTIONS_RAID_ON", on("raidHelpers"), PP.Settings.SetRaidHelpers)
     local raidHint = hint(f, raid, "OPTIONS_RAID_HINT")
+    -- The module off in a fight: the bar's secure side waits for its end
+    -- (Codex on #232), said here too, where the switch was used.
+    refreshers[#refreshers + 1] = function()
+        local text = L("OPTIONS_RAID_HINT")
+        if PP.RaidGate.ToolsPending() then
+            text = text .. "\n|cffff8040" .. L("OPTIONS_RAID_PENDING") .. "|r"
+        end
+        raidHint:SetText(text)
+    end
+    Options._test.raidHint = raidHint
     local repair = check(f, raidHint, -4, -8, "raidRepair", "OPTIONS_RAID_REPAIR", on("raidRepair"),
         PP.Settings.SetRaidRepair, on("raidHelpers"))
     local repairHint = hint(f, repair, "OPTIONS_RAID_REPAIR_HINT")
