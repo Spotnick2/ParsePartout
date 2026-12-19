@@ -675,10 +675,20 @@ wanted RAID, failed on that alone). No action was blocked and the client gave no
   - the one from a one-second timer;
   - the one from `READY_CHECK_FINISHED`.
 
-  Each was heard back on this client and seen on the other, in RAID (« Raid Leader ») and in
-  PARTY. One round missed its `end` line, most likely because Next was pressed before the
-  check ended. Out of an instance, a group line needs no click, so a report from
-  `READY_CHECK` also works when someone else starts the check.
+  - **On the sending client:** each line was heard back, in RAID (« Raid Leader ») and in
+    PARTY, every round's `end` line included. Step 7's check reads `end heard false`, but
+    that was an early snapshot: Next was pressed at 512156.5, before `READY_CHECK_FINISHED` at
+    512180.8, and the `end` line was sent and heard at 512181.1 (Codex on #247).
+  - **On the other client:** the owner saw all six lines of the first round (step 5) and the
+    RAID lines (step 13).
+
+  The `start` line went out from the `READY_CHECK` callback about a second after the click,
+  not inside it. So out of an instance, a group line sent from that event gets through **on
+  the client that started the check**. This holds whatever started it there (a click, a
+  key, the raid frame, `/readycheck`), since the event doesn't come from the click. **Not
+  measured: sending in answer to a check another client started.** Run #901's two checks with
+  `mine=false` sent no `start` line, since the probe sends it only after its own click. The
+  report (#205) never sends then.
 - **`C_ChatInfo.InChatMessagingLockdown()` was false** and **`C_Secrets.ShouldAurasBeSecret()`
   false** at every click.
 - **`READY_CHECK`'s first argument is a name.** `UnitIsUnit("player", it)` answered true on the
