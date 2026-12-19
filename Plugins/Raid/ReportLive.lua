@@ -107,11 +107,17 @@ function Live.Post(trigger)
 end
 
 -- READY_CHECK: the lockdown first (the event's payload is secret then), a
--- plain initiator, and the player started it (Blizzard's own test).
+-- plain initiator, and the player started it (Blizzard's own test). A check
+-- under the lockdown is kept for /pp erreurs (Codex on #249: M16b's raid
+-- night must see it), the initiator never read: nothing said in chat, as it
+-- may be someone else's.
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, _, initiator)
     if not active then return end
-    if API.ChatLockdown() then return end
+    if API.ChatLockdown() then
+        API.Fail("raid report check", API.Text("RAID_REPORT_SKIPPED_lockdown"))
+        return
+    end
     if API.IsSecret(initiator) or type(initiator) ~= "string" then return end
     if not isTrue(UnitIsUnit, "player", initiator) then return end
     Live.Post("auto")

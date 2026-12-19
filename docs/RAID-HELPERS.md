@@ -923,4 +923,7 @@ Two characters grouped, then a raid group, in the open world, then in a raid ins
 2. A check from the raid frame and from `/readycheck`: the lines too.
 3. The other client starts a check as assistant: only it posts.
 4. As a plain member: the bar's « Buffs » greyed, nothing posted.
-5. In a raid instance: the lines, or `/pp erreurs` saying why not.
+5. In a raid instance: the lines, or `/pp erreurs` saying why not: a line refused (« la
+   discussion est bloquée ici »), or a ready check that came while the chat was locked (« Un
+   appel a eu lieu pendant que la discussion était bloquée »), recorded without reading who
+   started it.

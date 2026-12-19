@@ -313,6 +313,8 @@ WoW.lockdown = true
 newChat()
 eq(ready(), "", "  the chat locked: the event's payload isn't touched")
 eq(#newChat(), 0, "  and nothing said: someone else's check may be locked too")
+check(PP.failures["raid report check"] ~= nil, "  but kept for /pp erreurs (M16b's raid night sees it)")
+eq(PP.API.Reason(PP.failures["raid report check"]), PP.L("RAID_REPORT_SKIPPED_lockdown"), "  in the player's language")
 WoW.lockdown = false
 
 -- The communications' language, not the addon's.
