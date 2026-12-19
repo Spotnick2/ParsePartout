@@ -778,6 +778,36 @@ KEYS.PARSEPARTOUT_RAID_NEXT = nil
 WoW.fire("UPDATE_BINDINGS")
 check(not WoW.overrideBindings.F6, "the key unbound: no override left")
 
+-- The bar going away in a fight (Codex on #232): its layer, Suivante's key.
+PP.Settings.SetRaidToolsPings(true)
+TARGET = false
+local group = WoW.group
+fight()
+WoW.click(B.pingAttack, "LeftButton", false)
+check(layer:IsShown(), "a layer armed in a fight...")
+roster(nil)
+check(not bar:IsShown(), "  the group gone: the bar hides (its driver)")
+check(not layer:IsShown(), "  its layer with it, at once")
+eq(blocked(), 0, "  nothing blocked")
+roster(group)
+regen()
+KEYS.PARSEPARTOUT_RAID_NEXT = "F7"
+WoW.fire("UPDATE_BINDINGS")
+fight()
+WoW.click(B.pingAttack, "LeftButton", false)
+PP.Settings.SetRaidTools(false)
+check(WoW.overrideBindings.F7 ~= nil, "the bar off in a fight: its key held until the end (protected)")
+check(layer:IsShown(), "  an armed layer too")
+eq(blocked(), 0, "  nothing tried, nothing blocked")
+regen()
+check(not WoW.overrideBindings.F7, "  the fight's end: the key released")
+check(not layer:IsShown(), "  the layer hidden")
+PP.Settings.SetRaidTools(true)
+check(WoW.overrideBindings.F7 ~= nil, "  on again: the key back")
+KEYS.PARSEPARTOUT_RAID_NEXT = nil
+WoW.fire("UPDATE_BINDINGS")
+PP.Settings.SetRaidToolsPings(false)
+
 -- ===================== Its layout (#233, Apotheca's settings) =====================
 local wide0, tall0 = bar:GetWidth(), bar:GetHeight()
 eq(tall0, 46, "one row: 46 px tall (7 + 32 + 7)")

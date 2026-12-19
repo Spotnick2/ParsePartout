@@ -449,7 +449,14 @@ its key in its top right, the way action bars do (`ActionBarActionButtonMixin:Up
     override binding that clicks the named button, `ParsePartoutRaidToolsNext`
     (`SetOverrideBindingClick`). It is set while the bar is active with its marks and cleared
     otherwise, out of combat only. A change in a fight waits for its end, and the binding's
-    own body then says so.
+    own body then says so. As with a click, the order advances only out of combat (8.2).
+  - **The bar turned off in a fight** (Codex on #232): the cover stops the mouse at once, but
+    Suivante's key keeps marking until the fight ends. An override binding can't be cleared
+    in combat, and secure code can't read the cover there (an unprotected frame:
+    `RestrictedFrames.lua`'s `GetHandleFrame` refuses it in combat). An armed ping layer stays
+    up the same way, until its click or a right click. Both go at the fight's end.
+  - **The group gone in a fight:** the bar's driver hides it, and the bar's wrapped `OnHide`
+    hides the layer with it, in secure code (Codex on #232).
 
 **Its layout (#233, the owner, 2026-12-18): Apotheca's four settings**, on the bar's own page.
 - **Orientation** (radios): horizontal or vertical.
@@ -678,6 +685,7 @@ d'outils de raid » first (off by default).
     - A mark and a ping bound in Key Bindings show their key's short form. The key changes
       live, and the labels hide with the switch.
     - « Parse Partout » in Key Bindings, its three keys named in the addon's language.
-    - Suivante's key: one mark per press, the order advancing, in and out of combat. A rebind
-      in a fight takes effect at its end.
+    - Suivante's key: one mark per press. Out of combat the order advances; in a fight each
+      press places the same mark, as a click does (8.2). A rebind in a fight takes effect at
+      its end.
     - Appel's and Pull's keys as leader. As a plain member they only print the refusal.

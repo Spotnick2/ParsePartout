@@ -463,6 +463,10 @@ local function build()
 
     pingLayer()
     for _, p in ipairs(Tools.PINGS) do buttons[p.key] = pingButton(p) end
+    -- The layer goes with the bar (Codex on #232): its driver hides it in a
+    -- fight too (the group gone), so the hide is wrapped, in secure code.
+    SecureHandlerSetFrameRef(bar, "layer", layer)
+    SecureHandlerWrapScript(bar, "OnHide", header, [[ self:GetFrameRef("layer"):Hide() ]])
 
     buttons.ready = plain(function() readyClick() end, function() return L("RAID_TOOLS_READY"), L("RAID_TOOLS_READY_TIP") end,
         "Interface\\RaidFrame\\ReadyCheck-Ready", 4)
