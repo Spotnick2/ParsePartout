@@ -1,21 +1,26 @@
 -- PartoutProbe, Soir.lua: the raid night (#194, docs/RAID-HELPERS.md
 -- section 5, raidsoir): only what no sibling measured.
 --
---   /fp steps partout raidsoir   a raid night, your other account in the
---                                raid: a ready check (M2, M3, M5), a boss
---                                (M5 and M11 in combat, M8, M9, M10), its
---                                loot (M12)
---   /fp partout soir on | off    arm or disarm this client's watcher (the
---                                OTHER client types "on"; the procedure arms
---                                this one); a /reload disarms
+-- Passive: nothing to run during the night. Zoning into a RAID instance
+-- (never a dungeon) unarmed opens the one-step procedure raidsoir: press
+-- Arm (Skip: not tonight). Both clients ask. The night's truth (kills,
+-- wipes, deaths, battle resurrections, who healed) comes afterwards from its
+-- Warcraft Logs report, never from a question here.
+--
+--   /fp steps partout raidsoir   the same prompt, by hand
+--   /fp partout soir on | off    arm or disarm this client's watcher; a
+--                                /reload disarms, a dungeon or battleground
+--                                too (a trip out to repair doesn't)
+--   /fp partout soir healer      a healer you target, read whole (optional)
 --   /fp partout soir             what this client recorded
 --
--- Armed, the watcher records the ready checks, the encounters, the deaths
--- and resurrections, the loot window and the restriction states, reads the
--- raid's members by token (raidN, never a name or a GUID: shapes and
--- counts only), and at 10 s into each encounter sends ONE test message on
--- RAID (the test prefix), which the other armed client records. Never
--- GUILD or a channel, never chat, never a link saved.
+-- Armed, the watcher records the ready checks, the encounters (a snapshot 5 s
+-- in, then every 30 s until the end), the deaths and resurrections, the loot
+-- window and the restriction states, reads the raid's members by token
+-- (raidN, never a name or a GUID: shapes, classes and counts only), and at
+-- 10 s into each encounter sends ONE test message on RAID (the test prefix),
+-- which the other armed client records. Never GUILD or a channel, never chat,
+-- never a link saved.
 
 local ADDON, NS = ...
 local Probe = ForeverProbe:Module("PartoutProbe", { api = 1, cmd = "partout" })
@@ -23,7 +28,9 @@ local show = Probe.Show
 local function say(msg) Probe:Say("soir: " .. msg) end
 
 local PREFIX = "ParsePartoutT"
-local KEEP = 200
+local KEEP = 300
+local SNAPS = 80              -- a night: ready checks, then each boss every 30 s
+local EVERY = 30              -- seconds between an encounter's snapshots
 local AURAS = 40
 -- Judgement of Wisdom, every id the client's SpellName names so at 71542.
 local JOW = { [20186] = true, [20268] = true, [20352] = true, [20353] = true,
@@ -62,12 +69,6 @@ local function log(kind, detail, extra)
     while #l > KEEP do table.remove(l, 1) end
     say(kind .. " " .. (detail or ""))
     return e
-end
-local function since(from, kind)
-    for _, e in ipairs(db().log) do
-        if e.n > from and e.kind == kind then return e end
-    end
-    return nil
 end
 
 local function call(name, ...)
@@ -154,17 +155,23 @@ local function alphaPath(unit)
     return r
 end
 local function readMembers(snap)
-    local roles, ptype, pmax, alpha, set, ready = {}, {}, {}, {}, {}, {}
+    local roles, ptype, pmax, alpha, set, ready, byClass = {}, {}, {}, {}, {}, {}, {}
     for _, unit in ipairs(members()) do
         bump(roles, val(call("UnitGroupRolesAssigned", unit)))
-        bump(ptype, val(call("UnitPowerType", unit)))
+        local pt = val(call("UnitPowerType", unit))
+        bump(ptype, pt)
         bump(pmax, shapeOf(call("UnitPowerMax", unit)))
         local p = alphaPath(unit)
         bump(alpha, p.alpha)
         bump(set, p.set)
         bump(ready, val(call("GetReadyCheckStatus", unit)))
+        -- The class (its file token), the power type and the path together:
+        -- the night's log then says which of the mana classes healed.
+        local okC, _, class = call("UnitClass", unit)
+        bump(byClass, string.format("%s power %s alpha %s", val(okC, class), pt, p.alpha))
     end
     snap.roles, snap.powerType, snap.powerMax, snap.alpha, snap.setAlpha, snap.ready = roles, ptype, pmax, alpha, set, ready
+    snap.byClass = byClass
 end
 
 -- M5's other half: a healer the owner picked (their target), read whole, so
@@ -240,7 +247,7 @@ local function snapshot(label)
     s.enchant = shapeOf(Probe:Try("GetTemporaryEnchantmentInfo", lib("C_PaperDollInfo", "GetTemporaryEnchantmentInfo"), 16))
     local list = db().snaps
     list[#list + 1] = s
-    while #list > 30 do table.remove(list, 1) end
+    while #list > SNAPS do table.remove(list, 1) end
     local parts = {}
     for _, w in ipairs(s.walks) do parts[#parts + 1] = describeWalk(w) end
     log("SNAP", string.format("%s: combat %s, auras secret %s; %s", label, tostring(s.combat),
@@ -255,6 +262,7 @@ end
 local armed = false
 local sent = 0
 local encounter = 0           -- the current encounter's activation number
+local fightAt, lastSnapAt     -- GetTime() at the encounter's start, at its last snapshot
 local deadWas = {}            -- [unit] = dead, for the transitions (M9)
 
 -- RAID echoes to its sender (NodeRadar, 70790), and both clients send: each
@@ -323,11 +331,13 @@ ev:SetScript("OnEvent", function(_, name, ...)
         local mine = encounter
         log(name, string.format("%s %s, difficulty %s, size %s, combat %s", show(id), show(bossName), show(difficulty),
             show(size), tostring(inCombat())), { encounterID = id })
+        fightAt, lastSnapAt = GetTime(), GetTime()
         C_Timer.After(5, function() if armed and encounter == mine then snapshot("encounter +5 s") end end)
         C_Timer.After(10, function() if armed and encounter == mine then sendRaid(id) end end)
     elseif name == "ENCOUNTER_END" then
         local id, bossName, difficulty, size, success = ...
         encounter = encounter + 1
+        fightAt, lastSnapAt = nil, nil
         log(name, string.format("%s %s, success %s, combat %s", show(id), show(bossName), show(success), tostring(inCombat())))
     elseif name == "UNIT_DIED" then
         local guid = ...
@@ -366,7 +376,9 @@ ev:SetScript("OnEvent", function(_, name, ...)
     end
 end)
 
--- M9's poll: once a second while armed and in combat.
+-- Once a second while armed: M9's poll in combat, and an encounter's
+-- snapshot every EVERY seconds until its end (the Read the night needs,
+-- without anyone pressing it).
 local poll = CreateFrame("Frame")
 local acc = 0
 poll:SetScript("OnUpdate", function(_, elapsed)
@@ -375,6 +387,10 @@ poll:SetScript("OnUpdate", function(_, elapsed)
     if acc < 1 then return end
     acc = 0
     if inCombat() then pollDead() else for k in pairs(deadWas) do deadWas[k] = nil end end
+    if fightAt and GetTime() - lastSnapAt >= EVERY then
+        lastSnapAt = GetTime()
+        snapshot(string.format("encounter +%d s", math.floor(GetTime() - fightAt + 0.5)))
+    end
 end)
 
 local function arm(on)
@@ -392,63 +408,61 @@ Probe:Command("soir", function(args)
     args = type(args) == "string" and args:lower() or ""
     if args == "on" then arm(true)
     elseif args == "off" then arm(false)
+    elseif args == "healer" then healer("command, combat " .. tostring(inCombat()))
     else report() end
-end, "the raid night (#194): on, off, or what this client recorded")
+end, "the raid night (#194): on, off, healer (your target), or what this client recorded")
 
 --------------------------------------------------------------------------------
--- The procedure: each step waits for a raid moment.
+-- The prompt: a raid instance entered unarmed asks, once per entry. A
+-- dungeon or a battleground disarms (the open world doesn't: a trip out to
+-- repair keeps the night's watcher).
 --------------------------------------------------------------------------------
 
-local n0 = 0
-local function start() n0 = current(); if not armed then arm(true) end; return true end
--- The pull's own record: the end's wait counts from it, so an end during
--- the Read steps isn't lost and an earlier fight's never counts. Armed again
--- after a /reload without moving that baseline.
-local pullN
-local function rearm() if not armed then arm(true) end; return true end
-local function waitFor(kind, missing)
-    return function()
-        local e = since(n0, kind)
-        if e then return true, e.detail end
-        return false, missing
-    end
+local function zoneKind()
+    local ok, inside, kind = call("IsInInstance")
+    if not ok or secret(inside) or secret(kind) or not inside then return "world" end
+    return type(kind) == "string" and kind or "world"
 end
+-- Another procedure running (outils in town, say) is never interrupted:
+-- ForeverProbe's saved state, read only.
+local function otherProcedure()
+    local fp = rawget(_G, "ForeverProbeDB")
+    local active = type(fp) == "table" and type(fp.steps) == "table" and fp.steps.active
+    return active and active ~= "PartoutProbe/raidsoir"
+end
+local entry = 0
+local function entered()
+    entry = entry + 1
+    local mine = entry
+    local kind = zoneKind()
+    if kind ~= "raid" then
+        if armed and kind ~= "world" then arm(false) end
+        return
+    end
+    -- After the loading screen: asked only if this is still the newest entry,
+    -- still in the raid, unarmed, and the panel is free.
+    C_Timer.After(3, function()
+        if entry ~= mine or armed or zoneKind() ~= "raid" then return end
+        if otherProcedure() then
+            say("a raid instance: /fp partout soir on to arm (another procedure is running)")
+            return
+        end
+        Probe:StartSteps("raidsoir")
+    end)
+end
+local zone = CreateFrame("Frame")
+Probe:RegisterEvents(zone, { "PLAYER_ENTERING_WORLD" })
+zone:SetScript("OnEvent", function() entered() end)
 
 Probe:Steps("raidsoir", {
-    title = "Raid helpers (#194): a raid night (M2, M3, M5, M8 to M12)",
-    rev = 3,
-    { when = start, text = "For a raid night. Your OTHER account in the raid with PartoutProbe: on it type /fp partout soir on (after any /reload too). This client's watcher is armed.\n\nPress Next." },
-    { text = "Out of combat: target one of the raid's HEALERS (a raider you know heals tonight) and press Read healer (M5: a known healer's role, class, power and the curve's alpha path).",
-      button = "Read healer", run = function() return healer("out of combat") end },
-    { when = start, text = "Before a boss, out of combat: a ready check (yours, or the raid lead's). This step ends when it finishes (M2, M3, M5).",
-      wait = waitFor("READY_CHECK_FINISHED", "no ready check finished yet"), timeout = 3600 },
-    { when = start, text = "Pull the boss. This step ends when the encounter starts (M10).",
-      wait = function()
-          local e = since(n0, "ENCOUNTER_START")
-          if e then pullN = e.n; return true, e.detail end
-          return false, "no ENCOUNTER_START yet"
-      end, timeout = 3600 },
-    { text = "In the fight: target the boss and press Read (M5 and M11 in combat; a paladin's Judgement of Wisdom on it, if your raid has one).",
-      button = "Read", run = function()
-          local s = snapshot("read in combat")
-          return true, string.format("combat %s, %d auras walks", tostring(s.combat), #s.walks)
-      end },
-    { text = "Still in the fight: target the same healer and press Read healer (M5 in combat).",
-      button = "Read healer", run = function() return healer("in combat") end },
-    { when = rearm, text = "This step ends when the encounter ends, a kill or a wipe (M10).",
-      wait = function()
-          local e = since(pullN or n0, "ENCOUNTER_END")
-          if e then return true, e.detail end
-          return false, "no ENCOUNTER_END yet"
-      end, timeout = 3600 },
-    { when = start, text = "If you can: open the boss's loot (or press Skip). This step ends when the loot window opens (M12).",
-      wait = waitFor("LOOT_OPENED", "no loot opened yet"), timeout = 600 },
-    { text = "In that fight, did a raid member die and get a battle resurrection?", ask = true },
-    { text = "Done. The watcher stays armed for the night: every ready check, boss and loot is recorded. At the end type /fp partout soir on BOTH clients to see what each recorded, then /reload both to save.", reload = true },
+    title = "Raid helpers (#194): the raid night's watcher (M2, M3, M5, M8 to M12)",
+    rev = 4,
+    { text = "A raid instance. Arm the raid night's watcher? It records the ready checks, the bosses, deaths and the loot by shape, by itself, until a /reload.\n\nYour other client asks too: arm it there as well. Skip: not tonight.\n\nAt the end of the night: /reload both clients.",
+      button = "Arm", run = function() return arm(true) end },
 })
 
 NS._test = NS._test or {}
-NS._test.soir = { db = db, arm = arm, since = since, current = current, snapshot = snapshot, walk = walk, members = members, other = other,
+NS._test.soir = { db = db, arm = arm, current = current, snapshot = snapshot, zoneKind = zoneKind, walk = walk, members = members, other = other,
                   report = report, pollDead = pollDead, events = ev, poll = poll, JOW = JOW,
                   healer = healer, alphaPath = alphaPath, tag = function() return TAG end,
                   armed = function() return armed end }

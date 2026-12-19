@@ -2,7 +2,7 @@
 -- docs/RAID-HELPERS.md section 8) needs before its PR.
 --
 --   /fp steps partout outils   in town, your two characters in one raid
---                              group, a training dummy near: the bar's
+--                              group, a hostile mob near: the bar's
 --                              secure mark buttons, built as section 8.2
 --                              binds them, its visibility driver in and out
 --                              of combat, the permission walk (member,
@@ -317,8 +317,8 @@ end
 
 local steps = {
     title = "Raid tools bar (#206): the secure buttons, permission, the countdown (M13)",
-    rev = 3,
-    { text = "You need: your OTHER client with PartoutProbe, both characters in ONE RAID group (invite, then convert to raid), THIS character the leader. In town, out of combat, near a training dummy.\n\nPress Next when you're in the raid." },
+    rev = 4,
+    { text = "You need: your OTHER client with PartoutProbe, both characters in ONE RAID group (invite, then convert to raid), THIS character the leader. Just outside a town, away from the guards, out of combat, near a hostile mob that can hit you (Forever has no training dummy): when a step says to, pull it, /stopattack and let it keep you in combat; kill it only when a step says combat can end.\n\nPress Next when you're in the raid." },
     { text = "Showing the probe's bar (Skull, Cross, Effacer, Suivante) below the middle of the screen.", auto = true,
       run = function()
           local ok, d = arm()
@@ -363,8 +363,8 @@ local steps = {
           local ok, d = none()
           return ok and cursor == 1, d .. ", cursor " .. cursor .. " (want 1)"
       end },
-    -- In combat (the dummy).
-    { when = start, text = "Attack the training dummy. While in combat, with the dummy targeted: LEFT-click Skull, then Cross, then Skull again, then LEFT-click Suivante. Watch the bar: it should stay. Press Next while still in combat.",
+    -- In combat (a hostile mob hitting you).
+    { when = start, text = "Pull the mob, /stopattack, and let it hit you. While in combat, with the mob targeted: LEFT-click Skull, then Cross, then Skull again, then LEFT-click Suivante. Watch the bar: it should stay. Press Next while still in combat.",
       check = function()
           local alpha = lastOf(t0, "ALPHA")
           local held = lastOf(t0, "HELD")
@@ -375,7 +375,7 @@ local steps = {
                   alpha and alpha.detail or "not set", held and held.detail or "advanced", b and b.detail or "not read")
       end },
     { text = "In combat: did the marks change each time (skull, cross, skull), and did Suivante put its skull?", ask = true },
-    { text = "Stop attacking and wait for combat to end. This step ends by itself.",
+    { text = "Kill the mob (or run from it) and wait for combat to end. This step ends by itself.",
       wait = function() return not combat(), "still in combat" end, timeout = 120 },
     { text = "RIGHT-click Effacer to clear every mark, then press Next." },
     -- The countdown's two ends, as leader.
@@ -434,7 +434,7 @@ for _, s in ipairs(rest) do steps[#steps + 1] = s end
 for _, s in ipairs(walk("Everyone assistant")) do steps[#steps + 1] = s end
 -- Demoted in combat: a mark set (SetRaidTarget) and clear-all
 -- (RemoveRaidTargets, another protected call), each its own step, with a
--- known mark left on the dummy so a refused clear-all shows.
+-- known mark left on the mob so a refused clear-all shows.
 local function rightClicks(button)
     local n = 0
     for _, e in ipairs(db().log) do
@@ -443,13 +443,13 @@ local function rightClicks(button)
     return n
 end
 local demoted = {
-    { when = start, text = "On your OTHER client: untick « Make Everyone Assistant », and promote this character to assistant again. On THIS client: target the dummy and LEFT-click Cross (leave the cross on it). Attack the dummy and, IN COMBAT, have the other client demote this character. Press Next once demoted, still in combat.",
+    { when = start, text = "On your OTHER client: untick « Make Everyone Assistant », and promote this character to assistant again. On THIS client: target a hostile mob and LEFT-click Cross (leave the cross on it). Pull it (/stopattack, let it hit you) and, IN COMBAT, have the other client demote this character. Press Next once demoted, still in combat.",
       check = function()
           local p = perm("demoted in combat")
           return true, string.format("in combat %s, assistant %s, leader %s; target's mark %s",
               tostring(combat()), p.assistant, p.leader, markShape())
       end },
-    { when = start, text = "Still in combat, demoted: target the dummy and LEFT-click Skull. Press Next.",
+    { when = start, text = "Still in combat, demoted: target the mob and LEFT-click Skull. Press Next.",
       check = tries("demoted in combat, set") },
     { when = start, text = "Still in combat, demoted: RIGHT-click Effacer (clear every mark). Press Next.",
       check = function()
@@ -458,21 +458,21 @@ local demoted = {
           return n >= 1, string.format("%s; Effacer right releases %d (want 1), in combat %s, target's mark %s",
               d, n, tostring(combat()), markShape())
       end },
-    { text = "Is a mark still on the dummy (the clear-all refused)?", ask = true },
+    { text = "Is a mark still on the mob (the clear-all refused)?", ask = true },
 }
 for _, s in ipairs(demoted) do steps[#steps + 1] = s end
 for _, s in ipairs(asks("Demoted in combat", ", still in combat")) do steps[#steps + 1] = s end
 local tail = {
-    { text = "Stop attacking and wait for combat to end. This step ends by itself.",
+    { text = "Kill the mob (or run from it) and wait for combat to end. This step ends by itself.",
       wait = function() return not combat(), "still in combat" end, timeout = 120 },
     -- The driver: removed from the raid in combat, then invited back.
-    { when = start, text = "Attack the dummy again. IN COMBAT, have your OTHER client remove this character from the raid (portrait, Remove from Group). Press Next while still in combat.",
+    { when = start, text = "Pull a mob again (/stopattack, let it hit you). IN COMBAT, have your OTHER client remove this character from the raid (portrait, Remove from Group). Press Next while still in combat.",
       check = function()
           local b = lastOf(t0, "BAR")
           return combat() and not bar:IsShown(), string.format("in combat %s, bar shown %s (last read: %s)",
               tostring(combat()), tostring(bar:IsShown()), b and b.detail or "none")
       end },
-    { text = "Stop attacking and wait for combat to end. This step ends by itself.",
+    { text = "Kill the mob (or run from it) and wait for combat to end. This step ends by itself.",
       wait = function() return not combat(), "still in combat" end, timeout = 120 },
     { when = start, text = "Have your OTHER client invite this character back and convert the group to a raid. Press Next once you're in the raid.",
       check = function()

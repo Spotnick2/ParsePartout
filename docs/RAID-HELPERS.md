@@ -274,7 +274,7 @@ the stimulus, started by the owner's own click.
   the countdown comes from the spell's known cooldown, never from reading it (#196, #199).
   Forever re-ids some spells (Buffy's note): #199 confirms its own spells' ids.
 
-**`raidsoir`: a raid night, the second account in the raid.** Only what no sibling measured
+**`raidsoir`: a raid night, the second account in the raid; passive (each client asks to arm on entering a raid instance, the night's Warcraft Logs report is the ground truth).** Only what no sibling measured
 (a sweep of the sibling repos' probe docs and the porting guide, 2026-12-18); each item cites
 what is already known, so the probe reads only the gap.
 - **M2** The ready check, at a raid in front of a boss: `READY_CHECK`, `READY_CHECK_CONFIRM`,
@@ -295,8 +295,8 @@ what is already known, so the probe reads only the gap.
   unit, the max plain only for your own (GlassUnitFrames); the curve works with a secret max on
   your own units (the porting guide, 70009). The gap is `raidN`, and how a healer is told apart.
   The probe runs the guide's whole path (the colour curve, `GetRGBA`'s alpha into `SetAlpha`) on
-  each `raidN`, and on one healer the owner targets, read whole (role, class, power, the path),
-  so a known healer's results stay together.
+  each `raidN`, counted with each member's class and power type, so the night's log (who healed)
+  ties the results to the healers; `/fp partout soir healer` reads one the owner targets whole.
 - **M8** An addon message on RAID from the second account at a boss, in combat: its result and
   whether it arrives (#199, #212). Known: PARTY and RAID deliver in combat in the open world, 0
   is success, 3 a throttle, 5 not grouped (NodeRadar, 70790); the Chat restriction goes active at
@@ -323,7 +323,7 @@ what is already known, so the probe reads only the gap.
   and the link read.
 
 **`outils`: in town, the two characters in one raid group (#206).** No raid night: a raid
-group of two, this client leader first, a training dummy and any NPC to mark. Each button below
+group of two, this client leader first, a hostile mob to hold them in combat (Forever has no training dummy) and any NPC to mark. Each button below
 is built exactly as section 8.2 binds it.
 - **M13** The bar's secure buttons (`SecureActionButtonTemplate`, Blizzard's
   `SECURE_ACTIONS.raidtarget`):
@@ -331,7 +331,7 @@ is built exactly as section 8.2 binds it.
     an unmarked target, on one already wearing that mark, on one wearing another mark;
     Shift-left on a target wearing another mark. `set` compares `GetRaidTargetIndex(unit)`, which
     reads secret on a marked unit (Stakeout): does the compare work in secure code, or raise?
-    Out of combat and in combat (the dummy). `clear` and `clear-all` compare nothing;
+    Out of combat and in combat (a hostile mob let hit you). `clear` and `clear-all` compare nothing;
   - « Effacer » (`type1`/`action1` `clear`, `type2`/`action2` `clear-all`);
   - « Suivante » (`type1` `raidtarget`, `action1` `set`, `useOnKeyDown` false, both edges
     registered): one mark per click, on the release; `PostClick`'s calls per click and their
