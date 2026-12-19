@@ -842,7 +842,8 @@ the buffs a player can cast) come later and reuse this section's rules.
 
 ### 9.2 The lines
 
-In the communications' language (`PP.LComm`), each line 255 bytes at most:
+In the addon's language (`PP.L`: the client's by default; the owner, 2026-12-19, over the guild
+communications' first planned), each line 255 bytes at most:
 - the header, `PP :: Buffs manquants : 4` / `PP :: Missing buffs: 4` (the number of members
   missing at least one), or, when nobody is, `PP :: Aucun buff manquant.` / `PP :: No buffs
   missing.`, plus `(2 illisibles)` / `(2 unreadable)` when some members couldn't be read;

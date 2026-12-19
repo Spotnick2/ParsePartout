@@ -140,7 +140,7 @@ function Report.Missing(members, buffs, food)
     return { missing = missing, unknown = unknown, rows = rows }
 end
 
--- The chat lines, through `L(key, ...)` (the communications' language): the
+-- The chat lines, through `L(key, ...)` (the addon's language): the
 -- header, then one per buff, each at most MAX_BYTES, a list cut short
 -- ending " +N"; MAX_LINES in all. `inRaid`: names carry their subgroup.
 function Report.Lines(result, L, inRaid)

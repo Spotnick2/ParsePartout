@@ -3,7 +3,7 @@
 -- what, the lines), its generated data (BuffsData.lua), and the client side
 -- (ReportLive.lua): READY_CHECK on our own check only, the bar's « Buffs »,
 -- every check before reading, the lockdown before each line, RAID or PARTY,
--- French and English by the communications' language. Off, inert.
+-- French and English by the addon's language (the client's by default). Off, inert.
 -- Every name is invented.
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
@@ -317,10 +317,17 @@ check(PP.failures["raid report check"] ~= nil, "  but kept for /pp erreurs (M16b
 eq(PP.API.Reason(PP.failures["raid report check"]), PP.L("RAID_REPORT_SKIPPED_lockdown"), "  in the player's language")
 WoW.lockdown = false
 
--- The communications' language, not the addon's.
+-- The addon's language, the client's by default (the owner, 2026-12-19), not
+-- the guild communications'.
+PP.db.language = "en"
+eq(ready(), "RAID PP :: Missing buffs: 1 | RAID Fortitude: Garance(2)", "client: in the addon's language")
+PP.db.language = nil
 PP.db.commLanguage = "en"
-eq(ready(), "RAID PP :: Missing buffs: 1 | RAID Fortitude: Garance(2)", "client: in the communications' language")
+eq(ready(), "RAID PP :: Buffs manquants : 1 | RAID Robustesse : Garance(2)", "  the communications' language doesn't change it")
 PP.db.commLanguage = nil
+WoW.locale = "enUS"
+eq(ready(), "RAID PP :: Missing buffs: 1 | RAID Fortitude: Garance(2)", "  an English client, the language on auto: English")
+WoW.locale = "frFR"
 
 -- A party: PARTY, the player and party1.
 G = {

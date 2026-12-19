@@ -81,7 +81,8 @@ function Live.Lines()
     if not okN or API.IsSecret(count) or type(count) ~= "number" then count = 0 end
     local members = Report.Read(Report.Units(inRaid, count), READS, API.IsSecret)
     local result = Report.Missing(members, Data.BUFFS, Data.FOOD)
-    return Report.Lines(result, PP.LComm, inRaid), inRaid and "RAID" or "PARTY"
+    -- The addon's language, the client's by default (the owner, 2026-12-19).
+    return Report.Lines(result, PP.L, inRaid), inRaid and "RAID" or "PARTY"
 end
 
 -- The entry point of both triggers ("auto", "manual"). True when every line
