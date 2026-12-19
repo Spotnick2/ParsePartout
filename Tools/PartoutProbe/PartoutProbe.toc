@@ -24,4 +24,5 @@ Banque.lua
 Raid.lua
 Outils.lua
 Signaux.lua
+Marqueurs.lua
 Soir.lua

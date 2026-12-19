@@ -253,6 +253,39 @@ What each step records and asks:
 
 Its tests: `tests/test_probe_signaux.lua`.
 
+**marqueurs** (#241, #242, M15; the owner's two clients in a group, a party is enough, this one
+the leader, near NPCs and a hostile mob, out of combat). It measures the two ways the owner
+asked to mark (2026-12-19), before either is built on the raid tools bar:
+- **#241:** a mark on the unit under the mouse, by a key. A click on the bar can't reach that
+  unit (M14), and `SetRaidTarget` is protected.
+- **#242:** ground markers, by two clicks, like the pings' layer.
+
+Already measured elsewhere, so not again:
+- `[@mouseover]` in a secure macro run by a key over a unit (GlassRaidFrames' hover key);
+- the `raidtarget` action on the target (M13).
+
+How the probe is built:
+- **The key:** while the procedure runs, `F9` is an override binding (`SetOverrideBindingClick`,
+  set and cleared out of combat) that clicks the probe's hidden secure button,
+  `PartoutProbeMarqueKey`. Its `PreClick` records the mouseover and the target at the release.
+  Its action, set out of combat between steps:
+  - `/tm [@mouseover,exists][] 8`, the skull on the mouseover, else the target;
+  - then `/tm [@mouseover,exists][] !8`, the never-toggle form;
+  - then the `raidtarget` action with `unit` `mouseover`, the square, `set`.
+- **« Sol »:** as signaux's « Ping here », its wrap shows a full-screen layer whose left
+  release runs `/wm [@cursor] <n>`, for markers 1, 8, then 9.
+- **« Effacer »:** `/cwm all`.
+- **After each:** `IsRaidMarkerActive(1..10)` is read 0.5 s after each ground click and after
+  « Effacer ». `RAID_TARGET_UPDATE`, `UI_ERROR_MESSAGE` and blocked actions are recorded.
+
+What it asks: the skull on the NPC under the mouse, then on the target, the toggle, the `!`
+form, the square, the skull in combat; a ground marker where clicked, a second of another
+look, whether a ninth exists, one in combat, and « Effacer » clearing them. The panel and the
+key go as the procedure leaves its last step. `/fp partout marqueurs` reports.
+
+Its tests: `tests/test_probe_marqueurs.lua`. The kit has no global override-binding functions
+yet (WowTestKit #157): the test file stubs them.
+
 **raidsoir** (#194, M2, M3, M5, M8 to M12; a raid night, both of the owner's accounts in the
 raid). **Passive**: nothing to run during the night. Entering a raid instance unarmed (never a
 dungeon) opens the one-step procedure `raidsoir` on each client, 3 s after the loading screen,
