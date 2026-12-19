@@ -10,7 +10,8 @@ Release notes are in French first, then English.
   marques sur votre cible (un second clic l'enlève ; clic droit : son **marqueur au sol**, à
   l'endroit que vous cliquez ensuite, souligné d'or tant qu'il y est), **Effacer** (Maj-clic :
   toutes les marques ; clic droit : tous les marqueurs au sol), **Suivante**, qui
-  passe d'elle-même du crâne à la croix, à la lune puis au carré, un **Appel** et un **Pull**
+  passe d'elle-même du crâne à la croix, à la lune puis au carré (hors combat ; en combat, elle
+  garde sa marque), un **Appel** et un **Pull**
   de 10 secondes (5 ou 15 à votre choix) : son chronomètre compte les secondes, et un clic
   l'annule.
   Ce sont les marques, l'appel et le compte à rebours du jeu : tout le raid les voit, même sans
@@ -35,7 +36,8 @@ Release notes are in French first, then English.
   de classe (Robustesse, Marque du fauve, Intelligence, une Bénédiction, chacun seulement si sa
   classe est dans le groupe) ou une nourriture de combat (pas celle de pêche ou d'expérience) :
   `PP :: Buffs manquants : 3`, puis une ligne par buff avec les noms et leur groupe. Le bouton
-  **Buffs** de la barre d'outils fait de même à tout moment. Jamais en combat, et un membre
+  **Buffs** de la barre d'outils fait de même hors combat, sans lancer d'appel. Jamais en
+  combat, et un membre
   dont les buffs ne se lisent pas n'est jamais nommé. Désactivé par défaut : Options > Parse
   Partout > Raid et donjons.
 - **Artisans :** les données des recettes nettoyées de sept sorts qui ne sont pas des recettes.
@@ -48,7 +50,7 @@ Release notes are in French first, then English.
   target (a second click takes it off; right-click: its **ground marker**, where you click
   next, underlined in gold while it's down), **Clear** (Shift-click: every mark; right-click:
   every ground marker), **Next**, which moves on by itself from the skull
-  to the cross, the moon and the square, a **Ready** check and a 10-second **Pull** (5 or 15 if
+  to the cross, the moon and the square (out of combat; in combat it keeps its mark), a **Ready** check and a 10-second **Pull** (5 or 15 if
   you prefer): its stopwatch counts the seconds down, and a click cancels it. They're the game's
   own marks,
   ready check and countdown: the whole raid sees them, even without Parse Partout. It shows in a
@@ -72,8 +74,8 @@ Release notes are in French first, then English.
   assistant, Parse Partout writes in raid (or party) chat who lacks their class buffs
   (Fortitude, Mark of the Wild, Intellect, a Blessing, each only when its class is in the group)
   or a combat food (not the fishing or experience one): `PP :: Missing buffs: 3`, then one line
-  per buff with the names and their group. The tools bar's **Buffs** button does the same at
-  any time. Never in combat, and a member whose buffs can't be read is never named. Off by
+  per buff with the names and their group. The tools bar's **Buffs** button does the same out
+  of combat, without a ready check. Never in combat, and a member whose buffs can't be read is never named. Off by
   default: Options > Parse Partout > Raids and dungeons.
 - **Crafters:** the recipe data cleaned of seven spells that aren't recipes. The list doesn't
   change.

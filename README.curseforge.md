@@ -117,7 +117,7 @@ The **raid tools bar**, a small golden glass bar for the leader and assistants: 
 and, if you want them, the game's **pings**. Each mark, Next, Ready and Pull also have their own
 keys; a mark's key marks the creature under your mouse, even in combat. And at each ready check,
 **the missing buffs**: who lacks a class buff present in the group or a combat food, in raid
-chat (the bar's **Buffs** button does the same at any time). Both off by default, in the options.
+chat (the bar's **Buffs** button does the same out of combat, without a ready check). Both off by default, in the options.
 
 ## Ding! Level 60
 
@@ -319,7 +319,7 @@ le compte à rebours du **Pull** et, si vous les voulez, les **signaux** du jeu.
 Suivante, l'appel et le pull ont aussi leurs touches ; celle d'une marque marque la créature sous
 la souris, même en combat. Et à chaque appel, **les buffs manquants** : qui n'a pas un buff de
 classe présent dans le groupe ou une nourriture de combat, dans la discussion du raid (le bouton
-**Buffs** de la barre fait de même à tout moment). Les deux sont désactivés par défaut, dans les
+**Buffs** de la barre fait de même hors combat, sans lancer d'appel). Les deux sont désactivés par défaut, dans les
 options.
 
 ## Ding ! Niveau 60

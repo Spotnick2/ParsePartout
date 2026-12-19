@@ -457,11 +457,12 @@ Partout.
 - **Les huit marques** sur votre cible (un second clic l'enlève). Clic droit : son **marqueur au
   sol**, à l'endroit que vous cliquez ensuite. **Effacer** (Maj-clic : toutes les marques ; clic
   droit : tous les marqueurs au sol) et **Suivante**, qui va du crâne à la croix, à la lune puis
-  au carré.
+  au carré, hors combat (en combat, elle garde sa marque).
 - **Appel** et **Pull** (10 secondes, ou 5 ou 15) : son chronomètre compte les secondes, et un
   clic l'annule. Ils restent au meneur et aux assistants ; en groupe, tout le monde peut
   marquer.
-- **Buffs** : les buffs manquants à tout moment (voir ci-dessous), quand l'annonce est cochée.
+- **Buffs** : les buffs manquants hors combat, sans lancer d'appel (voir ci-dessous), quand
+  l'annonce est cochée.
 - **Les signaux du jeu** (**Attaquer**, **Aider**, **Avertissement**, **J'arrive**), si vous
   les cochez : à tout le groupe, sauf si le meneur les a réservés. Un clic, puis l'endroit à
   signaler ; Maj-clic, sur votre cible (le modificateur se choisit, et les deux s'inversent).
@@ -478,8 +479,8 @@ Partout écrit dans la discussion du raid (ou du groupe), dans la langue de l'ad
 ses buffs de classe (Robustesse, Marque du fauve, Intelligence, une Bénédiction, chacun
 seulement si sa classe est dans le groupe) ou une nourriture de combat (pas celle de pêche ou
 d'expérience) : `PP :: Buffs manquants : 3`, puis une ligne par buff, chaque nom suivi de son
-groupe dans un raid. Le bouton **Buffs** de la barre fait de même à tout moment. Jamais en
-combat ; un membre dont les buffs ne se lisent pas est compté à part, jamais nommé. Désactivé
+groupe dans un raid. Le bouton **Buffs** de la barre fait de même hors combat, sans lancer
+d'appel. Jamais en combat ; un membre dont les buffs ne se lisent pas est compté à part, jamais nommé. Désactivé
 par défaut : page **Raid et donjons**.
 
 ## Versions (la direction)
@@ -1128,10 +1129,12 @@ guild too. Everything is on the **Raids and dungeons** options page.
 countdown: the whole group sees them, even without Parse Partout.
 - **The eight marks** on your target (a second click takes it off). Right-click: its **ground
   marker**, where you click next. **Clear** (Shift-click: every mark; right-click: every ground
-  marker) and **Next**, which goes from the skull to the cross, the moon and the square.
+  marker) and **Next**, which goes from the skull to the cross, the moon and the square, out of
+  combat (in combat it keeps its mark).
 - **Ready** and **Pull** (10 seconds, or 5 or 15): its stopwatch counts the seconds down, and a
   click cancels it. They stay the leader's and assistants'; in a party anyone can mark.
-- **Buffs**: the missing buffs at any time (see below), when the announcement is ticked.
+- **Buffs**: the missing buffs out of combat, without a ready check (see below), when the
+  announcement is ticked.
 - **The game's pings** (**Attack**, **Assist**, **Warning**, **On My Way**), if you tick them:
   the whole group's, unless the leader restricted them. A click, then the spot to ping;
   Shift-click, on your target (the modifier is yours to choose, and the two can be swapped).
@@ -1146,8 +1149,8 @@ countdown: the whole group sees them, even without Parse Partout.
 Partout writes in raid (or party) chat, in the addon's language, who lacks their class buffs
 (Fortitude, Mark of the Wild, Intellect, a Blessing, each only when its class is in the group)
 or a combat food (not the fishing or experience one): `PP :: Missing buffs: 3`, then one line
-per buff, each name followed by its group in a raid. The bar's **Buffs** button does the same at
-any time. Never in combat; a member whose buffs can't be read is counted apart, never named. Off
+per buff, each name followed by its group in a raid. The bar's **Buffs** button does the same out
+of combat, without a ready check. Never in combat; a member whose buffs can't be read is counted apart, never named. Off
 by default: the **Raids and dungeons** page.
 
 ### Versions (the leadership)
