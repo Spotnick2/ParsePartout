@@ -861,14 +861,17 @@ function Panel.Draw()
     if not list then list, why = PP.BankLive.Banks() end
     local b
     if list then
-        for _, x in ipairs(list) do if x.key == db().bankShown then b = x end end
-        if not b and pinned and pinned == db().bankShown then
+        -- The pinned bank stays among the bank tabs until the window closes,
+        -- whichever is selected (Codex on #225): the player can come back.
+        local has = false
+        for _, x in ipairs(list) do if x.key == pinned then has = true end end
+        if pinned and not has then
             local copy = { outside = list.outside }
             for i, x in ipairs(list) do copy[i] = x end
-            b = { key = pinned, holders = 0 }
-            copy[#copy + 1] = b
+            copy[#copy + 1] = { key = pinned, holders = 0 }
             list = copy
         end
+        for _, x in ipairs(list) do if x.key == db().bankShown then b = x end end
         b = b or list[1]
     end
     shownKey, shownBank = b and b.key or nil, b
@@ -1008,6 +1011,8 @@ end
 -- The bank on screen, and whether the window is docked beside the vault.
 function Panel.ShownKey() return Panel.IsShown() and shownKey or nil end
 function Panel.Docked() return Panel.IsShown() and frame.docked == true end
+-- The bank the vault's side tab opened the window on, while it is open.
+function Panel.Pinned() return Panel.IsShown() and pinned or nil end
 
 function Panel.Close()
     if frame and frame:IsShown() then frame:Hide() end

@@ -558,8 +558,11 @@ answer cooldown.
     read, the rank is unknown: nothing opens, one line says why);
   - a core's bank guild: that core's bank, its empty state when no snapshot is held yet. Never
     another bank: `Panel.Open(key, true)` pins the bank until the window closes, and the window
-    adds it to its bank tabs when the list hasn't it.
-  - The tab is checked while the window shows that bank; a second click closes a docked window.
+    keeps it among its bank tabs meanwhile, whichever is selected, so the player can switch
+    away and back (Codex on #225).
+  - The tab is checked while the window shows that bank; a second click closes the window it
+    opened, docked or not (Codex on #225). A window `/pp banque` opened on that bank is docked,
+    never closed, by the click.
 - **Docking (V9):** our window is placed with its own `SetPoint` beside the vault's right edge,
   `Panel.DOCK_GAP` (44) from it, clear of the vault's side tabs and ours (42 wide from the edge,
   -1), or in its usual place when it wouldn't fit on screen, our rail included. The docked place

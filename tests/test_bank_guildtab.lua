@@ -131,6 +131,12 @@ click(tab.button)
 check(frame:IsShown() and not Panel.Docked(), "no room beside the vault: its usual place")
 p, rel = anchor(frame)
 check(rel == UIParent, "  on UIParent")
+check(tab.button:GetChecked(), "  the tab checked")
+click(tab.button)
+check(not frame:IsShown(), "  a second click closes it, undocked (Codex on #225)")
+Panel.Open()
+click(tab.button)
+check(frame:IsShown() and Panel.ShownKey() == "guild#3", "opened by /pp banque on that bank: the tab docks it, never closes it")
 Panel.Close()
 UIParent:SetSize(2400, 1350)
 
@@ -187,7 +193,32 @@ click(tab.button)
 eq(Panel.ShownKey(), "core:orange", "  that core's bank")
 eq(P_.texts().empty:GetText(), PP.L("BANK_WINDOW_NONE"), "  no snapshot held: its empty state, never another bank")
 check(Panel.Docked(), "  docked")
+local function bankTabs()
+    local out = {}
+    for _, b in ipairs(P_.banks()) do if b:IsShown() then out[#out + 1] = b end end
+    return out
+end
+local bt = bankTabs()
+eq(#bt, 2, "  among the bank tabs, beside the guild's bank")
+local back
+for _, b in ipairs(bt) do if b.key == "guild#3" then click(b) elseif b.key == "core:orange" then back = b end end
+eq(Panel.ShownKey(), "guild#3", "  switched to the guild's bank")
+eq(#bankTabs(), 2, "  the core's tab still there (Codex on #225)")
+for _, b in ipairs(bankTabs()) do if b.key == "core:orange" then back = b end end
+click(back)
+eq(Panel.ShownKey(), "core:orange", "  and back to it")
+WoW.tick(Tab.WATCH + 0.01)
+check(tab.button:GetChecked(), "  the vault's tab checked again")
 click(tab.button)
+check(not frame:IsShown(), "  the tab closes it")
+Panel.Open()
+eq(#bankTabs(), 1, "reopened by /pp banque: no pin, the account's banks only")
+Panel.Close()
+click(tab.button)
+Panel.Close()
+check(Panel.ShowDemo({ { key = "guild#1", holders = 0 } }), "the demo after a pinned window closed")
+eq(#bankTabs(), 1, "  its own banks only: the pin ended with the window")
+Panel.Close()
 
 vault:Hide()
 WoW.guild.name = "Les Inventés"

@@ -106,7 +106,8 @@ end
 local function click()
     key = Tab.Key()
     if not key then API.Print(L("BANK_LIST_NOROSTER")); return end
-    if PP.BankPanel.Docked() and PP.BankPanel.ShownKey() == key then
+    -- Opened by this tab on this bank, docked or not (Codex on #225): closed.
+    if PP.BankPanel.Pinned() == key and PP.BankPanel.ShownKey() == key then
         PP.BankPanel.Close()
     elseif PP.BankPanel.Open(key, true) then
         PP.BankPanel.DockBeside(vault)
