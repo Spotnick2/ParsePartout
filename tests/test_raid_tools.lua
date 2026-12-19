@@ -102,6 +102,34 @@ do
     eq(T.Running(105, 104.9), true, "  running before its end")
     eq(T.Running(105, 105), false, "  over at its end (a natural end fires nothing)")
     eq(T.Running(nil, 0), false, "  none: not running")
+    local size = { min = 20, max = 60, step = 2 }
+    eq(T.Pick(34, size, 32), 34, "core: a size on the step is kept (#233)")
+    eq(T.Pick(33, size, 32), 32, "  off the step: the default")
+    eq(T.Pick(62, size, 32), 32, "  out of range: the default")
+    eq(T.Pick("big", size, 32), 32, "  not a number: the default")
+    local function sec(k) return k:sub(1, 1) end
+    local cells, divs, w, h = T.Grid({ "a1", "a2", "b1", "c1" }, 1, false, 10, 2, 3, sec)
+    eq(#divs, 2, "core: one line of three sections: two dividers")
+    eq(cells[3].x, 29, "  b1 after a divider (10 + 2 + 10 + 2 + 3 + 2)")
+    eq(divs[1].x, 24, "  the divider between a2 and b1")
+    eq(w .. "x" .. h, "56x10", "  the line's size")
+    cells, divs, w, h = T.Grid({ "a1", "a2", "b1", "c1" }, 1, true, 10, 2, 3, sec)
+    eq(cells[3].y .. "," .. cells[3].x, "29,0", "  vertical: the same, downward")
+    eq(divs[2].y .. "," .. divs[2].x, "41,0", "  its dividers too")
+    eq(w .. "x" .. h, "10x56", "  the column's size")
+    local twelve = {}
+    for i = 1, 12 do twelve[i] = "k" .. i end
+    cells, divs, w, h = T.Grid(twelve, 2, false, 10, 2, 3, sec)
+    eq(#divs, 0, "core: a grid has no divider")
+    eq(cells[7].x .. "," .. cells[7].y, "0,12", "  two rows of six: the seventh starts the second row")
+    eq(w .. "x" .. h, "70x22", "  its size")
+    cells, divs, w, h = T.Grid(twelve, 3, true, 10, 2, 3, sec)
+    eq(cells[5].x .. "," .. cells[5].y, "12,0", "  three columns of four: the fifth tops the second column")
+    eq(w .. "x" .. h, "34x46", "  its size")
+    cells, divs, w, h = T.Grid({ "a", "b", "c", "d" }, 3, false, 10, 2, 3, sec)
+    eq(w .. "x" .. h, "22x22", "  four buttons in three rows: two rows of two")
+    cells, divs, w, h = T.Grid({}, 2, false, 10, 2, 3, sec)
+    eq(#cells .. w .. h, "000", "  nothing: an empty grid")
 end
 
 -- ===================== Opt-in: off, nothing loads =====================
@@ -452,6 +480,57 @@ PP.Settings.SetRaidToolsRaid(true)
 eq(rawget(ParsePartoutDB, "raidToolsRaid"), nil, "  on, the default: not saved")
 check(bar:IsShown(), "  shown again")
 
+-- ===================== Its layout (#233, Apotheca's settings) =====================
+local wide0, tall0 = bar:GetWidth(), bar:GetHeight()
+eq(tall0, 46, "one row: 46 px tall (7 + 32 + 7)")
+eq(PP.Settings.SetRaidToolsOrientation("DIAGONAL"), false, "an unknown direction is refused")
+eq(PP.Settings.SetRaidToolsRows(5), false, "  5 rows too")
+eq(PP.Settings.SetRaidToolsIconSize(33), false, "  an odd size too (its step is 2)")
+eq(PP.Settings.SetRaidToolsIconPadding(-1), false, "  a negative padding too")
+check(rawget(ParsePartoutDB, "raidToolsRows") == nil and rawget(ParsePartoutDB, "raidToolsIconSize") == nil,
+    "  nothing saved")
+eq(PP.Settings.SetRaidToolsOrientation("VERTICAL"), true, "vertical")
+eq(rawget(ParsePartoutDB, "raidToolsOrientation"), "VERTICAL", "  saved")
+eq(bar:GetWidth(), tall0, "  the bar turned: as wide as it was tall")
+eq(bar:GetHeight(), wide0, "  and as tall as it was wide")
+eq((Live._test.handle():GetPoint(1)), "TOP", "  the handle on top")
+local d1 = Live._test.dividers()[1]
+eq(d1:GetWidth() .. "x" .. d1:GetHeight(), "32x9", "  its dividers lie sideways")
+eq(select(5, B.mark7:GetPoint(1)), -79, "  the cross under the skull (7 + 28 + 6 + 32 + 6)")
+PP.Settings.SetRaidToolsRows(3)
+eq(dividers(), 0, "  three columns: no divider")
+eq(bar:GetWidth(), 122, "  three icons wide (7 + 3 x 32 + 2 x 6 + 7)")
+eq(select(4, B.mark4:GetPoint(1)) - select(4, B.mark8:GetPoint(1)), 38, "  the fifth tops the second column")
+PP.Settings.SetRaidToolsOrientation("HORIZONTAL")
+eq(rawget(ParsePartoutDB, "raidToolsOrientation"), nil, "horizontal, the default: not saved")
+eq((Live._test.handle():GetPoint(1)), "LEFT", "  the handle on the left")
+PP.Settings.SetRaidToolsRows(2)
+eq(rawget(ParsePartoutDB, "raidToolsRows"), 2, "two rows: saved")
+eq(bar:GetWidth() .. "x" .. bar:GetHeight(), "270x84", "  six icons wide, two tall")
+PP.Settings.SetRaidToolsIconSize(40)
+eq(B.mark8:GetWidth(), 40, "size 40: the icons")
+eq(B.mark8.frame:GetWidth(), 44, "  their frame with them")
+eq(select(4, B.mark8.icon:GetPoint(1)), 4, "  the mark's inset too (3 at 32 px, 4 at 40)")
+eq(Live._test.handle():GetWidth(), 35, "  the handle too")
+PP.Settings.SetRaidToolsIconPadding(0)
+eq(bar:GetWidth(), 295, "padding 0: the icons touch (7 + 35 + 6 + 6 x 40 + 7)")
+fight()
+PP.Settings.SetRaidToolsIconSize(20)
+eq(B.mark8:GetWidth(), 40, "in combat: a new size waits")
+eq(blocked(), 0, "  nothing refused")
+regen()
+eq(B.mark8:GetWidth(), 20, "  and comes at the end of combat")
+PP.Settings.SetRaidToolsRows(1)
+PP.Settings.SetRaidToolsIconSize(32)
+PP.Settings.SetRaidToolsIconPadding(6)
+eq(bar:GetWidth() .. "x" .. bar:GetHeight(), wide0 .. "x" .. tall0, "back to the defaults: the bar as it was")
+check(rawget(ParsePartoutDB, "raidToolsRows") == nil and rawget(ParsePartoutDB, "raidToolsIconSize") == nil
+    and rawget(ParsePartoutDB, "raidToolsIconPadding") == nil, "  nothing saved")
+ParsePartoutDB.raidToolsIconSize = 33
+PP.Settings.SetRaidToolsLock(false)
+eq(B.mark8:GetWidth(), 32, "a hand-edited 33: read as the default")
+ParsePartoutDB.raidToolsIconSize = nil
+
 -- ===================== Off: Disable =====================
 PP.Settings.SetRaidTools(false)
 eq(Live._test.driver(), false, "turned off out of combat: the driver gone")
@@ -581,10 +660,30 @@ regen()
 
 -- ===================== The Options page =====================
 local page
-for _, p in ipairs(PP.Options._test.pages) do if p.key == "OPTIONS_RAID" then page = p end end
+for _, p in ipairs(PP.Options._test.pages) do if p.key == "OPTIONS_RAID_TOOLS" then page = p end end
 page.frame:Show()
 local T = PP.Options._test
-check(T.raidTools:GetParent() == page.frame, "the bar's switch on « Raid et donjons »")
+check(T.raidTools:GetParent() == page.frame, "the bar's switch on its own page (#233)")
+check(T.raidToolsRows:GetParent() == page.frame and T.raidToolsIconPadding:GetParent() == page.frame,
+    "  its layout beside")
+eq(#T.raidToolsOrientation, 2, "  two directions")
+check(T.raidToolsOrientation[1]:GetChecked() and not T.raidToolsOrientation[2]:GetChecked(), "  horizontal by default")
+eq(T.raidToolsIconSize:GetValue(), 32, "  the size slider on 32")
+eq(T.raidToolsIconSize.value:GetText(), "32 px", "  its value in px")
+T.raidToolsRows:SetValue(2.4)
+eq(rawget(ParsePartoutDB, "raidToolsRows"), 2, "  a slider moved: its step's value saved")
+eq(T.raidToolsRows.value:GetText(), "2", "  and shown")
+eq(dividers(), 0, "  the bar in two rows")
+T.raidToolsRows:SetValue(1)
+eq(rawget(ParsePartoutDB, "raidToolsRows"), nil, "  back on one, the default: not saved")
+ParsePartoutDB.raidToolsIconSize = 33
+PP.Options.Refresh()
+eq(rawget(ParsePartoutDB, "raidToolsIconSize"), 33, "  a refresh puts a slider back, never writes the setting")
+ParsePartoutDB.raidToolsIconSize = nil
+PP.Options.Refresh()
+T.raidToolsOrientation[2]:Click()
+eq(rawget(ParsePartoutDB, "raidToolsOrientation"), "VERTICAL", "  Verticale clicked: saved")
+T.raidToolsOrientation[1]:Click()
 check(T.raidTools:GetChecked(), "  checked")
 check(T.raidToolsRaid:GetChecked() and not T.raidToolsDungeon:GetChecked() and not T.raidToolsWorld:GetChecked(),
     "  where: raids only, by default")
@@ -599,6 +698,7 @@ PP.Settings.SetRaidTools(false)
 check(not T.raidToolsMarks:IsEnabled() and not T.raidToolsLock:IsEnabled(), "  off: its settings greyed")
 check(not T.raidToolsRaid:IsEnabled() and not T.raidToolsWorld:IsEnabled(), "  and where it shows")
 check(not T.raidToolsSeconds[1]:IsEnabled(), "  and the pulls")
+check(not T.raidToolsRows:IsEnabled() and not T.raidToolsOrientation[2]:IsEnabled(), "  and its layout")
 PP.Settings.SetRaidTools(true)
 check(T.raidToolsMarks:IsEnabled() and T.raidToolsSeconds[1]:IsEnabled(), "  on: live")
 PP.Settings.SetRaidToolsPull(false)

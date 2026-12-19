@@ -31,8 +31,10 @@ Live.DIM = 0.45
 local ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
 -- 123's compact bar (#231, the owner's addon, MIT): a glass pill, icons in
 -- its metal frame and rim light, thin dividers between the sections.
-local SIZE, GAP, PAD, HANDLE, DIVIDER = 32, 6, 7, 28, 9
-local FRAME = SIZE + 4          -- the frame and the rim, 40 over 123's 36 px icons
+-- Its size and padding are the player's since #233 (Apotheca's settings):
+-- the frame and rim scale with the icon, 40 over 123's 36 px.
+local PAD, DIVIDER, HANDLE_GAP = 7, 9, 6
+local function frameSize(size) return math.floor(size * 40 / 36 + 0.5) end
 local MEDIA = "Interface\\AddOns\\ParsePartout\\Media\\"
 -- The brand gold, #e8b03a, at 123's share of a glass tint (60%).
 Live.GOLD = { 0.91, 0.69, 0.23 }
@@ -125,33 +127,43 @@ local function hideTooltip() GameTooltip:Hide() end
 -- 123's dress on a button: a dark well, the icon (`inset` px in from the
 -- edge: a symbol such as a mark; 0 for a spell icon, cropped as 123's), its
 -- metal frame, its gold rim light, and the rim's hover glow.
+-- A dressed button at `size` px, out of combat (layout): the icon's inset
+-- scales with it (set for 32 px), the frame and rim too.
+local function resize(b, size)
+    b:SetSize(size, size)
+    local k = math.floor(b.inset * size / 32 + 0.5)
+    b.icon:ClearAllPoints()
+    b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", k, -k)
+    b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -k, k)
+    local f = frameSize(size)
+    b.frame:SetSize(f, f)
+    b.rim:SetSize(f, f)
+    b.hover:SetSize(f, f)
+end
+
 local function dress(b, inset)
-    b:SetSize(SIZE, SIZE)
     b:SetFrameLevel(level)
+    b.inset = inset
     b.well = b:CreateTexture(nil, "BACKGROUND")
     b.well:SetAllPoints()
     b.well:SetColorTexture(0, 0, 0, 0.45)
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", inset, -inset)
-    b.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
     if inset == 0 then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     b.frame = b:CreateTexture(nil, "ARTWORK", nil, 1)
     b.frame:SetTexture(MEDIA .. "Bar_Frame_64")
-    b.frame:SetSize(FRAME, FRAME)
     b.frame:SetPoint("CENTER")
     b.frame:SetVertexColor(0.8, 0.8, 0.8)
     b.rim = b:CreateTexture(nil, "OVERLAY")
     b.rim:SetTexture(MEDIA .. "Bar_RimLight_64")
-    b.rim:SetSize(FRAME, FRAME)
     b.rim:SetPoint("CENTER")
     b.rim:SetVertexColor(Live.GOLD[1], Live.GOLD[2], Live.GOLD[3], Live.RIM)
     b.hover = b:CreateTexture(nil, "OVERLAY", nil, 2)
     b.hover:SetTexture(MEDIA .. "Bar_RimLight_64")
-    b.hover:SetSize(FRAME, FRAME)
     b.hover:SetPoint("CENTER")
     b.hover:SetBlendMode("ADD")
     b.hover:SetVertexColor(1, 0.9, 0.6, 0.9)
     b.hover:Hide()
+    resize(b, 32)
 end
 
 -- A secure button, a mark's: both mouse edges registered, acting on the
@@ -266,7 +278,7 @@ end
 
 local function build()
     bar = CreateFrame("Frame", "ParsePartoutRaidTools", UIParent)
-    bar:SetSize(PAD * 2 + HANDLE, PAD * 2 + SIZE)
+    bar:SetSize(PAD * 2 + 28, PAD * 2 + 32)
     bar:SetFrameStrata("MEDIUM")
     bar:SetClampedToScreen(true)
     bar:SetMovable(true)
@@ -276,7 +288,6 @@ local function build()
         local d = top:CreateTexture(nil, "ARTWORK")
         d:SetTexture(MEDIA .. "Bar_Divider_8x64")
         d:SetVertexColor(1, 1, 1, 0.18)
-        d:SetSize(DIVIDER, SIZE)
         d:Hide()
         dividers[i] = d
     end
@@ -288,14 +299,11 @@ local function build()
 
     -- The handle: the emblem, dragged out of combat unless locked.
     handle = CreateFrame("Frame", nil, bar)
-    handle:SetSize(HANDLE, SIZE)
     handle:SetFrameLevel(level)
-    handle:SetPoint("LEFT", PAD, 0)
     handle:EnableMouse(true)
     handle:RegisterForDrag("LeftButton")
     handle.icon = handle:CreateTexture(nil, "ARTWORK")
-    handle.icon:SetSize(HANDLE, HANDLE)
-    handle.icon:SetPoint("CENTER")
+    handle.icon:SetAllPoints()
     -- The crest, the emblem with transparency: Logo.tga is an opaque square,
     -- a tile on the glass (the owner's screenshot, #231).
     handle.icon:SetTexture(MEDIA .. "BankCrest")
@@ -376,32 +384,63 @@ local function section(key)
     return "pull"
 end
 
--- Out of combat only: the buttons the switches show, in a row, a divider
--- between sections, the bar's width and its saved place. Returns how many
+-- The layout settings as saved, each its default when it isn't a choice.
+function Live.Settings()
+    local S, D = PP.Settings, PP.DEFAULTS
+    return {
+        vertical = PP.db.raidToolsOrientation == "VERTICAL",
+        rows = Tools.Pick(PP.db.raidToolsRows, S.RAID_TOOLS_ROWS, D.raidToolsRows),
+        size = Tools.Pick(PP.db.raidToolsIconSize, S.RAID_TOOLS_ICON_SIZE, D.raidToolsIconSize),
+        gap = Tools.Pick(PP.db.raidToolsIconPadding, S.RAID_TOOLS_PADDING, D.raidToolsIconPadding),
+    }
+end
+
+-- Out of combat only: the buttons the switches show, on Tools.Grid (the
+-- player's orientation, rows, size and padding, #233), the handle on the
+-- left or on top, the bar's size and its saved place. Returns how many
 -- buttons show.
 local function layout()
     local keys = Tools.Layout(PP.db.raidToolsMarks ~= false, PP.db.raidToolsPull ~= false)
     for _, b in pairs(buttons) do b:Hide() end
     for _, d in ipairs(dividers) do d:Hide() end
-    local x = PAD + HANDLE + GAP
-    local used, last = 0, nil
-    for _, key in ipairs(keys) do
-        if last and section(key) ~= last then
-            used = used + 1
-            local d = dividers[used]
-            d:ClearAllPoints()
-            d:SetPoint("LEFT", bar, "LEFT", x, 0)
-            d:Show()
-            x = x + DIVIDER + GAP
-        end
-        last = section(key)
-        local b = buttons[key]
-        b:ClearAllPoints()
-        b:SetPoint("LEFT", bar, "LEFT", x, 0)
-        b:Show()
-        x = x + SIZE + GAP
+    local s = Live.Settings()
+    local cells, divs, w, h = Tools.Grid(keys, s.rows, s.vertical, s.size, s.gap, DIVIDER, section)
+    local hs = math.floor(s.size * 0.875 + 0.5)    -- the handle: 28 px beside 32 px icons
+    handle:SetSize(hs, hs)
+    handle:ClearAllPoints()
+    local ox, oy
+    if s.vertical then
+        local width = PAD * 2 + math.max(w, hs)
+        bar:SetSize(width, PAD + hs + HANDLE_GAP + h + PAD)
+        handle:SetPoint("TOP", bar, "TOP", 0, -PAD)
+        ox, oy = (width - w) / 2, PAD + hs + HANDLE_GAP
+    else
+        local height = PAD * 2 + math.max(h, hs)
+        bar:SetSize(PAD + hs + HANDLE_GAP + w + PAD, height)
+        handle:SetPoint("LEFT", bar, "LEFT", PAD, 0)
+        ox, oy = PAD + hs + HANDLE_GAP, (height - h) / 2
     end
-    bar:SetWidth(x - GAP + PAD)
+    for _, c in ipairs(cells) do
+        local b = buttons[c.key]
+        resize(b, s.size)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", bar, "TOPLEFT", ox + c.x, -(oy + c.y))
+        b:Show()
+    end
+    for i, p in ipairs(divs) do
+        local d = dividers[i]
+        d:ClearAllPoints()
+        if s.vertical then
+            -- Sideways: the line's texture turned a quarter.
+            d:SetSize(s.size, DIVIDER)
+            d:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+        else
+            d:SetSize(DIVIDER, s.size)
+            d:SetTexCoord(0, 1, 0, 1)
+        end
+        d:SetPoint("TOPLEFT", bar, "TOPLEFT", ox + p.x, -(oy + p.y))
+        d:Show()
+    end
     local pos = PP.db.raidToolsPos
     bar:ClearAllPoints()
     if type(pos) == "table" and type(pos.point) == "string" and type(pos.rel) == "string"

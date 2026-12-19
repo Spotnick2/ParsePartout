@@ -58,6 +58,10 @@ local DEFAULTS = {
     raidToolsRaid = true,         -- ...shown in raids (#229),
     raidToolsDungeon = false,     -- ...in dungeons,
     raidToolsWorld = false,       -- ...and in the world outside instances
+    raidToolsOrientation = "HORIZONTAL", -- ...its layout (#233, Apotheca's settings): the direction,
+    raidToolsRows = 1,            -- ...its rows (columns when vertical),
+    raidToolsIconSize = 32,       -- ...its icons' size,
+    raidToolsIconPadding = 6,     -- ...and the space between them
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -427,6 +431,34 @@ end
 function Settings.SetRaidToolsRaid(on) setRaidToolsWhere("raidToolsRaid", on) end
 function Settings.SetRaidToolsDungeon(on) setRaidToolsWhere("raidToolsDungeon", on) end
 function Settings.SetRaidToolsWorld(on) setRaidToolsWhere("raidToolsWorld", on) end
+-- Its layout (#233, Apotheca's four settings). A value that isn't one of the
+-- choices is refused (false), the setting left as it was; a change reaches a
+-- running bar through Gate.Apply (its layout waits for the end of combat).
+Settings.RAID_TOOLS_ROWS = { min = 1, max = 4, step = 1 }
+Settings.RAID_TOOLS_ICON_SIZE = { min = 20, max = 60, step = 2 }
+Settings.RAID_TOOLS_PADDING = { min = 0, max = 10, step = 1 }
+local function inRange(v, r)
+    return type(v) == "number" and v >= r.min and v <= r.max and (v - r.min) % r.step == 0
+end
+local function setRaidToolsLayout(key, v, valid)
+    if not valid then return false end
+    if v == DEFAULTS[key] then PP.db[key] = nil else PP.db[key] = v end
+    PP.RaidGate.Apply("tools")
+    PP.Options.Refresh()
+    return true
+end
+function Settings.SetRaidToolsOrientation(v)
+    return setRaidToolsLayout("raidToolsOrientation", v, v == "HORIZONTAL" or v == "VERTICAL")
+end
+function Settings.SetRaidToolsRows(n)
+    return setRaidToolsLayout("raidToolsRows", n, inRange(n, Settings.RAID_TOOLS_ROWS))
+end
+function Settings.SetRaidToolsIconSize(n)
+    return setRaidToolsLayout("raidToolsIconSize", n, inRange(n, Settings.RAID_TOOLS_ICON_SIZE))
+end
+function Settings.SetRaidToolsIconPadding(n)
+    return setRaidToolsLayout("raidToolsIconPadding", n, inRange(n, Settings.RAID_TOOLS_PADDING))
+end
 Settings.RAID_TOOLS_SECONDS = { 5, 10, 15 }
 -- False for seconds that aren't one of the choices; the setting is left as it was.
 function Settings.SetRaidToolsPullSeconds(seconds)

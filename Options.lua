@@ -135,6 +135,53 @@ local function hint(parent, box, key)
     return fs
 end
 
+-- A slider (#233, Apotheca's): its title above, its range's ends under it
+-- (UISliderTemplateWithLabels' Low and High), its value at its right in
+-- `fmt` (tostring by default). A move rounds to the step, then set(v); the
+-- refresh puts it back on get() without calling set. Greyed out while
+-- enabled() is false. Kept in _test under `name`; returns the slider.
+local sliders = 0
+local function slider(parent, anchor, x, y, name, text, range, get, set, enabled, fmt)
+    fmt = fmt or tostring
+    local head = label(parent, text, "GameFontHighlight")
+    head:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x, y)
+    sliders = sliders + 1
+    local s, templated = API.SafeFrame("Slider", parent, "UISliderTemplateWithLabels", "Low",
+        "ParsePartoutOptionsSlider" .. sliders)
+    if not templated then
+        s:SetOrientation("HORIZONTAL")
+        s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    end
+    s:SetSize(200, 17)
+    s:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 2, -6)
+    s:SetMinMaxValues(range.min, range.max)
+    s:SetValueStep(range.step)
+    if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
+    if s.Text then s.Text:SetText("") end
+    local value = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    value:SetPoint("LEFT", s, "RIGHT", 10, 0)
+    local syncing = false
+    s:SetScript("OnValueChanged", function(_, v)
+        if syncing or type(v) ~= "number" then return end
+        set(range.min + math.floor((v - range.min) / range.step + 0.5) * range.step)
+    end)
+    refreshers[#refreshers + 1] = function()
+        syncing = true
+        s:SetValue(get())
+        syncing = false
+        value:SetText(fmt(get()))
+        if s.Low then s.Low:SetText(fmt(range.min)) end
+        if s.High then s.High:SetText(fmt(range.max)) end
+        local on = enabled()
+        if on then s:Enable() else s:Disable() end
+        head:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
+        value:SetFontObject(on and "GameFontNormal" or "GameFontDisable")
+    end
+    s.head, s.value = head, value
+    Options._test[name] = s
+    return s
+end
+
 local function on(key) return function() return PP.db[key] ~= false end end
 local function boardOn() return PP.db.groupBoard ~= false end
 local function levelCap() return API.LevelCap() end
@@ -559,9 +606,21 @@ page("OPTIONS_RAID", function(f, p)
         PP.Settings.SetRaidRepairThreshold)
     Options._test.raidThreshold = group
 
-    -- The raid tools bar (#206, section 8): opt-in, where it shows (#229), its
-    -- sections, the pull's seconds and the lock under it.
-    local tools = check(f, lastThreshold, -28, -16, "raidTools", "OPTIONS_RAID_TOOLS",
+    -- The raid tools bar has its own page since #233, just below.
+    local elsewhere = note(f, "OPTIONS_RAID_TOOLS_ELSEWHERE")
+    elsewhere:SetPoint("TOPLEFT", lastThreshold, "BOTTOMLEFT", -24, -18)
+    refreshers[#refreshers + 1] = function()
+        local live = PP.db.raidHelpers ~= false and PP.db.raidRepair ~= false
+        for _, rb in ipairs(group) do if live then rb:Enable() else rb:Disable() end end
+    end
+end)
+
+-- The raid tools bar (#206), its own page since #233: its switch first (under
+-- the module's), where it shows (#229), its sections, the lock and the
+-- pull's seconds; beside them its layout, Apotheca's four settings.
+page("OPTIONS_RAID_TOOLS", function(f, p)
+    local head = title(p)
+    local tools = check(f, head, -4, -16, "raidTools", "OPTIONS_RAID_TOOLS_ON",
         function() return PP.db.raidTools == true end, PP.Settings.SetRaidTools, on("raidHelpers"))
     local toolsHint = hint(f, tools, "OPTIONS_RAID_TOOLS_HINT")
     local function toolsOn() return PP.db.raidHelpers ~= false and PP.db.raidTools == true end
@@ -589,11 +648,26 @@ page("OPTIONS_RAID", function(f, p)
     local _, pullGroup = radios(f, seconds, pulls, function() return PP.db.raidToolsPullSeconds end,
         PP.Settings.SetRaidToolsPullSeconds)
     Options._test.raidToolsSeconds = pullGroup
+
+    -- Its layout, in the right column: the direction, then three sliders.
+    local layoutHead = label(f, "OPTIONS_RAID_TOOLS_LAYOUT", "GameFontNormal")
+    layoutHead:SetPoint("TOPLEFT", marks, "TOPLEFT", 300, 0)
+    local lastOrient, orientGroup = radios(f, layoutHead, {
+        { "HORIZONTAL", "OPTIONS_RAID_TOOLS_HORIZONTAL" }, { "VERTICAL", "OPTIONS_RAID_TOOLS_VERTICAL" } },
+        function() return PP.db.raidToolsOrientation end, PP.Settings.SetRaidToolsOrientation)
+    Options._test.raidToolsOrientation = orientGroup
+    local S = PP.Settings
+    local function px(v) return L("OPTIONS_RAID_TOOLS_PX", v) end
+    local rows = slider(f, lastOrient, 0, -14, "raidToolsRows", "OPTIONS_RAID_TOOLS_ROWS", S.RAID_TOOLS_ROWS,
+        function() return PP.db.raidToolsRows end, S.SetRaidToolsRows, toolsOn)
+    local size = slider(f, rows, -2, -22, "raidToolsIconSize", "OPTIONS_RAID_TOOLS_ICON_SIZE", S.RAID_TOOLS_ICON_SIZE,
+        function() return PP.db.raidToolsIconSize end, S.SetRaidToolsIconSize, toolsOn, px)
+    slider(f, size, -2, -22, "raidToolsIconPadding", "OPTIONS_RAID_TOOLS_PADDING", S.RAID_TOOLS_PADDING,
+        function() return PP.db.raidToolsIconPadding end, S.SetRaidToolsIconPadding, toolsOn)
     refreshers[#refreshers + 1] = function()
-        local live = PP.db.raidHelpers ~= false and PP.db.raidRepair ~= false
-        for _, rb in ipairs(group) do if live then rb:Enable() else rb:Disable() end end
         local pullLive = toolsOn() and PP.db.raidToolsPull ~= false
         for _, rb in ipairs(pullGroup) do if pullLive then rb:Enable() else rb:Disable() end end
+        for _, rb in ipairs(orientGroup) do if toolsOn() then rb:Enable() else rb:Disable() end end
     end
 end)
 

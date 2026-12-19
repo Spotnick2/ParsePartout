@@ -458,7 +458,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194), Barre d'outils de raid (#206, its own page since #233), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
   Choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
   delay, a `WowStyle1DropdownTemplate` (#107's UX pass, the owner's spec).

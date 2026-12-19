@@ -192,6 +192,12 @@ The module's switch first, then one switch per built feature, each saying where 
 (« dans les raids », « dans les donjons »), its finer settings under it. Every switch goes
 through `PP.Settings` and calls `Gate.Toggled()`. Radio groups for choices (the project's rule).
 
+The raid tools bar has had its own page, « Barre d'outils de raid », since #233 (the owner): its
+settings and its layout didn't fit on this one. That page has the bar's switch first (greyed while
+the module is off), then where it shows, its sections, the lock and the pull's seconds. In a right
+column, « Disposition » holds Apotheca's four settings (section 8.1). « Raid et donjons » keeps a
+grey line pointing to it.
+
 ## 4. Step 1: the repair warning (#195)
 
 - **When**: at each `Enable` in a raid, which the framework makes once per entry (section 3.3):
@@ -420,6 +426,22 @@ click of the player's on their own target.
 - The emblem stays the handle. Names are in the tooltips only (123's labels are off by default
   too).
 
+**Its layout (#233, the owner, 2026-12-18): Apotheca's four settings**, on the bar's own page.
+- **Orientation** (radios): horizontal or vertical.
+- **Rows** (1 to 4): columns when the bar is vertical.
+- **Icon size** (20 to 60 px, step 2) and **icon padding** (0 to 10): sliders.
+- **Defaults:** the bar as #231 built it (horizontal, 1 row, 32 px, 6). A value off its range or
+  step is refused by `PP.Settings` and read as its default by the bar (`Tools.Pick`), so a
+  hand-edited file can't break the layout.
+- **`Tools.Grid`** (pure) places the cells. It follows Apotheca's `GridLayout`:
+  - horizontal, the buttons flow left to right in `rows` rows;
+  - vertical, top to bottom in `rows` columns.
+- **Dividers and handle:** a single line keeps its dividers, turned sideways in a column; a grid of
+  two lines or more has none. The handle sits on the left of a horizontal bar and on top of a
+  vertical one, 28 px beside 32 px icons. The frame and rim scale with the icon.
+- **Like every layout change, out of combat:** a setting changed in a fight waits for its end
+  (`reconcile`). A slider refreshed by the page never writes the setting.
+
 ### 8.2 How it marks
 
 Blizzard's own secure action (`SecureTemplates.lua`, `SECURE_ACTIONS.raidtarget`) calls the
@@ -569,3 +591,10 @@ d'outils de raid » first (off by default).
     lights a rim. The stopwatch counts the seconds down and pulses during a countdown, and goes
     back to its seconds after. Appel and Pull go grey for a plain member. The bar's width, and
     the dividers with a section turned off.
+11. **The layout (#233):** the bar's own page.
+    - Vertical: the handle on top, the dividers lying sideways.
+    - Two rows, then three columns.
+    - The size at 20 and at 60, the padding at 0.
+    - The sliders' ends and values, greyed with the bar off.
+    - A change in a fight comes at its end.
+    - The saved place still holds after a resize.

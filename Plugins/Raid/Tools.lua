@@ -24,6 +24,53 @@ Tools.DEFAULT_PULL = 10
 -- A countdown whose time left can't be read shows « Annuler » this long.
 Tools.UNKNOWN_COUNTDOWN = 15
 
+-- A layout setting (#233) as saved, or its default when it isn't one of the
+-- range's values (a hand-edited file): { min, max, step }.
+function Tools.Pick(v, range, default)
+    if type(v) ~= "number" or v < range.min or v > range.max then return default end
+    if (v - range.min) % range.step ~= 0 then return default end
+    return v
+end
+
+-- Where each button and divider goes (#233, Apotheca's grid). Horizontal:
+-- the buttons flow left to right, in `lines` rows; vertical: top to bottom,
+-- in `lines` columns. A single line keeps a divider between two sections
+-- (`sectionOf(key)`); a grid of two lines or more has none. Returns the
+-- cells { key, x, y } and the dividers { x, y }, from the grid's top left
+-- (y grows downward), then the grid's width and height.
+function Tools.Grid(keys, lines, vertical, size, gap, divider, sectionOf)
+    local cells, dividers = {}, {}
+    local n = #keys
+    if n == 0 then return cells, dividers, 0, 0 end
+    if lines <= 1 then
+        local along, last = 0, nil
+        for _, key in ipairs(keys) do
+            local s = sectionOf(key)
+            if last and s ~= last then
+                dividers[#dividers + 1] = vertical and { x = 0, y = along } or { x = along, y = 0 }
+                along = along + divider + gap
+            end
+            last = s
+            cells[#cells + 1] = { key = key, x = vertical and 0 or along, y = vertical and along or 0 }
+            along = along + size + gap
+        end
+        along = along - gap
+        if vertical then return cells, dividers, size, along end
+        return cells, dividers, along, size
+    end
+    local per = math.ceil(n / lines)          -- buttons per line
+    local used = math.ceil(n / per)           -- lines actually used
+    for i, key in ipairs(keys) do
+        local line, pos = math.floor((i - 1) / per), (i - 1) % per
+        local col, row = pos, line
+        if vertical then col, row = line, pos end
+        cells[i] = { key = key, x = col * (size + gap), y = row * (size + gap) }
+    end
+    local cols, rows = per, used
+    if vertical then cols, rows = used, per end
+    return cells, dividers, cols * (size + gap) - gap, rows * (size + gap) - gap
+end
+
 -- The next cursor after an eligible click, never past the order's end.
 function Tools.Advance(cursor)
     return math.min((cursor or 1) + 1, #Tools.ORDER)

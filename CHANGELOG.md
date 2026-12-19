@@ -16,7 +16,9 @@ Release notes are in French first, then English.
   défaut, les donjons ou le monde extérieur si vous les cochez. Elle reste en combat ; sans les
   droits nécessaires, elle s'estompe et dit pourquoi (en groupe, tout le monde peut marquer,
   mais l'appel et le pull restent au meneur). Glissez-la par le logo, ou verrouillez-la.
-  Désactivée par défaut : Options > Parse Partout > **Raid et donjons**.
+  Horizontale ou verticale, sur une à quatre rangées, la taille et l'espacement des icônes à
+  votre goût, sur sa propre page d'options.
+  Désactivée par défaut : Options > Parse Partout > **Barre d'outils de raid**.
 
 ---
 
@@ -30,7 +32,9 @@ Release notes are in French first, then English.
   group in the content you choose: raids by default, dungeons or the open world if you tick
   them. It stays in combat; without the rights it needs it fades and says why (in a party anyone
   can mark, but the ready check and pull stay the leader's). Drag it by the logo, or lock it.
-  Off by default: Options > Parse Partout > **Raids and dungeons**.
+  Horizontal or vertical, on one to four rows, with the icons' size and spacing to your taste,
+  on its own options page.
+  Off by default: Options > Parse Partout > **Raid tools bar**.
 
 ## v1.10.0
 
