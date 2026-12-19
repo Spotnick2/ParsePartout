@@ -112,6 +112,19 @@ end
 -- Who may mark (#229): in a raid, as Permission; in a party, anyone (the
 -- game's rule, as its raid manager has it; RAID-HELPERS.md 8.6 checks it on
 -- Forever). A secret or missing raid read: unknown.
+-- The pings: the group leader's « Restreindre les signaux » (the client's
+-- C_PartyInfo.GetRestrictPings, Enum.RestrictPingsTo: 0 None, 1 Lead,
+-- 2 Assist, 3 TankHealer), in a party as in a raid. No reading (an older
+-- client, a raise): everyone, the client enforcing it. Tanks and healers:
+-- the role assigned, the leader and assistants too (unmeasured, 8.6).
+function Tools.PingPermission(restrict, leader, assistant, role, isSecret)
+    if isSecret(restrict) then return "unknown" end
+    if type(restrict) ~= "number" or restrict == 0 then return "yes" end
+    if restrict == 1 then return Tools.Permission(leader, false, isSecret) end
+    if restrict == 3 and not isSecret(role) and (role == "TANK" or role == "HEALER") then return "yes" end
+    return Tools.Permission(leader, assistant, isSecret)
+end
+
 function Tools.MarkPermission(inRaid, leader, assistant, isSecret)
     if isSecret(inRaid) or type(inRaid) ~= "boolean" then return "unknown" end
     if not inRaid then return "yes" end

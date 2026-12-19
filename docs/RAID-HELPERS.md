@@ -550,9 +550,18 @@ between the marks' order and Appel, its switch `raidToolsPings` **off by default
   - **`SELF`:** `[@target,exists][@player]`.
   - **`NONE`:** `[@target,exists]` alone.
   - The tooltips say which one applies. A layer left open goes away with the pings' section.
-- **Who:** anyone in the group. A raid's restriction (`C_PartyInfo.GetRestrictPings`) is the
-  client's to enforce, with its own error. With the pings shown, a plain raider's bar is lit:
-  something on it is theirs (the marks' tooltips still say why they can't).
+- **Who:** anyone in the group, unless its leader restricted them (« Restreindre les signaux »
+  in the raid manager, `C_PartyInfo.GetRestrictPings`, `Enum.RestrictPingsTo`: 0 None, 1 Lead,
+  2 Assist, 3 TankHealer; read in a party as in a raid). The client enforces it, with its own
+  error; the bar only says so (`Tools.PingPermission`): a ping the player surely can't send has
+  its icon greyed and its tooltip names the restriction (`RAID_TOOLS_PING_DENIED`). Lead: the
+  leader alone; Assist: the leader and assistants; TankHealer: the role assigned
+  (`UnitGroupRolesAssigned`, a secret role not counted), the leader and assistants too
+  (assumed, 8.6). A secret restriction reads as unknown and stays bright; no reading at all,
+  everyone's. Redrawn at `GROUP_ROSTER_UPDATE` and `PARTY_LEADER_CHANGED` (the events
+  Blizzard's own dropdown refreshes on) and `PLAYER_ROLES_ASSIGNED`. The bar is lit when the
+  player may use one section it shows: with the pings open to a plain raider, it's lit (the
+  marks' tooltips still say why they can't); restricted, with nothing else theirs, dimmed.
 - **Later (the owner):** a preview of the bar to order its buttons and show or hide each one,
   from AltStable's and Glass House's notes.
 
@@ -719,8 +728,12 @@ d'outils de raid » first (off by default).
     Ctrl and Alt as the modifier, and the swap.
     - **The layer:** its text, a click on the ground, a right click, and in combat.
     - **« Se place sur vous »** and **« Rien »**.
-    - The client's cooldown. Seen by a party member and by a raider. A raid with pings
-      restricted to its leaders shows the client's error for a plain raider.
+    - The client's cooldown. Seen by a party member and by a raider.
+    - **The restriction:** the leader sets « Restreindre les signaux » to Meneur: the plain
+      raider's pings grey at once (does `GROUP_ROSTER_UPDATE` fire?), their tooltip says why,
+      and a click shows the client's error. Assistant, then Tanks/Healers with the raider a
+      healer, then a damage dealer: does a TankHealer restriction let the leader and the
+      assistants ping? Back to None: bright again.
 13. **The keys (#238, #239):**
     - A mark and a ping bound in Key Bindings show their key's short form. The key changes
       live, and the labels hide with the switch.

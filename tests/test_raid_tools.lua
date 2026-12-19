@@ -40,6 +40,10 @@ end
 local calls = {}
 C_PartyInfo.DoReadyCheck = function() calls[#calls + 1] = "ready" end
 C_PartyInfo.DoCountdown = function(n) calls[#calls + 1] = "countdown " .. tostring(n); return true end
+-- The leader's ping restriction (Enum.RestrictPingsTo) and the player's role.
+local RESTRICT, ROLE = 0, "DAMAGER"
+C_PartyInfo.GetRestrictPings = function() return RESTRICT end
+function UnitGroupRolesAssigned(unit) return ROLE end
 RAID_TARGET_8, RAID_TARGET_7 = "Crâne", "Croix"
 -- The game's key bindings (#238): an action's key, and its short text.
 local KEYS = {}
@@ -114,6 +118,19 @@ do
     eq(T.MarkPermission(true, false, true, isSecret), "yes", "  an assistant may")
     eq(T.MarkPermission(S, true, true, isSecret), "unknown", "  a secret raid read: unknown")
     eq(T.MarkPermission(nil, true, true, isSecret), "unknown", "  a missing raid read: unknown")
+    -- The leader's ping restriction: 0 None, 1 Lead, 2 Assist, 3 TankHealer.
+    eq(T.PingPermission(0, false, false, "NONE", isSecret), "yes", "core: pings unrestricted, anyone's")
+    eq(T.PingPermission(nil, false, false, "NONE", isSecret), "yes", "  no reading: anyone's, the client decides")
+    eq(T.PingPermission(S, true, true, "TANK", isSecret), "unknown", "  a secret restriction: unknown")
+    eq(T.PingPermission(1, false, true, "TANK", isSecret), "no", "  the leader only: an assistant refused")
+    eq(T.PingPermission(1, true, false, "NONE", isSecret), "yes", "  the leader")
+    eq(T.PingPermission(2, false, true, "NONE", isSecret), "yes", "  assistants: an assistant")
+    eq(T.PingPermission(2, false, false, "TANK", isSecret), "no", "  assistants: a tank refused")
+    eq(T.PingPermission(3, false, false, "HEALER", isSecret), "yes", "  tanks and healers: a healer")
+    eq(T.PingPermission(3, false, false, "DAMAGER", isSecret), "no", "  a damage dealer refused")
+    eq(T.PingPermission(3, false, true, "DAMAGER", isSecret), "yes", "  an assistant still")
+    eq(T.PingPermission(3, false, false, "TANK", function(v) return v == "TANK" end), "no",
+        "  a role read secret: not counted")
     eq(#T.Layout(true, true), 12, "core: both sections: eight marks, Effacer, Suivante, Appel, Pull")
     eq(T.Layout(true, true)[1], "mark8", "  skull first")
     eq(T.Layout(true, false)[10], "next", "  marks alone end on Suivante")
@@ -565,6 +582,46 @@ WoW.leave(B.pingAttack)
 WoW.enter(B.mark8)
 check(has(GameTooltip._lines, PP.L("RAID_TOOLS_DENIED")), "  a mark's still does")
 WoW.leave(B.mark8)
+-- The leader's « Restreindre les signaux » (C_PartyInfo.GetRestrictPings).
+local function pingTip()
+    WoW.enter(B.pingAttack)
+    local denied = has(GameTooltip._lines, PP.L("RAID_TOOLS_PING_DENIED"))
+    WoW.leave(B.pingAttack)
+    return denied
+end
+local function greyPings() return B.pingAttack.icon._desaturated and B.pingOnMyWay.icon._desaturated end
+check(not pingTip() and not greyPings(), "no restriction: a raider's pings bright, no warning")
+RESTRICT = 1
+roster({ raid = true, units = WoW.group.units })
+check(pingTip() and greyPings(), "restricted to the leader: a raider's pings greyed, the tooltip says why")
+check(not B.mark8.icon._desaturated, "  the marks untouched")
+eq(bar:GetAlpha(), Live.DIM, "  nothing left for them: the bar dimmed")
+RESTRICT = 2
+roster({ raid = true, assistant = true, units = WoW.group.units })
+check(not pingTip() and not greyPings(), "restricted to assistants: an assistant's pings bright")
+RESTRICT = 1
+roster({ raid = true, assistant = true, units = WoW.group.units })
+check(pingTip(), "  restricted to the leader: an assistant's refused")
+RESTRICT = 3
+roster({ raid = true, units = WoW.group.units })
+check(pingTip(), "tanks and healers: a damage dealer's refused")
+ROLE = "HEALER"
+roster({ raid = true, units = WoW.group.units })
+check(not pingTip() and not greyPings(), "  a healer's allowed")
+ROLE = "DAMAGER"
+WoW.fire("PLAYER_ROLES_ASSIGNED")
+check(greyPings(), "  the role taken away (PLAYER_ROLES_ASSIGNED): greyed again")
+ROLE = WoW.Secret("TANK")
+roster({ raid = true, units = WoW.group.units })
+check(pingTip(), "  a secret role: refused (the leader and assistants alone are sure)")
+ROLE = "DAMAGER"
+RESTRICT = WoW.Secret(1)
+roster({ raid = true, units = WoW.group.units })
+check(not pingTip() and not greyPings(), "  a secret restriction: not refused (unknown), the client decides")
+RESTRICT = 1
+roster({ raid = true, leader = true, units = WoW.group.units })
+check(not pingTip() and not greyPings(), "the leader: always theirs")
+RESTRICT = 0
 roster({ raid = true, leader = true, units = WoW.group.units })
 
 -- A ping without a target (#236, M14): « cliquer l'endroit », the default.

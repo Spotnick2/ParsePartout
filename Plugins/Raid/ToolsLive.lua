@@ -103,16 +103,33 @@ local function markPermission()
     return Tools.MarkPermission(inRaid, leader, assistant, API.IsSecret)
 end
 
--- The pings (#234): anyone in the group; a raid's restriction is the
--- client's to enforce, with its own error.
-local function pingPermission() return "yes" end
+-- The pings (#234): anyone in the group, unless its leader restricted them
+-- (Tools.PingPermission). The client enforces it either way, with its error.
+local function pingPermission()
+    local ok, restrict = false, nil
+    local info = rawget(_G, "C_PartyInfo")
+    if info and info.GetRestrictPings then ok, restrict = pcall(info.GetRestrictPings) end
+    if not ok then restrict = nil end
+    local roles, okR, role = rawget(_G, "UnitGroupRolesAssigned"), false, nil
+    if type(roles) == "function" then okR, role = pcall(roles, "player") end
+    if not okR then role = nil end
+    local leader, assistant = ranks()
+    return Tools.PingPermission(restrict, leader, assistant, role, API.IsSecret)
+end
 
--- The bar as a whole: lit when the pings show, else the marks' when they
--- show, else Appel and Pull's.
+-- The bar as a whole: lit when the player may use one of the sections it
+-- shows, "unknown" when none is sure, else dimmed.
 local function barPermission()
-    if PP.db.raidToolsPings == true then return pingPermission() end
-    if PP.db.raidToolsMarks ~= false then return markPermission() end
-    return permission()
+    local best = "no"
+    for _, s in ipairs({ { PP.db.raidToolsPings == true, pingPermission },
+        { PP.db.raidToolsMarks ~= false, markPermission }, { PP.db.raidToolsPull ~= false, permission } }) do
+        if s[1] then
+            local p = s[2]()
+            if p == "yes" then return "yes" end
+            if p == "unknown" then best = "unknown" end
+        end
+    end
+    return best
 end
 
 local function markName(m)
@@ -134,7 +151,8 @@ local function tooltip(owner, title, body, perm)
     if body then GameTooltip:AddLine(body, 1, 1, 1, true) end
     local p = (perm or permission)()
     if p == "no" then
-        GameTooltip:AddLine(L("RAID_TOOLS_DENIED"), 1, 0.3, 0.2, true)
+        GameTooltip:AddLine(L(perm == pingPermission and "RAID_TOOLS_PING_DENIED" or "RAID_TOOLS_DENIED"),
+            1, 0.3, 0.2, true)
     elseif p == "unknown" then
         GameTooltip:AddLine(L("RAID_TOOLS_UNKNOWN"), 1, 0.3, 0.2, true)
     end
@@ -779,6 +797,10 @@ local function refresh()
         buttons[key]:SetEnabled(can)
         buttons[key].icon:SetDesaturated(not can)
     end
+    -- The pings surely refused by the leader's restriction: grey (a texture,
+    -- so in combat too). Unknown stays bright: the client decides.
+    local pings = active and pingPermission() ~= "no"
+    for _, p in ipairs(Tools.PINGS) do buttons[p.key].icon:SetDesaturated(not pings) end
     bar:SetAlpha((active and barPermission() == "yes") and 1 or Live.DIM)
     texts()
 end
@@ -871,7 +893,7 @@ end)
 
 local EVENTS = { "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "START_PLAYER_COUNTDOWN",
     "CANCEL_PLAYER_COUNTDOWN", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED",
-    "UPDATE_BINDINGS", "RAID_TARGET_UPDATE" }
+    "UPDATE_BINDINGS", "RAID_TARGET_UPDATE", "PLAYER_ROLES_ASSIGNED" }
 
 local function countdownEnds()
     countdownUntil, countdownToken = nil, nil
