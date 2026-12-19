@@ -525,6 +525,32 @@ lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
 
+### A ping without a target (#236): the signaux procedure, M14 (2026-12-19, 71542)
+
+Run #873, the owner's two clients in a party, outside a town, near a hostile mob. All 21 steps
+ran and all 7 checks passed, with no action blocked and no client message.
+
+- **A cursor ping goes through our layer.** The left release on the full-screen secure layer
+  ran `/ping [@cursor] 1`, and an Attack ping showed on the ground where the owner clicked, on
+  both clients. The layer hid itself after (the wrap's post-body, with the pre-body's
+  message).
+- **A right click cancels:** no ping, and the layer was gone.
+- **A unit can't be pinged through the layer.** A click on an NPC's body put the ping on the
+  ground under it, with `[@cursor]` alone and with `[@mouseover,exists]` first: the
+  `PreClick` read `UnitExists("mouseover")` false both times. A mouse-enabled layer stands
+  between the cursor and the world, so the world's mouseover is empty. A unit is pinged by
+  targeting it (the bar's `[@target,exists]`).
+- **`[@target,exists][@player]` pings the player:** « On me » with no target put the On My Way
+  ping on the owner's character, on both clients.
+- **In combat:** the layer was shown by the snippet with the lockdown on, the ping went out,
+  and nothing was blocked.
+- **Cooldown:** six pings in quick succession all showed, with no client message.
+  `C_Ping.GetCooldownInfo()` read `{startTimeMs = 0, endTimeMs = 0}` after each one: no cooldown
+  reached at that pace.
+
+So the bar's « Sans cible » setting can offer « cliquer un endroit » (a ground ping), « sur
+vous » and « rien ».
+
 ### The raid tools bar (#206): the outils procedure, first run (2026-12-18, 71542)
 
 Run #844 on the leader, the owner's other account in the same raid group of two, outside a town
