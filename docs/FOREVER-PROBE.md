@@ -625,6 +625,30 @@ mouse at every press):
 - **For #241:** a key places a mark and never takes it off. Taking one off is « Effacer »'s
   job (the `RAIDTARGETNONE` key, or `/tm 0`).
 
+**M15c, marqueursclic** (run #888, 2026-12-19, 71542, the same group, near a hostile mob; 23
+steps, every answer yes, no action blocked, no client message). Steps 4 to 12 used the bar's
+own skull (PR #244 at e6039d1) instead of the panel's « Crâne »: the panel recorded no click
+there (its five FAIL checks), while the mark and ground marker updates came. The bar's skull
+carries the panel's very attributes (`*type1` `raidtarget` `toggle` `*marker1` 8, `*type2`
+`worldmarker` `toggle` `*marker2` 8), so those steps measured the bar itself; steps 18 and 21
+recorded the panel's own buttons.
+- **`raidtarget` `toggle` works:** a left click put the skull on the selected NPC, a second
+  took it off (the secret `GetRaidTargetIndex` compared in secure code, as M13 found for
+  `set`).
+- **`worldmarker` `toggle` works:** a right click brought up the game's ground-targeting
+  circle, and a click on the ground placed the skull's ground marker (`IsRaidMarkerActive(8)`
+  true). A second right click took it up with no circle. Esc during the circle cancelled:
+  nothing placed, no update.
+- **In combat both work** (the panel's « Crâne », `combat` true): the mark on the mob and the
+  ground marker where clicked.
+- **« Effacer »:** right, `worldmarker` `clear` with no number, took every ground marker up;
+  Shift-left, `clear-all`, every mark.
+- **Shift + an override key reaches it:** with F9 overridden and Shift-F9 bound to nothing,
+  Shift-F9 ran F9's button with `IsShiftKeyDown()` true, and `/wm [mod:shift,@cursor] 8` put
+  the skull's ground marker under the mouse, with no circle; the `/tm [nomod:shift…]` line
+  marked nothing. (A key the player bound with Shift to something else would run that
+  instead: the client's own rule.)
+
 ### A ping without a target (#236): the signaux procedure, M14 (2026-12-19, 71542)
 
 Run #873, the owner's two clients in a party, outside a town, near a hostile mob. All 21 steps
