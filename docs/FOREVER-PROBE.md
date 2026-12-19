@@ -562,6 +562,38 @@ lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
 
+### Marks by key and ground markers (#241, #242): the marqueurs procedure, M15 (2026-12-19, 71542)
+
+Run #879, the owner's two clients in a raid group of two, this one the leader, outside a town.
+All 34 steps ran. Nothing was blocked, and Bugsy recorded nothing.
+
+**Ground markers (#242) work on Forever:**
+- **Two clicks:** « Sol », then a left click on open ground, placed the marker there, through
+  the layer, with `/wm [@cursor] <n>`. Both clients saw them.
+- **In combat:** the same (marker 2), nothing blocked.
+- **How many:** 1 and 8 each placed a marker of its own look. `/wm [@cursor] 9` placed nothing,
+  with no client message, and `IsRaidMarkerActive(9)` stayed false. So 8 markers, as in the
+  client's source.
+- **Clearing:** `/cwm all` cleared every one, on both clients.
+- **Reading them:** `IsRaidMarkerActive(i)` read plain booleans, in combat too.
+- **`RAID_TARGET_UPDATE` fires for a ground marker** placed or cleared, not only for a mark on
+  a unit.
+
+**A mark on the unit under the mouse, by key (#241):**
+- **`/tm [@mouseover,exists][] 8` from a key works:** with the mouse on an NPC and no target, a
+  press of the override-bound key put the skull on it. The release's `PreClick` read
+  `UnitExists("mouseover")` true.
+- **In combat too:** the skull went on the mob under the mouse, nothing blocked. The player had
+  that mob targeted (`target true`), so `[@mouseover,exists]` came first.
+- **The skull moves:** marking a second NPC took it off the first (two `RAID_TARGET_UPDATE`).
+- **The `raidtarget` action with `unit` `mouseover`** from the key put the square on the NPC
+  under the mouse.
+- **With nothing under the mouse and no target,** `/tm` raised the client's own error (1061,
+  "You can't do that right now."), nothing blocked.
+- **Not measured:** the target fallback (`[]`), the toggle on a second press, and the `!` form.
+  Steps 6 to 12 ran with no target (`target false` at every press), so their answers say
+  nothing about them. A shorter run with a target selected would settle them.
+
 ### A ping without a target (#236): the signaux procedure, M14 (2026-12-19, 71542)
 
 Run #873, the owner's two clients in a party, outside a town, near a hostile mob. All 21 steps
