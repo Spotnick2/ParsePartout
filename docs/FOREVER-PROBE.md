@@ -591,11 +591,21 @@ All 34 steps ran. Nothing was blocked, and Bugsy recorded nothing.
   under the mouse.
 - **With nothing under the mouse and no target,** `/tm` raised the client's own error (1061,
   "You can't do that right now."), nothing blocked.
-- **Not measured:** the target fallback (`[]`), the toggle on a second press, and the `!` form.
-  Steps 6 to 12 ran with no target (`target false` at every press), so their answers say
-  nothing about them. Their wording didn't say clearly that the NPC had to be selected (its
-  portrait shown) with nothing under the mouse. Rev 2 says so, and **marqueurscible** (M15b,
-  `/fp steps partout marqueurscible`, 10 steps) runs only those three.
+- Steps 6 to 12 ran with no target (`target false` at every press), so their answers say
+  nothing about the target. Their wording didn't say clearly that the NPC had to be selected
+  (its portrait shown) with nothing under the mouse. Rev 2 says so, and **marqueurscible**
+  (M15b, below) measured those three.
+
+**M15b, marqueurscible** (run #883, the same group, an NPC selected and nothing under the
+mouse at every press):
+- **The target fallback works:** `/tm [@mouseover,exists][] 8` put the skull on the selected
+  NPC (one `RAID_TARGET_UPDATE`).
+- **A second press doesn't toggle:** the skull stayed, with no `RAID_TARGET_UPDATE` and no
+  client message. `/tm` calls `SetRaidTarget`, which sets; the toggle is
+  `SetRaidTargetIcon`'s, the game's `RAIDTARGETn` keys.
+- **So the `!` form changes nothing:** two presses of `!8`, the skull stayed, no update.
+- **For #241:** a key places a mark and never takes it off. Taking one off is « Effacer »'s
+  job (the `RAIDTARGETNONE` key, or `/tm 0`).
 
 ### A ping without a target (#236): the signaux procedure, M14 (2026-12-19, 71542)
 
