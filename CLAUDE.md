@@ -368,7 +368,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `ReportLive.lua`, the missing buffs in group chat #205 (docs/RAID-HELPERS.md section 9): at
   `READY_CHECK` on the player's own check and from the bar's « Buffs », leader or assistant,
   out of combat, a home group, RAID or PARTY through `API.GroupChat` (the chat lockdown before
-  each line), in `PP.LComm`'s language; its switch `raidReadyReport`, off by default;
+  each line), in the addon's language (`PP.L`, the client's by default); its switch `raidReadyReport`, off by default;
   `Tools.lua` (pure) and `ToolsLive.lua`, the raid tools bar #206, `raidTools` **off by
   default**: the eight marks, « Effacer », « Suivante » (skull, cross, moon, square) as
   Blizzard's secure `raidtarget` action, « Appel » and « Pull » (`C_PartyInfo`), the game's
