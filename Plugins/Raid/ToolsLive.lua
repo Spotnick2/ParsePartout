@@ -61,8 +61,6 @@ local function slash(name, fallback)
     return s
 end
 Live.TM = slash("SLASH_TARGET_MARKER1", "/tm")
-Live.WM = slash("SLASH_WORLD_MARKER1", "/wm")
-Live.CWM = slash("SLASH_CLEAR_WORLD_MARKER1", "/cwm")
 local appliedKeys, keysPending     -- Suivante's override keys as set, and a change waiting for combat's end
 local buttons = {}
 local nextKey, markKeys           -- the keys' hidden buttons (#241), never laid out
@@ -207,38 +205,39 @@ local function secure(tip, perm, name)
     return b
 end
 
--- The ground marker's click (#242): the setting's modifier, "" when off.
-local function groundModifier()
-    if PP.db.raidToolsGround == false then return "" end
-    return PP.Settings.RaidToolsGroundModifier()
+-- The ground markers (#242): on a mark's right click, unless turned off.
+local function groundOn() return PP.db.raidToolsGround ~= false end
+-- A ground marker down: IsRaidMarkerActive reads plain (M15); anything
+-- else reads as not down.
+local function groundDown(m)
+    return isTrue(rawget(_G, "IsRaidMarkerActive"), Tools.GROUND[m]) == true
 end
 local function markTip(m)
     local tip = L("RAID_TOOLS_MARK_TIP")
-    local mod = groundModifier()
-    if mod ~= "" then tip = tip .. "\n" .. L("RAID_TOOLS_GROUND_TIP", L("RAID_TOOLS_CLICK_" .. mod)) end
+    if groundOn() then
+        tip = tip .. "\n" .. L(groundDown(m) and "RAID_TOOLS_GROUND_REMOVE" or "RAID_TOOLS_GROUND_PLACE")
+    end
     return markName(m), tip
 end
 
+-- A mark: the game's own secure actions, as Forever's marking addons use
+-- them. Left, `raidtarget` toggle on the target (a second click takes the
+-- mark off); right, `worldmarker` toggle with its ground marker: the
+-- client's own placement (PlaceRaidMarker, its targeting circle), or the
+-- marker taken up when it's down (#242).
 local function markButton(m)
     local b = secure(function() return markTip(m) end)
     b.icon:SetTexture(ICON .. m)
     b:SetAttribute("*type1", "raidtarget")
-    b:SetAttribute("action", "set")
-    b:SetAttribute("shift-action1", "clear")
-    b:SetAttribute("marker", m)
-    -- With the ground modifier, its ground marker where the next click
-    -- lands: the pings' layer, its macro /wm [@cursor] <n> (#242, M15), in
-    -- combat too. Without, the mark as before.
-    SecureHandlerSetFrameRef(b, "layer", layer)
-    SecureHandlerWrapScript(b, "OnClick", header, [[
-        if down or button ~= "LeftButton" then return end
-        local mod = self:GetAttribute("groundmod")
-        if not ((mod == "CTRL" and IsControlKeyDown()) or (mod == "ALT" and IsAltKeyDown())) then return end
-        local layer = self:GetFrameRef("layer")
-        layer:SetAttribute("*macrotext1", self:GetAttribute("groundmacro"))
-        layer:Show()
-        return false
-    ]])
+    b:SetAttribute("*action1", "toggle")
+    b:SetAttribute("*marker1", m)
+    -- A gold line under a mark whose ground marker is down.
+    b.placed = b:CreateTexture(nil, "OVERLAY")
+    b.placed:SetColorTexture(Live.GOLD[1], Live.GOLD[2], Live.GOLD[3], 1)
+    b.placed:SetHeight(2)
+    b.placed:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMLEFT", 3, -2)
+    b.placed:SetPoint("BOTTOMRIGHT", b.icon, "BOTTOMRIGHT", -3, -2)
+    b.placed:Hide()
     return b
 end
 
@@ -270,11 +269,6 @@ end
 -- it; a right click hides it, no ping. It can't ping a unit: the world's
 -- mouseover is empty under it (M14). The post-body runs only on the
 -- pre-body's message; useOnKeyDown false, the only edge it takes.
--- What the layer is open for: a ground marker (#242), else a ping.
-function Live.LayerGround()
-    local text = layer and layer:GetAttribute("*macrotext1")
-    return type(text) == "string" and text:sub(1, #Live.WM + 1) == Live.WM .. " "
-end
 local function pingLayer()
     header = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
     layer = CreateFrame("Button", "ParsePartoutRaidToolsPingLayer", UIParent, "SecureActionButtonTemplate")
@@ -289,9 +283,7 @@ local function pingLayer()
     layer.text = layer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     layer.text:SetPoint("TOP", 0, -120)
     layer:Hide()
-    layer:HookScript("OnShow", function()
-        layer.text:SetText(L(Live.LayerGround() and "RAID_TOOLS_GROUND_LAYER" or "RAID_TOOLS_PING_LAYER"))
-    end)
+    layer:HookScript("OnShow", function() layer.text:SetText(L("RAID_TOOLS_PING_LAYER")) end)
     SecureHandlerWrapScript(layer, "OnClick", header,
         [[ if button == "RightButton" then self:Hide() return false end return nil, "hide" ]],
         [[ self:Hide() ]])
@@ -352,21 +344,29 @@ local function pingMacros()
     end
 end
 
--- The marks' ground markers, out of combat (layout): the modifier, each
--- one's /wm, « Effacer »'s /cwm all on the same modified click.
-local function groundMacros()
-    local mod = groundModifier()
+-- The right clicks, out of combat (layout): each mark's ground marker and
+-- « Effacer »'s every ground marker, or, turned off, no right click on a
+-- mark and « Effacer »'s every mark as before.
+local function groundActions()
+    local on = groundOn()
     for _, m in ipairs(Tools.MARKS) do
         local b = buttons["mark" .. m]
-        b:SetAttribute("groundmod", mod)
-        b:SetAttribute("groundmacro", Live.WM .. " [@cursor] " .. Tools.GROUND[m])
+        b:SetAttribute("*type2", on and "worldmarker" or nil)
+        b:SetAttribute("*action2", on and "toggle" or nil)
+        b:SetAttribute("*marker2", on and Tools.GROUND[m] or nil)
     end
-    for _, c in ipairs({ "CTRL", "ALT" }) do
-        local p = c:lower() .. "-"
-        buttons.clear:SetAttribute(p .. "type1", c == mod and "macro" or nil)
-        buttons.clear:SetAttribute(p .. "macrotext1", c == mod and (Live.CWM .. " all") or nil)
+    buttons.clear:SetAttribute("type2", on and "worldmarker" or "raidtarget")
+    buttons.clear:SetAttribute("action2", on and "clear" or "clear-all")
+end
+-- The gold lines: insecure textures, so in combat too.
+local function placed()
+    if not bar then return end
+    for _, m in ipairs(Tools.MARKS) do
+        local b = buttons["mark" .. m]
+        b.placed:SetShown(groundOn() and groundDown(m))
     end
 end
+Live.Placed = placed
 
 -- « Suivante »'s mark: its attribute, its key's macro and its icon
 -- together, out of combat.
@@ -524,19 +524,20 @@ local function build()
     end)
     handle:SetScript("OnLeave", hideTooltip)
 
-    pingLayer()                -- before the marks: their ground markers use it (#242)
+    pingLayer()
     for _, m in ipairs(Tools.MARKS) do buttons["mark" .. m] = markButton(m) end
 
+    -- « Effacer »: left, the target's mark; Shift-left, every mark; right,
+    -- every ground marker (groundActions).
     buttons.clear = secure(function()
-        local tip, mod = L("RAID_TOOLS_CLEAR_TIP"), groundModifier()
-        if mod ~= "" then tip = tip .. "\n" .. L("RAID_TOOLS_GROUND_CLEAR_TIP", L("RAID_TOOLS_CLICK_" .. mod)) end
-        return L("RAID_TOOLS_CLEAR"), tip
+        return L("RAID_TOOLS_CLEAR"), L("RAID_TOOLS_CLEAR_TIP") .. "\n"
+            .. L(groundOn() and "RAID_TOOLS_CLEAR_RIGHT_GROUND" or "RAID_TOOLS_CLEAR_RIGHT_MARKS")
     end)
     buttons.clear.icon:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
     buttons.clear:SetAttribute("type1", "raidtarget")
     buttons.clear:SetAttribute("action1", "clear")
-    buttons.clear:SetAttribute("type2", "raidtarget")
-    buttons.clear:SetAttribute("action2", "clear-all")
+    buttons.clear:SetAttribute("shift-type1", "raidtarget")
+    buttons.clear:SetAttribute("shift-action1", "clear-all")
 
     -- Named: its own key clicks it by name (#239, keySync).
     buttons.next = secure(function()
@@ -714,7 +715,8 @@ local function layout()
     for _, b in pairs(buttons) do b:Hide() end
     for _, d in ipairs(dividers) do d:Hide() end
     pingMacros()
-    groundMacros()
+    groundActions()
+    placed()
     local s = Live.Settings()
     local hs = math.floor(s.size * 0.875 + 0.5)    -- the handle: 28 px beside 32 px icons
     local cells, divs, w, h = Tools.Fit(keys, s.rows, s.vertical, s.size, s.gap, DIVIDER, section,
@@ -852,9 +854,7 @@ local function reconcile(regen)
     end
     if bar and not want then bar:Hide() end
     -- A layer left open by a ping whose bar or section went away.
-    -- A layer left open by a ping or a ground marker whose section went away.
-    if layer and (not want or (Live.LayerGround() and (groundModifier() == "" or PP.db.raidToolsMarks == false))
-        or (not Live.LayerGround() and PP.db.raidToolsPings ~= true)) then layer:Hide() end
+    if layer and (not want or PP.db.raidToolsPings ~= true) then layer:Hide() end
     keySync()                  -- Suivante's key goes with the bar
     refresh()
     pendingTold = nil
@@ -871,7 +871,7 @@ end)
 
 local EVENTS = { "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "START_PLAYER_COUNTDOWN",
     "CANCEL_PLAYER_COUNTDOWN", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED",
-    "UPDATE_BINDINGS" }
+    "UPDATE_BINDINGS", "RAID_TARGET_UPDATE" }
 
 local function countdownEnds()
     countdownUntil, countdownToken = nil, nil
@@ -922,6 +922,8 @@ events:SetScript("OnEvent", function(_, event, _, remaining)
     elseif event == "UPDATE_BINDINGS" then
         hotkeys()
         keySync()
+    elseif event == "RAID_TARGET_UPDATE" then
+        placed()       -- it fires for ground markers too (M15)
     elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
         reconcile()    -- the screen's room changed: Tools.Fit again
     elseif event == "PLAYER_REGEN_ENABLED" then

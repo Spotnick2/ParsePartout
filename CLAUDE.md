@@ -373,8 +373,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `raidToolsKeybinds`), and Parse Partout's own keys for Suivante, Appel and Pull (#239: the
   root `Bindings.xml`, not in the TOC, `PP.RaidKey`, Suivante's an override click) and each
   mark (#241: the marks' and Suivante's keys click hidden `/tm [@mouseover,exists][] <n>`
-  buttons), the ground markers on a mark's Ctrl-click (#242, `raidToolsGround`,
-  `raidToolsGroundModifier`: the pings' layer, `/wm [@cursor] <n>`, `Tools.GROUND`), shown by an
+  buttons), a mark's left click Blizzard's `raidtarget` `toggle` and its right click its ground
+  marker (#242, `raidToolsGround`: the `worldmarker` `toggle` action, the client's own
+  placement, `Tools.GROUND`, a gold line while it's down), shown by an
   `[@raid1,exists]`/`[@party1,exists]` driver in the content ticked (`raidToolsRaid`,
   `raidToolsDungeon`, `raidToolsWorld`, #229; in a party anyone marks), dimmed and greyed only
   without leader or assistant, never for

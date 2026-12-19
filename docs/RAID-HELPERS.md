@@ -393,9 +393,10 @@ dungeons or the world when the player ticks them (#229).
 
 Two sections, each with its own switch so a player who has these in another addon hides them
 (the issue), and since #234 a third, the pings, off by default (see after the list):
-1. **Marks**: the eight marks, skull first (a left click puts that mark on the target,
-   Shift-left-click clears the target's mark); **« Effacer »** (a left click clears the target's
-   mark, a right click clears every mark); **« Suivante »**, the next mark of the order: the
+1. **Marks**: the eight marks, skull first (a left click puts that mark on the target, a
+   second takes it off; since #242, a right click places its ground marker); **« Effacer »** (a
+   left click clears the target's mark, Shift-left every mark, a right click every ground
+   marker); **« Suivante »**, the next mark of the order: the
    player targets a mob and clicks, then the next, and so on, its icon showing the mark it will
    place. A right click on it starts the order again; the end of combat does too (the pack is
    dead).
@@ -461,19 +462,26 @@ its key in its top right, the way action bars do (`ActionBarActionButtonMixin:Up
     combat too, else on the target; a second press sets it again, never toggles (`/tm`
     calls `SetRaidTarget`). Taking a mark off stays « Effacer »'s, or Maj-clic on a mark.
     The game's own mark keys (`RAIDTARGET<n>`) mark only the target.
-- **Ground markers (#242, M15):** a mark's click with the ground modifier
-  (`raidToolsGroundModifier`, Ctrl by default, or Alt: Shift takes a mark off) shows the
-  pings' click layer, and the next left click places that mark's ground marker there,
-  `/wm [@cursor] <n>`. In combat too, by the same wrapped snippet.
+- **Ground markers (#242, M15, reworked on a review's proposal):** a mark's right click runs
+  Blizzard's secure `worldmarker` action, `toggle`, with that mark's ground marker. Not down, it
+  calls `PlaceRaidMarker(n)` with no position: the client's own placement, its targeting circle,
+  the next click on the ground placing it, Esc cancelling. Down, `ClearRaidMarker(n)` takes it
+  up. No layer of ours, no modifier, in combat too (a secure action). Two Forever addons ship
+  it (Call the Shots, QuickMark); M15c measures it here.
   - **Which marker:** the client's `WORLD_MARKER<n>` strings carry the symbol each one shows
     (`WORLD_MARKER1` is `UI-RaidTargetingIcon_6`, the square), so `Tools.GROUND` maps each
     mark to its own. There are eight; a ninth places nothing (M15).
-  - **« Effacer »:** the same modifier runs `/cwm all`, every ground marker.
-  - **The layer:** its text says what it's open for (`Live.LayerGround`). A ground layer left
-    open goes when the ground markers or the marks are turned off; a ping's, when the pings
-    are.
-  - **Switch:** `raidToolsGround`, on by default, under the marks: off, the modified click
-    marks as before.
+  - **Which are down:** a gold line under the mark whose ground marker is down, from
+    `IsRaidMarkerActive` (plain, M15; a secret reads as not down), redrawn at each
+    `RAID_TARGET_UPDATE`, which fires for ground markers too (M15). The tooltip says « place »
+    or « take up » accordingly.
+  - **« Effacer »:** its right click is `worldmarker` `clear` with no number, every ground
+    marker; Shift-left clears every mark (its right click did before).
+  - **Switch:** `raidToolsGround`, on by default, under the marks: off, no right click on a
+    mark, no gold line, and « Effacer »'s right click clears every mark as before.
+  - **Not done:** Shift + a mark's key for the ground marker at the cursor
+    (`/wm [mod:shift,@cursor]`): it needs Shift-key to reach the key's binding, which M15c
+    measures first.
   - **The bar turned off in a fight** (Codex on #232): the cover stops the mouse at once, but
     Suivante's key keeps marking until the fight ends. An override binding can't be cleared
     in combat, and secure code can't read the cover there (an unprotected frame:
@@ -556,13 +564,15 @@ would act on every button):
 
 | Button | Attributes |
 |---|---|
-| A mark | `*type1` `raidtarget`, `action` `set`, `shift-action1` `clear`, `marker` its index |
-| « Effacer » | `type1` `raidtarget`, `action1` `clear`; `type2` `raidtarget`, `action2` `clear-all` |
+| A mark | `*type1` `raidtarget`, `*action1` `toggle`, `*marker1` its index; `*type2` `worldmarker`, `*action2` `toggle`, `*marker2` its ground marker (#242) |
+| « Effacer » | `type1` `raidtarget`, `action1` `clear`; `shift-type1` `raidtarget`, `shift-action1` `clear-all`; `type2` `worldmarker`, `action2` `clear` with no marker (every ground marker; `raidtarget` `clear-all` with the ground markers off) |
 | « Suivante » | `*type1` `raidtarget`, `*action1` `set` (a modified left click marks too, so no advance goes without its mark), `marker` the order's current mark; no `type2` |
 
-- `set` never toggles: a second click on a target already wearing that mark keeps it. It
-  compares the secret `GetRaidTargetIndex` in secure code, which M13 measured working, in and out
-  of combat (run #844): no `/tm` macro.
+- A mark's left click toggles (#242's rework, as Forever's marking addons do): a second click
+  on a target wearing that mark takes it off. Blizzard's `toggle` compares the secret
+  `GetRaidTargetIndex` in secure code, as `set` does, which M13 measured working, in and out of
+  combat (run #844); M15c checks `toggle` itself. « Suivante » keeps `set`: its click must never
+  take a mark off.
 - **« Suivante »** registers both mouse edges with `useOnKeyDown` false, so its action runs on
   the release (for a real mouse click Blizzard's code acts on the release anyway). Its
   `PostClick` (our code) advances the order **once per left-button release**, out of combat,
@@ -719,10 +729,11 @@ d'outils de raid » first (off by default).
       press places the same mark, as a click does (8.2). A rebind in a fight takes effect at
       its end.
     - Appel's and Pull's keys as leader. As a plain member they only print the refusal.
-14. **The ground markers (#242):** Ctrl-clic on the skull, then a click on the ground: the
-    skull's marker there, seen by the other client. Each symbol its own. Ctrl-clic on
-    « Effacer » clears them. In combat too. Alt as the modifier, and the switch off (Ctrl then
-    marks).
+14. **The ground markers (#242):** right-click the skull: the game's targeting circle, then a
+    click on the ground places the skull's marker, seen by the other client, and a gold line
+    under the skull. Right-click again takes it up; Esc cancels a placement. Each symbol its
+    own. Left-click twice on a target: on, then off. « Effacer »: right, every ground marker;
+    Shift-left, every mark. In combat too. The switch off: no right click on a mark.
 15. **The marks' keys (#241):** bind the skull's key in Key Bindings (« Parse Partout »): its
     label replaces the game's on the skull. A press over an NPC marks it, else your target, in
     combat too. Suivante's key the same, advancing out of combat.

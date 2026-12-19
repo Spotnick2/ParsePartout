@@ -30,6 +30,8 @@ end
 -- The target, and the party calls the bar makes.
 local TARGET = true
 local MOUSEOVER = false
+local GROUND = {}                      -- the ground markers down, by number
+function IsRaidMarkerActive(i) return GROUND[i] or false end
 function UnitExists(unit)
     if unit == "target" then return TARGET end
     if unit == "mouseover" then return MOUSEOVER end
@@ -258,14 +260,21 @@ eq(title(B.pull), "Pull 10", "  « Pull 10 »")
 -- Each button's attributes (section 8.2): each names its mouse button.
 local skull = B.mark8
 eq(skull:GetAttribute("*type1"), "raidtarget", "the skull: raidtarget on the left button")
-eq(skull:GetAttribute("action"), "set", "  set")
-eq(skull:GetAttribute("shift-action1"), "clear", "  Shift-left clears")
-eq(skull:GetAttribute("marker"), 8, "  marker 8")
+eq(skull:GetAttribute("*action1"), "toggle", "  toggled: a second click takes it off (#242's rework)")
+eq(skull:GetAttribute("shift-action1"), nil, "  no Shift click of its own")
+eq(skull:GetAttribute("*marker1"), 8, "  marker 8")
+eq(skull:GetAttribute("*type2"), "worldmarker", "  right: the game's ground marker action (#242)")
+eq(skull:GetAttribute("*action2"), "toggle", "  placed, or taken up when down")
+eq(skull:GetAttribute("*marker2"), 8, "  the skull's own")
+eq(B.mark6:GetAttribute("*marker2"), 1, "  the square's is marker 1")
 eq(skull:GetAttribute("useOnKeyDown"), false, "  acts on the release")
 eq(skull:GetAttribute("type"), nil, "  no bare type")
-eq(B.mark1:GetAttribute("marker"), 1, "the star: marker 1")
+eq(B.mark1:GetAttribute("*marker1"), 1, "the star: marker 1")
+eq(B.mark1:GetAttribute("*marker2"), 5, "  its ground marker 5")
 eq(B.clear:GetAttribute("type1") .. " " .. B.clear:GetAttribute("action1"), "raidtarget clear", "Effacer: left clears")
-eq(B.clear:GetAttribute("type2") .. " " .. B.clear:GetAttribute("action2"), "raidtarget clear-all", "  right clears every mark")
+eq(B.clear:GetAttribute("shift-type1") .. " " .. B.clear:GetAttribute("shift-action1"), "raidtarget clear-all", "  Shift-left clears every mark")
+eq(B.clear:GetAttribute("type2") .. " " .. B.clear:GetAttribute("action2"), "worldmarker clear", "  right, every ground marker")
+eq(B.clear:GetAttribute("marker2"), nil, "  every one: no number")
 eq(B.next:GetAttribute("*type1") .. " " .. B.next:GetAttribute("*action1"), "raidtarget set", "Suivante: left sets, modified or not")
 eq(B.next:GetAttribute("type2"), nil, "  no type2: a right click marks nothing")
 eq(B.next:GetAttribute("marker"), 8, "  starts on the skull")
@@ -811,94 +820,57 @@ KEYS.PARSEPARTOUT_RAID_NEXT = nil
 WoW.fire("UPDATE_BINDINGS")
 check(not WoW.overrideBindings.F6, "the key unbound: no override left")
 
--- ===================== Ground markers on a mark (#242, M15) =====================
+-- ===================== Ground markers on a mark's right click (#242) =====================
 do
-    local skull, square, clear = B.mark8, B.mark6, B.clear
+    local skull, clear = B.mark8, B.clear
     local function act() return WoW.secureActions[#WoW.secureActions] end
-    eq(skull:GetAttribute("groundmod"), "CTRL", "a mark's ground marker: Ctrl-click by default")
-    eq(skull:GetAttribute("groundmacro"), "/wm [@cursor] 8", "  the skull's own ground marker")
-    eq(square:GetAttribute("groundmacro"), "/wm [@cursor] 1", "  the square's is marker 1")
-    check(tipHas(skull, PP.L("RAID_TOOLS_GROUND_TIP", PP.L("RAID_TOOLS_CLICK_CTRL"))), "  its tooltip says so")
-    check(tipHas(clear, PP.L("RAID_TOOLS_GROUND_CLEAR_TIP", PP.L("RAID_TOOLS_CLICK_CTRL"))), "  « Effacer »'s too")
     TARGET = true
     WoW.secureActions = {}
     WoW.click(skull, "LeftButton", false)
-    eq(act() and act().type, "raidtarget", "a plain click: the mark, as before")
-    check(not layer:IsShown(), "  no layer")
-    CTRL = true
-    WoW.click(skull, "LeftButton", true)
-    check(not layer:IsShown(), "Ctrl: the press shows nothing")
-    WoW.click(skull, "LeftButton", false)
-    CTRL = false
-    check(layer:IsShown(), "  the release shows the layer")
-    eq(#WoW.secureActions, 1, "  instead of the mark")
-    eq(layer.text:GetText(), PP.L("RAID_TOOLS_GROUND_LAYER"), "  its text: the ground marker's")
-    WoW.click(layer, "LeftButton", false)
-    eq(act().macrotext, "/wm [@cursor] 8", "  the next click: the skull's ground marker there")
-    check(not layer:IsShown(), "  then the layer goes")
-    WoW.click(B.pingAttack, "LeftButton", false)
-    eq(layer.text:GetText(), PP.L("RAID_TOOLS_PING_LAYER"), "a ping's layer keeps its own text")
-    WoW.click(layer, "RightButton", false)
-    SHIFT = true
-    WoW.click(skull, "LeftButton", false)
-    SHIFT = false
-    check(not layer:IsShown() and act().type == "raidtarget", "Shift still takes the mark off")
-    -- Effacer: Ctrl clears the ground markers.
-    CTRL = true
-    WoW.click(clear, "LeftButton", false)
-    CTRL = false
-    eq(act().macrotext, "/cwm all", "« Effacer », Ctrl: every ground marker")
-    WoW.click(clear, "LeftButton", false)
-    eq(act().type, "raidtarget", "  plain: the target's mark, as before")
-    -- Alt instead.
-    eq(PP.Settings.SetRaidToolsGroundModifier("SHIFT"), false, "Shift refused: it takes a mark off")
-    check(PP.Settings.SetRaidToolsGroundModifier("ALT"), "Alt chosen")
-    eq(rawget(ParsePartoutDB, "raidToolsGroundModifier"), "ALT", "  saved")
-    CTRL = true
-    WoW.click(skull, "LeftButton", false)
-    WoW.click(clear, "LeftButton", false)
-    CTRL = false
-    check(not layer:IsShown(), "  Ctrl now marks")
-    check(act().type == "raidtarget", "  and Effacer's Ctrl is no longer /cwm")
-    ALT = true
-    WoW.click(skull, "LeftButton", false)
-    check(layer:IsShown(), "  Alt shows the layer")
-    WoW.click(layer, "RightButton", false)
-    WoW.click(clear, "LeftButton", false)
-    ALT = false
-    eq(act().macrotext, "/cwm all", "  Effacer's Alt clears them")
-    check(tipHas(skull, PP.L("RAID_TOOLS_CLICK_ALT")), "  the tooltip names Alt")
-    PP.Settings.SetRaidToolsGroundModifier("CTRL")
-    eq(rawget(ParsePartoutDB, "raidToolsGroundModifier"), nil, "  back to Ctrl: not saved")
-    -- In a fight: the layer still shows (secure), nothing blocked.
+    eq(act().type, "raidtarget", "a left click: the mark")
+    WoW.click(skull, "RightButton", false)
+    eq(act().type, "worldmarker", "a right click: the ground marker action, no layer")
+    check(not layer:IsShown(), "  the client's own placement: our layer stays hidden")
+    check(tipHas(skull, PP.L("RAID_TOOLS_GROUND_PLACE")), "  its tooltip: place it")
+    check(not skull.placed:IsShown(), "  no gold line: not down")
+    GROUND[8] = true
+    WoW.fire("RAID_TARGET_UPDATE")
+    check(skull.placed:IsShown(), "down (RAID_TARGET_UPDATE): the gold line")
+    check(not B.mark6.placed:IsShown(), "  only under its own mark")
+    check(tipHas(skull, PP.L("RAID_TOOLS_GROUND_REMOVE")), "  its tooltip: take it up")
+    GROUND[8] = WoW.Secret(true)
+    WoW.fire("RAID_TARGET_UPDATE")
+    check(not skull.placed:IsShown(), "  a secret reads as not down")
+    GROUND[8] = true
     fight()
-    CTRL = true
-    WoW.click(skull, "LeftButton", false)
-    CTRL = false
-    check(layer:IsShown(), "in a fight: Ctrl shows the layer")
-    WoW.click(layer, "LeftButton", false)
-    eq(act().macrotext, "/wm [@cursor] 8", "  and places it")
+    WoW.fire("RAID_TARGET_UPDATE")
+    check(skull.placed:IsShown(), "  in a fight too (a texture)")
+    WoW.click(skull, "RightButton", false)
+    eq(act().type, "worldmarker", "  the right click works in a fight")
     eq(blocked(), 0, "  nothing blocked")
     regen()
-    -- Off: Ctrl marks; a ground layer left open goes, a ping's isn't a ground's.
-    CTRL = true
-    WoW.click(skull, "LeftButton", false)
-    CTRL = false
-    check(layer:IsShown(), "a ground layer open...")
-    PP.Settings.SetRaidToolsPings(false)
-    check(layer:IsShown(), "  the pings off: it stays (not theirs)")
-    PP.Settings.SetRaidToolsGround(false)
-    check(not layer:IsShown(), "  the ground markers off: it goes")
-    eq(skull:GetAttribute("groundmod"), "", "  no modifier any more")
-    CTRL = true
-    WoW.click(skull, "LeftButton", false)
+    check(tipHas(clear, PP.L("RAID_TOOLS_CLEAR_RIGHT_GROUND")), "« Effacer »: its right click named")
+    WoW.click(clear, "RightButton", false)
+    eq(act().type, "worldmarker", "  right: the ground marker action (its clear-all: the attributes above)")
+    SHIFT = true
     WoW.click(clear, "LeftButton", false)
-    CTRL = false
-    check(not layer:IsShown(), "  Ctrl marks")
-    eq(act().type, "raidtarget", "  and Effacer's Ctrl is the mark's")
-    check(not tipHas(skull, PP.L("RAID_TOOLS_GROUND_TIP", PP.L("RAID_TOOLS_CLICK_CTRL"))), "  the tooltip without it")
+    SHIFT = false
+    eq(act().type, "raidtarget", "  Shift-left: the mark action (clear-all: the attributes above)")
+    -- Off: no right click on a mark, « Effacer »'s right clears marks again.
+    PP.Settings.SetRaidToolsGround(false)
+    eq(skull:GetAttribute("*type2"), nil, "the ground markers off: no right click on a mark")
+    eq(clear:GetAttribute("type2") .. " " .. clear:GetAttribute("action2"), "raidtarget clear-all", "  « Effacer »'s right: every mark, as before")
+    check(not skull.placed:IsShown(), "  no gold line")
+    check(not tipHas(skull, PP.L("RAID_TOOLS_GROUND_REMOVE")) and not tipHas(skull, PP.L("RAID_TOOLS_GROUND_PLACE")),
+        "  the tooltip without it")
+    check(tipHas(clear, PP.L("RAID_TOOLS_CLEAR_RIGHT_MARKS")), "  « Effacer »'s tooltip says so")
+    n = #WoW.secureActions
+    WoW.click(skull, "RightButton", false)
+    eq(#WoW.secureActions, n, "  a right click on a mark: nothing")
     PP.Settings.SetRaidToolsGround(true)
-    PP.Settings.SetRaidToolsPings(true)
+    check(skull.placed:IsShown() and skull:GetAttribute("*type2") == "worldmarker", "on again: back")
+    GROUND = {}
+    WoW.fire("RAID_TARGET_UPDATE")
 end
 
 -- ===================== Each mark's own key (#241, M15) =====================
@@ -1241,21 +1213,16 @@ eq(T.raidToolsIconSize.value:GetText(), "32 px", "  its value in px")
 T.raidToolsRows:SetValue(2.4)
 eq(rawget(ParsePartoutDB, "raidToolsRows"), 2, "  a slider moved: its step's value saved")
 eq(T.raidToolsRows.value:GetText(), "2", "  and shown")
--- The ground markers (#242): their switch under the marks, their click's radios.
+-- The ground markers (#242): their switch under the marks.
 check(T.raidToolsGround:GetParent() == page.frame and T.raidToolsGround:GetChecked(), "the ground markers: on by default")
-eq(#T.raidToolsGroundModifier, 2, "  Ctrl or Alt, never Shift")
-check(T.raidToolsGroundModifier[1]:GetChecked() and T.raidToolsGroundModifier[1]:IsEnabled(), "  Ctrl by default")
-T.raidToolsGroundModifier[2]:Click()
-eq(PP.Settings.RaidToolsGroundModifier(), "ALT", "  Alt clicked: chosen")
-eq(B.mark8:GetAttribute("groundmod"), "ALT", "  the bar follows")
-T.raidToolsGroundModifier[1]:Click()
-PP.Settings.SetRaidToolsGround(false)
-check(not T.raidToolsGroundModifier[1]:IsEnabled(), "  greyed out while off")
-PP.Settings.SetRaidToolsGround(true)
+T.raidToolsGround:Click()
+eq(rawget(ParsePartoutDB, "raidToolsGround"), false, "  unticked: saved off")
+eq(B.mark8:GetAttribute("*type2"), nil, "  the bar follows")
+T.raidToolsGround:Click()
 PP.Settings.SetRaidToolsMarks(false)
-check(not T.raidToolsGround:IsEnabled() and not T.raidToolsGroundModifier[1]:IsEnabled(), "  and with the marks off")
+check(not T.raidToolsGround:IsEnabled(), "  greyed out with the marks off")
 PP.Settings.SetRaidToolsMarks(true)
-check(T.raidToolsGroundModifier[1]:IsEnabled(), "  back")
+check(T.raidToolsGround:IsEnabled(), "  back")
 -- Off in a fight (Codex on #232): the page says what still answers, until its end.
 local pend = PP.L("OPTIONS_RAID_TOOLS_PENDING")
 check(not T.raidToolsHint:GetText():find(pend, 1, true), "the switch's hint: no pending line")

@@ -58,8 +58,7 @@ local DEFAULTS = {
     raidToolsPingNoTarget = "CLICK", -- ...a ping without a target (#236): CLICK, SELF or NONE
     raidToolsPingModifier = "SHIFT", -- ...the click on the target (#240): SHIFT, CTRL or ALT
     raidToolsPingInvert = false,  -- ...the plain click on the target, the modifier on the spot
-    raidToolsGround = true,       -- ...a mark's ground marker by a modified click (#242)
-    raidToolsGroundModifier = "CTRL", -- ...that click's modifier: CTRL or ALT (Shift takes a mark off)
+    raidToolsGround = true,       -- ...a mark's ground marker on its right click (#242)
     raidToolsKeybinds = true,     -- ...the game's keys on its buttons (#238)
     raidToolsLock = false,        -- ...locked in place
     raidToolsRaid = true,         -- ...shown in raids (#229),
@@ -468,25 +467,7 @@ function Settings.SetRaidToolsPingModifier(v)
     return true
 end
 function Settings.SetRaidToolsPingInvert(on) setRaidTools("raidToolsPingInvert", on) end
--- The ground markers (#242): on a mark's modified click. Never Shift, which
--- takes the target's mark off.
-Settings.RAID_TOOLS_GROUND_MODIFIERS = { "CTRL", "ALT" }
-local function groundChoice(v)
-    for _, c in ipairs(Settings.RAID_TOOLS_GROUND_MODIFIERS) do if v == c then return true end end
-    return false
-end
-function Settings.RaidToolsGroundModifier()
-    local v = PP.db.raidToolsGroundModifier
-    if groundChoice(v) then return v end
-    return DEFAULTS.raidToolsGroundModifier
-end
-function Settings.SetRaidToolsGroundModifier(v)
-    if not groundChoice(v) then return false end
-    if v == DEFAULTS.raidToolsGroundModifier then PP.db.raidToolsGroundModifier = nil else PP.db.raidToolsGroundModifier = v end
-    PP.RaidGate.Apply("tools")
-    PP.Options.Refresh()
-    return true
-end
+-- The ground markers (#242): on a mark's right click.
 function Settings.SetRaidToolsGround(on) setRaidTools("raidToolsGround", on) end
 function Settings.SetRaidToolsKeybinds(on) setRaidTools("raidToolsKeybinds", on) end
 function Settings.SetRaidToolsLock(on) setRaidTools("raidToolsLock", on) end

@@ -7,7 +7,9 @@ Release notes are in French first, then English.
 
 - **Nouveau : la barre d'outils de raid**, une petite barre de verre doré pour le meneur du raid
   et ses assistants. Les huit
-  marques sur votre cible, **Effacer** (clic droit : toutes les marques), **Suivante**, qui
+  marques sur votre cible (un second clic l'enlève ; clic droit : son **marqueur au sol**, à
+  l'endroit que vous cliquez ensuite, souligné d'or tant qu'il y est), **Effacer** (Maj-clic :
+  toutes les marques ; clic droit : tous les marqueurs au sol), **Suivante**, qui
   passe d'elle-même du crâne à la croix, à la lune puis au carré, un **Appel** et un **Pull**
   de 10 secondes (5 ou 15 à votre choix) : son chronomètre compte les secondes, et un clic
   l'annule.
@@ -24,15 +26,16 @@ Release notes are in French first, then English.
   raccourci clavier ; la marque suivante, l'appel et le pull ont les leurs dans les
   raccourcis du jeu, sous « Parse Partout ». Chaque marque y a aussi le sien : il marque
   la créature sous la souris, sinon votre cible, même en combat, comme celui de la marque
-  suivante. Ctrl-clic sur une marque, puis un clic au sol : son **marqueur au sol** à cet
-  endroit (Alt si vous préférez) ; Ctrl-clic sur **Effacer** les retire tous.
+  suivante.
   Désactivée par défaut : Options > Parse Partout > **Barre d'outils de raid**.
 
 ---
 
 - **New: the raid tools bar**, a small golden glass bar for the raid's leader and assistants.
   The eight marks on your
-  target, **Clear** (right-click: every mark), **Next**, which moves on by itself from the skull
+  target (a second click takes it off; right-click: its **ground marker**, where you click
+  next, underlined in gold while it's down), **Clear** (Shift-click: every mark; right-click:
+  every ground marker), **Next**, which moves on by itself from the skull
   to the cross, the moon and the square, a **Ready** check and a 10-second **Pull** (5 or 15 if
   you prefer): its stopwatch counts the seconds down, and a click cancels it. They're the game's
   own marks,
@@ -48,8 +51,7 @@ Release notes are in French first, then English.
   action bars, each button shows its key binding; the next mark, the ready check and the pull
   have their own in the game's Key Bindings, under "Parse Partout". Each mark has one there
   too: it marks the creature under the mouse, else your target, even in combat, as the next
-  mark's does. Ctrl-click a mark, then click the ground: its **ground marker** there (Alt if
-  you prefer); Ctrl-click **Clear** to remove them all.
+  mark's does.
   Off by default: Options > Parse Partout > **Raid tools bar**.
 
 ## v1.10.0
