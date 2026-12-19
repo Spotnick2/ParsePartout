@@ -52,7 +52,12 @@ GetNumLootItems = function() return 2 end
 GetLootSlotLink = function(i) return "|cffa335ee|Hitem:" .. (19000 + i) .. "::::::::60:::::|h[Invented Blade]|h|r" end
 GetLootSourceInfo = function() return "Creature-0-1-2-3-12345-0000ABCDEF", 1 end
 C_PartyInfo.GetLootMethod = function() return 3 end
-IsInInstance = function() return true, "raid" end
+ZONE = { inside = true, kind = "raid" }
+INSIDE_SECRET = false
+IsInInstance = function()
+    if INSIDE_SECRET then return WoW.MarkSecret(0.4375, "inside"), "raid" end
+    return ZONE.inside, ZONE.kind
+end
 GetInstanceInfo = function() return "Invented Keep", "raid", 9, "Normal", 40, 0, false, 409 end
 UnitAffectingCombat = function() return false end
 local SENT = {}
@@ -205,73 +210,107 @@ check(not text:find("Invented Name", 1, true) and not text:find("Invented Leader
 check(not text:find("0000ABCD", 1, true) and not text:find("Hitem:", 1, true), "no GUID or link logged")
 check(not text:find(S.tag(), 1, true), "the session's tag never logged")
 
--- The procedure: arms on its first step; each wait counts only its own.
+-- The class, power type and alpha path counted together, per member.
+S.arm(true)
+local cs = S.snapshot("class test")
+eq(cs.byClass["WARRIOR power 0 alpha secret set took"], 3, "each member's class, power type, alpha and SetAlpha's result counted together")
+
+-- An encounter: a snapshot 5 s in, then every 30 s until its end.
+local function snapsLabelled(prefix)
+    local n = 0
+    for _, s in ipairs(PartoutProbeDB.soir.snaps) do if s.label:find(prefix, 1, true) == 1 then n = n + 1 end end
+    return n
+end
+local before30 = snapsLabelled("encounter +")
+WoW.fire("ENCOUNTER_START", 620, "Invented Boss", 9, 40)
+for _ = 1, 31 do WoW.step(1.01) end
+check(snapsLabelled("encounter +30 s") >= 1 or snapsLabelled("encounter +31 s") >= 1, "30 s into an encounter: a snapshot")
+for _ = 1, 30 do WoW.step(1.01) end
+eq(snapsLabelled("encounter +") - before30, 3, "  5 s, 30 s and 60 s in: three")
+WoW.fire("ENCOUNTER_END", 620, "Invented Boss", 9, 40, 1)
+for _ = 1, 40 do WoW.step(1.01) end
+eq(snapsLabelled("encounter +") - before30, 3, "  none after its end")
+local sentBefore = #SENT
+WoW.fire("ENCOUNTER_START", 621, "Invented Boss", 9, 40)
+WoW.step(1)
 S.arm(false)
-do
-    local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
-    local Driver = dofile(root .. "/testing/StepsDriver.lua")
-    local d = Driver.new({ advance = WoW.advance })
-    d:Start(ForeverProbe.modules.PartoutProbe, "raidsoir")
-    check(S.armed(), "raidsoir: armed on its first step")
-    d:Press("Next")
-    eq(d:At(), 2, "  the healer's read out of combat")
-    HAS_TARGET = true
-    d:Press("Read healer")
-    HAS_TARGET = false
-    check(tostring(d:Result(2).detail):find("out of combat: in raid true, role DAMAGER, class PRIEST", 1, true), "  a known healer's read")
-    WoW.fire("READY_CHECK_FINISHED", false)              -- the last record before the next step... is this one's? no:
-    d:Press("Back"); d:Press("Skip")                     -- the wait entered again after it
-    d:Advance(1)
-    eq(d:At(), 3, "  a finish just before the step doesn't end its wait")
-    WoW.fire("ENCOUNTER_START", 600, "Invented Boss", 9, 40)   -- a pull during this step
-    WoW.fire("ENCOUNTER_END", 600, "Invented Boss", 9, 40, 0)
-    WoW.fire("READY_CHECK", "Invented Leader", 30)
-    WoW.fire("READY_CHECK_FINISHED", false)
-    d:Advance(1)
-    eq(d:At(), 4, "  its finish does")
-    d:Advance(1)
-    eq(d:At(), 4, "  the pull during the step before isn't this step's start")
-    WoW.fire("ENCOUNTER_START", 613, "Invented Boss", 9, 40)
-    d:Advance(1)
-    eq(d:At(), 5, "  the encounter's start")
-    d:Press("Read")
-    check(tostring(d:Result(5).detail):find("auras walks", 1, true), "  Read takes a snapshot")
-    eq(d:At(), 6, "  then the healer in combat")
-    WoW.fire("ENCOUNTER_END", 613, "Invented Boss", 9, 40, 1)   -- a short fight: over during the reads
-    d:Press("Read healer")
-    eq(d:At(), 7, "  then the end's wait")
-    d:Advance(1)
-    eq(d:At(), 8, "  an end during the Read steps counts (the baseline is the pull's step)")
-end
-do
-    -- An earlier fight's end never counts for the end's wait.
-    local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
-    local Driver = dofile(root .. "/testing/StepsDriver.lua")
-    local d = Driver.new({ advance = WoW.advance })
-    d:Start(ForeverProbe.modules.PartoutProbe, "raidsoir")
-    d:Press("Next"); d:Press("Skip")
-    WoW.fire("READY_CHECK_FINISHED", false)
-    d:Advance(1)
-    WoW.fire("ENCOUNTER_END", 614, "Invented Boss", 9, 40, 0)  -- before the pull's step
-    WoW.fire("ENCOUNTER_START", 615, "Invented Boss", 9, 40)
-    d:Advance(1)
-    eq(d:At(), 5, "a new start")
-    d:Press("Read"); d:Press("Skip")
-    d:Advance(1)
-    eq(d:At(), 7, "  ENCOUNTER_END of an earlier fight doesn't count")
-    WoW.fire("ENCOUNTER_END", 615, "Invented Boss", 9, 40, 1)
-    d:Advance(1)
-    eq(d:At(), 8, "  this one's does")
-end
+WoW.fire("ENCOUNTER_END", 621, "Invented Boss", 9, 40, 0)   -- unseen, disarmed
+S.arm(true)
+for _ = 1, 40 do WoW.step(1.01) end
+eq(snapsLabelled("encounter +") - before30, 3, "a disarm ends its encounter: no snapshot after a re-arm")
+eq(#SENT, sentBefore, "  nor its RAID message")
+
+-- The healer command: the target read whole.
+HAS_TARGET = true
+SlashCmdList.FOREVERPROBE("partout soir healer")
+HAS_TARGET = false
+check(PartoutProbeDB.soir.healers[#PartoutProbeDB.soir.healers].label:find("command", 1, true), "/fp partout soir healer reads the target")
+
+-- The prompt: a raid instance entered unarmed opens raidsoir; a dungeon never.
+local function active() return ForeverProbeDB.steps and ForeverProbeDB.steps.active end
+local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
+local Driver = dofile(root .. "/testing/StepsDriver.lua")
+local d = Driver.new({ advance = WoW.advance })
+S.arm(false)
+ZONE.kind = "raid"
+WoW.fire("PLAYER_ENTERING_WORLD", true, false)
+WoW.advance(1)
+eq(active(), nil, "a raid entered: not asked during the loading screen's first seconds")
+WoW.advance(2.5)
+eq(active(), "PartoutProbe/raidsoir", "  then raidsoir asks")
+d:Press("Arm")
+check(S.armed(), "  Arm arms the watcher")
+ZONE.inside = false; ZONE.kind = "none"
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+WoW.advance(4)
+check(S.armed(), "the open world (a trip to repair) keeps it armed")
+ZONE.inside = true; ZONE.kind = "raid"
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+WoW.advance(4)
+check(active() ~= "PartoutProbe/raidsoir", "back in the raid, armed: not asked again")
+ZONE.kind = "party"
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+WoW.advance(4)
+check(not S.armed(), "a dungeon disarms")
+check(active() ~= "PartoutProbe/raidsoir", "  and never asks")
+ZONE.kind = "raid"
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+ZONE.inside = false; ZONE.kind = "none"
+WoW.advance(4)
+check(active() ~= "PartoutProbe/raidsoir", "left the raid within the 3 s: not asked")
+ZONE.inside = true; ZONE.kind = "raid"
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+WoW.advance(2)
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)          -- a second entry 2 s later: asked from the newest
+WoW.advance(1.5)
+eq(active(), nil, "  the first entry's prompt is stale: not asked at its 3 s")
+WoW.advance(2)
+eq(active(), "PartoutProbe/raidsoir", "entered again unarmed: asked")
+d:Press("Skip")
+check(not S.armed(), "  Skip: not tonight, unarmed")
+ForeverProbeDB.steps.active = "PartoutProbe/outils"       -- another procedure running
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+WoW.advance(4)
+eq(active(), "PartoutProbe/outils", "another procedure running is never interrupted")
+ForeverProbeDB.steps.active = nil
+INSIDE_SECRET = true
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+WoW.advance(4)
+INSIDE_SECRET = false
+check(active() ~= "PartoutProbe/raidsoir", "a secret instance read: never asked")
+
+-- The prompt open, then a dungeon before Arm: never armed there.
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+WoW.advance(4)
+eq(active(), "PartoutProbe/raidsoir", "a raid's prompt open")
+ZONE.kind = "party"
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+d:Press("Arm")
+check(not S.armed(), "  Arm pressed in a dungeon: not armed")
+local rec = ForeverProbeDB.steps.records["PartoutProbe/raidsoir"]
+check(rec and tostring(rec.results[1] and rec.results[1].detail):find("not in a raid instance", 1, true), "  and says why")
+ZONE.kind = "raid"
 
 eq(#POINTS, 2, "the colour curve is made once for the session")
-
--- A step counts only records after its start's number, never the one at it.
-S.arm(true)
-WoW.fire("READY_CHECK_FINISHED", false)
-local mark = S.current() - 1                             -- the finish's number (its snapshot follows)
-eq(PartoutProbeDB.soir.log[#PartoutProbeDB.soir.log - 1].kind, "READY_CHECK_FINISHED", "  (the finish, then its snapshot)")
-check(S.since(mark, "READY_CHECK_FINISHED") == nil, "since: the record at the start's number isn't the step's")
-check(S.since(mark - 1, "READY_CHECK_FINISHED") ~= nil, "  one after it is")
 
 done("test_probe_soir")
