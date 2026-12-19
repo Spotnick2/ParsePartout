@@ -429,9 +429,8 @@ la guilde à votre rang au coffre de Parse Partout, celle du core au coffre de s
 Fermer le coffre la ferme aussi.
 
 **Hors de Parse Partout**, sur tout personnage, même sans guilde, `/pp banque` montre les relevés
-que votre compte a faits ou reçus sur un personnage de Parse Partout. Relever la banque d'un core
-demande un personnage banquier dans sa guilde de banque. `/pp banque texte` donne la même liste en
-texte.
+que votre compte a faits ou reçus. Relever la banque d'un core demande un personnage banquier dans
+sa guilde de banque. `/pp banque texte` donne la même liste en texte.
 
 Pas encore pris en charge : une banque dont vous voyez plus d'un onglet. Décochez **Relever les
 banques de guilde** (page **Banques**) pour tout arrêter : rien n'est alors relevé, envoyé ni
@@ -1063,8 +1062,8 @@ at your rank at Parse Partout's vault, the core's bank at its bank guild's vault
 closes it too.
 
 **Outside Parse Partout**, on any character, even one without a guild, `/pp bank` shows the
-records your account made or received on a Parse Partout character. Recording a core's bank takes
-a bank character in its bank guild. `/pp bank text` gives the same list as text.
+records your account made or received. Recording a core's bank takes a bank character in its bank
+guild. `/pp bank text` gives the same list as text.
 
 Not supported yet: a bank where you see more than one tab. Untick **Record the guild banks** (the
 **Banks** page) to stop it all: nothing is then recorded, sent or received.
