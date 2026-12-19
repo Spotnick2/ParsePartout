@@ -253,6 +253,58 @@ What each step records and asks:
 
 Its tests: `tests/test_probe_signaux.lua`.
 
+**marqueurs** (#241, #242, M15; the owner's two clients in a group, a party is enough, this one
+the leader, near NPCs and a hostile mob, out of combat). It measures the two ways the owner
+asked to mark (2026-12-19), before either is built on the raid tools bar:
+- **#241:** a mark on the unit under the mouse, by a key. A click on the bar can't reach that
+  unit (M14), and `SetRaidTarget` is protected.
+- **#242:** ground markers, by two clicks, like the pings' layer.
+
+Already measured elsewhere, so not again:
+- `[@mouseover]` in a secure macro run by a key over a unit (GlassRaidFrames' hover key);
+- the `raidtarget` action on the target (M13).
+
+How the probe is built:
+- **The key:** while the procedure runs, `F9` is an override binding (`SetOverrideBindingClick`,
+  set and cleared out of combat) that clicks the probe's hidden secure button,
+  `PartoutProbeMarqueKey`. Its `PreClick` records the mouseover and the target at the release.
+  Its action, set out of combat between steps:
+  - `/tm [@mouseover,exists][] 8`, the skull on the mouseover, else the target;
+  - then `/tm [@mouseover,exists][] !8`, the never-toggle form;
+  - then the `raidtarget` action with `unit` `mouseover`, the square, `set`.
+- **« Sol »:** as signaux's « Ping here », its wrap shows a full-screen layer whose left
+  release runs `/wm [@cursor] <n>`, for markers 1, 8, then 9.
+- **« Effacer »:** `/cwm all`.
+- **After each:** `IsRaidMarkerActive(1..10)` is read 0.5 s after each ground click and after
+  « Effacer ». `RAID_TARGET_UPDATE`, `UI_ERROR_MESSAGE` and blocked actions are recorded.
+
+What it asks: the skull on the NPC under the mouse, then on the target, the toggle, the `!`
+form, the square, the skull in combat; a ground marker where clicked, a second of another
+look, whether a ninth exists, one in combat, and « Effacer » clearing them. The panel and the
+key go as the procedure leaves its last step. `/fp partout marqueurs` reports.
+**marqueurscible** repeats only the target steps, in clearer words.
+
+**marqueursclic** (M15c, 23 steps; the same group, near a hostile mob) measures the design a
+review proposed for #242's rework, as two Forever addons ship it: the game's own secure
+actions on two buttons.
+- **« Crâne »:** left, the `raidtarget` action with `toggle` (Blizzard's code compares
+  `GetRaidTargetIndex`, secret for a marked unit, in secure code); right, the `worldmarker`
+  action with `toggle`, which calls `PlaceRaidMarker(8)` with no position: the client's own
+  placement, or `ClearRaidMarker(8)` when it's down.
+- **« Effacer »:** left, `clear`; Shift-left, `clear-all`; right, `worldmarker` `clear` with no
+  number, every ground marker.
+- **Shift + the key:** `/wm [mod:shift,@cursor] 8`, else `/tm [nomod:shift,@mouseover,exists][nomod:shift] 8`,
+  on `F9`'s override alone: does Shift-F9 reach it?
+- **Recorded:** each click, its button and Shift, and what is down at every
+  `RAID_TARGET_UPDATE` (`IsRaidMarkerActive`, read again then: a ground marker placed by the
+  client lands after the click).
+
+It asks: the skull on, then off, the targeting circle and the marker where clicked, the
+removal, Esc cancelling, Shift + key, « Effacer »'s clicks, and all of it in combat.
+
+Its tests: `tests/test_probe_marqueurs.lua`. The kit has no global override-binding functions
+yet (WowTestKit #157): the test file stubs them.
+
 **raidsoir** (#194, M2, M3, M5, M8 to M12; a raid night, both of the owner's accounts in the
 raid). **Passive**: nothing to run during the night. Entering a raid instance unarmed (never a
 dungeon) opens the one-step procedure `raidsoir` on each client, 3 s after the loading screen,
@@ -528,6 +580,74 @@ line longer than the blank name and "Passive"; 30 s at most), then compares them
 lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
+
+### Marks by key and ground markers (#241, #242): the marqueurs procedure, M15 (2026-12-19, 71542)
+
+Run #879, the owner's two clients in a raid group of two, this one the leader, outside a town.
+All 34 steps ran. Nothing was blocked, and Bugsy recorded nothing.
+
+**Ground markers (#242) work on Forever:**
+- **Two clicks:** « Sol », then a left click on open ground, placed the marker there, through
+  the layer, with `/wm [@cursor] <n>`. Both clients saw them.
+- **In combat:** the same (marker 2), nothing blocked.
+- **How many:** 1 and 8 each placed a marker of its own look. `/wm [@cursor] 9` placed nothing,
+  with no client message, and `IsRaidMarkerActive(9)` stayed false. So 8 markers, as in the
+  client's source.
+- **Clearing:** `/cwm all` cleared every one, on both clients.
+- **Reading them:** `IsRaidMarkerActive(i)` read plain booleans, in combat too.
+- **`RAID_TARGET_UPDATE` fires for a ground marker** placed or cleared, not only for a mark on
+  a unit.
+
+**A mark on the unit under the mouse, by key (#241):**
+- **`/tm [@mouseover,exists][] 8` from a key works:** with the mouse on an NPC and no target, a
+  press of the override-bound key put the skull on it. The release's `PreClick` read
+  `UnitExists("mouseover")` true.
+- **In combat too:** the skull went on the mob under the mouse, nothing blocked. The player had
+  that mob targeted (`target true`), so `[@mouseover,exists]` came first.
+- **The skull moves:** marking a second NPC took it off the first (two `RAID_TARGET_UPDATE`).
+- **The `raidtarget` action with `unit` `mouseover`** from the key put the square on the NPC
+  under the mouse.
+- **With nothing under the mouse and no target,** `/tm` raised the client's own error (1061,
+  "You can't do that right now."), nothing blocked.
+- Steps 6 to 12 ran with no target (`target false` at every press), so their answers say
+  nothing about the target. Their wording didn't say clearly that the NPC had to be selected
+  (its portrait shown) with nothing under the mouse. Rev 2 says so, and **marqueurscible**
+  (M15b, below) measured those three.
+
+**M15b, marqueurscible** (run #883, the same group, an NPC selected and nothing under the
+mouse at every press):
+- **The target fallback works:** `/tm [@mouseover,exists][] 8` put the skull on the selected
+  NPC (one `RAID_TARGET_UPDATE`).
+- **A second press doesn't toggle:** the skull stayed, with no `RAID_TARGET_UPDATE` and no
+  client message. `/tm` calls `SetRaidTarget`, which sets; the toggle is
+  `SetRaidTargetIcon`'s, the game's `RAIDTARGETn` keys.
+- **So the `!` form changes nothing:** two presses of `!8`, the skull stayed, no update.
+- **For #241:** a key places a mark and never takes it off. Taking one off is « Effacer »'s
+  job (the `RAIDTARGETNONE` key, or `/tm 0`).
+
+**M15c, marqueursclic** (run #888, 2026-12-19, 71542, the same group, near a hostile mob; 23
+steps, every answer yes, no action blocked, no client message). Steps 4 to 12 used the bar's
+own skull (PR #244 at e6039d1) instead of the panel's « Crâne »: the panel recorded no click
+there (its five FAIL checks), while the mark and ground marker updates came. The bar's skull
+carries the panel's very attributes (`*type1` `raidtarget` `toggle` `*marker1` 8, `*type2`
+`worldmarker` `toggle` `*marker2` 8), so those steps measured the bar itself; steps 18 and 21
+recorded the panel's own buttons.
+- **`raidtarget` `toggle` works:** a left click put the skull on the selected NPC, a second
+  took it off (the secret `GetRaidTargetIndex` compared in secure code, as M13 found for
+  `set`).
+- **`worldmarker` `toggle` works:** a right click brought up the game's ground-targeting
+  circle, and a click on the ground placed the skull's ground marker (`IsRaidMarkerActive(8)`
+  true). A second right click took it up with no circle. Esc during the circle cancelled:
+  nothing placed, no update.
+- **In combat both work** (the panel's « Crâne », `combat` true): the mark on the mob and the
+  ground marker where clicked.
+- **« Effacer »:** right, `worldmarker` `clear` with no number, took every ground marker up;
+  Shift-left, `clear-all`, every mark.
+- **Shift + an override key reaches it:** with F9 overridden and Shift-F9 bound to nothing,
+  Shift-F9 ran F9's button with `IsShiftKeyDown()` true, and `/wm [mod:shift,@cursor] 8` put
+  the skull's ground marker under the mouse, with no circle; the `/tm [nomod:shift…]` line
+  marked nothing. (A key the player bound with Shift to something else would run that
+  instead: the client's own rule.)
 
 ### A ping without a target (#236): the signaux procedure, M14 (2026-12-19, 71542)
 
