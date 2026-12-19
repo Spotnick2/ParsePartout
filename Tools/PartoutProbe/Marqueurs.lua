@@ -38,6 +38,10 @@ local MODES = {
     TM = { type = "macro", macrotext = TM .. " [@mouseover,exists][] 8" },
     TMBANG = { type = "macro", macrotext = TM .. " [@mouseover,exists][] !8" },
     RT = { type = "raidtarget", unit = "mouseover", marker = 6, action = "set" },
+    -- M15c: Shift + the key, the skull's ground marker at the cursor; the key
+    -- alone, the mark (does Shift-F9 reach F9's binding?).
+    SHIFTWM = { type = "macro", macrotext = WM .. " [mod:shift,@cursor] 8\n" .. TM
+        .. " [nomod:shift,@mouseover,exists][nomod:shift] 8" },
 }
 
 local function secret(v) return type(issecretvalue) == "function" and issecretvalue(v) or false end
@@ -128,8 +132,9 @@ local mode = "TM"
 key:SetScript("PreClick", function(_, which, down)
     if down then return end
     local mo, tg = read("UnitExists", "mouseover"), read("UnitExists", "target")
-    log("KEY", string.format("%s: mouseover %s, target %s, combat %s", mode, mo, tg, tostring(combat())),
-        { mode = mode, mouseover = mo, target = tg, combat = combat() })
+    local shift = IsShiftKeyDown() and true or false
+    log("KEY", string.format("%s: mouseover %s, target %s, shift %s, combat %s", mode, mo, tg, tostring(shift),
+        tostring(combat())), { mode = mode, mouseover = mo, target = tg, shift = shift, combat = combat() })
 end)
 
 local function setMode(m)
@@ -222,6 +227,49 @@ clear:HookScript("PostClick", function(_, _, down) if not down then sample("afte
 -- The key and the panel, out of combat: the key only while armed.
 local owner = CreateFrame("Frame")
 local armed = false
+-- M15c: the game's own actions, as two Forever addons use them. « Crâne »:
+-- left, raidtarget toggle on the target; right, worldmarker toggle (the
+-- client's own placement, PlaceRaidMarker). « Effacer »: left, the target's
+-- mark; Shift-left, every mark; right, every ground marker.
+local panel2 = CreateFrame("Frame", "PartoutProbeMarqueursClic", UIParent)
+panel2:SetSize(2 * 112 + 10, 52)
+panel2:SetPoint("CENTER", 0, -170)
+panel2.bg = panel2:CreateTexture(nil, "BACKGROUND")
+panel2.bg:SetAllPoints()
+panel2.bg:SetColorTexture(0, 0, 0, 0.7)
+panel2:Hide()
+local function button2(i, label)
+    local b = CreateFrame("Button", nil, panel2, "SecureActionButtonTemplate")
+    b:SetSize(108, 44)
+    b:SetPoint("LEFT", 6 + (i - 1) * 112, 0)
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("useOnKeyDown", false)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.text:SetPoint("CENTER")
+    b.text:SetText(label)
+    b:SetScript("PostClick", function(_, which, down)
+        if down then return end
+        local shift = IsShiftKeyDown() and true or false
+        log("CLICK", string.format("%s %s, shift %s, combat %s, target %s", label, show(which), tostring(shift),
+            tostring(combat()), read("UnitExists", "target")),
+            { button = label, which = which, shift = shift, combat = combat() })
+    end)
+    return b
+end
+local skull = button2(1, "Crâne")
+skull:SetAttribute("*type1", "raidtarget")
+skull:SetAttribute("*action1", "toggle")
+skull:SetAttribute("*marker1", 8)
+skull:SetAttribute("*type2", "worldmarker")
+skull:SetAttribute("*action2", "toggle")
+skull:SetAttribute("*marker2", 8)
+local clear2 = button2(2, "Effacer")
+clear2:SetAttribute("*type1", "raidtarget")
+clear2:SetAttribute("*action1", "clear")
+clear2:SetAttribute("shift-action1", "clear-all")
+clear2:SetAttribute("*type2", "worldmarker")
+clear2:SetAttribute("*action2", "clear")
+
 local function arm()
     if combat() then return false, "in combat" end
     panel:Show()
@@ -238,6 +286,7 @@ local function disarm()
     if combat() then say("in combat: the panel and the key stay until /reload"); return false end
     overlay:Hide()
     panel:Hide()
+    panel2:Hide()
     ClearOverrideBindings(owner)
     armed = false
     return true
@@ -258,6 +307,12 @@ ev:SetScript("OnEvent", function(_, name, ...)
         log(name, string.format("%s %s", show(kind), show(text)))
     else
         log(name, nil)
+        -- What is down now: a ground marker placed by the client's own
+        -- placement lands after the click (M15c).
+        if name == "RAID_TARGET_UPDATE" then
+            local m = markers()
+            log("MARKERS", "on the update: " .. m, { active = m })
+        end
     end
 end)
 
@@ -393,7 +448,105 @@ local function report()
 end
 Probe:Command("marqueurs", function() report() end, "what this client recorded for marks by key and ground markers (#241, #242)")
 
+-- M15c's procedure: the game's own actions on two buttons, and Shift + key.
+local function armClic()
+    local ok, why = arm()
+    if not ok then return ok, why end
+    panel:Hide()
+    panel2:Show()
+    return setMode("SHIFTWM")
+end
+local function clicked(label, which, inCombat)
+    local c
+    local l = db().log
+    for i = #l, 1, -1 do
+        local e = l[i]
+        if e.n <= t0 then break end
+        if e.kind == "CLICK" and e.button == label and e.which == which
+            and (inCombat == nil or e.combat == inCombat) then c = e; break end
+    end
+    return c
+end
+-- A click on a button since the step started, and what's down now.
+local function after(label, which, want, inCombat)
+    return function()
+        local c = clicked(label, which, inCombat)
+        local m = markers()
+        local ok = c ~= nil and want(m) and since(t0, "BLOCKED") == 0
+        return ok, string.format("click %s, %d mark updates, ground markers %s; %s", c and c.detail or "none",
+            since(t0, "RAID_TARGET_UPDATE"), m, errors())
+    end
+end
+local function updated(m) return true end
+local function skullDown(m) return has(m, 8) end
+local function skullUp(m) return not has(m, 8) end
+local function noneDown(m) return m == "none" end
+local function markUpdated(label, which, inCombat)
+    local f = after(label, which, updated, inCombat)
+    return function()
+        local ok, detail = f()
+        return ok and since(t0, "RAID_TARGET_UPDATE") > 0, detail
+    end
+end
+
+Probe:Steps("marqueursclic", {
+    title = "Raid tools bar (#242 rework): the game's own mark and ground marker actions, Shift + key (M15c)",
+    rev = 1,
+    { text = "You need: your other client in a GROUP with this character, THIS character the leader, near a few NPCs and a hostile mob, out of combat, no ground marker down.\n\nWhile this runs, the probe borrows the key " .. KEY .. " (given back at the end).\n\nPress Next when you're grouped." },
+    { text = "Showing the probe's panel (Crâne, Effacer) and taking the key " .. KEY .. ".", auto = true, run = armClic },
+    { text = "Is the panel showing (Crâne, Effacer)?", ask = true },
+    { when = start, text = "LEFT-CLICK an NPC to SELECT it. Then LEFT-click « Crâne ». Press Next.",
+      check = markUpdated("Crâne", "LeftButton") },
+    { text = "Did a SKULL appear on the selected NPC?", ask = true },
+    { when = start, text = "Same NPC selected: LEFT-click « Crâne » AGAIN. Press Next.",
+      check = markUpdated("Crâne", "LeftButton") },
+    { text = "Did the skull come OFF (the second click toggles it)?", ask = true },
+    { when = start, text = "RIGHT-click « Crâne ». Watch your mouse: does the game's ground-targeting circle appear? Then LEFT-click open ground. Press Next.",
+      check = after("Crâne", "RightButton", skullDown) },
+    { text = "Did the game's targeting circle appear, and the SKULL ground marker land where you clicked? Say in the Note box if the other client saw it.", ask = true },
+    { when = start, text = "RIGHT-click « Crâne » again. Press Next.",
+      check = after("Crâne", "RightButton", skullUp) },
+    { text = "Did the skull ground marker go away (no circle this time)?", ask = true },
+    { when = start, text = "RIGHT-click « Crâne », then press ESC instead of clicking the ground. Press Next.",
+      check = after("Crâne", "RightButton", skullUp) },
+    { text = "Did Esc cancel it: the circle gone and nothing placed?", ask = true },
+    { when = start, text = "Mouse on open ground (nothing under it). HOLD SHIFT and press " .. KEY .. ". Press Next.",
+      check = function()
+          local k = lastOf(t0, "KEY")
+          local m = markers()
+          return k ~= nil and k.shift == true and has(m, 8) and since(t0, "BLOCKED") == 0,
+              string.format("key %s, ground markers %s; %s", k and k.detail or "none (Shift-" .. KEY .. " never reached it)", m, errors())
+      end },
+    { text = "Did the skull ground marker appear under your mouse, with no targeting circle?", ask = true },
+    { when = start, text = "RIGHT-click « Effacer » (every ground marker). Press Next.",
+      check = after("Effacer", "RightButton", noneDown) },
+    { text = "Are all the ground markers gone?", ask = true },
+    { when = start, text = "Pull the mob and let it hit you. IN COMBAT, the mob SELECTED: LEFT-click « Crâne », then RIGHT-click « Crâne » and click open ground. Press Next while still in combat.",
+      check = function()
+          local l, r = clicked("Crâne", "LeftButton", true), clicked("Crâne", "RightButton", true)
+          local m = markers()
+          return l ~= nil and r ~= nil and has(m, 8) and since(t0, "BLOCKED") == 0,
+              string.format("left %s, right %s, %d mark updates, ground markers %s; %s", l and l.detail or "none",
+                  r and r.detail or "none", since(t0, "RAID_TARGET_UPDATE"), m, errors())
+      end },
+    { text = "In combat: the skull on the mob, and the skull ground marker where you clicked?", ask = true },
+    { text = "Kill the mob (or run from it) and wait for combat to end. This step ends by itself.",
+      wait = function() return not combat(), "still in combat" end, timeout = 120 },
+    { when = start, text = "Mark something with « Crâne » if nothing is marked. Then SHIFT + LEFT-click « Effacer », then RIGHT-click it. Press Next.",
+      check = function()
+          local s, r = clicked("Effacer", "LeftButton"), clicked("Effacer", "RightButton")
+          local m = markers()
+          return s ~= nil and s.shift == true and r ~= nil and m == "none" and since(t0, "BLOCKED") == 0,
+              string.format("Shift-left %s, right %s, ground markers %s; %s", s and s.detail or "none",
+                  r and r.detail or "none", m, errors())
+      end },
+    { text = "Are every mark and every ground marker gone?", ask = true },
+    { text = "Done. /reload to save (the panel and the key go with it).", reload = true,
+      leave = function(outcome) if outcome ~= "back" then disarm() end end },
+})
+
 NS._test = NS._test or {}
 NS._test.marqueurs = { db = db, key = key, overlay = overlay, panel = panel, sol = sol, clear = clear,
                        owner = owner, arm = arm, disarm = disarm, setMode = setMode, setGround = setGround,
-                       markers = markers, KEY = KEY, MODES = MODES }
+                       markers = markers, KEY = KEY, MODES = MODES, panel2 = panel2, skull = skull,
+                       clear2 = clear2 }

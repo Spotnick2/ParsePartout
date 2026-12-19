@@ -271,6 +271,123 @@ do
     G.target = false
 end
 
+-- M15c: the game's own actions on « Crâne » and « Effacer », Shift + the key.
+do
+    eq(S.skull:GetAttribute("*type1"), "raidtarget", "« Crâne »: left, the game's mark")
+    eq(S.skull:GetAttribute("*action1"), "toggle", "  toggled")
+    eq(S.skull:GetAttribute("*type2"), "worldmarker", "  right, the game's ground marker")
+    eq(S.skull:GetAttribute("*action2"), "toggle", "  toggled")
+    eq(S.skull:GetAttribute("*marker2"), 8, "  the skull's")
+    eq(S.clear2:GetAttribute("shift-action1"), "clear-all", "« Effacer »: Shift-left, every mark")
+    eq(S.clear2:GetAttribute("*type2"), "worldmarker", "  right, the ground markers")
+    eq(S.clear2:GetAttribute("*marker2"), nil, "  every one (no number)")
+    local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
+    local Driver = dofile(root .. "/testing/StepsDriver.lua")
+    local d = Driver.new({ advance = WoW.advance })
+    local function click(b, which) WoW.click(b, which, true); WoW.click(b, which, false) end
+    local function update() WoW.fire("RAID_TARGET_UPDATE") end
+    ACTIVE = {}
+    d:Start(ForeverProbe.modules.PartoutProbe, "marqueursclic")
+    d:Press("Next")
+    eq(d:Result(2).status, "done", "marqueursclic: armed on arrival")
+    check(S.panel2:IsShown() and not S.panel:IsShown(), "  its own panel")
+    check(S.key:GetAttribute("*macrotext1"):find("/wm [mod:shift,@cursor] 8", 1, true), "  the key: Shift for the ground")
+    d:Press("Yes")
+    G.target = true
+    WoW.secureActions = {}
+    click(S.skull, "LeftButton")
+    eq(WoW.secureActions[1] and WoW.secureActions[1].type, "raidtarget", "  a left click: the mark action")
+    d:Press("Next")
+    eq(d:Result(4).check, "FAIL", "  no mark update: fails")
+    d:Press("Back")
+    click(S.skull, "LeftButton"); update()
+    d:Press("Next")
+    eq(d:Result(4).check, "PASS", "  updated: passes")
+    d:Press("Yes")
+    click(S.skull, "LeftButton"); update()
+    d:Press("Next")
+    eq(d:Result(6).check, "PASS", "the toggle's click")
+    d:Press("Yes")
+    WoW.secureActions = {}
+    click(S.skull, "RightButton")
+    eq(WoW.secureActions[1] and WoW.secureActions[1].type, "worldmarker", "a right click: the ground marker action")
+    d:Press("Next")
+    eq(d:Result(8).check, "FAIL", "  nothing down: fails")
+    d:Press("Back")
+    click(S.skull, "RightButton"); ACTIVE[8] = true; update()
+    local last = S.db().log[#S.db().log]
+    eq(last.kind .. " " .. tostring(last.active), "MARKERS 8", "  each update records what is down")
+    d:Press("Next")
+    eq(d:Result(8).check, "PASS", "  the skull's marker down: passes")
+    d:Press("Yes")
+    click(S.skull, "RightButton")
+    d:Press("Next")
+    eq(d:Result(10).check, "FAIL", "the removal: still down, fails")
+    d:Press("Back")
+    click(S.skull, "RightButton"); ACTIVE[8] = nil; update()
+    d:Press("Next")
+    eq(d:Result(10).check, "PASS", "  gone: passes")
+    d:Press("Yes")
+    click(S.skull, "RightButton")
+    d:Press("Next")
+    eq(d:Result(12).check, "PASS", "Esc: nothing placed")
+    d:Press("Yes")
+    G.target, G.mouseover = false, false
+    WoW.pressKey(S.KEY, true); WoW.pressKey(S.KEY, false)
+    ACTIVE[8] = true
+    d:Press("Next")
+    eq(d:Result(14).check, "FAIL", "Shift + key: pressed without Shift, fails")
+    d:Press("Back")
+    WoW.shift = true
+    WoW.pressKey(S.KEY, true); WoW.pressKey(S.KEY, false)
+    WoW.shift = false
+    d:Press("Next")
+    eq(d:Result(14).check, "PASS", "  with Shift, the marker down: passes")
+    d:Press("Yes")
+    click(S.clear2, "RightButton")
+    d:Press("Next")
+    eq(d:Result(16).check, "FAIL", "Effacer's right: still down, fails")
+    d:Press("Back")
+    click(S.clear2, "RightButton"); ACTIVE = {}; update()
+    d:Press("Next")
+    eq(d:Result(16).check, "PASS", "  none: passes")
+    d:Press("Yes")
+    G.target = true
+    click(S.skull, "LeftButton"); click(S.skull, "RightButton"); ACTIVE[8] = true
+    d:Press("Next")
+    eq(d:Result(18).check, "FAIL", "in combat: clicks out of it fail")
+    d:Press("Back")
+    WoW.combat = true
+    WoW.fire("PLAYER_REGEN_DISABLED")
+    click(S.skull, "RightButton")
+    d:Press("Next")
+    eq(d:Result(18).check, "FAIL", "  in combat, the right click alone: fails")
+    d:Press("Back")
+    click(S.skull, "LeftButton"); click(S.skull, "RightButton")
+    d:Press("Next")
+    eq(d:Result(18).check, "PASS", "  in combat: passes (its check counts the probe's blocked actions)")
+    d:Press("Yes")
+    WoW.combat = false
+    WoW.fire("PLAYER_REGEN_ENABLED")
+    d:Advance(1)
+    click(S.clear2, "LeftButton"); click(S.clear2, "RightButton"); ACTIVE = {}
+    d:Press("Next")
+    eq(d:Result(21).check, "FAIL", "the last clear: a plain left click, fails")
+    d:Press("Back")
+    WoW.shift = true
+    click(S.clear2, "LeftButton")
+    WoW.shift = false
+    click(S.clear2, "RightButton")
+    d:Press("Next")
+    eq(d:Result(21).check, "PASS", "  Shift-left then right: passes")
+    d:Press("Yes")
+    eq(d:At(), 23, "the last step")
+    d:Press("Skip")
+    check(not S.panel2:IsShown(), "leaving: the panel hidden")
+    eq(WoW.overrideBindings[S.KEY], nil, "  the key given back")
+    G.target = false
+end
+
 -- Nothing by name in the log.
 for _, e in ipairs(S.db().log) do
     check(not tostring(e.detail):find("Player%-"), "no GUID in a record: " .. tostring(e.detail))

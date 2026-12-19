@@ -284,6 +284,24 @@ look, whether a ninth exists, one in combat, and « Effacer » clearing them. Th
 key go as the procedure leaves its last step. `/fp partout marqueurs` reports.
 **marqueurscible** repeats only the target steps, in clearer words.
 
+**marqueursclic** (M15c, 23 steps; the same group, near a hostile mob) measures the design a
+review proposed for #242's rework, as two Forever addons ship it: the game's own secure
+actions on two buttons.
+- **« Crâne »:** left, the `raidtarget` action with `toggle` (Blizzard's code compares
+  `GetRaidTargetIndex`, secret for a marked unit, in secure code); right, the `worldmarker`
+  action with `toggle`, which calls `PlaceRaidMarker(8)` with no position: the client's own
+  placement, or `ClearRaidMarker(8)` when it's down.
+- **« Effacer »:** left, `clear`; Shift-left, `clear-all`; right, `worldmarker` `clear` with no
+  number, every ground marker.
+- **Shift + the key:** `/wm [mod:shift,@cursor] 8`, else `/tm [nomod:shift,@mouseover,exists][nomod:shift] 8`,
+  on `F9`'s override alone: does Shift-F9 reach it?
+- **Recorded:** each click, its button and Shift, and what is down at every
+  `RAID_TARGET_UPDATE` (`IsRaidMarkerActive`, read again then: a ground marker placed by the
+  client lands after the click).
+
+It asks: the skull on, then off, the targeting circle and the marker where clicked, the
+removal, Esc cancelling, Shift + key, « Effacer »'s clicks, and all of it in combat.
+
 Its tests: `tests/test_probe_marqueurs.lua`. The kit has no global override-binding functions
 yet (WowTestKit #157): the test file stubs them.
 
