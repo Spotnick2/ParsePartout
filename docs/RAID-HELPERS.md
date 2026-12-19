@@ -463,8 +463,10 @@ would act on every button):
   the bar hidden at once; in combat that waits for the reconcile, and the bar's mark buttons,
   which can't be hidden or stop taking clicks, are dimmed and **covered** meanwhile: a frame of
   ours, never protected (so shown in combat), placed over the bar in the HIGH strata, takes the
-  mouse, so no mark or clear goes out while the feature is off (Codex on #228). It goes at the
-  end of combat, or when the bar is turned on again in the same fight.
+  mouse, so no mark or clear goes out while the feature is off (Codex on #228). It follows the
+  bar's own `OnShow` and `OnHide`, since the driver may still show or hide it in that fight (a
+  removal from the raid, an invite back): never over nothing, never missing. It goes at the end
+  of combat, or when the bar is turned on again in the same fight.
 - **A drag and combat**: `StopMovingOrSizing` is refused on a frame parenting secure buttons in
   the lockdown, so a fight starting mid-drag stops the drag at `PLAYER_REGEN_DISABLED`, whose
   handlers run before the lockdown (unmeasured here: checklist item 7); a drag still running in

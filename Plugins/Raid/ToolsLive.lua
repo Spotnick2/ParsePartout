@@ -167,6 +167,10 @@ local function build()
     bar.bg:SetAllPoints()
     bar.bg:SetColorTexture(0, 0, 0, 0.55)
     bar:Hide()
+    -- The driver shows and hides the bar in combat too: an off waiting for
+    -- the end of combat keeps the cover on it, never over nothing.
+    bar:SetScript("OnShow", function() Live.Shown() end)
+    bar:SetScript("OnHide", function() Live.Hidden() end)
 
     -- The handle: the emblem, dragged out of combat unless locked.
     handle = CreateFrame("Frame", nil, bar)
@@ -308,6 +312,12 @@ local function coverBar()
     cover:SetSize(bar:GetWidth(), bar:GetHeight())
     cover:Show()
 end
+-- The bar shown by its driver while the feature is off (an off waiting for
+-- the end of combat): covered. Hidden: the cover goes with it.
+function Live.Shown()
+    if not active then coverBar() end
+end
+function Live.Hidden() cover:Hide() end
 
 -- Makes the bar match the feature's state now; in combat, waits for its end.
 -- At that end (`regen`) only the lockdown counts: the fight is over, and a
@@ -319,7 +329,6 @@ local function reconcile(regen)
         return
     end
     waiter:UnregisterEvent("PLAYER_REGEN_ENABLED")
-    cover:Hide()
     Live.StopMoving()
     local shown = 0
     if active then
