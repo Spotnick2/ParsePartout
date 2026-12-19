@@ -6,7 +6,8 @@
 -- eligible release, « Appel » and « Pull » from the permission, the
 -- countdown's « Annuler » until a cancel or its end, nothing protected
 -- touched in combat (Disable, Apply and a drag's stop wait for its end), the
--- place saved, the language. Off, nothing loads or runs.
+-- place saved, the language, 123's glass look (#231). Off, nothing loads or
+-- runs.
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
@@ -138,6 +139,19 @@ eq(Gate.Runs("tools", "none"), false, "  nor in the world")
 eq(Gate.Runs("tools", "pvp"), false, "  never in a battleground")
 local Live = PP._raidNs.ToolsLive
 local bar, B = Live._test.bar(), Live._test.buttons()
+-- A button's name: its tooltip's title (the bar shows icons, #231).
+local function title(b)
+    WoW.enter(b)
+    local t = GameTooltip._lines[1]
+    WoW.leave(b)
+    return t
+end
+local function count() return tostring(B.pull.count:GetText()) end
+local function dividers()
+    local n = 0
+    for _, d in ipairs(Live._test.dividers()) do if d:IsShown() then n = n + 1 end end
+    return n
+end
 check(bar ~= nil, "  the bar is built")
 bar._left, bar._bottom = 900, 300     -- its place on screen (the stub lays nothing out)
 eq(WoW.stateDrivers[bar]["state-visibility"], "[@raid1,exists] show; [@party1,exists] show; hide",
@@ -145,8 +159,24 @@ eq(WoW.stateDrivers[bar]["state-visibility"], "[@raid1,exists] show; [@party1,ex
 check(bar:IsShown(), "  shown in a raid group")
 eq(bar:GetAlpha(), 1, "  the leader: not dimmed")
 check(B.ready:IsEnabled() and B.pull:IsEnabled(), "  Appel and Pull enabled")
-eq(B.ready:GetText(), "Appel", "  « Appel »")
-eq(B.pull:GetText(), "Pull 10", "  « Pull 10 »")
+check(bar.glass ~= nil and bar.bg == nil, "  a glass plate (LibGlass, #231)")
+local tint = bar.glass.tint and bar.glass.tint._color
+check(tint and math.abs(tint[1] - Live.GOLD[1] * Live.TINT) < 0.001 and math.abs(tint[3] - Live.GOLD[3] * Live.TINT) < 0.001,
+    "  tinted with the brand gold")
+check(B.ready:GetFrameLevel() > bar.glass.top:GetFrameLevel(), "  the buttons above the glass's top")
+check(B.mark8:GetFrameLevel() > bar.glass.top:GetFrameLevel(), "  the marks too")
+eq(B.ready.icon:GetTexture(), "Interface\\RaidFrame\\ReadyCheck-Ready", "  « Appel »: the ready-check icon")
+eq(B.pull.icon:GetTexture(), "Interface\\Icons\\INV_Misc_PocketWatch_01", "  « Pull »: the stopwatch")
+eq(count(), "10", "  its seconds on it")
+eq(dividers(), 2, "  two dividers between the three sections")
+-- 7 + 28 handle + 6, twelve 32 px buttons 6 apart, two 9 px dividers, 7.
+eq(bar:GetWidth(), 528, "  as wide as what it holds")
+for _, t in ipairs({ B.mark8.frame, B.mark8.rim, Live._test.dividers()[1] }) do
+    local file = t:GetTexture():match("^Interface\\AddOns\\ParsePartout\\(Media\\.+)$")
+    check(file and io.open(file:gsub("\\", "/") .. ".tga", "rb") ~= nil, "  123's " .. tostring(file) .. " ships")
+end
+eq(title(B.ready), "Appel", "  « Appel »")
+eq(title(B.pull), "Pull 10", "  « Pull 10 »")
 
 -- Each button's attributes (section 8.2): each names its mouse button.
 local skull = B.mark8
@@ -208,6 +238,7 @@ eq(B.next:GetAttribute("marker"), 8, "  at the skull")
 roster({ raid = true, units = WoW.group.units })
 eq(bar:GetAlpha(), Live.DIM, "a plain member: the bar dimmed")
 check(not B.ready:IsEnabled() and not B.pull:IsEnabled(), "  Appel and Pull disabled")
+check(B.ready.icon._desaturated and B.pull.icon._desaturated, "  their icons grey")
 WoW.click(B.ready)
 WoW.click(B.pull)
 eq(#calls, 0, "  their clicks do nothing")
@@ -217,11 +248,14 @@ eq(#calls, 0, "  nor their handlers, should a click reach one")
 next()
 eq(Live._test.cursor(), 1, "  Suivante doesn't advance")
 WoW.enter(skull)
+check(skull.hover:IsShown(), "  the rim lights on hover")
 local function has(lines, text) for _, l in ipairs(lines) do if l == text then return true end end return false end
 check(has(GameTooltip._lines, PP.L("RAID_TOOLS_DENIED")), "  a tooltip says why")
 WoW.leave(skull)
+check(not skull.hover:IsShown(), "  and goes out")
 roster({ raid = true, assistant = true, units = WoW.group.units })
 eq(bar:GetAlpha(), 1, "an assistant: lit")
+check(not B.ready.icon._desaturated and not B.pull.icon._desaturated, "  their icons in colour")
 check(B.ready:IsEnabled(), "  Appel enabled")
 local secretLead = WoW.Secret("leader")
 local plainLeader, plainAssistant = UnitIsGroupLeader, UnitIsGroupAssistant
@@ -240,32 +274,41 @@ eq(calls[#calls], "ready", "Appel: the game's ready check")
 WoW.click(B.pull)
 eq(calls[#calls], "countdown 10", "Pull: the game's countdown, 10 s")
 WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 10, 10, true, "Brisa Ventclair")
-eq(B.pull:GetText(), "Annuler", "  a countdown runs: « Annuler »")
+eq(title(B.pull), "Annuler", "  a countdown runs: « Annuler »")
 WoW.click(B.pull)
 eq(calls[#calls], "countdown 0", "  a click cancels it")
 WoW.fire("CANCEL_PLAYER_COUNTDOWN", "Player-1-0000000A")
-eq(B.pull:GetText(), "Pull 10", "  the cancel: « Pull 10 » again")
+eq(title(B.pull), "Pull 10", "  the cancel: « Pull 10 » again")
 WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 5, 5, true)
 WoW.advance(4.9)
-eq(B.pull:GetText(), "Annuler", "a 5 s countdown: « Annuler » at 4.9 s")
+eq(title(B.pull), "Annuler", "a 5 s countdown: « Annuler » at 4.9 s")
 WoW.advance(0.3)
-eq(B.pull:GetText(), "Pull 10", "  over at its end, with no event (M13)")
+eq(title(B.pull), "Pull 10", "  over at its end, with no event (M13)")
 WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 5, 5, true)
 WoW.advance(3)
 WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 10, 10, true)
 WoW.advance(2.5)
-eq(B.pull:GetText(), "Annuler", "a new start replaces the first one's end")
+eq(title(B.pull), "Annuler", "a new start replaces the first one's end")
+WoW.step(0.1)
+eq(count(), "8", "  the stopwatch counts down: 8 s left")
+eq(B.pull.rim._vertex[1], 1, "  its rim hot")
+check(B.pull:GetScript("OnUpdate") ~= nil, "  ticking")
 WoW.advance(8)
-eq(B.pull:GetText(), "Pull 10", "  and ends at its own")
+eq(title(B.pull), "Pull 10", "  and ends at its own")
+eq(count(), "10", "  its seconds back")
+eq(B.pull.rim:GetAlpha(), Live.RIM, "  the rim at rest")
+eq(B.pull.rim._vertex[1], Live.GOLD[1], "  gold again")
+check(B.pull:GetScript("OnUpdate") == nil, "  no tick")
 WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", WoW.Secret("remaining"), 10, true)
 WoW.advance(14.5)
-eq(B.pull:GetText(), "Annuler", "a secret time left: « Annuler » for the fixed length")
+eq(title(B.pull), "Annuler", "a secret time left: « Annuler » for the fixed length")
 WoW.advance(1)
-eq(B.pull:GetText(), "Pull 10", "  then over")
+eq(title(B.pull), "Pull 10", "  then over")
 eq(PP.Settings.SetRaidToolsPullSeconds(7), false, "7 s isn't a pull")
 eq(PP.Settings.SetRaidToolsPullSeconds(15), true, "15 s is")
 eq(rawget(ParsePartoutDB, "raidToolsPullSeconds"), 15, "  saved")
-eq(B.pull:GetText(), "Pull 15", "  the button says so")
+eq(title(B.pull), "Pull 15", "  the button says so")
+eq(count(), "15", "  and its stopwatch")
 WoW.click(B.pull)
 eq(calls[#calls], "countdown 15", "  and starts 15 s")
 PP.Settings.SetRaidToolsPullSeconds(10)
@@ -305,6 +348,7 @@ check(bar:IsShown(), "  a raid again: shown")
 -- A setting while it runs: at once out of combat, at the end of combat in one.
 PP.Settings.SetRaidToolsMarks(false)
 check(not skull:IsShown() and B.ready:IsShown(), "the marks off: only Appel and Pull")
+eq(dividers(), 0, "  one section: no divider")
 PP.Settings.SetRaidToolsMarks(true)
 check(skull:IsShown(), "  back on: the marks again")
 local wide = bar:GetWidth()
@@ -318,6 +362,7 @@ WoW.combat, WoW.unitCombat = false, true
 WoW.fire("PLAYER_REGEN_ENABLED")
 WoW.unitCombat = nil
 check(not B.pull:IsShown() and not B.ready:IsShown(), "  the end of combat: Appel and Pull gone")
+eq(dividers(), 1, "  two sections: one divider")
 eq(Live._test.cursor(), 1, "  and Suivante back on the skull")
 check(bar:GetWidth() < wide, "  the bar narrower")
 PP.Settings.SetRaidToolsMarks(false)
@@ -329,10 +374,10 @@ check(bar:IsShown() and Live._test.driver(), "  back on: shown")
 
 -- The language: the texts follow.
 PP.Settings.SetLanguage("en")
-eq(B.ready:GetText(), "Ready", "in English: « Ready »")
-eq(B.pull:GetText(), "Pull 10", "  « Pull 10 »")
+eq(title(B.ready), "Ready", "in English: « Ready »")
+eq(title(B.pull), "Pull 10", "  « Pull 10 »")
 PP.Settings.SetLanguage("fr")
-eq(B.ready:GetText(), "Appel", "  back in French")
+eq(title(B.ready), "Appel", "  back in French")
 
 -- ===================== Where it shows (#229) =====================
 local party = { raid = false, units = { { guid = "Player-1-0000000B", name = "Odile Brumefer" } } }
@@ -411,7 +456,7 @@ eq(Live._test.driver(), false, "turned off out of combat: the driver gone")
 check(not bar:IsShown(), "  hidden at once")
 eq(rawget(ParsePartoutDB, "raidTools"), nil, "  off, the default: not saved")
 WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000A", 10, 10, true)
-eq(B.pull:GetText(), "Pull 10", "  inert: a countdown isn't followed")
+eq(title(B.pull), "Pull 10", "  inert: a countdown isn't followed")
 PP.Settings.SetRaidTools(true)
 check(bar:IsShown(), "back on: shown")
 
@@ -484,20 +529,20 @@ TimerTracker = { timerList = {
     { type = PC, isFree = false, endTime = GetTime() + 6 },
 } }
 PP.Settings.SetRaidTools(true)
-eq(B.pull:GetText(), "Annuler", "on while another's countdown runs: « Annuler »")
+eq(title(B.pull), "Annuler", "on while another's countdown runs: « Annuler »")
 WoW.click(B.pull)
 eq(calls[#calls], "countdown 0", "  a click cancels it")
 WoW.advance(6.1)
-eq(B.pull:GetText(), "Pull 10", "  over at its end")
+eq(title(B.pull), "Pull 10", "  over at its end")
 PP.Settings.SetRaidTools(false)
 TimerTracker.timerList[3].endTime = GetTime() - 1
 TimerTracker.timerList[1].type = WoW.Secret("type")
 PP.Settings.SetRaidTools(true)
-eq(B.pull:GetText(), "Pull 10", "  an ended, a free, another kind or a secret timer: none")
+eq(title(B.pull), "Pull 10", "  an ended, a free, another kind or a secret timer: none")
 TimerTracker = nil
 PP.Settings.SetRaidTools(false)
 PP.Settings.SetRaidTools(true)
-eq(B.pull:GetText(), "Pull 10", "  no tracker: none")
+eq(title(B.pull), "Pull 10", "  no tracker: none")
 
 -- ===================== Moving it =====================
 local handle = Live._test.handle()

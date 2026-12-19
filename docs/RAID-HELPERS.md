@@ -404,6 +404,22 @@ mark it stays on the last. An order of the player's own is a follow-up if the gu
 markers are not in this step (the issue: a follow-up). No auto-marking, ever: every mark is one
 click of the player's on their own target.
 
+**Its look (#231, the owner, 2026-12-18): 123's compact bar** (the owner's warlock addon, MIT).
+- A LibGlass pill (`PP.Glass`, Pearl), tinted with the brand gold `#e8b03a` at 123's share of
+  60%. Without LibGlass it falls back to a plain dark plate.
+- Every button is a 32 px icon in a dark well, framed by 123's metal frame (`Bar_Frame_64`) and
+  its gold rim light (`Bar_RimLight_64`), which glows on hover.
+- The buttons sit a frame level above the glass's top frame, which draws over the host's children.
+- A divider (`Bar_Divider_8x64`) stands between the sections: the marks, « Effacer » and
+  « Suivante », « Appel » and « Pull ».
+- « Appel » is the ready-check icon. « Pull » is a stopwatch (`INV_Misc_PocketWatch_01`) with
+  its seconds written on it.
+  - While a countdown runs it shows the seconds left, an `OnUpdate` only then, and its rim turns
+    hot and pulses. Its tooltip says « Annuler ».
+  - Without the right to use them, both icons go grey (`SetDesaturated`).
+- The emblem stays the handle. Names are in the tooltips only (123's labels are off by default
+  too).
+
 ### 8.2 How it marks
 
 Blizzard's own secure action (`SecureTemplates.lua`, `SECURE_ACTIONS.raidtarget`) calls the
@@ -549,3 +565,7 @@ d'outils de raid » first (off by default).
    off in a raid. As a **party member**: the bar lit, a mark placed (the game allows it: the
    party sees it), « Suivante » advancing, « Appel » and « Pull » greyed with their reason. As the
    party's leader: « Appel » and « Pull » work.
+10. **The look (#231):** the gold glass and the icons' frames at the owner's UI scale. A hover
+    lights a rim. The stopwatch counts the seconds down and pulses during a countdown, and goes
+    back to its seconds after. Appel and Pull go grey for a plain member. The bar's width, and
+    the dividers with a section turned off.

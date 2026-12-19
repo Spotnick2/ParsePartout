@@ -482,6 +482,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Media\BankCrest.tga`** (#189): the bank window's crest where no live tabard shows: 256×256,
   32-bit uncompressed TGA with transparency, Astra's redraw of the logo (#220; `Logo.tga` is an
   opaque square), re-encoded with `magick <it> -alpha set -type TrueColorAlpha -compress none`.
+- **`Media\Bar_Frame_64.tga`, `Bar_RimLight_64.tga`, `Bar_Divider_8x64.tga`** (#231): the raid
+  tools bar's icon frame, rim light and divider, unmodified from 123 (the owner's addon, MIT;
+  LICENSE names them).
 - **`Media\Portrait.tga`**: the window's round portrait: 128×128, a tighter crop on the ring and key
   (`magick docs/images/logo.png -crop 760x760+247+170 +repage -resize 128x128 -alpha set -type TrueColorAlpha -compress none Media/Portrait.tga`).
 - A `/reload` loads a new texture, a new file or a TOC change (porting guide §5, #13). A full

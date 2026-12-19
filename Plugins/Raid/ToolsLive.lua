@@ -29,7 +29,18 @@ ns.ToolsLive = Live
 Live.VISIBILITY = "[@raid1,exists] show; [@party1,exists] show; hide"
 Live.DIM = 0.45
 local ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
-local SIZE, GAP, HANDLE, WIDE = 28, 2, 24, 58
+-- 123's compact bar (#231, the owner's addon, MIT): a glass pill, icons in
+-- its metal frame and rim light, thin dividers between the sections.
+local SIZE, GAP, PAD, HANDLE, DIVIDER = 32, 6, 7, 28, 9
+local FRAME = SIZE + 4          -- the frame and the rim, 40 over 123's 36 px icons
+local MEDIA = "Interface\\AddOns\\ParsePartout\\Media\\"
+-- The brand gold, #e8b03a, at 123's share of a glass tint (60%).
+Live.GOLD = { 0.91, 0.69, 0.23 }
+Live.TINT = 0.6
+Live.RIM = 0.7                   -- the rim light's alpha at rest
+local HOT = { 1, 0.45, 0.2 }     -- the pull's rim while a countdown runs
+local level                      -- the content's frame level, above the glass's top
+local dividers = {}
 
 local active = false     -- between Enable and Disable
 local driver = false     -- the visibility driver registered
@@ -111,22 +122,51 @@ local function hideTooltip() GameTooltip:Hide() end
 -- The buttons.
 --------------------------------------------------------------------------------
 
+-- 123's dress on a button: a dark well, the icon (`inset` px in from the
+-- edge: a symbol such as a mark; 0 for a spell icon, cropped as 123's), its
+-- metal frame, its gold rim light, and the rim's hover glow.
+local function dress(b, inset)
+    b:SetSize(SIZE, SIZE)
+    b:SetFrameLevel(level)
+    b.well = b:CreateTexture(nil, "BACKGROUND")
+    b.well:SetAllPoints()
+    b.well:SetColorTexture(0, 0, 0, 0.45)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", inset, -inset)
+    b.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+    if inset == 0 then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    b.frame = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    b.frame:SetTexture(MEDIA .. "Bar_Frame_64")
+    b.frame:SetSize(FRAME, FRAME)
+    b.frame:SetPoint("CENTER")
+    b.frame:SetVertexColor(0.8, 0.8, 0.8)
+    b.rim = b:CreateTexture(nil, "OVERLAY")
+    b.rim:SetTexture(MEDIA .. "Bar_RimLight_64")
+    b.rim:SetSize(FRAME, FRAME)
+    b.rim:SetPoint("CENTER")
+    b.rim:SetVertexColor(Live.GOLD[1], Live.GOLD[2], Live.GOLD[3], Live.RIM)
+    b.hover = b:CreateTexture(nil, "OVERLAY", nil, 2)
+    b.hover:SetTexture(MEDIA .. "Bar_RimLight_64")
+    b.hover:SetSize(FRAME, FRAME)
+    b.hover:SetPoint("CENTER")
+    b.hover:SetBlendMode("ADD")
+    b.hover:SetVertexColor(1, 0.9, 0.6, 0.9)
+    b.hover:Hide()
+end
+
 -- A secure button, a mark's: both mouse edges registered, acting on the
 -- release.
 local function secure(tip)
     local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
-    b:SetSize(SIZE, SIZE)
+    dress(b, 3)
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("useOnKeyDown", false)
-    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 2, -2)
-    b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
     b:SetScript("OnEnter", function(self)
+        self.hover:Show()
         local title, body = tip()
         tooltip(self, title, body, markPermission)
     end)
-    b:SetScript("OnLeave", hideTooltip)
+    b:SetScript("OnLeave", function(self) self.hover:Hide(); hideTooltip() end)
     return b
 end
 
@@ -161,12 +201,17 @@ local function nextClicked(_, mouse, down)
     end
 end
 
-local function plain(onClick, tip)
-    local b = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-    b:SetSize(WIDE, SIZE - 4)
+-- « Appel » and « Pull »: ordinary buttons, dressed as the marks.
+local function plain(onClick, tip, texture, inset)
+    local b = CreateFrame("Button", nil, bar)
+    dress(b, inset)
+    b.icon:SetTexture(texture)
     b:SetScript("OnClick", onClick)
-    b:SetScript("OnEnter", function(self) tooltip(self, tip()) end)
-    b:SetScript("OnLeave", hideTooltip)
+    b:SetScript("OnEnter", function(self)
+        self.hover:Show()
+        tooltip(self, tip())
+    end)
+    b:SetScript("OnLeave", function(self) self.hover:Hide(); hideTooltip() end)
     return b
 end
 
@@ -179,20 +224,62 @@ local function call(name, ...)
     if not ok then API.Fail("raid tools", err) end
 end
 
+-- While a countdown runs: the seconds left on the stopwatch, its rim pulsing.
+local function tick(b)
+    local left = (countdownUntil or 0) - GetTime()
+    b.count:SetText(math.max(0, math.ceil(left)))
+    b.rim:SetAlpha(0.35 + 0.65 * math.abs(math.sin(GetTime() * math.pi)))
+end
+
+-- « Pull »'s face: its seconds at rest; the seconds left and a hot, pulsing
+-- rim while a countdown runs (a click then cancels it).
 local function texts()
-    buttons.ready:SetText(L("RAID_TOOLS_READY"))
-    buttons.pull:SetText(running() and L("RAID_TOOLS_CANCEL") or L("RAID_TOOLS_PULL", pullSeconds()))
+    local b = buttons.pull
+    if running() then
+        b.rim:SetVertexColor(HOT[1], HOT[2], HOT[3])
+        b:SetScript("OnUpdate", tick)
+        tick(b)
+    else
+        b:SetScript("OnUpdate", nil)
+        b.count:SetText(pullSeconds())
+        b.rim:SetVertexColor(Live.GOLD[1], Live.GOLD[2], Live.GOLD[3])
+        b.rim:SetAlpha(Live.RIM)
+    end
+end
+
+-- The glass plate: LibGlass's Pearl (PP.Glass), tinted with the brand gold;
+-- the frame for the content above it. A missing or failing LibGlass leaves a
+-- plain dark plate.
+local function plate()
+    local ok, g = pcall(PP.Glass.Apply, bar, "small")
+    if ok and type(g) == "table" and g.top then
+        local c = Live.GOLD
+        pcall(PP.Glass.SetSurfaceTint, g, c[1] * Live.TINT, c[2] * Live.TINT, c[3] * Live.TINT)
+        bar.glass = g
+        return g.top
+    end
+    bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+    bar.bg:SetAllPoints()
+    bar.bg:SetColorTexture(0.08, 0.06, 0.03, 0.72)
+    return bar
 end
 
 local function build()
     bar = CreateFrame("Frame", "ParsePartoutRaidTools", UIParent)
-    bar:SetSize(HANDLE + 4, SIZE + 6)
+    bar:SetSize(PAD * 2 + HANDLE, PAD * 2 + SIZE)
     bar:SetFrameStrata("MEDIUM")
     bar:SetClampedToScreen(true)
     bar:SetMovable(true)
-    bar.bg = bar:CreateTexture(nil, "BACKGROUND")
-    bar.bg:SetAllPoints()
-    bar.bg:SetColorTexture(0, 0, 0, 0.55)
+    local top = plate()
+    level = top:GetFrameLevel() + 1
+    for i = 1, 2 do
+        local d = top:CreateTexture(nil, "ARTWORK")
+        d:SetTexture(MEDIA .. "Bar_Divider_8x64")
+        d:SetVertexColor(1, 1, 1, 0.18)
+        d:SetSize(DIVIDER, SIZE)
+        d:Hide()
+        dividers[i] = d
+    end
     bar:Hide()
     -- The driver shows and hides the bar in combat too: an off waiting for
     -- the end of combat keeps the cover on it, never over nothing.
@@ -202,11 +289,12 @@ local function build()
     -- The handle: the emblem, dragged out of combat unless locked.
     handle = CreateFrame("Frame", nil, bar)
     handle:SetSize(HANDLE, SIZE)
-    handle:SetPoint("LEFT", 2, 0)
+    handle:SetFrameLevel(level)
+    handle:SetPoint("LEFT", PAD, 0)
     handle:EnableMouse(true)
     handle:RegisterForDrag("LeftButton")
     handle.icon = handle:CreateTexture(nil, "ARTWORK")
-    handle.icon:SetSize(HANDLE - 2, HANDLE - 2)
+    handle.icon:SetSize(HANDLE, HANDLE)
     handle.icon:SetPoint("CENTER")
     handle.icon:SetTexture("Interface\\AddOns\\ParsePartout\\Media\\Logo")
     handle:SetScript("OnDragStart", function()
@@ -247,21 +335,24 @@ local function build()
     buttons.next:SetAttribute("*type1", "raidtarget")
     buttons.next:SetAttribute("*action1", "set")
     buttons.next.arrow = buttons.next:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    buttons.next.arrow:SetPoint("BOTTOMRIGHT", -1, 1)
+    buttons.next.arrow:SetPoint("BOTTOMRIGHT", -2, 2)
     buttons.next.arrow:SetText(">")
     buttons.next:SetScript("PostClick", nextClicked)
     setCursor(1)
 
     buttons.ready = plain(function()
         if active and permission() == "yes" then call("DoReadyCheck") end
-    end, function() return L("RAID_TOOLS_READY"), L("RAID_TOOLS_READY_TIP") end)
+    end, function() return L("RAID_TOOLS_READY"), L("RAID_TOOLS_READY_TIP") end,
+        "Interface\\RaidFrame\\ReadyCheck-Ready", 4)
     buttons.pull = plain(function()
         if not active or permission() ~= "yes" then return end
         call("DoCountdown", running() and 0 or pullSeconds())
     end, function()
         if running() then return L("RAID_TOOLS_CANCEL"), L("RAID_TOOLS_CANCEL_TIP") end
         return L("RAID_TOOLS_PULL", pullSeconds()), L("RAID_TOOLS_PULL_TIP", pullSeconds())
-    end)
+    end, "Interface\\Icons\\INV_Misc_PocketWatch_01", 0)
+    buttons.pull.count = buttons.pull:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    buttons.pull.count:SetPoint("BOTTOMRIGHT", -2, 2)
 end
 
 -- Out of combat only: a drag's end, and the bar's place saved.
@@ -276,20 +367,39 @@ function Live.StopMoving()
     end
 end
 
--- Out of combat only: the buttons the switches show, in a row, the bar's
--- width and its saved place. Returns how many buttons show.
+-- The section a button belongs to: a divider stands between two.
+local function section(key)
+    if key:find("^mark") then return "marks" end
+    if key == "clear" or key == "next" then return "order" end
+    return "pull"
+end
+
+-- Out of combat only: the buttons the switches show, in a row, a divider
+-- between sections, the bar's width and its saved place. Returns how many
+-- buttons show.
 local function layout()
     local keys = Tools.Layout(PP.db.raidToolsMarks ~= false, PP.db.raidToolsPull ~= false)
     for _, b in pairs(buttons) do b:Hide() end
-    local x = HANDLE + 2 + GAP
+    for _, d in ipairs(dividers) do d:Hide() end
+    local x = PAD + HANDLE + GAP
+    local used, last = 0, nil
     for _, key in ipairs(keys) do
+        if last and section(key) ~= last then
+            used = used + 1
+            local d = dividers[used]
+            d:ClearAllPoints()
+            d:SetPoint("LEFT", bar, "LEFT", x, 0)
+            d:Show()
+            x = x + DIVIDER + GAP
+        end
+        last = section(key)
         local b = buttons[key]
         b:ClearAllPoints()
         b:SetPoint("LEFT", bar, "LEFT", x, 0)
         b:Show()
-        x = x + b:GetWidth() + GAP
+        x = x + SIZE + GAP
     end
-    bar:SetWidth(x + 2)
+    bar:SetWidth(x - GAP + PAD)
     local pos = PP.db.raidToolsPos
     bar:ClearAllPoints()
     if type(pos) == "table" and type(pos.point) == "string" and type(pos.rel) == "string"
@@ -307,8 +417,10 @@ end
 local function refresh()
     if not bar then return end
     local can = active and permission() == "yes"
-    buttons.ready:SetEnabled(can)
-    buttons.pull:SetEnabled(can)
+    for _, key in ipairs({ "ready", "pull" }) do
+        buttons[key]:SetEnabled(can)
+        buttons[key].icon:SetDesaturated(not can)
+    end
     bar:SetAlpha((active and barPermission() == "yes") and 1 or Live.DIM)
     texts()
 end
@@ -485,4 +597,5 @@ Live._test = {
     driver = function() return driver end,
     countdownUntil = function() return countdownUntil end,
     cover = function() return cover end,
+    dividers = function() return dividers end,
 }

@@ -5,10 +5,12 @@ Release notes are in French first, then English.
 
 ## Unreleased
 
-- **Nouveau : la barre d'outils de raid**, pour le meneur du raid et ses assistants. Les huit
+- **Nouveau : la barre d'outils de raid**, une petite barre de verre doré pour le meneur du raid
+  et ses assistants. Les huit
   marques sur votre cible, **Effacer** (clic droit : toutes les marques), **Suivante**, qui
   passe d'elle-même du crâne à la croix, à la lune puis au carré, un **Appel** et un **Pull**
-  de 10 secondes (5 ou 15 à votre choix), qui devient **Annuler** pendant le compte à rebours.
+  de 10 secondes (5 ou 15 à votre choix) : son chronomètre compte les secondes, et un clic
+  l'annule.
   Ce sont les marques, l'appel et le compte à rebours du jeu : tout le raid les voit, même sans
   Parse Partout. Elle se montre en groupe dans le contenu que vous choisissez : les raids par
   défaut, les donjons ou le monde extérieur si vous les cochez. Elle reste en combat ; sans les
@@ -18,10 +20,12 @@ Release notes are in French first, then English.
 
 ---
 
-- **New: the raid tools bar**, for the raid's leader and assistants. The eight marks on your
+- **New: the raid tools bar**, a small golden glass bar for the raid's leader and assistants.
+  The eight marks on your
   target, **Clear** (right-click: every mark), **Next**, which moves on by itself from the skull
   to the cross, the moon and the square, a **Ready** check and a 10-second **Pull** (5 or 15 if
-  you prefer), which turns **Cancel** while the countdown runs. They're the game's own marks,
+  you prefer): its stopwatch counts the seconds down, and a click cancels it. They're the game's
+  own marks,
   ready check and countdown: the whole raid sees them, even without Parse Partout. It shows in a
   group in the content you choose: raids by default, dungeons or the open world if you tick
   them. It stays in combat; without the rights it needs it fades and says why (in a party anyone
