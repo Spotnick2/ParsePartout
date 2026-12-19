@@ -793,7 +793,7 @@ the buffs a player can cast) come later and reuse this section's rules.
   | Marque du fauve / Mark of the Wild | Druid | everyone | Mark of the Wild, Gift of the Wild |
   | Intelligence / Intellect | Mage | mana classes (`UnitPowerType` isn't read: by class token, MAGE PRIEST WARLOCK DRUID PALADIN SHAMAN HUNTER) | Arcane Intellect, Arcane Brilliance |
   | Bénédiction / Blessing | Paladin | everyone: **any one** of the listed upkeep blessings counts (Freedom, Protection, Sacrifice don't) | Blessing of Might, Wisdom, Kings; Greater Blessing of Might, Wisdom, Kings (71542 has no Salvation or Sanctuary; its one Blessing of Light, 26650, is a dummy aura no player has, so it's left out) |
-  | Bien nourri / Well Fed | (none) | everyone | Well Fed (30 ids at 71542, 1249521 measured) |
+  | Bien nourri / Well Fed | (none) | everyone | the **combat** Well Fed ids only (below) |
 
   Left out: Divine Spirit (a talent), Shadow Protection (situational), Battle Shout (two
   minutes, recast in the fight). A provider counts when **connected, dead or alive** (a dead
@@ -806,6 +806,15 @@ the buffs a player can cast) come later and reuse this section's rules.
   Forever's own ids come with them). A name match that isn't the buff can only make a member
   look buffed, never missing. A listed name with no id fails the generator (a rename to look at).
   Never edited by hand.
+- **Food is a combat food (the owner, 2026-12-19).** 71542 has 30 « Well Fed » spells, and some
+  are no use in a raid: 1249521, the one M16 measured, gives Fishing +8 and 5% more experience.
+  The generator keeps a Well Fed id only when one of its SpellEffect auras is a combat stat
+  with a value above 0: a stat (29), mana per 5 (24), spell damage (13), healing (135), attack
+  power (99), ranged attack power (124) or crit (290). 22 of the 30 at 71542. Left out: Fishing,
+  another skill (1249907), the Westfall-only speed foods (1248688, 1294007), a dummy (1283082),
+  1319310 (aura 674) and a stat worth 0 (1302064). `--check` fails on a Well Fed id with an aura
+  it doesn't classify, so a new build's food is looked at, not guessed. Someone on fishing or
+  experience food is reported as missing food.
 
 ### 9.2 The lines
 
@@ -883,7 +892,8 @@ RAID or PARTY, the switch off is inert; the bar's button and its greying. Mutati
 
 Two characters grouped, then a raid group, in the open world, then in a raid instance (M16b):
 1. The switch on; an « Appel » from the bar: the lines on both clients, with a buff missing and
-   then given (Fortitude, food).
+   then given (Fortitude, a **combat** food), and the fishing food (1249521) still reported as
+   missing food.
 2. A check from the raid frame and from `/readycheck`: the lines too.
 3. The other client starts a check as assistant: only it posts.
 4. As a plain member: the bar's « Buffs » greyed, nothing posted.
