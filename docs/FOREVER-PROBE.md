@@ -215,6 +215,40 @@ step's own start. `START_PLAYER_COUNTDOWN`'s `timeRemaining` is its second argum
 invited back (it must show). The bar goes as the panel leaves the last step (not on a Back).
 `/fp partout outils` reports. Its tests: `tests/test_probe_outils.lua`.
 
+**signaux** (#236, M14; the owner's two clients in a group, a party is enough, near a hostile mob,
+out of combat). It measures whether a ping can go out without a target. The answer decides the
+raid tools bar's « Sans cible » setting.
+
+How the probe is built:
+- **Panel:** two buttons, « Ping here » and « On me ».
+- **« Ping here »:** a secure button with no action of its own. A `SecureHandlerWrapScript`
+  pre-body on its `OnClick` shows a full-screen secure action button: the layer, at
+  `FULLSCREEN_DIALOG`, `*type1` macro. It acts on the left release only.
+- **The layer's click:** its own wrap hides it after its action. A right click hides it and
+  cancels the action. The pre-body must return a message, or the post-body never runs
+  (`SecureHandlers.lua`, `Wrapped_Click`).
+- **On the release:** the layer takes only the release, so it sets `useOnKeyDown` false. The
+  client acts on the press by default, so a layer without it would never ping.
+- **The layer's macro:** first `/ping [@cursor] 1`, the mode Blizzard says passes through all UI to
+  the world. Then `/ping [@mouseover,exists] 1; [@cursor] 1`, set out of combat between steps.
+- **« On me »:** `/ping [@target,exists][@player] 3`.
+
+What each step records and asks:
+- **Records:** a `PreClick` on the layer records the button, `UnitExists("mouseover")` and
+  `("target")`, and whether in combat. The layer's shows and hides are recorded with the combat
+  state. `C_Ping.GetCooldownInfo()` is read 0.2 s after each ping, every field shown, along with
+  the client's `UI_ERROR_MESSAGE`.
+- **Questions** ask what the eyes saw on both clients:
+  - a ping on the ground;
+  - a right click cancels;
+  - a click on an NPC, with each macro: on the unit or the ground?
+  - « On me »;
+  - the same in combat: the layer must be shown in combat, not before;
+  - five fast pings: the cooldown.
+- The panel goes as the panel leaves the last step. `/fp partout signaux` reports.
+
+Its tests: `tests/test_probe_signaux.lua`.
+
 **raidsoir** (#194, M2, M3, M5, M8 to M12; a raid night, both of the owner's accounts in the
 raid). **Passive**: nothing to run during the night. Entering a raid instance unarmed (never a
 dungeon) opens the one-step procedure `raidsoir` on each client, 3 s after the loading screen,
