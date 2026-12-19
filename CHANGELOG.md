@@ -3,7 +3,7 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.11.0
 
 - **Nouveau : la barre d'outils de raid**, une petite barre de verre doré pour le meneur du raid
   et ses assistants. Les huit
