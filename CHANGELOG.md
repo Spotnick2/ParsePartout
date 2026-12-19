@@ -10,10 +10,11 @@ Release notes are in French first, then English.
   passe d'elle-même du crâne à la croix, à la lune puis au carré, un **Appel** et un **Pull**
   de 10 secondes (5 ou 15 à votre choix), qui devient **Annuler** pendant le compte à rebours.
   Ce sont les marques, l'appel et le compte à rebours du jeu : tout le raid les voit, même sans
-  Parse Partout. La barre se montre seulement en groupe de raid, dans un raid, et reste en
-  combat ; sans les droits de meneur ou d'assistant, elle s'estompe et dit pourquoi. Glissez-la
-  par le logo, ou verrouillez-la. Désactivée par défaut : Options > Parse Partout > **Raid et
-  donjons**.
+  Parse Partout. Elle se montre en groupe dans le contenu que vous choisissez : les raids par
+  défaut, les donjons ou le monde extérieur si vous les cochez. Elle reste en combat ; sans les
+  droits nécessaires, elle s'estompe et dit pourquoi (en groupe, tout le monde peut marquer,
+  mais l'appel et le pull restent au meneur). Glissez-la par le logo, ou verrouillez-la.
+  Désactivée par défaut : Options > Parse Partout > **Raid et donjons**.
 
 ---
 
@@ -21,10 +22,11 @@ Release notes are in French first, then English.
   target, **Clear** (right-click: every mark), **Next**, which moves on by itself from the skull
   to the cross, the moon and the square, a **Ready** check and a 10-second **Pull** (5 or 15 if
   you prefer), which turns **Cancel** while the countdown runs. They're the game's own marks,
-  ready check and countdown: the whole raid sees them, even without Parse Partout. The bar shows
-  only in a raid group, in a raid, and stays in combat; without the leader's or an assistant's
-  rights it fades and says why. Drag it by the logo, or lock it. Off by default: Options >
-  Parse Partout > **Raids and dungeons**.
+  ready check and countdown: the whole raid sees them, even without Parse Partout. It shows in a
+  group in the content you choose: raids by default, dungeons or the open world if you tick
+  them. It stays in combat; without the rights it needs it fades and says why (in a party anyone
+  can mark, but the ready check and pull stay the leader's). Drag it by the logo, or lock it.
+  Off by default: Options > Parse Partout > **Raids and dungeons**.
 
 ## v1.10.0
 

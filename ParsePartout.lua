@@ -55,6 +55,9 @@ local DEFAULTS = {
     raidToolsPull = true,         -- ...its ready check and pull section
     raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
     raidToolsLock = false,        -- ...locked in place
+    raidToolsRaid = true,         -- ...shown in raids (#229),
+    raidToolsDungeon = false,     -- ...in dungeons,
+    raidToolsWorld = false,       -- ...and in the world outside instances
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -414,6 +417,16 @@ end
 function Settings.SetRaidToolsMarks(on) setRaidTools("raidToolsMarks", on) end
 function Settings.SetRaidToolsPull(on) setRaidTools("raidToolsPull", on) end
 function Settings.SetRaidToolsLock(on) setRaidTools("raidToolsLock", on) end
+-- Where it shows (#229): the gate reads again, so the plugin loads there, or
+-- the bar turns on or off where the player is.
+local function setRaidToolsWhere(key, on)
+    setOnByDefault(key, on)
+    PP.RaidGate.Toggled()
+    PP.Options.Refresh()
+end
+function Settings.SetRaidToolsRaid(on) setRaidToolsWhere("raidToolsRaid", on) end
+function Settings.SetRaidToolsDungeon(on) setRaidToolsWhere("raidToolsDungeon", on) end
+function Settings.SetRaidToolsWorld(on) setRaidToolsWhere("raidToolsWorld", on) end
 Settings.RAID_TOOLS_SECONDS = { 5, 10, 15 }
 -- False for seconds that aren't one of the choices; the setting is left as it was.
 function Settings.SetRaidToolsPullSeconds(seconds)

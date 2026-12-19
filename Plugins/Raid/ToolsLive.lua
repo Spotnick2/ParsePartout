@@ -4,8 +4,10 @@
 -- buttons calling C_PartyInfo. Nothing is written to chat or sent: the game's
 -- own marks, ready check and countdown are what the raid sees.
 --
--- Shown in a raid group only, by a state driver on [@raid1,exists] ([group:raid]
--- reads false in combat). In combat the bar and its secure buttons can't be
+-- Shown in a group, raid or party, by a state driver on [@raid1,exists] and
+-- [@party1,exists] ([group:raid] reads false in combat), in the content the
+-- player chose (raidToolsRaid, raidToolsDungeon, raidToolsWorld: the gate,
+-- #229). In combat the bar and its secure buttons can't be
 -- built, laid out, moved, shown or hidden: those changes wait for
 -- PLAYER_REGEN_ENABLED, where `reconcile` makes the bar match the feature's
 -- state as it is then (an off then on in one fight, or a raid left in a
@@ -24,7 +26,7 @@ local KEY = "tools"
 local Live = {}
 ns.ToolsLive = Live
 
-Live.VISIBILITY = "[@raid1,exists] show; hide"
+Live.VISIBILITY = "[@raid1,exists] show; [@party1,exists] show; hide"
 Live.DIM = 0.45
 local ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
 local SIZE, GAP, HANDLE, WIDE = 28, 2, 24, 58
@@ -49,13 +51,33 @@ local function isTrue(fn, ...)
     return ok and not API.IsSecret(v) and v == true
 end
 
--- "yes", "no" or "unknown" (Tools.Permission). A raise reads as unknown.
-local function permission()
+-- The player's leader and assistant reads; a raise reads as nil.
+local function ranks()
     local okL, leader = pcall(UnitIsGroupLeader, "player")
     local okA, assistant = pcall(UnitIsGroupAssistant, "player")
     if not okL then leader = nil end
     if not okA then assistant = nil end
+    return leader, assistant
+end
+
+-- « Appel » and « Pull »: "yes", "no" or "unknown" (Tools.Permission).
+local function permission()
+    local leader, assistant = ranks()
     return Tools.Permission(leader, assistant, API.IsSecret)
+end
+
+-- The marks: the same in a raid, anyone in a party (Tools.MarkPermission).
+local function markPermission()
+    local ok, inRaid = pcall(IsInRaid)
+    if not ok then inRaid = nil end
+    local leader, assistant = ranks()
+    return Tools.MarkPermission(inRaid, leader, assistant, API.IsSecret)
+end
+
+-- The bar as a whole: the marks' when they show, else Appel and Pull's.
+local function barPermission()
+    if PP.db.raidToolsMarks ~= false then return markPermission() end
+    return permission()
 end
 
 local function markName(m)
@@ -70,11 +92,12 @@ local function pullSeconds() return Tools.PullSeconds(PP.db.raidToolsPullSeconds
 -- The tooltips: what a button does, and why it may not.
 --------------------------------------------------------------------------------
 
-local function tooltip(owner, title, body)
+-- `perm`: whose permission the button needs, permission() by default.
+local function tooltip(owner, title, body, perm)
     GameTooltip:SetOwner(owner, "ANCHOR_TOP")
     GameTooltip:SetText(title, 1, 0.82, 0)
     if body then GameTooltip:AddLine(body, 1, 1, 1, true) end
-    local p = permission()
+    local p = (perm or permission)()
     if p == "no" then
         GameTooltip:AddLine(L("RAID_TOOLS_DENIED"), 1, 0.3, 0.2, true)
     elseif p == "unknown" then
@@ -88,7 +111,8 @@ local function hideTooltip() GameTooltip:Hide() end
 -- The buttons.
 --------------------------------------------------------------------------------
 
--- A secure button: both mouse edges registered, acting on the release.
+-- A secure button, a mark's: both mouse edges registered, acting on the
+-- release.
 local function secure(tip)
     local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
     b:SetSize(SIZE, SIZE)
@@ -98,7 +122,10 @@ local function secure(tip)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("TOPLEFT", 2, -2)
     b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-    b:SetScript("OnEnter", function(self) tooltip(self, tip()) end)
+    b:SetScript("OnEnter", function(self)
+        local title, body = tip()
+        tooltip(self, title, body, markPermission)
+    end)
     b:SetScript("OnLeave", hideTooltip)
     return b
 end
@@ -128,7 +155,7 @@ local function nextClicked(_, mouse, down)
     if down or not active or Gate.InCombat() then return end
     if mouse == "RightButton" then
         setCursor(1)
-    elseif mouse == "LeftButton" and Tools.Advances({ combat = false, on = active, allowed = permission(),
+    elseif mouse == "LeftButton" and Tools.Advances({ combat = false, on = active, allowed = markPermission(),
         target = isTrue(UnitExists, "target") }) then
         setCursor(Tools.Advance(cursor))
     end
@@ -198,7 +225,8 @@ local function build()
         Live.StopMoving()
     end)
     handle:SetScript("OnEnter", function(self)
-        tooltip(self, L("RAID_TOOLS_TITLE"), L(PP.db.raidToolsLock and "RAID_TOOLS_LOCKED" or "RAID_TOOLS_MOVE"))
+        tooltip(self, L("RAID_TOOLS_TITLE"), L(PP.db.raidToolsLock and "RAID_TOOLS_LOCKED" or "RAID_TOOLS_MOVE"),
+            barPermission)
     end)
     handle:SetScript("OnLeave", hideTooltip)
 
@@ -274,13 +302,14 @@ local function layout()
 end
 
 -- « Appel » and « Pull », and the bar's alpha: dimmed only when the player
--- may not use it (never for combat: the marks work in combat, M13).
+-- may not use it (never for combat: the marks work in combat, M13). In a
+-- party a member may mark: lit, Appel and Pull alone disabled.
 local function refresh()
     if not bar then return end
     local can = active and permission() == "yes"
     buttons.ready:SetEnabled(can)
     buttons.pull:SetEnabled(can)
-    bar:SetAlpha(can and 1 or Live.DIM)
+    bar:SetAlpha((active and barPermission() == "yes") and 1 or Live.DIM)
     texts()
 end
 

@@ -1,7 +1,8 @@
 -- The raid tools bar (#206, docs/RAID-HELPERS.md section 8): its pure core
 -- (Tools.lua: the order, permission, the layout, the countdown's state) and
 -- the bar on the client (ToolsLive.lua): opt-in, each button's secure
--- attributes, the [@raid1,exists] driver, « Suivante » advancing once per
+-- attributes, the [@raid1,exists] and [@party1,exists] driver, the content
+-- it shows in (#229), « Suivante » advancing once per
 -- eligible release, « Appel » and « Pull » from the permission, the
 -- countdown's « Annuler » until a cancel or its end, nothing protected
 -- touched in combat (Disable, Apply and a drag's stop wait for its end), the
@@ -81,6 +82,11 @@ do
     eq(T.Permission(S, false, isSecret), "unknown", "  a secret read: unknown")
     eq(T.Permission(S, true, isSecret), "yes", "  a readable true settles it")
     eq(T.Permission(nil, false, isSecret), "unknown", "  a missing read: unknown")
+    eq(T.MarkPermission(false, false, false, isSecret), "yes", "core: in a party anyone marks (#229)")
+    eq(T.MarkPermission(true, false, false, isSecret), "no", "  in a raid a plain member may not")
+    eq(T.MarkPermission(true, false, true, isSecret), "yes", "  an assistant may")
+    eq(T.MarkPermission(S, true, true, isSecret), "unknown", "  a secret raid read: unknown")
+    eq(T.MarkPermission(nil, true, true, isSecret), "unknown", "  a missing raid read: unknown")
     eq(#T.Layout(true, true), 12, "core: both sections: eight marks, Effacer, Suivante, Appel, Pull")
     eq(T.Layout(true, true)[1], "mark8", "  skull first")
     eq(T.Layout(true, false)[10], "next", "  marks alone end on Suivante")
@@ -100,7 +106,12 @@ end
 -- ===================== Opt-in: off, nothing loads =====================
 WoW.inInstance = false
 local PP = loadAddon()
-WoW.CONDITIONS.exists = function(_, unit) return unit == "raid1" and WoW.group ~= nil and WoW.group.raid == true end
+WoW.CONDITIONS.exists = function(_, unit)
+    local g = WoW.group
+    if unit == "raid1" then return g ~= nil and g.raid == true end
+    if unit == "party1" then return g ~= nil and g.raid ~= true and #g.units > 0 end
+    return false
+end
 local Gate = PP.RaidGate
 PP.Settings.SetRaidRepair(false)
 WoW.group = { raid = true, leader = true, units = { { guid = "Player-1-0000000A", name = "Brisa Ventclair" } } }
@@ -108,18 +119,29 @@ enter("raid", 409)
 eq(loads, 0, "the bar is off by default: with the repair warning off, a raid loads nothing")
 eq(Gate.Runs("tools", "raid"), false, "  Runs says no")
 eq(rawget(ParsePartoutDB, "raidTools"), nil, "  nothing saved")
+enter("party", 33)
+PP.Settings.SetRaidTools(true)
+eq(loads, 0, "on in a dungeon: not there by default, nothing loads (#229)")
+PP.Settings.SetRaidToolsDungeon(true)
+eq(loads, 1, "  Donjons ticked: the plugin loads there")
+PP.Settings.SetRaidToolsDungeon(false)
+PP.Settings.SetRaidTools(false)
+enter("raid", 409)
 
 -- ===================== On in a raid: the bar =====================
 PP.Settings.SetRaidTools(true)
 eq(rawget(ParsePartoutDB, "raidTools"), true, "turned on: saved")
-eq(loads, 1, "  inside a raid: the plugin loads")
+eq(loads, 1, "  inside a raid: loaded")
 eq(Gate.StateText(), PP.L("RAID_STATE_ACTIVE", PP.L("RAID_FEATURE_tools")), "  /pp erreurs: active, the bar")
-eq(Gate.Runs("tools", "party"), false, "  never in a dungeon")
+eq(Gate.Runs("tools", "party"), false, "  not in a dungeon by default")
+eq(Gate.Runs("tools", "none"), false, "  nor in the world")
+eq(Gate.Runs("tools", "pvp"), false, "  never in a battleground")
 local Live = PP._raidNs.ToolsLive
 local bar, B = Live._test.bar(), Live._test.buttons()
 check(bar ~= nil, "  the bar is built")
 bar._left, bar._bottom = 900, 300     -- its place on screen (the stub lays nothing out)
-eq(WoW.stateDrivers[bar]["state-visibility"], "[@raid1,exists] show; hide", "  its driver: a unit test, never [group:raid]")
+eq(WoW.stateDrivers[bar]["state-visibility"], "[@raid1,exists] show; [@party1,exists] show; hide",
+    "  its driver: unit tests, never [group:raid]")
 check(bar:IsShown(), "  shown in a raid group")
 eq(bar:GetAlpha(), 1, "  the leader: not dimmed")
 check(B.ready:IsEnabled() and B.pull:IsEnabled(), "  Appel and Pull enabled")
@@ -274,7 +296,9 @@ roster(nil)
 check(not bar:IsShown(), "removed from the raid in combat: hidden by the driver")
 regen()
 roster({ raid = false, leader = true, units = {} })
-check(not bar:IsShown(), "  a party: still hidden")
+check(not bar:IsShown(), "  alone: still hidden")
+roster({ raid = false, leader = true, units = { { guid = "Player-1-0000000B", name = "Odile Brumefer" } } })
+check(bar:IsShown(), "  a party: shown (#229)")
 roster({ raid = true, leader = true, units = { { guid = "Player-1-0000000A", name = "Brisa Ventclair" } } })
 check(bar:IsShown(), "  a raid again: shown")
 
@@ -309,6 +333,77 @@ eq(B.ready:GetText(), "Ready", "in English: « Ready »")
 eq(B.pull:GetText(), "Pull 10", "  « Pull 10 »")
 PP.Settings.SetLanguage("fr")
 eq(B.ready:GetText(), "Appel", "  back in French")
+
+-- ===================== Where it shows (#229) =====================
+local party = { raid = false, units = { { guid = "Player-1-0000000B", name = "Odile Brumefer" } } }
+enter("party", 33)
+eq(Live._test.driver(), false, "a dungeon, by default: no driver")
+check(not bar:IsShown(), "  no bar")
+PP.Settings.SetRaidToolsDungeon(true)
+eq(rawget(ParsePartoutDB, "raidToolsDungeon"), true, "Donjons ticked: saved")
+eq(Gate.Runs("tools", "party"), true, "  Runs says yes there")
+check(bar:IsShown() and Live._test.driver(), "  the bar shows, in the raid group")
+roster(party)
+check(bar:IsShown(), "  and in a party")
+eq(bar:GetAlpha(), 1, "  a party member may mark: lit")
+check(not B.ready:IsEnabled() and not B.pull:IsEnabled(), "  Appel and Pull: the leader's alone")
+eq(Live._test.cursor(), 1, "  Suivante on the skull")
+next()
+eq(Live._test.cursor(), 2, "  and it advances for a party member")
+WoW.enter(skull)
+check(not has(GameTooltip._lines, PP.L("RAID_TOOLS_DENIED")), "  a mark's tooltip doesn't warn")
+WoW.leave(skull)
+WoW.enter(B.ready)
+check(has(GameTooltip._lines, PP.L("RAID_TOOLS_DENIED")), "  Appel's does")
+WoW.leave(B.ready)
+WoW.enter(Live._test.handle())
+check(not has(GameTooltip._lines, PP.L("RAID_TOOLS_DENIED")), "  nor the handle's")
+WoW.leave(Live._test.handle())
+PP.Settings.SetRaidToolsMarks(false)
+eq(bar:GetAlpha(), Live.DIM, "  the marks hidden: Appel and Pull alone, dimmed")
+WoW.enter(Live._test.handle())
+check(has(GameTooltip._lines, PP.L("RAID_TOOLS_DENIED")), "  and the handle warns")
+WoW.leave(Live._test.handle())
+PP.Settings.SetRaidToolsMarks(true)
+local plainRaid = IsInRaid
+local secretRaid = WoW.Secret("raid")
+IsInRaid = function() return secretRaid end
+WoW.fire("PARTY_LEADER_CHANGED")
+eq(bar:GetAlpha(), Live.DIM, "  a secret raid read: dimmed")
+local at = Live._test.cursor()
+next()
+eq(Live._test.cursor(), at, "  and Suivante doesn't advance")
+IsInRaid = plainRaid
+roster({ raid = false, leader = true, units = party.units })
+check(B.ready:IsEnabled() and B.pull:IsEnabled(), "the party's leader: Appel and Pull")
+WoW.click(B.ready)
+eq(calls[#calls], "ready", "  « Appel » asks the game")
+roster(nil)
+check(not bar:IsShown(), "  no group: hidden")
+roster(party)
+PP.Settings.SetRaidToolsDungeon(false)
+eq(rawget(ParsePartoutDB, "raidToolsDungeon"), nil, "Donjons off, the default: not saved")
+eq(Live._test.driver(), false, "  no bar in the dungeon")
+check(not bar:IsShown(), "  hidden")
+
+enter("none", 0)
+check(not bar:IsShown(), "the world, by default: no bar")
+PP.Settings.SetRaidToolsWorld(true)
+eq(rawget(ParsePartoutDB, "raidToolsWorld"), true, "Monde extérieur ticked: saved")
+check(bar:IsShown(), "  the bar in the world")
+PP.Settings.SetRaidToolsWorld(false)
+check(not bar:IsShown(), "  off: hidden")
+
+roster({ raid = true, leader = true, units = { { guid = "Player-1-0000000A", name = "Brisa Ventclair" } } })
+enter("raid", 409)
+check(bar:IsShown(), "back in a raid: shown")
+PP.Settings.SetRaidToolsRaid(false)
+eq(rawget(ParsePartoutDB, "raidToolsRaid"), false, "Raids off: saved")
+eq(Gate.Runs("tools", "raid"), false, "  Runs says no")
+check(not bar:IsShown(), "  hidden")
+PP.Settings.SetRaidToolsRaid(true)
+eq(rawget(ParsePartoutDB, "raidToolsRaid"), nil, "  on, the default: not saved")
+check(bar:IsShown(), "  shown again")
 
 -- ===================== Off: Disable =====================
 PP.Settings.SetRaidTools(false)
@@ -444,9 +539,18 @@ page.frame:Show()
 local T = PP.Options._test
 check(T.raidTools:GetParent() == page.frame, "the bar's switch on « Raid et donjons »")
 check(T.raidTools:GetChecked(), "  checked")
+check(T.raidToolsRaid:GetChecked() and not T.raidToolsDungeon:GetChecked() and not T.raidToolsWorld:GetChecked(),
+    "  where: raids only, by default")
+T.raidToolsWorld:SetChecked(true)
+T.raidToolsWorld._scripts.OnClick(T.raidToolsWorld)
+eq(rawget(ParsePartoutDB, "raidToolsWorld"), true, "  Monde extérieur ticked: saved")
+T.raidToolsWorld:SetChecked(false)
+T.raidToolsWorld._scripts.OnClick(T.raidToolsWorld)
+eq(rawget(ParsePartoutDB, "raidToolsWorld"), nil, "  unticked: not saved")
 eq(#T.raidToolsSeconds, 3, "  three pulls")
 PP.Settings.SetRaidTools(false)
 check(not T.raidToolsMarks:IsEnabled() and not T.raidToolsLock:IsEnabled(), "  off: its settings greyed")
+check(not T.raidToolsRaid:IsEnabled() and not T.raidToolsWorld:IsEnabled(), "  and where it shows")
 check(not T.raidToolsSeconds[1]:IsEnabled(), "  and the pulls")
 PP.Settings.SetRaidTools(true)
 check(T.raidToolsMarks:IsEnabled() and T.raidToolsSeconds[1]:IsEnabled(), "  on: live")
