@@ -67,6 +67,7 @@ ArmoryDemo.lua
 Window.lua
 BankPanel.lua
 BankDemo.lua
+BankGuildTab.lua
 Releases.lua
 WhatsNew.lua
 GuildTab.lua

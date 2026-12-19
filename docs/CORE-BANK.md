@@ -538,9 +538,13 @@ answer cooldown.
 ### 7.7 PR D2: the side tab on `GuildBankFrame`
 
 - `Blizzard_GuildBankUI` loads on demand. The tab is built at its `ADDON_LOADED`, or at once if
-  it is already loaded. It is our own `RightSideTabTemplate` button, parented to
-  `GuildBankFrame`, outside Blizzard's `BankTabs` and `Tabs` arrays, shown with the frame
-  (`HookScript("OnShow")`) and placed at once when the frame is already shown.
+  it is already loaded. It is our own frame, parented to `GuildBankFrame`, outside Blizzard's
+  `BankTabs` and `Tabs` arrays, shown with the frame (`HookScript("OnShow")`) and placed at once
+  when the frame is already shown.
+- **Drawn as the vault's own tabs** (PR D2): the 42 × 50 `UI-GuildBankFrame-Tab` frame and its
+  check button with the quick-slot ring, as `GuildBankTabTemplate` draws them and as our window's
+  rail already does. This plan first named `RightSideTabTemplate`, before the window took the
+  vault's look (#220); the spellbook's tab art would stand out under the vault's own tabs.
 - **Its place (V8):** under the lowest **shown** `GuildBankTab<n>` (one to eight, enabled or
   not: the money log disables them without hiding them), or at the first tab's place when none
   shows. Blizzard's `UpdateTabs` shows and hides them from many paths (a purchase, the leader's
@@ -550,12 +554,22 @@ answer cooldown.
 - Its icon is Parse Partout's logo, and its tooltip « Banques Parse Partout ». A click opens our
   window on the bank of the guild whose vault this is, decided as `BankRecord`'s vault does
   (`API.GuildKey()`, then `bankSources[Bank.NameKey(guild)]`, V8):
-  - Parse Partout's own vault: the guild's bank at the player's rank;
+  - Parse Partout's own vault: the guild's bank at the player's rank (while the roster isn't
+    read, the rank is unknown: nothing opens, one line says why);
   - a core's bank guild: that core's bank, its empty state when no snapshot is held yet. Never
-    another bank.
+    another bank: `Panel.Open(key, true)` pins the bank until the window closes, and the window
+    keeps it among its bank tabs meanwhile, whichever is selected, so the player can switch
+    away and back (Codex on #225).
+  - The tab is checked while the window shows that bank; a second click closes the window it
+    opened, docked or not (Codex on #225). A window `/pp banque` opened on that bank is docked,
+    never closed, by the click.
 - **Docking (V9):** our window is placed with its own `SetPoint` beside the vault's right edge,
-  clear of the vault's side tabs and ours, or in its usual place when it wouldn't fit on screen.
-  The docked place is never saved over the player's `bankWindowPoint`. `Dock.lua` isn't used.
+  `Panel.DOCK_GAP` (44) from it, clear of the vault's side tabs and ours (42 wide from the edge,
+  -1), or in its usual place when it wouldn't fit on screen, our rail included. The docked place
+  is never saved over the player's `bankWindowPoint`. `Dock.lua` isn't used. A drag undocks it
+  and saves the new place; hiding undocks it, so `/pp banque` next opens it at the player's
+  place. **The vault closing closes a docked window** (it would stay hung on a hidden frame); an
+  undocked one stays.
 - The tab is not shown on a vault whose guild is neither Parse Partout nor a core's bank guild.
 - A hidden tab gets no `OnUpdate`, so its showing is decided apart from its placing: the frame's
   `OnShow`, the end of combat and the switch turned on show it again while the vault stays open;
@@ -782,7 +796,19 @@ only between the owner's own characters, never on GUILD or a channel.
   - combat or a loading screen: the window closes and won't open, one line says why;
   - on the bank alt outside Parse Partout: the account's banks, the guild bank with its rank;
   - Bugsy shows nothing.
-- **D2 (section 7.7):** the side tab on `GuildBankFrame`.
+- **D2 (section 7.7):** the side tab on `GuildBankFrame`:
+  - at Parse Partout's vault: the tab under the last bought tab, the logo, its tooltip; a click
+    opens the guild's bank at your rank, docked to the right of the vault, the tab checked; a
+    second click closes it;
+  - the leader's purchase tab, the logs and the money log (tabs disabled, not hidden): the tab
+    stays under the lowest one shown;
+  - the vault closed: the docked window closes; `/pp banque` then opens it at its own place;
+    a dragged window keeps its new place;
+  - a smaller screen (or a higher UI scale): no room to the right, the window at its own place;
+  - on a bank character at a core's bank guild's vault: the tab opens that core's bank, its
+    empty state before any record; another guild's vault: no tab;
+  - combat at the vault: the tab hides, and comes back after;
+  - Bugsy shows nothing.
 
 ## 12. Settled with Codex, and the owner's open call
 

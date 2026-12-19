@@ -15,6 +15,9 @@ Release notes are in French first, then English.
   (Matériaux, Consommables, Équipement, Recettes, Autre), un seul ou trois côte à côte, avec une
   recherche, leur or et l'âge du relevé. Un relevé plus récent annoncé est demandé dès que vous
   ouvrez la banque. Lecture seule ; jamais en combat ni pendant un écran de chargement.
+- **Au coffre de guilde**, un onglet de plus sous ceux du coffre, au logo de Parse Partout,
+  ouvre la fenêtre des banques à côté : la banque de la guilde à votre rang au coffre de Parse
+  Partout, celle du core au coffre de sa guilde de banque.
 - **/pp banque texte** donne la même liste en texte ; sur un personnage banquier, hors de la
   guilde, les banques que votre compte a relevées.
 - La guilde de banque d'un core est, par défaut, celle qui porte son nom (Parse Orange pour
@@ -46,6 +49,9 @@ Release notes are in French first, then English.
   Recipes, Other), one or three side by side, with a search, their gold and the record's age. A
   newer record announced is asked for as soon as you open the bank. Read only; never in combat or
   during a loading screen.
+- **At the guild vault**, one more tab under the vault's own, with Parse Partout's logo, opens
+  the bank window beside it: the guild's bank at your rank at Parse Partout's vault, the core's
+  bank at its bank guild's vault.
 - **/pp bank text** gives the same list as text; on a bank character, outside the guild, the
   banks your account recorded.
 - A core's bank guild is, by default, the one named after it (Parse Orange for Orange). Its lead

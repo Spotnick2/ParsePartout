@@ -120,6 +120,10 @@ end
 -- Côte à côte unless the player chose Un onglet (the owner, #220: raiders
 -- see materials and consumables at once).
 local function view() return db().bankView == "single" and "single" or "combined" end
+-- The bank the vault's side tab asked for (D2, 7.7): shown even when this
+-- account holds no snapshot of it (its empty state), never another bank.
+-- Until the window closes.
+local pinned
 local function savePoint()
     local left, top = frame:GetLeft(), frame:GetTop()
     if left and top and not frame.docked then db().bankWindowPoint = { x = left, y = top } end
@@ -539,7 +543,8 @@ local function build()
 
     f:SetScript("OnShow", function() Panel.Draw() end)
     f:SetScript("OnHide", function()
-        demo = nil
+        demo, pinned = nil, nil
+        if f.docked then place() end           -- next time, the player's own place
         if GameTooltip:GetOwner() and (GameTooltip:GetOwner():GetParent() == child
             or GameTooltip:GetOwner() == ageBtn) then GameTooltip:Hide() end
     end)
@@ -856,6 +861,16 @@ function Panel.Draw()
     if not list then list, why = PP.BankLive.Banks() end
     local b
     if list then
+        -- The pinned bank stays among the bank tabs until the window closes,
+        -- whichever is selected (Codex on #225): the player can come back.
+        local has = false
+        for _, x in ipairs(list) do if x.key == pinned then has = true end end
+        if pinned and not has then
+            local copy = { outside = list.outside }
+            for i, x in ipairs(list) do copy[i] = x end
+            copy[#copy + 1] = { key = pinned, holders = 0 }
+            list = copy
+        end
         for _, x in ipairs(list) do if x.key == db().bankShown then b = x end end
         b = b or list[1]
     end
@@ -980,16 +995,24 @@ local function blocked()
     return API.InCombat() or PP.BankLive.Loading()
 end
 
--- Opens the window, on `key` when given (else the last bank shown).
-function Panel.Open(key)
+-- Opens the window, on `key` when given (else the last bank shown). `exact`
+-- (the vault's side tab): that bank or its empty state, never another.
+function Panel.Open(key, exact)
     if not Panel.On() then API.Print(L("BANK_LIST_OFF")); return false end
     if blocked() then API.Print(L("BANK_WINDOW_COMBAT")); return false end
     if not frame then build(); place() end
     if key then db().bankShown = key end
+    pinned = exact and key or nil
     if frame:IsShown() then Panel.Draw() else frame:Show() end
     if shownKey and not demo then PP.BankLive.Want(shownKey) end
     return true
 end
+
+-- The bank on screen, and whether the window is docked beside the vault.
+function Panel.ShownKey() return Panel.IsShown() and shownKey or nil end
+function Panel.Docked() return Panel.IsShown() and frame.docked == true end
+-- The bank the vault's side tab opened the window on, while it is open.
+function Panel.Pinned() return Panel.IsShown() and pinned or nil end
 
 function Panel.Close()
     if frame and frame:IsShown() then frame:Hide() end
@@ -1016,13 +1039,20 @@ function Panel.Refresh()
 end
 
 -- Docked beside another frame (the vault, D2): our own SetPoint, never saved
--- over the player's place (V9). Too wide for the screen: the usual place.
+-- over the player's place (V9), clear of the vault's side tabs and ours (42
+-- wide from its right edge, -1). Too wide for the screen, our rail
+-- included: the usual place. Undocked when the window hides or is dragged.
+Panel.DOCK_GAP = 44
+Panel.RAIL_W = 41
 function Panel.DockBeside(other)
     if not frame or not other then return end
     local right, sw = other:GetRight(), UIParent:GetWidth()
-    if not right or not sw or right + 40 + Panel.WIDTH > sw then return place() end
+    if not right or not sw or right + Panel.DOCK_GAP + Panel.WIDTH + Panel.RAIL_W > sw then
+        if frame.docked then place() end
+        return
+    end
     frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", other, "TOPRIGHT", 40, 0)
+    frame:SetPoint("TOPLEFT", other, "TOPRIGHT", Panel.DOCK_GAP, 0)
     frame.docked = true
 end
 
