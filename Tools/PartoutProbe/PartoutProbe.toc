@@ -23,4 +23,5 @@ Comptes.lua
 Banque.lua
 Raid.lua
 Outils.lua
+Signaux.lua
 Soir.lua
