@@ -362,6 +362,7 @@ function Settings.SetBank(on)
     PP.BankRecord.Toggled()
     PP.BankLive.Toggled()
     PP.BankPanel.Toggled()
+    PP.BankGuildTab.Update()
     PP.Annuaire.Refresh()
     PP.Options.Refresh()
 end

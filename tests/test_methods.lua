@@ -283,6 +283,22 @@ local ap = PP.Annuaire.Panel()
 if ap.bank:IsShown() then click(ap.bank) end
 PP.BankPanel.Close()
 
+-- The vault's side tab (D2): built on a stub GuildBankFrame, shown, placed,
+-- its tooltip and click (docking), watched, the vault closing.
+UIParent:SetSize(2400, 1350)
+local vault = CreateFrame("Frame", "GuildBankFrame", UIParent)
+vault._right = 766
+for i = 1, 3 do CreateFrame("Frame", "GuildBankTab" .. i, vault) end
+vault:Hide()
+WoW.fire("ADDON_LOADED", "Blizzard_GuildBankUI")
+vault:Show()
+local vt = PP.BankGuildTab._test.tab()
+vt.button._scripts.OnEnter(vt.button)
+vt.button._scripts.OnLeave(vt.button)
+click(vt.button)
+WoW.tick(PP.BankGuildTab.WATCH + 0.01)
+vault:Hide()
+
 local recorded = Kit.checkMethods({ allow = {
     ["Frame:ScrollToNearest"] = "ScrollBoxListMixin:ScrollToNearest, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:813)",
     ["Frame:SetDataProvider"] = "ScrollBoxListMixin:SetDataProvider, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:703, ScrollTemplates.xml:4)",
