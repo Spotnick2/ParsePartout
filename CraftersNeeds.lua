@@ -32,7 +32,6 @@ ParsePartout.CraftersNeeds = {
         [14] = { en = "Arclight Spanner", fr = "Clé plate" },
         [15] = { en = "Gyromatic Micro-Adjustor", fr = "Micro-ajusteur gyromatique" },
         [162] = { en = "Blacksmith Hammer", fr = "Marteau de forgeron" },
-        [165] = { en = "Mining Pick", fr = "Pioche de mineur" },
         [373] = { en = "Runed Copper Rod", fr = "Bâtonnet runique en cuivre" },
         [374] = { en = "Runed Silver Rod", fr = "Bâtonnet runique en argent" },
         [375] = { en = "Runed Golden Rod", fr = "Bâtonnet runique en or" },

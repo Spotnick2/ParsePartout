@@ -38,6 +38,8 @@ Release notes are in French first, then English.
   **Buffs** de la barre d'outils fait de même à tout moment. Jamais en combat, et un membre
   dont les buffs ne se lisent pas n'est jamais nommé. Désactivé par défaut : Options > Parse
   Partout > Raid et donjons.
+- **Artisans :** les données des recettes nettoyées de sept sorts qui ne sont pas des recettes.
+  La liste ne change pas.
 
 ---
 
@@ -73,6 +75,8 @@ Release notes are in French first, then English.
   per buff with the names and their group. The tools bar's **Buffs** button does the same at
   any time. Never in combat, and a member whose buffs can't be read is never named. Off by
   default: Options > Parse Partout > Raids and dungeons.
+- **Crafters:** the recipe data cleaned of seven spells that aren't recipes. The list doesn't
+  change.
 
 ## v1.10.0
 
