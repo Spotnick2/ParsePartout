@@ -27,7 +27,7 @@ Release notes are in French first, then English.
   raccourci clavier ; la marque suivante, l'appel et le pull ont les leurs dans les
   raccourcis du jeu, sous « Parse Partout ». Chaque marque y a aussi le sien : il marque
   la créature sous la souris, sinon votre cible, même en combat, comme celui de la marque
-  suivante.
+  suivante ; avec Maj, son marqueur au sol sous la souris.
   Désactivée par défaut : Options > Parse Partout > **Barre d'outils de raid**.
 
 ---
@@ -54,7 +54,7 @@ Release notes are in French first, then English.
   action bars, each button shows its key binding; the next mark, the ready check and the pull
   have their own in the game's Key Bindings, under "Parse Partout". Each mark has one there
   too: it marks the creature under the mouse, else your target, even in combat, as the next
-  mark's does.
+  mark's does; with Shift, its ground marker under the mouse.
   Off by default: Options > Parse Partout > **Raid tools bar**.
 
 ## v1.10.0

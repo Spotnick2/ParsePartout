@@ -479,9 +479,13 @@ its key in its top right, the way action bars do (`ActionBarActionButtonMixin:Up
     marker; Shift-left clears every mark (its right click did before).
   - **Switch:** `raidToolsGround`, on by default, under the marks: off, no right click on a
     mark, no gold line, and « Effacer »'s right click clears every mark as before.
-  - **Not done:** Shift + a mark's key for the ground marker at the cursor
-    (`/wm [mod:shift,@cursor]`): it needs Shift-key to reach the key's binding, which M15c
-    measures first.
+  - **Shift + a mark's key** (#241's keys): its ground marker under the mouse, no circle,
+    `/wm [mod:shift,@cursor] <n>` then `/tm [nomod:shift,@mouseover,exists][nomod:shift] <m>`.
+    M15c measured that Shift + the key reaches the key's override (when the player bound
+    nothing to Shift + that key: the client's own rule). With the ground markers off, the key's
+    macro is the mark alone.
+  - **Measured (M15c, run #888):** the toggles, the client's placement and Esc, in combat
+    too, on the bar's own skull.
   - **The bar turned off in a fight** (Codex on #232): the cover stops the mouse at once, but
     Suivante's key keeps marking until the fight ends. An override binding can't be cleared
     in combat, and secure code can't read the cover there (an unprotected frame:

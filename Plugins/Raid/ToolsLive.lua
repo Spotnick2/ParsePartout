@@ -61,6 +61,7 @@ local function slash(name, fallback)
     return s
 end
 Live.TM = slash("SLASH_TARGET_MARKER1", "/tm")
+Live.WM = slash("SLASH_WORLD_MARKER1", "/wm")
 local appliedKeys, keysPending     -- Suivante's override keys as set, and a change waiting for combat's end
 local buttons = {}
 local nextKey, markKeys           -- the keys' hidden buttons (#241), never laid out
@@ -261,14 +262,23 @@ end
 
 -- A key's hidden button (#241): /tm on the unit under the mouse, else the
 -- target (M15: it sets, never toggles).
-local function keyButton(name, m)
+local function keyButton(name)
     local b = CreateFrame("Button", name, bar, "SecureActionButtonTemplate")
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("useOnKeyDown", false)
     b:SetAttribute("*type1", "macro")
     b:Hide()
-    if m then b:SetAttribute("*macrotext1", Live.TM .. " [@mouseover,exists][] " .. m) end
     return b
+end
+
+-- A mark's key (#241): the unit under the mouse, else the target. With the
+-- ground markers on, Shift + the key places its ground marker under the
+-- mouse, no circle (M15c: Shift-key reaches the key's override when the
+-- player bound nothing to it), and marks nothing.
+local function markMacro(m)
+    if not groundOn() then return Live.TM .. " [@mouseover,exists][] " .. m end
+    return Live.WM .. " [mod:shift,@cursor] " .. Tools.GROUND[m] .. "\n"
+        .. Live.TM .. " [nomod:shift,@mouseover,exists][nomod:shift] " .. m
 end
 
 -- A ping (#234): a macro running /ping with the client's number, since an
@@ -375,6 +385,7 @@ local function groundActions()
     end
     buttons.clear:SetAttribute("type2", on and "worldmarker" or "raidtarget")
     buttons.clear:SetAttribute("action2", on and "clear" or "clear-all")
+    for m, k in pairs(markKeys or {}) do k:SetAttribute("*macrotext1", markMacro(m)) end
 end
 -- The gold lines: insecure textures, so in combat too.
 local function placed()
@@ -573,7 +584,7 @@ local function build()
     nextKey = keyButton(Live.NEXT_KEY)
     nextKey:SetScript("PostClick", nextKeyed)
     markKeys = {}
-    for _, m in ipairs(Tools.MARKS) do markKeys[m] = keyButton(Live.MARK_KEY .. m, m) end
+    for _, m in ipairs(Tools.MARKS) do markKeys[m] = keyButton(Live.MARK_KEY .. m) end
     setCursor(1)
 
     for _, p in ipairs(Tools.PINGS) do buttons[p.key] = pingButton(p) end

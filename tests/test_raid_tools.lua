@@ -934,8 +934,15 @@ end
 do
     local MK = Live._test.markKeys()
     eq(MK[8]:GetName(), Live.MARK_KEY .. 8, "the skull's key has its own button")
-    eq(MK[8]:GetAttribute("*macrotext1"), "/tm [@mouseover,exists][] 8", "  on the unit under the mouse, else the target")
-    eq(MK[3]:GetAttribute("*macrotext1"), "/tm [@mouseover,exists][] 3", "  the diamond's")
+    eq(MK[8]:GetAttribute("*macrotext1"), "/wm [mod:shift,@cursor] 8\n/tm [nomod:shift,@mouseover,exists][nomod:shift] 8",
+        "  on the unit under the mouse, else the target; Shift: its ground marker under the mouse (M15c)")
+    eq(MK[1]:GetAttribute("*macrotext1"), "/wm [mod:shift,@cursor] 5\n/tm [nomod:shift,@mouseover,exists][nomod:shift] 1",
+        "  the star's: its own ground marker, 5")
+    PP.Settings.SetRaidToolsGround(false)
+    eq(MK[3]:GetAttribute("*macrotext1"), "/tm [@mouseover,exists][] 3", "  the ground markers off: the mark alone")
+    PP.Settings.SetRaidToolsGround(true)
+    eq(MK[3]:GetAttribute("*macrotext1"), "/wm [mod:shift,@cursor] 3\n/tm [nomod:shift,@mouseover,exists][nomod:shift] 3",
+        "  on again: Shift back")
     KEYS.RAIDTARGET8 = "CTRL-8"
     WoW.fire("UPDATE_BINDINGS")
     eq(B.mark8.hotkey:GetText(), "s:CTRL-8", "no key of ours: the game's on the skull")
@@ -950,7 +957,7 @@ do
     WoW.pressKey("F8", false)
     MOUSEOVER = false
     eq(#WoW.secureActions, 1, "  a press: one action, on the release")
-    eq(WoW.secureActions[1].macrotext, "/tm [@mouseover,exists][] 8", "  the /tm macro")
+    eq(WoW.secureActions[1].macrotext, MK[8]:GetAttribute("*macrotext1"), "  its macro")
     PP.Settings.SetRaidToolsMarks(false)
     check(not WoW.overrideBindings.F8, "  the marks off: released")
     newChat()
