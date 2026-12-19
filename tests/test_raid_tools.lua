@@ -136,7 +136,7 @@ eq(skull:GetAttribute("type"), nil, "  no bare type")
 eq(B.mark1:GetAttribute("marker"), 1, "the star: marker 1")
 eq(B.clear:GetAttribute("type1") .. " " .. B.clear:GetAttribute("action1"), "raidtarget clear", "Effacer: left clears")
 eq(B.clear:GetAttribute("type2") .. " " .. B.clear:GetAttribute("action2"), "raidtarget clear-all", "  right clears every mark")
-eq(B.next:GetAttribute("type1") .. " " .. B.next:GetAttribute("action1"), "raidtarget set", "Suivante: left sets")
+eq(B.next:GetAttribute("*type1") .. " " .. B.next:GetAttribute("*action1"), "raidtarget set", "Suivante: left sets, modified or not")
 eq(B.next:GetAttribute("type2"), nil, "  no type2: a right click marks nothing")
 eq(B.next:GetAttribute("marker"), 8, "  starts on the skull")
 local n = #WoW.secureActions
@@ -154,6 +154,15 @@ next()
 eq(Live._test.cursor(), 2, "  a release with a target advances")
 next("MiddleButton")
 eq(Live._test.cursor(), 2, "  a middle release: nothing")
+IsShiftKeyDown = function() return true end
+n = #WoW.secureActions
+next()
+IsShiftKeyDown = nil
+eq(#WoW.secureActions, n + 1, "  a Shift-left release marks too")
+eq(Live._test.cursor(), 3, "  and advances with its mark")
+next("RightButton")
+next()
+eq(Live._test.cursor(), 2, "  (back on the cross)")
 eq(B.next:GetAttribute("marker"), 7, "  the cross next")
 eq(B.next.icon:GetTexture(), ICON .. 7, "  its icon with it")
 TARGET = false
@@ -353,6 +362,14 @@ eq(blocked(), 0, "a drag ending in combat: nothing refused")
 check(bar._moving, "  still moving until the end of combat")
 regen()
 check(not bar._moving, "  stopped at the end of combat")
+PP.db.raidToolsPos = nil
+handle._scripts.OnDragStart(handle)
+WoW.fire("PLAYER_REGEN_DISABLED")     -- its handlers run before the lockdown
+WoW.combat = true
+check(not bar._moving, "a fight starting mid-drag: the drag stopped before the lockdown")
+check(PP.db.raidToolsPos ~= nil, "  its place saved")
+eq(blocked(), 0, "  nothing refused")
+regen()
 PP.Settings.SetRaidToolsLock(true)
 handle._scripts.OnDragStart(handle)
 check(not bar._moving, "locked: the handle doesn't drag")

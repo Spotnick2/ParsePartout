@@ -37,6 +37,10 @@ local cursor = 1
 local countdownUntil, countdownToken
 local moving = false     -- a drag started; its stop, refused in combat, waits
 local waiter = CreateFrame("Frame")
+-- While a drag runs: PLAYER_REGEN_DISABLED, whose handlers still run before
+-- the lockdown, stops it there, so a fight never starts with the bar on the
+-- cursor. A drag still running in the lockdown stops at its end (reconcile).
+local dragWatch = CreateFrame("Frame")
 
 local function L(key, ...) return PP.L(key, ...) end
 
@@ -178,6 +182,7 @@ local function build()
         if PP.db.raidToolsLock or Gate.InCombat() then return end
         bar:StartMoving()
         moving = true
+        API.RegisterEvents(dragWatch, { "PLAYER_REGEN_DISABLED" })
     end)
     -- A drag that ends in combat can't stop there (the bar parents secure
     -- buttons): it stops, and its place is saved, at the end of combat.
@@ -205,8 +210,10 @@ local function build()
     buttons.next = secure(function()
         return L("RAID_TOOLS_NEXT"), L("RAID_TOOLS_NEXT_TIP", markName(Tools.ORDER[cursor]))
     end)
-    buttons.next:SetAttribute("type1", "raidtarget")
-    buttons.next:SetAttribute("action1", "set")
+    -- "*": a Shift, Ctrl or Alt left click marks too, so no advance ever
+    -- goes without its mark (a bare type1 matches no modified click).
+    buttons.next:SetAttribute("*type1", "raidtarget")
+    buttons.next:SetAttribute("*action1", "set")
     buttons.next.arrow = buttons.next:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     buttons.next.arrow:SetPoint("BOTTOMRIGHT", -1, 1)
     buttons.next.arrow:SetText(">")
@@ -229,6 +236,7 @@ end
 function Live.StopMoving()
     if not moving then return end
     moving = false
+    dragWatch:UnregisterEvent("PLAYER_REGEN_DISABLED")
     bar:StopMovingOrSizing()
     local point, _, rel, x, y = bar:GetPoint(1)
     if type(point) == "string" and type(rel) == "string" and type(x) == "number" and type(y) == "number" then
@@ -304,6 +312,9 @@ local function reconcile(regen)
     refresh()
 end
 waiter:SetScript("OnEvent", function() reconcile(true) end)
+dragWatch:SetScript("OnEvent", function()
+    if not API.InCombat() then Live.StopMoving() end
+end)
 
 --------------------------------------------------------------------------------
 -- The events, registered while the feature is on.

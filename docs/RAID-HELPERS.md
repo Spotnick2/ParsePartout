@@ -411,7 +411,7 @@ would act on every button):
 |---|---|
 | A mark | `*type1` `raidtarget`, `action` `set`, `shift-action1` `clear`, `marker` its index |
 | « Effacer » | `type1` `raidtarget`, `action1` `clear`; `type2` `raidtarget`, `action2` `clear-all` |
-| « Suivante » | `type1` `raidtarget`, `action1` `set`, `marker` the order's current mark; no `type2` |
+| « Suivante » | `*type1` `raidtarget`, `*action1` `set` (a modified left click marks too, so no advance goes without its mark), `marker` the order's current mark; no `type2` |
 
 - `set` never toggles: a second click on a target already wearing that mark keeps it. It
   compares the secret `GetRaidTargetIndex` in secure code, which M13 measured working, in and out
@@ -462,8 +462,10 @@ would act on every button):
   stopped, the countdown's label timer dropped. Out of combat the driver is unregistered and
   the bar hidden at once; in combat that waits for the reconcile, and the bar's mark buttons,
   which can't be hidden, are dimmed meanwhile.
-- **A drag that ends in combat**: `StopMovingOrSizing` is refused on a frame parenting secure
-  buttons, so the bar is stopped, and its place saved, by the reconcile at the end of combat.
+- **A drag and combat**: `StopMovingOrSizing` is refused on a frame parenting secure buttons in
+  the lockdown, so a fight starting mid-drag stops the drag at `PLAYER_REGEN_DISABLED`, whose
+  handlers run before the lockdown (unmeasured here: checklist item 7); a drag still running in
+  the lockdown is stopped, and its place saved, by the reconcile at the end of combat.
 - **Settings while it runs**: `Raid.Refresh()` calls nothing for a feature that stays on in the
   same context, so the feature has its own `Apply()`, called by its setters and on a language
   change (`PP.Raid.Apply(key)` when the plugin is loaded): the sections' layout, the pull's
@@ -510,5 +512,6 @@ de raid » first (off by default).
 6. Removed from the raid (in combat too) it hides; **invited back and converted to a raid, it
    shows again** (M13 read it too early, still a party).
 7. Dragged by the emblem, it stays there after a `/reload`; « Verrouiller la barre » stops the
-   drag. The marks or the pull section off: the bar narrower; both off: gone.
+   drag. A pull in the middle of a drag: the bar stops there, never following the cursor
+   through the fight. The marks or the pull section off: the bar narrower; both off: gone.
 8. Turned off in a fight: Appel and Pull greyed, the bar dimmed, gone at the end of the fight.
