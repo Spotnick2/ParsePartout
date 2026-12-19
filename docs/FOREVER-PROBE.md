@@ -679,14 +679,22 @@ wanted RAID, failed on that alone). No action was blocked and the client gave no
     PARTY, every round's `end` line included. Step 7's check reads `end heard false`, but
     that was an early snapshot: Next was pressed at 512156.5, before `READY_CHECK_FINISHED` at
     512180.8, and the `end` line was sent and heard at 512181.1 (Codex on #247).
-  - **On the other client:** the owner saw all six lines of the first round (step 5) and the
-    RAID lines (step 13).
+  - **On the other client:** the owner saw all six RAID lines of the first round (step 5: the
+    group was a raid from the start, though step 1 asked for a party). Step 11 asked to
+    convert to a raid; the owner turned the raid into a party instead, so step 12's round went
+    out on PARTY, and step 13's Yes, to a prompt that still says RAID, is the answer after that
+    PARTY round.
 
-  The `start` line went out from the `READY_CHECK` callback about a second after the click,
-  not inside it. So out of an instance, a group line sent from that event gets through **on
-  the client that started the check**. This holds whatever started it there (a click, a
-  key, the raid frame, `/readycheck`), since the event doesn't come from the click. **Not
-  measured: sending in answer to a check another client started.** Run #901's two checks with
+  **The timings** (the sender's log, 0.1 s precision): each `READY_CHECK` came about 0.2 s
+  after its « Appel » click, and its `start` line went out in that callback, not inside the
+  click; the separate timer's `late` line went out about 1 s after the click; step 7's `end`
+  was sent at 512180.8 (`READY_CHECK_FINISHED`) and heard at 512181.1.
+
+  So out of an instance, a group line sent from `READY_CHECK` gets through **on the client
+  that started the check**, measured with the check started by the « Appel » click. That the
+  same holds for a check started by a key, the raid frame or `/readycheck` is an
+  extrapolation: the event isn't the click's own call stack, but those paths weren't run.
+  **Not measured: sending in answer to a check another client started.** Run #901's two checks with
   `mine=false` sent no `start` line, since the probe sends it only after its own click. The
   report (#205) never sends then.
 - **`C_ChatInfo.InChatMessagingLockdown()` was false** and **`C_Secrets.ShouldAurasBeSecret()`
