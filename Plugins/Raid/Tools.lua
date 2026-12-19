@@ -54,6 +54,15 @@ function Tools.Permission(leader, assistant, isSecret)
     return unknown and "unknown" or "no"
 end
 
+-- Who may mark (#229): in a raid, as Permission; in a party, anyone (the
+-- game's rule, as its raid manager has it; RAID-HELPERS.md 8.6 checks it on
+-- Forever). A secret or missing raid read: unknown.
+function Tools.MarkPermission(inRaid, leader, assistant, isSecret)
+    if isSecret(inRaid) or type(inRaid) ~= "boolean" then return "unknown" end
+    if not inRaid then return "yes" end
+    return Tools.Permission(leader, assistant, isSecret)
+end
+
 -- The buttons shown, left to right, from the two sections' switches.
 function Tools.Layout(marks, pull)
     local keys = {}

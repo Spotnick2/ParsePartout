@@ -27,10 +27,13 @@ Gate.ADDON = "ParsePartout_Raid"
 
 -- The built features, one row each: its key, its setting, and the instance
 -- types (IsInInstance's second return) it runs in. The plugin reads `where`
--- from here, so the two can't disagree.
+-- from here, so the two can't disagree. A type's value is true, or the
+-- setting that chooses it (the bar's content, #229: "none" is the world
+-- outside instances).
 Gate.FEATURES = {
     { key = "repair", setting = "raidRepair", where = { raid = true } },
-    { key = "tools", setting = "raidTools", where = { raid = true } },
+    { key = "tools", setting = "raidTools",
+        where = { raid = "raidToolsRaid", party = "raidToolsDungeon", none = "raidToolsWorld" } },
 }
 
 -- "idle", "waiting" (for the end of combat), "loaded" or "refused".
@@ -60,11 +63,13 @@ local function feature(key)
 end
 
 -- Whether a feature should run in an instance type: the module and its own
--- switch on, and the type one of its `where`.
+-- switch on, and the type one of its `where`, true or its setting on.
 function Gate.Runs(key, kind)
     local f = feature(key)
-    if not f or not Gate.Enabled() then return false end
-    return PP.db[f.setting] ~= false and f.where[kind] == true
+    if not f or not Gate.Enabled() or PP.db[f.setting] == false then return false end
+    local w = f.where[kind]
+    if type(w) == "string" then return PP.db[w] == true end
+    return w == true
 end
 
 -- Whether any feature runs in this instance type.

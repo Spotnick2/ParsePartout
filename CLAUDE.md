@@ -365,11 +365,13 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `Tools.lua` (pure) and `ToolsLive.lua`, the raid tools bar #206, `raidTools` **off by
   default**: the eight marks, « Effacer », « Suivante » (skull, cross, moon, square) as
   Blizzard's secure `raidtarget` action, « Appel » and « Pull » (`C_PartyInfo`), shown by an
-  `[@raid1,exists]` driver, dimmed and greyed only without leader or assistant, never for
+  `[@raid1,exists]`/`[@party1,exists]` driver in the content ticked (`raidToolsRaid`,
+  `raidToolsDungeon`, `raidToolsWorld`, #229; in a party anyone marks), dimmed and greyed only
+  without leader or assistant, never for
   combat; one `reconcile` changes the protected side, out of combat or at its end (Disable,
   Apply, a drag's stop); its place `raidToolsPos`). **`RaidGate.lua`**
-  loads it: `Gate.FEATURES` (each feature's key, setting and instance types, which the
-  plugin reads), the switch `raidHelpers` on, a feature on and running in `IsInInstance`'s type,
+  loads it: `Gate.FEATURES` (each feature's key, setting and instance types, a type's value
+  `true` or the setting that chooses it, which the plugin reads), the switch `raidHelpers` on, a feature on and running in `IsInInstance`'s type,
   out of combat (the lockdown OR `UnitAffectingCombat("player")`: after a `/reload` in combat the
   lockdown reads false at the world entry, raidseul run #816), at every
   `PLAYER_ENTERING_WORLD` and switch change; a refusal recorded once, never retried;

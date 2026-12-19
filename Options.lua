@@ -559,13 +559,24 @@ page("OPTIONS_RAID", function(f, p)
         PP.Settings.SetRaidRepairThreshold)
     Options._test.raidThreshold = group
 
-    -- The raid tools bar (#206, section 8): opt-in, its sections, the pull's
-    -- seconds and the lock under it.
+    -- The raid tools bar (#206, section 8): opt-in, where it shows (#229), its
+    -- sections, the pull's seconds and the lock under it.
     local tools = check(f, lastThreshold, -28, -16, "raidTools", "OPTIONS_RAID_TOOLS",
         function() return PP.db.raidTools == true end, PP.Settings.SetRaidTools, on("raidHelpers"))
     local toolsHint = hint(f, tools, "OPTIONS_RAID_TOOLS_HINT")
     local function toolsOn() return PP.db.raidHelpers ~= false and PP.db.raidTools == true end
-    local marks = check(f, toolsHint, -4, -4, "raidToolsMarks", "OPTIONS_RAID_TOOLS_MARKS", on("raidToolsMarks"),
+    local where = label(f, "OPTIONS_RAID_TOOLS_WHERE", "GameFontNormal")
+    where:SetPoint("TOPLEFT", toolsHint, "BOTTOMLEFT", 0, -10)
+    local prev = where
+    for _, w in ipairs({ { "raidToolsRaid", "OPTIONS_RAID_TOOLS_IN_RAID", PP.Settings.SetRaidToolsRaid },
+        { "raidToolsDungeon", "OPTIONS_RAID_TOOLS_IN_DUNGEON", PP.Settings.SetRaidToolsDungeon },
+        { "raidToolsWorld", "OPTIONS_RAID_TOOLS_IN_WORLD", PP.Settings.SetRaidToolsWorld } }) do
+        local box = check(f, where, 0, 0, w[1], w[2], function() return PP.db[w[1]] == true end, w[3], toolsOn)
+        box:ClearAllPoints()
+        box:SetPoint("LEFT", prev, "RIGHT", prev == where and 6 or 14, 0)
+        prev = box.text or box
+    end
+    local marks = check(f, where, -4, -12, "raidToolsMarks", "OPTIONS_RAID_TOOLS_MARKS", on("raidToolsMarks"),
         PP.Settings.SetRaidToolsMarks, toolsOn)
     local pull = check(f, marks, 0, -2, "raidToolsPull", "OPTIONS_RAID_TOOLS_PULL", on("raidToolsPull"),
         PP.Settings.SetRaidToolsPull, toolsOn)

@@ -108,7 +108,9 @@ Gate.FEATURES = {
 }
 ```
 
-`where` holds `IsInInstance()`'s instance types the feature runs in (`raid`, `party`). It lives
+`where` holds `IsInInstance()`'s instance types the feature runs in (`raid`, `party`, and
+`none` for the world outside instances). A type's value is `true`, or the name of the setting
+that chooses it: the raid tools bar's content is the player's (#229, section 8.3). It lives
 here only: the plugin reads it from the gate, so the two can't disagree.
 
 The gate loads the plugin when, all at once:
@@ -378,7 +380,8 @@ Results with the build go in `docs/FOREVER-PROBE.md`, addon-agnostic ones in the
 
 A small movable bar, « Outils de raid », for a raid's leader and assistants: marks for a trash
 pack, a ready check and a pull countdown, all the game's own, so raiders without Parse Partout
-see them. A feature of the plugin, **off by default** (the issue: opt-in), in raids.
+see them. A feature of the plugin, **off by default** (the issue: opt-in), in raids, and in
+dungeons or the world when the player ticks them (#229).
 
 ### 8.1 What it shows
 
@@ -429,9 +432,17 @@ would act on every button):
 
 ### 8.3 Who may use it, and when it shows
 
-- **Shown in a raid group only**, through a state driver, **`[@raid1,exists] show; hide`**: the
-  client runs it securely, in combat too. `[group:raid]` can't be used: it reads false in combat,
-  in a state driver as well (the porting guide, 70450), so the bar would vanish at each pull.
+- **Where it shows** (#229, the owner, 2026-12-18): the content is the player's, three checks
+  under the switch, « Afficher dans : Raids, Donjons, Monde extérieur ». Raids on by default (the
+  bar as #206 built it), the other two off. Each is an instance type of `IsInInstance()`: `raid`,
+  `party`, `none`. The bar's row in `Gate.FEATURES` names the setting of each type, so a change
+  loads the plugin there or turns the bar on or off where the player is (`Gate.Toggled`).
+  Battlegrounds and arenas aren't offered.
+- **Shown in a group, raid or party**, through a state driver, **`[@raid1,exists] show;
+  [@party1,exists] show; hide`**: the client runs it securely, in combat too. `[group:raid]`
+  can't be used: it reads false in combat, in a state driver as well (the porting guide, 70450),
+  so the bar would vanish at each pull. A party shows it too since #229: a dungeon is a party's
+  content. Alone, it stays hidden.
 - **Permission**: in a raid, marks, the ready check and the countdown are the leader's and the
   assistants' (or everyone's with « tout le monde est assistant »). Read from
   `UnitIsGroupLeader("player")` and `UnitIsGroupAssistant("player")`, secret-checked: M13 found
@@ -443,13 +454,21 @@ would act on every button):
   no message, no blocked action; only `DoCountdown` returns false), so the bar has to say it. An
   unreadable permission does the same until a readable one returns. **Never dimmed for combat**:
   the marks work in a fight, and the owner read M13's dimmed bar as switched off.
+- **In a party** (#229): the ready check and the countdown are the leader's alone (a party has
+  no assistants), and **anyone marks**, as the game's own raid manager has it
+  (`Blizzard_CompactRaidFrameManager.lua`, its buttons' `IsShown`). So the marks follow
+  `Tools.MarkPermission`: in a raid the permission above, out of one « yes », an unreadable
+  `IsInRaid()` « unknown ». « Suivante » advances and the marks' tooltips don't warn for a party
+  member; the bar is lit when its marks show, and only « Appel » and « Pull » are greyed.
+  Unmeasured on Forever: 8.6 checks it.
 - **Moving it**: dragged by its handle, out of combat only (a secure frame can't move in
   combat), its place saved (`raidToolsPos`), with a « Verrouiller » setting.
 
 ### 8.4 In the plugin
 
-- A row in `Gate.FEATURES`: `{ key = "tools", setting = "raidTools", where = { raid = true } }`,
-  `raidTools` **off** by default. Turning it on loads the plugin in a raid like any feature.
+- A row in `Gate.FEATURES`: `{ key = "tools", setting = "raidTools", where = { raid =
+  "raidToolsRaid", party = "raidToolsDungeon", none = "raidToolsWorld" } }` (#229), `raidTools`
+  **off** by default. Turning it on loads the plugin in the content ticked, like any feature.
 - **One reconcile for the protected side** (built): the bar's building, layout, place, «
   Suivante »'s mark and its driver are changed by one function that makes them match the
   feature's state **as it is when it runs**. Out of combat it runs at once; in combat it waits
@@ -504,9 +523,9 @@ in a fight), `Apply` on a setting and a language change, inert when off.
 
 ### 8.6 In game (its PR)
 
-The bar loads only in a raid instance, so the two characters, in a raid group, walk into any
-raid's entrance (no boss needed), then a real raid. Options > Raid et donjons > « Barre d'outils
-de raid » first (off by default).
+By default the bar loads only in a raid instance, so the two characters, in a raid group, walk
+into any raid's entrance (no boss needed), then a real raid. Options > Raid et donjons > « Barre
+d'outils de raid » first (off by default).
 1. The bar below the middle of the screen, lit as leader; each button's tooltip.
 2. The marks on mobs: a mark, the same again (kept), another (replaced), Shift-click, «
    Effacer »'s left and right clicks.
@@ -525,3 +544,8 @@ de raid » first (off by default).
    through the fight. The marks or the pull section off: the bar narrower; both off: gone.
 8. Turned off in a fight: Appel and Pull greyed, the bar dimmed, and no button answers (a
    right click on « Effacer » clears nothing); gone at the end of the fight.
+9. **Where it shows (#229):** « Donjons » ticked, in a dungeon: the bar shows in a party and in a
+   raid group; unticked there, it goes. « Monde extérieur » the same outside instances, « Raids »
+   off in a raid. As a **party member**: the bar lit, a mark placed (the game allows it: the
+   party sees it), « Suivante » advancing, « Appel » and « Pull » greyed with their reason. As the
+   party's leader: « Appel » and « Pull » work.
