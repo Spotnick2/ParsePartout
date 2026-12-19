@@ -17,7 +17,8 @@ Release notes are in French first, then English.
   droits nécessaires, elle s'estompe et dit pourquoi (en groupe, tout le monde peut marquer,
   mais l'appel et le pull restent au meneur). Glissez-la par le logo, ou verrouillez-la.
   Horizontale ou verticale, sur une à quatre rangées, la taille et l'espacement des icônes à
-  votre goût, sur sa propre page d'options.
+  votre goût, sur sa propre page d'options. Elle peut aussi porter les signaux du jeu
+  (**Attaquer**, **Aider**, **Avertissement**, **J'arrive**) : une case à cocher.
   Désactivée par défaut : Options > Parse Partout > **Barre d'outils de raid**.
 
 ---
@@ -33,7 +34,8 @@ Release notes are in French first, then English.
   them. It stays in combat; without the rights it needs it fades and says why (in a party anyone
   can mark, but the ready check and pull stay the leader's). Drag it by the logo, or lock it.
   Horizontal or vertical, on one to four rows, with the icons' size and spacing to your taste,
-  on its own options page.
+  on its own options page. It can also carry the game's pings (**Attack**, **Assist**,
+  **Warning**, **On My Way**): one tick box.
   Off by default: Options > Parse Partout > **Raid tools bar**.
 
 ## v1.10.0

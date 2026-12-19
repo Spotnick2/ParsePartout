@@ -87,8 +87,14 @@ local function markPermission()
     return Tools.MarkPermission(inRaid, leader, assistant, API.IsSecret)
 end
 
--- The bar as a whole: the marks' when they show, else Appel and Pull's.
+-- The pings (#234): anyone in the group; a raid's restriction is the
+-- client's to enforce, with its own error.
+local function pingPermission() return "yes" end
+
+-- The bar as a whole: lit when the pings show, else the marks' when they
+-- show, else Appel and Pull's.
 local function barPermission()
+    if PP.db.raidToolsPings == true then return pingPermission() end
     if PP.db.raidToolsMarks ~= false then return markPermission() end
     return permission()
 end
@@ -166,9 +172,10 @@ local function dress(b, inset)
     resize(b, 32)
 end
 
--- A secure button, a mark's: both mouse edges registered, acting on the
--- release.
-local function secure(tip)
+-- A secure button, a mark's or a ping's: both mouse edges registered,
+-- acting on the release. `perm`: the marks' by default.
+local function secure(tip, perm)
+    perm = perm or markPermission
     local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
     dress(b, 3)
     b:RegisterForClicks("AnyUp", "AnyDown")
@@ -176,7 +183,7 @@ local function secure(tip)
     b:SetScript("OnEnter", function(self)
         self.hover:Show()
         local title, body = tip()
-        tooltip(self, title, body, markPermission)
+        tooltip(self, title, body, perm)
     end)
     b:SetScript("OnLeave", function(self) self.hover:Hide(); hideTooltip() end)
     return b
@@ -189,6 +196,25 @@ local function markButton(m)
     b:SetAttribute("action", "set")
     b:SetAttribute("shift-action1", "clear")
     b:SetAttribute("marker", m)
+    return b
+end
+
+-- A ping (#234): a macro running /ping with the client's number, since an
+-- addon can't ping through code (C_Ping.SendMacroPing has restrictions);
+-- the ping wheel's own icon. Its name is the client's (PING_TYPE_*).
+local function pingName(p)
+    local name = rawget(_G, "PING_TYPE_" .. p.kit:gsub("(%l)(%u)", "%1_%2"):upper())
+    if type(name) == "string" and name ~= "" then return name end
+    return L("RAID_TOOLS_PING_" .. p.kit:upper())
+end
+
+local function pingButton(p)
+    local b = secure(function() return pingName(p), L("RAID_TOOLS_PING_TIP") end, pingPermission)
+    b.icon:SetAtlas("Ping_Wheel_Icon_" .. p.kit)
+    local slash = rawget(_G, "SLASH_PING1")
+    if type(slash) ~= "string" or slash == "" then slash = "/ping" end
+    b:SetAttribute("*type1", "macro")
+    b:SetAttribute("*macrotext1", slash .. " " .. p.n)
     return b
 end
 
@@ -284,7 +310,7 @@ local function build()
     bar:SetMovable(true)
     local top = plate()
     level = top:GetFrameLevel() + 1
-    for i = 1, 2 do
+    for i = 1, 3 do
         local d = top:CreateTexture(nil, "ARTWORK")
         d:SetTexture(MEDIA .. "Bar_Divider_8x64")
         d:SetVertexColor(1, 1, 1, 0.18)
@@ -350,6 +376,8 @@ local function build()
     buttons.next:SetScript("PostClick", nextClicked)
     setCursor(1)
 
+    for _, p in ipairs(Tools.PINGS) do buttons[p.key] = pingButton(p) end
+
     buttons.ready = plain(function()
         if active and permission() == "yes" then call("DoReadyCheck") end
     end, function() return L("RAID_TOOLS_READY"), L("RAID_TOOLS_READY_TIP") end,
@@ -381,6 +409,7 @@ end
 local function section(key)
     if key:find("^mark") then return "marks" end
     if key == "clear" or key == "next" then return "order" end
+    if key:find("^ping") then return "pings" end
     return "pull"
 end
 
@@ -400,7 +429,8 @@ end
 -- left or on top, the bar's size and its saved place. Returns how many
 -- buttons show.
 local function layout()
-    local keys = Tools.Layout(PP.db.raidToolsMarks ~= false, PP.db.raidToolsPull ~= false)
+    local keys = Tools.Layout(PP.db.raidToolsMarks ~= false, PP.db.raidToolsPull ~= false,
+        PP.db.raidToolsPings == true)
     for _, b in pairs(buttons) do b:Hide() end
     for _, d in ipairs(dividers) do d:Hide() end
     local s = Live.Settings()

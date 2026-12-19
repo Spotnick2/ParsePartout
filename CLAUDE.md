@@ -364,7 +364,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   line, a chat line and the raid warning's sound, waiting for the end of combat;
   `Tools.lua` (pure) and `ToolsLive.lua`, the raid tools bar #206, `raidTools` **off by
   default**: the eight marks, « Effacer », « Suivante » (skull, cross, moon, square) as
-  Blizzard's secure `raidtarget` action, « Appel » and « Pull » (`C_PartyInfo`), shown by an
+  Blizzard's secure `raidtarget` action, « Appel » and « Pull » (`C_PartyInfo`), the game's
+  pings (#234, `raidToolsPings`, off by default: secure `/ping <n>` macros), shown by an
   `[@raid1,exists]`/`[@party1,exists]` driver in the content ticked (`raidToolsRaid`,
   `raidToolsDungeon`, `raidToolsWorld`, #229; in a party anyone marks), dimmed and greyed only
   without leader or assistant, never for

@@ -54,6 +54,7 @@ local DEFAULTS = {
     raidToolsMarks = true,        -- ...its marks section
     raidToolsPull = true,         -- ...its ready check and pull section
     raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
+    raidToolsPings = false,       -- ...the game's pings (#234), opt-in
     raidToolsLock = false,        -- ...locked in place
     raidToolsRaid = true,         -- ...shown in raids (#229),
     raidToolsDungeon = false,     -- ...in dungeons,
@@ -420,6 +421,7 @@ local function setRaidTools(key, on)
 end
 function Settings.SetRaidToolsMarks(on) setRaidTools("raidToolsMarks", on) end
 function Settings.SetRaidToolsPull(on) setRaidTools("raidToolsPull", on) end
+function Settings.SetRaidToolsPings(on) setRaidTools("raidToolsPings", on) end
 function Settings.SetRaidToolsLock(on) setRaidTools("raidToolsLock", on) end
 -- Where it shows (#229): the gate reads again, so the plugin loads there, or
 -- the bar turns on or off where the player is.

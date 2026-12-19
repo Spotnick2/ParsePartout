@@ -392,7 +392,7 @@ dungeons or the world when the player ticks them (#229).
 ### 8.1 What it shows
 
 Two sections, each with its own switch so a player who has these in another addon hides them
-(the issue):
+(the issue), and since #234 a third, the pings, off by default (see after the list):
 1. **Marks**: the eight marks, skull first (a left click puts that mark on the target,
    Shift-left-click clears the target's mark); **« Effacer »** (a left click clears the target's
    mark, a right click clears every mark); **« Suivante »**, the next mark of the order: the
@@ -441,6 +441,21 @@ click of the player's on their own target.
   vertical one, 28 px beside 32 px icons. The frame and rim scale with the icon.
 - **Like every layout change, out of combat:** a setting changed in a fight waits for its end
   (`reconcile`). A slider refreshed by the page never writes the setting.
+
+**The pings (#234, the owner, 2026-12-18):** the game's ping wheel as a section of the bar,
+between the marks' order and Appel, its switch `raidToolsPings` **off by default**:
+« Attaquer », « Aider », « Avertissement », « J'arrive », each with the wheel's own icon
+(`Ping_Wheel_Icon_<kit>`, in 71139's UiTextureAtlasMember) and the client's name for it
+(`PING_TYPE_*`, ours as a fallback).
+- **No code path:** `C_Ping.SendMacroPing` has `HasRestrictions` and `/ping` is a secure slash
+  command (`SlashCommandsOverrides.lua`). Each button is a secure action button running the
+  macro `/ping <n>`, with the client's locale-independent numbers (1 Attack, 2 Warning,
+  3 On My Way, 4 Assist), so it works in combat like the marks.
+- **Who:** anyone in the group. A raid's restriction (`C_PartyInfo.GetRestrictPings`) is the
+  client's to enforce, with its own error. With the pings shown, a plain raider's bar is lit:
+  something on it is theirs (the marks' tooltips still say why they can't).
+- **Later (the owner):** a preview of the bar to order its buttons and show or hide each one,
+  from AltStable's and Glass House's notes.
 
 ### 8.2 How it marks
 
@@ -598,3 +613,6 @@ d'outils de raid » first (off by default).
     - The sliders' ends and values, greyed with the bar off.
     - A change in a fight comes at its end.
     - The saved place still holds after a resize.
+12. **The pings (#234):** each button's ping, with a target and without one. The client's
+    cooldown. Seen by a party member and by a raider. A raid with pings restricted to its
+    leaders shows the client's error for a plain raider.

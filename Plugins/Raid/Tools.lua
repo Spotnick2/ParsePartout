@@ -111,12 +111,25 @@ function Tools.MarkPermission(inRaid, leader, assistant, isSecret)
 end
 
 -- The buttons shown, left to right, from the two sections' switches.
-function Tools.Layout(marks, pull)
+-- The game's pings (#234), as the ping wheel shows them: each one's key,
+-- its /ping number (the client's own, the same in every language:
+-- SlashCommandsOverrides' pingNameToTypeTable) and its texture kit.
+Tools.PINGS = {
+    { key = "pingAttack", n = 1, kit = "Attack" },
+    { key = "pingAssist", n = 4, kit = "Assist" },
+    { key = "pingWarning", n = 2, kit = "Warning" },
+    { key = "pingOnMyWay", n = 3, kit = "OnMyWay" },
+}
+
+function Tools.Layout(marks, pull, pings)
     local keys = {}
     if marks then
         for _, m in ipairs(Tools.MARKS) do keys[#keys + 1] = "mark" .. m end
         keys[#keys + 1] = "clear"
         keys[#keys + 1] = "next"
+    end
+    if pings then
+        for _, p in ipairs(Tools.PINGS) do keys[#keys + 1] = p.key end
     end
     if pull then
         keys[#keys + 1] = "ready"
