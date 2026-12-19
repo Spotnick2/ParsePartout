@@ -83,6 +83,7 @@ timeout records a FAIL).
 | **M6c** A repair bot seen nearby in a raid: `NAME_PLATE_UNIT_ADDED`, the target and the mouseover; the GUID plain or secret, its NPC id (14337, 254695, 277849), `UnitPlayerControlled`, combat, the friendly nameplates CVar; per instance type, creature GUIDs seen and secret | The repair bot (#196), seen by each client, nothing sent (the owner: Stakeout's way). The engineer's own cast stays unmeasured: the owner has no bot. | the probe's passive watcher, always on (`/fp partout raid` reports it) |
 | **M13**, what run #844 left open (the rest: Measured, below): a plain member's clicks **out of combat** (run #844's "member" was still assistant: handing the lead keeps it); the bar shown again when invited back and the group converted to a raid (step 53 read it while still a party); `DoReadyCheck` and `DoCountdown` from an assistant **in combat** | The raid tools bar (#206): its tooltips and greying, its re-show, « Appel » and « Pull » in a fight. | the bar's own in-game check (RAID-HELPERS.md 8.6) |
 | **M2 M3 M5 M8 to M12** A raid night: the ready check's statuses by `raidN`, the restriction states and aura walks at it, roles, power type, max and the colour curve's alpha path by `raidN`, class with power and alpha path, a targeted healer read whole (optional), snapshots every 30 s of each encounter, a RAID test message 10 s into each encounter, deaths and resurrections by poll and event, `ENCOUNTER_START`/`END` with a wipe, Judgement of Wisdom on `boss1` by id, the loot window by shape | The ready-check, cooldown and death features (#205, #197, #198, #199, #202, #204, #211, #212, #213) and #203: only what no sibling measured (docs/RAID-HELPERS.md section 5). | raidsoir, passive: each client asks to arm on entering a raid instance |
+| **M16** The ready check's report in chat (#205): chat lines from « Appel »'s click in PARTY and RAID (three inside the click, one a second later from a timer, one from `READY_CHECK`, one from `READY_CHECK_FINISHED`), heard back and seen on the other client; `C_ChatInfo.InChatMessagingLockdown()`; each member's helpful auras by index at the click (plain, secret, raised, a secret spell id), near, 200 yards away and in a raid, with the name, class, visibility, connection and range by shape; the food buff's spell id and icon | Where the report can be posted from (the click, a queue, the events: a check started elsewhere), and whether a far member's buffs read. | appel procedure |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -304,6 +305,18 @@ removal, Esc cancelling, Shift + key, « Effacer »'s clicks, and all of it in c
 
 Its tests: `tests/test_probe_marqueurs.lua`. The kit has no global override-binding functions
 yet (WowTestKit #157): the test file stubs them.
+
+**appel** (#205, M16, 14 steps; the owner's two clients in a party, this one the leader, out of
+an instance and of combat) measures what the ready check's report in raid chat needs. The
+probe's « Appel » button reads every member's helpful auras by index (counts by shape; each
+plain aura's spell id and icon, never a name; the food found by Method Raid Tools' food icons),
+posts three test lines (« [PartoutProbe] appel 1/3 »…) on PARTY, or RAID in a raid, inside the
+click, starts a ready check, then posts one line from `READY_CHECK` (on the client that started
+it: the path for a check started elsewhere), one from a one-second timer (a queue's path) and
+one from `READY_CHECK_FINISHED`. Its own lines heard back are counted (a secret text counted,
+never read), and the other client says which it saw. Four rounds: side by side; the other Well
+Fed and buffed; 200 yards away or in the next zone; converted to a raid. A Stop hides the
+button. Its tests: `tests/test_probe_appel.lua`.
 
 **raidsoir** (#194, M2, M3, M5, M8 to M12; a raid night, both of the owner's accounts in the
 raid). **Passive**: nothing to run during the night. Entering a raid instance unarmed (never a
