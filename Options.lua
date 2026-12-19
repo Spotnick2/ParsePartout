@@ -656,7 +656,10 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
     end
     local marks = check(f, where, -4, -12, "raidToolsMarks", "OPTIONS_RAID_TOOLS_MARKS", on("raidToolsMarks"),
         PP.Settings.SetRaidToolsMarks, toolsOn)
-    local pull = check(f, marks, 0, -2, "raidToolsPull", "OPTIONS_RAID_TOOLS_PULL", on("raidToolsPull"),
+    local function marksOn() return toolsOn() and PP.db.raidToolsMarks ~= false end
+    local ground = check(f, marks, 16, -2, "raidToolsGround", "OPTIONS_RAID_TOOLS_GROUND", on("raidToolsGround"),
+        PP.Settings.SetRaidToolsGround, marksOn)
+    local pull = check(f, ground, -16, -2, "raidToolsPull", "OPTIONS_RAID_TOOLS_PULL", on("raidToolsPull"),
         PP.Settings.SetRaidToolsPull, toolsOn)
     local pings = check(f, pull, 0, -2, "raidToolsPings", "OPTIONS_RAID_TOOLS_PINGS",
         function() return PP.db.raidToolsPings == true end, PP.Settings.SetRaidToolsPings, toolsOn)

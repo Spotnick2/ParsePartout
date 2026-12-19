@@ -48,9 +48,23 @@ local active = false     -- between Enable and Disable
 local driver = false     -- the visibility driver registered
 local bar, handle
 local layer, header                -- the pings' click layer and its secure header (#236)
-Live.NEXT = "ParsePartoutRaidToolsNext"   -- « Suivante », clicked by its key by name (#239)
+Live.NEXT = "ParsePartoutRaidToolsNext"   -- « Suivante », the bar's button (#239)
+-- The keys' own hidden buttons (#241, M15), clicked by an override binding:
+-- a /tm macro on the unit under the mouse, else the target. Suivante's
+-- follows its mark; each mark's is fixed.
+Live.NEXT_KEY = "ParsePartoutRaidToolsNextKey"
+Live.MARK_KEY = "ParsePartoutRaidToolsMarkKey"
+-- The client's slash commands, by their globals (the game's own names).
+local function slash(name, fallback)
+    local s = rawget(_G, name)
+    if type(s) ~= "string" or s == "" then return fallback end
+    return s
+end
+Live.TM = slash("SLASH_TARGET_MARKER1", "/tm")
+Live.WM = slash("SLASH_WORLD_MARKER1", "/wm")
 local appliedKeys, keysPending     -- Suivante's override keys as set, and a change waiting for combat's end
 local buttons = {}
+local nextKey, markKeys           -- the keys' hidden buttons (#241), never laid out
 local cursor = 1
 local countdownUntil, countdownToken
 local moving = false     -- a drag started; its stop, refused in combat, waits
@@ -90,16 +104,33 @@ local function markPermission()
     return Tools.MarkPermission(inRaid, leader, assistant, API.IsSecret)
 end
 
--- The pings (#234): anyone in the group; a raid's restriction is the
--- client's to enforce, with its own error.
-local function pingPermission() return "yes" end
+-- The pings (#234): anyone in the group, unless its leader restricted them
+-- (Tools.PingPermission). The client enforces it either way, with its error.
+local function pingPermission()
+    local ok, restrict = false, nil
+    local info = rawget(_G, "C_PartyInfo")
+    if info and info.GetRestrictPings then ok, restrict = pcall(info.GetRestrictPings) end
+    if not ok then restrict = nil end
+    local roles, okR, role = rawget(_G, "UnitGroupRolesAssigned"), false, nil
+    if type(roles) == "function" then okR, role = pcall(roles, "player") end
+    if not okR then role = nil end
+    local leader, assistant = ranks()
+    return Tools.PingPermission(restrict, leader, assistant, role, API.IsSecret)
+end
 
--- The bar as a whole: lit when the pings show, else the marks' when they
--- show, else Appel and Pull's.
+-- The bar as a whole: lit when the player may use one of the sections it
+-- shows, "unknown" when none is sure, else dimmed.
 local function barPermission()
-    if PP.db.raidToolsPings == true then return pingPermission() end
-    if PP.db.raidToolsMarks ~= false then return markPermission() end
-    return permission()
+    local best = "no"
+    for _, s in ipairs({ { PP.db.raidToolsPings == true, pingPermission },
+        { PP.db.raidToolsMarks ~= false, markPermission }, { PP.db.raidToolsPull ~= false, permission } }) do
+        if s[1] then
+            local p = s[2]()
+            if p == "yes" then return "yes" end
+            if p == "unknown" then best = "unknown" end
+        end
+    end
+    return best
 end
 
 local function markName(m)
@@ -121,7 +152,8 @@ local function tooltip(owner, title, body, perm)
     if body then GameTooltip:AddLine(body, 1, 1, 1, true) end
     local p = (perm or permission)()
     if p == "no" then
-        GameTooltip:AddLine(L("RAID_TOOLS_DENIED"), 1, 0.3, 0.2, true)
+        GameTooltip:AddLine(L(perm == pingPermission and "RAID_TOOLS_PING_DENIED" or "RAID_TOOLS_DENIED"),
+            1, 0.3, 0.2, true)
     elseif p == "unknown" then
         GameTooltip:AddLine(L("RAID_TOOLS_UNKNOWN"), 1, 0.3, 0.2, true)
     end
@@ -192,14 +224,62 @@ local function secure(tip, perm, name)
     return b
 end
 
+-- The ground markers (#242): on a mark's right click, unless turned off.
+local function groundOn() return PP.db.raidToolsGround ~= false end
+-- A ground marker down: IsRaidMarkerActive reads plain (M15); anything
+-- else reads as not down.
+local function groundDown(m)
+    return isTrue(rawget(_G, "IsRaidMarkerActive"), Tools.GROUND[m]) == true
+end
+local function markTip(m)
+    local tip = L("RAID_TOOLS_MARK_TIP")
+    if groundOn() then
+        tip = tip .. "\n" .. L(groundDown(m) and "RAID_TOOLS_GROUND_REMOVE" or "RAID_TOOLS_GROUND_PLACE")
+    end
+    return markName(m), tip
+end
+
+-- A mark: the game's own secure actions, as Forever's marking addons use
+-- them. Left, `raidtarget` toggle on the target (a second click takes the
+-- mark off); right, `worldmarker` toggle with its ground marker: the
+-- client's own placement (PlaceRaidMarker, its targeting circle), or the
+-- marker taken up when it's down (#242).
 local function markButton(m)
-    local b = secure(function() return markName(m), L("RAID_TOOLS_MARK_TIP") end)
+    local b = secure(function() return markTip(m) end)
     b.icon:SetTexture(ICON .. m)
     b:SetAttribute("*type1", "raidtarget")
-    b:SetAttribute("action", "set")
-    b:SetAttribute("shift-action1", "clear")
-    b:SetAttribute("marker", m)
+    b:SetAttribute("*action1", "toggle")
+    b:SetAttribute("*marker1", m)
+    -- A gold line under a mark whose ground marker is down.
+    b.placed = b:CreateTexture(nil, "OVERLAY")
+    b.placed:SetColorTexture(Live.GOLD[1], Live.GOLD[2], Live.GOLD[3], 1)
+    b.placed:SetHeight(2)
+    b.placed:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMLEFT", 3, -2)
+    b.placed:SetPoint("BOTTOMRIGHT", b.icon, "BOTTOMRIGHT", -3, -2)
+    b.placed:Hide()
     return b
+end
+
+-- A key's hidden button (#241): /tm on the unit under the mouse, else the
+-- target (M15: it sets, never toggles).
+local function keyButton(name)
+    local b = CreateFrame("Button", name, bar, "SecureActionButtonTemplate")
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("useOnKeyDown", false)
+    b:SetAttribute("*type1", "macro")
+    b:Hide()
+    return b
+end
+Live.PLAIN = "plain"   -- a key bound with Shift clicks this "button" (Codex on #244)
+
+-- A mark's key (#241): the unit under the mouse, else the target. With the
+-- ground markers on, Shift + the key places its ground marker under the
+-- mouse, no circle (M15c: Shift-key reaches the key's override when the
+-- player bound nothing to it), and marks nothing.
+local function markMacro(m)
+    if not groundOn() then return Live.TM .. " [@mouseover,exists][] " .. m end
+    return Live.WM .. " [mod:shift,@cursor] " .. Tools.GROUND[m] .. "\n"
+        .. Live.TM .. " [nomod:shift,@mouseover,exists][nomod:shift] " .. m
 end
 
 -- A ping (#234): a macro running /ping with the client's number, since an
@@ -293,11 +373,44 @@ local function pingMacros()
     end
 end
 
--- « Suivante »'s mark: its attribute and its icon together, out of combat.
+-- The right clicks, out of combat (layout): each mark's ground marker and
+-- « Effacer »'s every ground marker, or, turned off, no right click on a
+-- mark and « Effacer »'s every mark as before.
+local function groundActions()
+    local on = groundOn()
+    for _, m in ipairs(Tools.MARKS) do
+        local b = buttons["mark" .. m]
+        b:SetAttribute("*type2", on and "worldmarker" or nil)
+        b:SetAttribute("*action2", on and "toggle" or nil)
+        b:SetAttribute("*marker2", on and Tools.GROUND[m] or nil)
+    end
+    buttons.clear:SetAttribute("type2", on and "worldmarker" or "raidtarget")
+    buttons.clear:SetAttribute("action2", on and "clear" or "clear-all")
+    for m, k in pairs(markKeys or {}) do
+        k:SetAttribute("*macrotext1", markMacro(m))
+        -- The player's key itself has Shift (Shift-F8): the mark alone, as
+        -- bound; Shift can't also mean the ground (Codex on #244).
+        k:SetAttribute("*type-" .. Live.PLAIN, "macro")
+        k:SetAttribute("*macrotext-" .. Live.PLAIN, Live.TM .. " [@mouseover,exists][] " .. m)
+    end
+end
+-- The gold lines: insecure textures, so in combat too.
+local function placed()
+    if not bar then return end
+    for _, m in ipairs(Tools.MARKS) do
+        local b = buttons["mark" .. m]
+        b.placed:SetShown(groundOn() and groundDown(m))
+    end
+end
+Live.Placed = placed
+
+-- « Suivante »'s mark: its attribute, its key's macro and its icon
+-- together, out of combat.
 local function setCursor(i)
     cursor = i
     local m = Tools.ORDER[i]
     buttons.next:SetAttribute("marker", m)
+    nextKey:SetAttribute("*macrotext1", Live.TM .. " [@mouseover,exists][] " .. m)
     buttons.next.icon:SetTexture(ICON .. m)
 end
 
@@ -310,6 +423,15 @@ local function nextClicked(_, mouse, down)
         setCursor(1)
     elseif mouse == "LeftButton" and Tools.Advances({ combat = false, on = active, allowed = markPermission(),
         target = isTrue(UnitExists, "target") }) then
+        setCursor(Tools.Advance(cursor))
+    end
+end
+-- Its key (#241): the unit under the mouse, else the target, then advances
+-- as a click does.
+local function nextKeyed(_, mouse, down)
+    if down or mouse ~= "LeftButton" or not active or Gate.InCombat() then return end
+    if Tools.Advances({ combat = false, on = active, allowed = markPermission(),
+        target = isTrue(UnitExists, "mouseover") or isTrue(UnitExists, "target") }) then
         setCursor(Tools.Advance(cursor))
     end
 end
@@ -438,14 +560,20 @@ local function build()
     end)
     handle:SetScript("OnLeave", hideTooltip)
 
+    pingLayer()
     for _, m in ipairs(Tools.MARKS) do buttons["mark" .. m] = markButton(m) end
 
-    buttons.clear = secure(function() return L("RAID_TOOLS_CLEAR"), L("RAID_TOOLS_CLEAR_TIP") end)
+    -- « Effacer »: left, the target's mark; Shift-left, every mark; right,
+    -- every ground marker (groundActions).
+    buttons.clear = secure(function()
+        return L("RAID_TOOLS_CLEAR"), L("RAID_TOOLS_CLEAR_TIP") .. "\n"
+            .. L(groundOn() and "RAID_TOOLS_CLEAR_RIGHT_GROUND" or "RAID_TOOLS_CLEAR_RIGHT_MARKS")
+    end)
     buttons.clear.icon:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
     buttons.clear:SetAttribute("type1", "raidtarget")
     buttons.clear:SetAttribute("action1", "clear")
-    buttons.clear:SetAttribute("type2", "raidtarget")
-    buttons.clear:SetAttribute("action2", "clear-all")
+    buttons.clear:SetAttribute("shift-type1", "raidtarget")
+    buttons.clear:SetAttribute("shift-action1", "clear-all")
 
     -- Named: its own key clicks it by name (#239, keySync).
     buttons.next = secure(function()
@@ -459,9 +587,13 @@ local function build()
     buttons.next.arrow:SetPoint("BOTTOMRIGHT", -2, 2)
     buttons.next.arrow:SetText(">")
     buttons.next:SetScript("PostClick", nextClicked)
+    -- The keys' hidden buttons (#241), out of the layout's buttons table.
+    nextKey = keyButton(Live.NEXT_KEY)
+    nextKey:SetScript("PostClick", nextKeyed)
+    markKeys = {}
+    for _, m in ipairs(Tools.MARKS) do markKeys[m] = keyButton(Live.MARK_KEY .. m) end
     setCursor(1)
 
-    pingLayer()
     for _, p in ipairs(Tools.PINGS) do buttons[p.key] = pingButton(p) end
     -- The layer goes with the bar (Codex on #232): its driver hides it in a
     -- fight too (the group gone), so the hide is wrapped, in secure code.
@@ -524,7 +656,8 @@ local function hotkeys()
     local on = PP.db.raidToolsKeybinds ~= false
     for key, b in pairs(buttons) do
         if b.hotkey then
-            local text = on and bindingText(Tools.Binding(key))
+            local own, game = Tools.Binding(key)
+            local text = on and (bindingText(own) or (game and bindingText(game)))
             b.hotkey:SetText(text or "")
             b.hotkey:SetShown(text ~= nil and text ~= false)
         end
@@ -537,24 +670,34 @@ end
 -- bar is on with its marks, cleared otherwise. Out of combat only: a change
 -- in a fight waits for its end. The signature first: our own calls raise
 -- UPDATE_BINDINGS, which finds it done.
+-- Each mark's own key (#241) the same way, to its hidden button.
 local function keySync()
     if not bar then return end
-    local want = {}
-    if active and PP.db.raidToolsMarks ~= false then
-        local ok, k1, k2 = pcall(GetBindingKey, "PARSEPARTOUT_RAID_NEXT")
-        if ok then
-            for _, k in ipairs({ k1, k2 }) do
-                if type(k) == "string" and k ~= "" then want[#want + 1] = k end
+    local want, sig = {}, {}
+    -- `shifted`: a key with Shift in it clicks the PLAIN button, so the mark's
+    -- Shift never turns the player's own chord into a ground marker.
+    local function add(action, target, shifted)
+        local ok, k1, k2 = pcall(GetBindingKey, action)
+        if not ok then return end
+        for _, k in ipairs({ k1, k2 }) do
+            if type(k) == "string" and k ~= "" then
+                local click = (shifted and k:find("SHIFT-", 1, true)) and Live.PLAIN or "LeftButton"
+                want[#want + 1] = { k, target, click }
+                sig[#sig + 1] = k .. "=" .. target .. "/" .. click
             end
         end
     end
-    local sig = table.concat(want, " ")
-    if sig == appliedKeys then keysPending = false return end
+    if active and PP.db.raidToolsMarks ~= false then
+        add("PARSEPARTOUT_RAID_NEXT", Live.NEXT_KEY)
+        for _, m in ipairs(Tools.MARKS) do add("PARSEPARTOUT_RAID_MARK" .. m, Live.MARK_KEY .. m, true) end
+    end
+    local s = table.concat(sig, " ")
+    if s == appliedKeys then keysPending = false return end
     if API.InCombat() then keysPending = true return end
     keysPending = false
-    appliedKeys = sig
+    appliedKeys = s
     ClearOverrideBindings(bar)
-    for _, k in ipairs(want) do SetOverrideBindingClick(bar, true, k, Live.NEXT, "LeftButton") end
+    for _, w in ipairs(want) do SetOverrideBindingClick(bar, true, w[1], w[2], w[3] or "LeftButton") end
 end
 
 -- A key's body (Bindings.xml through PP.RaidKey). Appel and Pull run their
@@ -562,7 +705,7 @@ end
 -- comes here only when no override took the key.
 local function say(key) API.Print(L(key)) end
 function Live.Key(which)
-    if which == "next" then
+    if which == "next" or which:match("^mark%d$") then
         say((active and API.InCombat()) and "RAID_TOOLS_KEY_WAIT" or "RAID_TOOLS_KEY_OFF")
         return
     end
@@ -611,6 +754,8 @@ local function layout()
     for _, b in pairs(buttons) do b:Hide() end
     for _, d in ipairs(dividers) do d:Hide() end
     pingMacros()
+    groundActions()
+    placed()
     local s = Live.Settings()
     local hs = math.floor(s.size * 0.875 + 0.5)    -- the handle: 28 px beside 32 px icons
     local cells, divs, w, h = Tools.Fit(keys, s.rows, s.vertical, s.size, s.gap, DIVIDER, section,
@@ -673,6 +818,10 @@ local function refresh()
         buttons[key]:SetEnabled(can)
         buttons[key].icon:SetDesaturated(not can)
     end
+    -- The pings surely refused by the leader's restriction: grey (a texture,
+    -- so in combat too). Unknown stays bright: the client decides.
+    local pings = active and pingPermission() ~= "no"
+    for _, p in ipairs(Tools.PINGS) do buttons[p.key].icon:SetDesaturated(not pings) end
     bar:SetAlpha((active and barPermission() == "yes") and 1 or Live.DIM)
     texts()
 end
@@ -767,7 +916,7 @@ end)
 
 local EVENTS = { "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "START_PLAYER_COUNTDOWN",
     "CANCEL_PLAYER_COUNTDOWN", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED",
-    "UPDATE_BINDINGS" }
+    "UPDATE_BINDINGS", "RAID_TARGET_UPDATE", "PLAYER_ROLES_ASSIGNED" }
 
 local function countdownEnds()
     countdownUntil, countdownToken = nil, nil
@@ -818,6 +967,8 @@ events:SetScript("OnEvent", function(_, event, _, remaining)
     elseif event == "UPDATE_BINDINGS" then
         hotkeys()
         keySync()
+    elseif event == "RAID_TARGET_UPDATE" then
+        placed()       -- it fires for ground markers too (M15)
     elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
         reconcile()    -- the screen's room changed: Tools.Fit again
     elseif event == "PLAYER_REGEN_ENABLED" then
@@ -866,6 +1017,8 @@ ns.Feature({
 
 Live._test = {
     bar = function() return bar end,
+    nextKey = function() return nextKey end,
+    markKeys = function() return markKeys end,
     buttons = function() return buttons end,
     handle = function() return handle end,
     cursor = function() return cursor end,

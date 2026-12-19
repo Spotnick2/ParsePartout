@@ -58,6 +58,7 @@ local DEFAULTS = {
     raidToolsPingNoTarget = "CLICK", -- ...a ping without a target (#236): CLICK, SELF or NONE
     raidToolsPingModifier = "SHIFT", -- ...the click on the target (#240): SHIFT, CTRL or ALT
     raidToolsPingInvert = false,  -- ...the plain click on the target, the modifier on the spot
+    raidToolsGround = true,       -- ...a mark's ground marker on its right click (#242)
     raidToolsKeybinds = true,     -- ...the game's keys on its buttons (#238)
     raidToolsLock = false,        -- ...locked in place
     raidToolsRaid = true,         -- ...shown in raids (#229),
@@ -466,6 +467,8 @@ function Settings.SetRaidToolsPingModifier(v)
     return true
 end
 function Settings.SetRaidToolsPingInvert(on) setRaidTools("raidToolsPingInvert", on) end
+-- The ground markers (#242): on a mark's right click.
+function Settings.SetRaidToolsGround(on) setRaidTools("raidToolsGround", on) end
 function Settings.SetRaidToolsKeybinds(on) setRaidTools("raidToolsKeybinds", on) end
 function Settings.SetRaidToolsLock(on) setRaidTools("raidToolsLock", on) end
 -- Where it shows (#229): the gate reads again, so the plugin loads there, or

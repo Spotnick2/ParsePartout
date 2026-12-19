@@ -19,6 +19,10 @@ Tools.MARKS = { 8, 7, 6, 5, 4, 3, 2, 1 }
 -- « Suivante »'s order: skull, cross, moon, square (the issue's). Past its
 -- last mark it stays on the last.
 Tools.ORDER = { 8, 7, 5, 6 }
+-- Each mark's ground marker (#242, M15): the client's WORLD_MARKERn strings
+-- carry the symbol they show (WORLD_MARKER1 is UI-RaidTargetingIcon_6, the
+-- square), so mark m places ground marker GROUND[m]. Eight: a ninth is none.
+Tools.GROUND = { [1] = 5, [2] = 6, [3] = 3, [4] = 2, [5] = 7, [6] = 1, [7] = 4, [8] = 8 }
 Tools.PULL_SECONDS = { 5, 10, 15 }
 Tools.DEFAULT_PULL = 10
 -- A countdown whose time left can't be read shows « Annuler » this long.
@@ -108,6 +112,19 @@ end
 -- Who may mark (#229): in a raid, as Permission; in a party, anyone (the
 -- game's rule, as its raid manager has it; RAID-HELPERS.md 8.6 checks it on
 -- Forever). A secret or missing raid read: unknown.
+-- The pings: the group leader's « Restreindre les signaux » (the client's
+-- C_PartyInfo.GetRestrictPings, Enum.RestrictPingsTo: 0 None, 1 Lead,
+-- 2 Assist, 3 TankHealer), in a party as in a raid. No reading (an older
+-- client, a raise): everyone, the client enforcing it. Tanks and healers:
+-- the role assigned, the leader and assistants too (unmeasured, 8.6).
+function Tools.PingPermission(restrict, leader, assistant, role, isSecret)
+    if isSecret(restrict) then return "unknown" end
+    if type(restrict) ~= "number" or restrict == 0 then return "yes" end
+    if restrict == 1 then return Tools.Permission(leader, false, isSecret) end
+    if restrict == 3 and not isSecret(role) and (role == "TANK" or role == "HEALER") then return "yes" end
+    return Tools.Permission(leader, assistant, isSecret)
+end
+
 function Tools.MarkPermission(inRaid, leader, assistant, isSecret)
     if isSecret(inRaid) or type(inRaid) ~= "boolean" then return "unknown" end
     if not inRaid then return "yes" end
@@ -128,9 +145,12 @@ Tools.PINGS = {
 -- The key binding a button does the same as (#238): the game's for the
 -- marks (RAIDTARGET<n>), Effacer (RAIDTARGETNONE) and the pings (PING<KIT>,
 -- Blizzard_PingUI's Bindings.xml); Parse Partout's own for the rest (#239).
+-- A button's key: the action whose key it shows, then the one shown when
+-- that has none. A mark's own Parse Partout key (#241: the unit under the
+-- mouse, else the target) comes before the game's (the target only).
 function Tools.Binding(key)
     local m = key:match("^mark(%d)$")
-    if m then return "RAIDTARGET" .. m end
+    if m then return "PARSEPARTOUT_RAID_MARK" .. m, "RAIDTARGET" .. m end
     if key == "clear" then return "RAIDTARGETNONE" end
     -- The game has none for these: Parse Partout's own (#239, Bindings.xml).
     if key == "next" then return "PARSEPARTOUT_RAID_NEXT" end
