@@ -54,7 +54,7 @@ it, because they're used in town.
 | 1. The plugin and the repair warning | #194, #195 | The foundation, proved end to end by the smallest feature: one read of the player's own gear, on by default. Needs M0 and M1. |
 | 2. The repair bot | #196 | On by default. **Seen, not announced** (the owner, 2026-12-17: Stakeout's way, its Questie integration): each client spots the bot itself, by its NPC id read from a plain creature GUID on a nameplate, the target or the mouseover; nothing sent, and no engineer needs Parse Partout. Needs M6c, in a raid. If M6c shows the GUIDs or the plates aren't there in raids, it falls back to the engineer's own announcement on the group (section 3.5, M6b). |
 | 3. The raid tools bar | #206 | Native marks, ready check and countdown: they work for raiders without the addon too. Needs M6 (measured). Marking and targeting start from Stakeout's measurements (its `docs/FOREVER-PROBE.md`, sections 1, 5 and 9, and `range`): `SetRaidTarget` is protected and `TargetUnit` forbidden, so a mark is a secure `/tm` macro on the player's click; `/tm N` toggles and `/tm !N` keeps; a marked unit's index reads back secret. |
-| 4. The ready check | #205 (responses), #197, #198 | One hook on the ready check, three views. #205's responses need only M2 and can ship alone if M3 or M4 fail. #197 and #198 need M3 and M4; #198 embeds LibGroupBuffs. #205's preparation details come after #197 and #198. |
+| 4. The ready check | #205 (responses), #197, #198 | One hook on the ready check, three views. **4a (section 9): the missing buffs in raid chat, #205's first piece (the owner, 2026-12-19).** #205's responses need only M2 and can ship alone if M3 or M4 fail. #197 and #198 need M3 and M4; #198 embeds LibGroupBuffs. #205's preparation details come after #197 and #198. |
 | 5. Dungeon and gear | #201, #200 | Independent and local; #201 follows GlassPearls' measured behaviour, #200 needs its generator. Either can move forward whenever a raid step waits for a measurement. |
 | 6. Cooldowns and recovery | #199, then #212, #202 | One mechanism: the caster's client announces (M7, measured). Needs M8 and M9; #212 also M10. |
 | 7. Healer mana | #204 | Display only (section 1): bars, and a colour or alpha curve for the threshold. Needs M5, which must also show that healers can be told apart. |
@@ -764,3 +764,156 @@ d'outils de raid » first (off by default).
 15. **The marks' keys (#241):** bind the skull's key in Key Bindings (« Parse Partout »): its
     label replaces the game's on the skull. A press over an NPC marks it, else your target, in
     combat too. Suivante's key the same, advancing out of combat.
+
+## 9. Step 4a: the missing buffs in raid chat (#205)
+
+The owner's scope (2026-12-19, on #205): when the leader or an assistant starts a ready check,
+their client posts who is missing a class buff or Well Fed to the group, in RaidBuffStatus's
+format (behaviour only, All Rights Reserved), and a button on the bar posts the same list on
+demand. Measured: M16 (FOREVER-PROBE.md). #205's private panel and #197/#198 (flasks, elixirs,
+the buffs a player can cast) come later and reuse this section's rules.
+
+### 9.1 What it reports
+
+- **The members:** in a raid, each `raidN` (the player is one of them); in a party, `player`
+  and each `partyN`. Those tokens hold no pets. A member counts when it exists, is connected,
+  isn't dead or a ghost, and its class token reads plainly. A member whose auras can't be read
+  (a raise, a secret aura or spell id, the walk failing partway: its partial result dropped) is
+  **unknown**, never missing, and isn't named. **A member not visible (`UnitIsVisible` false)
+  whose walk finds no aura at all is unknown too**: M16 read a far, invisible member's auras
+  plainly, but not yet an empty read across a zone (M16b). Range is never read
+  (`UnitInRange` is secret, M16).
+- **The secrecy is checked first:** the aura, then its spell id, before any comparison.
+- **The buffs** (first version), each counted only when a connected member of the class that
+  casts it is in the group, and only on members it applies to:
+
+  | Buff (label) | Cast by | Applies to | Ids (generated) |
+  |---|---|---|---|
+  | Robustesse / Fortitude | Priest | everyone | Power Word: Fortitude, Prayer of Fortitude |
+  | Marque du fauve / Mark of the Wild | Druid | everyone | Mark of the Wild, Gift of the Wild |
+  | Intelligence / Intellect | Mage | mana classes (`UnitPowerType` isn't read: by class token, MAGE PRIEST WARLOCK DRUID PALADIN SHAMAN HUNTER) | Arcane Intellect, Arcane Brilliance |
+  | Bénédiction / Blessing | Paladin | everyone: **any one** of the listed upkeep blessings counts (Freedom, Protection, Sacrifice don't) | Blessing of Might, Wisdom, Kings; Greater Blessing of Might, Wisdom, Kings (71542 has no Salvation or Sanctuary; its one Blessing of Light, 26650, is a dummy aura no player has, so it's left out) |
+  | Bien nourri / Well Fed | (none) | everyone | the **combat** food buffs only, Well Fed or not (below) |
+
+  Left out: Divine Spirit (a talent), Shadow Protection (situational), Battle Shout (two
+  minutes, recast in the fight). A provider counts when **connected, dead or alive** (a dead
+  priest is rezzed and buffs); a dead **recipient** isn't counted. A druid or priest in a form
+  is still a provider and a recipient. Which blessing each class should get is a paladin's assignment,
+  not a rule: the first version only names someone with none.
+- **The ids are generated**, `Plugins/Raid/BuffsData.lua`, by `Tools/raid_buffs.py [--check]`
+  from the SpellName table at the pinned build, by **exact** English names (19707, between two
+  Well Fed ids, is « Hate to 50% ») (every rank and
+  Forever's own ids come with them). A name match that isn't the buff can only make a member
+  look buffed, never missing. A listed name with no id fails the generator (a rename to look at).
+  Never edited by hand.
+- **Food is a combat food (the owner, 2026-12-19).** 71542 has 30 « Well Fed » spells, and some
+  are no use in a raid: 1249521, the one M16 measured, gives Fishing +8 and 5% more experience.
+  And some food buffs have another name (Codex on #248): Dirge's Kickin' Chimaerok Chops (item
+  21023) eats spell 25660, which triggers 25661, « Increased Stamina », +25 Stamina. So the
+  generator gathers the candidates from three sources, then filters them:
+  - every exact « Well Fed » spell;
+  - every spell a food's spell triggers (through ItemXItemEffect and ItemEffect, then
+    SpellEffect's `EffectTriggerSpell`, followed three levels deep). A **food** is an item of
+    the Food & Drink subclass (class 0, subclass 5) **or any item whose spell eats or drinks**
+    (an aura 84 or 85), whatever its subclass: Windblossom Berries (item 11950) is class 0,
+    subclass 8, and its spell 26030 eats, then triggers 18191, « Increased Stamina », +10 Stamina
+    (Codex on #248). At 71542 this finds 25661, 18191, 18125, 18141, Alterac Spring Water's 23697
+    and Forever's 470361 (spell damage) and 470367 (healing). An item that eats but isn't
+    meant as food can only make someone look fed, never missing;
+  - a short list of ids in its configuration, for foods whose buff the server applies with no
+    link in the tables: 18192 (Grilled Squid, Agility), 18194 (Nightfin Soup, mana per 5), 22730
+    (Runn Tum Tuber Surprise, Intellect). `--check`
+    fails when one of them no longer exists or no longer has a combat aura.
+
+  **The filter:** a candidate stays only when one of its SpellEffect auras is a combat stat with
+  a value above 0. The combat stats are a stat (29), mana per 5 (24), spell damage (13), healing
+  (135), attack power (99), ranged attack power (124) and crit (290). This drops eating and
+  drinking themselves (84, 85), alcohol and the « Well Fed » spells with no combat effect: Fishing,
+  another skill (1249907), the Westfall-only speed foods (1248688, 1294007), a dummy (1283082),
+  1319310 (aura 674) and a stat worth 0 (1302064). At 71542, 23 of the 30 « Well Fed » spells
+  stay. `--check` also fails on a « Well Fed » id or a triggered buff whose auras it doesn't
+  classify, so a new build's food is looked at, not guessed. Someone on fishing or experience
+  food is reported as missing food.
+
+### 9.2 The lines
+
+In the communications' language (`PP.LComm`), each line 255 bytes at most:
+- the header, `PP :: Buffs manquants : 4` / `PP :: Missing buffs: 4` (the number of members
+  missing at least one), or, when nobody is, `PP :: Aucun buff manquant.` / `PP :: No buffs
+  missing.`, plus `(2 illisibles)` / `(2 unreadable)` when some members couldn't be read;
+- then one line per buff with somebody missing it, in the table's order: `Robustesse :
+  Garance(2), Odile(5)`, the first word of each name and its subgroup (in a raid; none in a
+  party), sorted by subgroup then name. A line that would pass 255 bytes ends with `+N`.
+- At most **6 lines** in all (the header and five buffs): one ready check, one short block.
+
+### 9.3 When it's sent
+
+- **Automatic: `READY_CHECK` is the only trigger**, on the client that started it, whether
+  the check came from the bar's « Appel », its key, the raid frame or `/readycheck` (a click that
+  fails to start a check posts nothing). The event is `SecretInChatMessagingLockdown`: the
+  lockdown is read first, the initiator must not be a secret, and `UnitIsUnit("player",
+  initiator)` must read a plain true (Blizzard's own test). M16 measured group lines sent from
+  the event getting through, out of an instance.
+- **By hand:** « Buffs », a button in the bar's `raidToolsPull` section (beside « Appel » and «
+  Pull »), shown while the report is active (the bar's layout reconcile), greyed for a plain
+  member like « Appel ». Its click goes through the same entry point, no ready check started,
+  and is refused at once when the report isn't active (a relayout held by combat included).
+  No key of its own in this pass. Two posts for one check can't happen: the event and the
+  click are separate triggers, and each posts once.
+- **One entry point for both triggers checks, before reading anything:** the feature active,
+  out of combat (`Gate.InCombat()`, the lockdown or `UnitAffectingCombat("player")`), leader or
+  assistant (the bar's own permission read, a plain true), a home group
+  (`IsInGroup(LE_PARTY_CATEGORY_HOME)`: RAID and PARTY reach the home group, so a group that is
+  only an instance group gets no report), and `C_Secrets.ShouldAurasBeSecret()` not true. That
+  group decides both the roster and the channel. Then one aura walk per member, the lines
+  built, and sent at once in one loop: `C_ChatInfo.InChatMessagingLockdown()` read before
+  **each** line, the first refusal ending the loop. A refusal says why in the player's chat
+  (`PP.L`) once. No queue, timer, retry or cache: nothing is delayed, so nothing goes stale.
+- **On RAID in a raid group, PARTY in a party**, the group deciding (3.5). Never GUILD, a
+  channel or a whisper. The lines go out at once through `C_ChatInfo.SendChatMessage`, through
+  one helper, `API.GroupChat(text, channel)`, which reads the lockdown and pcalls the send.
+- **Inside a raid instance** it's still unmeasured (**M16b**): the first raid night with the
+  report on is its check, both clients watching, at a boss: the whole block (up to six lines)
+  arriving from `READY_CHECK`, and a buffed member across a zone line read or unknown. A line
+  refused there (the lockdown, a raise) goes to `/pp erreurs`. If the event path fails there,
+  that is reported back to the owner, not worked around.
+
+### 9.4 In the plugin
+
+- **A feature of the framework**, `report`, in `Gate.FEATURES` with its switch `raidReadyReport`,
+  **off by default** (`raidReadyReport = false` in the defaults: `Gate.Runs` reads an absent
+  setting as on), under `raidHelpers`; its setter calls `Gate.Toggled()` and `Gate.Apply("tools")`
+  (`Raid.Refresh()` leaves a running bar alone in the same context); where it runs: raids, dungeons and the world (a group
+  forming in town checks too).
+- **`Plugins/Raid/Report.lua`**, pure: `Report.Read(units, read)` (each member: known, the buffs
+  it has, unknown), `Report.Missing(members, rules)`, `Report.Lines(missing, L, inRaid)`. Every
+  client call injected.
+- **`Plugins/Raid/ReportLive.lua`**: `READY_CHECK` while enabled, the checks, the sends; the bar's
+  button calls `ReportLive.Post("manual")`. The plugin's TOC loads `BuffsData.lua`, `Report.lua`
+  and `ReportLive.lua` before the bar's files.
+- **Options**, « Raid et donjons »: the switch « Annoncer les buffs manquants à l'appel » and its
+  grey line on what is sent and where; the bar's page gets nothing (the button follows the
+  switch).
+
+### 9.5 Tests
+
+`tests/test_raid_report.lua`: each rule (a class missing, a provider offline (not counted) or
+dead but connected (counted), a dead recipient, a warrior without Intellect, any listed blessing
+counts and Freedom doesn't, Well Fed by each id, 25661, 18191 and 18192 counted as food, 1249521 not), the player listed once in a raid (the sole
+missing member: header 1), an invisible member with an empty walk unknown and with auras read,
+a walk failing partway dropped, unknown members never named, a secret initiator, an instance-only
+group, the header's counts, subgroups, the 255-byte cut and `+N`, the 6-line cap, French and
+English by `commLanguage`; the sends: only on our own ready check, only leader or assistant,
+none in combat, the lockdown before each line (a lockdown set after the first stops the rest),
+RAID or PARTY, the switch off is inert; the bar's button and its greying. Mutation-tested.
+
+### 9.6 In game (its PR)
+
+Two characters grouped, then a raid group, in the open world, then in a raid instance (M16b):
+1. The switch on; an « Appel » from the bar: the lines on both clients, with a buff missing and
+   then given (Fortitude, a **combat** food), and the fishing food (1249521) still reported as
+   missing food.
+2. A check from the raid frame and from `/readycheck`: the lines too.
+3. The other client starts a check as assistant: only it posts.
+4. As a plain member: the bar's « Buffs » greyed, nothing posted.
+5. In a raid instance: the lines, or `/pp erreurs` saying why not.
