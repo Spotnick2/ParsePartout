@@ -911,7 +911,7 @@ counts and Freedom doesn't, Well Fed by each id, 25661, 18191 and 18192 counted 
 missing member: header 1), an invisible member with an empty walk unknown and with auras read,
 a walk failing partway dropped, unknown members never named, a secret initiator, an instance-only
 group, the header's counts, subgroups, the 255-byte cut and `+N`, the 6-line cap, French and
-English by `commLanguage`; the sends: only on our own ready check, only leader or assistant,
+English by the addon's language (the client's on « auto », `commLanguage` with no effect); the sends: only on our own ready check, only leader or assistant,
 none in combat, the lockdown before each line (a lockdown set after the first stops the rest),
 RAID or PARTY, the switch off is inert; the bar's button and its greying. Mutation-tested.
 
