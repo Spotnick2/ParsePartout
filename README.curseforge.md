@@ -107,8 +107,17 @@ tabs: the previous record stays). Read only, never in combat.
 ## Repair before the raid
 
 Enter a raid with your gear below 50% (or 25%, or 75%) and a large message, a chat line naming the
-item and a sound remind you. The first of the **raid and dungeon helpers**, an extension that loads
-only in instances.
+item and a sound remind you. One of the **raid and dungeon helpers**, an extension that loads only
+where one of its helpers is on.
+
+## Lead the raid from one bar
+
+The **raid tools bar**, a small golden glass bar for the leader and assistants: the eight marks
+(right-click: a **ground marker**), **Clear**, **Next**, a **Ready** check, a **Pull** countdown
+and, if you want them, the game's **pings**. Each mark, Next, Ready and Pull also have their own
+keys; a mark's key marks the creature under your mouse, even in combat. And at each ready check,
+**the missing buffs**: who lacks a class buff present in the group or a combat food, in raid
+chat (the bar's **Buffs** button does the same out of combat, without a ready check). Both off by default, in the options.
 
 ## Ding! Level 60
 
@@ -133,13 +142,17 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.10.0
+## New in 1.11.0
 
-**The guild's banks:** the guild's bank at your rank and your core's, from anywhere, in a window
+**The raid tools bar** (see above): marks and ground markers, Ready, Pull and pings, with keys of
+their own, shown in raids or wherever you choose. And **the missing buffs at the ready check**, in
+raid or party chat. Both are off by default: turn them on in Options > Parse Partout.
+
+1.10.0 brought **the guild's banks:** the guild's bank at your rank and your core's, from anywhere, in a window
 dressed as the game's guild vault (`/pp bank`, the directory's **Bank** button, or the Parse Partout
 tab at the vault). A core's bank lives in its bank guild, by default the one named after it; on a
 bank character there, Parse Partout asks once whether it may record it. And **the raid and dungeon
-helpers**, loaded only in instances: the first one reminds you to repair when you enter a raid.
+helpers**, with their first: a reminder to repair when you enter a raid.
 
 1.9.0 brought **your alts, recognised by the addon:** your characters show as one person in an
 up-to-date guildmate's directory, without a note, once it has received each one's confirmation. Log
@@ -295,8 +308,19 @@ seule, jamais en combat.
 ## Réparez avant le raid
 
 Entrez dans un raid avec votre équipement sous 50 % (ou 25 %, ou 75 %), et un grand message, une
-ligne dans la discussion qui nomme l'objet et un son vous le rappellent. La première des **aides de
-raid et de donjon**, une extension qui ne se charge qu'en instance.
+ligne dans la discussion qui nomme l'objet et un son vous le rappellent. L'une des **aides de raid
+et de donjon**, une extension qui ne se charge que là où l'une de ses aides est active.
+
+## Le raid mené d'une seule barre
+
+La **barre d'outils de raid**, une petite barre de verre doré pour le meneur et ses assistants :
+les huit marques (clic droit : un **marqueur au sol**), **Effacer**, **Suivante**, un **Appel**,
+le compte à rebours du **Pull** et, si vous les voulez, les **signaux** du jeu. Chaque marque,
+Suivante, l'appel et le pull ont aussi leurs touches ; celle d'une marque marque la créature sous
+la souris, même en combat. Et à chaque appel, **les buffs manquants** : qui n'a pas un buff de
+classe présent dans le groupe ou une nourriture de combat, dans la discussion du raid (le bouton
+**Buffs** de la barre fait de même hors combat, sans lancer d'appel). Les deux sont désactivés par défaut, dans les
+options.
 
 ## Ding ! Niveau 60
 
@@ -322,14 +346,19 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.10.0
+## Nouveau dans la 1.11.0
 
-**Les banques de la guilde :** la banque de la guilde à votre rang et celle de votre core, de
+**La barre d'outils de raid** (voir plus haut) : les marques et les marqueurs au sol, l'appel, le
+pull et les signaux, avec leurs propres touches, affichée dans les raids ou là où vous le
+choisissez. Et **les buffs manquants à l'appel**, dans la discussion du raid ou du groupe. Les deux
+sont désactivés par défaut : à cocher dans Options > Parse Partout.
+
+La 1.10.0 a apporté **les banques de la guilde :** la banque de la guilde à votre rang et celle de votre core, de
 n'importe où, dans une fenêtre au décor du coffre de guilde du jeu (`/pp banque`, le bouton
 **Banque** de l'annuaire, ou l'onglet Parse Partout au coffre). La banque d'un core est dans sa
 guilde de banque, par défaut celle qui porte son nom ; sur un personnage banquier de cette guilde,
-Parse Partout demande une fois s'il peut la relever. Et **les aides de raid et de donjon**, chargées
-seulement en instance : la première vous rappelle de réparer en entrant dans un raid.
+Parse Partout demande une fois s'il peut la relever. Et **les aides de raid et de donjon**, avec la
+première : un rappel de réparer en entrant dans un raid.
 
 La 1.9.0 a apporté **vos alts, reconnus par l'addon :** vos personnages paraissent comme une seule
 personne dans l'annuaire d'un membre à jour, sans note, dès qu'il a reçu la confirmation de chacun. Connectez-vous

@@ -10,7 +10,10 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.10.0** (2026-12-19: the guild's banks, recorded, shared and shown from anywhere, #189,
+**Status: v1.11.0** (2026-12-19: the raid tools bar, #206, PRs #228, #230, #232, #244, #246:
+marks, ground markers, Ready, Pull, pings and keys; the missing buffs at the ready check, #205,
+PRs #249, #250; LibForeverRecipes-1.0 r11, #251, PR #252).
+v1.10.0 (2026-12-19: the guild's banks, recorded, shared and shown from anywhere, #189,
 PRs #191, #192, #215, #218, #220, #225; the raid and dungeon helpers' plugin and its repair
 warning, #194, #195, PRs #216, #219).
 v1.9.0 (2026-12-17: the alts recognised and shared, #5, PRs #180 to #183, #186, #188;

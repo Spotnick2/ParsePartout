@@ -8,8 +8,8 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 *The Parse Partout guild's addon, for World of Warcraft: Forever. [English below](#english).*
 
 > L'**annuaire de la guilde**, les **groupes de la guilde**, les **artisans de la guilde**, les
-> **invitations de raid** et les **banques de la guilde**, dans les fenêtres du jeu. D'autres
-> fonctions arriveront une à une.
+> **invitations de raid** et les **banques de la guilde**, dans les fenêtres du jeu, et la
+> **barre d'outils de raid**. D'autres fonctions arriveront une à une.
 
 ## Ce que fait Parse Partout
 
@@ -26,8 +26,10 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
   invite son core, et qu'un raider invite les siens d'un clic.
 - **Les banques** : la banque de la guilde et celle de votre core, de n'importe où, dans le décor
   du coffre de guilde du jeu.
-- **Les aides de raid et de donjon** : une extension chargée seulement en instance. La première
-  vous rappelle de réparer en entrant dans un raid.
+- **Les aides de raid et de donjon** : une extension chargée seulement là où l'une de ses aides
+  est active. Le rappel de réparer en entrant dans un raid ; la **barre d'outils de raid**
+  (marques, marqueurs au sol, appel, pull, signaux) ; les **buffs manquants**, annoncés à
+  l'appel.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
 - **La guilde sur la carte du monde** : combien de membres sont en ligne dans chaque zone, et qui.
@@ -438,14 +440,48 @@ reçu.
 
 ## Les aides de raid et de donjon
 
-Une extension dans le même zip, `ParsePartout_Raid`, qui ne se charge que dans une instance où
-l'une de ses aides est cochée ; ailleurs, rien ne se charge. D'autres aides arriveront une à une.
+Une extension dans le même zip, `ParsePartout_Raid`, qui ne se charge que là où l'une de ses
+aides est cochée et doit servir ; ailleurs, rien ne se charge. D'autres aides arriveront une à
+une.
 
 **Réparez avant le raid.** En entrant dans un raid, si votre objet le plus usé est sous le seuil
 (50 % par défaut, ou 25 % ou 75 %), un grand message, une ligne dans la discussion qui nomme
 l'objet et un son vous le rappellent. En combat, le rappel attend la fin du combat. Rien n'est
 envoyé, et cela marche aussi hors de la guilde. Tout se règle sur la page d'options **Raid et
 donjons**.
+
+**La barre d'outils de raid.** Une petite barre de verre doré pour le meneur et ses assistants,
+désactivée par défaut (sa propre page d'options, **Barre d'outils de raid**). Ce sont les
+marques, l'appel et le compte à rebours du jeu : tout le groupe les voit, même sans Parse
+Partout.
+- **Les huit marques** sur votre cible (un second clic l'enlève). Clic droit : son **marqueur au
+  sol**, à l'endroit que vous cliquez ensuite. **Effacer** (Maj-clic : toutes les marques ; clic
+  droit : tous les marqueurs au sol) et **Suivante**, qui va du crâne à la croix, à la lune puis
+  au carré, hors combat (en combat, elle garde sa marque).
+- **Appel** et **Pull** (10 secondes, ou 5 ou 15) : son chronomètre compte les secondes, et un
+  clic l'annule. Ils restent au meneur et aux assistants ; en groupe, tout le monde peut
+  marquer.
+- **Buffs** : les buffs manquants hors combat, sans lancer d'appel (voir ci-dessous), quand
+  l'annonce est cochée.
+- **Les signaux du jeu** (**Attaquer**, **Aider**, **Avertissement**, **J'arrive**), si vous
+  les cochez : à tout le groupe, sauf si le meneur les a réservés. Un clic, puis l'endroit à
+  signaler ; Maj-clic, sur votre cible (le modificateur se choisit, et les deux s'inversent).
+- **Les raccourcis** : dans les raccourcis du jeu, sous « Parse Partout », la marque suivante,
+  l'appel, le pull et chaque marque, qui marque la créature sous la souris, sinon votre cible,
+  même en combat ; avec Maj, son marqueur au sol. Les boutons montrent leur touche.
+- Elle se montre en groupe dans les raids, et dans les donjons ou le monde extérieur si vous
+  les cochez. Elle reste en combat ; sans les droits nécessaires, elle s'estompe et dit
+  pourquoi. Glissez-la par le logo, ou verrouillez-la. Horizontale ou verticale, une à quatre
+  rangées, la taille et l'espacement des icônes à votre goût.
+
+**Les buffs manquants à l'appel.** Quand vous lancez un appel comme meneur ou assistant, Parse
+Partout écrit dans la discussion du raid (ou du groupe), dans la langue de l'addon, qui n'a pas
+ses buffs de classe (Robustesse, Marque du fauve, Intelligence, une Bénédiction, chacun
+seulement si sa classe est dans le groupe) ou une nourriture de combat (pas celle de pêche ou
+d'expérience) : `PP :: Buffs manquants : 3`, puis une ligne par buff, chaque nom suivi de son
+groupe dans un raid. Le bouton **Buffs** de la barre fait de même hors combat, sans lancer
+d'appel. Jamais en combat ; un membre dont les buffs ne se lisent pas est compté à part, jamais nommé. Désactivé
+par défaut : page **Raid et donjons**.
 
 ## Versions (la direction)
 
@@ -553,6 +589,14 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | Raid et donjons | **Aides de raid et de donjon** | coché |
 | | **Avertir de réparer en entrant dans un raid** | coché |
 | | **Seuil d'usure** : sous 25 %, 50 % ou 75 % | sous 50 % |
+| | **Annoncer les buffs manquants à l'appel** | décoché |
+| Barre d'outils de raid | **Activer la barre d'outils de raid** | décoché |
+| | **Afficher dans :** Raids, Donjons, Monde extérieur | Raids |
+| | **Les marques (Effacer, Suivante)** ; **Marqueurs au sol sur le clic droit d'une marque** | cochées |
+| | **L'appel et le pull** ; **Durée du pull** : 5, 10 ou 15 secondes | coché ; 10 secondes |
+| | **Les signaux du jeu (pings)** ; le modificateur, l'inversion, et sans cible | décoché ; Maj |
+| | **Afficher les raccourcis clavier sur les boutons**, **Verrouiller la barre** | coché, décoché |
+| | **Disposition** : horizontale ou verticale, 1 à 4 rangées, la taille et l'espacement des icônes | horizontale, 1 rangée, 32 px, 6 px |
 | Artisans | **Artisans de la guilde** | coché |
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
 | | **Description et outils des recettes** | coché |
@@ -669,7 +713,8 @@ par Blizzard Entertainment.
 The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 
 > The **guild directory**, **guild groups**, **guild crafters**, **raid invites** and the
-> **guild's banks**, in the game's own windows. Other features will land one at a time.
+> **guild's banks**, in the game's own windows, and the **raid tools bar**. Other features will
+> land one at a time.
 
 ### What Parse Partout does
 
@@ -686,8 +731,9 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
   and for a raider to invite theirs in one click.
 - **The banks**: the guild's bank and your core's, from anywhere, dressed as the game's guild
   vault.
-- **The raid and dungeon helpers**: an extension loaded only in instances. The first reminds you
-  to repair when you enter a raid.
+- **The raid and dungeon helpers**: an extension loaded only where one of its helpers is on.
+  The reminder to repair when you enter a raid; the **raid tools bar** (marks, ground markers,
+  ready check, pull, pings); the **missing buffs**, announced at the ready check.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
 - **The guild on the world map**: how many guildmates are online in each zone, and who.
@@ -1070,13 +1116,42 @@ Not supported yet: a bank where you see more than one tab. Untick **Record the g
 
 ### The raid and dungeon helpers
 
-An extension in the same zip, `ParsePartout_Raid`, loaded only in an instance where one of its
-helpers is ticked; anywhere else, nothing loads. More helpers will come one at a time.
+An extension in the same zip, `ParsePartout_Raid`, loaded only where one of its helpers is
+ticked and needed; anywhere else, nothing loads. More helpers will come one at a time.
 
 **Repair before the raid.** When you enter a raid and your most worn item is below the threshold
 (50% by default, or 25% or 75%), a large message, a chat line naming the item and a sound remind
 you. In combat, the reminder waits until the combat ends. Nothing is sent, and it works outside the
 guild too. Everything is on the **Raids and dungeons** options page.
+
+**The raid tools bar.** A small golden glass bar for the leader and assistants, off by default
+(its own options page, **Raid tools bar**). They're the game's own marks, ready check and
+countdown: the whole group sees them, even without Parse Partout.
+- **The eight marks** on your target (a second click takes it off). Right-click: its **ground
+  marker**, where you click next. **Clear** (Shift-click: every mark; right-click: every ground
+  marker) and **Next**, which goes from the skull to the cross, the moon and the square, out of
+  combat (in combat it keeps its mark).
+- **Ready** and **Pull** (10 seconds, or 5 or 15): its stopwatch counts the seconds down, and a
+  click cancels it. They stay the leader's and assistants'; in a party anyone can mark.
+- **Buffs**: the missing buffs out of combat, without a ready check (see below), when the
+  announcement is ticked.
+- **The game's pings** (**Attack**, **Assist**, **Warning**, **On My Way**), if you tick them:
+  the whole group's, unless the leader restricted them. A click, then the spot to ping;
+  Shift-click, on your target (the modifier is yours to choose, and the two can be swapped).
+- **Keys**: in the game's Key Bindings, under "Parse Partout", the next mark, the ready check,
+  the pull and each mark, which marks the creature under the mouse, else your target, even in
+  combat; with Shift, its ground marker. The buttons show their keys.
+- It shows in a group in raids, and in dungeons or the open world if you tick them. It stays in
+  combat; without the rights it needs it fades and says why. Drag it by the logo, or lock it.
+  Horizontal or vertical, one to four rows, the icons' size and spacing to your taste.
+
+**Missing buffs at the ready check.** When you start a ready check as leader or assistant, Parse
+Partout writes in raid (or party) chat, in the addon's language, who lacks their class buffs
+(Fortitude, Mark of the Wild, Intellect, a Blessing, each only when its class is in the group)
+or a combat food (not the fishing or experience one): `PP :: Missing buffs: 3`, then one line
+per buff, each name followed by its group in a raid. The bar's **Buffs** button does the same out
+of combat, without a ready check. Never in combat; a member whose buffs can't be read is counted apart, never named. Off
+by default: the **Raids and dungeons** page.
 
 ### Versions (the leadership)
 
@@ -1180,6 +1255,14 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | Raids and dungeons | **Raid and dungeon helpers** | ticked |
 | | **Warn me to repair when I enter a raid** | ticked |
 | | **Durability threshold**: below 25%, 50% or 75% | below 50% |
+| | **Announce missing buffs at the ready check** | unticked |
+| Raid tools bar | **Turn on the raid tools bar** | unticked |
+| | **Show in:** Raids, Dungeons, Open world | Raids |
+| | **The marks (Clear, Next)**; **Ground markers on a mark's right click** | ticked |
+| | **The ready check and the pull**; **Pull length**: 5, 10 or 15 seconds | ticked; 10 seconds |
+| | **The game's pings**; the modifier, the swap, and with no target | unticked; Shift |
+| | **Show the key bindings on the buttons**, **Lock the bar** | ticked, unticked |
+| | **Layout**: horizontal or vertical, 1 to 4 rows, the icons' size and spacing | horizontal, 1 row, 32 px, 6 px |
 | Crafters | **Guild crafters** | ticked |
 | | **Hide offline crafters** (also in the drawer) | unticked |
 | | **Recipe descriptions and tools** | ticked |
