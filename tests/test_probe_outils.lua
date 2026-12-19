@@ -7,7 +7,8 @@
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
-local RAID = { in1 = true, mark = nil, target = true }
+local RAID = { in1 = true, mark = nil, target = true, leader = true }
+UnitIsGroupLeader = function() return RAID.leader end
 WoW.CONDITIONS.exists = function(_, unit) return unit == "raid1" and RAID.in1 end
 UnitExists = function(unit) return unit == "target" and RAID.target end
 GetRaidTargetIndex = function() return RAID.mark end
@@ -17,7 +18,12 @@ IsInInstance = function() return false, "none" end
 GetInstanceInfo = function() return "Invented Town", "none", 0, "", 0, 0, false, 0 end
 UnitAffectingCombat = function() return false end
 local CALLS = {}
-C_PartyInfo.DoReadyCheck = function() CALLS[#CALLS + 1] = "ready" end
+local REFUSE = false
+C_PartyInfo.DoReadyCheck = function()
+    CALLS[#CALLS + 1] = "ready"
+    -- The client's refusal comes inside the call, before the step moves on.
+    if REFUSE then WoW.fire("UI_ERROR_MESSAGE", 50, "You are not the raid leader.") end
+end
 C_PartyInfo.DoCountdown = function(n) CALLS[#CALLS + 1] = n; return true end
 
 loadAddon()
@@ -114,10 +120,14 @@ local p = O.perm("test")
 eq(p.assistant, "secret", "a secret permission read is said secret")
 eq(p.everyone, "false", "  a plain one as it is")
 
--- A countdown's timeRemaining, secret or not; nothing by name.
-WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000ABCD", 10, WoW.MarkSecret(9.5, "remaining"), true, "Invented Name")
+-- A countdown's timeRemaining (the second argument at 71542: initiatedBy,
+-- timeRemaining, totalTime), secret or not; nothing by name.
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000ABCD", WoW.MarkSecret(9.5, "remaining"), 10, true, "Invented Name")
 local s = lastKind("START_PLAYER_COUNTDOWN")
 check(s.secret, "a secret timeRemaining is recorded as secret")
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000ABCD", 9, WoW.MarkSecret(10.25, "total"), true, "Invented Name")
+s = lastKind("START_PLAYER_COUNTDOWN")
+check(not s.secret and s.detail:find("timeRemaining 9", 1, true), "  a secret totalTime isn't a secret timeRemaining")
 WoW.fire("UI_ERROR_MESSAGE", 50, "You are not the raid leader.")
 check(lastKind("UI_ERROR_MESSAGE").detail:find("not the raid leader", 1, true), "the client's message recorded")
 local all = {}
@@ -201,30 +211,109 @@ do
     d:Advance(1)
     eq(d:Result(18).status, "done", "the end of combat ends its wait")
 
+    -- The countdown's natural end: watched after the click, a start required.
+    d:Press("Next")
+    eq(d:At(), 20, "the countdown's click")
+    d:Press("Countdown 5")
+    eq(CALLS[#CALLS], 5, "  DoCountdown(5) from the click")
+    eq(d:At(), 21, "  then its watch")
+    WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000ABCD", 5, 5, true)   -- the server's answer, after the click
+    d:Advance(5)
+    eq(d:At(), 21, "  still watching at 5 s, no cancel yet")
+    d:Advance(4)
+    eq(d:Result(21).check, "PASS", "  8 s on: the start seen, passes")
+    check(tostring(d:Result(21).checkDetail):find("starts 1 (want 1), cancels 0", 1, true), "  no cancel at a natural end, said")
+    d:Press("Back"); d:Press("Back")
+    d:Press("Countdown 5")
+    WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000ABCD", 5, 5, true)
+    d:Advance(2)
+    WoW.fire("CANCEL_PLAYER_COUNTDOWN", "Player-1-0000ABCD", false)
+    d:Advance(1)
+    eq(d:At(), 22, "  a cancel event ends the watch early")
+    check(tostring(d:Result(21).checkDetail):find("cancels 1", 1, true), "  and is counted")
+    d:Press("Back"); d:Press("Back")
+    d:Press("Countdown 5")
+    d:Advance(9)
+    eq(d:Result(21).check, "FAIL", "  no start recorded: no cancel means nothing, fails")
+
+    -- The leader hands over; only then a plain member.
+    eq(d:At(), 22, "the handover")
+    d:Press("Next")
+    eq(d:Result(22).check, "FAIL", "  still leader: fails")
+    d:Press("Back")
+    RAID.leader = false
+    d:Press("Next")
+    eq(d:Result(22).check, "PASS", "  a plain member now: passes")
+
+    -- A Run's answer is read by its question, after the server's reply.
+    d:Press("Next")
+    eq(d:At(), 24, "the member's ready check")
+    d:Press("Ready check")
+    eq(CALLS[#CALLS], "ready", "  DoReadyCheck from the click")
+    WoW.fire("READY_CHECK", "Invented Leader", 30)
+    d:Press("Yes")
+    check(tostring(d:Result(25).checkDetail):find("1 ready checks", 1, true), "  the question's check sees the ready check after the click")
+    d:Press("Back"); d:Press("Back")
+    REFUSE = true
+    d:Press("Ready check")
+    REFUSE = false
+    d:Press("No")
+    check(tostring(d:Result(25).checkDetail):find("client message 50", 1, true), "  and a refusal raised inside the click")
+
+    -- Cancelling another's countdown: the other client's start, before the click, counted.
+    while d:At() < 34 do d:Press("Skip") end
+    WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000ABCD", 10, 10, true)
+    d:Press("Cancel")
+    eq(CALLS[#CALLS], 0, "  DoCountdown(0) from the click")
+    WoW.fire("CANCEL_PLAYER_COUNTDOWN", "Player-1-0000ABCD", false)
+    d:Press("Yes")
+    check(tostring(d:Result(35).checkDetail):find("starts 1, cancels 1", 1, true), "the other's start and the cancel both counted")
+
+    -- Everyone assistant and the demotion in combat: marks, ready check, countdown.
+    while d:At() < 37 do d:Press("Skip") end
+    eq(d:At(), 37, "the everyone-assistant walk follows")
+    d:Press("Next")
+    d:Press("Ready check")
+    WoW.fire("READY_CHECK", "Invented Leader", 30)
+    d:Press("Yes")
+    check(tostring(d:Result(39).checkDetail):find("Everyone assistant, ready check", 1, true), "  everyone assistant: its ready check")
+    d:Press("Countdown 10")
+    eq(CALLS[#CALLS], 10, "  and its countdown")
+    d:Press("Yes")
+    check(tostring(d:Result(41).checkDetail):find("Everyone assistant, countdown", 1, true), "  read by its question")
+    d:Press("Next")
+    eq(d:At(), 43, "the demotion in combat, then its clicks")
+    d:Press("Ready check")
+    d:Press("Yes")
+    check(tostring(d:Result(44).checkDetail):find("Demoted in combat, ready check", 1, true), "  demoted in combat: its ready check")
+    d:Press("Countdown 10")
+    d:Press("Yes")
+    check(tostring(d:Result(46).checkDetail):find("Demoted in combat, countdown", 1, true), "  and its countdown")
+
     -- Removed from the raid in combat: hidden; invited back: shown.
-    while d:At() < 35 do d:Press("Skip") end
+    while d:At() < 48 do d:Press("Skip") end
     WoW.combat = true
     WoW.fire("PLAYER_REGEN_DISABLED")
     WoW.step(0.3)
     d:Press("Next")
-    eq(d:Result(35).check, "FAIL", "in combat, still in the raid: the bar shown, fails")
+    eq(d:Result(48).check, "FAIL", "in combat, still in the raid: the bar shown, fails")
     d:Press("Back")
     RAID.in1 = false
     WoW.fire("GROUP_ROSTER_UPDATE")
     WoW.step(0.3)
     d:Press("Next")
-    eq(d:Result(35).check, "PASS", "removed in combat: the driver hid the bar, passes")
+    eq(d:Result(48).check, "PASS", "removed in combat: the driver hid the bar, passes")
     WoW.combat = false
     WoW.fire("PLAYER_REGEN_ENABLED")
     d:Advance(1)
     d:Press("Next")
-    eq(d:Result(37).check, "FAIL", "  not back in the raid yet: fails")
+    eq(d:Result(50).check, "FAIL", "  not back in the raid yet: fails")
     d:Press("Back")
     RAID.in1 = true
     WoW.fire("GROUP_ROSTER_UPDATE")
     WoW.step(0.3)
     d:Press("Next")
-    eq(d:Result(37).check, "PASS", "  invited back: shown again (an early Next kept the bar), passes")
+    eq(d:Result(50).check, "PASS", "  invited back: shown again (an early Next kept the bar), passes")
     check(O.bar:IsShown(), "the last step shown: the bar still there")
     d:Press("Back")
     check(O.bar:IsShown(), "  a Back from it keeps the bar")

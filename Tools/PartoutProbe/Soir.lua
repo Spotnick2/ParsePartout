@@ -44,6 +44,7 @@ local function db()
     d.log = d.log or {}
     d.snaps = d.snaps or {}
     d.received = d.received or {}
+    d.healers = d.healers or {}
     return d
 end
 
@@ -114,32 +115,80 @@ local function val(ok, v)
     return tostring(v)
 end
 
--- M5: roles, power type, power max and the curve's percent, counted.
+-- M5: the porting guide's alpha path (70009, GlassUnitFrames on its own
+-- units): a colour curve, alpha 0 at fraction 0 and 1 just above, into
+-- UnitPowerPercent; the result's GetRGBA alpha handed straight to SetAlpha
+-- on a texture of ours. Never compared: only its shape and whether it took.
 local curve
-local function powerCurve()
+local function colorCurve()
     if curve ~= nil then return curve or nil end
-    local make = lib("C_CurveUtil", "CreateCurve")
-    local ok, c = Probe:Try("CreateCurve", make)
-    if ok and c then
-        Probe:Try("AddPoint 0", c.AddPoint, c, 0, 0)
-        Probe:Try("AddPoint 1", c.AddPoint, c, 1, 100)
+    local make, color = lib("C_CurveUtil", "CreateColorCurve"), rawget(_G, "CreateColor")
+    local ok, c = Probe:Try("CreateColorCurve", make)
+    if ok and c and color then
+        Probe:Try("AddPoint 0", c.AddPoint, c, 0, color(1, 1, 1, 0))
+        Probe:Try("AddPoint 0.01", c.AddPoint, c, 0.01, color(1, 1, 1, 1))
         curve = c
     else
         curve = false
     end
     return curve or nil
 end
+local sink = CreateFrame("Frame"):CreateTexture()
+-- One unit through the path: the colour's shape, the alpha's, and SetAlpha's.
+local function alphaPath(unit)
+    local c = colorCurve()
+    if not c then return { color = "no curve", alpha = "no curve", set = "no curve" } end
+    local okP, col = call("UnitPowerPercent", unit, nil, false, c)
+    local r = { color = shapeOf(okP, col) }
+    if not okP or col == nil then r.alpha, r.set = "none", "none"; return r end
+    local okA, _, _, _, a = Probe:Try("GetRGBA", function() return col:GetRGBA() end)
+    r.alpha = shapeOf(okA, a)
+    if not okA then r.set = "none"; return r end
+    local okS = Probe:Try("SetAlpha", sink.SetAlpha, sink, a)
+    r.set = okS and "took" or "raised"
+    r.after = shapeOf(Probe:Try("GetAlpha", sink.GetAlpha, sink))
+    return r
+end
 local function readMembers(snap)
-    local roles, ptype, pmax, pct, ready = {}, {}, {}, {}, {}
-    local c = powerCurve()
+    local roles, ptype, pmax, alpha, set, ready = {}, {}, {}, {}, {}, {}
     for _, unit in ipairs(members()) do
         bump(roles, val(call("UnitGroupRolesAssigned", unit)))
         bump(ptype, val(call("UnitPowerType", unit)))
         bump(pmax, shapeOf(call("UnitPowerMax", unit)))
-        if c then bump(pct, shapeOf(call("UnitPowerPercent", unit, nil, false, c))) end
+        local p = alphaPath(unit)
+        bump(alpha, p.alpha)
+        bump(set, p.set)
         bump(ready, val(call("GetReadyCheckStatus", unit)))
     end
-    snap.roles, snap.powerType, snap.powerMax, snap.powerPercent, snap.ready = roles, ptype, pmax, pct, ready
+    snap.roles, snap.powerType, snap.powerMax, snap.alpha, snap.setAlpha, snap.ready = roles, ptype, pmax, alpha, set, ready
+end
+
+-- M5's other half: a healer the owner picked (their target), read whole, so
+-- one known healer's role, class, power and alpha path stay together. The
+-- unit is "target": no name, no GUID, no raid index saved.
+local function healer(label)
+    local h = { label = label, combat = inCombat(), at = time() }
+    local okE, exists = call("UnitExists", "target")
+    if not okE or secret(exists) or not exists then
+        log("HEALER", label .. ": no target")
+        return false, "no target"
+    end
+    local okR, inRaid = call("UnitInRaid", "target")
+    h.inRaid = (not okR) and "raised" or (secret(inRaid) and "secret" or tostring(inRaid ~= nil))
+    h.role = val(call("UnitGroupRolesAssigned", "target"))
+    local okC, _, class = call("UnitClass", "target")
+    h.class = val(okC, class)
+    h.powerType = val(call("UnitPowerType", "target"))
+    h.powerMax = shapeOf(call("UnitPowerMax", "target"))
+    local p = alphaPath("target")
+    h.color, h.alpha, h.set, h.after = p.color, p.alpha, p.set, p.after
+    local list = db().healers
+    list[#list + 1] = h
+    while #list > 10 do table.remove(list, 1) end
+    local d = string.format("%s: in raid %s, role %s, class %s, power %s, max %s; curve colour %s, alpha %s, SetAlpha %s, then %s, combat %s",
+        label, h.inRaid, h.role, h.class, h.powerType, h.powerMax, h.color, h.alpha, h.set, tostring(h.after), tostring(h.combat))
+    log("HEALER", d)
+    return true, d
 end
 
 -- M3, M11: one unit's auras by index. JoW: identified, or why not.
@@ -204,11 +253,15 @@ local sent = 0
 local encounter = 0           -- the current encounter's activation number
 local deadWas = {}            -- [unit] = dead, for the transitions (M9)
 
+-- RAID echoes to its sender (NodeRadar, 70790), and both clients send: each
+-- message carries this session's random tag, so a receipt is told "self" or
+-- "peer" here and only that word is saved, never the tag or a sender.
+local TAG = tostring(math.random(100000, 999999))
 local function sendRaid(id)
     sent = sent + 1
-    local text = string.format("RS boss %s %d", show(id), sent)
+    local text = string.format("RS boss %s %d %s", show(id), sent, TAG)
     local ok, res = Probe:Try("SendAddonMessage RAID", lib("C_ChatInfo", "SendAddonMessage"), PREFIX, text, "RAID")
-    log("SENT", string.format("%s, combat %s, ok %s, result %s", text, tostring(inCombat()), tostring(ok), show(res)),
+    log("SENT", string.format("RS boss %s %d, combat %s, ok %s, result %s", show(id), sent, tostring(inCombat()), tostring(ok), show(res)),
         { sentOK = ok and not secret(res) and res == SUCCESS })
 end
 
@@ -295,13 +348,14 @@ ev:SetScript("OnEvent", function(_, name, ...)
             log("RECEIVED", "a secret text on " .. show(channel))
             return
         end
-        local id, n = text:match("^RS boss (%S+) (%d+)$")
+        local id, n, tag = text:match("^RS boss (%S+) (%d+) (%d+)$")
         if id then
-            local r = { id = id, n = tonumber(n), channel = show(channel), combat = inCombat(), at = time() }
+            local r = { id = id, n = tonumber(n), channel = show(channel), combat = inCombat(), at = time(),
+                        from = tag == TAG and "self" or "peer" }
             local list = db().received
             list[#list + 1] = r
             while #list > 50 do table.remove(list, 1) end
-            log("RECEIVED", string.format("boss %s #%s on %s, combat %s", id, n, r.channel, tostring(r.combat)))
+            log("RECEIVED", string.format("boss %s #%s from %s on %s, combat %s", id, n, r.from, r.channel, tostring(r.combat)))
         end
     else
         log(name, nil)
@@ -327,7 +381,7 @@ end
 
 local function report()
     local d = db()
-    say(string.format("%d records, %d snapshots, %d messages received", #d.log, #d.snaps, #d.received))
+    say(string.format("%d records, %d snapshots, %d messages received, %d healer reads", #d.log, #d.snaps, #d.received, #d.healers))
     for _, e in ipairs(d.log) do say(string.format("#%d %s %s", e.n, e.kind, e.detail or "")) end
 end
 Probe:Command("soir", function(args)
@@ -343,6 +397,11 @@ end, "the raid night (#194): on, off, or what this client recorded")
 
 local n0 = 0
 local function start() n0 = current(); if not armed then arm(true) end; return true end
+-- The pull's own record: the end's wait counts from it, so an end during
+-- the Read steps isn't lost and an earlier fight's never counts. Armed again
+-- after a /reload without moving that baseline.
+local pullN
+local function rearm() if not armed then arm(true) end; return true end
 local function waitFor(kind, missing)
     return function()
         local e = since(n0, kind)
@@ -353,19 +412,31 @@ end
 
 Probe:Steps("raidsoir", {
     title = "Raid helpers (#194): a raid night (M2, M3, M5, M8 to M12)",
-    rev = 1,
+    rev = 2,
     { when = start, text = "For a raid night. Your OTHER account in the raid with PartoutProbe: on it type /fp partout soir on (after any /reload too). This client's watcher is armed.\n\nPress Next." },
+    { text = "Out of combat: target one of the raid's HEALERS (a raider you know heals tonight) and press Read healer (M5: a known healer's role, class, power and the curve's alpha path).",
+      button = "Read healer", run = function() return healer("out of combat") end },
     { when = start, text = "Before a boss, out of combat: a ready check (yours, or the raid lead's). This step ends when it finishes (M2, M3, M5).",
       wait = waitFor("READY_CHECK_FINISHED", "no ready check finished yet"), timeout = 3600 },
     { when = start, text = "Pull the boss. This step ends when the encounter starts (M10).",
-      wait = waitFor("ENCOUNTER_START", "no ENCOUNTER_START yet"), timeout = 3600 },
+      wait = function()
+          local e = since(n0, "ENCOUNTER_START")
+          if e then pullN = e.n; return true, e.detail end
+          return false, "no ENCOUNTER_START yet"
+      end, timeout = 3600 },
     { text = "In the fight: target the boss and press Read (M5 and M11 in combat; a paladin's Judgement of Wisdom on it, if your raid has one).",
       button = "Read", run = function()
           local s = snapshot("read in combat")
           return true, string.format("combat %s, %d auras walks", tostring(s.combat), #s.walks)
       end },
-    { when = start, text = "This step ends when the encounter ends, a kill or a wipe (M10).",
-      wait = waitFor("ENCOUNTER_END", "no ENCOUNTER_END yet"), timeout = 3600 },
+    { text = "Still in the fight: target the same healer and press Read healer (M5 in combat).",
+      button = "Read healer", run = function() return healer("in combat") end },
+    { when = rearm, text = "This step ends when the encounter ends, a kill or a wipe (M10).",
+      wait = function()
+          local e = since(pullN or n0, "ENCOUNTER_END")
+          if e then return true, e.detail end
+          return false, "no ENCOUNTER_END yet"
+      end, timeout = 3600 },
     { when = start, text = "If you can: open the boss's loot (or press Skip). This step ends when the loot window opens (M12).",
       wait = waitFor("LOOT_OPENED", "no loot opened yet"), timeout = 600 },
     { text = "In that fight, did a raid member die and get a battle resurrection?", ask = true },
@@ -375,4 +446,5 @@ Probe:Steps("raidsoir", {
 NS._test = NS._test or {}
 NS._test.soir = { db = db, arm = arm, since = since, current = current, snapshot = snapshot, walk = walk, members = members, other = other,
                   report = report, pollDead = pollDead, events = ev, poll = poll, JOW = JOW,
+                  healer = healer, alphaPath = alphaPath, tag = function() return TAG end,
                   armed = function() return armed end }

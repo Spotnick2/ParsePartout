@@ -82,7 +82,7 @@ timeout records a FAIL).
 | **B8** A whole read: time and allocations | The recorder's frame budget. | banque procedure |
 | **M6c** A repair bot seen nearby in a raid: `NAME_PLATE_UNIT_ADDED`, the target and the mouseover; the GUID plain or secret, its NPC id (14337, 254695, 277849), `UnitPlayerControlled`, combat, the friendly nameplates CVar; per instance type, creature GUIDs seen and secret | The repair bot (#196), seen by each client, nothing sent (the owner: Stakeout's way). The engineer's own cast stays unmeasured: the owner has no bot. | the probe's passive watcher, always on (`/fp partout raid` reports it) |
 | **M13** The raid tools bar's secure buttons (Blizzard's `raidtarget` action, section 8.2's bindings): `set` on an unmarked target, the same mark and another mark (a secret `GetRaidTargetIndex` compared in secure code), Shift `clear`, `clear-all`, in and out of combat; Suivante's `PostClick` per edge and its `SetAttribute("marker")` out of combat; `SetAlpha` and the `[@raid1,exists]` driver in combat; the permission walk (member, assistant, everyone assistant, a demotion in combat): marks, `DoReadyCheck`, `DoCountdown`, the client's messages, the three reads and their events; a countdown's natural end, another player's cancelled | The raid tools bar (#206, docs/RAID-HELPERS.md section 8): whether `set` holds or the setting buttons fall back to `/tm !N`, the advance's edge, the permission events, the countdown button's end. | outils procedure |
-| **M2 M3 M5 M8 to M12** A raid night: the ready check's statuses by `raidN`, the restriction states and aura walks at it, roles, power type, max and the curve's percent by `raidN`, a RAID test message 10 s into each encounter, deaths and resurrections by poll and event, `ENCOUNTER_START`/`END` with a wipe, Judgement of Wisdom on `boss1` by id, the loot window by shape | The ready-check, cooldown and death features (#205, #197, #198, #199, #202, #204, #211, #212, #213) and #203: only what no sibling measured (docs/RAID-HELPERS.md section 5). | raidsoir procedure; the other client `/fp partout soir on` |
+| **M2 M3 M5 M8 to M12** A raid night: the ready check's statuses by `raidN`, the restriction states and aura walks at it, roles, power type, max and the colour curve's alpha path by `raidN`, a targeted healer read whole, a RAID test message 10 s into each encounter, deaths and resurrections by poll and event, `ENCOUNTER_START`/`END` with a wipe, Judgement of Wisdom on `boss1` by id, the loot window by shape | The ready-check, cooldown and death features (#205, #197, #198, #199, #202, #204, #211, #212, #213) and #203: only what no sibling measured (docs/RAID-HELPERS.md section 5). | raidsoir procedure; the other client `/fp partout soir on` |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -201,11 +201,17 @@ release out of combat and resetting on a right one). Its driver is `[@raid1,exis
 hide`. Each mark step counts `RAID_TARGET_UPDATE` and blocked actions from its own start (by
 record number, never time: an event and the next step share a frame) and reads the target's
 mark by shape; questions ask what the eyes saw. In combat, `SetAlpha(0.5)` on the bar and its
-shown state half a second in. Then the permission walk: the other character leader, this one a
-plain member, assistant, everyone assistant, demoted in combat, each with a mark, a clear-all, a
-ready check and a countdown from clicks; the three permission reads and the roster and leader
-events at each step; the client's `UI_ERROR_MESSAGE`. A 5 s countdown left to finish, another
-player's cancelled from here. Last, removed from the raid in combat (the bar must hide) and
+shown state half a second in. A 5 s countdown left to finish: its click, then a step that
+watches 8 s from the click (or to a cancel event) and passes only once a start was recorded.
+Then the permission walk: this client hands the lead to the other character (only the leader
+can promote, Blizzard's UnitPopup), then this one a plain member, assistant, everyone
+assistant, demoted in combat, each with a mark, a clear-all, a ready check and a countdown from
+clicks; the three permission reads and the roster and leader events at each step; the client's
+`UI_ERROR_MESSAGE`. A Run step completes as its handler returns, before the server answers, so
+each click is followed by a question whose check reads what came after the click (the click is
+its baseline). Another player's countdown cancelled from here, its start counted from the
+step's own start. `START_PLAYER_COUNTDOWN`'s `timeRemaining` is its second argument
+(`initiatedBy, timeRemaining, totalTime`, 71542). Last, removed from the raid in combat (the bar must hide) and
 invited back (it must show). The bar goes as the panel leaves the last step (not on a Back).
 `/fp partout outils` reports. Its tests: `tests/test_probe_outils.lua`.
 
@@ -214,14 +220,21 @@ with `/fp partout soir on`). The procedure arms this client's watcher; a `/reloa
 Armed, the watcher records the ready checks (each member's status by `raidN`, then a snapshot:
 `C_Secrets.ShouldAurasBeSecret()`, the player's and one other member's auras by index, `boss1`'s
 and the target's debuffs with Judgement of Wisdom found by id (20186, 20268, 20352 to 20355,
-25757, 25758, the client's SpellName at 71542), roles, power type, power max and a curve's
-`UnitPowerPercent` counted by plain, secret or raised, the main hand's temporary enchant), each
-encounter's start and end (a snapshot 5 s in; one `RS boss <id> <n>` on RAID 10 s in, cancelled
-by an earlier end), `ADDON_RESTRICTION_STATE_CHANGED`, a player's `UNIT_DIED` (its GUID's kind
+25757, 25758, the client's SpellName at 71542), roles, power type and power max counted by
+plain, secret or raised, the porting guide's alpha path on each member (a colour curve, alpha 0
+at 0 and 1 at 0.01, into `UnitPowerPercent`, the result's `GetRGBA` alpha straight into
+`SetAlpha` on a texture of ours: the alpha's shape and whether it took), the main hand's
+temporary enchant), a healer the owner targets read whole, out of combat and in the fight (in
+the raid, role, class, power type and max, the alpha path: one known healer's results together,
+no unit or name saved), each encounter's start and end (a snapshot 5 s in; one
+`RS boss <id> <n> <tag>` on RAID 10 s in, cancelled by an earlier end; RAID echoes to its sender
+(NodeRadar) and both clients send, so the session's random tag tells a receipt `self` or `peer`,
+and only that word is saved), `ADDON_RESTRICTION_STATE_CHANGED`, a player's `UNIT_DIED` (its GUID's kind
 only), `INCOMING_RESURRECT_CHANGED`, `RESURRECT_REQUEST`, every member's dead or alive polled once a
 second in combat (the transitions), and the loot window by shape (the link's, the source GUID's
-kind, the loot method). The steps only wait: a ready check finished, a pull, a Read in the fight,
-its end, the loot, one question. `/fp partout soir` reports. Its tests: `tests/test_probe_soir.lua`.
+kind, the loot method). The steps: a healer's read, then waits for a ready check finished and
+a pull, a Read and a healer's read in the fight, its end (counted from the pull's own record,
+so an end during the reads counts and an earlier fight's never does), the loot, one question. `/fp partout soir` reports. Its tests: `tests/test_probe_soir.lua`.
 
 **finder** (#6, one client; a level 60 first, a low character worth a second run). The finder at
 login and now (P1); the class's roles (P11); the activities, each one's size and levels, and every

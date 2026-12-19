@@ -294,10 +294,14 @@ what is already known, so the probe reads only the gap.
   class, GlassRaidFrames 70009), so healers can't be told by role; current power secret for every
   unit, the max plain only for your own (GlassUnitFrames); the curve works with a secret max on
   your own units (the porting guide, 70009). The gap is `raidN`, and how a healer is told apart.
+  The probe runs the guide's whole path (the colour curve, `GetRGBA`'s alpha into `SetAlpha`) on
+  each `raidN`, and on one healer the owner targets, read whole (role, class, power, the path),
+  so a known healer's results stay together.
 - **M8** An addon message on RAID from the second account at a boss, in combat: its result and
   whether it arrives (#199, #212). Known: PARTY and RAID deliver in combat in the open world, 0
   is success, 3 a throttle, 5 not grouped (NodeRadar, 70790); the Chat restriction goes active at
-  a boss (GlassActionBars), so the boss is the gap.
+  a boss (GlassActionBars), so the boss is the gap. RAID echoes to its sender (NodeRadar), so
+  each message carries the session's random tag and a receipt is saved as `self` or `peer`.
 - **M9** A raid member's real death and return in combat: `UNIT_DIED` for a player, then
   `UnitIsDeadOrGhost`, `INCOMING_RESURRECT_CHANGED`, `UnitHasIncomingResurrection` and the return
   (#202, #212). Known: the combat log is forbidden (Stakeout); `UNIT_DIED` carries a GUID for

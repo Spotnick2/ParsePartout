@@ -222,7 +222,7 @@ ev:SetScript("OnEvent", function(_, name, ...)
     if name == "RAID_TARGET_UPDATE" then
         log(name, "target's mark " .. markShape())
     elseif name == "START_PLAYER_COUNTDOWN" then
-        local _, total, remaining = ...
+        local _, remaining, total = ...           -- initiatedBy, timeRemaining, totalTime (71542)
         log(name, string.format("total %s, timeRemaining %s%s", show(total), show(remaining),
             secret(remaining) and " (secret)" or ""), { secret = secret(remaining) })
     elseif name == "UI_ERROR_MESSAGE" then
@@ -279,30 +279,45 @@ local function tries(label)
             since(t0, "BLOCKED"), e and e.detail or "none")
     end
 end
-local function clickRun(label, fn, ...)
-    local args = { n = select("#", ...), ... }
+-- A Run step completes as its handler returns, before the server answers:
+-- its click is the baseline (unless `keep`, the step's own start), and what
+-- followed is read by the NEXT step's check, which has no `when`, so it
+-- shares that baseline.
+local ranAt = 0
+local function clickRun(label, fn, arg, keep)
     return function()
-        t0 = current()
+        if not keep then t0 = current() end
+        ranAt = GetTime()
         local f = C_PartyInfo and C_PartyInfo[fn]
-        local ok, r = Probe:Try(label, f, unpack(args, 1, args.n))
+        local ok, r = Probe:Try(label, f, arg)
         log("RUN", string.format("%s: %s, returned %s", label, ok and "ran" or "raised", show(r)))
         return ok, label .. " returned " .. show(r)
     end
 end
-local function walk(who)
+-- A ready check and a countdown from this click, each with its question,
+-- whose check reads what the click brought (`where`: "" or ", still in combat").
+local function asks(who, where)
     return {
-        { when = start, text = who .. ": target any NPC, LEFT-click Skull, then RIGHT-click Effacer (every mark), then press Next.",
-          check = tries(who .. ", marks") },
-        { text = who .. ": press Run, a ready check from this click.", button = "Ready check",
-          run = clickRun("DoReadyCheck", "DoReadyCheck"), check = tries(who .. ", ready check") },
-        { text = who .. ": press Run, a 10-second countdown from this click (cancel it on the other client with /countdown 0 if it starts).",
-          button = "Countdown 10", run = clickRun("DoCountdown 10", "DoCountdown", 10), check = tries(who .. ", countdown") },
+        { text = who .. where .. ": press Run, a ready check from this click.", button = "Ready check",
+          run = clickRun("DoReadyCheck", "DoReadyCheck") },
+        { text = who .. ": did a ready check appear (on either client)? Answer it on both clients first.", ask = true,
+          check = tries(who .. ", ready check") },
+        { text = who .. where .. ": press Run, a 10-second countdown from this click.", button = "Countdown 10",
+          run = clickRun("DoCountdown 10", "DoCountdown", 10) },
+        { text = who .. ": did a countdown start? (If it did, cancel it on the other client with /countdown 0 before answering.)",
+          ask = true, check = tries(who .. ", countdown") },
     }
+end
+local function walk(who)
+    local s = { { when = start, text = who .. ": target any NPC, LEFT-click Skull, then RIGHT-click Effacer (every mark), then press Next.",
+                  check = tries(who .. ", marks") } }
+    for _, a in ipairs(asks(who, "")) do s[#s + 1] = a end
+    return s
 end
 
 local steps = {
     title = "Raid tools bar (#206): the secure buttons, permission, the countdown (M13)",
-    rev = 1,
+    rev = 2,
     { text = "You need: your OTHER client with PartoutProbe, both characters in ONE RAID group (invite, then convert to raid), THIS character the leader. In town, out of combat, near a training dummy.\n\nPress Next when you're in the raid." },
     { text = "Showing the probe's bar (Skull, Cross, Effacer, Suivante) below the middle of the screen.", auto = true,
       run = function()
@@ -364,14 +379,23 @@ local steps = {
       wait = function() return not combat(), "still in combat" end, timeout = 120 },
     { text = "RIGHT-click Effacer to clear every mark, then press Next." },
     -- The countdown's two ends, as leader.
-    { when = start, text = "Press Run: a 5-second countdown. Let it FINISH (don't cancel). Wait until it reaches 0, then press Next.",
-      button = "Countdown 5", run = clickRun("DoCountdown 5", "DoCountdown", 5),
+    { text = "Press Run: a 5-second countdown. Let it FINISH (don't cancel).",
+      button = "Countdown 5", run = clickRun("DoCountdown 5", "DoCountdown", 5) },
+    -- The click's baseline kept (no `when`): the end is watched for 8 s after
+    -- it, and no cancel means something only once a start was recorded.
+    { text = "Watching the countdown to its end. This step ends by itself (8 s after the click, or at a cancel event).",
+      wait = function()
+          local c = since(t0, "CANCEL_PLAYER_COUNTDOWN")
+          if c > 0 or GetTime() >= ranAt + 8 then return true, "cancels " .. c end
+          return false, "counting down"
+      end, timeout = 30,
       check = function()
-          return true, string.format("starts %d, cancels %d (a natural end firing CANCEL_PLAYER_COUNTDOWN?)",
-              since(t0, "START_PLAYER_COUNTDOWN"), since(t0, "CANCEL_PLAYER_COUNTDOWN"))
+          local s, c = since(t0, "START_PLAYER_COUNTDOWN"), since(t0, "CANCEL_PLAYER_COUNTDOWN")
+          return s >= 1, string.format("starts %d (want 1), cancels %d (a natural end firing CANCEL_PLAYER_COUNTDOWN?)", s, c)
       end },
-    -- The permission walk: the other character leads.
-    { when = start, text = "On your OTHER client: right-click this character's portrait, Promote to Leader (this one becomes a plain member). Press Next once it's done.",
+    -- The permission walk: the other character leads. Only the current
+    -- leader can promote (Blizzard's UnitPopup), so this client hands it over.
+    { when = start, text = "On THIS client: right-click your OTHER character (its portrait or raid frame), Promote to Leader (this one becomes a plain member). Press Next once it's done.",
       check = function()
           local p = perm("member")
           return p.leader == "false", string.format("leader %s, assistant %s; events: %d roster, %d leader changes",
@@ -390,27 +414,35 @@ local more = {
 for _, s in ipairs(more) do steps[#steps + 1] = s end
 for _, s in ipairs(walk("As assistant")) do steps[#steps + 1] = s end
 local rest = {
+    -- The step's start is the baseline (`keep`): the other client's start
+    -- comes before this click.
     { when = start, text = "On your OTHER client: type /countdown 10. On THIS client, as soon as it shows, press Run (cancel it from here).",
-      button = "Cancel", run = clickRun("DoCountdown 0", "DoCountdown", 0),
+      button = "Cancel", run = clickRun("DoCountdown 0", "DoCountdown", 0, true) },
+    { text = "Did the other client's countdown stop?", ask = true,
       check = function()
           return true, string.format("starts %d, cancels %d, blocked %d", since(t0, "START_PLAYER_COUNTDOWN"),
               since(t0, "CANCEL_PLAYER_COUNTDOWN"), since(t0, "BLOCKED"))
       end },
-    { text = "Did the other client's countdown stop?", ask = true },
     { when = start, text = "On your OTHER client: demote this character (portrait, Demote), then open the Raid tab and tick « Make Everyone Assistant » (Tout le monde est assistant). Press Next.",
       check = function()
           local p = perm("everyone")
           return true, string.format("assistant %s, everyone %s; events: %d roster, %d leader changes",
               p.assistant, p.everyone, since(t0, "GROUP_ROSTER_UPDATE"), since(t0, "PARTY_LEADER_CHANGED"))
       end },
-    { when = start, text = "Everyone assistant: target any NPC and LEFT-click Skull, then RIGHT-click Effacer. Press Next.",
-      check = tries("everyone assistant, marks") },
+}
+for _, s in ipairs(rest) do steps[#steps + 1] = s end
+for _, s in ipairs(walk("Everyone assistant")) do steps[#steps + 1] = s end
+local demoted = {
     { when = start, text = "On your OTHER client: untick « Make Everyone Assistant », and promote this character to assistant again. Then attack the dummy and, IN COMBAT, have the other client demote this character. Still in combat, target the dummy and LEFT-click Skull. Press Next.",
       check = function()
           local p = perm("demoted in combat")
           local ok, d = tries("demoted in combat")()
           return ok, d .. ", in combat " .. tostring(combat()) .. ", assistant " .. p.assistant
       end },
+}
+for _, s in ipairs(demoted) do steps[#steps + 1] = s end
+for _, s in ipairs(asks("Demoted in combat", ", still in combat")) do steps[#steps + 1] = s end
+local tail = {
     { text = "Stop attacking and wait for combat to end. This step ends by itself.",
       wait = function() return not combat(), "still in combat" end, timeout = 120 },
     -- The driver: removed from the raid in combat, then invited back.
@@ -431,7 +463,7 @@ local rest = {
     { text = "Done. /reload to save (the probe's bar goes with it).", reload = true,
       leave = function(outcome) if outcome ~= "back" then disarm() end end },
 }
-for _, s in ipairs(rest) do steps[#steps + 1] = s end
+for _, s in ipairs(tail) do steps[#steps + 1] = s end
 Probe:Steps("outils", steps)
 
 local function report()

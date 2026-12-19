@@ -9,16 +9,26 @@ dofile("tests/harness.lua")
 
 local RAIDN = { "raid1", "raid2", "raid3" }
 GetNumGroupMembers = function() return #RAIDN end
+local HAS_TARGET = false
 UnitExists = function(unit)
     for _, u in ipairs(RAIDN) do if u == unit then return true end end
+    if unit == "target" then return HAS_TARGET end
     return unit == "player" or unit == "boss1"
 end
+UnitInRaid = function(unit) return unit == "target" and 3 or nil end
+UnitClass = function(unit) return "Invented Class", unit == "target" and "PRIEST" or "WARRIOR", 5 end
 UnitIsUnit = function(a, b) return a == "raid1" and b == "player" end
 UnitGroupRolesAssigned = function(unit) return unit == "raid3" and "TANK" or "DAMAGER" end
 UnitPowerType = function() return 0 end
 -- Unique secret values: MarkSecret marks the value itself, everywhere.
 UnitPowerMax = function(unit) if unit == "raid1" then return 4321 end return WoW.MarkSecret(1234.5, "max") end
-UnitPowerPercent = function() return WoW.MarkSecret(77.25, "pct") end
+-- The curve's result: a colour whose alpha is secret (a unique value).
+local ALPHA = WoW.MarkSecret(0.8125, "alpha")
+local CURVED = {}
+UnitPowerPercent = function(unit, _, _, curve)
+    CURVED[#CURVED + 1] = curve
+    return { GetRGBA = function() return 1, 1, 1, ALPHA end }
+end
 GetReadyCheckStatus = function(unit) return unit == "raid2" and "waiting" or "ready" end
 local DEAD = {}
 UnitIsDeadOrGhost = function(unit) return DEAD[unit] == true end
@@ -31,8 +41,8 @@ C_UnitAuras = { GetAuraDataByIndex = function(unit, i)
 end }
 C_Secrets = { ShouldAurasBeSecret = function() return false end }
 local POINTS = {}
-C_CurveUtil = { CreateCurve = function()
-    return { AddPoint = function(_, x, y) POINTS[#POINTS + 1] = { x, y } end }
+C_CurveUtil = { CreateColorCurve = function()
+    return { AddPoint = function(_, x, c) POINTS[#POINTS + 1] = { x, c } end }
 end }
 C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function() return nil end }
 GetNumLootItems = function() return 2 end
@@ -77,8 +87,25 @@ eq(snap.roles.DAMAGER, 2, "  roles counted: two DAMAGER")
 eq(snap.roles.TANK, 1, "  one TANK")
 eq(snap.powerMax.number, 1, "  one plain power max (your own)")
 eq(snap.powerMax.secret, 2, "  two secret ones")
-eq(snap.powerPercent.secret, 3, "  the curve's percent read, secret")
-eq(#POINTS, 2, "  the curve made once, 0..1 to 0..100")
+eq(snap.alpha.secret, 3, "  the colour curve's alpha read, secret, for each member")
+eq(snap.setAlpha.took, 3, "  and handed to SetAlpha, which took it")
+eq(#POINTS, 2, "  the colour curve made once, two points")
+eq(POINTS[1][1], 0, "  alpha 0 at fraction 0")
+check(POINTS[2][1] > 0 and POINTS[2][1] < 0.1, "  alpha 1 just above")
+eq(POINTS[1][2].a, 0, "  the first point transparent (CreateColor's alpha)")
+eq(POINTS[2][2].a, 1, "  the second opaque")
+check(CURVED[1] ~= nil and CURVED[1].AddPoint ~= nil, "  UnitPowerPercent given the colour curve")
+
+-- M5: a healer the owner targets, read whole; none targeted, said.
+local ok0, d0 = S.healer("test")
+check(not ok0 and d0 == "no target", "no target: no healer read")
+HAS_TARGET = true
+local okH = S.healer("out of combat")
+local h = PartoutProbeDB.soir.healers[#PartoutProbeDB.soir.healers]
+check(okH and h.class == "PRIEST" and h.role == "DAMAGER", "a healer's class and role kept together")
+check(h.alpha == "secret" and h.set == "took" and h.inRaid == "true", "  with its alpha path and its raid membership")
+check(h.name == nil and h.unit == nil, "  no name, no unit saved")
+HAS_TARGET = false
 eq(snap.ready.waiting, 1, "  one member waiting")
 eq(snap.aurasSecretValue, false, "  ShouldAurasBeSecret's answer kept")
 eq(snap.walks[1].unit, "player", "  the player's auras walked")
@@ -105,18 +132,26 @@ WoW.advance(5)
 eq(#SENT, 1, "one message 10 s in")
 eq(SENT[1][1], "ParsePartoutT", "  on the test prefix")
 eq(SENT[1][3], "RAID", "  on RAID")
-eq(SENT[1][2], "RS boss 611 1", "  naming the encounter")
+eq(SENT[1][2], "RS boss 611 1 " .. S.tag(), "  naming the encounter, with this session's tag")
+check(S.tag():match("^%d+$"), "  the tag a number")
 WoW.fire("ENCOUNTER_END", 611, "Invented Boss", 9, 40, 1)
 WoW.fire("ENCOUNTER_START", 612, "Invented Boss", 9, 40)
 WoW.advance(3)
 WoW.fire("ENCOUNTER_END", 612, "Invented Boss", 9, 40, 0)
 WoW.advance(10)
 eq(#SENT, 1, "an encounter ended before 10 s sends nothing")
-WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RS boss 611 4", "RAID", "Invented Name")
+-- The echo of our own (NodeRadar: RAID echoes) told apart from the peer's.
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", SENT[1][2], "RAID", "Invented Name")
 local got = PartoutProbeDB.soir.received[#PartoutProbeDB.soir.received]
+check(got and got.from == "self", "our own message's echo: from self")
+local otherTag = S.tag() == "100000" and "100001" or "100000"
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RS boss 611 4 " .. otherTag, "RAID", "Invented Name")
+got = PartoutProbeDB.soir.received[#PartoutProbeDB.soir.received]
 check(got and got.id == "611" and got.n == 4 and got.channel == '"RAID"', "a received one recorded, with its channel")
-WoW.fire("CHAT_MSG_ADDON", "OtherPrefix", "RS boss 1 1", "RAID", "Invented Name")
-eq(#PartoutProbeDB.soir.received, 1, "  another prefix ignored")
+eq(got.from, "peer", "  another session's tag: from the peer")
+check(got.tag == nil, "  the tag itself never saved")
+WoW.fire("CHAT_MSG_ADDON", "OtherPrefix", "RS boss 1 1 " .. otherTag, "RAID", "Invented Name")
+eq(#PartoutProbeDB.soir.received, 2, "  another prefix ignored")
 
 -- M9: deaths as transitions, in combat only; a player's UNIT_DIED, not a creature's.
 WoW.combat = true
@@ -157,6 +192,7 @@ for _, e in ipairs(PartoutProbeDB.soir.log) do all[#all + 1] = tostring(e.detail
 local text = table.concat(all, "\n") .. table.concat(PartoutProbeDB.log or {}, "\n")
 check(not text:find("Invented Name", 1, true) and not text:find("Invented Leader", 1, true), "no player name logged")
 check(not text:find("0000ABCD", 1, true) and not text:find("Hitem:", 1, true), "no GUID or link logged")
+check(not text:find(S.tag(), 1, true), "the session's tag never logged")
 
 -- The procedure: arms on its first step; each wait counts only its own.
 S.arm(false)
@@ -166,32 +202,58 @@ do
     local d = Driver.new({ advance = WoW.advance })
     d:Start(ForeverProbe.modules.PartoutProbe, "raidsoir")
     check(S.armed(), "raidsoir: armed on its first step")
-    WoW.fire("READY_CHECK_FINISHED", false)              -- the last record before the next step
     d:Press("Next")
+    eq(d:At(), 2, "  the healer's read out of combat")
+    HAS_TARGET = true
+    d:Press("Read healer")
+    HAS_TARGET = false
+    check(tostring(d:Result(2).detail):find("out of combat: in raid true, role DAMAGER, class PRIEST", 1, true), "  a known healer's read")
+    WoW.fire("READY_CHECK_FINISHED", false)              -- the last record before the next step... is this one's? no:
+    d:Press("Back"); d:Press("Skip")                     -- the wait entered again after it
     d:Advance(1)
-    eq(d:At(), 2, "  a finish just before the step doesn't end its wait")
+    eq(d:At(), 3, "  a finish just before the step doesn't end its wait")
     WoW.fire("ENCOUNTER_START", 600, "Invented Boss", 9, 40)   -- a pull during this step
     WoW.fire("ENCOUNTER_END", 600, "Invented Boss", 9, 40, 0)
     WoW.fire("READY_CHECK", "Invented Leader", 30)
     WoW.fire("READY_CHECK_FINISHED", false)
     d:Advance(1)
-    eq(d:At(), 3, "  its finish does")
+    eq(d:At(), 4, "  its finish does")
     d:Advance(1)
-    eq(d:At(), 3, "  the pull during the step before isn't this step's start")
+    eq(d:At(), 4, "  the pull during the step before isn't this step's start")
     WoW.fire("ENCOUNTER_START", 613, "Invented Boss", 9, 40)
     d:Advance(1)
-    eq(d:At(), 4, "  the encounter's start")
+    eq(d:At(), 5, "  the encounter's start")
     d:Press("Read")
-    check(tostring(d:Result(4).detail):find("auras walks", 1, true), "  Read takes a snapshot")
-    eq(d:At(), 5, "  then the end's wait")
+    check(tostring(d:Result(5).detail):find("auras walks", 1, true), "  Read takes a snapshot")
+    eq(d:At(), 6, "  then the healer in combat")
+    WoW.fire("ENCOUNTER_END", 613, "Invented Boss", 9, 40, 1)   -- a short fight: over during the reads
+    d:Press("Read healer")
+    eq(d:At(), 7, "  then the end's wait")
     d:Advance(1)
-    eq(d:At(), 5, "  ENCOUNTER_END of an earlier fight doesn't count")
-    WoW.fire("ENCOUNTER_END", 613, "Invented Boss", 9, 40, 1)
+    eq(d:At(), 8, "  an end during the Read steps counts (the baseline is the pull's step)")
+end
+do
+    -- An earlier fight's end never counts for the end's wait.
+    local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
+    local Driver = dofile(root .. "/testing/StepsDriver.lua")
+    local d = Driver.new({ advance = WoW.advance })
+    d:Start(ForeverProbe.modules.PartoutProbe, "raidsoir")
+    d:Press("Next"); d:Press("Skip")
+    WoW.fire("READY_CHECK_FINISHED", false)
     d:Advance(1)
-    eq(d:At(), 6, "  this one's does")
+    WoW.fire("ENCOUNTER_END", 614, "Invented Boss", 9, 40, 0)  -- before the pull's step
+    WoW.fire("ENCOUNTER_START", 615, "Invented Boss", 9, 40)
+    d:Advance(1)
+    eq(d:At(), 5, "a new start")
+    d:Press("Read"); d:Press("Skip")
+    d:Advance(1)
+    eq(d:At(), 7, "  ENCOUNTER_END of an earlier fight doesn't count")
+    WoW.fire("ENCOUNTER_END", 615, "Invented Boss", 9, 40, 1)
+    d:Advance(1)
+    eq(d:At(), 8, "  this one's does")
 end
 
-eq(#POINTS, 2, "the power curve is made once for the session")
+eq(#POINTS, 2, "the colour curve is made once for the session")
 
 -- A step counts only records after its start's number, never the one at it.
 S.arm(true)
