@@ -30,41 +30,57 @@ Tools.UNKNOWN_COUNTDOWN = 15
 
 -- Where each button and divider goes (#233, Apotheca's grid). Horizontal:
 -- the buttons flow left to right, in `lines` rows; vertical: top to bottom,
--- in `lines` columns. A single line keeps a divider between two sections
--- (`sectionOf(key)`); a grid of two lines or more has none. Returns the
--- cells { key, x, y } and the dividers { x, y }, from the grid's top left
--- (y grows downward), then the grid's width and height.
+-- in `lines` columns, the same count in each but the last. Inside a line, a
+-- divider stands where the section changes (`sectionOf(key)`); none at a
+-- line's start, the break itself separating. A line with dividers is
+-- longer, so each is centred on the longest (#245, the owner's choice),
+-- rounded to a whole pixel. Returns the cells { key, x, y } and the
+-- dividers { x, y }, from the grid's top left (y grows downward), then the
+-- grid's width and height.
 function Tools.Grid(keys, lines, vertical, size, gap, divider, sectionOf)
     local cells, dividers = {}, {}
     local n = #keys
     if n == 0 then return cells, dividers, 0, 0 end
-    if lines <= 1 then
-        local along, last = 0, nil
-        for _, key in ipairs(keys) do
+    local per = lines <= 1 and n or math.ceil(n / lines)   -- buttons per line
+    local used = math.ceil(n / per)                         -- lines actually used
+    -- Each line along its own length: its cells and dividers, from its start.
+    local runs, longest = {}, 0
+    for line = 1, used do
+        local run, along, last = { cells = {}, divs = {} }, 0, nil
+        for i = (line - 1) * per + 1, math.min(n, line * per) do
+            local key = keys[i]
             local s = sectionOf(key)
             if last and s ~= last then
-                dividers[#dividers + 1] = vertical and { x = 0, y = along } or { x = along, y = 0 }
+                run.divs[#run.divs + 1] = along
                 along = along + divider + gap
             end
             last = s
-            cells[#cells + 1] = { key = key, x = vertical and 0 or along, y = vertical and along or 0 }
+            run.cells[#run.cells + 1] = { key = key, at = along }
             along = along + size + gap
         end
-        along = along - gap
-        if vertical then return cells, dividers, size, along end
-        return cells, dividers, along, size
+        run.length = along - gap
+        if run.length > longest then longest = run.length end
+        runs[line] = run
     end
-    local per = math.ceil(n / lines)          -- buttons per line
-    local used = math.ceil(n / per)           -- lines actually used
-    for i, key in ipairs(keys) do
-        local line, pos = math.floor((i - 1) / per), (i - 1) % per
-        local col, row = pos, line
-        if vertical then col, row = line, pos end
-        cells[i] = { key = key, x = col * (size + gap), y = row * (size + gap) }
+    for line, run in ipairs(runs) do
+        local shift = math.floor((longest - run.length) / 2 + 0.5)
+        local across = (line - 1) * (size + gap)
+        local function at(along)
+            if vertical then return across, shift + along end
+            return shift + along, across
+        end
+        for _, c in ipairs(run.cells) do
+            local x, y = at(c.at)
+            cells[#cells + 1] = { key = c.key, x = x, y = y }
+        end
+        for _, along in ipairs(run.divs) do
+            local x, y = at(along)
+            dividers[#dividers + 1] = { x = x, y = y }
+        end
     end
-    local cols, rows = per, used
-    if vertical then cols, rows = used, per end
-    return cells, dividers, cols * (size + gap) - gap, rows * (size + gap) - gap
+    local thick = used * (size + gap) - gap
+    if vertical then return cells, dividers, thick, longest end
+    return cells, dividers, longest, thick
 end
 
 -- The grid that fits the screen (Codex on #232): the player's lines, or
