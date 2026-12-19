@@ -810,7 +810,7 @@ the buffs a player can cast) come later and reuse this section's rules.
   are no use in a raid: 1249521, the one M16 measured, gives Fishing +8 and 5% more experience.
   The generator keeps a Well Fed id only when one of its SpellEffect auras is a combat stat
   with a value above 0: a stat (29), mana per 5 (24), spell damage (13), healing (135), attack
-  power (99), ranged attack power (124) or crit (290). 22 of the 30 at 71542. Left out: Fishing,
+  power (99), ranged attack power (124) or crit (290): 23 of the 30 at 71542. Left out: Fishing,
   another skill (1249907), the Westfall-only speed foods (1248688, 1294007), a dummy (1283082),
   1319310 (aura 674) and a stat worth 0 (1302064). `--check` fails on a Well Fed id with an aura
   it doesn't classify, so a new build's food is looked at, not guessed. Someone on fishing or
