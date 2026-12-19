@@ -54,7 +54,7 @@ it, because they're used in town.
 | 1. The plugin and the repair warning | #194, #195 | The foundation, proved end to end by the smallest feature: one read of the player's own gear, on by default. Needs M0 and M1. |
 | 2. The repair bot | #196 | On by default. **Seen, not announced** (the owner, 2026-12-17: Stakeout's way, its Questie integration): each client spots the bot itself, by its NPC id read from a plain creature GUID on a nameplate, the target or the mouseover; nothing sent, and no engineer needs Parse Partout. Needs M6c, in a raid. If M6c shows the GUIDs or the plates aren't there in raids, it falls back to the engineer's own announcement on the group (section 3.5, M6b). |
 | 3. The raid tools bar | #206 | Native marks, ready check and countdown: they work for raiders without the addon too. Needs M6 (measured). Marking and targeting start from Stakeout's measurements (its `docs/FOREVER-PROBE.md`, sections 1, 5 and 9, and `range`): `SetRaidTarget` is protected and `TargetUnit` forbidden, so a mark is a secure `/tm` macro on the player's click; `/tm N` toggles and `/tm !N` keeps; a marked unit's index reads back secret. |
-| 4. The ready check | #205 (responses), #197, #198 | One hook on the ready check, three views. #205's responses need only M2 and can ship alone if M3 or M4 fail. #197 and #198 need M3 and M4; #198 embeds LibGroupBuffs. #205's preparation details come after #197 and #198. |
+| 4. The ready check | #205 (responses), #197, #198 | One hook on the ready check, three views. **4a (section 9): the missing buffs in raid chat, #205's first piece (the owner, 2026-12-19).** #205's responses need only M2 and can ship alone if M3 or M4 fail. #197 and #198 need M3 and M4; #198 embeds LibGroupBuffs. #205's preparation details come after #197 and #198. |
 | 5. Dungeon and gear | #201, #200 | Independent and local; #201 follows GlassPearls' measured behaviour, #200 needs its generator. Either can move forward whenever a raid step waits for a measurement. |
 | 6. Cooldowns and recovery | #199, then #212, #202 | One mechanism: the caster's client announces (M7, measured). Needs M8 and M9; #212 also M10. |
 | 7. Healer mana | #204 | Display only (section 1): bars, and a colour or alpha curve for the threshold. Needs M5, which must also show that healers can be told apart. |
@@ -764,3 +764,102 @@ d'outils de raid » first (off by default).
 15. **The marks' keys (#241):** bind the skull's key in Key Bindings (« Parse Partout »): its
     label replaces the game's on the skull. A press over an NPC marks it, else your target, in
     combat too. Suivante's key the same, advancing out of combat.
+
+## 9. Step 4a: the missing buffs in raid chat (#205)
+
+The owner's scope (2026-12-19, on #205): when the leader or an assistant starts a ready check,
+their client posts who is missing a class buff or Well Fed to the group, in RaidBuffStatus's
+format (behaviour only, All Rights Reserved), and a button on the bar posts the same list on
+demand. Measured: M16 (FOREVER-PROBE.md). #205's private panel and #197/#198 (flasks, elixirs,
+the buffs a player can cast) come later and reuse this section's rules.
+
+### 9.1 What it reports
+
+- **The members:** the player and each `partyN`/`raidN` that exists, is connected, isn't dead or
+  a ghost, and whose class token reads plainly. A member whose auras can't be read (a raise, a
+  secret aura or spell id) is **unknown**, never missing, and isn't named.
+- **The buffs** (first version), each counted only when a connected member of the class that
+  casts it is in the group, and only on members it applies to:
+
+  | Buff (label) | Cast by | Applies to | Ids (generated) |
+  |---|---|---|---|
+  | Robustesse / Fortitude | Priest | everyone | Power Word: Fortitude, Prayer of Fortitude |
+  | Marque du fauve / Mark of the Wild | Druid | everyone | Mark of the Wild, Gift of the Wild |
+  | Intelligence / Intellect | Mage | mana classes (`UnitPowerType` isn't read: by class token, MAGE PRIEST WARLOCK DRUID PALADIN SHAMAN HUNTER) | Arcane Intellect, Arcane Brilliance |
+  | Bénédiction / Blessing | Paladin | everyone: **any one** blessing counts | Blessing of Might, Wisdom, Kings, Light; Greater Blessing of Might, Wisdom, Kings (71542 has no Salvation, Sanctuary or Greater Light) |
+  | Bien nourri / Well Fed | (none) | everyone | Well Fed (30 ids at 71542, 1249521 measured) |
+
+  Left out: Divine Spirit (a talent), Shadow Protection (situational), Battle Shout (short,
+  the warrior's own party). Which blessing each class should get is a paladin's assignment,
+  not a rule: the first version only names someone with none.
+- **The ids are generated**, `Plugins/Raid/BuffsData.lua`, by `Tools/raid_buffs.py [--check]`
+  from the SpellName table at the pinned build, by the English names above (every rank and
+  Forever's own ids come with them). A name match that isn't the buff can only make a member
+  look buffed, never missing. A listed name with no id fails the generator (a rename to look at).
+  Never edited by hand.
+
+### 9.2 The lines
+
+In the communications' language (`PP.LComm`), each line 255 bytes at most:
+- the header, `PP :: Buffs manquants : 4` / `PP :: Missing buffs: 4` (the number of members
+  missing at least one), or, when nobody is, `PP :: Aucun buff manquant.` / `PP :: No buffs
+  missing.`, plus `(2 illisibles)` / `(2 unreadable)` when some members couldn't be read;
+- then one line per buff with somebody missing it, in the table's order: `Robustesse :
+  Garance(2), Odile(5)`, the first word of each name and its subgroup (in a raid; none in a
+  party), sorted by subgroup then name. A line that would pass 255 bytes ends with `+N`.
+- At most **6 lines** in all (the header and five buffs): one ready check, one short block.
+
+### 9.3 When it's sent
+
+- **Automatic:** at `READY_CHECK` on the client that started it (`UnitIsUnit("player",
+  initiator)`, M16), whether it came from the bar's « Appel », its key, the raid frame or
+  `/readycheck`. M16 measured group lines sent from the event and from a timer getting through,
+  out of an instance.
+- **By hand:** « Buffs », a button in the bar's ready-check section (beside « Appel » and «
+  Pull »), shown while the report's switch is on, greyed for a plain member like « Appel ». Its
+  click reads and posts the same list, no ready check started. No key of its own in this pass.
+- **Every send is checked:** the switch on, out of combat (the lockdown or
+  `UnitAffectingCombat("player")`), leader or assistant (`UnitIsGroupLeader`,
+  `UnitIsGroupAssistant`), `C_Secrets.ShouldAurasBeSecret()` not true, and
+  `C_ChatInfo.InChatMessagingLockdown()` not true before **each** line. A refusal posts nothing
+  more and says why in the player's chat (`PP.L`), once per check.
+- **On RAID in a raid group, PARTY in a party**, the group deciding (3.5). Never GUILD, a
+  channel or a whisper. The lines go out at once through `C_ChatInfo.SendChatMessage`, through
+  one helper, `API.GroupChat(text, channel)`, which reads the lockdown and pcalls the send.
+- **Inside a raid instance** it's still unmeasured (M16b): the first raid night with the report
+  on is its check, and a line refused there (the lockdown, a raise) goes to `/pp erreurs`. If
+  the event path is refused there and a click isn't, the automatic report moves into « Appel »'s
+  `PostClick` (the bar's start only) and the raid frame's start loses it.
+
+### 9.4 In the plugin
+
+- **A feature of the framework**, `report`, in `Gate.FEATURES` with its switch `raidReadyReport`,
+  **off by default**, under `raidHelpers`; where it runs: raids, dungeons and the world (a group
+  forming in town checks too).
+- **`Plugins/Raid/Report.lua`**, pure: `Report.Read(units, read)` (each member: known, the buffs
+  it has, unknown), `Report.Missing(members, rules)`, `Report.Lines(missing, L, inRaid)`. Every
+  client call injected.
+- **`Plugins/Raid/ReportLive.lua`**: `READY_CHECK` while enabled, the checks, the sends; the bar's
+  button calls `ReportLive.Post("manual")`.
+- **Options**, « Raid et donjons »: the switch « Annoncer les buffs manquants à l'appel » and its
+  grey line on what is sent and where; the bar's page gets nothing (the button follows the
+  switch).
+
+### 9.5 Tests
+
+`tests/test_raid_report.lua`: each rule (a class missing, a class present but offline or dead,
+a warrior without Intellect, any blessing counts, Well Fed by each id), unknown members never
+named, the header's counts, subgroups, the 255-byte cut and `+N`, the 6-line cap, French and
+English by `commLanguage`; the sends: only on our own ready check, only leader or assistant,
+none in combat, the lockdown before each line (a lockdown set after the first stops the rest),
+RAID or PARTY, the switch off is inert; the bar's button and its greying. Mutation-tested.
+
+### 9.6 In game (its PR)
+
+Two characters grouped, then a raid group, in the open world, then in a raid instance (M16b):
+1. The switch on; an « Appel » from the bar: the lines on both clients, with a buff missing and
+   then given (Fortitude, food).
+2. A check from the raid frame and from `/readycheck`: the lines too.
+3. The other client starts a check as assistant: only it posts.
+4. As a plain member: the bar's « Buffs » greyed, nothing posted.
+5. In a raid instance: the lines, or `/pp erreurs` saying why not.
