@@ -282,6 +282,7 @@ What it asks: the skull on the NPC under the mouse, then on the target, the togg
 form, the square, the skull in combat; a ground marker where clicked, a second of another
 look, whether a ninth exists, one in combat, and « Effacer » clearing them. The panel and the
 key go as the procedure leaves its last step. `/fp partout marqueurs` reports.
+**marqueurscible** repeats only the target steps, in clearer words.
 
 Its tests: `tests/test_probe_marqueurs.lua`. The kit has no global override-binding functions
 yet (WowTestKit #157): the test file stubs them.
@@ -592,7 +593,9 @@ All 34 steps ran. Nothing was blocked, and Bugsy recorded nothing.
   "You can't do that right now."), nothing blocked.
 - **Not measured:** the target fallback (`[]`), the toggle on a second press, and the `!` form.
   Steps 6 to 12 ran with no target (`target false` at every press), so their answers say
-  nothing about them. A shorter run with a target selected would settle them.
+  nothing about them. Their wording didn't say clearly that the NPC had to be selected (its
+  portrait shown) with nothing under the mouse. Rev 2 says so, and **marqueurscible** (M15b,
+  `/fp steps partout marqueurscible`, 10 steps) runs only those three.
 
 ### A ping without a target (#236): the signaux procedure, M14 (2026-12-19, 71542)
 

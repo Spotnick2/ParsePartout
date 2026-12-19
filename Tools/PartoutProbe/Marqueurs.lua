@@ -296,26 +296,30 @@ local function grounded(marker, inCombat)
     end
 end
 
+-- The target fallback's setup, in words that can't be read as "hover it".
+local SELECT = "LEFT-CLICK an NPC to SELECT it: its portrait appears at the top of the screen, beside yours. Then move the mouse AWAY from every creature, onto empty ground or the sky, so NOTHING is under the mouse."
+local HOLD = "Keep that NPC SELECTED (its portrait still at the top) and the mouse on empty ground, nothing under it: "
+
 local steps = {
     title = "Raid tools bar (#241, #242): a mark under the mouse by key, ground markers (M15)",
-    rev = 1,
+    rev = 2,
     { text = "You need: your OTHER client in a GROUP with this character (a party is enough), THIS character the leader, both nearby, outside a town, near a few NPCs and a hostile mob, out of combat. Keep the other client's screen in view.\n\nWhile this runs, the probe borrows the key " .. KEY .. " (given back at the end).\n\nPress Next when you're grouped." },
     { text = "Showing the probe's panel (Sol, Effacer) and taking the key " .. KEY .. ".", auto = true, run = arm },
     { text = "Is the panel showing (Sol, Effacer)?", ask = true },
     { when = start, text = "Clear your target (Esc). Put the mouse ON an NPC (its body), keep it there, and press " .. KEY .. ". Press Next.",
       check = keyed("true", "false") },
     { text = "Did a SKULL appear on that NPC? Answer for THIS client; say in the Note box if the other client saw it too.", ask = true },
-    { when = start, text = "Target ANOTHER NPC. Move the mouse to open ground (nothing under it) and press " .. KEY .. ". Press Next.",
+    { when = start, text = SELECT .. " Press " .. KEY .. ", then Next.",
       check = keyed("false", "true") },
-    { text = "Did the skull go to your TARGET?", ask = true },
-    { when = start, text = "Same target, mouse on open ground: press " .. KEY .. " once more. Press Next.",
+    { text = "Did the skull go to the NPC you SELECTED (not the one under the mouse earlier)?", ask = true },
+    { when = start, text = HOLD .. "press " .. KEY .. " once more, then Next.",
       check = keyed("false", "true") },
-    { text = "Did the skull come OFF your target (a second press toggles it)?", ask = true },
+    { text = "Did the skull come OFF the selected NPC (a second press toggles it)?", ask = true },
     { text = "Switching the key to the never-toggle form (!8).", auto = true,
       run = function() return setMode("TMBANG") end },
-    { when = start, text = "Same target, mouse on open ground: press " .. KEY .. " TWICE. Press Next.",
+    { when = start, text = HOLD .. "press " .. KEY .. " TWICE, then Next.",
       check = keyed("false", "true", nil, 2) },
-    { text = "Is the skull ON your target after the two presses (it should stay, not toggle)?", ask = true },
+    { text = "Is the skull ON the selected NPC after the two presses (it should stay, not toggle)?", ask = true },
     { text = "Switching the key to the game's raidtarget action on the mouseover (a square).", auto = true,
       run = function() return setMode("RT") end },
     { when = start, text = "Clear your target (Esc). Mouse ON an NPC, press " .. KEY .. ". Press Next.",
@@ -362,6 +366,25 @@ local steps = {
       leave = function(outcome) if outcome ~= "back" then disarm() end end },
 }
 Probe:Steps("marqueurs", steps)
+
+-- Only the target fallback, the toggle and the ! form: run #879's presses
+-- there had no NPC selected.
+Probe:Steps("marqueurscible", {
+    title = "Raid tools bar (#241): the key's mark on the SELECTED NPC when nothing is under the mouse (M15b)",
+    rev = 1,
+    { text = "You need: your other client in a GROUP with this character, THIS character the leader, near a few NPCs, out of combat.\n\nWhile this runs, the probe borrows the key " .. KEY .. " (given back at the end).\n\nPress Next when you're grouped." },
+    { text = "Showing the probe's panel and taking the key " .. KEY .. ".", auto = true, run = arm },
+    { when = start, text = SELECT .. " Press " .. KEY .. ", then Next.", check = keyed("false", "true") },
+    { text = "Did a SKULL appear on the NPC you SELECTED?", ask = true },
+    { when = start, text = HOLD .. "press " .. KEY .. " once more, then Next.", check = keyed("false", "true") },
+    { text = "Did the skull come OFF the selected NPC (a second press toggles it)?", ask = true },
+    { text = "Switching the key to the never-toggle form (!8).", auto = true,
+      run = function() return setMode("TMBANG") end },
+    { when = start, text = HOLD .. "press " .. KEY .. " TWICE, then Next.", check = keyed("false", "true", nil, 2) },
+    { text = "Is the skull ON the selected NPC after the two presses (it should stay, not toggle)?", ask = true },
+    { text = "Done. /reload to save (the panel and the key go with it).", reload = true,
+      leave = function(outcome) if outcome ~= "back" then disarm() end end },
+})
 
 local function report()
     local d = db()

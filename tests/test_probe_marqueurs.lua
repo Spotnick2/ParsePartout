@@ -235,6 +235,42 @@ do
     eq(WoW.overrideBindings[S.KEY], nil, "  the key given back")
 end
 
+-- The short procedure (run #879's target steps had nothing selected).
+do
+    local root = (os.getenv("FOREVERPROBE") or "../ForeverProbe"):gsub("\\", "/"):gsub("/$", "")
+    local Driver = dofile(root .. "/testing/StepsDriver.lua")
+    local d = Driver.new({ advance = WoW.advance })
+    local function press() WoW.pressKey(S.KEY, true); WoW.pressKey(S.KEY, false) end
+    d:Start(ForeverProbe.modules.PartoutProbe, "marqueurscible")
+    d:Press("Next")
+    eq(d:Result(2).status, "done", "marqueurscible: armed on arrival")
+    eq(S.key:GetAttribute("*macrotext1"), "/tm [@mouseover,exists][] 8", "  the skull, plain form")
+    G.mouseover, G.target = true, false
+    press()
+    d:Press("Next")
+    eq(d:Result(3).check, "FAIL", "  hovering, nothing selected (run #879): fails")
+    d:Press("Back")
+    G.mouseover, G.target = false, true
+    press()
+    d:Press("Next")
+    eq(d:Result(3).check, "PASS", "  selected, nothing under the mouse: passes")
+    d:Press("Yes")
+    press()
+    d:Press("Next")
+    eq(d:Result(5).check, "PASS", "the second press")
+    d:Press("Yes")
+    d:Advance(1)
+    eq(S.key:GetAttribute("*macrotext1"), "/tm [@mouseover,exists][] !8", "the switch to !8")
+    press(); press()
+    d:Press("Next")
+    eq(d:Result(8).check, "PASS", "  two presses: passes")
+    d:Press("Yes")
+    eq(d:At(), 10, "the last step")
+    d:Press("Skip")
+    eq(WoW.overrideBindings[S.KEY], nil, "leaving: the key given back")
+    G.target = false
+end
+
 -- Nothing by name in the log.
 for _, e in ipairs(S.db().log) do
     check(not tostring(e.detail):find("Player%-"), "no GUID in a record: " .. tostring(e.detail))
