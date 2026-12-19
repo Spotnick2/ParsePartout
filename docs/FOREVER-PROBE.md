@@ -237,14 +237,17 @@ What each step records and asks:
 - **Records:** a `PreClick` on the layer records the button, `UnitExists("mouseover")` and
   `("target")`, and whether in combat. The layer's shows and hides are recorded with the combat
   state. `C_Ping.GetCooldownInfo()` is read 0.2 s after each ping, every field shown, along with
-  the client's `UI_ERROR_MESSAGE`.
+  the client's `UI_ERROR_MESSAGE`. Each sample also keeps its open window in ms (`window`).
+  The cooldown step's summary counts every sample, not only the last.
 - **Questions** ask what the eyes saw on both clients:
   - a ping on the ground;
   - a right click cancels;
   - a click on an NPC, with each macro: on the unit or the ground?
   - « On me »;
-  - the same in combat: the layer must be shown in combat, not before;
-  - five fast pings: the cooldown.
+  - the same in combat: the layer must be shown in combat, not before, and the click made with
+    no target;
+  - five fast pings: the cooldown. Then (rev 2) four more, counted: yes if all four appeared,
+    else the count in the Note box.
 - The panel goes as the panel leaves the last step. `/fp partout signaux` reports.
 
 Its tests: `tests/test_probe_signaux.lua`.
@@ -543,13 +546,22 @@ ran and all 7 checks passed, with no action blocked and no client message.
 - **`[@target,exists][@player]` pings the player:** « On me » with no target put the On My Way
   ping on the owner's character, on both clients.
 - **In combat:** the layer was shown by the snippet with the lockdown on, the ping went out,
-  and nothing was blocked.
-- **Cooldown:** six pings in quick succession all showed, with no client message.
-  `C_Ping.GetCooldownInfo()` read `{startTimeMs = 0, endTimeMs = 0}` after each one: no cooldown
-  reached at that pace.
+  and nothing was blocked. The click was made **with a target** (`target true` at the click,
+  record #48), though the step asked for none. `[@cursor]` doesn't read the target, so this
+  shows the layer and its cursor ping work in combat. Whether combat differs with no target
+  wasn't measured: rev 2's check requires no target at the click.
+- **Cooldown: there is one.** Six pings tried in about 7 s (records #54 to #79). After the 3rd
+  (1.3 s after the 1st), `C_Ping.GetCooldownInfo()` read a **3-second window**
+  (`startTimeMs = 502906640`, `endTimeMs = 502909640`), still open after the 4th (1.4 s later).
+  It was closed again after the 5th and 6th. The client raised no `UI_ERROR_MESSAGE`. Whether
+  the 4th ping, inside the window, appeared isn't known: the question asked whether all of them
+  showed or some failed, and « Yes » answers neither (Codex on #237). The first run's summary
+  showed only the last sample, which read zero. Rev 2 counts every sample and asks yes or no
+  whether each ping appeared, with four more counted pings. **Open until a rev 2 run.**
 
 So the bar's « Sans cible » setting can offer « cliquer un endroit » (a ground ping), « sur
-vous » and « rien ».
+vous » and « rien ». The cooldown is the client's: a ping clicked inside the window does nothing
+our bar can change, and the bar adds no limit of its own.
 
 ### The raid tools bar (#206): the outils procedure, first run (2026-12-18, 71542)
 

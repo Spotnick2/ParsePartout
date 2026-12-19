@@ -18,7 +18,12 @@ IsInRaid = function() return false end
 UnitAffectingCombat = function() return false end
 C_Ping = rawget(_G, "C_Ping") or {}
 C_Ping.IsPingSystemEnabled = function() return true end
-C_Ping.GetCooldownInfo = function() return { startTimeMs = 0, endTimeMs = 0 } end
+-- A window opens from the third ping on, as run #873's did (3 s).
+local PINGS = 0
+C_Ping.GetCooldownInfo = function()
+    if PINGS >= 3 then return { startTimeMs = 1000, endTimeMs = 4000 } end
+    return { startTimeMs = 0, endTimeMs = 0 }
+end
 
 loadAddon()
 local FP = loadForeverProbe()
@@ -130,10 +135,17 @@ do
     d:Press("Back")
     WoW.combat = true
     WoW.fire("PLAYER_REGEN_DISABLED")
+    G.target = true
     WoW.click(S.here, "LeftButton", false)
     WoW.click(S.overlay, "LeftButton", false)
     d:Press("Next")
-    eq(d:Result(16).check, "PASS", "in combat: shown in combat, clicked, hidden: passes")
+    eq(d:Result(16).check, "FAIL", "in combat with a target at the click: fails (Codex on #237)")
+    d:Press("Back")
+    G.target = false
+    WoW.click(S.here, "LeftButton", false)
+    WoW.click(S.overlay, "LeftButton", false)
+    d:Press("Next")
+    eq(d:Result(16).check, "PASS", "in combat: shown in combat, clicked with no target, hidden: passes")
     d:Press("Yes")
     WoW.combat = false
     WoW.fire("PLAYER_REGEN_ENABLED")
@@ -143,11 +155,24 @@ do
     d:Press("Next")
     eq(d:Result(19).check, "FAIL", "the cooldown: four of five fails")
     d:Press("Back")
-    for _ = 1, 5 do WoW.click(S.here, "LeftButton", false); WoW.click(S.overlay, "LeftButton", false) end
-    WoW.advance(0.3)
+    for _ = 1, 5 do
+        WoW.click(S.here, "LeftButton", false); WoW.click(S.overlay, "LeftButton", false)
+        PINGS = PINGS + 1
+        WoW.advance(0.3)
+    end
     d:Press("Next")
     eq(d:Result(19).check, "PASS", "  five: passes")
-    check(tostring(d:Result(19).checkDetail):find("startTimeMs=0", 1, true), "  the cooldown's fields said")
+    check(tostring(d:Result(19).checkDetail):find("cooldown open after 3 (pings 7,8,9), longest 3000 ms", 1, true),
+        "  every sample counted, not the last: " .. tostring(d:Result(19).checkDetail))
+    d:Press("Yes")
+    PINGS = 0
+    for _ = 1, 3 do WoW.click(S.here, "LeftButton", false); WoW.click(S.overlay, "LeftButton", false) end
+    d:Press("Next")
+    eq(d:Result(21).check, "FAIL", "the count: three of four fails")
+    d:Press("Back")
+    for _ = 1, 4 do WoW.click(S.here, "LeftButton", false); WoW.click(S.overlay, "LeftButton", false) end
+    d:Press("Next")
+    eq(d:Result(21).check, "PASS", "  four: passes")
 end
 
 -- Nothing by name in the log.

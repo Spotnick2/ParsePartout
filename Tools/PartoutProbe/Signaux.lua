@@ -88,6 +88,17 @@ local function cooldown()
     table.sort(parts)
     return "{" .. table.concat(parts, ", ") .. "}"
 end
+-- The cooldown's window in ms, when one is open (endTimeMs > startTimeMs,
+-- both plain numbers), else nil (Codex on #237: run #873 had one).
+local function window()
+    local f = C_Ping and C_Ping.GetCooldownInfo
+    if type(f) ~= "function" then return nil end
+    local ok, info = Probe:Try("C_Ping.GetCooldownInfo", f)
+    if not ok or type(info) ~= "table" then return nil end
+    local s, e = info.startTimeMs, info.endTimeMs
+    if secret(s) or secret(e) or type(s) ~= "number" or type(e) ~= "number" or e <= s then return nil end
+    return e - s
+end
 local function enabled()
     local f = C_Ping and C_Ping.IsPingSystemEnabled
     if type(f) ~= "function" then return "absent" end
@@ -130,10 +141,11 @@ overlay:SetScript("PreClick", function(_, which)
     log("LAYER", string.format("%s: mouseover %s, target %s, combat %s, macro %s", show(which),
         read("UnitExists", "mouseover"), read("UnitExists", "target"), tostring(combat()),
         show(overlay:GetAttribute("*macrotext1"))),
-        { which = which, mouseover = read("UnitExists", "mouseover"), combat = combat() })
+        { which = which, mouseover = read("UnitExists", "mouseover"), target = read("UnitExists", "target"),
+          combat = combat() })
 end)
 overlay:SetScript("PostClick", function()
-    C_Timer.After(0.2, function() log("COOLDOWN", cooldown()) end)
+    C_Timer.After(0.2, function() log("COOLDOWN", cooldown(), { window = window() }) end)
 end)
 overlay:HookScript("OnShow", function() log("SHOWN", "layer, combat " .. tostring(combat()), { combat = combat() }) end)
 overlay:HookScript("OnHide", function() log("HIDDEN", "layer, combat " .. tostring(combat())) end)
@@ -240,7 +252,7 @@ end
 
 local steps = {
     title = "Raid tools bar (#236): a ping without a target, through a click layer (M14)",
-    rev = 1,
+    rev = 2,
     { text = "You need: your OTHER client in a GROUP with this character (a party is enough), both nearby, just outside a town, near a hostile mob that can hit you, out of combat. Keep the other client's screen in view: some steps ask what it saw.\n\nPress Next when you're grouped." },
     { text = "Showing the probe's panel (Ping here, On me) below the middle of the screen.", auto = true, run = arm },
     { text = "Is the panel showing (Ping here, On me)?", ask = true },
@@ -268,10 +280,13 @@ local steps = {
     { when = start, text = "Pull the mob, /stopattack, and let it hit you. IN COMBAT, no target (Esc): click « Ping here », then LEFT-click the ground. Press Next while still in combat.",
       check = function()
           local shown = lastOf(t0, "SHOWN")
+          local click = lastOf(t0, "LAYER")
           local ok, d = layered("LeftButton")()
-          return ok and combat() and shown ~= nil and shown.combat,
-              string.format("in combat %s, layer shown in combat %s; %s", tostring(combat()),
-                  tostring(shown and shown.combat), d)
+          -- No target at the click (Codex on #237: run #873's had one).
+          local free = click ~= nil and click.target == "false"
+          return ok and combat() and shown ~= nil and shown.combat and free,
+              string.format("in combat %s, layer shown in combat %s, target at the click %s; %s",
+                  tostring(combat()), tostring(shown and shown.combat), tostring(click and click.target), d)
       end },
     { text = "In combat: did the ping appear?", ask = true },
     { text = "Kill the mob (or run from it) and wait for combat to end. This step ends by itself.",
@@ -279,12 +294,30 @@ local steps = {
     { when = start, text = "The cooldown: as fast as you can, five times: « Ping here », then the ground. Press Next.",
       check = function()
           local n = since(t0, "LAYER", "which", "LeftButton")
-          local c = lastOf(t0, "COOLDOWN")
-          return n >= 5, string.format("%d pings tried, %d client messages, last %s, cooldown %s", n,
-              since(t0, "UI_ERROR_MESSAGE"), (lastOf(t0, "UI_ERROR_MESSAGE") or {}).detail or "none",
-              c and c.detail or "not read")
+          -- Every sample, not the last (Codex on #237): which pings left a window open.
+          local open, longest, at = 0, 0, {}
+          local k = 0
+          for _, e in ipairs(db().log) do
+              if e.n > t0 and e.kind == "COOLDOWN" then
+                  k = k + 1
+                  if e.window then
+                      open = open + 1
+                      at[#at + 1] = tostring(k)
+                      if e.window > longest then longest = e.window end
+                  end
+              end
+          end
+          return n >= 5, string.format("%d pings tried, %d client messages, last %s; cooldown open after %d (pings %s), longest %d ms",
+              n, since(t0, "UI_ERROR_MESSAGE"), (lastOf(t0, "UI_ERROR_MESSAGE") or {}).detail or "none",
+              open, #at > 0 and table.concat(at, ",") or "none", longest)
       end },
-    { text = "Did all five pings show, or did some fail (a message about pinging too often)?", ask = true },
+    { text = "Did EVERY one of those pings appear on the ground? Answer No if even one was missing.", ask = true },
+    { when = start, text = "Once more, to count them: wait 5 seconds, then « Ping here » and the ground FOUR times, as fast as you can, while watching where each lands. Press Next.",
+      check = function()
+          local n = since(t0, "LAYER", "which", "LeftButton")
+          return n >= 4, string.format("%d pings tried", n)
+      end },
+    { text = "Did all four of those pings appear? If not, write in the Note box how many did.", ask = true },
     { text = "Done. /reload to save (the panel goes with it).", reload = true,
       leave = function(outcome) if outcome ~= "back" then disarm() end end },
 }
