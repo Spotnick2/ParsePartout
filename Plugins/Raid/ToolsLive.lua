@@ -296,7 +296,9 @@ local function build()
     handle.icon = handle:CreateTexture(nil, "ARTWORK")
     handle.icon:SetSize(HANDLE, HANDLE)
     handle.icon:SetPoint("CENTER")
-    handle.icon:SetTexture("Interface\\AddOns\\ParsePartout\\Media\\Logo")
+    -- The crest, the emblem with transparency: Logo.tga is an opaque square,
+    -- a tile on the glass (the owner's screenshot, #231).
+    handle.icon:SetTexture(MEDIA .. "BankCrest")
     handle:SetScript("OnDragStart", function()
         if PP.db.raidToolsLock or Gate.InCombat() then return end
         bar:StartMoving()

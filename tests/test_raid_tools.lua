@@ -171,7 +171,9 @@ eq(count(), "10", "  its seconds on it")
 eq(dividers(), 2, "  two dividers between the three sections")
 -- 7 + 28 handle + 6, twelve 32 px buttons 6 apart, two 9 px dividers, 7.
 eq(bar:GetWidth(), 528, "  as wide as what it holds")
-for _, t in ipairs({ B.mark8.frame, B.mark8.rim, Live._test.dividers()[1] }) do
+eq(Live._test.handle().icon:GetTexture(), "Interface\\AddOns\\ParsePartout\\Media\\BankCrest",
+    "  the handle: the transparent crest, not the opaque logo")
+for _, t in ipairs({ B.mark8.frame, B.mark8.rim, Live._test.dividers()[1], Live._test.handle().icon }) do
     local file = t:GetTexture():match("^Interface\\AddOns\\ParsePartout\\(Media\\.+)$")
     check(file and io.open(file:gsub("\\", "/") .. ".tga", "rb") ~= nil, "  123's " .. tostring(file) .. " ships")
 end
