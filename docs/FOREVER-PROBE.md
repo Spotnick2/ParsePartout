@@ -83,7 +83,7 @@ timeout records a FAIL).
 | **M6c** A repair bot seen nearby in a raid: `NAME_PLATE_UNIT_ADDED`, the target and the mouseover; the GUID plain or secret, its NPC id (14337, 254695, 277849), `UnitPlayerControlled`, combat, the friendly nameplates CVar; per instance type, creature GUIDs seen and secret | The repair bot (#196), seen by each client, nothing sent (the owner: Stakeout's way). The engineer's own cast stays unmeasured: the owner has no bot. | the probe's passive watcher, always on (`/fp partout raid` reports it) |
 | **M13**, what run #844 left open (the rest: Measured, below): a plain member's clicks **out of combat** (run #844's "member" was still assistant: handing the lead keeps it); the bar shown again when invited back and the group converted to a raid (step 53 read it while still a party); `DoReadyCheck` and `DoCountdown` from an assistant **in combat** | The raid tools bar (#206): its tooltips and greying, its re-show, « Appel » and « Pull » in a fight. | the bar's own in-game check (RAID-HELPERS.md 8.6) |
 | **M2 M3 M5 M8 to M12** A raid night: the ready check's statuses by `raidN`, the restriction states and aura walks at it, roles, power type, max and the colour curve's alpha path by `raidN`, class with power and alpha path, a targeted healer read whole (optional), snapshots every 30 s of each encounter, a RAID test message 10 s into each encounter, deaths and resurrections by poll and event, `ENCOUNTER_START`/`END` with a wipe, Judgement of Wisdom on `boss1` by id, the loot window by shape | The ready-check, cooldown and death features (#205, #197, #198, #199, #202, #204, #211, #212, #213) and #203: only what no sibling measured (docs/RAID-HELPERS.md section 5). | raidsoir, passive: each client asks to arm on entering a raid instance |
-| **M16** The ready check's report in chat (#205): chat lines from « Appel »'s click in PARTY and RAID (three inside the click, one a second later from a timer, one from `READY_CHECK`, one from `READY_CHECK_FINISHED`), heard back and seen on the other client; `C_ChatInfo.InChatMessagingLockdown()`; each member's helpful auras by index at the click (plain, secret, raised, a secret spell id), near, 200 yards away and in a raid, with the name, class, visibility, connection and range by shape; the food buff's spell id and icon | Where the report can be posted from (the click, a queue, the events: a check started elsewhere), and whether a far member's buffs read. | appel procedure |
+| **M16b** The ready check's report inside a raid **instance**, out of combat: a RAID line from the click and from `READY_CHECK`, and `InChatMessagingLockdown()` there (M16 ran in the open world) | Whether the automatic report for a check started elsewhere holds in an instance (#205). | the report's own first raid night |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -661,6 +661,46 @@ recorded the panel's own buttons.
   the skull's ground marker under the mouse, with no circle; the `/tm [nomod:shift…]` line
   marked nothing. (A key the player bound with Shift to something else would run that
   instead: the client's own rule.)
+
+### The ready check's report in chat (#205): the appel procedure, M16 (2026-12-19, 71542)
+
+Run #901, the owner's two clients grouped in the open world, out of combat, this one the leader.
+Five clicks on the probe's « Appel »: four in a raid group, the last in a party (the group was
+already a raid at the start, so step 11 was run the other way round; step 12's check, which
+wanted RAID, failed on that alone). No action was blocked and the client gave no error message.
+
+- **Every line got through, from every path:**
+  - the three sent inside the click;
+  - the one sent from `READY_CHECK`;
+  - the one from a one-second timer;
+  - the one from `READY_CHECK_FINISHED`.
+
+  Each was heard back on this client and seen on the other, in RAID (« Raid Leader ») and in
+  PARTY. One round missed its `end` line, most likely because Next was pressed before the
+  check ended. Out of an instance, a group line needs no click, so a report from
+  `READY_CHECK` also works when someone else starts the check.
+- **`C_ChatInfo.InChatMessagingLockdown()` was false** and **`C_Secrets.ShouldAurasBeSecret()`
+  false** at every click.
+- **`READY_CHECK`'s first argument is a name.** `UnitIsUnit("player", it)` answered true on the
+  client that started the check.
+- **The other member's auras read plainly, by index:**
+  - at every click, with no secret aura and no secret spell id;
+  - side by side, far away, and with `UnitIsVisible` false.
+
+  Its name and class token read plainly. `UnitInRange` returned a **secret** for both units,
+  this one included, so range is never a test.
+- **Forever's Well Fed is spell 1249521**, icon 133943. That icon isn't in Method Raid Tools'
+  food icon list, so food is found by spell id. The 71542 SpellName table has **30 « Well Fed »
+  ids** (19705 to 19711, 24799, 24870, 25694, 25941, then twenty from 1225778 to 1319310), and
+  a generator can list them.
+- **The buffs seen:**
+  - 21564, Prayer of Fortitude, which Method Raid Tools' vanilla list has;
+  - this client's own 10952 (Inner Fire), 15473 (Shadowform), 16609 and 22888 (world buffs);
+  - the other client's 2383 (Find Herbs), 13032 (Ice Barrier) and 1326891 (Frigid Power).
+
+So the report can be posted from the click and from `READY_CHECK`, out of an instance. Inside a
+raid instance it is still unmeasured (M16b). There the report reads `InChatMessagingLockdown()`
+before each line and sends nothing while it is true, as Method Raid Tools does.
 
 ### A ping without a target (#236): the signaux procedure, M14 (2026-12-19, 71542)
 
