@@ -22,11 +22,14 @@ UnitGroupRolesAssigned = function(unit) return unit == "raid3" and "TANK" or "DA
 UnitPowerType = function() return 0 end
 -- Unique secret values: MarkSecret marks the value itself, everywhere.
 UnitPowerMax = function(unit) if unit == "raid1" then return 4321 end return WoW.MarkSecret(1234.5, "max") end
--- The curve's result: a colour whose alpha is secret (a unique value).
+-- The curve's result: a colour whose alpha is secret (a unique value), or
+-- for raid2 under SECRET_COLOUR the colour itself secret.
+SECRET_COLOUR = false
 local ALPHA = WoW.MarkSecret(0.8125, "alpha")
 local CURVED = {}
 UnitPowerPercent = function(unit, _, _, curve)
     CURVED[#CURVED + 1] = curve
+    if SECRET_COLOUR and unit == "raid2" then return WoW.Secret("colour") end   -- a proxy: indexing it is a touch
     return { GetRGBA = function() return 1, 1, 1, ALPHA end }
 end
 GetReadyCheckStatus = function(unit) return unit == "raid2" and "waiting" or "ready" end
@@ -89,6 +92,14 @@ eq(snap.powerMax.number, 1, "  one plain power max (your own)")
 eq(snap.powerMax.secret, 2, "  two secret ones")
 eq(snap.alpha.secret, 3, "  the colour curve's alpha read, secret, for each member")
 eq(snap.setAlpha.took, 3, "  and handed to SetAlpha, which took it")
+-- A secret colour: said, never indexed or compared; the other members still read.
+SECRET_COLOUR = true
+WoW.secretBlocked = 0
+local sc = S.snapshot("secret colour")
+SECRET_COLOUR = false
+eq(sc.alpha["colour secret"], 1, "a secret colour result: said so")
+eq(sc.alpha.secret, 2, "  the other members still read")
+eq(WoW.secretBlocked or 0, 0, "  the secret never touched (no GetRGBA on it)")
 eq(#POINTS, 2, "  the colour curve made once, two points")
 eq(POINTS[1][1], 0, "  alpha 0 at fraction 0")
 check(POINTS[2][1] > 0 and POINTS[2][1] < 0.1, "  alpha 1 just above")

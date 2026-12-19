@@ -207,7 +207,7 @@ Then the permission walk: this client hands the lead to the other character (onl
 can promote, Blizzard's UnitPopup), then this one a plain member, assistant, everyone
 assistant, demoted in combat, each with a mark, a clear-all, a ready check and a countdown from
 clicks; the three permission reads and the roster and leader events at each step; the client's
-`UI_ERROR_MESSAGE`. A Run step completes as its handler returns, before the server answers, so
+`UI_ERROR_MESSAGE`. Demoted in combat, the set and the clear-all (`SetRaidTarget` and `RemoveRaidTargets`, two protected calls) are separate steps, a cross left on the dummy so a refused clear-all shows. A Run step completes as its handler returns, before the server answers, so
 each click is followed by a question whose check reads what came after the click (the click is
 its baseline). Another player's countdown cancelled from here, its start counted from the
 step's own start. `START_PLAYER_COUNTDOWN`'s `timeRemaining` is its second argument
@@ -223,7 +223,7 @@ and the target's debuffs with Judgement of Wisdom found by id (20186, 20268, 203
 25757, 25758, the client's SpellName at 71542), roles, power type and power max counted by
 plain, secret or raised, the porting guide's alpha path on each member (a colour curve, alpha 0
 at 0 and 1 at 0.01, into `UnitPowerPercent`, the result's `GetRGBA` alpha straight into
-`SetAlpha` on a texture of ours: the alpha's shape and whether it took), the main hand's
+`SetAlpha` on a texture of ours: the alpha's shape and whether it took; a secret colour is said and never indexed or compared), the main hand's
 temporary enchant), a healer the owner targets read whole, out of combat and in the fight (in
 the raid, role, class, power type and max, the alpha path: one known healer's results together,
 no unit or name saved), each encounter's start and end (a snapshot 5 s in; one

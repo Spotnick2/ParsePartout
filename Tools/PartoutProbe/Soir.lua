@@ -140,7 +140,11 @@ local function alphaPath(unit)
     if not c then return { color = "no curve", alpha = "no curve", set = "no curve" } end
     local okP, col = call("UnitPowerPercent", unit, nil, false, c)
     local r = { color = shapeOf(okP, col) }
-    if not okP or col == nil then r.alpha, r.set = "none", "none"; return r end
+    -- Secrecy first: a secret result is never compared or indexed (either
+    -- would throw, and a caught touch still lands in the client's taint log).
+    if not okP then r.alpha, r.set = "none", "none"; return r end
+    if secret(col) then r.alpha, r.set = "colour secret", "none"; return r end
+    if col == nil then r.alpha, r.set = "none", "none"; return r end
     local okA, _, _, _, a = Probe:Try("GetRGBA", function() return col:GetRGBA() end)
     r.alpha = shapeOf(okA, a)
     if not okA then r.set = "none"; return r end
@@ -412,7 +416,7 @@ end
 
 Probe:Steps("raidsoir", {
     title = "Raid helpers (#194): a raid night (M2, M3, M5, M8 to M12)",
-    rev = 2,
+    rev = 3,
     { when = start, text = "For a raid night. Your OTHER account in the raid with PartoutProbe: on it type /fp partout soir on (after any /reload too). This client's watcher is armed.\n\nPress Next." },
     { text = "Out of combat: target one of the raid's HEALERS (a raider you know heals tonight) and press Read healer (M5: a known healer's role, class, power and the curve's alpha path).",
       button = "Read healer", run = function() return healer("out of combat") end },

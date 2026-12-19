@@ -317,7 +317,7 @@ end
 
 local steps = {
     title = "Raid tools bar (#206): the secure buttons, permission, the countdown (M13)",
-    rev = 2,
+    rev = 3,
     { text = "You need: your OTHER client with PartoutProbe, both characters in ONE RAID group (invite, then convert to raid), THIS character the leader. In town, out of combat, near a training dummy.\n\nPress Next when you're in the raid." },
     { text = "Showing the probe's bar (Skull, Cross, Effacer, Suivante) below the middle of the screen.", auto = true,
       run = function()
@@ -432,13 +432,33 @@ local rest = {
 }
 for _, s in ipairs(rest) do steps[#steps + 1] = s end
 for _, s in ipairs(walk("Everyone assistant")) do steps[#steps + 1] = s end
+-- Demoted in combat: a mark set (SetRaidTarget) and clear-all
+-- (RemoveRaidTargets, another protected call), each its own step, with a
+-- known mark left on the dummy so a refused clear-all shows.
+local function rightClicks(button)
+    local n = 0
+    for _, e in ipairs(db().log) do
+        if e.n > t0 and e.kind == "CLICK" and e.button == button and e.which == "RightButton" and not e.down then n = n + 1 end
+    end
+    return n
+end
 local demoted = {
-    { when = start, text = "On your OTHER client: untick « Make Everyone Assistant », and promote this character to assistant again. Then attack the dummy and, IN COMBAT, have the other client demote this character. Still in combat, target the dummy and LEFT-click Skull. Press Next.",
+    { when = start, text = "On your OTHER client: untick « Make Everyone Assistant », and promote this character to assistant again. On THIS client: target the dummy and LEFT-click Cross (leave the cross on it). Attack the dummy and, IN COMBAT, have the other client demote this character. Press Next once demoted, still in combat.",
       check = function()
           local p = perm("demoted in combat")
-          local ok, d = tries("demoted in combat")()
-          return ok, d .. ", in combat " .. tostring(combat()) .. ", assistant " .. p.assistant
+          return true, string.format("in combat %s, assistant %s, leader %s; target's mark %s",
+              tostring(combat()), p.assistant, p.leader, markShape())
       end },
+    { when = start, text = "Still in combat, demoted: target the dummy and LEFT-click Skull. Press Next.",
+      check = tries("demoted in combat, set") },
+    { when = start, text = "Still in combat, demoted: RIGHT-click Effacer (clear every mark). Press Next.",
+      check = function()
+          local _, d = tries("demoted in combat, clear-all")()
+          local n = rightClicks("Effacer")
+          return n >= 1, string.format("%s; Effacer right releases %d (want 1), in combat %s, target's mark %s",
+              d, n, tostring(combat()), markShape())
+      end },
+    { text = "Is a mark still on the dummy (the clear-all refused)?", ask = true },
 }
 for _, s in ipairs(demoted) do steps[#steps + 1] = s end
 for _, s in ipairs(asks("Demoted in combat", ", still in combat")) do steps[#steps + 1] = s end
