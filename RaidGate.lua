@@ -189,6 +189,12 @@ function Gate.BindingNames()
     BINDING_NAME_PARSEPARTOUT_RAID_NEXT = PP.L("RAID_TOOLS_KEY_NEXT")
     BINDING_NAME_PARSEPARTOUT_RAID_READY = PP.L("RAID_TOOLS_KEY_READY")
     BINDING_NAME_PARSEPARTOUT_RAID_PULL = PP.L("RAID_TOOLS_KEY_PULL")
+    -- Each mark's (#241), by the client's own mark names.
+    for m = 1, 8 do
+        local name = rawget(_G, "RAID_TARGET_" .. m)
+        if type(name) ~= "string" or name == "" then name = tostring(m) end
+        _G["BINDING_NAME_PARSEPARTOUT_RAID_MARK" .. m] = PP.L("RAID_TOOLS_KEY_MARK", name)
+    end
 end
 
 -- The bar turned off in a fight but still answering until its end (the

@@ -1,9 +1,34 @@
 <Bindings>
     <!-- The raid tools bar's own keys (#239, docs/RAID-HELPERS.md section 8.1):
-         the buttons the game has no binding for. Their names are Locale.lua's,
+         the buttons the game has no binding for, and each mark on the unit
+         under the mouse, else the target (#241). Their names are Locale.lua's,
          set by RaidGate.BindingNames; the header is the category's global. -->
     <Binding name="PARSEPARTOUT_RAID_NEXT" category="BINDING_HEADER_PARSEPARTOUT">
         ParsePartout.RaidKey("next")
+    </Binding>
+    <Binding name="PARSEPARTOUT_RAID_MARK8" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("mark8")
+    </Binding>
+    <Binding name="PARSEPARTOUT_RAID_MARK7" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("mark7")
+    </Binding>
+    <Binding name="PARSEPARTOUT_RAID_MARK6" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("mark6")
+    </Binding>
+    <Binding name="PARSEPARTOUT_RAID_MARK5" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("mark5")
+    </Binding>
+    <Binding name="PARSEPARTOUT_RAID_MARK4" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("mark4")
+    </Binding>
+    <Binding name="PARSEPARTOUT_RAID_MARK3" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("mark3")
+    </Binding>
+    <Binding name="PARSEPARTOUT_RAID_MARK2" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("mark2")
+    </Binding>
+    <Binding name="PARSEPARTOUT_RAID_MARK1" category="BINDING_HEADER_PARSEPARTOUT">
+        ParsePartout.RaidKey("mark1")
     </Binding>
     <Binding name="PARSEPARTOUT_RAID_READY" category="BINDING_HEADER_PARSEPARTOUT">
         ParsePartout.RaidKey("ready")

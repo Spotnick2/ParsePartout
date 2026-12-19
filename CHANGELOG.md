@@ -22,7 +22,10 @@ Release notes are in French first, then English.
   à tout le groupe, meneur ou non : un clic, puis un clic sur l'endroit à signaler ;
   Maj-clic, sur votre cible (le modificateur se choisit, et les deux s'inversent). Comme sur les barres d'action, chaque bouton montre son
   raccourci clavier ; la marque suivante, l'appel et le pull ont les leurs dans les
-  raccourcis du jeu, sous « Parse Partout ».
+  raccourcis du jeu, sous « Parse Partout ». Chaque marque y a aussi le sien : il marque
+  la créature sous la souris, sinon votre cible, même en combat, comme celui de la marque
+  suivante. Ctrl-clic sur une marque, puis un clic au sol : son **marqueur au sol** à cet
+  endroit (Alt si vous préférez) ; Ctrl-clic sur **Effacer** les retire tous.
   Désactivée par défaut : Options > Parse Partout > **Barre d'outils de raid**.
 
 ---
@@ -43,7 +46,10 @@ Release notes are in French first, then English.
   click, then a click on the spot to ping; Shift-click, on your target (the modifier is yours
   to choose, and the two can be swapped). As on
   action bars, each button shows its key binding; the next mark, the ready check and the pull
-  have their own in the game's Key Bindings, under "Parse Partout".
+  have their own in the game's Key Bindings, under "Parse Partout". Each mark has one there
+  too: it marks the creature under the mouse, else your target, even in combat, as the next
+  mark's does. Ctrl-click a mark, then click the ground: its **ground marker** there (Alt if
+  you prefer); Ctrl-click **Clear** to remove them all.
   Off by default: Options > Parse Partout > **Raid tools bar**.
 
 ## v1.10.0

@@ -429,8 +429,9 @@ click of the player's on their own target.
 **The game's keys (#238, the owner, 2026-12-19):** each button the game has a binding for shows
 its key in its top right, the way action bars do (`ActionBarActionButtonMixin:UpdateHotkeys`:
 `GetBindingKey`, then `GetBindingText(key, 1)`, `NumberFontNormalSmallGray`).
-- **Which buttons:** the marks (`RAIDTARGET<n>`), « Effacer » (`RAIDTARGETNONE`) and the pings
-  (`PING<KIT>`). `Tools.Binding` maps them.
+- **Which buttons:** the marks, « Effacer » (`RAIDTARGETNONE`) and the pings (`PING<KIT>`).
+  `Tools.Binding` maps them. A mark shows its own Parse Partout key when the player set one
+  (#241), else the game's (`RAIDTARGET<n>`).
 - **When:** at each layout and at `UPDATE_BINDINGS`. These are font strings, so it works in
   combat too.
 - **Switch:** `raidToolsKeybinds`, on by default.
@@ -445,11 +446,34 @@ its key in its top right, the way action bars do (`ActionBarActionButtonMixin:Up
     loaded, and otherwise prints that the bar isn't active here.
   - **« Appel » and « Pull »:** the key runs the button's click, the same checks included,
     since `DoReadyCheck` and `DoCountdown` aren't protected. A refused key prints why.
-  - **« Suivante »** is a secure `raidtarget` action. So the player's key(s) for it become an
-    override binding that clicks the named button, `ParsePartoutRaidToolsNext`
-    (`SetOverrideBindingClick`). It is set while the bar is active with its marks and cleared
-    otherwise, out of combat only. A change in a fight waits for its end, and the binding's
-    own body then says so. As with a click, the order advances only out of combat (8.2).
+  - **« Suivante »** marks through secure code, so the player's key(s) for it become an
+    override binding (`SetOverrideBindingClick`). It clicks a hidden button of its own,
+    `ParsePartoutRaidToolsNextKey`: since #241, a `/tm [@mouseover,exists][] <n>` macro, the
+    unit under the mouse, else the target. Its mark follows the order (`setCursor`), and a
+    press with either advances it, as a click does. The bindings are set while the bar is
+    active with its marks and cleared otherwise, out of combat only. A change in a fight
+    waits for its end, and the binding's own body then says so. As with a click, the order
+    advances only out of combat (8.2).
+  - **Each mark's own key (#241, M15):** eight more bindings, `PARSEPARTOUT_RAID_MARK<n>`,
+    named from the client's mark names (`RAID_TARGET_<n>`). Each clicks its hidden button,
+    `ParsePartoutRaidToolsMarkKey<n>`, `/tm [@mouseover,exists][] <n>`, by the same
+    override. Measured on Forever (M15, M15b): the mark goes on the unit under the mouse, in
+    combat too, else on the target; a second press sets it again, never toggles (`/tm`
+    calls `SetRaidTarget`). Taking a mark off stays « Effacer »'s, or Maj-clic on a mark.
+    The game's own mark keys (`RAIDTARGET<n>`) mark only the target.
+- **Ground markers (#242, M15):** a mark's click with the ground modifier
+  (`raidToolsGroundModifier`, Ctrl by default, or Alt: Shift takes a mark off) shows the
+  pings' click layer, and the next left click places that mark's ground marker there,
+  `/wm [@cursor] <n>`. In combat too, by the same wrapped snippet.
+  - **Which marker:** the client's `WORLD_MARKER<n>` strings carry the symbol each one shows
+    (`WORLD_MARKER1` is `UI-RaidTargetingIcon_6`, the square), so `Tools.GROUND` maps each
+    mark to its own. There are eight; a ninth places nothing (M15).
+  - **« Effacer »:** the same modifier runs `/cwm all`, every ground marker.
+  - **The layer:** its text says what it's open for (`Live.LayerGround`). A ground layer left
+    open goes when the ground markers or the marks are turned off; a ping's, when the pings
+    are.
+  - **Switch:** `raidToolsGround`, on by default, under the marks: off, the modified click
+    marks as before.
   - **The bar turned off in a fight** (Codex on #232): the cover stops the mouse at once, but
     Suivante's key keeps marking until the fight ends. An override binding can't be cleared
     in combat, and secure code can't read the cover there (an unprotected frame:
@@ -695,3 +719,10 @@ d'outils de raid » first (off by default).
       press places the same mark, as a click does (8.2). A rebind in a fight takes effect at
       its end.
     - Appel's and Pull's keys as leader. As a plain member they only print the refusal.
+14. **The ground markers (#242):** Ctrl-clic on the skull, then a click on the ground: the
+    skull's marker there, seen by the other client. Each symbol its own. Ctrl-clic on
+    « Effacer » clears them. In combat too. Alt as the modifier, and the switch off (Ctrl then
+    marks).
+15. **The marks' keys (#241):** bind the skull's key in Key Bindings (« Parse Partout »): its
+    label replaces the game's on the skull. A press over an NPC marks it, else your target, in
+    combat too. Suivante's key the same, advancing out of combat.

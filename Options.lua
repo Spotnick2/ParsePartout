@@ -646,7 +646,10 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
     end
     local marks = check(f, where, -4, -12, "raidToolsMarks", "OPTIONS_RAID_TOOLS_MARKS", on("raidToolsMarks"),
         PP.Settings.SetRaidToolsMarks, toolsOn)
-    local pull = check(f, marks, 0, -2, "raidToolsPull", "OPTIONS_RAID_TOOLS_PULL", on("raidToolsPull"),
+    local function marksOn() return toolsOn() and PP.db.raidToolsMarks ~= false end
+    local ground = check(f, marks, 16, -2, "raidToolsGround", "OPTIONS_RAID_TOOLS_GROUND", on("raidToolsGround"),
+        PP.Settings.SetRaidToolsGround, marksOn)
+    local pull = check(f, ground, -16, -2, "raidToolsPull", "OPTIONS_RAID_TOOLS_PULL", on("raidToolsPull"),
         PP.Settings.SetRaidToolsPull, toolsOn)
     local pings = check(f, pull, 0, -2, "raidToolsPings", "OPTIONS_RAID_TOOLS_PINGS",
         function() return PP.db.raidToolsPings == true end, PP.Settings.SetRaidToolsPings, toolsOn)
@@ -658,9 +661,16 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
     seconds:SetPoint("TOPLEFT", lock, "BOTTOMLEFT", 4, -10)
     local pulls = {}
     for _, s in ipairs(PP.Settings.RAID_TOOLS_SECONDS) do pulls[#pulls + 1] = { s, "OPTIONS_RAID_TOOLS_S" .. s } end
-    local _, pullGroup = radios(f, seconds, pulls, function() return PP.db.raidToolsPullSeconds end,
+    local lastPull, pullGroup = radios(f, seconds, pulls, function() return PP.db.raidToolsPullSeconds end,
         PP.Settings.SetRaidToolsPullSeconds)
     Options._test.raidToolsSeconds = pullGroup
+    -- The ground markers' click (#242): Ctrl or Alt, Shift taking a mark off.
+    local groundLabel = label(f, "OPTIONS_RAID_TOOLS_GROUND_MODIFIER", "GameFontNormal")
+    groundLabel:SetPoint("TOPLEFT", lastPull, "BOTTOMLEFT", 0, -10)
+    local _, groundGroup = radios(f, groundLabel, {
+        { "CTRL", "RAID_TOOLS_CLICK_CTRL" }, { "ALT", "RAID_TOOLS_CLICK_ALT" } },
+        function() return PP.Settings.RaidToolsGroundModifier() end, PP.Settings.SetRaidToolsGroundModifier)
+    Options._test.raidToolsGroundModifier = groundGroup
 
     -- Its layout, in the right column: the direction, then three sliders.
     local layoutHead = label(f, "OPTIONS_RAID_TOOLS_LAYOUT", "GameFontNormal")
@@ -703,6 +713,8 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
         local pullLive = toolsOn() and PP.db.raidToolsPull ~= false
         for _, rb in ipairs(pullGroup) do if pullLive then rb:Enable() else rb:Disable() end end
         for _, rb in ipairs(orientGroup) do if toolsOn() then rb:Enable() else rb:Disable() end end
+        local groundLive = marksOn() and PP.db.raidToolsGround ~= false
+        for _, rb in ipairs(groundGroup) do if groundLive then rb:Enable() else rb:Disable() end end
     end
 end)
 

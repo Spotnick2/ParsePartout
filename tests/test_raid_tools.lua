@@ -29,7 +29,12 @@ end
 
 -- The target, and the party calls the bar makes.
 local TARGET = true
-function UnitExists(unit) if unit == "target" then return TARGET end return false end
+local MOUSEOVER = false
+function UnitExists(unit)
+    if unit == "target" then return TARGET end
+    if unit == "mouseover" then return MOUSEOVER end
+    return false
+end
 local calls = {}
 C_PartyInfo.DoReadyCheck = function() calls[#calls + 1] = "ready" end
 C_PartyInfo.DoCountdown = function(n) calls[#calls + 1] = "countdown " .. tostring(n); return true end
@@ -116,7 +121,15 @@ do
     eq(T.Layout(true, true, true)[11], "pingAttack", "  after Suivante")
     eq(T.Layout(true, true, true)[15], "ready", "  before Appel")
     eq(T.Layout(false, false, true)[4], "pingOnMyWay", "  alone: Attaquer to J'arrive")
-    eq(T.Binding("mark8"), "RAIDTARGET8", "core: the skull's game binding (#238)")
+    local own, game = T.Binding("mark8")
+    eq(own, "PARSEPARTOUT_RAID_MARK8", "core: the skull's own key first (#241)")
+    eq(game, "RAIDTARGET8", "  then the game's (#238)")
+    eq(T.GROUND[8], 8, "core: the skull's ground marker is the skull's (#242)")
+    eq(T.GROUND[6], 1, "  the square's is 1 (WORLD_MARKER1, UI-RaidTargetingIcon_6)")
+    eq(T.GROUND[1], 5, "  the star's is 5")
+    local seen = {}
+    for m = 1, 8 do seen[T.GROUND[m]] = true end
+    for g = 1, 8 do check(seen[g], "  ground marker " .. g .. " has its mark") end
     eq(T.Binding("clear"), "RAIDTARGETNONE", "  Effacer's")
     eq(T.Binding("pingOnMyWay"), "PINGONMYWAY", "  J'arrive's")
     eq(T.Binding("next"), "PARSEPARTOUT_RAID_NEXT", "  Suivante: Parse Partout's own (#239)")
@@ -733,17 +746,37 @@ for _, name in ipairs({ "NEXT", "READY", "PULL" }) do
         "  Bindings.xml declares " .. name)
 end
 check(xml:find('ParsePartout.RaidKey("ready")', 1, true), "  Appel's body calls PP.RaidKey")
--- Suivante: the player's key becomes an override that clicks the button by name.
-eq(Live.NEXT, B.next:GetName(), "Suivante is named for its key")
+-- Suivante: the player's key becomes an override that clicks its hidden
+-- button by name, a /tm on the unit under the mouse, else the target (#241).
+local NK = Live._test.nextKey()
+eq(NK:GetName(), Live.NEXT_KEY, "Suivante's key has its own button")
+check(not NK:IsShown(), "  hidden")
 KEYS.PARSEPARTOUT_RAID_NEXT = "F5"
 WoW.fire("UPDATE_BINDINGS")
 local o = WoW.overrideBindings.F5
-check(o and o.name == Live.NEXT and o.button == "LeftButton", "a key bound: F5 clicks Suivante")
-eq(B.next.hotkey:GetText(), "s:F5", "  its label")
+check(o and o.name == Live.NEXT_KEY and o.button == "LeftButton", "a key bound: F5 clicks it")
+eq(B.next.hotkey:GetText(), "s:F5", "  its label on Suivante")
 local at = Live._test.cursor()
+local ORDER = { 8, 7, 5, 6 }                    -- Tools.ORDER, checked above
+local mark = ORDER[at]
+WoW.secureActions = {}
 WoW.pressKey("F5", true)
 WoW.pressKey("F5", false)
-eq(Live._test.cursor(), at % 8 + 1, "  a press marks and advances, as a click")
+eq(#WoW.secureActions, 1, "  a press: one action, on the release")
+eq(WoW.secureActions[1].macrotext, "/tm [@mouseover,exists][] " .. mark, "  the mark under the mouse, else the target")
+eq(Live._test.cursor(), math.min(at + 1, #ORDER), "  then advances, as a click")
+eq(NK:GetAttribute("*macrotext1"), "/tm [@mouseover,exists][] " .. ORDER[math.min(at + 1, #ORDER)], "  its macro follows")
+TARGET, MOUSEOVER = false, true
+at = Live._test.cursor()
+WoW.pressKey("F5", true)
+WoW.pressKey("F5", false)
+eq(Live._test.cursor(), math.min(at + 1, #ORDER), "  no target, a unit under the mouse: advances")
+TARGET, MOUSEOVER = false, false
+at = Live._test.cursor()
+WoW.pressKey("F5", true)
+WoW.pressKey("F5", false)
+eq(Live._test.cursor(), at, "  neither: no mark, no advance")
+TARGET = true
 fight()
 KEYS.PARSEPARTOUT_RAID_NEXT = "F6"
 WoW.fire("UPDATE_BINDINGS")
@@ -777,6 +810,148 @@ PP.Settings.SetRaidToolsPull(true)
 KEYS.PARSEPARTOUT_RAID_NEXT = nil
 WoW.fire("UPDATE_BINDINGS")
 check(not WoW.overrideBindings.F6, "the key unbound: no override left")
+
+-- ===================== Ground markers on a mark (#242, M15) =====================
+do
+    local skull, square, clear = B.mark8, B.mark6, B.clear
+    local function act() return WoW.secureActions[#WoW.secureActions] end
+    eq(skull:GetAttribute("groundmod"), "CTRL", "a mark's ground marker: Ctrl-click by default")
+    eq(skull:GetAttribute("groundmacro"), "/wm [@cursor] 8", "  the skull's own ground marker")
+    eq(square:GetAttribute("groundmacro"), "/wm [@cursor] 1", "  the square's is marker 1")
+    check(tipHas(skull, PP.L("RAID_TOOLS_GROUND_TIP", PP.L("RAID_TOOLS_CLICK_CTRL"))), "  its tooltip says so")
+    check(tipHas(clear, PP.L("RAID_TOOLS_GROUND_CLEAR_TIP", PP.L("RAID_TOOLS_CLICK_CTRL"))), "  « Effacer »'s too")
+    TARGET = true
+    WoW.secureActions = {}
+    WoW.click(skull, "LeftButton", false)
+    eq(act() and act().type, "raidtarget", "a plain click: the mark, as before")
+    check(not layer:IsShown(), "  no layer")
+    CTRL = true
+    WoW.click(skull, "LeftButton", true)
+    check(not layer:IsShown(), "Ctrl: the press shows nothing")
+    WoW.click(skull, "LeftButton", false)
+    CTRL = false
+    check(layer:IsShown(), "  the release shows the layer")
+    eq(#WoW.secureActions, 1, "  instead of the mark")
+    eq(layer.text:GetText(), PP.L("RAID_TOOLS_GROUND_LAYER"), "  its text: the ground marker's")
+    WoW.click(layer, "LeftButton", false)
+    eq(act().macrotext, "/wm [@cursor] 8", "  the next click: the skull's ground marker there")
+    check(not layer:IsShown(), "  then the layer goes")
+    WoW.click(B.pingAttack, "LeftButton", false)
+    eq(layer.text:GetText(), PP.L("RAID_TOOLS_PING_LAYER"), "a ping's layer keeps its own text")
+    WoW.click(layer, "RightButton", false)
+    SHIFT = true
+    WoW.click(skull, "LeftButton", false)
+    SHIFT = false
+    check(not layer:IsShown() and act().type == "raidtarget", "Shift still takes the mark off")
+    -- Effacer: Ctrl clears the ground markers.
+    CTRL = true
+    WoW.click(clear, "LeftButton", false)
+    CTRL = false
+    eq(act().macrotext, "/cwm all", "« Effacer », Ctrl: every ground marker")
+    WoW.click(clear, "LeftButton", false)
+    eq(act().type, "raidtarget", "  plain: the target's mark, as before")
+    -- Alt instead.
+    eq(PP.Settings.SetRaidToolsGroundModifier("SHIFT"), false, "Shift refused: it takes a mark off")
+    check(PP.Settings.SetRaidToolsGroundModifier("ALT"), "Alt chosen")
+    eq(rawget(ParsePartoutDB, "raidToolsGroundModifier"), "ALT", "  saved")
+    CTRL = true
+    WoW.click(skull, "LeftButton", false)
+    WoW.click(clear, "LeftButton", false)
+    CTRL = false
+    check(not layer:IsShown(), "  Ctrl now marks")
+    check(act().type == "raidtarget", "  and Effacer's Ctrl is no longer /cwm")
+    ALT = true
+    WoW.click(skull, "LeftButton", false)
+    check(layer:IsShown(), "  Alt shows the layer")
+    WoW.click(layer, "RightButton", false)
+    WoW.click(clear, "LeftButton", false)
+    ALT = false
+    eq(act().macrotext, "/cwm all", "  Effacer's Alt clears them")
+    check(tipHas(skull, PP.L("RAID_TOOLS_CLICK_ALT")), "  the tooltip names Alt")
+    PP.Settings.SetRaidToolsGroundModifier("CTRL")
+    eq(rawget(ParsePartoutDB, "raidToolsGroundModifier"), nil, "  back to Ctrl: not saved")
+    -- In a fight: the layer still shows (secure), nothing blocked.
+    fight()
+    CTRL = true
+    WoW.click(skull, "LeftButton", false)
+    CTRL = false
+    check(layer:IsShown(), "in a fight: Ctrl shows the layer")
+    WoW.click(layer, "LeftButton", false)
+    eq(act().macrotext, "/wm [@cursor] 8", "  and places it")
+    eq(blocked(), 0, "  nothing blocked")
+    regen()
+    -- Off: Ctrl marks; a ground layer left open goes, a ping's isn't a ground's.
+    CTRL = true
+    WoW.click(skull, "LeftButton", false)
+    CTRL = false
+    check(layer:IsShown(), "a ground layer open...")
+    PP.Settings.SetRaidToolsPings(false)
+    check(layer:IsShown(), "  the pings off: it stays (not theirs)")
+    PP.Settings.SetRaidToolsGround(false)
+    check(not layer:IsShown(), "  the ground markers off: it goes")
+    eq(skull:GetAttribute("groundmod"), "", "  no modifier any more")
+    CTRL = true
+    WoW.click(skull, "LeftButton", false)
+    WoW.click(clear, "LeftButton", false)
+    CTRL = false
+    check(not layer:IsShown(), "  Ctrl marks")
+    eq(act().type, "raidtarget", "  and Effacer's Ctrl is the mark's")
+    check(not tipHas(skull, PP.L("RAID_TOOLS_GROUND_TIP", PP.L("RAID_TOOLS_CLICK_CTRL"))), "  the tooltip without it")
+    PP.Settings.SetRaidToolsGround(true)
+    PP.Settings.SetRaidToolsPings(true)
+end
+
+-- ===================== Each mark's own key (#241, M15) =====================
+do
+    local MK = Live._test.markKeys()
+    eq(MK[8]:GetName(), Live.MARK_KEY .. 8, "the skull's key has its own button")
+    eq(MK[8]:GetAttribute("*macrotext1"), "/tm [@mouseover,exists][] 8", "  on the unit under the mouse, else the target")
+    eq(MK[3]:GetAttribute("*macrotext1"), "/tm [@mouseover,exists][] 3", "  the diamond's")
+    KEYS.RAIDTARGET8 = "CTRL-8"
+    WoW.fire("UPDATE_BINDINGS")
+    eq(B.mark8.hotkey:GetText(), "s:CTRL-8", "no key of ours: the game's on the skull")
+    KEYS.PARSEPARTOUT_RAID_MARK8 = "F8"
+    WoW.fire("UPDATE_BINDINGS")
+    eq(B.mark8.hotkey:GetText(), "s:F8", "  ours bound: ours shown")
+    local o = WoW.overrideBindings.F8
+    check(o and o.name == Live.MARK_KEY .. 8, "  F8 clicks the skull's key")
+    WoW.secureActions = {}
+    MOUSEOVER = true
+    WoW.pressKey("F8", true)
+    WoW.pressKey("F8", false)
+    MOUSEOVER = false
+    eq(#WoW.secureActions, 1, "  a press: one action, on the release")
+    eq(WoW.secureActions[1].macrotext, "/tm [@mouseover,exists][] 8", "  the /tm macro")
+    PP.Settings.SetRaidToolsMarks(false)
+    check(not WoW.overrideBindings.F8, "  the marks off: released")
+    newChat()
+    PP.RaidKey("mark8")
+    local said = newChat()
+    check(#said == 1 and said[1]:find(PP.L("RAID_TOOLS_KEY_OFF"), 1, true), "  the binding's body: off here")
+    PP.Settings.SetRaidToolsMarks(true)
+    check(WoW.overrideBindings.F8, "  on again: set")
+    fight()
+    PP.Settings.SetRaidTools(false)
+    eq(PP.RaidGate.ToolsPending(), true, "  off in a fight with a mark's key: pending")
+    regen()
+    check(not WoW.overrideBindings.F8, "  released at its end")
+    PP.Settings.SetRaidTools(true)
+    KEYS.RAIDTARGET8, KEYS.PARSEPARTOUT_RAID_MARK8 = nil, nil
+    WoW.fire("UPDATE_BINDINGS")
+    check(not WoW.overrideBindings.F8, "  unbound: gone")
+    -- Bindings.xml and the names.
+    local f = io.open("Bindings.xml", "rb")
+    local xml = f:read("*a")
+    f:close()
+    for m = 1, 8 do
+        check(xml:find('name="PARSEPARTOUT_RAID_MARK' .. m .. '"', 1, true)
+            and xml:find('ParsePartout.RaidKey("mark' .. m .. '")', 1, true), "Bindings.xml: mark " .. m)
+    end
+    RAID_TARGET_8 = "Crâne"
+    PP.RaidGate.BindingNames()
+    eq(BINDING_NAME_PARSEPARTOUT_RAID_MARK8, PP.L("RAID_TOOLS_KEY_MARK", "Crâne"), "  its name, the client's mark name")
+    RAID_TARGET_8 = nil
+end
 
 -- The bar going away in a fight (Codex on #232): its layer, Suivante's key.
 PP.Settings.SetRaidToolsPings(true)
@@ -1066,6 +1241,21 @@ eq(T.raidToolsIconSize.value:GetText(), "32 px", "  its value in px")
 T.raidToolsRows:SetValue(2.4)
 eq(rawget(ParsePartoutDB, "raidToolsRows"), 2, "  a slider moved: its step's value saved")
 eq(T.raidToolsRows.value:GetText(), "2", "  and shown")
+-- The ground markers (#242): their switch under the marks, their click's radios.
+check(T.raidToolsGround:GetParent() == page.frame and T.raidToolsGround:GetChecked(), "the ground markers: on by default")
+eq(#T.raidToolsGroundModifier, 2, "  Ctrl or Alt, never Shift")
+check(T.raidToolsGroundModifier[1]:GetChecked() and T.raidToolsGroundModifier[1]:IsEnabled(), "  Ctrl by default")
+T.raidToolsGroundModifier[2]:Click()
+eq(PP.Settings.RaidToolsGroundModifier(), "ALT", "  Alt clicked: chosen")
+eq(B.mark8:GetAttribute("groundmod"), "ALT", "  the bar follows")
+T.raidToolsGroundModifier[1]:Click()
+PP.Settings.SetRaidToolsGround(false)
+check(not T.raidToolsGroundModifier[1]:IsEnabled(), "  greyed out while off")
+PP.Settings.SetRaidToolsGround(true)
+PP.Settings.SetRaidToolsMarks(false)
+check(not T.raidToolsGround:IsEnabled() and not T.raidToolsGroundModifier[1]:IsEnabled(), "  and with the marks off")
+PP.Settings.SetRaidToolsMarks(true)
+check(T.raidToolsGroundModifier[1]:IsEnabled(), "  back")
 -- Off in a fight (Codex on #232): the page says what still answers, until its end.
 local pend = PP.L("OPTIONS_RAID_TOOLS_PENDING")
 check(not T.raidToolsHint:GetText():find(pend, 1, true), "the switch's hint: no pending line")
