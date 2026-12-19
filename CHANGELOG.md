@@ -3,7 +3,7 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
-## Unreleased
+## v1.10.0
 
 - **Nouveau : les banques de guilde, relevées et partagées.** Quand vous ouvrez le coffre de
   Parse Partout, ou celui de la guilde de banque d'un core sur un personnage banquier, Parse

@@ -95,6 +95,20 @@ invites their core's online mains in one click, with no announcement, or one at 
 invite rights (in someone else's group, unless a raid assistant), you suggest to its leader
 instead.
 
+## The guild's banks, from anywhere
+
+The guild's bank at your rank, and your core's, in a window dressed as the game's guild vault:
+`/pp bank`, the directory's **Bank** button, or the Parse Partout tab right in the vault. The
+contents are sorted into Materials, Consumables, Equipment and Recipes, three side by side, with a
+search, the bank's gold and the record's age. Each time a guildmate opens the vault, their addon
+records it and passes it on to the guildmates who may see it. Read only, never in combat.
+
+## Repair before the raid
+
+Enter a raid with your gear below 50% (or 25%, or 75%) and a large message, a chat line naming the
+item and a sound remind you. The first of the **raid and dungeon helpers**, an extension that loads
+only in instances.
+
 ## Ding! Level 60
 
 When a guildmate reaches level 60, the fanfare plays and your chat says who. Already running
@@ -118,11 +132,17 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.9.0
+## New in 1.10.0
 
-**Your alts, recognised by the addon:** your characters show as one person in an up-to-date
-guildmate's directory, without a note, once it has received each one's confirmation. Log in on each
-of them for a minute or two, so it confirms. Your main, and what isn't yours, are in the new **Alts** options page. A player
+**The guild's banks:** the guild's bank at your rank and your core's, from anywhere, in a window
+dressed as the game's guild vault (`/pp bank`, the directory's **Bank** button, or the Parse Partout
+tab at the vault). A core's bank lives in its bank guild, by default the one named after it; on a
+bank character there, Parse Partout asks once whether it may record it. And **the raid and dungeon
+helpers**, loaded only in instances: the first one reminds you to repair when you enter a raid.
+
+1.9.0 brought **your alts, recognised by the addon:** your characters show as one person in an
+up-to-date guildmate's directory, without a note, once it has received each one's confirmation. Log
+in on each of them for a minute or two, so it confirms. Your main, and what isn't yours, are in the new **Alts** options page. A player
 in two teams is now invited to the raid on that team's character. And, if you want it, **the main in
 chat**: a guildmate's main after their name when they speak on an alt.
 
@@ -156,11 +176,11 @@ when a guildmate posts a group you can join; and a lighter addon in big guilds.
 
 Install Parse Partout, log in on your Parse Partout character, and open the guild window: the
 **Annuaire** tab is right under Chat (or under the last tab, with some UI skins). Or just type
-**`/pp`**, **`/pp groups`** for guild groups, and **`/pp lead`** for raid invites. The **Guild
-crafters** tab is in your profession window.
+**`/pp`**, **`/pp groups`** for guild groups, **`/pp lead`** for raid invites, and **`/pp bank`**
+for the banks. The **Guild crafters** tab is in your profession window.
 
 **For members of the Parse Partout guild on WoW Forever.** Anywhere else, it stays quiet, except for the item names if you
-tick them.
+tick them, the raid helpers, and a core's bank on a bank character.
 
 **[Full guide, notes and options](https://github.com/Spotnick2/ParsePartout#english)** ·
 **[Report a bug or suggest a feature](https://github.com/Spotnick2/ParsePartout/issues)**
@@ -261,6 +281,21 @@ refusé ou n'a pas répondu, avec **Réinviter** et **Inviter les restants**. Un
 clic les mains en ligne de son core, sans annonce, ou un à la fois. Sans le droit d'inviter (dans
 le groupe de quelqu'un d'autre, sauf assistant d'un raid), on suggère plutôt au chef du groupe.
 
+## Les banques de la guilde, de n'importe où
+
+La banque de la guilde à votre rang, et celle de votre core, dans une fenêtre au décor du coffre de
+guilde du jeu : `/pp banque`, le bouton **Banque** de l'annuaire, ou l'onglet Parse Partout
+directement au coffre. Le contenu est rangé en Matériaux, Consommables, Équipement et Recettes,
+trois côte à côte, avec une recherche, l'or de la banque et l'âge du relevé. Chaque fois qu'un
+membre ouvre le coffre, son addon le relève et le passe aux membres qui peuvent le voir. En lecture
+seule, jamais en combat.
+
+## Réparez avant le raid
+
+Entrez dans un raid avec votre équipement sous 50 % (ou 25 %, ou 75 %), et un grand message, une
+ligne dans la discussion qui nomme l'objet et un son vous le rappellent. La première des **aides de
+raid et de donjon**, une extension qui ne se charge qu'en instance.
+
 ## Ding ! Niveau 60
 
 Quand un membre atteint le niveau 60, la fanfare joue et votre discussion dit qui. GuildSpy est
@@ -285,10 +320,17 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.9.0
+## Nouveau dans la 1.10.0
 
-**Vos alts, reconnus par l'addon :** vos personnages paraissent comme une seule personne dans
-l'annuaire d'un membre à jour, sans note, dès qu'il a reçu la confirmation de chacun. Connectez-vous
+**Les banques de la guilde :** la banque de la guilde à votre rang et celle de votre core, de
+n'importe où, dans une fenêtre au décor du coffre de guilde du jeu (`/pp banque`, le bouton
+**Banque** de l'annuaire, ou l'onglet Parse Partout au coffre). La banque d'un core est dans sa
+guilde de banque, par défaut celle qui porte son nom ; sur un personnage banquier de cette guilde,
+Parse Partout demande une fois s'il peut la relever. Et **les aides de raid et de donjon**, chargées
+seulement en instance : la première vous rappelle de réparer en entrant dans un raid.
+
+La 1.9.0 a apporté **vos alts, reconnus par l'addon :** vos personnages paraissent comme une seule
+personne dans l'annuaire d'un membre à jour, sans note, dès qu'il a reçu la confirmation de chacun. Connectez-vous
 sur chacun, une minute ou deux, pour qu'il confirme. Votre principal, et ce qui n'est pas à vous, se règlent dans la
 nouvelle page d'options **Alts**. Un joueur dans deux équipes est maintenant invité au raid sur le
 personnage de l'équipe. Et, si vous le voulez, **le main dans la discussion** : le main d'un membre
@@ -329,11 +371,12 @@ rejoindre ; et un addon plus léger dans les grandes guildes.
 Installez Parse Partout, connectez-vous sur votre personnage de Parse Partout, et ouvrez la
 fenêtre de guilde : l'onglet **Annuaire** est juste sous la discussion (ou sous le dernier onglet,
 avec certaines interfaces). Ou tapez simplement
-**`/pp`**, **`/pp groupes`** pour les groupes de la guilde, et **`/pp meneur`** pour les
-invitations de raid. L'onglet **Artisans de la guilde** est dans votre fenêtre des métiers.
+**`/pp`**, **`/pp groupes`** pour les groupes de la guilde, **`/pp meneur`** pour les
+invitations de raid, et **`/pp banque`** pour les banques. L'onglet **Artisans de la guilde** est
+dans votre fenêtre des métiers.
 
 **Pour les membres de la guilde Parse Partout sur WoW Forever.** Ailleurs, il reste discret, sauf les noms
-d'objets si vous les cochez.
+d'objets si vous les cochez, les aides de raid, et la banque d'un core sur un personnage banquier.
 
 **[Le guide complet, les notes et les options](https://github.com/Spotnick2/ParsePartout#readme)** ·
 **[Signaler un bogue ou proposer une idée](https://github.com/Spotnick2/ParsePartout/issues)**

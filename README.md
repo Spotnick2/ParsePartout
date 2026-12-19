@@ -7,8 +7,9 @@
 L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 *The Parse Partout guild's addon, for World of Warcraft: Forever. [English below](#english).*
 
-> L'**annuaire de la guilde**, les **groupes de la guilde**, les **artisans de la guilde** et les
-> **invitations de raid**, dans les fenêtres du jeu. D'autres fonctions arriveront une à une.
+> L'**annuaire de la guilde**, les **groupes de la guilde**, les **artisans de la guilde**, les
+> **invitations de raid** et les **banques de la guilde**, dans les fenêtres du jeu. D'autres
+> fonctions arriveront une à une.
 
 ## Ce que fait Parse Partout
 
@@ -23,6 +24,10 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
   groupe entre membres de la guilde avant d'aller chercher ailleurs.
 - **Les invitations de raid** : un onglet dans la fenêtre Social, pour qu'un meneur avertisse puis
   invite son core, et qu'un raider invite les siens d'un clic.
+- **Les banques** : la banque de la guilde et celle de votre core, de n'importe où, dans le décor
+  du coffre de guilde du jeu.
+- **Les aides de raid et de donjon** : une extension chargée seulement en instance. La première
+  vous rappelle de réparer en entrant dans un raid.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
 - **La guilde sur la carte du monde** : combien de membres sont en ligne dans chaque zone, et qui.
@@ -32,7 +37,8 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
   nouveautés après chaque mise à jour.
 
 Tout cela ne fonctionne que pour les membres de la guilde **Parse Partout** : ailleurs, pas
-d'onglet, rien n'est lu ni envoyé, et `/pp` le dit. Seuls les noms d'objets marchent partout.
+d'onglet, rien n'est lu ni envoyé, et `/pp` le dit. Seuls les noms d'objets et les aides de raid
+marchent partout, et, sur un personnage banquier, les banques que votre compte a relevées.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/annuaire.jpg" alt="L'annuaire dans la fenêtre Guilde et communautés : la direction, puis une équipe de raid, avec le niveau, le rang et l'équipe, la zone et les métiers de chacun" width="780">
@@ -386,6 +392,59 @@ Les réglages d'un meneur (la ligne de guilde, les chuchotements, le délai, le 
 sont sur la page d'options **Invitations de raid**, avec l'option qui arrête tout : décochée,
 rien n'est chargé ni envoyé.
 
+## Les banques de la guilde
+
+La banque de la guilde et celle de votre core, de n'importe où : `/pp banque`, le bouton
+**Banque** de l'annuaire, ou l'onglet Parse Partout sous ceux du coffre de guilde.
+
+**Qui voit quoi.** La banque de Parse Partout, à votre rang : les onglets du coffre se voient
+selon le rang, alors un relevé n'est montré qu'aux personnages du même rang que celui qui l'a
+fait. La banque d'un core, à ses meneurs et à ses raiders.
+
+**D'où viennent les relevés.** Quand un membre ouvre le coffre de Parse Partout, son addon note ce
+qu'il contient et son or. La banque d'un core est dans sa **guilde de banque** : par défaut, celle
+qui porte son nom (Parse Orange pour Orange) ; son meneur peut en choisir une autre sur la page
+d'options **Banques**. Sur un personnage banquier de cette guilde, Parse Partout demande une seule
+fois par compte s'il peut relever la banque pour le core ; la réponse se change sur la même page.
+Chaque relevé passe ensuite, en arrière-plan, aux membres qui peuvent voir cette banque : jamais en
+combat, ni en raid ou en champ de bataille.
+
+**La fenêtre** a le décor du coffre de guilde du jeu, en lecture seule.
+- Le contenu est rangé par onglets : Matériaux, Consommables, Équipement, Recettes, et Autre pour
+  le reste. **Un onglet** en montre un seul ; **Côte à côte**, le choix par défaut, en montre
+  trois, avec des flèches quand il y en a plus.
+- **Rechercher** assombrit ce qui ne correspond pas.
+- L'infobulle d'un objet dit combien la banque en a ; Maj-clic le met dans la discussion,
+  Ctrl-clic l'essaie.
+- En bas, l'or de la banque et l'âge du relevé ; au survol, qui l'a fait. Sous la fenêtre, un
+  onglet par banque.
+- Un relevé plus récent, annoncé par un membre, est demandé dès que vous ouvrez la banque.
+- Au-dessus, le blason de votre guilde sur sa propre banque, sinon l'emblème de Parse Partout.
+- Elle se déplace et garde sa place. Elle ne s'ouvre pas en combat ni pendant un écran de
+  chargement, et s'y ferme.
+
+**Au coffre de guilde**, l'onglet Parse Partout ouvre la fenêtre à côté du coffre : la banque de
+la guilde à votre rang au coffre de Parse Partout, celle du core au coffre de sa guilde de banque.
+Fermer le coffre la ferme aussi.
+
+**Sur un personnage banquier**, hors de Parse Partout, `/pp banque` montre les banques que votre
+compte a relevées. `/pp banque texte` donne la même liste en texte.
+
+Pas encore pris en charge : une banque dont vous voyez plus d'un onglet. Décochez **Relever les
+banques de guilde** (page **Banques**) pour tout arrêter : rien n'est alors relevé, envoyé ni
+reçu.
+
+## Les aides de raid et de donjon
+
+Une extension dans le même zip, `ParsePartout_Raid`, qui ne se charge que dans une instance où
+l'une de ses aides est cochée ; ailleurs, rien ne se charge. D'autres aides arriveront une à une.
+
+**Réparez avant le raid.** En entrant dans un raid, si votre objet le plus usé est sous le seuil
+(50 % par défaut, ou 25 % ou 75 %), un grand message, une ligne dans la discussion qui nomme
+l'objet et un son vous le rappellent. En combat, le rappel attend la fin du combat. Rien n'est
+envoyé, et cela marche aussi hors de la guilde. Tout se règle sur la page d'options **Raid et
+donjons**.
+
 ## Versions (la direction)
 
 Le bouton **Versions** n'apparaît que pour les rangs de la direction. **Vérifier** demande sa
@@ -489,10 +548,16 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Chuchoter aux joueurs sélectionnés avant de les inviter** (un meneur) | coché |
 | | **Délai avant les invitations** : 0, 3, 5 ou 10 secondes (un meneur) | 5 secondes |
 | | **Demander à ceux sur un alt de passer sur leur personnage principal** (un meneur) | coché |
+| Raid et donjons | **Aides de raid et de donjon** | coché |
+| | **Avertir de réparer en entrant dans un raid** | coché |
+| | **Seuil d'usure** : sous 25 %, 50 % ou 75 % | sous 50 % |
 | Artisans | **Artisans de la guilde** | coché |
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
 | | **Description et outils des recettes** | coché |
 | | **Répondre aux !pp artisan de la guilde** | coché |
+| Banques | **Relever les banques de guilde** | coché |
+| | **Guilde de banque du core** (le meneur d'un core) | le nom du core |
+| | **Vos guildes de banque** : une case par guilde dont vous avez accepté de relever la banque | cochées |
 | Carte du monde | **La guilde sur la carte du monde** | coché |
 | | **Afficher les membres de la guilde** (aussi dans le coin de la carte et le menu de ses filtres) | coché |
 | Noms d'objets | **Nom de l'objet dans l'autre langue** | décoché |
@@ -508,12 +573,14 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | `/pp options` | ouvrir la page d'options |
 | `/pp groupes` | ouvrir les groupes de la guilde, dans la recherche de groupe |
 | `/pp meneur` | ouvrir les invitations de raid, dans la fenêtre Social |
+| `/pp banque` | ouvrir ou fermer la fenêtre des banques |
+| `/pp banque texte` | les mêmes banques, en texte |
 | `/pp nouveautes` | rouvrir la fenêtre des nouveautés |
 | `/pp version` | la version de l'addon et celle du jeu |
 | `/pp erreurs` | ce qui n'a pas pu se construire ou s'enregistrer, et l'état de l'Armurerie (utile dans un rapport de bogue) |
 | `/pp aide` | toutes les commandes |
 
-Chaque commande a aussi son nom anglais (`help`, `language`, `groups`, `lead`, `whatsnew`, `failures`).
+Chaque commande a aussi son nom anglais (`help`, `language`, `groups`, `lead`, `bank`, `text`, `whatsnew`, `failures`).
 
 Le **bouton de la minicarte** (aussi dans la liste des addons de la minicarte) : clic gauche ouvre
 ou ferme l'annuaire, ou, quand un nombre s'y affiche, ce qu'il annonce dans les groupes de la
@@ -527,7 +594,10 @@ autre client en anglais. Les noms des pages d'options changent de langue au `/re
 ## Bon à savoir
 
 - **Seulement dans Parse Partout.** Dans une autre guilde, ou sans guilde, l'addon ne lit et
-  n'envoie rien ; `/pp` le dit.
+  n'envoie rien ; `/pp` le dit. Sauf les noms d'objets, les aides de raid, et, sur un personnage
+  banquier, le relevé de la banque d'un core et les banques que votre compte a relevées.
+- **Une banque a l'âge de son dernier relevé.** Ce que la fenêtre montre date de la dernière
+  ouverture du coffre par un membre qui pouvait le voir ; son âge est en bas de la fenêtre.
 - **Une liste complète, ou la dernière.** L'annuaire n'utilise qu'une liste complète de la
   guilde. Si le jeu n'en donne qu'une partie, il garde la dernière liste complète et le signale.
   La case **Afficher les membres hors ligne** de l'onglet Membres ne change que la liste de
@@ -595,8 +665,8 @@ par Blizzard Entertainment.
 
 The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 
-> The **guild directory**, **guild groups**, **guild crafters** and **raid invites**, in the
-> game's own windows. Other features will land one at a time.
+> The **guild directory**, **guild groups**, **guild crafters**, **raid invites** and the
+> **guild's banks**, in the game's own windows. Other features will land one at a time.
 
 ### What Parse Partout does
 
@@ -611,6 +681,10 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
   looking anywhere else.
 - **Raid invites**: a tab in the Social window, for a core lead to warn then invite their core,
   and for a raider to invite theirs in one click.
+- **The banks**: the guild's bank and your core's, from anywhere, dressed as the game's guild
+  vault.
+- **The raid and dungeon helpers**: an extension loaded only in instances. The first reminds you
+  to repair when you enter a raid.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
 - **The guild on the world map**: how many guildmates are online in each zone, and who.
@@ -619,7 +693,8 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 - **Updates**: a line when a newer version is out, and a What's new window after each update.
 
 All of it works only for members of the **Parse Partout** guild: anywhere else there's no tab,
-nothing is read or sent, and `/pp` says so. Only the item names work anywhere.
+nothing is read or sent, and `/pp` says so. Only the item names and the raid helpers work
+anywhere, and, on a bank character, the banks your account recorded.
 
 ### The directory
 
@@ -947,6 +1022,57 @@ A lead's settings (the guild line, the whispers, the delay, the alts' reminder) 
 **Raid invitations** options page, with the option that turns it all off: unticked, nothing is
 loaded or sent.
 
+### The guild's banks
+
+The guild's bank and your core's, from anywhere: `/pp bank`, the directory's **Bank** button, or
+the Parse Partout tab under the guild vault's own tabs.
+
+**Who sees what.** Parse Partout's bank, at your rank: the vault's tabs are seen by rank, so a
+record is shown only to characters of the same rank as the one that made it. A core's bank, to its
+leads and raiders.
+
+**Where the records come from.** When a guildmate opens Parse Partout's vault, their addon notes
+its contents and gold. A core's bank is in its **bank guild**: by default, the one named after it
+(Parse Orange for Orange); its lead can choose another on the **Banks** options page. On a bank
+character in that guild, Parse Partout asks only once per account whether it may record the bank
+for the core; you can change the answer on the same page. Each record is then passed on, in the
+background, to the guildmates who may see that bank: never in combat, nor in a raid or a
+battleground.
+
+**The window** is dressed as the game's guild vault, read only.
+- The contents are sorted into tabs: Materials, Consumables, Equipment, Recipes, and Other for the
+  rest. **Single** shows one; **Combined**, the default, shows three, with arrows when there are
+  more.
+- **Search** dims what doesn't match.
+- An item's tooltip says how many the bank holds; Shift-click puts it in chat, Ctrl-click tries it
+  on.
+- At the bottom, the bank's gold and the record's age; hover it for who made it. Under the window,
+  one tab per bank.
+- A newer record, announced by a guildmate, is asked for as soon as you open the bank.
+- Above, your guild's tabard on its own bank, else Parse Partout's emblem.
+- It moves and keeps its place. It doesn't open in combat or during a loading screen, and closes
+  then.
+
+**At the guild vault**, the Parse Partout tab opens the window beside the vault: the guild's bank
+at your rank at Parse Partout's vault, the core's bank at its bank guild's vault. Closing the vault
+closes it too.
+
+**On a bank character**, outside Parse Partout, `/pp bank` shows the banks your account recorded.
+`/pp bank text` gives the same list as text.
+
+Not supported yet: a bank where you see more than one tab. Untick **Record the guild banks** (the
+**Banks** page) to stop it all: nothing is then recorded, sent or received.
+
+### The raid and dungeon helpers
+
+An extension in the same zip, `ParsePartout_Raid`, loaded only in an instance where one of its
+helpers is ticked; anywhere else, nothing loads. More helpers will come one at a time.
+
+**Repair before the raid.** When you enter a raid and your most worn item is below the threshold
+(50% by default, or 25% or 75%), a large message, a chat line naming the item and a sound remind
+you. In combat, the reminder waits until the combat ends. Nothing is sent, and it works outside the
+guild too. Everything is on the **Raids and dungeons** options page.
+
 ### Versions (the leadership)
 
 The **Versions** button shows only for the leadership's ranks. **Check** asks every online member
@@ -1046,10 +1172,16 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **Whisper the selected players before inviting them** (a lead) | ticked |
 | | **Delay before the invites**: 0, 3, 5 or 10 seconds (a lead) | 5 seconds |
 | | **Ask players on an alt to switch to their main** (a lead) | ticked |
+| Raids and dungeons | **Raid and dungeon helpers** | ticked |
+| | **Warn me to repair when I enter a raid** | ticked |
+| | **Durability threshold**: below 25%, 50% or 75% | below 50% |
 | Crafters | **Guild crafters** | ticked |
 | | **Hide offline crafters** (also in the drawer) | unticked |
 | | **Recipe descriptions and tools** | ticked |
 | | **Answer the guild's !pp craft** | ticked |
+| Banks | **Record the guild banks** | ticked |
+| | **The core's bank guild** (a core's lead) | the core's name |
+| | **Your bank guilds**: one box per guild whose bank you agreed to record | ticked |
 | World map | **The guild on the world map** | ticked |
 | | **Show guildmates** (also in the map's corner and its filter menu) | ticked |
 | Item names | **The item's name in the other language** | unticked |
@@ -1065,12 +1197,14 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | `/pp options` | open the options page |
 | `/pp groups` | open guild groups, in the group finder |
 | `/pp lead` | open raid invites, in the Social window |
+| `/pp bank` | open or close the bank window |
+| `/pp bank text` | the same banks, as text |
 | `/pp whatsnew` | open the What's new window again |
 | `/pp version` | the addon's version and the game's build |
 | `/pp failures` | what failed to build or register, and the Armory's state (useful in a bug report) |
 | `/pp help` | every command |
 
-Each command also has its French name (`aide`, `langue`, `groupes`, `meneur`, `nouveautes`, `erreurs`).
+Each command also has its French name (`aide`, `langue`, `groupes`, `meneur`, `banque`, `texte`, `nouveautes`, `erreurs`).
 
 The **minimap button** (also in the minimap's addon list): left-click opens or closes the
 directory, or, when it shows a number, what that number announces in guild groups; Shift +
@@ -1084,7 +1218,10 @@ names change language at the next `/reload`.
 ### Good to know
 
 - **Only in Parse Partout.** In another guild, or with none, the addon reads and sends nothing;
-  `/pp` says so.
+  `/pp` says so. Except the item names, the raid helpers, and, on a bank character, recording a
+  core's bank and the banks your account recorded.
+- **A bank is as old as its last record.** What the window shows dates from the last time a
+  guildmate who could see the vault opened it; its age is at the bottom of the window.
 - **A complete roster, or the last one.** The directory uses only a complete guild roster. When
   the game gives part of it, it keeps the last complete one and says so. The Roster tab's **Show
   offline members** box only changes Blizzard's own list.
