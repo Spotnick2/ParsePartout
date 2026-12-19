@@ -110,9 +110,9 @@ guides (Skilled's job).
   r11 removes seven spells the client files under no trade-skill category, so no profession
   window lists them (LibForeverRecipes#24): 818 (the old Basic Campfire; 1229737 stays), 1213638
   Smelt Obsidian-Infused Thorium Bar, 13262 Disenchant, 43308 Find Fish, and 1235230, 1235236
-  and 1235244. That leaves 2184 recipes, and no field r9 has changes on them. The smelt was the
-  only recipe needing a Mining Pick (tool 165), so `CraftersNeeds.lua` drops it, regenerated at
-  71427; `CraftersSlots.lua` doesn't change. Parse Partout went from r9 to r11.
+  and 1235244. That leaves 2184 recipes, and no field r9 has changes on them. Mining's own spell
+  (1235230) was the only recipe needing a Mining Pick (tool 165), so `CraftersNeeds.lua` drops it,
+  regenerated at 71427; `CraftersSlots.lua` doesn't change. Parse Partout went from r9 to r11.
 
   Not in r1: how many items one craft makes, the teaching items, Merchant's Favor prices,
   cooldown groups. AltStable keeps those until its own move to the library, whose contract is
