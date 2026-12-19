@@ -426,6 +426,17 @@ click of the player's on their own target.
 - The emblem stays the handle. Names are in the tooltips only (123's labels are off by default
   too).
 
+**The game's keys (#238, the owner, 2026-12-19):** each button the game has a binding for shows
+its key in its top right, the way action bars do (`ActionBarActionButtonMixin:UpdateHotkeys`:
+`GetBindingKey`, then `GetBindingText(key, 1)`, `NumberFontNormalSmallGray`).
+- **Which buttons:** the marks (`RAIDTARGET<n>`), « Effacer » (`RAIDTARGETNONE`) and the pings
+  (`PING<KIT>`). `Tools.Binding` maps them.
+- **When:** at each layout and at `UPDATE_BINDINGS`. These are font strings, so it works in
+  combat too.
+- **Switch:** `raidToolsKeybinds`, on by default.
+- **No game binding:** « Suivante », « Appel » and « Pull » show nothing. Parse Partout's own
+  bindings for them, GlassPearls' pattern, are #239.
+
 **Its layout (#233, the owner, 2026-12-18): Apotheca's four settings**, on the bar's own page.
 - **Orientation** (radios): horizontal or vertical.
 - **Rows** (1 to 4): columns when the bar is vertical.
@@ -636,6 +647,8 @@ d'outils de raid » first (off by default).
 12. **The pings (#234, #236):** each button's ping on the target, then each choice without
     one, as a plain raider too:
     - **The layer:** its text, a click on the ground, a right click, and in combat.
-    - **« Se place sur vous »** and **« Rien »**. The client's
+    - **« Se place sur vous »** and **« Rien »**.
+13. **The keys (#238):** a mark and a ping bound in Key Bindings show their key's short form.
+    The key changes live, and the labels hide with the switch. The client's
     cooldown. Seen by a party member and by a raider. A raid with pings restricted to its
     leaders shows the client's error for a plain raider.

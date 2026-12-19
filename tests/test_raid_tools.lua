@@ -34,6 +34,10 @@ local calls = {}
 C_PartyInfo.DoReadyCheck = function() calls[#calls + 1] = "ready" end
 C_PartyInfo.DoCountdown = function(n) calls[#calls + 1] = "countdown " .. tostring(n); return true end
 RAID_TARGET_8, RAID_TARGET_7 = "Crâne", "Croix"
+-- The game's key bindings (#238): an action's key, and its short text.
+local KEYS = {}
+function GetBindingKey(action) return KEYS[action] end
+function GetBindingText(key, abbrev) return abbrev == 1 and ("s:" .. key) or key end
 
 local function enter(kind, id)
     WoW.inInstance = kind
@@ -97,6 +101,11 @@ do
     eq(T.Layout(true, true, true)[11], "pingAttack", "  after Suivante")
     eq(T.Layout(true, true, true)[15], "ready", "  before Appel")
     eq(T.Layout(false, false, true)[4], "pingOnMyWay", "  alone: Attaquer to J'arrive")
+    eq(T.Binding("mark8"), "RAIDTARGET8", "core: the skull's game binding (#238)")
+    eq(T.Binding("clear"), "RAIDTARGETNONE", "  Effacer's")
+    eq(T.Binding("pingOnMyWay"), "PINGONMYWAY", "  J'arrive's")
+    eq(T.Binding("next"), nil, "  Suivante has none")
+    eq(T.Binding("pull"), nil, "  nor Pull")
     eq(T.PullSeconds(15), 15, "core: 15 s is a pull")
     eq(T.PullSeconds(7), 10, "  7 isn't: the default")
     eq(T.Started(100, 5, isSecret), 105, "core: a countdown runs for its time left")
@@ -602,6 +611,32 @@ PP.Settings.SetRaidToolsPings(false)
 eq(rawget(ParsePartoutDB, "raidToolsPings"), nil, "  off, the default: not saved")
 check(not B.pingAttack:IsShown(), "  hidden")
 eq(bar:GetWidth(), 528, "  the bar as it was")
+
+-- ===================== The game's keys (#238) =====================
+check(not B.mark8.hotkey:IsShown(), "no binding: no key shown")
+eq(B.next.hotkey, nil, "Suivante: no key label at all")
+KEYS.RAIDTARGET8, KEYS.RAIDTARGETNONE = "SHIFT-1", "SHIFT-0"
+WoW.fire("UPDATE_BINDINGS")
+check(B.mark8.hotkey:IsShown(), "a binding made: the skull shows it")
+eq(B.mark8.hotkey:GetText(), "s:SHIFT-1", "  in its short form")
+eq(B.clear.hotkey:GetText(), "s:SHIFT-0", "  Effacer too")
+check(not B.mark7.hotkey:IsShown(), "  the cross, unbound: nothing")
+fight()
+KEYS.RAIDTARGET7 = "SHIFT-2"
+WoW.fire("UPDATE_BINDINGS")
+eq(B.mark7.hotkey:GetText(), "s:SHIFT-2", "  in combat too")
+regen()
+PP.Settings.SetRaidToolsKeybinds(false)
+eq(rawget(ParsePartoutDB, "raidToolsKeybinds"), false, "turned off: saved")
+check(not B.mark8.hotkey:IsShown(), "  the keys hidden")
+WoW.fire("UPDATE_BINDINGS")
+check(not B.mark8.hotkey:IsShown(), "  and stay hidden at a binding change")
+PP.Settings.SetRaidToolsKeybinds(true)
+eq(rawget(ParsePartoutDB, "raidToolsKeybinds"), nil, "back on, the default: not saved")
+check(B.mark8.hotkey:IsShown(), "  shown again")
+KEYS.RAIDTARGET8, KEYS.RAIDTARGETNONE, KEYS.RAIDTARGET7 = nil, nil, nil
+WoW.fire("UPDATE_BINDINGS")
+check(not B.mark8.hotkey:IsShown(), "a binding removed: gone")
 
 -- ===================== Its layout (#233, Apotheca's settings) =====================
 local wide0, tall0 = bar:GetWidth(), bar:GetHeight()

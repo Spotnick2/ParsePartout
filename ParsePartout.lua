@@ -56,6 +56,7 @@ local DEFAULTS = {
     raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
     raidToolsPings = false,       -- ...the game's pings (#234), opt-in
     raidToolsPingNoTarget = "CLICK", -- ...a ping without a target (#236): CLICK, SELF or NONE
+    raidToolsKeybinds = true,     -- ...the game's keys on its buttons (#238)
     raidToolsLock = false,        -- ...locked in place
     raidToolsRaid = true,         -- ...shown in raids (#229),
     raidToolsDungeon = false,     -- ...in dungeons,
@@ -443,6 +444,7 @@ function Settings.SetRaidToolsPingNoTarget(v)
     PP.Options.Refresh()
     return true
 end
+function Settings.SetRaidToolsKeybinds(on) setRaidTools("raidToolsKeybinds", on) end
 function Settings.SetRaidToolsLock(on) setRaidTools("raidToolsLock", on) end
 -- Where it shows (#229): the gate reads again, so the plugin loads there, or
 -- the bar turns on or off where the player is.

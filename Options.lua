@@ -641,7 +641,9 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
         PP.Settings.SetRaidToolsPull, toolsOn)
     local pings = check(f, pull, 0, -2, "raidToolsPings", "OPTIONS_RAID_TOOLS_PINGS",
         function() return PP.db.raidToolsPings == true end, PP.Settings.SetRaidToolsPings, toolsOn)
-    local lock = check(f, pings, 0, -2, "raidToolsLock", "OPTIONS_RAID_TOOLS_LOCK",
+    local keybinds = check(f, pings, 0, -2, "raidToolsKeybinds", "OPTIONS_RAID_TOOLS_KEYBINDS",
+        on("raidToolsKeybinds"), PP.Settings.SetRaidToolsKeybinds, toolsOn)
+    local lock = check(f, keybinds, 0, -2, "raidToolsLock", "OPTIONS_RAID_TOOLS_LOCK",
         function() return PP.db.raidToolsLock == true end, PP.Settings.SetRaidToolsLock, toolsOn)
     local seconds = label(f, "OPTIONS_RAID_TOOLS_SECONDS", "GameFontNormal")
     seconds:SetPoint("TOPLEFT", lock, "BOTTOMLEFT", 4, -10)

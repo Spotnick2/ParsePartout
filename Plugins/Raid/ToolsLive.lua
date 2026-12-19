@@ -448,6 +448,17 @@ local function build()
     end, "Interface\\Icons\\INV_Misc_PocketWatch_01", 0)
     buttons.pull.count = buttons.pull:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     buttons.pull.count:SetPoint("BOTTOMRIGHT", -2, 2)
+
+    -- The game's key, as action bars show it (#238): only on a button the
+    -- game has a binding for.
+    for key, b in pairs(buttons) do
+        if Tools.Binding(key) then
+            b.hotkey = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
+            b.hotkey:SetJustifyH("RIGHT")
+            b.hotkey:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -3)
+            b.hotkey:Hide()
+        end
+    end
 end
 
 -- Out of combat only: a drag's end, and the bar's place saved.
@@ -468,6 +479,28 @@ local function section(key)
     if key == "clear" or key == "next" then return "order" end
     if key:find("^ping") then return "pings" end
     return "pull"
+end
+
+-- Each button's game key (#238), ActionBarActionButtonMixin:UpdateHotkeys'
+-- way: GetBindingKey, then GetBindingText(key, 1), the short form. Hidden
+-- with the setting off, or no key. Font strings only: in combat too.
+local function bindingText(action)
+    local ok, key = pcall(GetBindingKey, action)
+    if not ok or type(key) ~= "string" or key == "" then return nil end
+    local okT, text = pcall(GetBindingText, key, 1)
+    if not okT or type(text) ~= "string" or text == "" then return nil end
+    return text
+end
+local function hotkeys()
+    if not bar then return end
+    local on = PP.db.raidToolsKeybinds ~= false
+    for key, b in pairs(buttons) do
+        if b.hotkey then
+            local text = on and bindingText(Tools.Binding(key))
+            b.hotkey:SetText(text or "")
+            b.hotkey:SetShown(text ~= nil and text ~= false)
+        end
+    end
 end
 
 -- The layout settings as saved, each its default when it isn't a choice.
@@ -524,6 +557,7 @@ local function layout()
         b:SetPoint("TOPLEFT", bar, "TOPLEFT", ox + c.x, -(oy + c.y))
         b:Show()
     end
+    hotkeys()
     for i, p in ipairs(divs) do
         local d = dividers[i]
         d:ClearAllPoints()
@@ -638,7 +672,8 @@ end)
 --------------------------------------------------------------------------------
 
 local EVENTS = { "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "START_PLAYER_COUNTDOWN",
-    "CANCEL_PLAYER_COUNTDOWN", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }
+    "CANCEL_PLAYER_COUNTDOWN", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED",
+    "UPDATE_BINDINGS" }
 
 local function countdownEnds()
     countdownUntil, countdownToken = nil, nil
@@ -686,6 +721,8 @@ events:SetScript("OnEvent", function(_, event, _, remaining)
         follow(Tools.Started(GetTime(), remaining, API.IsSecret))
     elseif event == "CANCEL_PLAYER_COUNTDOWN" then
         countdownEnds()
+    elseif event == "UPDATE_BINDINGS" then
+        hotkeys()
     elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
         reconcile()    -- the screen's room changed: Tools.Fit again
     elseif event == "PLAYER_REGEN_ENABLED" then

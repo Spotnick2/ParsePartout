@@ -125,6 +125,19 @@ Tools.PINGS = {
     { key = "pingOnMyWay", n = 3, kit = "OnMyWay" },
 }
 
+-- The game's key binding a button does the same as (#238), nil when the
+-- game has none (Suivante, Appel, Pull): the marks' RAIDTARGET<n>, Effacer's
+-- RAIDTARGETNONE, the pings' PING<KIT> (Blizzard_PingUI's Bindings.xml).
+function Tools.Binding(key)
+    local m = key:match("^mark(%d)$")
+    if m then return "RAIDTARGET" .. m end
+    if key == "clear" then return "RAIDTARGETNONE" end
+    for _, p in ipairs(Tools.PINGS) do
+        if p.key == key then return "PING" .. p.kit:upper() end
+    end
+    return nil
+end
+
 function Tools.Layout(marks, pull, pings)
     local keys = {}
     if marks then

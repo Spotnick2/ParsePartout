@@ -20,7 +20,8 @@ Release notes are in French first, then English.
   votre goût, sur sa propre page d'options. Elle peut aussi porter les signaux du jeu
   (**Attaquer**, **Aider**, **Avertissement**, **J'arrive**) : une case à cocher. Ceux-là sont
   à tout le groupe, meneur ou non : sur votre cible, ou sans cible, à l'endroit que vous cliquez
-  ensuite (ou sur vous, au choix).
+  ensuite (ou sur vous, au choix). Comme sur les barres d'action, chaque bouton montre son
+  raccourci clavier du jeu, s'il en a un.
   Désactivée par défaut : Options > Parse Partout > **Barre d'outils de raid**.
 
 ---
@@ -38,7 +39,8 @@ Release notes are in French first, then English.
   Horizontal or vertical, on one to four rows, with the icons' size and spacing to your taste,
   on its own options page. It can also carry the game's pings (**Attack**, **Assist**,
   **Warning**, **On My Way**): one tick box. Those are the whole group's, leader or not: on
-  your target, or without one, on the spot you click next (or on you, if you prefer).
+  your target, or without one, on the spot you click next (or on you, if you prefer). As on
+  action bars, each button shows its game key binding, if it has one.
   Off by default: Options > Parse Partout > **Raid tools bar**.
 
 ## v1.10.0
