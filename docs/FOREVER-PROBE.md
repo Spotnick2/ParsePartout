@@ -215,6 +215,44 @@ step's own start. `START_PLAYER_COUNTDOWN`'s `timeRemaining` is its second argum
 invited back (it must show). The bar goes as the panel leaves the last step (not on a Back).
 `/fp partout outils` reports. Its tests: `tests/test_probe_outils.lua`.
 
+**signaux** (#236, M14; the owner's two clients in a group, a party is enough, near a hostile mob,
+out of combat). It measures whether a ping can go out without a target. The answer decides the
+raid tools bar's « Sans cible » setting.
+
+How the probe is built:
+- **Panel:** two buttons, « Ping here » and « On me ».
+- **« Ping here »:** a secure button with no action of its own. A `SecureHandlerWrapScript`
+  pre-body on its `OnClick` shows a full-screen secure action button: the layer, at
+  `FULLSCREEN_DIALOG`, `*type1` macro. It acts on the left release only.
+- **The layer's click:** its own wrap hides it after its action. A right click hides it and
+  cancels the action. The pre-body must return a message, or the post-body never runs
+  (`SecureHandlers.lua`, `Wrapped_Click`).
+- **On the release:** the layer takes only the release, so it sets `useOnKeyDown` false. The
+  client acts on the press by default, so a layer without it would never ping.
+- **The layer's macro:** first `/ping [@cursor] 1`, the mode Blizzard says passes through all UI to
+  the world. Then `/ping [@mouseover,exists] 1; [@cursor] 1`, set out of combat between steps.
+- **« On me »:** `/ping [@target,exists][@player] 3`.
+
+What each step records and asks:
+- **Records:** a `PreClick` on the layer records the button, `UnitExists("mouseover")` and
+  `("target")`, and whether in combat. The layer's shows and hides are recorded with the combat
+  state. `C_Ping.GetCooldownInfo()` is read 0.2 s after each ping, every field shown, along with
+  the client's `UI_ERROR_MESSAGE`. Each sample is read once, after a left click only, and keeps
+  its open window in ms (`window`) and its click's record (`origin`). The cooldown step's
+  summary counts every sample by its attempt, not only the last.
+- **Questions** ask what the eyes saw on both clients:
+  - a ping on the ground;
+  - a right click cancels;
+  - a click on an NPC, with each macro: on the unit or the ground?
+  - « On me »;
+  - the same in combat: the layer must be shown in combat, not before, and the click made with
+    no target;
+  - five fast pings: the cooldown. Then (rev 2) four more, counted: yes if all four appeared,
+    else the count in the Note box.
+- The panel goes as the panel leaves the last step. `/fp partout signaux` reports.
+
+Its tests: `tests/test_probe_signaux.lua`.
+
 **raidsoir** (#194, M2, M3, M5, M8 to M12; a raid night, both of the owner's accounts in the
 raid). **Passive**: nothing to run during the night. Entering a raid instance unarmed (never a
 dungeon) opens the one-step procedure `raidsoir` on each client, 3 s after the loading screen,
@@ -490,6 +528,42 @@ line longer than the blank name and "Passive"; 30 s at most), then compares them
 lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
+
+### A ping without a target (#236): the signaux procedure, M14 (2026-12-19, 71542)
+
+Run #873, the owner's two clients in a party, outside a town, near a hostile mob. All 21 steps
+ran and all 7 checks passed, with no action blocked and no client message.
+
+- **A cursor ping goes through our layer.** The left release on the full-screen secure layer
+  ran `/ping [@cursor] 1`, and an Attack ping showed on the ground where the owner clicked, on
+  both clients. The layer hid itself after (the wrap's post-body, with the pre-body's
+  message).
+- **A right click cancels:** no ping, and the layer was gone.
+- **A unit can't be pinged through the layer.** A click on an NPC's body put the ping on the
+  ground under it, with `[@cursor]` alone and with `[@mouseover,exists]` first: the
+  `PreClick` read `UnitExists("mouseover")` false both times. A mouse-enabled layer stands
+  between the cursor and the world, so the world's mouseover is empty. A unit is pinged by
+  targeting it (the bar's `[@target,exists]`).
+- **`[@target,exists][@player]` pings the player:** « On me » with no target put the On My Way
+  ping on the owner's character, on both clients.
+- **In combat:** the layer was shown by the snippet with the lockdown on, the ping went out,
+  and nothing was blocked. The click was made **with a target** (`target true` at the click,
+  record #48), though the step asked for none. `[@cursor]` doesn't read the target, so this
+  shows the layer and its cursor ping work in combat. Whether combat differs with no target
+  wasn't measured: rev 2's check requires no target at the click.
+- **Cooldown: there is one.** Six pings tried in about 7 s (records #54 to #79). After the 3rd
+  (2.3 s after the 1st, 1.2 s after the 2nd), `C_Ping.GetCooldownInfo()` read a **3-second window**
+  (`startTimeMs = 502906640`, `endTimeMs = 502909640`), still open after the 4th (1.4 s later).
+  It was closed again after the 5th and 6th. The client raised no `UI_ERROR_MESSAGE`. Whether
+  the 4th ping, inside the window, appeared isn't known: the question asked whether all of them
+  showed or some failed, and « Yes » answers neither (Codex on #237). The first run's summary
+  showed only the last sample, which read zero. Rev 2 ties each sample to the left click that
+  made it (a cancel makes none), counts every one by its attempt, and asks yes or no whether
+  each ping appeared, with four more counted pings. **Open until a rev 2 run.**
+
+So the bar's « Sans cible » setting can offer « cliquer un endroit » (a ground ping), « sur
+vous » and « rien ». The cooldown is the client's: a ping clicked inside the window does nothing
+our bar can change, and the bar adds no limit of its own.
 
 ### The raid tools bar (#206): the outils procedure, first run (2026-12-18, 71542)
 

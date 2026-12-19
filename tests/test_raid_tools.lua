@@ -1298,6 +1298,22 @@ check(T.raidToolsHint:GetText():find(pend, 1, true), "  off in a fight: the pend
 regen()
 check(not T.raidToolsHint:GetText():find(pend, 1, true), "  the fight's end: gone, without a click")
 PP.Settings.SetRaidTools(true)
+-- The module's own switch, Raid et donjons (Codex on #232): the same.
+local pendRaid = PP.L("OPTIONS_RAID_PENDING")
+check(not T.raidHint:GetText():find(pendRaid, 1, true), "the module's hint: no pending line")
+newChat()
+fight()
+PP.Settings.SetRaidHelpers(false)
+check(WoW.overrideBindings.F7 ~= nil, "the module off in a fight: Suivante's key still set")
+check(T.raidHint:GetText():find(pendRaid, 1, true), "  its page says so")
+local said = false
+for _, line in ipairs(newChat()) do if line:find(PP.L("RAID_TOOLS_OFF_FIGHT"), 1, true) then said = true end end
+check(said, "  and a chat line")
+regen()
+check(WoW.overrideBindings.F7 == nil, "  the fight's end: the key released")
+check(not T.raidHint:GetText():find(pendRaid, 1, true), "  the line gone")
+PP.Settings.SetRaidHelpers(true)
+check(bar:IsShown(), "  on again: the bar back")
 KEYS.PARSEPARTOUT_RAID_NEXT = nil
 WoW.fire("UPDATE_BINDINGS")
 eq(dividers(), 0, "  the bar in two rows")
