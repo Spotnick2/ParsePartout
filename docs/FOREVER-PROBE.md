@@ -219,8 +219,10 @@ invited back (it must show). The bar goes as the panel leaves the last step (not
 raid). **Passive**: nothing to run during the night. Entering a raid instance unarmed (never a
 dungeon) opens the one-step procedure `raidsoir` on each client, 3 s after the loading screen,
 unless another procedure is running (then a console line says `/fp partout soir on`): **Arm**,
-or Skip for not tonight. It asks again at the next raid entry. A `/reload` disarms; so does a
-dungeon or a battleground, while the open world (a trip out to repair) keeps it armed.
+or Skip for not tonight. It asks again at the next raid entry; an Arm pressed after leaving the
+raid (a dungeon since the prompt opened) arms nothing. A `/reload` disarms; so does a dungeon or
+a battleground, while the open world (a trip out to repair) keeps it armed. A disarm ends the
+encounter it was in (its timers and 30 s snapshots never carry over to a later arm).
 Armed, the watcher records the ready checks (each member's status by `raidN`, then a snapshot:
 `C_Secrets.ShouldAurasBeSecret()`, the player's and one other member's auras by index, `boss1`'s
 and the target's debuffs with Judgement of Wisdom found by id (20186, 20268, 20352 to 20355,
@@ -228,8 +230,9 @@ and the target's debuffs with Judgement of Wisdom found by id (20186, 20268, 203
 plain, secret or raised, the porting guide's alpha path on each member (a colour curve, alpha 0
 at 0 and 1 at 0.01, into `UnitPowerPercent`, the result's `GetRGBA` alpha straight into
 `SetAlpha` on a texture of ours: the alpha's shape and whether it took; a secret colour is said
-and never indexed or compared), each member's class, power type and alpha path counted together
-(`byClass`), the main hand's temporary enchant), each encounter's start and end (snapshots 5 s
+and never indexed or compared), each member's class, power type, alpha and `SetAlpha`'s result
+counted together (`byClass`; a class and power bucket with mixed results says nothing about a
+healer without a targeted read), the main hand's temporary enchant), each encounter's start and end (snapshots 5 s
 in, then every 30 s until its end; one `RS boss <id> <n> <tag>` on RAID 10 s in, cancelled by an
 earlier end; RAID echoes to its sender (NodeRadar) and both clients send, so the session's
 random tag tells a receipt `self` or `peer`, and only that word is saved),

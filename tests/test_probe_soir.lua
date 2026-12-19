@@ -213,7 +213,7 @@ check(not text:find(S.tag(), 1, true), "the session's tag never logged")
 -- The class, power type and alpha path counted together, per member.
 S.arm(true)
 local cs = S.snapshot("class test")
-eq(cs.byClass["WARRIOR power 0 alpha secret"], 3, "each member's class, power type and alpha path counted together")
+eq(cs.byClass["WARRIOR power 0 alpha secret set took"], 3, "each member's class, power type, alpha and SetAlpha's result counted together")
 
 -- An encounter: a snapshot 5 s in, then every 30 s until its end.
 local function snapsLabelled(prefix)
@@ -230,6 +230,15 @@ eq(snapsLabelled("encounter +") - before30, 3, "  5 s, 30 s and 60 s in: three")
 WoW.fire("ENCOUNTER_END", 620, "Invented Boss", 9, 40, 1)
 for _ = 1, 40 do WoW.step(1.01) end
 eq(snapsLabelled("encounter +") - before30, 3, "  none after its end")
+local sentBefore = #SENT
+WoW.fire("ENCOUNTER_START", 621, "Invented Boss", 9, 40)
+WoW.step(1)
+S.arm(false)
+WoW.fire("ENCOUNTER_END", 621, "Invented Boss", 9, 40, 0)   -- unseen, disarmed
+S.arm(true)
+for _ = 1, 40 do WoW.step(1.01) end
+eq(snapsLabelled("encounter +") - before30, 3, "a disarm ends its encounter: no snapshot after a re-arm")
+eq(#SENT, sentBefore, "  nor its RAID message")
 
 -- The healer command: the target read whole.
 HAS_TARGET = true
@@ -289,6 +298,18 @@ WoW.fire("PLAYER_ENTERING_WORLD", false, false)
 WoW.advance(4)
 INSIDE_SECRET = false
 check(active() ~= "PartoutProbe/raidsoir", "a secret instance read: never asked")
+
+-- The prompt open, then a dungeon before Arm: never armed there.
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+WoW.advance(4)
+eq(active(), "PartoutProbe/raidsoir", "a raid's prompt open")
+ZONE.kind = "party"
+WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+d:Press("Arm")
+check(not S.armed(), "  Arm pressed in a dungeon: not armed")
+local rec = ForeverProbeDB.steps.records["PartoutProbe/raidsoir"]
+check(rec and tostring(rec.results[1] and rec.results[1].detail):find("not in a raid instance", 1, true), "  and says why")
+ZONE.kind = "raid"
 
 eq(#POINTS, 2, "the colour curve is made once for the session")
 

@@ -7,7 +7,7 @@
 -- wipes, deaths, battle resurrections, who healed) comes afterwards from its
 -- Warcraft Logs report, never from a question here.
 --
---   /fp steps partout raidsoir   the same prompt, by hand
+--   /fp steps partout raidsoir   the same prompt, by hand (arms only in a raid)
 --   /fp partout soir on | off    arm or disarm this client's watcher; a
 --                                /reload disarms, a dungeon or battleground
 --                                too (a trip out to repair doesn't)
@@ -168,7 +168,7 @@ local function readMembers(snap)
         -- The class (its file token), the power type and the path together:
         -- the night's log then says which of the mana classes healed.
         local okC, _, class = call("UnitClass", unit)
-        bump(byClass, string.format("%s power %s alpha %s", val(okC, class), pt, p.alpha))
+        bump(byClass, string.format("%s power %s alpha %s set %s", val(okC, class), pt, p.alpha, p.set))
     end
     snap.roles, snap.powerType, snap.powerMax, snap.alpha, snap.setAlpha, snap.ready = roles, ptype, pmax, alpha, set, ready
     snap.byClass = byClass
@@ -395,6 +395,10 @@ end)
 
 local function arm(on)
     armed = on and true or false
+    -- A disarm ends the encounter it was in: its END may pass unseen, so
+    -- neither its timers (the activation number) nor its 30 s snapshots
+    -- carry over to a later arm.
+    if not armed then encounter = encounter + 1; fightAt, lastSnapAt = nil, nil end
     log("ARMED", tostring(armed))
     return true, "watcher " .. (armed and "armed" or "disarmed")
 end
@@ -456,9 +460,14 @@ zone:SetScript("OnEvent", function() entered() end)
 
 Probe:Steps("raidsoir", {
     title = "Raid helpers (#194): the raid night's watcher (M2, M3, M5, M8 to M12)",
-    rev = 4,
+    rev = 5,
     { text = "A raid instance. Arm the raid night's watcher? It records the ready checks, the bosses, deaths and the loot by shape, by itself, until a /reload.\n\nYour other client asks too: arm it there as well. Skip: not tonight.\n\nAt the end of the night: /reload both clients.",
-      button = "Arm", run = function() return arm(true) end },
+      button = "Arm", run = function()
+          -- Pressed after leaving the raid (a dungeon since the prompt opened):
+          -- never armed there.
+          if zoneKind() ~= "raid" then return false, "not in a raid instance: not armed" end
+          return arm(true)
+      end },
 })
 
 NS._test = NS._test or {}
