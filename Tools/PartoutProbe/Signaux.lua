@@ -76,25 +76,29 @@ local function read(name, ...)
     if not ok then return "raised" end
     return secret(v) and "secret" or show(v)
 end
--- The ping cooldown, each field shown (a table, PingCooldownInfo).
-local function cooldown()
+-- The ping cooldown, read once per sample (Codex on #237): the table
+-- (PingCooldownInfo), or "absent" / "raised".
+local function cooldownRead()
     local f = C_Ping and C_Ping.GetCooldownInfo
     if type(f) ~= "function" then return "absent" end
     local ok, info = Probe:Try("C_Ping.GetCooldownInfo", f)
     if not ok then return "raised" end
+    return info
+end
+-- Each field shown.
+local function cooldownText(info)
+    if info == "absent" or info == "raised" then return info end
     if type(info) ~= "table" then return show(info) end
     local parts = {}
     for k, v in pairs(info) do parts[#parts + 1] = tostring(k) .. "=" .. (secret(v) and "secret" or show(v)) end
     table.sort(parts)
     return "{" .. table.concat(parts, ", ") .. "}"
 end
+local function cooldown() return cooldownText(cooldownRead()) end
 -- The cooldown's window in ms, when one is open (endTimeMs > startTimeMs,
 -- both plain numbers), else nil (Codex on #237: run #873 had one).
-local function window()
-    local f = C_Ping and C_Ping.GetCooldownInfo
-    if type(f) ~= "function" then return nil end
-    local ok, info = Probe:Try("C_Ping.GetCooldownInfo", f)
-    if not ok or type(info) ~= "table" then return nil end
+local function window(info)
+    if type(info) ~= "table" then return nil end
     local s, e = info.startTimeMs, info.endTimeMs
     if secret(s) or secret(e) or type(s) ~= "number" or type(e) ~= "number" or e <= s then return nil end
     return e - s
@@ -137,15 +141,26 @@ SecureHandlerWrapScript(overlay, "OnClick", header,
     [[ self:Hide() ]])
 -- What the click finds, read before the secure action (an insecure script
 -- on the protected frame: it only reads).
+-- The left click being made: its LAYER record's sequence, for its sample.
+local attempt
 overlay:SetScript("PreClick", function(_, which)
     log("LAYER", string.format("%s: mouseover %s, target %s, combat %s, macro %s", show(which),
         read("UnitExists", "mouseover"), read("UnitExists", "target"), tostring(combat()),
         show(overlay:GetAttribute("*macrotext1"))),
         { which = which, mouseover = read("UnitExists", "mouseover"), target = read("UnitExists", "target"),
           combat = combat() })
+    attempt = which == "LeftButton" and current() or nil
 end)
-overlay:SetScript("PostClick", function()
-    C_Timer.After(0.2, function() log("COOLDOWN", cooldown(), { window = window() }) end)
+-- One sample per left click (a right click cancels: no ping), tied to its
+-- attempt, so a late one is never another's (Codex on #237).
+overlay:SetScript("PostClick", function(_, which)
+    local origin = attempt
+    attempt = nil
+    if which ~= "LeftButton" or not origin then return end
+    C_Timer.After(0.2, function()
+        local info = cooldownRead()
+        log("COOLDOWN", cooldownText(info), { origin = origin, window = window(info) })
+    end)
 end)
 overlay:HookScript("OnShow", function() log("SHOWN", "layer, combat " .. tostring(combat()), { combat = combat() }) end)
 overlay:HookScript("OnHide", function() log("HIDDEN", "layer, combat " .. tostring(combat())) end)
@@ -280,10 +295,14 @@ local steps = {
     { when = start, text = "Pull the mob, /stopattack, and let it hit you. IN COMBAT, no target (Esc): click « Ping here », then LEFT-click the ground. Press Next while still in combat.",
       check = function()
           local shown = lastOf(t0, "SHOWN")
-          local click = lastOf(t0, "LAYER")
+          -- The button, the combat and the target from the same left click
+          -- (Codex on #237: run #873's had a target).
+          local click
+          for _, e in ipairs(db().log) do
+              if e.n > t0 and e.kind == "LAYER" and e.which == "LeftButton" then click = e end
+          end
           local ok, d = layered("LeftButton")()
-          -- No target at the click (Codex on #237: run #873's had one).
-          local free = click ~= nil and click.target == "false"
+          local free = click ~= nil and click.combat == true and click.target == "false"
           return ok and combat() and shown ~= nil and shown.combat and free,
               string.format("in combat %s, layer shown in combat %s, target at the click %s; %s",
                   tostring(combat()), tostring(shown and shown.combat), tostring(click and click.target), d)
@@ -294,20 +313,25 @@ local steps = {
     { when = start, text = "The cooldown: as fast as you can, five times: « Ping here », then the ground. Press Next.",
       check = function()
           local n = since(t0, "LAYER", "which", "LeftButton")
-          -- Every sample, not the last (Codex on #237): which pings left a window open.
-          local open, longest, at = 0, 0, {}
-          local k = 0
+          -- Every sample, not the last, each by the attempt that made it
+          -- (Codex on #237): which attempts left a window open.
+          local index, k = {}, 0
           for _, e in ipairs(db().log) do
-              if e.n > t0 and e.kind == "COOLDOWN" then
+              if e.n > t0 and e.kind == "LAYER" and e.which == "LeftButton" then
                   k = k + 1
-                  if e.window then
-                      open = open + 1
-                      at[#at + 1] = tostring(k)
-                      if e.window > longest then longest = e.window end
-                  end
+                  index[e.n] = k
               end
           end
-          return n >= 5, string.format("%d pings tried, %d client messages, last %s; cooldown open after %d (pings %s), longest %d ms",
+          local open, longest, at = 0, 0, {}
+          for _, e in ipairs(db().log) do
+              local i = e.kind == "COOLDOWN" and e.origin and index[e.origin]
+              if i and e.window then
+                  open = open + 1
+                  at[#at + 1] = tostring(i)
+                  if e.window > longest then longest = e.window end
+              end
+          end
+          return n >= 5, string.format("%d pings tried, %d client messages, last %s; cooldown open after %d (attempts %s), longest %d ms",
               n, since(t0, "UI_ERROR_MESSAGE"), (lastOf(t0, "UI_ERROR_MESSAGE") or {}).detail or "none",
               open, #at > 0 and table.concat(at, ",") or "none", longest)
       end },

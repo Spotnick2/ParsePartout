@@ -237,8 +237,9 @@ What each step records and asks:
 - **Records:** a `PreClick` on the layer records the button, `UnitExists("mouseover")` and
   `("target")`, and whether in combat. The layer's shows and hides are recorded with the combat
   state. `C_Ping.GetCooldownInfo()` is read 0.2 s after each ping, every field shown, along with
-  the client's `UI_ERROR_MESSAGE`. Each sample also keeps its open window in ms (`window`).
-  The cooldown step's summary counts every sample, not only the last.
+  the client's `UI_ERROR_MESSAGE`. Each sample is read once, after a left click only, and keeps
+  its open window in ms (`window`) and its click's record (`origin`). The cooldown step's
+  summary counts every sample by its attempt, not only the last.
 - **Questions** ask what the eyes saw on both clients:
   - a ping on the ground;
   - a right click cancels;
@@ -551,13 +552,14 @@ ran and all 7 checks passed, with no action blocked and no client message.
   shows the layer and its cursor ping work in combat. Whether combat differs with no target
   wasn't measured: rev 2's check requires no target at the click.
 - **Cooldown: there is one.** Six pings tried in about 7 s (records #54 to #79). After the 3rd
-  (1.3 s after the 1st), `C_Ping.GetCooldownInfo()` read a **3-second window**
+  (2.3 s after the 1st, 1.2 s after the 2nd), `C_Ping.GetCooldownInfo()` read a **3-second window**
   (`startTimeMs = 502906640`, `endTimeMs = 502909640`), still open after the 4th (1.4 s later).
   It was closed again after the 5th and 6th. The client raised no `UI_ERROR_MESSAGE`. Whether
   the 4th ping, inside the window, appeared isn't known: the question asked whether all of them
   showed or some failed, and « Yes » answers neither (Codex on #237). The first run's summary
-  showed only the last sample, which read zero. Rev 2 counts every sample and asks yes or no
-  whether each ping appeared, with four more counted pings. **Open until a rev 2 run.**
+  showed only the last sample, which read zero. Rev 2 ties each sample to the left click that
+  made it (a cancel makes none), counts every one by its attempt, and asks yes or no whether
+  each ping appeared, with four more counted pings. **Open until a rev 2 run.**
 
 So the bar's « Sans cible » setting can offer « cliquer un endroit » (a ground ping), « sur
 vous » and « rien ». The cooldown is the client's: a ping clicked inside the window does nothing

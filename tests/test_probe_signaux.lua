@@ -141,7 +141,15 @@ do
     d:Press("Next")
     eq(d:Result(16).check, "FAIL", "in combat with a target at the click: fails (Codex on #237)")
     d:Press("Back")
-    G.target = false
+    G.target = true                                    -- Codex's case: the ping had a target...
+    WoW.click(S.here, "LeftButton", false)
+    WoW.click(S.overlay, "LeftButton", false)
+    G.target = false                                   -- ...then, cleared, a cancel
+    WoW.click(S.here, "LeftButton", false)
+    WoW.click(S.overlay, "RightButton", false)
+    d:Press("Next")
+    eq(d:Result(16).check, "FAIL", "  the left click had a target, a later cancel had none: fails")
+    d:Press("Back")
     WoW.click(S.here, "LeftButton", false)
     WoW.click(S.overlay, "LeftButton", false)
     d:Press("Next")
@@ -155,15 +163,33 @@ do
     d:Press("Next")
     eq(d:Result(19).check, "FAIL", "the cooldown: four of five fails")
     d:Press("Back")
-    for _ = 1, 5 do
+    for i = 1, 5 do
         WoW.click(S.here, "LeftButton", false); WoW.click(S.overlay, "LeftButton", false)
         PINGS = PINGS + 1
         WoW.advance(0.3)
+        if i == 4 then                                 -- a cancel: no ping, no sample
+            local samples = 0
+            for _, e in ipairs(S.db().log) do if e.kind == "COOLDOWN" then samples = samples + 1 end end
+            WoW.click(S.here, "LeftButton", false); WoW.click(S.overlay, "RightButton", false)
+            WoW.advance(0.3)
+            local after = 0
+            for _, e in ipairs(S.db().log) do if e.kind == "COOLDOWN" then after = after + 1 end end
+            eq(after, samples, "  a cancel reads no sample")
+        end
     end
+    -- A late sample from an attempt before the step (a timer landing after
+    -- it started): never this step's.
+    local log = S.db().log
+    log[#log + 1] = { n = log[#log].n + 1, kind = "COOLDOWN", origin = 1, window = 9000 }
     d:Press("Next")
     eq(d:Result(19).check, "PASS", "  five: passes")
-    check(tostring(d:Result(19).checkDetail):find("cooldown open after 3 (pings 7,8,9), longest 3000 ms", 1, true),
-        "  every sample counted, not the last: " .. tostring(d:Result(19).checkDetail))
+    -- The step's attempts since it was entered (Back doesn't restart it):
+    -- the four that failed, then these five; windows from the 7th on.
+    check(tostring(d:Result(19).checkDetail):find("cooldown open after 3 (attempts 7,8,9), longest 3000 ms", 1, true),
+        "  every sample by its attempt, not the last, no cancel: " .. tostring(d:Result(19).checkDetail))
+    local origins = 0
+    for _, e in ipairs(S.db().log) do if e.kind == "COOLDOWN" and e.origin then origins = origins + 1 end end
+    check(origins >= 9, "  each sample names its attempt")
     d:Press("Yes")
     PINGS = 0
     for _ = 1, 3 do WoW.click(S.here, "LeftButton", false); WoW.click(S.overlay, "LeftButton", false) end
