@@ -461,7 +461,10 @@ would act on every button):
   3.3): the events unregistered, « Appel » and « Pull » disabled, the order's advance and reset
   stopped, the countdown's label timer dropped. Out of combat the driver is unregistered and
   the bar hidden at once; in combat that waits for the reconcile, and the bar's mark buttons,
-  which can't be hidden, are dimmed meanwhile.
+  which can't be hidden or stop taking clicks, are dimmed and **covered** meanwhile: a frame of
+  ours, never protected (so shown in combat), placed over the bar in the HIGH strata, takes the
+  mouse, so no mark or clear goes out while the feature is off (Codex on #228). It goes at the
+  end of combat, or when the bar is turned on again in the same fight.
 - **A drag and combat**: `StopMovingOrSizing` is refused on a frame parenting secure buttons in
   the lockdown, so a fight starting mid-drag stops the drag at `PLAYER_REGEN_DISABLED`, whose
   handlers run before the lockdown (unmeasured here: checklist item 7); a drag still running in
@@ -477,7 +480,10 @@ would act on every button):
   nothing, and `timeRemaining` plain (a new start replaces the previous expiry). Both events are
   `SecretInChatMessagingLockdown` in the client's documentation: a secret `timeRemaining`
   means « Annuler » until a cancel or a fixed 15 s. A click on « Annuler » cancels any
-  countdown, another player's too (M13).
+  countdown, another player's too (M13). A countdown already running when the bar turns on
+  (its start came before our events) is read from Blizzard's own `TimerTracker.timerList`
+  (`Timer.lua`: a player countdown's `type`, `isFree`, `endTime`), read only, each field
+  checked (Codex on #228; checklist item 4).
 - Settings: `raidTools` (off), `raidToolsMarks`, `raidToolsPull` (on), `raidToolsPullSeconds`
   (10), `raidToolsLock` (off), all on the « Raid et donjons » page under the feature's switch.
 - Files: `Plugins/Raid/Tools.lua` (pure: the order, its advance and reset, permission from the
@@ -505,7 +511,8 @@ de raid » first (off by default).
 3. « Suivante » through skull, cross, moon, square, then held on the square; its right click;
    in a fight it keeps its mark, and after the fight it is back on the skull.
 4. « Appel » (the other client gets the popup) and « Pull 10 », which turns « Annuler »; a
-   click cancels it on both; left to run out, « Pull 10 » comes back by itself.
+   click cancels it on both; left to run out, « Pull 10 » comes back by itself. Bar off, the
+   other client starts a countdown, bar on before it ends: « Annuler » at once.
 5. **Still open from M13:** as a plain member out of combat (demoted, not after a handover,
    which leaves the old leader assistant), the bar dimmed, « Appel » and « Pull » greyed, their
    tooltips saying why. As assistant **in combat**, « Appel » and « Pull » (unmeasured).
@@ -514,4 +521,5 @@ de raid » first (off by default).
 7. Dragged by the emblem, it stays there after a `/reload`; « Verrouiller la barre » stops the
    drag. A pull in the middle of a drag: the bar stops there, never following the cursor
    through the fight. The marks or the pull section off: the bar narrower; both off: gone.
-8. Turned off in a fight: Appel and Pull greyed, the bar dimmed, gone at the end of the fight.
+8. Turned off in a fight: Appel and Pull greyed, the bar dimmed, and no button answers (a
+   right click on « Effacer » clears nothing); gone at the end of the fight.

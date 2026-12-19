@@ -319,24 +319,45 @@ eq(B.pull:GetText(), "Pull 10", "  inert: a countdown isn't followed")
 PP.Settings.SetRaidTools(true)
 check(bar:IsShown(), "back on: shown")
 
+bar._left, bar._bottom = 900, 300
+local cover = Live._test.cover()
+check(not cover:IsShown(), "no cover while the bar runs")
 fight()
 PP.Settings.SetRaidTools(false)
 check(bar:IsShown(), "turned off in combat: the bar can't hide yet")
+check(cover:IsShown(), "  a cover of ours over it takes its clicks (Codex on #228)")
+check(not cover:IsProtected(), "  never protected: shown in combat")
+eq(cover:GetFrameStrata(), "HIGH", "  above the bar")
+check(cover:IsMouseEnabled(), "  takes the mouse")
+local cp, crel, _, cx, cy = cover:GetPoint(1)
+eq(table.concat({ cp, cx, cy }, " "), "BOTTOMLEFT 900 300", "  on the bar's place")
+eq(cover:GetWidth() .. "x" .. cover:GetHeight(), bar:GetWidth() .. "x" .. bar:GetHeight(), "  its size")
 eq(bar:GetAlpha(), Live.DIM, "  dimmed meanwhile")
 check(not B.ready:IsEnabled() and not B.pull:IsEnabled(), "  Appel and Pull disabled at once")
 eq(blocked(), 0, "  nothing refused")
 regen()
 check(not bar:IsShown(), "  the end of combat: hidden")
 eq(Live._test.driver(), false, "  its driver gone")
+check(not cover:IsShown(), "  the cover gone with it")
 
 PP.Settings.SetRaidTools(true)
 fight()
 PP.Settings.SetRaidTools(false)
+check(cover:IsShown(), "off in one fight: covered")
 PP.Settings.SetRaidTools(true)
+check(not cover:IsShown(), "  on again in it: uncovered, it answers again")
 eq(blocked(), 0, "off then on in one fight: nothing refused")
 regen()
 check(bar:IsShown() and Live._test.driver(), "  the end of combat: the bar stays, its driver too")
 eq(bar:GetAlpha(), 1, "  lit")
+
+fight()
+roster(nil)
+PP.Settings.SetRaidTools(false)
+check(not cover:IsShown(), "off in a fight while the driver hides the bar: no cover over nothing")
+regen()
+roster({ raid = true, leader = true, units = { { guid = "Player-1-0000000A", name = "Brisa Ventclair" } } })
+PP.Settings.SetRaidTools(true)
 
 fight()
 enter("none", nil)
@@ -346,6 +367,33 @@ check(not bar:IsShown(), "  the end of combat: hidden")
 eq(#PP.Raid.Active(), 0, "  nothing active")
 enter("raid", 409)
 check(bar:IsShown(), "a raid again: shown")
+
+-- A countdown already running when the bar turns on: read from Blizzard's
+-- TimerTracker (Timer.lua), whose START came before our events.
+Enum.StartTimerType = Enum.StartTimerType or { PvPBeginTimer = 0, ChallengeModeCountdown = 1, PlayerCountdown = 3 }
+local PC = Enum.StartTimerType.PlayerCountdown
+PP.Settings.SetRaidTools(false)
+WoW.fire("START_PLAYER_COUNTDOWN", "Player-1-0000000B", 10, 10, true)
+TimerTracker = { timerList = {
+    { type = 0, isFree = false, endTime = GetTime() + 30 },
+    { type = PC, isFree = true, endTime = GetTime() + 9 },
+    { type = PC, isFree = false, endTime = GetTime() + 6 },
+} }
+PP.Settings.SetRaidTools(true)
+eq(B.pull:GetText(), "Annuler", "on while another's countdown runs: « Annuler »")
+WoW.click(B.pull)
+eq(calls[#calls], "countdown 0", "  a click cancels it")
+WoW.advance(6.1)
+eq(B.pull:GetText(), "Pull 10", "  over at its end")
+PP.Settings.SetRaidTools(false)
+TimerTracker.timerList[3].endTime = GetTime() - 1
+TimerTracker.timerList[1].type = WoW.Secret("type")
+PP.Settings.SetRaidTools(true)
+eq(B.pull:GetText(), "Pull 10", "  an ended, a free, another kind or a secret timer: none")
+TimerTracker = nil
+PP.Settings.SetRaidTools(false)
+PP.Settings.SetRaidTools(true)
+eq(B.pull:GetText(), "Pull 10", "  no tracker: none")
 
 -- ===================== Moving it =====================
 local handle = Live._test.handle()

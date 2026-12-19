@@ -284,15 +284,42 @@ end
 -- The protected side, out of combat only.
 --------------------------------------------------------------------------------
 
+-- Turned off in a fight, the bar can't hide or stop taking clicks until its
+-- end (its secure buttons). A frame of ours, never protected, so shown in
+-- combat: placed over the bar in the HIGH strata, it takes the mouse, so
+-- no mark or clear goes out while the feature is off (Codex on #228).
+local cover = CreateFrame("Frame", nil, UIParent)
+cover:SetFrameStrata("HIGH")
+cover:EnableMouse(true)
+cover:Hide()
+cover:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L("RAID_TOOLS_TITLE"), 1, 0.82, 0)
+    GameTooltip:AddLine(L("RAID_TOOLS_OFF_PENDING"), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+cover:SetScript("OnLeave", hideTooltip)
+local function coverBar()
+    if not bar or not bar:IsShown() then return end
+    local left, bottom = bar:GetLeft(), bar:GetBottom()
+    if type(left) ~= "number" or type(bottom) ~= "number" then return end
+    cover:ClearAllPoints()
+    cover:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, bottom)
+    cover:SetSize(bar:GetWidth(), bar:GetHeight())
+    cover:Show()
+end
+
 -- Makes the bar match the feature's state now; in combat, waits for its end.
 -- At that end (`regen`) only the lockdown counts: the fight is over, and a
 -- protected change needs no more.
 local function reconcile(regen)
     if (regen and API.InCombat()) or (not regen and Gate.InCombat()) then
         API.RegisterEvents(waiter, { "PLAYER_REGEN_ENABLED" })
+        if not active then coverBar() end
         return
     end
     waiter:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    cover:Hide()
     Live.StopMoving()
     local shown = 0
     if active then
@@ -328,17 +355,45 @@ local function countdownEnds()
     if bar then texts() end
 end
 
+-- « Annuler » until `untilTime` (GetTime's clock), unless a cancel or a new
+-- start comes first.
+local function follow(untilTime)
+    if not untilTime then return end
+    countdownUntil = untilTime
+    local token = {}
+    countdownToken = token
+    C_Timer.After(untilTime - GetTime() + 0.05, function()
+        if countdownToken == token then countdownEnds() end
+    end)
+    if bar then texts() end
+end
+
+-- A countdown already running when the bar turns on (its start came before
+-- our events): Blizzard's own TimerTracker (Blizzard_FrameXML Timer.lua,
+-- 71542) keeps it in timerList, a player countdown's `type`, `isFree` and
+-- `endTime` (GetTime's clock; one already past reads as over, Tools.Running).
+-- Read only, each field checked; anything else reads as none.
+function Live.RunningCountdown()
+    local tracker = rawget(_G, "TimerTracker")
+    local kinds = Enum and Enum.StartTimerType
+    local kind = type(kinds) == "table" and kinds.PlayerCountdown
+    if type(tracker) ~= "table" or kind == nil or type(tracker.timerList) ~= "table" then return nil end
+    for _, t in pairs(tracker.timerList) do
+        if type(t) == "table" then
+            local tType, free, ends = t.type, t.isFree, t.endTime
+            if not API.IsSecret(tType) and not API.IsSecret(free) and not API.IsSecret(ends)
+                and tType == kind and not free and type(ends) == "number" then
+                return ends
+            end
+        end
+    end
+    return nil
+end
+
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, _, remaining)
     if event == "START_PLAYER_COUNTDOWN" then
-        local now = GetTime()
-        countdownUntil = Tools.Started(now, remaining, API.IsSecret)
-        local token = {}
-        countdownToken = token
-        C_Timer.After(countdownUntil - now + 0.05, function()
-            if countdownToken == token then countdownEnds() end
-        end)
-        if bar then texts() end
+        follow(Tools.Started(GetTime(), remaining, API.IsSecret))
     elseif event == "CANCEL_PLAYER_COUNTDOWN" then
         countdownEnds()
     elseif event == "PLAYER_REGEN_ENABLED" then
@@ -360,7 +415,10 @@ ns.Feature({
     Enable = function()
         active = true
         cursor = 1
+        cover:Hide()
         API.RegisterEvents(events, EVENTS)
+        local ok, ends = pcall(Live.RunningCountdown)
+        if ok then follow(ends) end
         reconcile()
         refresh()
     end,
@@ -388,4 +446,5 @@ Live._test = {
     cursor = function() return cursor end,
     driver = function() return driver end,
     countdownUntil = function() return countdownUntil end,
+    cover = function() return cover end,
 }
