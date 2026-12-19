@@ -18,7 +18,9 @@ Release notes are in French first, then English.
   mais l'appel et le pull restent au meneur). Glissez-la par le logo, ou verrouillez-la.
   Horizontale ou verticale, sur une à quatre rangées, la taille et l'espacement des icônes à
   votre goût, sur sa propre page d'options. Elle peut aussi porter les signaux du jeu
-  (**Attaquer**, **Aider**, **Avertissement**, **J'arrive**) : une case à cocher.
+  (**Attaquer**, **Aider**, **Avertissement**, **J'arrive**) : une case à cocher. Ceux-là sont
+  à tout le groupe, meneur ou non : sur votre cible, ou sans cible, à l'endroit que vous cliquez
+  ensuite (ou sur vous, au choix).
   Désactivée par défaut : Options > Parse Partout > **Barre d'outils de raid**.
 
 ---
@@ -35,7 +37,8 @@ Release notes are in French first, then English.
   can mark, but the ready check and pull stay the leader's). Drag it by the logo, or lock it.
   Horizontal or vertical, on one to four rows, with the icons' size and spacing to your taste,
   on its own options page. It can also carry the game's pings (**Attack**, **Assist**,
-  **Warning**, **On My Way**): one tick box.
+  **Warning**, **On My Way**): one tick box. Those are the whole group's, leader or not: on
+  your target, or without one, on the spot you click next (or on you, if you prefer).
   Off by default: Options > Parse Partout > **Raid tools bar**.
 
 ## v1.10.0

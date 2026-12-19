@@ -47,6 +47,7 @@ local dividers = {}
 local active = false     -- between Enable and Disable
 local driver = false     -- the visibility driver registered
 local bar, handle
+local layer, header                -- the pings' click layer and its secure header (#236)
 local buttons = {}
 local cursor = 1
 local countdownUntil, countdownToken
@@ -208,17 +209,69 @@ local function pingName(p)
     return L("RAID_TOOLS_PING_" .. p.kit:upper())
 end
 
+-- The click layer (#236, M14): a full-screen secure button, shown by a ping
+-- button's wrapped click when there's no target and the setting is
+-- « cliquer un endroit » (a restricted snippet: in combat too). Its left
+-- release runs /ping [@cursor] <n>, the ground under the mouse, then hides
+-- it; a right click hides it, no ping. It can't ping a unit: the world's
+-- mouseover is empty under it (M14). The post-body runs only on the
+-- pre-body's message; useOnKeyDown false, the only edge it takes.
+local function pingLayer()
+    header = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+    layer = CreateFrame("Button", "ParsePartoutRaidToolsPingLayer", UIParent, "SecureActionButtonTemplate")
+    layer:SetAllPoints(UIParent)
+    layer:SetFrameStrata("FULLSCREEN_DIALOG")
+    layer:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    layer:SetAttribute("useOnKeyDown", false)
+    layer:SetAttribute("*type1", "macro")
+    layer.tint = layer:CreateTexture(nil, "BACKGROUND")
+    layer.tint:SetAllPoints()
+    layer.tint:SetColorTexture(Live.GOLD[1], Live.GOLD[2], Live.GOLD[3], 0.08)
+    layer.text = layer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    layer.text:SetPoint("TOP", 0, -120)
+    layer:Hide()
+    layer:HookScript("OnShow", function() layer.text:SetText(L("RAID_TOOLS_PING_LAYER")) end)
+    SecureHandlerWrapScript(layer, "OnClick", header,
+        [[ if button == "RightButton" then self:Hide() return false end return nil, "hide" ]],
+        [[ self:Hide() ]])
+end
+
 local function pingButton(p)
-    local b = secure(function() return pingName(p), L("RAID_TOOLS_PING_TIP") end, pingPermission)
+    local b = secure(function()
+        local m = PP.Settings.RaidToolsPingNoTarget()
+        return pingName(p), L(m == "NONE" and "RAID_TOOLS_PING_TIP" or "RAID_TOOLS_PING_TIP_" .. m)
+    end, pingPermission)
     b.icon:SetAtlas("Ping_Wheel_Icon_" .. p.kit)
     local slash = rawget(_G, "SLASH_PING1")
     if type(slash) ~= "string" or slash == "" then slash = "/ping" end
+    b.slash, b.n = slash, p.n
     b:SetAttribute("*type1", "macro")
-    -- [@target,exists]: the target's unit, else no ping at all. A /ping
-    -- without one pings what the cursor is on, our own bar (Codex on #232,
-    -- PingManager:SendMacroPing).
-    b:SetAttribute("*macrotext1", slash .. " [@target,exists] " .. p.n)
+    b:SetAttribute("pinglayer", slash .. " [@cursor] " .. p.n)
+    SecureHandlerSetFrameRef(b, "layer", layer)
+    -- No target and « cliquer un endroit »: the layer instead of the macro.
+    SecureHandlerWrapScript(b, "OnClick", header, [[
+        if down or button ~= "LeftButton" or self:GetAttribute("pingmode") ~= "CLICK" then return end
+        if UnitExists("target") then return end
+        local layer = self:GetFrameRef("layer")
+        layer:SetAttribute("*macrotext1", self:GetAttribute("pinglayer"))
+        layer:Show()
+        return false
+    ]])
     return b
+end
+
+-- The pings' macros for the setting, out of combat (layout). Always a unit:
+-- a /ping without one pings what the cursor is on, our own bar (Codex on
+-- #232, PingManager:SendMacroPing). The target, else the player (« sur
+-- vous »), else nothing: « rien », or the layer's own ping (« cliquer »).
+local function pingMacros()
+    local m = PP.Settings.RaidToolsPingNoTarget()
+    local unit = m == "SELF" and "[@target,exists][@player] " or "[@target,exists] "
+    for _, p in ipairs(Tools.PINGS) do
+        local b = buttons[p.key]
+        b:SetAttribute("*macrotext1", b.slash .. " " .. unit .. b.n)
+        b:SetAttribute("pingmode", m)
+    end
 end
 
 -- « Suivante »'s mark: its attribute and its icon together, out of combat.
@@ -379,6 +432,7 @@ local function build()
     buttons.next:SetScript("PostClick", nextClicked)
     setCursor(1)
 
+    pingLayer()
     for _, p in ipairs(Tools.PINGS) do buttons[p.key] = pingButton(p) end
 
     buttons.ready = plain(function()
@@ -444,6 +498,7 @@ local function layout()
         PP.db.raidToolsPings == true)
     for _, b in pairs(buttons) do b:Hide() end
     for _, d in ipairs(dividers) do d:Hide() end
+    pingMacros()
     local s = Live.Settings()
     local hs = math.floor(s.size * 0.875 + 0.5)    -- the handle: 28 px beside 32 px icons
     local cells, divs, w, h = Tools.Fit(keys, s.rows, s.vertical, s.size, s.gap, DIVIDER, section,
@@ -569,6 +624,8 @@ local function reconcile(regen)
         driver = false
     end
     if bar and not want then bar:Hide() end
+    -- A layer left open by a ping whose bar or section went away.
+    if layer and (not want or PP.db.raidToolsPings ~= true) then layer:Hide() end
     refresh()
 end
 waiter:SetScript("OnEvent", function() reconcile(true) end)
@@ -683,4 +740,5 @@ Live._test = {
     countdownUntil = function() return countdownUntil end,
     cover = function() return cover end,
     dividers = function() return dividers end,
+    layer = function() return layer end,
 }

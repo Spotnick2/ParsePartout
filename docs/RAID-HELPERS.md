@@ -457,7 +457,20 @@ between the marks' order and Appel, its switch `raidToolsPings` **off by default
   macro `/ping [@target,exists] <n>`, with the client's locale-independent numbers (1 Attack,
   2 Warning, 3 On My Way, 4 Assist), so it works in combat like the marks. The unit matters:
   a `/ping` without one pings what the cursor is on (`PingManager:SendMacroPing`), our own bar
-  (Codex on #232). Without a target, nothing is sent; the tooltip says so.
+  (Codex on #232).
+- **Without a target (#236, measured: FOREVER-PROBE.md M14):** the setting
+  `raidToolsPingNoTarget`, « Un signal sans cible : », offers three choices.
+  - **`CLICK`, the default:** the button's wrapped `OnClick`, a restricted snippet that also
+    runs in combat, reads `UnitExists("target")`. With no target, it shows the click layer
+    instead of running the macro.
+  - **The click layer:** a full-screen secure button at `FULLSCREEN_DIALOG` with `useOnKeyDown`
+    false. Its left release runs `/ping [@cursor] <n>` at the ground under the mouse, then
+    hides it. A right click cancels.
+  - **What the layer can't do:** a unit under it can't be pinged, since the world's mouseover is
+    empty there (M14). A unit is pinged by targeting it.
+  - **`SELF`:** `[@target,exists][@player]`.
+  - **`NONE`:** `[@target,exists]` alone.
+  - The tooltips say which one applies. A layer left open goes away with the pings' section.
 - **Who:** anyone in the group. A raid's restriction (`C_PartyInfo.GetRestrictPings`) is the
   client's to enforce, with its own error. With the pings shown, a plain raider's bar is lit:
   something on it is theirs (the marks' tooltips still say why they can't).
@@ -620,6 +633,9 @@ d'outils de raid » first (off by default).
     - The sliders' ends and values, greyed with the bar off.
     - A change in a fight comes at its end.
     - The saved place still holds after a resize.
-12. **The pings (#234):** each button's ping on the target, and nothing without one. The client's
+12. **The pings (#234, #236):** each button's ping on the target, then each choice without
+    one, as a plain raider too:
+    - **The layer:** its text, a click on the ground, a right click, and in combat.
+    - **« Se place sur vous »** and **« Rien »**. The client's
     cooldown. Seen by a party member and by a raider. A raid with pings restricted to its
     leaders shows the client's error for a plain raider.

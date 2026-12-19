@@ -781,6 +781,10 @@ WoW.atlases = {
     ["common-insideframe"] = { file = 1000003, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 },
 }
 C_Texture = { GetAtlasInfo = function(name) return WoW.atlases[name] end }
+-- WowTestKit #156: a snippet's macro-conditional functions
+-- (RestrictedEnvironment.lua's DIRECT_MACRO_CONDITIONAL_NAMES), read at call
+-- time so a test's own UnitExists is the one the snippet sees.
+WoW.SECURE_SCOPE.UnitExists = function(...) return UnitExists(...) end
 -- Client files by path (GetFileIDFromPath): the application's icons.
 WoW.fileIds = { ["Interface\\Common\\mini-hourglass"] = 136247, ["Interface\\RaidFrame\\ReadyCheck-Ready"] = 136814 }
 function GetFileIDFromPath(path) return WoW.fileIds[path] end

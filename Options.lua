@@ -664,9 +664,19 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
         function() return S.RaidToolsValue("raidToolsRows") end, S.SetRaidToolsRows, toolsOn)
     local size = slider(f, rows, -2, -22, "raidToolsIconSize", "OPTIONS_RAID_TOOLS_ICON_SIZE", S.RAID_TOOLS_ICON_SIZE,
         function() return S.RaidToolsValue("raidToolsIconSize") end, S.SetRaidToolsIconSize, toolsOn, px)
-    slider(f, size, -2, -22, "raidToolsIconPadding", "OPTIONS_RAID_TOOLS_PADDING", S.RAID_TOOLS_PADDING,
+    local padding = slider(f, size, -2, -22, "raidToolsIconPadding", "OPTIONS_RAID_TOOLS_PADDING", S.RAID_TOOLS_PADDING,
         function() return S.RaidToolsValue("raidToolsIconPadding") end, S.SetRaidToolsIconPadding, toolsOn)
+    -- A ping without a target (#236), under the layout.
+    local noTarget = label(f, "OPTIONS_RAID_TOOLS_PING_NO_TARGET", "GameFontNormal")
+    noTarget:SetPoint("TOPLEFT", padding, "BOTTOMLEFT", -2, -30)
+    local _, pingGroup = radios(f, noTarget, {
+        { "CLICK", "OPTIONS_RAID_TOOLS_PING_CLICK" }, { "SELF", "OPTIONS_RAID_TOOLS_PING_SELF" },
+        { "NONE", "OPTIONS_RAID_TOOLS_PING_NONE" } },
+        function() return S.RaidToolsPingNoTarget() end, S.SetRaidToolsPingNoTarget)
+    Options._test.raidToolsPingNoTarget = pingGroup
     refreshers[#refreshers + 1] = function()
+        local pingsLive = toolsOn() and PP.db.raidToolsPings == true
+        for _, rb in ipairs(pingGroup) do if pingsLive then rb:Enable() else rb:Disable() end end
         local pullLive = toolsOn() and PP.db.raidToolsPull ~= false
         for _, rb in ipairs(pullGroup) do if pullLive then rb:Enable() else rb:Disable() end end
         for _, rb in ipairs(orientGroup) do if toolsOn() then rb:Enable() else rb:Disable() end end

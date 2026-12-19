@@ -55,6 +55,7 @@ local DEFAULTS = {
     raidToolsPull = true,         -- ...its ready check and pull section
     raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
     raidToolsPings = false,       -- ...the game's pings (#234), opt-in
+    raidToolsPingNoTarget = "CLICK", -- ...a ping without a target (#236): CLICK, SELF or NONE
     raidToolsLock = false,        -- ...locked in place
     raidToolsRaid = true,         -- ...shown in raids (#229),
     raidToolsDungeon = false,     -- ...in dungeons,
@@ -422,6 +423,26 @@ end
 function Settings.SetRaidToolsMarks(on) setRaidTools("raidToolsMarks", on) end
 function Settings.SetRaidToolsPull(on) setRaidTools("raidToolsPull", on) end
 function Settings.SetRaidToolsPings(on) setRaidTools("raidToolsPings", on) end
+-- A ping without a target (#236, M14): « cliquer un endroit » (the click
+-- layer, a ground ping), « sur vous » or « rien ». The read is validated, a
+-- hand-edited value the default; a value that isn't a choice is refused.
+Settings.RAID_TOOLS_PING_NO_TARGET = { "CLICK", "SELF", "NONE" }
+local function pingChoice(v)
+    for _, c in ipairs(Settings.RAID_TOOLS_PING_NO_TARGET) do if v == c then return true end end
+    return false
+end
+function Settings.RaidToolsPingNoTarget()
+    local v = PP.db.raidToolsPingNoTarget
+    if pingChoice(v) then return v end
+    return DEFAULTS.raidToolsPingNoTarget
+end
+function Settings.SetRaidToolsPingNoTarget(v)
+    if not pingChoice(v) then return false end
+    if v == DEFAULTS.raidToolsPingNoTarget then PP.db.raidToolsPingNoTarget = nil else PP.db.raidToolsPingNoTarget = v end
+    PP.RaidGate.Apply("tools")
+    PP.Options.Refresh()
+    return true
+end
 function Settings.SetRaidToolsLock(on) setRaidTools("raidToolsLock", on) end
 -- Where it shows (#229): the gate reads again, so the plugin loads there, or
 -- the bar turns on or off where the player is.
