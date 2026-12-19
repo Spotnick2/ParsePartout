@@ -192,6 +192,12 @@ The module's switch first, then one switch per built feature, each saying where 
 (« dans les raids », « dans les donjons »), its finer settings under it. Every switch goes
 through `PP.Settings` and calls `Gate.Toggled()`. Radio groups for choices (the project's rule).
 
+The raid tools bar has had its own page, « Barre d'outils de raid », since #233 (the owner): its
+settings and its layout didn't fit on this one. That page has the bar's switch first (greyed while
+the module is off), then where it shows, its sections, the lock and the pull's seconds. In a right
+column, « Disposition » holds Apotheca's four settings (section 8.1). « Raid et donjons » keeps a
+grey line pointing to it.
+
 ## 4. Step 1: the repair warning (#195)
 
 - **When**: at each `Enable` in a raid, which the framework makes once per entry (section 3.3):
@@ -386,7 +392,7 @@ dungeons or the world when the player ticks them (#229).
 ### 8.1 What it shows
 
 Two sections, each with its own switch so a player who has these in another addon hides them
-(the issue):
+(the issue), and since #234 a third, the pings, off by default (see after the list):
 1. **Marks**: the eight marks, skull first (a left click puts that mark on the target,
    Shift-left-click clears the target's mark); **« Effacer »** (a left click clears the target's
    mark, a right click clears every mark); **« Suivante »**, the next mark of the order: the
@@ -403,6 +409,122 @@ The order is fixed for now: skull, cross, moon, square (8, 7, 5, 6, the issue's)
 mark it stays on the last. An order of the player's own is a follow-up if the guild asks. World
 markers are not in this step (the issue: a follow-up). No auto-marking, ever: every mark is one
 click of the player's on their own target.
+
+**Its look (#231, the owner, 2026-12-18): 123's compact bar** (the owner's warlock addon, MIT).
+- A LibGlass pill (`PP.Glass`, Pearl), tinted with the brand gold `#e8b03a` at 123's share of
+  60%. Without LibGlass it falls back to a plain dark plate.
+- Every button is a 32 px icon in a dark well, framed by 123's metal frame (`Bar_Frame_64`) and
+  its gold rim light (`Bar_RimLight_64`), which glows on hover.
+- The buttons sit a frame level above the glass's top frame, which draws over the host's children.
+- A divider (`Bar_Divider_8x64`) stands between the sections: the marks, « Effacer » and
+  « Suivante », « Appel » and « Pull ».
+- « Appel » is the ready-check icon. « Pull » is a stopwatch (`INV_Misc_PocketWatch_01`) with
+  its seconds written on it.
+  - While a countdown runs it shows the seconds left, an `OnUpdate` only then, and its rim turns
+    hot and pulses. Its tooltip says « Annuler ».
+  - Without the right to use them, both icons go grey (`SetDesaturated`).
+- The emblem stays the handle. Names are in the tooltips only (123's labels are off by default
+  too).
+
+**The game's keys (#238, the owner, 2026-12-19):** each button the game has a binding for shows
+its key in its top right, the way action bars do (`ActionBarActionButtonMixin:UpdateHotkeys`:
+`GetBindingKey`, then `GetBindingText(key, 1)`, `NumberFontNormalSmallGray`).
+- **Which buttons:** the marks (`RAIDTARGET<n>`), « Effacer » (`RAIDTARGETNONE`) and the pings
+  (`PING<KIT>`). `Tools.Binding` maps them.
+- **When:** at each layout and at `UPDATE_BINDINGS`. These are font strings, so it works in
+  combat too.
+- **Switch:** `raidToolsKeybinds`, on by default.
+- **Parse Partout's own keys (#239, GlassPearls' pattern):** the game has no binding for
+  « Suivante », « Appel » or « Pull », so the root `Bindings.xml` declares three under
+  « Parse Partout »: `PARSEPARTOUT_RAID_NEXT`, `_READY`, `_PULL`.
+  - It is the main addon's, since the plugin is load-on-demand. It isn't in the TOC: the client
+    reads it by name. The deploy copies it, and CI's package check expects it.
+  - `RaidGate.BindingNames` sets their names from `Locale.lua`, at login and on a language
+    change.
+  - Each body calls `PP.RaidKey(which)`. That runs the plugin's `Live.Key` once the plugin is
+    loaded, and otherwise prints that the bar isn't active here.
+  - **« Appel » and « Pull »:** the key runs the button's click, the same checks included,
+    since `DoReadyCheck` and `DoCountdown` aren't protected. A refused key prints why.
+  - **« Suivante »** is a secure `raidtarget` action. So the player's key(s) for it become an
+    override binding that clicks the named button, `ParsePartoutRaidToolsNext`
+    (`SetOverrideBindingClick`). It is set while the bar is active with its marks and cleared
+    otherwise, out of combat only. A change in a fight waits for its end, and the binding's
+    own body then says so. As with a click, the order advances only out of combat (8.2).
+  - **The bar turned off in a fight** (Codex on #232): the cover stops the mouse at once, but
+    Suivante's key keeps marking until the fight ends. An override binding can't be cleared
+    in combat, and secure code can't read the cover there (an unprotected frame:
+    `RestrictedFrames.lua`'s `GetHandleFrame` refuses it in combat). An armed ping layer stays
+    up the same way, until its click or a right click. Both go at the fight's end.
+    Until then the off is shown as pending, never as done (Codex's follow-up on #232):
+    - **A chat line, once:** what still answers, when the player turned off the bar's switch
+      or the module's, Raid et donjons (Codex on #232; not on leaving the instance).
+    - **The cover's tooltip:** the same.
+    - **The Options pages:** a line under the bar's switch and under the module's
+      (`Gate.ToolsPending()`, from the plugin's `Live.PendingOff()`: off, and the bar shown,
+      the key set or a layer open), whatever turned it off. It goes by itself when the fight
+      ends.
+  - **The group gone in a fight:** the bar's driver hides it, and the bar's wrapped `OnHide`
+    hides the layer with it, in secure code (Codex on #232).
+
+**Its layout (#233, the owner, 2026-12-18): Apotheca's four settings**, on the bar's own page.
+- **Orientation** (radios): horizontal or vertical.
+- **Rows** (1 to 4): columns when the bar is vertical.
+- **Icon size** (20 to 60 px, step 2) and **icon padding** (0 to 10): sliders.
+- **Defaults:** the bar as #231 built it (horizontal, 1 row, 32 px, 6). A value off its range or
+  step is refused by `PP.Settings` and read as its default by the bar (`Tools.Pick`), so a
+  hand-edited file can't break the layout.
+- **`Tools.Grid`** (pure) places the cells. It follows Apotheca's `GridLayout`:
+  - horizontal, the buttons flow left to right in `rows` rows;
+  - vertical, top to bottom in `rows` columns.
+- **Dividers and handle:** a single line keeps its dividers, turned sideways in a column; a grid of
+  two lines or more has none. The handle sits on the left of a horizontal bar and on top of a
+  vertical one, 28 px beside 32 px icons. The frame and rim scale with the icon.
+- **Never off the screen** (Codex on #232): when the bar's length (the grid, the handle and the
+  padding) would pass the screen's (UIParent's height, or width), `Tools.Fit` adds lines until
+  it fits. The settings stay the player's: a bigger screen or UI scale lays it out again
+  (`UI_SCALE_CHANGED`, `DISPLAY_SIZE_CHANGED`). The Options page reads the same validated
+  values as the bar (`PP.Settings.RaidToolsValue`).
+- **Like every layout change, out of combat:** a setting changed in a fight waits for its end
+  (`reconcile`). A slider refreshed by the page never writes the setting.
+
+**The pings (#234, the owner, 2026-12-18):** the game's ping wheel as a section of the bar,
+between the marks' order and Appel, its switch `raidToolsPings` **off by default**:
+« Attaquer », « Aider », « Avertissement », « J'arrive », each with the wheel's own icon
+(`Ping_Wheel_Icon_<kit>`, in 71139's UiTextureAtlasMember) and the client's name for it
+(`PING_TYPE_*`, ours as a fallback).
+- **No code path:** `C_Ping.SendMacroPing` has `HasRestrictions` and `/ping` is a secure slash
+  command (`SlashCommandsOverrides.lua`). Each button is a secure action button running the
+  macro `/ping [@target,exists] <n>`, with the client's locale-independent numbers (1 Attack,
+  2 Warning, 3 On My Way, 4 Assist), so it works in combat like the marks. The unit matters:
+  a `/ping` without one pings what the cursor is on (`PingManager:SendMacroPing`), our own bar
+  (Codex on #232).
+- **The spot by default, the target with a modifier (#240, the owner, 2026-12-19):** pinging
+  your own target is of little use, so a plain click shows the click layer, even with a target.
+  A click with the modifier (`raidToolsPingModifier`: `SHIFT` by default, `CTRL` or `ALT`) runs
+  the macro, on the target. `raidToolsPingInvert` swaps the two.
+  - The button's wrapped `OnClick` decides. It is a restricted snippet, so it also runs in
+    combat, and it reads the modifier (`IsShiftKeyDown` and the others) and `UnitExists("target")`.
+  - Its attributes `pingmod` and `pinginvert` are set at the layout, out of combat. A change
+    in a fight comes at its end.
+  - **The unit under the mouse can't be pinged by a click.** At the click the mouse is on the
+    button, and through the layer the world's mouseover is empty (M14). The game's own ping
+    keys reach it, and #238 shows them on the buttons.
+- **The target click without a target (#236, measured: FOREVER-PROBE.md M14):** the setting
+  `raidToolsPingNoTarget`, « Sur la cible, quand il n'y en a pas : », offers three choices.
+  - **`CLICK`, the default:** the snippet shows the click layer, as for the spot.
+  - **The click layer:** a full-screen secure button at `FULLSCREEN_DIALOG` with `useOnKeyDown`
+    false. Its left release runs `/ping [@cursor] <n>` at the ground under the mouse, then
+    hides it. A right click cancels.
+  - **What the layer can't do:** a unit under it can't be pinged, since the world's mouseover is
+    empty there (M14). A unit is pinged by targeting it.
+  - **`SELF`:** `[@target,exists][@player]`.
+  - **`NONE`:** `[@target,exists]` alone.
+  - The tooltips say which one applies. A layer left open goes away with the pings' section.
+- **Who:** anyone in the group. A raid's restriction (`C_PartyInfo.GetRestrictPings`) is the
+  client's to enforce, with its own error. With the pings shown, a plain raider's bar is lit:
+  something on it is theirs (the marks' tooltips still say why they can't).
+- **Later (the owner):** a preview of the bar to order its buttons and show or hide each one,
+  from AltStable's and Glass House's notes.
 
 ### 8.2 How it marks
 
@@ -549,3 +671,29 @@ d'outils de raid » first (off by default).
    off in a raid. As a **party member**: the bar lit, a mark placed (the game allows it: the
    party sees it), « Suivante » advancing, « Appel » and « Pull » greyed with their reason. As the
    party's leader: « Appel » and « Pull » work.
+10. **The look (#231):** the gold glass and the icons' frames at the owner's UI scale. A hover
+    lights a rim. The stopwatch counts the seconds down and pulses during a countdown, and goes
+    back to its seconds after. Appel and Pull go grey for a plain member. The bar's width, and
+    the dividers with a section turned off.
+11. **The layout (#233):** the bar's own page.
+    - Vertical: the handle on top, the dividers lying sideways.
+    - Two rows, then three columns.
+    - The size at 20 and at 60, the padding at 0.
+    - The sliders' ends and values, greyed with the bar off.
+    - A change in a fight comes at its end.
+    - The saved place still holds after a resize.
+12. **The pings (#234, #236, #240):** a plain click pings the spot clicked next, even with a
+    target. Maj-clic pings the target, then each choice without one, as a plain raider too.
+    Ctrl and Alt as the modifier, and the swap.
+    - **The layer:** its text, a click on the ground, a right click, and in combat.
+    - **« Se place sur vous »** and **« Rien »**.
+    - The client's cooldown. Seen by a party member and by a raider. A raid with pings
+      restricted to its leaders shows the client's error for a plain raider.
+13. **The keys (#238, #239):**
+    - A mark and a ping bound in Key Bindings show their key's short form. The key changes
+      live, and the labels hide with the switch.
+    - « Parse Partout » in Key Bindings, its three keys named in the addon's language.
+    - Suivante's key: one mark per press. Out of combat the order advances; in a fight each
+      press places the same mark, as a click does (8.2). A rebind in a fight takes effect at
+      its end.
+    - Appel's and Pull's keys as leader. As a plain member they only print the refusal.

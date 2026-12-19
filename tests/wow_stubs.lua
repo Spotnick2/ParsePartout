@@ -781,6 +781,31 @@ WoW.atlases = {
     ["common-insideframe"] = { file = 1000003, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 },
 }
 C_Texture = { GetAtlasInfo = function(name) return WoW.atlases[name] end }
+-- WowTestKit #156: a snippet's macro-conditional functions
+-- (RestrictedEnvironment.lua's DIRECT_MACRO_CONDITIONAL_NAMES), read at call
+-- time so a test's own UnitExists is the one the snippet sees.
+WoW.SECURE_SCOPE.UnitExists = function(...) return UnitExists(...) end
+-- WowTestKit #156 too: the modifier reads the client's restricted
+-- environment has (RestrictedEnvironment.lua:88), the stub's when defined.
+for _, name in ipairs({ "IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown" }) do
+    WoW.SECURE_SCOPE[name] = function()
+        local fn = rawget(_G, name)
+        return fn and fn() or nil
+    end
+end
+-- WowTestKit #157: the global override-binding functions (the kit models a
+-- snippet's SetBindingClick only), into the same WoW.overrideBindings that
+-- WoW.pressKey clicks; protected in combat, refused into WoW.blocked.
+function SetOverrideBindingClick(owner, priority, key, name, button)
+    if WoW.combat then table.insert(WoW.blocked, "SetOverrideBindingClick") return end
+    WoW.overrideBindings[key] = { owner = owner, name = name, button = button, priority = priority }
+end
+function ClearOverrideBindings(owner)
+    if WoW.combat then table.insert(WoW.blocked, "ClearOverrideBindings") return end
+    for key, b in pairs(WoW.overrideBindings) do
+        if b.owner == owner then WoW.overrideBindings[key] = nil end
+    end
+end
 -- Client files by path (GetFileIDFromPath): the application's icons.
 WoW.fileIds = { ["Interface\\Common\\mini-hourglass"] = 136247, ["Interface\\RaidFrame\\ReadyCheck-Ready"] = 136814 }
 function GetFileIDFromPath(path) return WoW.fileIds[path] end

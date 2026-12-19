@@ -29,11 +29,27 @@ ns.ToolsLive = Live
 Live.VISIBILITY = "[@raid1,exists] show; [@party1,exists] show; hide"
 Live.DIM = 0.45
 local ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
-local SIZE, GAP, HANDLE, WIDE = 28, 2, 24, 58
+-- 123's compact bar (#231, the owner's addon, MIT): a glass pill, icons in
+-- its metal frame and rim light, thin dividers between the sections.
+-- Its size and padding are the player's since #233 (Apotheca's settings):
+-- the frame and rim scale with the icon, 40 over 123's 36 px.
+local PAD, DIVIDER, HANDLE_GAP = 7, 9, 6
+local function frameSize(size) return math.floor(size * 40 / 36 + 0.5) end
+local MEDIA = "Interface\\AddOns\\ParsePartout\\Media\\"
+-- The brand gold, #e8b03a, at 123's share of a glass tint (60%).
+Live.GOLD = { 0.91, 0.69, 0.23 }
+Live.TINT = 0.6
+Live.RIM = 0.7                   -- the rim light's alpha at rest
+local HOT = { 1, 0.45, 0.2 }     -- the pull's rim while a countdown runs
+local level                      -- the content's frame level, above the glass's top
+local dividers = {}
 
 local active = false     -- between Enable and Disable
 local driver = false     -- the visibility driver registered
 local bar, handle
+local layer, header                -- the pings' click layer and its secure header (#236)
+Live.NEXT = "ParsePartoutRaidToolsNext"   -- « Suivante », clicked by its key by name (#239)
+local appliedKeys, keysPending     -- Suivante's override keys as set, and a change waiting for combat's end
 local buttons = {}
 local cursor = 1
 local countdownUntil, countdownToken
@@ -74,8 +90,14 @@ local function markPermission()
     return Tools.MarkPermission(inRaid, leader, assistant, API.IsSecret)
 end
 
--- The bar as a whole: the marks' when they show, else Appel and Pull's.
+-- The pings (#234): anyone in the group; a raid's restriction is the
+-- client's to enforce, with its own error.
+local function pingPermission() return "yes" end
+
+-- The bar as a whole: lit when the pings show, else the marks' when they
+-- show, else Appel and Pull's.
 local function barPermission()
+    if PP.db.raidToolsPings == true then return pingPermission() end
     if PP.db.raidToolsMarks ~= false then return markPermission() end
     return permission()
 end
@@ -111,22 +133,62 @@ local function hideTooltip() GameTooltip:Hide() end
 -- The buttons.
 --------------------------------------------------------------------------------
 
--- A secure button, a mark's: both mouse edges registered, acting on the
--- release.
-local function secure(tip)
-    local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
-    b:SetSize(SIZE, SIZE)
+-- 123's dress on a button: a dark well, the icon (`inset` px in from the
+-- edge: a symbol such as a mark; 0 for a spell icon, cropped as 123's), its
+-- metal frame, its gold rim light, and the rim's hover glow.
+-- A dressed button at `size` px, out of combat (layout): the icon's inset
+-- scales with it (set for 32 px), the frame and rim too.
+local function resize(b, size)
+    b:SetSize(size, size)
+    local k = math.floor(b.inset * size / 32 + 0.5)
+    b.icon:ClearAllPoints()
+    b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", k, -k)
+    b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -k, k)
+    local f = frameSize(size)
+    b.frame:SetSize(f, f)
+    b.rim:SetSize(f, f)
+    b.hover:SetSize(f, f)
+end
+
+local function dress(b, inset)
+    b:SetFrameLevel(level)
+    b.inset = inset
+    b.well = b:CreateTexture(nil, "BACKGROUND")
+    b.well:SetAllPoints()
+    b.well:SetColorTexture(0, 0, 0, 0.45)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    if inset == 0 then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    b.frame = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    b.frame:SetTexture(MEDIA .. "Bar_Frame_64")
+    b.frame:SetPoint("CENTER")
+    b.frame:SetVertexColor(0.8, 0.8, 0.8)
+    b.rim = b:CreateTexture(nil, "OVERLAY")
+    b.rim:SetTexture(MEDIA .. "Bar_RimLight_64")
+    b.rim:SetPoint("CENTER")
+    b.rim:SetVertexColor(Live.GOLD[1], Live.GOLD[2], Live.GOLD[3], Live.RIM)
+    b.hover = b:CreateTexture(nil, "OVERLAY", nil, 2)
+    b.hover:SetTexture(MEDIA .. "Bar_RimLight_64")
+    b.hover:SetPoint("CENTER")
+    b.hover:SetBlendMode("ADD")
+    b.hover:SetVertexColor(1, 0.9, 0.6, 0.9)
+    b.hover:Hide()
+    resize(b, 32)
+end
+
+-- A secure button, a mark's or a ping's: both mouse edges registered,
+-- acting on the release. `perm`: the marks' by default.
+local function secure(tip, perm, name)
+    perm = perm or markPermission
+    local b = CreateFrame("Button", name, bar, "SecureActionButtonTemplate")
+    dress(b, 3)
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("useOnKeyDown", false)
-    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 2, -2)
-    b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
     b:SetScript("OnEnter", function(self)
+        self.hover:Show()
         local title, body = tip()
-        tooltip(self, title, body, markPermission)
+        tooltip(self, title, body, perm)
     end)
-    b:SetScript("OnLeave", hideTooltip)
+    b:SetScript("OnLeave", function(self) self.hover:Hide(); hideTooltip() end)
     return b
 end
 
@@ -138,6 +200,97 @@ local function markButton(m)
     b:SetAttribute("shift-action1", "clear")
     b:SetAttribute("marker", m)
     return b
+end
+
+-- A ping (#234): a macro running /ping with the client's number, since an
+-- addon can't ping through code (C_Ping.SendMacroPing has restrictions);
+-- the ping wheel's own icon. Its name is the client's (PING_TYPE_*).
+local function pingName(p)
+    local name = rawget(_G, "PING_TYPE_" .. p.kit:gsub("(%l)(%u)", "%1_%2"):upper())
+    if type(name) == "string" and name ~= "" then return name end
+    return L("RAID_TOOLS_PING_" .. p.kit:upper())
+end
+
+-- The click layer (#236, M14): a full-screen secure button, shown by a ping
+-- button's wrapped click when there's no target and the setting is
+-- « cliquer un endroit » (a restricted snippet: in combat too). Its left
+-- release runs /ping [@cursor] <n>, the ground under the mouse, then hides
+-- it; a right click hides it, no ping. It can't ping a unit: the world's
+-- mouseover is empty under it (M14). The post-body runs only on the
+-- pre-body's message; useOnKeyDown false, the only edge it takes.
+local function pingLayer()
+    header = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+    layer = CreateFrame("Button", "ParsePartoutRaidToolsPingLayer", UIParent, "SecureActionButtonTemplate")
+    layer:SetAllPoints(UIParent)
+    layer:SetFrameStrata("FULLSCREEN_DIALOG")
+    layer:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    layer:SetAttribute("useOnKeyDown", false)
+    layer:SetAttribute("*type1", "macro")
+    layer.tint = layer:CreateTexture(nil, "BACKGROUND")
+    layer.tint:SetAllPoints()
+    layer.tint:SetColorTexture(Live.GOLD[1], Live.GOLD[2], Live.GOLD[3], 0.08)
+    layer.text = layer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    layer.text:SetPoint("TOP", 0, -120)
+    layer:Hide()
+    layer:HookScript("OnShow", function() layer.text:SetText(L("RAID_TOOLS_PING_LAYER")) end)
+    SecureHandlerWrapScript(layer, "OnClick", header,
+        [[ if button == "RightButton" then self:Hide() return false end return nil, "hide" ]],
+        [[ self:Hide() ]])
+end
+
+-- A ping's tooltip (#240): which click pings the spot, which the target,
+-- and what the target click does without one.
+local function pingTip()
+    local S = PP.Settings
+    local plain, held = L("RAID_TOOLS_CLICK"), L("RAID_TOOLS_CLICK_" .. S.RaidToolsPingModifier())
+    local spot, target = plain, held
+    if PP.db.raidToolsPingInvert == true then spot, target = held, plain end
+    return L("RAID_TOOLS_PING_TIP_SPOT", spot) .. "\n"
+        .. L("RAID_TOOLS_PING_TIP_TARGET_" .. S.RaidToolsPingNoTarget(), target)
+end
+
+local function pingButton(p)
+    local b = secure(function() return pingName(p), pingTip() end, pingPermission)
+    b.icon:SetAtlas("Ping_Wheel_Icon_" .. p.kit)
+    local slash = rawget(_G, "SLASH_PING1")
+    if type(slash) ~= "string" or slash == "" then slash = "/ping" end
+    b.slash, b.n = slash, p.n
+    b:SetAttribute("*type1", "macro")
+    b:SetAttribute("pinglayer", slash .. " [@cursor] " .. p.n)
+    SecureHandlerSetFrameRef(b, "layer", layer)
+    -- The spot by default, the target with the modifier (#240), or the
+    -- other way round. The target click runs the macro: the target, else
+    -- the player (« sur vous ») or nothing (« rien »); with no target and
+    -- « cliquer un endroit », the layer as for the spot.
+    SecureHandlerWrapScript(b, "OnClick", header, [[
+        if down or button ~= "LeftButton" then return end
+        local mod = self:GetAttribute("pingmod")
+        local held = (mod == "SHIFT" and IsShiftKeyDown()) or (mod == "CTRL" and IsControlKeyDown())
+            or (mod == "ALT" and IsAltKeyDown())
+        if self:GetAttribute("pinginvert") then held = not held end
+        if held and (UnitExists("target") or self:GetAttribute("pingmode") ~= "CLICK") then return end
+        local layer = self:GetFrameRef("layer")
+        layer:SetAttribute("*macrotext1", self:GetAttribute("pinglayer"))
+        layer:Show()
+        return false
+    ]])
+    return b
+end
+
+-- The pings' macros for the setting, out of combat (layout). Always a unit:
+-- a /ping without one pings what the cursor is on, our own bar (Codex on
+-- #232, PingManager:SendMacroPing). The target, else the player (« sur
+-- vous »), else nothing: « rien », or the layer's own ping (« cliquer »).
+local function pingMacros()
+    local m = PP.Settings.RaidToolsPingNoTarget()
+    local unit = m == "SELF" and "[@target,exists][@player] " or "[@target,exists] "
+    for _, p in ipairs(Tools.PINGS) do
+        local b = buttons[p.key]
+        b:SetAttribute("*macrotext1", b.slash .. " " .. unit .. b.n)
+        b:SetAttribute("pingmode", m)
+        b:SetAttribute("pingmod", PP.Settings.RaidToolsPingModifier())
+        b:SetAttribute("pinginvert", PP.db.raidToolsPingInvert == true)
+    end
 end
 
 -- « Suivante »'s mark: its attribute and its icon together, out of combat.
@@ -161,12 +314,17 @@ local function nextClicked(_, mouse, down)
     end
 end
 
-local function plain(onClick, tip)
-    local b = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-    b:SetSize(WIDE, SIZE - 4)
+-- « Appel » and « Pull »: ordinary buttons, dressed as the marks.
+local function plain(onClick, tip, texture, inset)
+    local b = CreateFrame("Button", nil, bar)
+    dress(b, inset)
+    b.icon:SetTexture(texture)
     b:SetScript("OnClick", onClick)
-    b:SetScript("OnEnter", function(self) tooltip(self, tip()) end)
-    b:SetScript("OnLeave", hideTooltip)
+    b:SetScript("OnEnter", function(self)
+        self.hover:Show()
+        tooltip(self, tip())
+    end)
+    b:SetScript("OnLeave", function(self) self.hover:Hide(); hideTooltip() end)
     return b
 end
 
@@ -179,20 +337,70 @@ local function call(name, ...)
     if not ok then API.Fail("raid tools", err) end
 end
 
+-- While a countdown runs: the seconds left on the stopwatch, its rim pulsing.
+local function tick(b)
+    local left = (countdownUntil or 0) - GetTime()
+    b.count:SetText(math.max(0, math.ceil(left)))
+    b.rim:SetAlpha(0.35 + 0.65 * math.abs(math.sin(GetTime() * math.pi)))
+end
+
+-- « Pull »'s face: its seconds at rest; the seconds left and a hot, pulsing
+-- rim while a countdown runs (a click then cancels it).
 local function texts()
-    buttons.ready:SetText(L("RAID_TOOLS_READY"))
-    buttons.pull:SetText(running() and L("RAID_TOOLS_CANCEL") or L("RAID_TOOLS_PULL", pullSeconds()))
+    local b = buttons.pull
+    if running() then
+        b.rim:SetVertexColor(HOT[1], HOT[2], HOT[3])
+        b:SetScript("OnUpdate", tick)
+        tick(b)
+    else
+        b:SetScript("OnUpdate", nil)
+        b.count:SetText(pullSeconds())
+        b.rim:SetVertexColor(Live.GOLD[1], Live.GOLD[2], Live.GOLD[3])
+        b.rim:SetAlpha(Live.RIM)
+    end
+end
+
+-- The glass plate: LibGlass's Pearl (PP.Glass), tinted with the brand gold;
+-- the frame for the content above it. A missing or failing LibGlass leaves a
+-- plain dark plate.
+local function plate()
+    local ok, g = pcall(PP.Glass.Apply, bar, "small")
+    if ok and type(g) == "table" and g.top then
+        local c = Live.GOLD
+        pcall(PP.Glass.SetSurfaceTint, g, c[1] * Live.TINT, c[2] * Live.TINT, c[3] * Live.TINT)
+        bar.glass = g
+        return g.top
+    end
+    bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+    bar.bg:SetAllPoints()
+    bar.bg:SetColorTexture(0.08, 0.06, 0.03, 0.72)
+    return bar
+end
+
+-- « Appel » and « Pull », from their button or their key (#239).
+local function readyClick()
+    if active and permission() == "yes" then call("DoReadyCheck") end
+end
+local function pullClick()
+    if not active or permission() ~= "yes" then return end
+    call("DoCountdown", running() and 0 or pullSeconds())
 end
 
 local function build()
     bar = CreateFrame("Frame", "ParsePartoutRaidTools", UIParent)
-    bar:SetSize(HANDLE + 4, SIZE + 6)
+    bar:SetSize(PAD * 2 + 28, PAD * 2 + 32)
     bar:SetFrameStrata("MEDIUM")
     bar:SetClampedToScreen(true)
     bar:SetMovable(true)
-    bar.bg = bar:CreateTexture(nil, "BACKGROUND")
-    bar.bg:SetAllPoints()
-    bar.bg:SetColorTexture(0, 0, 0, 0.55)
+    local top = plate()
+    level = top:GetFrameLevel() + 1
+    for i = 1, 3 do
+        local d = top:CreateTexture(nil, "ARTWORK")
+        d:SetTexture(MEDIA .. "Bar_Divider_8x64")
+        d:SetVertexColor(1, 1, 1, 0.18)
+        d:Hide()
+        dividers[i] = d
+    end
     bar:Hide()
     -- The driver shows and hides the bar in combat too: an off waiting for
     -- the end of combat keeps the cover on it, never over nothing.
@@ -201,14 +409,14 @@ local function build()
 
     -- The handle: the emblem, dragged out of combat unless locked.
     handle = CreateFrame("Frame", nil, bar)
-    handle:SetSize(HANDLE, SIZE)
-    handle:SetPoint("LEFT", 2, 0)
+    handle:SetFrameLevel(level)
     handle:EnableMouse(true)
     handle:RegisterForDrag("LeftButton")
     handle.icon = handle:CreateTexture(nil, "ARTWORK")
-    handle.icon:SetSize(HANDLE - 2, HANDLE - 2)
-    handle.icon:SetPoint("CENTER")
-    handle.icon:SetTexture("Interface\\AddOns\\ParsePartout\\Media\\Logo")
+    handle.icon:SetAllPoints()
+    -- The crest, the emblem with transparency: Logo.tga is an opaque square,
+    -- a tile on the glass (the owner's screenshot, #231).
+    handle.icon:SetTexture(MEDIA .. "BankCrest")
     handle:SetScript("OnDragStart", function()
         if PP.db.raidToolsLock or Gate.InCombat() then return end
         bar:StartMoving()
@@ -239,29 +447,46 @@ local function build()
     buttons.clear:SetAttribute("type2", "raidtarget")
     buttons.clear:SetAttribute("action2", "clear-all")
 
+    -- Named: its own key clicks it by name (#239, keySync).
     buttons.next = secure(function()
         return L("RAID_TOOLS_NEXT"), L("RAID_TOOLS_NEXT_TIP", markName(Tools.ORDER[cursor]))
-    end)
+    end, nil, Live.NEXT)
     -- "*": a Shift, Ctrl or Alt left click marks too, so no advance ever
     -- goes without its mark (a bare type1 matches no modified click).
     buttons.next:SetAttribute("*type1", "raidtarget")
     buttons.next:SetAttribute("*action1", "set")
     buttons.next.arrow = buttons.next:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    buttons.next.arrow:SetPoint("BOTTOMRIGHT", -1, 1)
+    buttons.next.arrow:SetPoint("BOTTOMRIGHT", -2, 2)
     buttons.next.arrow:SetText(">")
     buttons.next:SetScript("PostClick", nextClicked)
     setCursor(1)
 
-    buttons.ready = plain(function()
-        if active and permission() == "yes" then call("DoReadyCheck") end
-    end, function() return L("RAID_TOOLS_READY"), L("RAID_TOOLS_READY_TIP") end)
-    buttons.pull = plain(function()
-        if not active or permission() ~= "yes" then return end
-        call("DoCountdown", running() and 0 or pullSeconds())
-    end, function()
+    pingLayer()
+    for _, p in ipairs(Tools.PINGS) do buttons[p.key] = pingButton(p) end
+    -- The layer goes with the bar (Codex on #232): its driver hides it in a
+    -- fight too (the group gone), so the hide is wrapped, in secure code.
+    SecureHandlerSetFrameRef(bar, "layer", layer)
+    SecureHandlerWrapScript(bar, "OnHide", header, [[ self:GetFrameRef("layer"):Hide() ]])
+
+    buttons.ready = plain(function() readyClick() end, function() return L("RAID_TOOLS_READY"), L("RAID_TOOLS_READY_TIP") end,
+        "Interface\\RaidFrame\\ReadyCheck-Ready", 4)
+    buttons.pull = plain(function() pullClick() end, function()
         if running() then return L("RAID_TOOLS_CANCEL"), L("RAID_TOOLS_CANCEL_TIP") end
         return L("RAID_TOOLS_PULL", pullSeconds()), L("RAID_TOOLS_PULL_TIP", pullSeconds())
-    end)
+    end, "Interface\\Icons\\INV_Misc_PocketWatch_01", 0)
+    buttons.pull.count = buttons.pull:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    buttons.pull.count:SetPoint("BOTTOMRIGHT", -2, 2)
+
+    -- The game's key, as action bars show it (#238): only on a button the
+    -- game has a binding for.
+    for key, b in pairs(buttons) do
+        if Tools.Binding(key) then
+            b.hotkey = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
+            b.hotkey:SetJustifyH("RIGHT")
+            b.hotkey:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -3)
+            b.hotkey:Hide()
+        end
+    end
 end
 
 -- Out of combat only: a drag's end, and the bar's place saved.
@@ -276,20 +501,157 @@ function Live.StopMoving()
     end
 end
 
--- Out of combat only: the buttons the switches show, in a row, the bar's
--- width and its saved place. Returns how many buttons show.
-local function layout()
-    local keys = Tools.Layout(PP.db.raidToolsMarks ~= false, PP.db.raidToolsPull ~= false)
-    for _, b in pairs(buttons) do b:Hide() end
-    local x = HANDLE + 2 + GAP
-    for _, key in ipairs(keys) do
-        local b = buttons[key]
-        b:ClearAllPoints()
-        b:SetPoint("LEFT", bar, "LEFT", x, 0)
-        b:Show()
-        x = x + b:GetWidth() + GAP
+-- The section a button belongs to: a divider stands between two.
+local function section(key)
+    if key:find("^mark") then return "marks" end
+    if key == "clear" or key == "next" then return "order" end
+    if key:find("^ping") then return "pings" end
+    return "pull"
+end
+
+-- Each button's game key (#238), ActionBarActionButtonMixin:UpdateHotkeys'
+-- way: GetBindingKey, then GetBindingText(key, 1), the short form. Hidden
+-- with the setting off, or no key. Font strings only: in combat too.
+local function bindingText(action)
+    local ok, key = pcall(GetBindingKey, action)
+    if not ok or type(key) ~= "string" or key == "" then return nil end
+    local okT, text = pcall(GetBindingText, key, 1)
+    if not okT or type(text) ~= "string" or text == "" then return nil end
+    return text
+end
+local function hotkeys()
+    if not bar then return end
+    local on = PP.db.raidToolsKeybinds ~= false
+    for key, b in pairs(buttons) do
+        if b.hotkey then
+            local text = on and bindingText(Tools.Binding(key))
+            b.hotkey:SetText(text or "")
+            b.hotkey:SetShown(text ~= nil and text ~= false)
+        end
     end
-    bar:SetWidth(x + 2)
+end
+
+-- Suivante's key (#239): a secure raidtarget action, so its key is an
+-- override binding that clicks the button by name (GlassPearls' fishing
+-- key), the player's own key(s) for PARSEPARTOUT_RAID_NEXT, set while the
+-- bar is on with its marks, cleared otherwise. Out of combat only: a change
+-- in a fight waits for its end. The signature first: our own calls raise
+-- UPDATE_BINDINGS, which finds it done.
+local function keySync()
+    if not bar then return end
+    local want = {}
+    if active and PP.db.raidToolsMarks ~= false then
+        local ok, k1, k2 = pcall(GetBindingKey, "PARSEPARTOUT_RAID_NEXT")
+        if ok then
+            for _, k in ipairs({ k1, k2 }) do
+                if type(k) == "string" and k ~= "" then want[#want + 1] = k end
+            end
+        end
+    end
+    local sig = table.concat(want, " ")
+    if sig == appliedKeys then keysPending = false return end
+    if API.InCombat() then keysPending = true return end
+    keysPending = false
+    appliedKeys = sig
+    ClearOverrideBindings(bar)
+    for _, k in ipairs(want) do SetOverrideBindingClick(bar, true, k, Live.NEXT, "LeftButton") end
+end
+
+-- A key's body (Bindings.xml through PP.RaidKey). Appel and Pull run their
+-- button's click (DoReadyCheck and DoCountdown aren't protected); Suivante's
+-- comes here only when no override took the key.
+local function say(key) API.Print(L(key)) end
+function Live.Key(which)
+    if which == "next" then
+        say((active and API.InCombat()) and "RAID_TOOLS_KEY_WAIT" or "RAID_TOOLS_KEY_OFF")
+        return
+    end
+    if not active or not bar or PP.db.raidToolsPull == false then return say("RAID_TOOLS_KEY_OFF") end
+    if permission() ~= "yes" then return say("RAID_TOOLS_DENIED") end
+    if which == "ready" then readyClick() elseif which == "pull" then pullClick() end
+end
+PP.RaidToolsKey = Live.Key
+
+-- Off, but something secure still answers until the fight ends (Codex on
+-- #232): the bar shown (covered), Suivante's key set, or a ping's layer open.
+-- No combat lockdown lets any of them go sooner.
+function Live.PendingOff()
+    if active then return false end
+    return (bar ~= nil and bar:IsShown()) or (appliedKeys ~= nil and appliedKeys ~= "")
+        or (layer ~= nil and layer:IsShown())
+end
+PP.RaidToolsPending = function() return Live.PendingOff() end
+
+-- The layout settings as saved, each its default when it isn't a choice.
+function Live.Settings()
+    local S = PP.Settings
+    return {
+        vertical = PP.db.raidToolsOrientation == "VERTICAL",
+        rows = S.RaidToolsValue("raidToolsRows"),
+        size = S.RaidToolsValue("raidToolsIconSize"),
+        gap = S.RaidToolsValue("raidToolsIconPadding"),
+    }
+end
+
+-- The room along the bar's length: the screen's (UIParent's) height or
+-- width, none to limit it when unreadable.
+local function room(vertical)
+    local ok, v = pcall(vertical and UIParent.GetHeight or UIParent.GetWidth, UIParent)
+    if ok and type(v) == "number" and v > 0 then return v end
+    return math.huge
+end
+
+-- Out of combat only: the buttons the switches show, on Tools.Grid (the
+-- player's orientation, rows, size and padding, #233), more lines when the
+-- bar would leave the screen (Tools.Fit), the handle on the left or on top,
+-- the bar's size and its saved place. Returns how many buttons show.
+local function layout()
+    local keys = Tools.Layout(PP.db.raidToolsMarks ~= false, PP.db.raidToolsPull ~= false,
+        PP.db.raidToolsPings == true)
+    for _, b in pairs(buttons) do b:Hide() end
+    for _, d in ipairs(dividers) do d:Hide() end
+    pingMacros()
+    local s = Live.Settings()
+    local hs = math.floor(s.size * 0.875 + 0.5)    -- the handle: 28 px beside 32 px icons
+    local cells, divs, w, h = Tools.Fit(keys, s.rows, s.vertical, s.size, s.gap, DIVIDER, section,
+        room(s.vertical), PAD * 2 + hs + HANDLE_GAP)
+    handle:SetSize(hs, hs)
+    handle:ClearAllPoints()
+    local ox, oy
+    if s.vertical then
+        local width = PAD * 2 + math.max(w, hs)
+        bar:SetSize(width, PAD + hs + HANDLE_GAP + h + PAD)
+        handle:SetPoint("TOP", bar, "TOP", 0, -PAD)
+        ox, oy = (width - w) / 2, PAD + hs + HANDLE_GAP
+    else
+        local height = PAD * 2 + math.max(h, hs)
+        bar:SetSize(PAD + hs + HANDLE_GAP + w + PAD, height)
+        handle:SetPoint("LEFT", bar, "LEFT", PAD, 0)
+        ox, oy = PAD + hs + HANDLE_GAP, (height - h) / 2
+    end
+    for _, c in ipairs(cells) do
+        local b = buttons[c.key]
+        resize(b, s.size)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", bar, "TOPLEFT", ox + c.x, -(oy + c.y))
+        b:Show()
+    end
+    hotkeys()
+    keySync()
+    for i, p in ipairs(divs) do
+        local d = dividers[i]
+        d:ClearAllPoints()
+        if s.vertical then
+            -- Sideways: the line's texture turned a quarter.
+            d:SetSize(s.size, DIVIDER)
+            d:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+        else
+            d:SetSize(DIVIDER, s.size)
+            d:SetTexCoord(0, 1, 0, 1)
+        end
+        d:SetPoint("TOPLEFT", bar, "TOPLEFT", ox + p.x, -(oy + p.y))
+        d:Show()
+    end
     local pos = PP.db.raidToolsPos
     bar:ClearAllPoints()
     if type(pos) == "table" and type(pos.point) == "string" and type(pos.rel) == "string"
@@ -307,8 +669,10 @@ end
 local function refresh()
     if not bar then return end
     local can = active and permission() == "yes"
-    buttons.ready:SetEnabled(can)
-    buttons.pull:SetEnabled(can)
+    for _, key in ipairs({ "ready", "pull" }) do
+        buttons[key]:SetEnabled(can)
+        buttons[key].icon:SetDesaturated(not can)
+    end
     bar:SetAlpha((active and barPermission() == "yes") and 1 or Live.DIM)
     texts()
 end
@@ -351,13 +715,24 @@ function Live.Hidden() cover:Hide() end
 -- Makes the bar match the feature's state now; in combat, waits for its end.
 -- At that end (`regen`) only the lockdown counts: the fight is over, and a
 -- protected change needs no more.
+local pendingTold                  -- the player told their off waits for the fight's end
 local function reconcile(regen)
     if (regen and API.InCombat()) or (not regen and Gate.InCombat()) then
         API.RegisterEvents(waiter, { "PLAYER_REGEN_ENABLED" })
-        if not active then coverBar() end
+        if not active then
+            coverBar()
+            -- Turned off by the player while something still answers: said once.
+            -- Either switch, the bar's or the module's (Codex on #232).
+            local byPlayer = PP.db.raidTools == false or PP.db.raidHelpers == false
+            if not pendingTold and byPlayer and Live.PendingOff() then
+                pendingTold = true
+                API.Print(L("RAID_TOOLS_OFF_FIGHT"))
+            end
+        end
         return
     end
     waiter:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    local wasPending = Live.PendingOff()
     Live.StopMoving()
     local shown = 0
     if active then
@@ -374,7 +749,12 @@ local function reconcile(regen)
         driver = false
     end
     if bar and not want then bar:Hide() end
+    -- A layer left open by a ping whose bar or section went away.
+    if layer and (not want or PP.db.raidToolsPings ~= true) then layer:Hide() end
+    keySync()                  -- Suivante's key goes with the bar
     refresh()
+    pendingTold = nil
+    if wasPending and not Live.PendingOff() then PP.Options.Refresh() end
 end
 waiter:SetScript("OnEvent", function() reconcile(true) end)
 dragWatch:SetScript("OnEvent", function()
@@ -386,7 +766,8 @@ end)
 --------------------------------------------------------------------------------
 
 local EVENTS = { "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "START_PLAYER_COUNTDOWN",
-    "CANCEL_PLAYER_COUNTDOWN", "PLAYER_REGEN_ENABLED" }
+    "CANCEL_PLAYER_COUNTDOWN", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED",
+    "UPDATE_BINDINGS" }
 
 local function countdownEnds()
     countdownUntil, countdownToken = nil, nil
@@ -434,10 +815,16 @@ events:SetScript("OnEvent", function(_, event, _, remaining)
         follow(Tools.Started(GetTime(), remaining, API.IsSecret))
     elseif event == "CANCEL_PLAYER_COUNTDOWN" then
         countdownEnds()
+    elseif event == "UPDATE_BINDINGS" then
+        hotkeys()
+        keySync()
+    elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
+        reconcile()    -- the screen's room changed: Tools.Fit again
     elseif event == "PLAYER_REGEN_ENABLED" then
         -- The pack is dead: « Suivante » starts again at the skull.
         cursor = 1
         if bar and not API.InCombat() then setCursor(1) end
+        if keysPending then keySync() end
         refresh()
     else
         refresh()
@@ -485,4 +872,7 @@ Live._test = {
     driver = function() return driver end,
     countdownUntil = function() return countdownUntil end,
     cover = function() return cover end,
+    reconcile = function() reconcile() end,
+    dividers = function() return dividers end,
+    layer = function() return layer end,
 }

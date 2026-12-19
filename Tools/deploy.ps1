@@ -223,7 +223,8 @@ $lua = @(Get-Content -LiteralPath (Join-Path $RepoRoot "ParsePartout.toc") | For
 # Our own textures ship too (Media\*.tga).
 $media = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot "Media") -Filter *.tga -File -ErrorAction SilentlyContinue |
     ForEach-Object { "Media\" + $_.Name })
-$files = @("ParsePartout.toc", "LICENSE") + $lua + $media
+# Bindings.xml isn't in the TOC: the client finds it in the folder by name (#239).
+$files = @("ParsePartout.toc", "Bindings.xml", "LICENSE") + $lua + $media
 
 # Copies $files from $from to $to (a TOC stamped with the version and X-Dev),
 # then removes what $to holds that $files doesn't (outside $to\Libs): a file

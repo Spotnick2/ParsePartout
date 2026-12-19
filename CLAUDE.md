@@ -364,7 +364,14 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   line, a chat line and the raid warning's sound, waiting for the end of combat;
   `Tools.lua` (pure) and `ToolsLive.lua`, the raid tools bar #206, `raidTools` **off by
   default**: the eight marks, « Effacer », « Suivante » (skull, cross, moon, square) as
-  Blizzard's secure `raidtarget` action, « Appel » and « Pull » (`C_PartyInfo`), shown by an
+  Blizzard's secure `raidtarget` action, « Appel » and « Pull » (`C_PartyInfo`), the game's
+  pings (#234, `raidToolsPings`, off by default: a plain click shows #236's full-screen click
+  layer, `/ping [@cursor]`, by a wrapped snippet; the modifier click, #240's
+  `raidToolsPingModifier` (Shift) and `raidToolsPingInvert`, the secure
+  `/ping [@target,exists] <n>` macro; with no target, `raidToolsPingNoTarget`: the layer, the
+  player or nothing), each button's key in its corner (#238,
+  `raidToolsKeybinds`), and Parse Partout's own keys for Suivante, Appel and Pull (#239: the
+  root `Bindings.xml`, not in the TOC, `PP.RaidKey`, Suivante's an override click), shown by an
   `[@raid1,exists]`/`[@party1,exists]` driver in the content ticked (`raidToolsRaid`,
   `raidToolsDungeon`, `raidToolsWorld`, #229; in a party anyone marks), dimmed and greyed only
   without leader or assistant, never for
@@ -458,7 +465,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194), Barre d'outils de raid (#206, its own page since #233), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
   Choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
   delay, a `WowStyle1DropdownTemplate` (#107's UX pass, the owner's spec).
@@ -482,6 +489,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Media\BankCrest.tga`** (#189): the bank window's crest where no live tabard shows: 256×256,
   32-bit uncompressed TGA with transparency, Astra's redraw of the logo (#220; `Logo.tga` is an
   opaque square), re-encoded with `magick <it> -alpha set -type TrueColorAlpha -compress none`.
+- **`Media\Bar_Frame_64.tga`, `Bar_RimLight_64.tga`, `Bar_Divider_8x64.tga`** (#231): the raid
+  tools bar's icon frame, rim light and divider, unmodified from 123 (the owner's addon, MIT;
+  LICENSE names them).
 - **`Media\Portrait.tga`**: the window's round portrait: 128×128, a tighter crop on the ring and key
   (`magick docs/images/logo.png -crop 760x760+247+170 +repage -resize 128x128 -alpha set -type TrueColorAlpha -compress none Media/Portrait.tga`).
 - A `/reload` loads a new texture, a new file or a TOC change (porting guide §5, #13). A full

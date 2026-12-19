@@ -54,10 +54,19 @@ local DEFAULTS = {
     raidToolsMarks = true,        -- ...its marks section
     raidToolsPull = true,         -- ...its ready check and pull section
     raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
+    raidToolsPings = false,       -- ...the game's pings (#234), opt-in
+    raidToolsPingNoTarget = "CLICK", -- ...a ping without a target (#236): CLICK, SELF or NONE
+    raidToolsPingModifier = "SHIFT", -- ...the click on the target (#240): SHIFT, CTRL or ALT
+    raidToolsPingInvert = false,  -- ...the plain click on the target, the modifier on the spot
+    raidToolsKeybinds = true,     -- ...the game's keys on its buttons (#238)
     raidToolsLock = false,        -- ...locked in place
     raidToolsRaid = true,         -- ...shown in raids (#229),
     raidToolsDungeon = false,     -- ...in dungeons,
     raidToolsWorld = false,       -- ...and in the world outside instances
+    raidToolsOrientation = "HORIZONTAL", -- ...its layout (#233, Apotheca's settings): the direction,
+    raidToolsRows = 1,            -- ...its rows (columns when vertical),
+    raidToolsIconSize = 32,       -- ...its icons' size,
+    raidToolsIconPadding = 6,     -- ...and the space between them
 }
 PP.DEFAULTS = DEFAULTS
 
@@ -108,6 +117,7 @@ function Settings.SetLanguage(choice)
     PP.BankPanel.Refresh()
     PP.CoreLeadGate.Check()     -- the core invites' page, when loaded
     PP.RaidGate.Apply()         -- the raid plugin's texts, when loaded
+    PP.RaidGate.BindingNames()  -- its keys' names in Key Bindings (#239)
     return true
 end
 
@@ -416,6 +426,47 @@ local function setRaidTools(key, on)
 end
 function Settings.SetRaidToolsMarks(on) setRaidTools("raidToolsMarks", on) end
 function Settings.SetRaidToolsPull(on) setRaidTools("raidToolsPull", on) end
+function Settings.SetRaidToolsPings(on) setRaidTools("raidToolsPings", on) end
+-- A ping without a target (#236, M14): « cliquer un endroit » (the click
+-- layer, a ground ping), « sur vous » or « rien ». The read is validated, a
+-- hand-edited value the default; a value that isn't a choice is refused.
+Settings.RAID_TOOLS_PING_NO_TARGET = { "CLICK", "SELF", "NONE" }
+local function pingChoice(v)
+    for _, c in ipairs(Settings.RAID_TOOLS_PING_NO_TARGET) do if v == c then return true end end
+    return false
+end
+function Settings.RaidToolsPingNoTarget()
+    local v = PP.db.raidToolsPingNoTarget
+    if pingChoice(v) then return v end
+    return DEFAULTS.raidToolsPingNoTarget
+end
+function Settings.SetRaidToolsPingNoTarget(v)
+    if not pingChoice(v) then return false end
+    if v == DEFAULTS.raidToolsPingNoTarget then PP.db.raidToolsPingNoTarget = nil else PP.db.raidToolsPingNoTarget = v end
+    PP.RaidGate.Apply("tools")
+    PP.Options.Refresh()
+    return true
+end
+-- The pings' modifier (#240): the click that pings the target.
+Settings.RAID_TOOLS_PING_MODIFIERS = { "SHIFT", "CTRL", "ALT" }
+local function modifierChoice(v)
+    for _, c in ipairs(Settings.RAID_TOOLS_PING_MODIFIERS) do if v == c then return true end end
+    return false
+end
+function Settings.RaidToolsPingModifier()
+    local v = PP.db.raidToolsPingModifier
+    if modifierChoice(v) then return v end
+    return DEFAULTS.raidToolsPingModifier
+end
+function Settings.SetRaidToolsPingModifier(v)
+    if not modifierChoice(v) then return false end
+    if v == DEFAULTS.raidToolsPingModifier then PP.db.raidToolsPingModifier = nil else PP.db.raidToolsPingModifier = v end
+    PP.RaidGate.Apply("tools")
+    PP.Options.Refresh()
+    return true
+end
+function Settings.SetRaidToolsPingInvert(on) setRaidTools("raidToolsPingInvert", on) end
+function Settings.SetRaidToolsKeybinds(on) setRaidTools("raidToolsKeybinds", on) end
 function Settings.SetRaidToolsLock(on) setRaidTools("raidToolsLock", on) end
 -- Where it shows (#229): the gate reads again, so the plugin loads there, or
 -- the bar turns on or off where the player is.
@@ -427,6 +478,44 @@ end
 function Settings.SetRaidToolsRaid(on) setRaidToolsWhere("raidToolsRaid", on) end
 function Settings.SetRaidToolsDungeon(on) setRaidToolsWhere("raidToolsDungeon", on) end
 function Settings.SetRaidToolsWorld(on) setRaidToolsWhere("raidToolsWorld", on) end
+-- Its layout (#233, Apotheca's four settings). A value that isn't one of the
+-- choices is refused (false), the setting left as it was; a change reaches a
+-- running bar through Gate.Apply (its layout waits for the end of combat).
+Settings.RAID_TOOLS_ROWS = { min = 1, max = 4, step = 1 }
+Settings.RAID_TOOLS_ICON_SIZE = { min = 20, max = 60, step = 2 }
+Settings.RAID_TOOLS_PADDING = { min = 0, max = 10, step = 1 }
+local function inRange(v, r)
+    return type(v) == "number" and v >= r.min and v <= r.max and (v - r.min) % r.step == 0
+end
+local function setRaidToolsLayout(key, v, valid)
+    if not valid then return false end
+    if v == DEFAULTS[key] then PP.db[key] = nil else PP.db[key] = v end
+    PP.RaidGate.Apply("tools")
+    PP.Options.Refresh()
+    return true
+end
+-- A layout setting as the bar and the Options page read it: as saved, or
+-- its default when it isn't one of its range's values (a hand-edited file:
+-- 33, a string, a table). Codex on #232.
+local LAYOUT_RANGES = { raidToolsRows = Settings.RAID_TOOLS_ROWS,
+    raidToolsIconSize = Settings.RAID_TOOLS_ICON_SIZE, raidToolsIconPadding = Settings.RAID_TOOLS_PADDING }
+function Settings.RaidToolsValue(key)
+    local v = PP.db[key]
+    if inRange(v, LAYOUT_RANGES[key]) then return v end
+    return DEFAULTS[key]
+end
+function Settings.SetRaidToolsOrientation(v)
+    return setRaidToolsLayout("raidToolsOrientation", v, v == "HORIZONTAL" or v == "VERTICAL")
+end
+function Settings.SetRaidToolsRows(n)
+    return setRaidToolsLayout("raidToolsRows", n, inRange(n, Settings.RAID_TOOLS_ROWS))
+end
+function Settings.SetRaidToolsIconSize(n)
+    return setRaidToolsLayout("raidToolsIconSize", n, inRange(n, Settings.RAID_TOOLS_ICON_SIZE))
+end
+function Settings.SetRaidToolsIconPadding(n)
+    return setRaidToolsLayout("raidToolsIconPadding", n, inRange(n, Settings.RAID_TOOLS_PADDING))
+end
 Settings.RAID_TOOLS_SECONDS = { 5, 10, 15 }
 -- False for seconds that aren't one of the choices; the setting is left as it was.
 function Settings.SetRaidToolsPullSeconds(seconds)
@@ -634,6 +723,7 @@ boot:SetScript("OnEvent", function(_, event, arg1)
         start("itemnames", PP.ItemNames.Start)
         start("guildmap", PP.GuildMapLive.Start)
         start("ask", PP.AskLive.Start)
+        start("raidkeys", PP.RaidGate.BindingNames)
     end
 end)
 API.RegisterEvents(boot, { "ADDON_LOADED", "PLAYER_LOGIN" })
