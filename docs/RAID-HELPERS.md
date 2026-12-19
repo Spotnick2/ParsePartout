@@ -812,12 +812,17 @@ the buffs a player can cast) come later and reuse this section's rules.
   21023) eats spell 25660, which triggers 25661, « Increased Stamina », +25 Stamina. So the
   generator gathers the candidates from three sources, then filters them:
   - every exact « Well Fed » spell;
-  - every spell a Food & Drink item's spell triggers (Item class 0, subclass 5, through
-    ItemXItemEffect and ItemEffect, then SpellEffect's `EffectTriggerSpell`, followed three levels
-    deep). This finds 25661 and Blessed Sunfruit's 18125;
+  - every spell a food's spell triggers (through ItemXItemEffect and ItemEffect, then
+    SpellEffect's `EffectTriggerSpell`, followed three levels deep). A **food** is an item of
+    the Food & Drink subclass (class 0, subclass 5) **or any item whose spell eats or drinks**
+    (an aura 84 or 85), whatever its subclass: Windblossom Berries (item 11950) is class 0,
+    subclass 8, and its spell 26030 eats, then triggers 18191, « Increased Stamina », +10 Stamina
+    (Codex on #248). At 71542 this finds 25661, 18191, 18125, 18141, Alterac Spring Water's 23697
+    and Forever's 470361 (spell damage) and 470367 (healing). An item that eats but isn't
+    meant as food can only make someone look fed, never missing;
   - a short list of ids in its configuration, for foods whose buff the server applies with no
     link in the tables: 18192 (Grilled Squid, Agility), 18194 (Nightfin Soup, mana per 5), 22730
-    (Runn Tum Tuber Surprise, Intellect), 18141 (Blessed Sunfruit Juice, Spirit). `--check`
+    (Runn Tum Tuber Surprise, Intellect). `--check`
     fails when one of them no longer exists or no longer has a combat aura.
 
   **The filter:** a candidate stays only when one of its SpellEffect auras is a combat stat with
@@ -894,7 +899,7 @@ In the communications' language (`PP.LComm`), each line 255 bytes at most:
 
 `tests/test_raid_report.lua`: each rule (a class missing, a provider offline (not counted) or
 dead but connected (counted), a dead recipient, a warrior without Intellect, any listed blessing
-counts and Freedom doesn't, Well Fed by each id, 25661 and 18192 counted as food, 1249521 not), the player listed once in a raid (the sole
+counts and Freedom doesn't, Well Fed by each id, 25661, 18191 and 18192 counted as food, 1249521 not), the player listed once in a raid (the sole
 missing member: header 1), an invisible member with an empty walk unknown and with auras read,
 a walk failing partway dropped, unknown members never named, a secret initiator, an instance-only
 group, the header's counts, subgroups, the 255-byte cut and `+N`, the 6-line cap, French and
