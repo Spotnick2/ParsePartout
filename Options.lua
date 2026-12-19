@@ -616,9 +616,15 @@ page("OPTIONS_RAID", function(f, p)
         PP.Settings.SetRaidRepairThreshold)
     Options._test.raidThreshold = group
 
+    -- The missing buffs report (#205), off by default: lined up with the
+    -- repair warning's switch (the radios sit 24 px in from its hint).
+    local report = check(f, lastThreshold, -52, -12, "raidReadyReport", "OPTIONS_RAID_REPORT",
+        function() return PP.db.raidReadyReport == true end, PP.Settings.SetRaidReadyReport, on("raidHelpers"))
+    local reportHint = hint(f, report, "OPTIONS_RAID_REPORT_HINT")
+
     -- The raid tools bar has its own page since #233, just below.
     local elsewhere = note(f, "OPTIONS_RAID_TOOLS_ELSEWHERE")
-    elsewhere:SetPoint("TOPLEFT", lastThreshold, "BOTTOMLEFT", -24, -18)
+    elsewhere:SetPoint("TOPLEFT", reportHint, "BOTTOMLEFT", 0, -18)
     refreshers[#refreshers + 1] = function()
         local live = PP.db.raidHelpers ~= false and PP.db.raidRepair ~= false
         for _, rb in ipairs(group) do if live then rb:Enable() else rb:Disable() end end

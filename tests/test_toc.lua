@@ -70,7 +70,7 @@ end
 local PLUGINS = {
     { dir = "Plugins/CoreLead/", name = "ParsePartout_CoreLead" },
     { dir = "Plugins/ItemNames/", name = "ParsePartout_ItemNames", files = { "en.lua", "fr.lua" } },
-    { dir = "Plugins/Raid/", name = "ParsePartout_Raid", files = { "Contract.lua", "Raid.lua", "Repair.lua", "RepairLive.lua", "Tools.lua", "ToolsLive.lua" } },
+    { dir = "Plugins/Raid/", name = "ParsePartout_Raid", files = { "Contract.lua", "Raid.lua", "Repair.lua", "RepairLive.lua", "BuffsData.lua", "Report.lua", "ReportLive.lua", "Tools.lua", "ToolsLive.lua" } },
 }
 local pkgmeta = io.open(".pkgmeta"):read("*a")
 -- The move-folders block: its indented lines, in any order.

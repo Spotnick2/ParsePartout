@@ -476,6 +476,34 @@ function API.Whisper(text, name)
     return ok
 end
 
+-- The chat's messaging lockdown (C_ChatInfo.InChatMessagingLockdown): true
+-- unless it reads a plain false. Absent (an older client): false.
+function API.ChatLockdown()
+    local ci = rawget(_G, "C_ChatInfo")
+    local fn = type(ci) == "table" and ci.InChatMessagingLockdown
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn)
+    return not (ok and not API.IsSecret(v) and v == false)
+end
+
+-- One line to the player's group (#205, the ready check's report): RAID or
+-- PARTY only, never GUILD, a channel or a whisper. The lockdown read first.
+-- True, or false and why: "channel", "lockdown", "raised" (recorded).
+function API.GroupChat(text, channel)
+    if channel ~= "RAID" and channel ~= "PARTY" then return false, "channel" end
+    if type(text) ~= "string" or text == "" then return false, "channel" end
+    if API.ChatLockdown() then return false, "lockdown" end
+    local ci = rawget(_G, "C_ChatInfo")
+    local fn = type(ci) == "table" and ci.SendChatMessage or rawget(_G, "SendChatMessage")
+    if type(fn) ~= "function" then return false, "raised" end
+    local ok, err = pcall(fn, text, channel)
+    if not ok then
+        API.Fail("group chat", err)
+        return false, "raised"
+    end
+    return true
+end
+
 -- An item's look in the dressing room (a Ctrl-click).
 function API.DressUpLink(link)
     local fn = rawget(_G, "DressUpLink")

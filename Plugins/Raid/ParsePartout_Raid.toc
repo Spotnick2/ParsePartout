@@ -13,5 +13,8 @@ Contract.lua
 Raid.lua
 Repair.lua
 RepairLive.lua
+BuffsData.lua
+Report.lua
+ReportLive.lua
 Tools.lua
 ToolsLive.lua

@@ -57,7 +57,7 @@ local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, a
     alts = 3, chatMains = 4,
     groupBoard = 5, groupChat = 5, groupSound = 5, groupListedChat = 5, groupListedToast = 5, groupListedCombat = 5,
     coreInvite = 6, coreInviteWhisper = 6, coreInviteGuild = 6, coreInviteSwap = 6,
-    raidHelpers = 7, raidRepair = 7,
+    raidHelpers = 7, raidRepair = 7, raidReadyReport = 7,
     raidTools = 8, raidToolsMarks = 8, raidToolsPull = 8, raidToolsPings = 8, raidToolsKeybinds = 8, raidToolsPingInvert = 8, raidToolsLock = 8, raidToolsRaid = 8, raidToolsRows = 8,
     raidToolsIconSize = 8, raidToolsIconPadding = 8,
     crafters = 9, craftersHideOffline = 9, craftersNeeds = 9, craftersAnswer = 9, bank = 10, guildMap = 11, guildMapShown = 11,
@@ -67,7 +67,7 @@ for name, i in pairs(where) do
 end
 -- Every grey line wraps inside the page: the French runs longer (#67).
 local notes = PP.Options._test.notes
-eq(#notes, 40, "forty grey lines")
+eq(#notes, 41, "forty-one grey lines")
 for i, fs in ipairs(notes) do
     eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
 end
