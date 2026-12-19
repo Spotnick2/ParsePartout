@@ -106,11 +106,6 @@ do
     eq(T.Running(105, 104.9), true, "  running before its end")
     eq(T.Running(105, 105), false, "  over at its end (a natural end fires nothing)")
     eq(T.Running(nil, 0), false, "  none: not running")
-    local size = { min = 20, max = 60, step = 2 }
-    eq(T.Pick(34, size, 32), 34, "core: a size on the step is kept (#233)")
-    eq(T.Pick(33, size, 32), 32, "  off the step: the default")
-    eq(T.Pick(62, size, 32), 32, "  out of range: the default")
-    eq(T.Pick("big", size, 32), 32, "  not a number: the default")
     local function sec(k) return k:sub(1, 1) end
     local cells, divs, w, h = T.Grid({ "a1", "a2", "b1", "c1" }, 1, false, 10, 2, 3, sec)
     eq(#divs, 2, "core: one line of three sections: two dividers")
@@ -134,6 +129,16 @@ do
     eq(w .. "x" .. h, "22x22", "  four buttons in three rows: two rows of two")
     cells, divs, w, h = T.Grid({}, 2, false, 10, 2, 3, sec)
     eq(#cells .. w .. h, "000", "  nothing: an empty grid")
+    cells, divs, w, h = T.Fit(twelve, 1, true, 10, 2, 3, sec, 1000, 5)
+    eq(w .. "x" .. h, "10x142", "core: Fit, room enough: the player's one line")
+    cells, divs, w, h = T.Fit(twelve, 1, true, 10, 2, 3, sec, 100, 5)
+    eq(w .. "x" .. h, "22x70", "  too long for 100: two columns of six (70 + 5)")
+    cells, divs, w, h = T.Fit(twelve, 1, true, 10, 2, 3, sec, 142, 5)
+    eq(w .. "x" .. h, "22x70", "  the handle counts: 142 + 5 doesn't fit in 142")
+    cells, divs, w, h = T.Fit(twelve, 1, false, 10, 2, 3, sec, 40, 5)
+    eq(w .. "x" .. h, "34x46", "  horizontal in 40: four rows of three (34 + 5)")
+    cells, divs, w, h = T.Fit(twelve, 1, false, 10, 2, 3, sec, 5, 5)
+    eq(w .. "x" .. h, "10x142", "  no room at all: one button a row, as far as it goes")
 end
 
 -- ===================== Opt-in: off, nothing loads =====================
@@ -489,11 +494,12 @@ check(not B.pingAttack:IsShown(), "the pings: off by default")
 PP.Settings.SetRaidToolsPings(true)
 eq(rawget(ParsePartoutDB, "raidToolsPings"), true, "  on: saved")
 check(B.pingAttack:IsShown() and B.pingOnMyWay:IsShown(), "  shown")
-eq(B.pingAttack:GetAttribute("*type1") .. " " .. B.pingAttack:GetAttribute("*macrotext1"), "macro /ping 1",
-    "  Attaquer: a macro, /ping 1 (the client's number, every language)")
-eq(B.pingAssist:GetAttribute("*macrotext1"), "/ping 4", "  Aider: 4")
-eq(B.pingWarning:GetAttribute("*macrotext1"), "/ping 2", "  Avertissement: 2")
-eq(B.pingOnMyWay:GetAttribute("*macrotext1"), "/ping 3", "  J'arrive: 3")
+eq(B.pingAttack:GetAttribute("*type1") .. " " .. B.pingAttack:GetAttribute("*macrotext1"),
+    "macro /ping [@target,exists] 1",
+    "  Attaquer: a macro on the target, /ping 1 (the client's number, every language)")
+eq(B.pingAssist:GetAttribute("*macrotext1"), "/ping [@target,exists] 4", "  Aider: 4")
+eq(B.pingWarning:GetAttribute("*macrotext1"), "/ping [@target,exists] 2", "  Avertissement: 2")
+eq(B.pingOnMyWay:GetAttribute("*macrotext1"), "/ping [@target,exists] 3", "  J'arrive: 3")
 eq(B.pingAttack:GetAttribute("useOnKeyDown"), false, "  acts on the release")
 eq(B.pingWarning.icon._atlas, "Ping_Wheel_Icon_Warning", "  the ping wheel's icon")
 eq(dividers(), 3, "  a divider between each of the four sections")
@@ -568,6 +574,38 @@ ParsePartoutDB.raidToolsIconSize = 33
 PP.Settings.SetRaidToolsLock(false)
 eq(B.mark8:GetWidth(), 32, "a hand-edited 33: read as the default")
 ParsePartoutDB.raidToolsIconSize = nil
+eq(PP.Settings.RaidToolsValue("raidToolsIconSize"), 32, "  the accessor: the default unset")
+ParsePartoutDB.raidToolsIconSize = 34
+eq(PP.Settings.RaidToolsValue("raidToolsIconSize"), 34, "  a size on the step: kept")
+ParsePartoutDB.raidToolsIconSize = 62
+eq(PP.Settings.RaidToolsValue("raidToolsIconSize"), 32, "  out of range: the default")
+ParsePartoutDB.raidToolsIconSize = "big"
+eq(PP.Settings.RaidToolsValue("raidToolsIconSize"), 32, "  a string: the default")
+ParsePartoutDB.raidToolsRows = {}
+eq(PP.Settings.RaidToolsValue("raidToolsRows"), 1, "  a table: the default")
+ParsePartoutDB.raidToolsIconSize, ParsePartoutDB.raidToolsRows = nil, nil
+
+-- Never off the screen (Codex on #232): the biggest bar, one column.
+local W0, H0 = UIParent:GetWidth(), UIParent:GetHeight()
+UIParent:SetSize(1024, 768)
+PP.Settings.SetRaidToolsPings(true)
+PP.Settings.SetRaidToolsOrientation("VERTICAL")
+PP.Settings.SetRaidToolsIconSize(60)
+PP.Settings.SetRaidToolsIconPadding(10)
+check(bar:GetHeight() <= 768, "the biggest vertical bar fits a 768 screen: " .. bar:GetHeight())
+check(select(4, B.mark8:GetPoint(1)) ~= select(4, B.pull:GetPoint(1)), "  in more than one column")
+UIParent:SetSize(1024, 2000)
+WoW.fire("UI_SCALE_CHANGED")
+eq(select(4, B.mark8:GetPoint(1)), select(4, B.pull:GetPoint(1)), "  a taller screen: one column again")
+UIParent:SetSize(1024, 768)
+WoW.fire("DISPLAY_SIZE_CHANGED")
+check(bar:GetHeight() <= 768, "  a smaller display: it fits again")
+PP.Settings.SetRaidToolsOrientation("HORIZONTAL")
+check(bar:GetWidth() <= 1024, "  horizontal, it fits the width: " .. bar:GetWidth())
+PP.Settings.SetRaidToolsPings(false)
+PP.Settings.SetRaidToolsIconSize(32)
+PP.Settings.SetRaidToolsIconPadding(6)
+UIParent:SetSize(W0, H0)
 
 -- ===================== Off: Disable =====================
 PP.Settings.SetRaidTools(false)
@@ -717,6 +755,11 @@ eq(rawget(ParsePartoutDB, "raidToolsRows"), nil, "  back on one, the default: no
 ParsePartoutDB.raidToolsIconSize = 33
 PP.Options.Refresh()
 eq(rawget(ParsePartoutDB, "raidToolsIconSize"), 33, "  a refresh puts a slider back, never writes the setting")
+eq(T.raidToolsIconSize.value:GetText(), "32 px", "  and shows what the bar uses (Codex on #232)")
+eq(T.raidToolsIconSize:GetValue(), 32, "  the slider on it too")
+ParsePartoutDB.raidToolsIconSize = { 40 }
+PP.Options.Refresh()
+eq(T.raidToolsIconSize.value:GetText(), "32 px", "  a table: the default, no error")
 ParsePartoutDB.raidToolsIconSize = nil
 PP.Options.Refresh()
 T.raidToolsOrientation[2]:Click()

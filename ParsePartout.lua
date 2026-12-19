@@ -449,6 +449,16 @@ local function setRaidToolsLayout(key, v, valid)
     PP.Options.Refresh()
     return true
 end
+-- A layout setting as the bar and the Options page read it: as saved, or
+-- its default when it isn't one of its range's values (a hand-edited file:
+-- 33, a string, a table). Codex on #232.
+local LAYOUT_RANGES = { raidToolsRows = Settings.RAID_TOOLS_ROWS,
+    raidToolsIconSize = Settings.RAID_TOOLS_ICON_SIZE, raidToolsIconPadding = Settings.RAID_TOOLS_PADDING }
+function Settings.RaidToolsValue(key)
+    local v = PP.db[key]
+    if inRange(v, LAYOUT_RANGES[key]) then return v end
+    return DEFAULTS[key]
+end
 function Settings.SetRaidToolsOrientation(v)
     return setRaidToolsLayout("raidToolsOrientation", v, v == "HORIZONTAL" or v == "VERTICAL")
 end

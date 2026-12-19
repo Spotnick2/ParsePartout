@@ -214,7 +214,10 @@ local function pingButton(p)
     local slash = rawget(_G, "SLASH_PING1")
     if type(slash) ~= "string" or slash == "" then slash = "/ping" end
     b:SetAttribute("*type1", "macro")
-    b:SetAttribute("*macrotext1", slash .. " " .. p.n)
+    -- [@target,exists]: the target's unit, else no ping at all. A /ping
+    -- without one pings what the cursor is on, our own bar (Codex on #232,
+    -- PingManager:SendMacroPing).
+    b:SetAttribute("*macrotext1", slash .. " [@target,exists] " .. p.n)
     return b
 end
 
@@ -415,27 +418,36 @@ end
 
 -- The layout settings as saved, each its default when it isn't a choice.
 function Live.Settings()
-    local S, D = PP.Settings, PP.DEFAULTS
+    local S = PP.Settings
     return {
         vertical = PP.db.raidToolsOrientation == "VERTICAL",
-        rows = Tools.Pick(PP.db.raidToolsRows, S.RAID_TOOLS_ROWS, D.raidToolsRows),
-        size = Tools.Pick(PP.db.raidToolsIconSize, S.RAID_TOOLS_ICON_SIZE, D.raidToolsIconSize),
-        gap = Tools.Pick(PP.db.raidToolsIconPadding, S.RAID_TOOLS_PADDING, D.raidToolsIconPadding),
+        rows = S.RaidToolsValue("raidToolsRows"),
+        size = S.RaidToolsValue("raidToolsIconSize"),
+        gap = S.RaidToolsValue("raidToolsIconPadding"),
     }
 end
 
+-- The room along the bar's length: the screen's (UIParent's) height or
+-- width, none to limit it when unreadable.
+local function room(vertical)
+    local ok, v = pcall(vertical and UIParent.GetHeight or UIParent.GetWidth, UIParent)
+    if ok and type(v) == "number" and v > 0 then return v end
+    return math.huge
+end
+
 -- Out of combat only: the buttons the switches show, on Tools.Grid (the
--- player's orientation, rows, size and padding, #233), the handle on the
--- left or on top, the bar's size and its saved place. Returns how many
--- buttons show.
+-- player's orientation, rows, size and padding, #233), more lines when the
+-- bar would leave the screen (Tools.Fit), the handle on the left or on top,
+-- the bar's size and its saved place. Returns how many buttons show.
 local function layout()
     local keys = Tools.Layout(PP.db.raidToolsMarks ~= false, PP.db.raidToolsPull ~= false,
         PP.db.raidToolsPings == true)
     for _, b in pairs(buttons) do b:Hide() end
     for _, d in ipairs(dividers) do d:Hide() end
     local s = Live.Settings()
-    local cells, divs, w, h = Tools.Grid(keys, s.rows, s.vertical, s.size, s.gap, DIVIDER, section)
     local hs = math.floor(s.size * 0.875 + 0.5)    -- the handle: 28 px beside 32 px icons
+    local cells, divs, w, h = Tools.Fit(keys, s.rows, s.vertical, s.size, s.gap, DIVIDER, section,
+        room(s.vertical), PAD * 2 + hs + HANDLE_GAP)
     handle:SetSize(hs, hs)
     handle:ClearAllPoints()
     local ox, oy
@@ -569,7 +581,7 @@ end)
 --------------------------------------------------------------------------------
 
 local EVENTS = { "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "START_PLAYER_COUNTDOWN",
-    "CANCEL_PLAYER_COUNTDOWN", "PLAYER_REGEN_ENABLED" }
+    "CANCEL_PLAYER_COUNTDOWN", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }
 
 local function countdownEnds()
     countdownUntil, countdownToken = nil, nil
@@ -617,6 +629,8 @@ events:SetScript("OnEvent", function(_, event, _, remaining)
         follow(Tools.Started(GetTime(), remaining, API.IsSecret))
     elseif event == "CANCEL_PLAYER_COUNTDOWN" then
         countdownEnds()
+    elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
+        reconcile()    -- the screen's room changed: Tools.Fit again
     elseif event == "PLAYER_REGEN_ENABLED" then
         -- The pack is dead: « Suivante » starts again at the skull.
         cursor = 1

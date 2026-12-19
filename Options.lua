@@ -661,11 +661,11 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
     local S = PP.Settings
     local function px(v) return L("OPTIONS_RAID_TOOLS_PX", v) end
     local rows = slider(f, lastOrient, 0, -14, "raidToolsRows", "OPTIONS_RAID_TOOLS_ROWS", S.RAID_TOOLS_ROWS,
-        function() return PP.db.raidToolsRows end, S.SetRaidToolsRows, toolsOn)
+        function() return S.RaidToolsValue("raidToolsRows") end, S.SetRaidToolsRows, toolsOn)
     local size = slider(f, rows, -2, -22, "raidToolsIconSize", "OPTIONS_RAID_TOOLS_ICON_SIZE", S.RAID_TOOLS_ICON_SIZE,
-        function() return PP.db.raidToolsIconSize end, S.SetRaidToolsIconSize, toolsOn, px)
+        function() return S.RaidToolsValue("raidToolsIconSize") end, S.SetRaidToolsIconSize, toolsOn, px)
     slider(f, size, -2, -22, "raidToolsIconPadding", "OPTIONS_RAID_TOOLS_PADDING", S.RAID_TOOLS_PADDING,
-        function() return PP.db.raidToolsIconPadding end, S.SetRaidToolsIconPadding, toolsOn)
+        function() return S.RaidToolsValue("raidToolsIconPadding") end, S.SetRaidToolsIconPadding, toolsOn)
     refreshers[#refreshers + 1] = function()
         local pullLive = toolsOn() and PP.db.raidToolsPull ~= false
         for _, rb in ipairs(pullGroup) do if pullLive then rb:Enable() else rb:Disable() end end

@@ -24,14 +24,6 @@ Tools.DEFAULT_PULL = 10
 -- A countdown whose time left can't be read shows « Annuler » this long.
 Tools.UNKNOWN_COUNTDOWN = 15
 
--- A layout setting (#233) as saved, or its default when it isn't one of the
--- range's values (a hand-edited file): { min, max, step }.
-function Tools.Pick(v, range, default)
-    if type(v) ~= "number" or v < range.min or v > range.max then return default end
-    if (v - range.min) % range.step ~= 0 then return default end
-    return v
-end
-
 -- Where each button and divider goes (#233, Apotheca's grid). Horizontal:
 -- the buttons flow left to right, in `lines` rows; vertical: top to bottom,
 -- in `lines` columns. A single line keeps a divider between two sections
@@ -69,6 +61,18 @@ function Tools.Grid(keys, lines, vertical, size, gap, divider, sectionOf)
     local cols, rows = per, used
     if vertical then cols, rows = used, per end
     return cells, dividers, cols * (size + gap) - gap, rows * (size + gap) - gap
+end
+
+-- The grid that fits the screen (Codex on #232): the player's lines, or
+-- more, until the bar's length (the grid's plus `extra`: the handle and the
+-- padding) fits in `room`; never more lines than buttons.
+function Tools.Fit(keys, lines, vertical, size, gap, divider, sectionOf, room, extra)
+    local cells, divs, w, h
+    for l = lines, math.max(lines, #keys) do
+        cells, divs, w, h = Tools.Grid(keys, l, vertical, size, gap, divider, sectionOf)
+        if (vertical and h or w) + extra <= room then break end
+    end
+    return cells, divs, w, h
 end
 
 -- The next cursor after an eligible click, never past the order's end.
