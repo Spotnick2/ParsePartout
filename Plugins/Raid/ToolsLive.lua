@@ -572,6 +572,16 @@ function Live.Key(which)
 end
 PP.RaidToolsKey = Live.Key
 
+-- Off, but something secure still answers until the fight ends (Codex on
+-- #232): the bar shown (covered), Suivante's key set, or a ping's layer open.
+-- No combat lockdown lets any of them go sooner.
+function Live.PendingOff()
+    if active then return false end
+    return (bar ~= nil and bar:IsShown()) or (appliedKeys ~= nil and appliedKeys ~= "")
+        or (layer ~= nil and layer:IsShown())
+end
+PP.RaidToolsPending = function() return Live.PendingOff() end
+
 -- The layout settings as saved, each its default when it isn't a choice.
 function Live.Settings()
     local S = PP.Settings
@@ -705,13 +715,22 @@ function Live.Hidden() cover:Hide() end
 -- Makes the bar match the feature's state now; in combat, waits for its end.
 -- At that end (`regen`) only the lockdown counts: the fight is over, and a
 -- protected change needs no more.
+local pendingTold                  -- the player told their off waits for the fight's end
 local function reconcile(regen)
     if (regen and API.InCombat()) or (not regen and Gate.InCombat()) then
         API.RegisterEvents(waiter, { "PLAYER_REGEN_ENABLED" })
-        if not active then coverBar() end
+        if not active then
+            coverBar()
+            -- Turned off by the player while something still answers: said once.
+            if not pendingTold and PP.db.raidTools == false and Live.PendingOff() then
+                pendingTold = true
+                API.Print(L("RAID_TOOLS_OFF_FIGHT"))
+            end
+        end
         return
     end
     waiter:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    local wasPending = Live.PendingOff()
     Live.StopMoving()
     local shown = 0
     if active then
@@ -732,6 +751,8 @@ local function reconcile(regen)
     if layer and (not want or PP.db.raidToolsPings ~= true) then layer:Hide() end
     keySync()                  -- Suivante's key goes with the bar
     refresh()
+    pendingTold = nil
+    if wasPending and not Live.PendingOff() then PP.Options.Refresh() end
 end
 waiter:SetScript("OnEvent", function() reconcile(true) end)
 dragWatch:SetScript("OnEvent", function()
@@ -849,6 +870,7 @@ Live._test = {
     driver = function() return driver end,
     countdownUntil = function() return countdownUntil end,
     cover = function() return cover end,
+    reconcile = function() reconcile() end,
     dividers = function() return dividers end,
     layer = function() return layer end,
 }

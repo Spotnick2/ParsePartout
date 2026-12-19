@@ -623,6 +623,15 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
     local tools = check(f, head, -4, -16, "raidTools", "OPTIONS_RAID_TOOLS_ON",
         function() return PP.db.raidTools == true end, PP.Settings.SetRaidTools, on("raidHelpers"))
     local toolsHint = hint(f, tools, "OPTIONS_RAID_TOOLS_HINT")
+    -- Turned off in a fight: what still answers until its end (Codex on #232).
+    refreshers[#refreshers + 1] = function()
+        local text = L("OPTIONS_RAID_TOOLS_HINT")
+        if PP.RaidGate.ToolsPending() then
+            text = text .. "\n|cffff8040" .. L("OPTIONS_RAID_TOOLS_PENDING") .. "|r"
+        end
+        toolsHint:SetText(text)
+    end
+    Options._test.raidToolsHint = toolsHint
     local function toolsOn() return PP.db.raidHelpers ~= false and PP.db.raidTools == true end
     local where = label(f, "OPTIONS_RAID_TOOLS_WHERE", "GameFontNormal")
     where:SetPoint("TOPLEFT", toolsHint, "BOTTOMLEFT", 0, -10)

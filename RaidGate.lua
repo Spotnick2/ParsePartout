@@ -191,6 +191,15 @@ function Gate.BindingNames()
     BINDING_NAME_PARSEPARTOUT_RAID_PULL = PP.L("RAID_TOOLS_KEY_PULL")
 end
 
+-- The bar turned off in a fight but still answering until its end (the
+-- plugin's PP.RaidToolsPending): the Options page says so.
+function Gate.ToolsPending()
+    local f = PP.RaidToolsPending
+    if type(f) ~= "function" then return false end
+    local ok, v = pcall(f)
+    return ok and v == true
+end
+
 -- A key's body: the bar's, once the plugin is loaded (PP.RaidToolsKey),
 -- else a line saying the bar isn't active here. Suivante's key reaches it
 -- only when no override took the key (ToolsLive's keySync).

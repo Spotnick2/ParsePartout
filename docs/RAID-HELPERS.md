@@ -455,6 +455,12 @@ its key in its top right, the way action bars do (`ActionBarActionButtonMixin:Up
     in combat, and secure code can't read the cover there (an unprotected frame:
     `RestrictedFrames.lua`'s `GetHandleFrame` refuses it in combat). An armed ping layer stays
     up the same way, until its click or a right click. Both go at the fight's end.
+    Until then the off is shown as pending, never as done (Codex's follow-up on #232):
+    - **A chat line, once:** what still answers.
+    - **The cover's tooltip:** the same.
+    - **The Options page:** a line under the switch (`Gate.ToolsPending()`, from the plugin's
+      `Live.PendingOff()`: off, and the bar shown, the key set or a layer open). It goes by
+      itself when the fight ends.
   - **The group gone in a fight:** the bar's driver hides it, and the bar's wrapped `OnHide`
     hides the layer with it, in secure code (Codex on #232).
 
