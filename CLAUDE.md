@@ -62,7 +62,7 @@ it**, so every player-facing mention gives its page,
 The guild crafters (#8: who in the guild can make an item, our own tab in the profession window,
 the Armory pack's recipes) shipped in v1.3.0: `docs/CRAFTERS.md` (the plan, reviewed with Codex to
 consensus, and its in-game checklist, section 11). Its recipe data is the shared library
-**LibForeverRecipes-1.0** (`..\LibForeverRecipes`, public, r11: build 1.60.1.71427's data with Blizzard's server hotfixes, the 2026-12-15 recipe list, #144, less seven spells that aren't recipes, #251; earlier, #86, the
+**LibForeverRecipes-1.0** (`..\LibForeverRecipes`, public, r11: build 1.60.1.71542's data with Blizzard's server hotfixes, the 2026-12-19 recipe list, less seven spells that aren't recipes, #251; r9 was 71427's and the 2026-12-15 list, #144; earlier, #86, the
 client's own skill levels, #108, each recipe's station and tools, #112, how many items it
 makes, `yield`, #121: Parse Partout doesn't read it yet, but Glass House reads the copy we load.
 r6 and r7 bring the recipes Forever added after 2026-09-29, such as Enchant Boots - Speed;
