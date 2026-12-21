@@ -317,6 +317,8 @@ what is already known, so the probe reads only the gap.
   is success, 3 a throttle, 5 not grouped (NodeRadar, 70790); the Chat restriction goes active at
   a boss (GlassActionBars), so the boss is the gap. RAID echoes to its sender (NodeRadar), so
   each message carries the session's random tag and a receipt is saved as `self` or `peer`.
+  Refused on 2026-12-20. **M8b**, from the next raid night: one more, 5 s after a kill or a wipe,
+  for the sends between pulls (#196, #212, #213).
 - **M9** A raid member's real death and return in combat: `UNIT_DIED` for a player, then
   `UnitIsDeadOrGhost`, `INCOMING_RESURRECT_CHANGED`, `UnitHasIncomingResurrection` and the return
   (#202, #212). Known: the combat log is forbidden (Stakeout); `UNIT_DIED` carries a GUID for

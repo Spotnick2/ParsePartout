@@ -19,7 +19,8 @@
 -- window and the restriction states, reads the raid's members by token
 -- (raidN, never a name or a GUID: shapes, classes and counts only), and at
 -- 10 s into each encounter sends ONE test message on RAID (the test prefix),
--- which the other armed client records. Never GUILD or a channel, never chat,
+-- and one more 5 s after its end (a kill or a wipe: does it get through
+-- between pulls?), which the other armed client records. Never GUILD or a channel, never chat,
 -- never a link saved. Each encounter's end also keeps its list of boss units
 -- (#256): their NPC ids, names and health left, when they read plainly.
 
@@ -34,6 +35,8 @@ local SNAPS = 80              -- a night: ready checks, then each boss every 30 
 local EVERY = 30              -- seconds between an encounter's snapshots
 local AURAS = 40
 local ENDS = 40               -- encounter ends kept, apart from the log (it rolls over in a night)
+local AFTER = 5               -- seconds after an encounter's end for its message
+local SENDS = 80              -- sends kept, apart from the log too (and twice as many receipts: echoes)
 local UNITS = 10              -- boss units read at an encounter's end
 -- Judgement of Wisdom, every id the client's SpellName names so at 71542.
 local JOW = { [20186] = true, [20268] = true, [20352] = true, [20353] = true,
@@ -56,6 +59,7 @@ local function db()
     d.received = d.received or {}
     d.healers = d.healers or {}
     d.ends = d.ends or {}
+    d.sends = d.sends or {}
     return d
 end
 
@@ -353,12 +357,19 @@ local deadWas = {}            -- [unit] = dead, for the transitions (M9)
 -- message carries this session's random tag, so a receipt is told "self" or
 -- "peer" here and only that word is saved, never the tag or a sender.
 local TAG = tostring(math.random(100000, 999999))
-local function sendRaid(id)
+-- `when`: boss (10 s in), kill or wipe (AFTER s after the end), or end (a
+-- result that is neither). The lockdown is read just before, never obeyed:
+-- what the send answers is the question.
+local function sendRaid(when, id)
     sent = sent + 1
-    local text = string.format("RS boss %s %d %s", show(id), sent, TAG)
+    local text = string.format("RS %s %s %d %s", when, show(id), sent, TAG)
+    local lock = val(Probe:Try("InChatMessagingLockdown", lib("C_ChatInfo", "InChatMessagingLockdown")))
     local ok, res = Probe:Try("SendAddonMessage RAID", lib("C_ChatInfo", "SendAddonMessage"), PREFIX, text, "RAID")
-    log("SENT", string.format("RS boss %s %d, combat %s, ok %s, result %s", show(id), sent, tostring(inCombat()), tostring(ok), show(res)),
-        { sentOK = ok and not secret(res) and res == SUCCESS })
+    local sends = db().sends
+    sends[#sends + 1] = { when = when, id = show(id), n = sent, result = val(ok, res), lockdown = lock, combat = inCombat(), at = time() }
+    while #sends > SENDS do table.remove(sends, 1) end
+    log("SENT", string.format("RS %s %s %d, combat %s, lockdown %s, ok %s, result %s", when, show(id), sent, tostring(inCombat()), lock,
+        tostring(ok), show(res)), { sentOK = ok and not secret(res) and res == SUCCESS })
 end
 
 local function pollDead()
@@ -417,13 +428,18 @@ ev:SetScript("OnEvent", function(_, name, ...)
             show(size), tostring(inCombat())), { encounterID = id })
         fightAt, lastSnapAt = GetTime(), GetTime()
         C_Timer.After(5, function() if armed and encounter == mine then snapshot("encounter +5 s") end end)
-        C_Timer.After(10, function() if armed and encounter == mine then sendRaid(id) end end)
+        C_Timer.After(10, function() if armed and encounter == mine then sendRaid("boss", id) end end)
     elseif name == "ENCOUNTER_END" then
         local id, bossName, difficulty, size, success = ...
         encounter = encounter + 1
+        local mine = encounter
         fightAt, lastSnapAt = nil, nil
         log(name, string.format("%s %s, success %s, combat %s", show(id), show(bossName), show(success), tostring(inCombat())))
         encounterUnits(...)
+        local when = "end"
+        if not secret(success) then when = success == 1 and "kill" or success == 0 and "wipe" or "end" end
+        -- A new pull or a disarm within AFTER s cancels it.
+        C_Timer.After(AFTER, function() if armed and encounter == mine then sendRaid(when, id) end end)
     elseif name == "UNIT_DIED" then
         local guid = ...
         local kind = secret(guid) and "secret" or (type(guid) == "string" and guid:match("^(%a+)%-") or show(guid))
@@ -447,14 +463,14 @@ ev:SetScript("OnEvent", function(_, name, ...)
             log("RECEIVED", "a secret text on " .. show(channel))
             return
         end
-        local id, n, tag = text:match("^RS boss (%S+) (%d+) (%d+)$")
+        local when, id, n, tag = text:match("^RS (%a+) (%S+) (%d+) (%d+)$")
         if id then
-            local r = { id = id, n = tonumber(n), channel = show(channel), combat = inCombat(), at = time(),
+            local r = { when = when, id = id, n = tonumber(n), channel = show(channel), combat = inCombat(), at = time(),
                         from = tag == TAG and "self" or "peer" }
             local list = db().received
             list[#list + 1] = r
-            while #list > 50 do table.remove(list, 1) end
-            log("RECEIVED", string.format("boss %s #%s from %s on %s, combat %s", id, n, r.from, r.channel, tostring(r.combat)))
+            while #list > 2 * SENDS do table.remove(list, 1) end
+            log("RECEIVED", string.format("%s %s #%s from %s on %s, combat %s", when, id, n, r.from, r.channel, tostring(r.combat)))
         end
     else
         log(name, nil)
@@ -490,9 +506,15 @@ end
 
 local function report()
     local d = db()
-    say(string.format("%d records, %d snapshots, %d messages received, %d healer reads, %d encounter ends", #d.log, #d.snaps, #d.received, #d.healers, #d.ends))
+    say(string.format("%d records, %d snapshots, %d messages received, %d healer reads, %d encounter ends, %d sends", #d.log, #d.snaps, #d.received, #d.healers, #d.ends, #d.sends))
     for _, e in ipairs(d.log) do say(string.format("#%d %s %s", e.n, e.kind, e.detail or "")) end
     for _, r in ipairs(d.ends) do say("end " .. describeEnd(r)) end
+    for _, s in ipairs(d.sends) do
+        say(string.format("sent %s %s #%d: result %s, lockdown %s, combat %s", s.when, s.id, s.n, s.result, s.lockdown, tostring(s.combat)))
+    end
+    for _, r in ipairs(d.received) do
+        say(string.format("received %s %s #%d from %s, combat %s", r.when or "boss", r.id, r.n, r.from, tostring(r.combat)))
+    end
 end
 Probe:Command("soir", function(args)
     args = type(args) == "string" and args:lower() or ""

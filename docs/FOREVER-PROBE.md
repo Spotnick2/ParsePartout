@@ -84,6 +84,7 @@ timeout records a FAIL).
 | **M13**, what run #844 left open (the rest: Measured, below): a plain member's clicks **out of combat** (run #844's "member" was still assistant: handing the lead keeps it); the bar shown again when invited back and the group converted to a raid (step 53 read it while still a party); `DoReadyCheck` and `DoCountdown` from an assistant **in combat** | The raid tools bar (#206): its tooltips and greying, its re-show, « Appel » and « Pull » in a fight. | the bar's own in-game check (RAID-HELPERS.md 8.6) |
 | **M16b**, what the raid night left open: the report works in the raid (the owner, 2026-12-20); a member in another zone, and the automatic `READY_CHECK` path (a check from the raid frame or `/readycheck`, not « Appel » or « Buffs »), weren't noted | The report's « unknown » rule across a zone, and its automatic post in an instance (#205). | the report's next raid nights |
 | **M10b** (#256) `ENCOUNTER_END`'s sixth argument, `encounterUnitStatus`: there, filled and readable at a raid boss, at a kill and at a wipe? Documented (71542) as the encounter's boss units, each a `creatureID`, a `creatureName` and a `remainingHealthPercent` | A boss's NPC id (every creature GUID read in an instance was secret, M6c) and its health at a wipe. Nothing is designed on it before it's read. | raidsoir, the next raid night |
+| **M8b** A RAID addon message 5 s after a kill and after a wipe: its result, `InChatMessagingLockdown()`, and whether the other client gets it | Sends between pulls: #212 after a wipe, #213 after a kill, #196's announcement. | raidsoir, the next raid night, both clients armed |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -336,8 +337,10 @@ at 0 and 1 at 0.01, into `UnitPowerPercent`, the result's `GetRGBA` alpha straig
 and never indexed or compared), each member's class, power type, alpha and `SetAlpha`'s result
 counted together (`byClass`; a class and power bucket with mixed results says nothing about a
 healer without a targeted read), the main hand's temporary enchant), each encounter's start and end (snapshots 5 s
-in, then every 30 s until its end; one `RS boss <id> <n> <tag>` on RAID 10 s in, cancelled by an
-earlier end; RAID echoes to its sender (NodeRadar) and both clients send, so the session's
+in, then every 30 s until its end; one `RS boss <id> <n> <tag>` on RAID 10 s in, and one `RS kill`
+or `RS wipe` 5 s after its end (M8b), each send kept with its result and
+`InChatMessagingLockdown()`, the newest 80; an
+earlier end cancels the first, a new pull the second; RAID echoes to its sender (NodeRadar) and both clients send, so the session's
 random tag tells a receipt `self` or `peer`, and only that word is saved), each end's list of
 boss units (#256, M10b: the argument absent, nil, secret, raised or a table; for each entry, each
 field's shape and its value when plain, the names of its keys when none is a documented one; the
@@ -615,7 +618,8 @@ whole** (0, 12, 10, 10, 11 and 10).
     in trash combat.
 
   **Not measured:** any send between the pulls. That a message gets through before a pull, after a
-  wipe or after a kill is inferred from the restriction being off, not seen.
+  wipe or after a kill is inferred from the restriction being off, not seen (M8b, the next raid
+  night).
 - **M2, the ready check.** The fields the watcher read were plain: `READY_CHECK`'s time left, and
   `READY_CHECK_CONFIRM`'s unit and answer. It drops `READY_CHECK`'s initiator and doesn't read
   `READY_CHECK_FINISHED`'s argument, `preempted` in the 71542 dump: both are unmeasured, and a
