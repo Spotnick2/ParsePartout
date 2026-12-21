@@ -52,7 +52,7 @@ for _, pair in ipairs({ { "Wire.lua", "Comm.lua" }, { "Version.lua", "Versions.l
                         { "Crafters.lua", "CraftersLive.lua" }, { "CraftersData.lua", "CraftersLive.lua" }, { "CraftersSlots.lua", "CraftersLive.lua" }, { "CraftersNeeds.lua", "CraftersLive.lua" }, { "Roster.lua", "CraftersLive.lua" },
                         { "Armory.lua", "CraftersLive.lua" }, { "CraftersLive.lua", "CraftersTab.lua" }, { "CraftersTab.lua", "CraftersPanel.lua" },
                         { "Annuaire.lua", "CraftersPanel.lua" }, { "CraftersPanel.lua", "Options.lua" },
-                        { "Roster.lua", "CoreLeadGate.lua" }, { "CoreLeadGate.lua", "Options.lua" }, { "CoreLeadGate.lua", "RaidGate.lua" }, { "RaidGate.lua", "Options.lua" },
+                        { "Roster.lua", "CoreLeadGate.lua" }, { "CoreLeadGate.lua", "Options.lua" }, { "CoreLeadGate.lua", "RaidGate.lua" }, { "RaidGate.lua", "Options.lua" }, { "ConsumablesData.lua", "Consumables.lua" }, { "Consumables.lua", "ConsumablesOwn.lua" }, { "Roster.lua", "ConsumablesOwn.lua" }, { "ConsumablesOwn.lua", "Options.lua" },
                         { "Wire.lua", "Ask.lua" }, { "Ask.lua", "AskLive.lua" }, { "Comm.lua", "AskLive.lua" },
                         { "Wire.lua", "Share.lua" }, { "Share.lua", "ShareLive.lua" }, { "Comm.lua", "ShareLive.lua" }, { "Roster.lua", "ShareLive.lua" },
                         { "Share.lua", "Alts.lua" }, { "Alts.lua", "AltsLive.lua" }, { "Alts.lua", "ChatMains.lua" }, { "ChatMains.lua", "ChatMainsLive.lua" }, { "AltsLive.lua", "ChatMainsLive.lua" }, { "ShareLive.lua", "AltsLive.lua" },
@@ -70,7 +70,7 @@ end
 local PLUGINS = {
     { dir = "Plugins/CoreLead/", name = "ParsePartout_CoreLead" },
     { dir = "Plugins/ItemNames/", name = "ParsePartout_ItemNames", files = { "en.lua", "fr.lua" } },
-    { dir = "Plugins/Raid/", name = "ParsePartout_Raid", files = { "Contract.lua", "Raid.lua", "Repair.lua", "RepairLive.lua", "BuffsData.lua", "Report.lua", "ReportLive.lua", "Tools.lua", "ToolsLive.lua" } },
+    { dir = "Plugins/Raid/", name = "ParsePartout_Raid", files = { "Contract.lua", "Raid.lua", "Repair.lua", "RepairLive.lua", "BuffsData.lua", "Report.lua", "ReportLive.lua", "Tools.lua", "ToolsLive.lua", "ConsumablesRow.lua", "ConsumablesLive.lua", "ConsumablesDemo.lua" } },
 }
 local pkgmeta = io.open(".pkgmeta"):read("*a")
 -- The move-folders block: its indented lines, in any order.

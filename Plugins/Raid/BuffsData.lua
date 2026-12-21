@@ -99,6 +99,7 @@ ns.BuffsData = {
         [25661] = true,  -- Increased Stamina
         [25694] = true,  -- Well Fed
         [25941] = true,  -- Well Fed
+        [29040] = true,  -- Fizzy Energy Drink
         [470361] = true,  -- Increased Spell Damage
         [470367] = true,  -- Increased Healing Power
         [1225778] = true,  -- Well Fed
@@ -114,5 +115,6 @@ ns.BuffsData = {
         [1249523] = true,  -- Well Fed
         [1249926] = true,  -- Well Fed
         [1249927] = true,  -- Well Fed
+        [1319310] = true,  -- Well Fed
     },
 }

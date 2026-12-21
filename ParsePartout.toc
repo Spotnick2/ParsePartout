@@ -46,6 +46,9 @@ ArmorySheet.lua
 Levels.lua
 CoreLeadGate.lua
 RaidGate.lua
+ConsumablesData.lua
+Consumables.lua
+ConsumablesOwn.lua
 ItemNames.lua
 Accounts.lua
 Comm.lua

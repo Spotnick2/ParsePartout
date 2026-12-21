@@ -95,6 +95,9 @@ local function ensureDefaults()
     -- The account's own characters, for the crafters' Vos personnages (#82):
     -- { [GUID] = true }, each one that opened the page with the module on.
     if type(rawget(db, "craftersOwn")) ~= "table" then rawset(db, "craftersOwn", {}) end
+    -- The consumables at the ready check (#197), per character: { [GUID] =
+    -- { on, dungeon, feralTank, ticks } } (ConsumablesOwn.lua).
+    if type(rawget(db, "raidConsumables")) ~= "table" then rawset(db, "raidConsumables", {}) end
     setmetatable(db, { __index = DEFAULTS })
     return db
 end
@@ -119,6 +122,7 @@ function Settings.SetLanguage(choice)
     PP.BankPanel.Refresh()
     PP.CoreLeadGate.Check()     -- the core invites' page, when loaded
     PP.RaidGate.Apply()         -- the raid plugin's texts, when loaded
+    PP.ConsumablesOwn.Tell()    -- the consumables' demo, when it runs
     PP.RaidGate.BindingNames()  -- its keys' names in Key Bindings (#239)
     return true
 end
@@ -408,6 +412,35 @@ function Settings.SetRaidReadyReport(on)
     PP.RaidGate.Apply("tools")
     PP.Options.Refresh()
 end
+-- The player's own consumables (#197), the character's settings: its switch
+-- and the dungeons change where it runs; the rest redraws a row that's up.
+function Settings.SetRaidConsumables(on)
+    PP.ConsumablesOwn.SetOn(on == true)
+    PP.RaidGate.Toggled()
+    PP.Options.Refresh()
+end
+function Settings.SetRaidConsumablesDungeon(on)
+    PP.ConsumablesOwn.SetDungeon(on == true)
+    PP.RaidGate.Toggled()
+    PP.Options.Refresh()
+end
+local function consumablesChanged()
+    PP.RaidGate.Apply("consumables")
+    PP.ConsumablesOwn.Tell()
+    PP.Options.Refresh()
+end
+function Settings.SetRaidConsumablesTick(list, key, on)
+    PP.ConsumablesOwn.SetTick(list, key, on == true)
+    consumablesChanged()
+end
+function Settings.ResetRaidConsumables(list)
+    PP.ConsumablesOwn.Reset(list)
+    consumablesChanged()
+end
+function Settings.SetRaidConsumablesFeralTank(group, on)
+    PP.ConsumablesOwn.SetFeralTank(group, on == true)
+    consumablesChanged()
+end
 Settings.RAID_REPAIR_THRESHOLDS = { 25, 50, 75 }
 -- False for a threshold that isn't one of the choices; the setting is left as it was.
 function Settings.SetRaidRepairThreshold(percent)
@@ -695,6 +728,7 @@ local function slash(msg)
         local which, rest = arg:match("^(%S*)%s*(.-)$")
         if which == "armurerie" or which == "armory" then PP.ArmoryDemo.Start(rest)
         elseif which == "banque" or which == "bank" then PP.BankDemo.Start()
+        elseif which == "conso" or which == "consommables" or which == "consumables" then PP.RaidGate.ConsumablesDemo()
         else PP.GroupesDemo.Start(arg) end
     elseif cmd == "lead" and PP.CoreLeadGate.Available() then
         for _, line in ipairs(PP.CoreLeadGate.Command(arg)) do say(line) end

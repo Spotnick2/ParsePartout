@@ -3,6 +3,29 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.12.0
+
+- **Nouveau : vos consommables à l'appel.** Dans un raid, à chaque appel, une rangée d'icônes
+  au-dessus de la fenêtre du jeu vous montre ce qui est actif et pour combien de temps, ce qui
+  attend dans vos sacs et ce qui manque : flacon, nourriture, élixirs, armes, Pierre de soins.
+  Vous seul la voyez. La liste est celle de votre spécialisation, d'après les guides de Wowhead :
+  cochez ce que vous voulez vérifier dans Options > Parse Partout > **Consommables**. Activé
+  d'office pour les raiders et les rangs au-dessus ; les autres peuvent l'activer. Chaque
+  personnage a ses réglages.
+- **Buffs manquants à l'appel :** le Poisson cuirassé et la Fizzy Energy Drink
+  comptent maintenant comme nourriture de combat.
+
+---
+
+- **New: your consumables at the ready check.** In a raid, at each ready check, a row of icons
+  above the game's window shows you what is active and for how long, what is waiting in your bags
+  and what is missing: flask, food, elixirs, weapons, Healthstone. Only you see it. The list is
+  your specialization's, from Wowhead's guides: tick what you want checked in Options > Parse
+  Partout > **Consumables**. On by default for raiders and the ranks above; the others can turn it
+  on. Each character has its own settings.
+- **Missing buffs at the ready check:** Plated Armorfish and Fizzy Energy Drink now count as
+  combat food.
+
 ## v1.11.0
 
 - **Nouveau : la barre d'outils de raid**, une petite barre de verre doré pour le meneur du raid

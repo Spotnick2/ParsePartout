@@ -23,7 +23,7 @@ sources:
 A candidate stays when one of its auras is a combat stat (COMBAT) above 0.
 Every candidate's auras must be known (COMBAT or OTHER), or the generator
 stops: a new build's food is looked at, not guessed. A HAND id that is gone
-or has no combat aura stops it too.
+or has neither a combat aura nor armour stops it too.
 
 --check exits 1 when BuffsData.lua differs from what it would write.
 """
@@ -56,13 +56,18 @@ HAND = {
     18192: 'Grilled Squid, Increased Agility',
     18194: 'Nightfin Soup, Mana Regeneration',
     22730: 'Runn Tum Tuber Surprise, Increased Intellect',
+    29040: 'Fizzy Energy Drink, mana per 5 (#197)',
+    1319310: 'Plated Armorfish, 150 armour, its amount set by the server (#197)',
 }
 # A stat, mana per 5, spell damage, healing, attack power, ranged attack
 # power, crit.
 COMBAT = {'29', '24', '13', '135', '99', '124', '290'}
+# Forever's armour (the defence elixirs have it). A candidate with it alone is
+# looked at by hand: 1319310 has no amount in the tables.
+ARMOR = {'674'}
 # Known and not a combat stat: none, a dummy, a trigger, a skill, speed,
-# eating and drinking, and Forever's own (674, on 1319310).
-OTHER = {'0', '4', '23', '30', '42', '84', '85', '129', '226', '227', '674'}
+# eating and drinking.
+OTHER = {'0', '4', '23', '30', '42', '84', '85', '129', '226', '227'} | ARMOR
 
 
 def table(name, build):
@@ -153,7 +158,7 @@ def compute_rows(t, build):
     eats = food_spells(t['item'], t['itemeffect'], t['itemxitemeffect'], effects)
     candidates = set(names.get(WELL_FED, [])) | triggered(eats, effects)
     for i in HAND:
-        if i not in effects or not combat(effects[i]):
+        if i not in effects or not (combat(effects[i]) or any(e['EffectAura'] in ARMOR for e in effects[i])):
             sys.exit('HAND id %d (%s) is gone or has no combat aura at %s' % (i, HAND[i], build))
     food, unknown = set(HAND), []
     for c in sorted(candidates):

@@ -945,7 +945,7 @@ Two characters grouped, then a raid group, in the open world, then in a raid ins
 
 ## 10. Step 4b: the player's own consumables at the ready check (#197)
 
-**A plan; nothing is built.** A row of icons above the game's ready check window says what the
+**Built (#197), not yet seen in a raid** (10.8). A row of icons above the game's ready check window says what the
 player has running and what they forgot. It's private: nothing is sent or said in chat.
 
 The owner's design (2026-12-21): **a list of consumables the player ticks on or off in the
@@ -1104,11 +1104,12 @@ aura with no amount.
 ### 10.6 In the addon
 
 - **In Parse Partout**, since the settings page needs them with the plugin unloaded:
-  `ConsumablesData.lua`, and **`Consumables.lua`**, pure, every client call injected: `Spec(reads)`,
-  `Needs(class, spec, ticks, level)`, `Tiles(needs, reads)`. It has its own short walk of the
+  `ConsumablesData.lua`; **`Consumables.lua`**, pure, every client call injected: `Lines(list)`,
+  `Specs(reads)`, `Tiles(list, class, ticked, reads)`; and **`ConsumablesOwn.lua`**, the character's side: its
+  settings, the switch by rank, the talents' reads, the items' names and icons. It has its own short walk of the
   player's auras to the first empty index, ids with their expiry; the group report's walk
   (`Report.Walk`) stays as it is.
-- **In the plugin**, `Plugins/Raid/ConsumablesLive.lua`, the row: a feature of the framework,
+- **In the plugin**, `Plugins/Raid/ConsumablesRow.lua`, the drawing alone, and `ConsumablesLive.lua`, the row: a feature of the framework,
   `consumables`, in `Gate.FEATURES` with its switch, for the character played (below), in raids, and in dungeons when chosen.
   - `READY_CHECK` shows the row, whoever started the check, the player included, and its payload is
     never read. A second check while the row is up starts it afresh. One that comes in combat
@@ -1141,8 +1142,8 @@ aura with no amount.
   - `on` set, `true` or `false`, wins everywhere, outside the guild too. A click back to the
     rank's default clears it, as for the ticks.
   - In `RaidGate.lua`, a feature's `setting` and a `where` value may be a **function** (today a name):
-    this feature's two read the character's settings. The gate also listens to `Roster.OnChange`, since the roster
-    can arrive after `PLAYER_ENTERING_WORLD`: it checks again only when this answer changed. The
+    this feature's two read the character's settings. `ConsumablesOwn.lua` listens to `Roster.OnChange`, since the roster
+    can arrive after `PLAYER_ENTERING_WORLD`: the gate checks again only when this answer changed. The
     other features' rules don't move.
 - **No item is used from the row**: that needs secure buttons, which is what Apotheca is for. With
   Apotheca loaded the row works the same; nothing is read from it.
@@ -1155,7 +1156,8 @@ aura with no amount.
 
 ### 10.7 Tests
 
-`tests/test_raid_consumables.lua` and `Tools/tests/test_raid_consumables.py`, mutation-tested:
+`tests/test_raid_consumables.lua` (the data and the core), `tests/test_raid_consumables_live.lua` (the client's
+side, the page, the demo) and `Tools/tests/test_raid_consumables.py`, mutation-tested:
 - **States:** each one per kind of need; unknown with an empty bag; an aura secret, raising or cut
   off halfway, a secret expiry; the 10 minute edge; an effect that doesn't expire; an unreadable
   count beside a positive one.
@@ -1178,6 +1180,18 @@ aura with no amount.
 - **The generator** on invented data: each reason to stop, order and levels, all 28 lists present.
 
 ### 10.8 In game (its PR)
+
+**The demo first: `/pp demo conso`** (dev builds, anywhere out of combat; the owner, 2026-12-21: nothing
+is used up to test this). `Plugins/Raid/ConsumablesDemo.lua`: a stand-in for the game's ready check
+window, where the real one shows, with the real row above it, its rules and tooltips too; only the
+reads are invented. Under it, buttons:
+- **the nine classes and every spec**, feral's two lists;
+- **what the character has**: a bit of each, all in the bags, all ready, empty bags, unreadable;
+- a mage's and a priest's buffs on, a warlock in the group, level 40, dual spec;
+- **Voir ses réglages**: the settings page, which is the invented character's while the demo runs:
+  a tick changes the row at once, and nothing is saved. The switch and the dungeons stay the player's own.
+
+A fight closes it. What it can't show is what the client itself answers, below.
 
 First, on a raider and on a member: on for one, off for the other, and each character with its own ticks. The settings page on several classes and specs: the right spec and list, names in the client's language.
 Then in a dungeon group with both clients, « Aussi dans les donjons » on:
