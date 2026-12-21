@@ -80,10 +80,9 @@ timeout records a FAIL).
 | **B6** `GetGuildBankMoney()`: readable or secret | Gold in a snapshot. | banque procedure |
 | **B7** `GetGuildInfo`'s rank index against the roster's own row, in Parse Partout and in a core's bank guild | The snapshot's `rank` (section 3). Names are never saved: "Parse Partout" or "another guild". | banque procedure |
 | **B8** A whole read: time and allocations | The recorder's frame budget. | banque procedure |
-| **M6c** A repair bot seen nearby in a raid: `NAME_PLATE_UNIT_ADDED`, the target and the mouseover; the GUID plain or secret, its NPC id (14337, 254695, 277849), `UnitPlayerControlled`, combat, the friendly nameplates CVar; per instance type, creature GUIDs seen and secret | The repair bot (#196), seen by each client, nothing sent (the owner: Stakeout's way). The engineer's own cast stays unmeasured: the owner has no bot. | the probe's passive watcher, always on (`/fp partout raid` reports it) |
+| **M6b**, the engineer's part: the bot's summon cast on the engineer's own client (22700, 1307385 or 1324661), its spell id plain out of combat in a raid | The repair bot (#196), announced by the engineer's client since M6c (Measured, below). The owner has no bot. | #196's own in-game check, with an engineer |
 | **M13**, what run #844 left open (the rest: Measured, below): a plain member's clicks **out of combat** (run #844's "member" was still assistant: handing the lead keeps it); the bar shown again when invited back and the group converted to a raid (step 53 read it while still a party); `DoReadyCheck` and `DoCountdown` from an assistant **in combat** | The raid tools bar (#206): its tooltips and greying, its re-show, « Appel » and « Pull » in a fight. | the bar's own in-game check (RAID-HELPERS.md 8.6) |
-| **M2 M3 M5 M8 to M12** A raid night: the ready check's statuses by `raidN`, the restriction states and aura walks at it, roles, power type, max and the colour curve's alpha path by `raidN`, class with power and alpha path, a targeted healer read whole (optional), snapshots every 30 s of each encounter, a RAID test message 10 s into each encounter, deaths and resurrections by poll and event, `ENCOUNTER_START`/`END` with a wipe, Judgement of Wisdom on `boss1` by id, the loot window by shape | The ready-check, cooldown and death features (#205, #197, #198, #199, #202, #204, #211, #212, #213) and #203: only what no sibling measured (docs/RAID-HELPERS.md section 5). | raidsoir, passive: each client asks to arm on entering a raid instance |
-| **M16b** The ready check's report inside a raid **instance**, out of combat: a RAID line from the click and from `READY_CHECK`, and `InChatMessagingLockdown()` there (M16 ran in the open world) | Whether the automatic report for a check started elsewhere holds in an instance (#205). | the report's own first raid night |
+| **M16b**, what the raid night left open: the report works in the raid (the owner, 2026-12-20); a member in another zone, and the `READY_CHECK` path told apart from the click, weren't noted | The report's « unknown » rule across a zone (#205). | the report's next raid nights |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -594,6 +593,60 @@ lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
 
+### The raid night (#194): raidsoir, M2 M3 M5 M8 to M12, and M6c's counts (2026-12-20, 71542)
+
+One of the owner's clients, a 10-player raid (map 3052, difficulty 243), 20:24 to the `/reload` at
+22:26: two bosses killed (3487, 3485), then five wipes on 3490. The watcher keeps 300 records, so
+the first boss has only its snapshots; the module's `/fp` log covers the rest from 21:04. The
+client's own combat log is the ground truth: **the player deaths match on all six pulls recorded
+whole** (0, 12, 10, 10, 11 and 10).
+
+- **M8, an addon message at a boss: refused.** Six pulls, one RAID message 10 s into each: result
+  **11** (`AddOnMessageLockdown`) every time, nothing received. The Chat restriction
+  (`ADDON_RESTRICTION_STATE_CHANGED` type 5) turns on with `ENCOUNTER_START`, before combat, and
+  off with `ENCOUNTER_END`, never at a ready check or in trash combat. Nothing goes out during a
+  boss fight; before the pull and after the wipe or the kill, nothing restricts it.
+- **M2, the ready check.** `READY_CHECK`, `READY_CHECK_CONFIRM` and `READY_CHECK_FINISHED` came
+  with plain payloads. `GetReadyCheckStatus(raidN)` is plain for all ten: at `READY_CHECK` one
+  `ready` and nine `waiting`, at `READY_CHECK_FINISHED` already nil for everyone, so
+  the answers have to be kept as they come. A member of the player's own subgroup
+  confirms twice, as `partyN` and as `raidN`. Everyone answered ready in the six checks logged;
+  `notready` is shown by GlassRaidFrames from the same call (the owner, in game).
+- **M3, auras at the ready check: readable.** `ShouldAurasBeSecret()` false and every aura plain,
+  the player's (13 to 18) and another member's (17 to 22), at each check, between pulls, with the
+  Map restriction (type 4) on. In all 53 snapshots of a boss fight it's true and the first
+  index read raises, the player's own included. The main hand's temporary enchant is readable in
+  both.
+- **M5, healers and mana.** `UnitGroupRolesAssigned(raidN)` is plain, in combat too: 2 TANK, 2
+  HEALER, 6 DAMAGER, the same all night (the combat log has two main healers; the probe doesn't
+  tie a role to a player). `UnitPowerType` is plain (a druid's follows the form). `UnitPowerMax`
+  is plain for the player only, secret for the nine others. The alpha path (`UnitPowerPercent`
+  with a colour curve, its alpha into `SetAlpha`) took on every member, in and out of combat,
+  the alpha secret: a mana bar or a fade can be drawn, never compared.
+- **M9, deaths and returns.** `UNIT_DIED` carries a plain Player GUID for a member, and
+  `UnitIsDeadOrGhost(raidN)` polled once a second in combat sees the death and the return. Each
+  Rebirth at a boss (21:28, 22:00) gave `INCOMING_RESURRECT_CHANGED` true, then false, and the
+  return, the event on `partyN` and `raidN` both. Three returns had no resurrection in the combat log and
+  no incoming event (one was a shaman's, 10 s after the death: Reincarnation, by inference): the
+  poll sees every return, the event only a cast one. Nothing says who cast it.
+- **M10, the encounter's events.** Plain at a kill and at a wipe: `success` 1 (still in combat)
+  and 0 (out of combat, about 6 s after `PLAYER_REGEN_ENABLED` at the longest). `ENCOUNTER_START` comes about 3 s
+  before the player's combat. No `BOSS_KILL`.
+- **M11, Judgement of Wisdom: unreadable.** The combat log has it on enemies in every pull (20355),
+  while the target's debuffs raised at the first index in every boss snapshot with a target.
+  `boss1` was never seen as a readable existing unit.
+- **M12, the loot.** Under master loot (method 2), a killed boss's corpses gave `LOOT_READY`,
+  `LOOT_OPENED` and a second `LOOT_READY`, `GetLootSlotLink` a plain string and
+  `GetLootSourceInfo` a plain Creature GUID. A slot without a link answers nil. One client only:
+  the second one didn't record.
+- **M6c, creature GUIDs are secret in instances.** Since the watcher was added: raids **1,345 of
+  1,345** non-player units with a secret GUID, dungeons **2,631 of 2,631**, the open world **0 of
+  3,797**. Tonight's `UNIT_DIED` for trash was secret too, one for each creature death in the
+  combat log from 22:20 to 22:25. So an NPC can't be known by its id inside an instance. No
+  bot was witnessed, so nothing shows whether a friendly one would be exempt; #196 goes by the
+  engineer's own announcement instead (the owner, 2026-12-20). Another member's
+  cast is mostly secret there (5,211 of 6,391 in raids).
+
 ### Marks by key and ground markers (#241, #242): the marqueurs procedure, M15 (2026-12-19, 71542)
 
 Run #879, the owner's two clients in a raid group of two, this one the leader, outside a town.
@@ -829,7 +882,7 @@ Orgrimmar, then Ragefire Chasm (instance id 389). All 24 steps ran but the repai
   invited back. The sender receives its own PARTY message too: a handler skips the player's own.
   `GROUP_LEFT` and `GROUP_JOINED` both fired inside the instance on both clients, category 1, a
   party GUID each time. The repair bot's own cast wasn't measured: the owner has no bot to
-  cast. #196 now goes by sight instead (M6c, the probe's passive watcher).
+  cast. #196 then went by sight (M6c), until the raid night of 2026-12-20 closed that way.
 - Step 9's text said "Press Run" where the button reads Cancel (the owner's note): fixed in
   rev 3. Step 6 was ended by hand once; the log has `READY_CHECK_FINISHED` on both clients.
 
