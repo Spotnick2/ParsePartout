@@ -82,7 +82,7 @@ timeout records a FAIL).
 | **B8** A whole read: time and allocations | The recorder's frame budget. | banque procedure |
 | **M6b**, the engineer's part: the bot's summon cast on the engineer's own client (22700, 1307385 or 1324661), its spell id plain out of combat in a raid | The repair bot (#196), announced by the engineer's client since M6c (Measured, below). The owner has no bot. | #196's own in-game check, with an engineer |
 | **M13**, what run #844 left open (the rest: Measured, below): a plain member's clicks **out of combat** (run #844's "member" was still assistant: handing the lead keeps it); the bar shown again when invited back and the group converted to a raid (step 53 read it while still a party); `DoReadyCheck` and `DoCountdown` from an assistant **in combat** | The raid tools bar (#206): its tooltips and greying, its re-show, « Appel » and « Pull » in a fight. | the bar's own in-game check (RAID-HELPERS.md 8.6) |
-| **M16b**, what the raid night left open: the report works in the raid (the owner, 2026-12-20); a member in another zone, and the `READY_CHECK` path told apart from the click, weren't noted | The report's « unknown » rule across a zone (#205). | the report's next raid nights |
+| **M16b**, what the raid night left open: the report works in the raid (the owner, 2026-12-20); a member in another zone, and the automatic `READY_CHECK` path (a check from the raid frame or `/readycheck`, not « Appel » or « Buffs »), weren't noted | The report's « unknown » rule across a zone, and its automatic post in an instance (#205). | the report's next raid nights |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -601,13 +601,22 @@ the first boss has only its snapshots; the module's `/fp` log covers the rest fr
 client's own combat log is the ground truth: **the player deaths match on all six pulls recorded
 whole** (0, 12, 10, 10, 11 and 10).
 
-- **M8, an addon message at a boss: refused.** Six pulls, one RAID message 10 s into each: result
-  **11** (`AddOnMessageLockdown`) every time, nothing received. The Chat restriction
-  (`ADDON_RESTRICTION_STATE_CHANGED` type 5) turns on with `ENCOUNTER_START`, before combat, and
-  off with `ENCOUNTER_END`, never at a ready check or in trash combat. Nothing goes out during a
-  boss fight; before the pull and after the wipe or the kill, nothing restricts it.
-- **M2, the ready check.** `READY_CHECK`, `READY_CHECK_CONFIRM` and `READY_CHECK_FINISHED` came
-  with plain payloads. `GetReadyCheckStatus(raidN)` is plain for all ten: at `READY_CHECK` one
+- **M8, a RAID addon message at a boss: refused.** Two separate observations:
+  - **The sends.** Six pulls, one RAID message 10 s into each, from the one client that recorded:
+    result **11** (`AddOnMessageLockdown`) every time, and no echo on that client (RAID echoes to
+    its sender). The other client didn't record, so nothing says what it received. No other
+    channel was tried.
+  - **The restriction.** The Chat restriction (`ADDON_RESTRICTION_STATE_CHANGED` type 5) turned on
+    with `ENCOUNTER_START`, before combat, and off with `ENCOUNTER_END`, never at a ready check or
+    in trash combat.
+
+  **Not measured:** any send between the pulls. That a message gets through before a pull, after a
+  wipe or after a kill is inferred from the restriction being off, not seen.
+- **M2, the ready check.** The fields the watcher read were plain: `READY_CHECK`'s time left, and
+  `READY_CHECK_CONFIRM`'s unit and answer. It drops `READY_CHECK`'s initiator and doesn't read
+  `READY_CHECK_FINISHED`'s argument, `preempted` in the 71542 dump: both are unmeasured, and a
+  results panel needs `preempted` for a second check that cuts the first one short.
+  `GetReadyCheckStatus(raidN)` is plain for all ten: at `READY_CHECK` one
   `ready` and nine `waiting`, at `READY_CHECK_FINISHED` already nil for everyone, so
   the answers have to be kept as they come. A member of the player's own subgroup
   confirms twice, as `partyN` and as `raidN`. Everyone answered ready in the six checks logged;
@@ -629,7 +638,8 @@ whole** (0, 12, 10, 10, 11 and 10).
   return, the event on `partyN` and `raidN` both. Three returns had no resurrection in the combat log and
   no incoming event (one was a shaman's, 10 s after the death: Reincarnation, by inference): the
   poll sees every return, the event only a cast one. Nothing says who cast it.
-- **M10, the encounter's events.** Plain at a kill and at a wipe: `success` 1 (still in combat)
+- **M10, the encounter's events.** The id, the name and `success` are plain at a kill and at a wipe
+  (`ENCOUNTER_END`'s `encounterUnitStatus` wasn't read): `success` 1 (still in combat)
   and 0 (out of combat, about 6 s after `PLAYER_REGEN_ENABLED` at the longest). `ENCOUNTER_START` comes about 3 s
   before the player's combat. No `BOSS_KILL`.
 - **M11, Judgement of Wisdom: unreadable.** The combat log has it on enemies in every pull (20355),
@@ -639,10 +649,11 @@ whole** (0, 12, 10, 10, 11 and 10).
   `LOOT_OPENED` and a second `LOOT_READY`, `GetLootSlotLink` a plain string and
   `GetLootSourceInfo` a plain Creature GUID. A slot without a link answers nil. One client only:
   the second one didn't record.
-- **M6c, creature GUIDs are secret in instances.** Since the watcher was added: raids **1,345 of
-  1,345** non-player units with a secret GUID, dungeons **2,631 of 2,631**, the open world **0 of
+- **M6c, every creature GUID read in an instance was secret.** Since the watcher was added, reads of
+  a non-player unit (one for each nameplate, target or mouseover, so the same NPC can count several
+  times): raids **1,345 secret of 1,345**, dungeons **2,631 of 2,631**, the open world **0 of
   3,797**. Tonight's `UNIT_DIED` for trash was secret too, one for each creature death in the
-  combat log from 22:20 to 22:25. So an NPC can't be known by its id inside an instance. No
+  combat log from 22:20 to 22:25. So none of the NPCs read there could be known by its id. No
   bot was witnessed, so nothing shows whether a friendly one would be exempt; #196 goes by the
   engineer's own announcement instead (the owner, 2026-12-20). Another member's
   cast is mostly secret there (5,211 of 6,391 in raids).
@@ -770,7 +781,8 @@ wanted RAID, failed on that alone). No action was blocked and the client gave no
   - the other client's 2383 (Find Herbs), 13032 (Ice Barrier) and 1326891 (Frigid Power).
 
 So the report can be posted from the click and from `READY_CHECK`, out of an instance. Inside a
-raid instance it is still unmeasured (M16b). There the report reads `InChatMessagingLockdown()`
+raid instance the owner saw it work (2026-12-20), without noting which of the two posted it: the
+`READY_CHECK` path is still to be seen there (M16b). There the report reads `InChatMessagingLockdown()`
 before each line and sends nothing while it is true, as Method Raid Tools does.
 
 ### A ping without a target (#236): the signaux procedure, M14 (2026-12-19, 71542)

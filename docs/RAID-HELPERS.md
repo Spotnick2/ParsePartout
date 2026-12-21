@@ -28,10 +28,13 @@ Measured (porting guide; the sibling repos' probes):
 - **`SetRaidTarget` is protected**: a secure button's macro (`/tm <n>`) places a mark on a click.
 - **Addon messages**: PARTY and RAID delivery, echo, sender and throttling were measured in
   open-world combat (70790); GUILD and WHISPER in a dungeon, trash combat included (71139).
-  **In a raid's boss encounter they're refused** (M8, 2026-12-20): result 11, from
-  `ENCOUNTER_START` to `ENCOUNTER_END`. Before the pull and after the end they aren't restricted.
-- **A creature's GUID is secret in raids and dungeons** (M6c: every one read), so no NPC is known
-  by its id there.
+  **At a raid boss, RAID is refused** (M8, 2026-12-20): result 11, 10 s into each of six pulls;
+  the other channels weren't tried. The Chat restriction runs from `ENCOUNTER_START` to
+  `ENCOUNTER_END`. No message was sent between the pulls, so **a send after a boss waits for the
+  Chat restriction to clear**, not for `ENCOUNTER_END` (which can be missing, below), and its
+  delivery is checked in game by the first feature that needs it.
+- **A creature's GUID read secret in raids and dungeons** (M6c: every read, 3,976 of them), so no
+  NPC seen there could be known by its id.
 - **Chat, from Guildy's notes (GPL-3.0, behaviour only; not yet measured by us):** an addon can
   post in guild chat only inside a key press or a click (from a timer or an event it's
   `ADDON_ACTION_BLOCKED`), and in instances and encounters chat texts and senders can be secret.
@@ -55,14 +58,14 @@ it, because they're used in town.
 | Step | Issues | Why here |
 |---|---|---|
 | 1. The plugin and the repair warning | #194, #195 | The foundation, proved end to end by the smallest feature: one read of the player's own gear, on by default. Needs M0 and M1. |
-| 2. The repair bot | #196 | On by default. **Announced by the engineer's own client** (the owner, 2026-12-20): it knows its own summon cast (22700, 1307385 or 1324661; the player's own spell id stays plain, M7) and tells the group by addon message (section 3.5, M6b), out of combat, where messages aren't restricted. A bot from a player without Parse Partout goes unseen. Seeing it (the owner's first choice, 2026-12-17, Stakeout's way) needs its NPC id, and every creature GUID read secret in raids and dungeons (M6c, 2026-12-20). The engineer's cast itself is unmeasured: the owner has no bot. |
+| 2. The repair bot | #196 | On by default. **Announced by the engineer's own client** (the owner, 2026-12-20): it knows its own summon cast (22700, 1307385 or 1324661; the player's own spell id stays plain, M7) and tells the group by addon message (section 3.5, M6b), out of combat, once the Chat restriction is off; its delivery in a raid instance is part of #196's in-game check. A bot from a player without Parse Partout goes unseen. Seeing it (the owner's first choice, 2026-12-17, Stakeout's way) needs its NPC id, and every creature GUID read secret in raids and dungeons (M6c, 2026-12-20). The engineer's cast itself is unmeasured: the owner has no bot. |
 | 3. The raid tools bar | #206 | Native marks, ready check and countdown: they work for raiders without the addon too. Needs M6 (measured). Marking and targeting start from Stakeout's measurements (its `docs/FOREVER-PROBE.md`, sections 1, 5 and 9, and `range`): `SetRaidTarget` is protected and `TargetUnit` forbidden, so a mark is a secure `/tm` macro on the player's click; `/tm N` toggles and `/tm !N` keeps; a marked unit's index reads back secret. |
 | 4. The ready check | #205 (responses), #197, #198 | One hook on the ready check, three views. **4a (section 9): the missing buffs in raid chat, #205's first piece (the owner, 2026-12-19).** #205's responses need only M2 and can ship alone if M3 or M4 fail. #197 and #198 need M3 and M4; #198 embeds LibGroupBuffs. #205's preparation details come after #197 and #198. |
 | 5. Dungeon and gear | #201, #200 | Independent and local; #201 follows GlassPearls' measured behaviour, #200 needs its generator. Either can move forward whenever a raid step waits for a measurement. |
-| 6. Cooldowns and recovery | #199, then #212, #202 | M8 closed the caster's announcement (M7) **during a boss** (2026-12-20), so #199 needs another design. #202 can stay local: each client sees a member come back to life by its own poll (M9) and sends nothing. #212 opens after the wipe, when messages aren't restricted any more (M8, M10). |
+| 6. Cooldowns and recovery | #199, then #212, #202 | M8 closed the caster's announcement (M7) **during a boss** (2026-12-20), so #199 needs another design. #202 can stay local: each client sees a member come back to life by its own poll (M9) and sends nothing. #212 opens after the wipe (M10): it sends once the Chat restriction clears, and **delivery then is unmeasured** (M8), its first in-game check. |
 | 7. Healer mana | #204 | Display only (section 1): bars, and a colour or alpha curve for the threshold. M5 (2026-12-20): the assigned role is plain on `raidN`, and the alpha path takes on every member. |
-| 8. Plans and loot | #209, #210, #211, #213 | The largest: saved plans, revisions over the wire, timed prompts, one loot announcer. M10, M3 and M12 are measured (2026-12-20) and hold: plans go out before the pull, #213's list after the kill, since nothing passes during the boss. |
-| 9. Judgement of Wisdom | #203 | **Not possible** (M11, 2026-12-20): the target's debuffs can't be read at a boss, and the paladin's own client can't announce its cast there either (M8). Proposed to close. |
+| 8. Plans and loot | #209, #210, #211, #213 | The largest: saved plans, revisions over the wire, timed prompts, one loot announcer. M10, M3 and M12 are measured (2026-12-20) and hold: plans go out before the pull, #213's list after the kill, once the Chat restriction clears. **Delivery at both moments is unmeasured** (M8 sent nothing between pulls): each one's first in-game check. |
+| 9. Judgement of Wisdom | #203 | **Not possible** (M11, 2026-12-20): the target's debuffs can't be read at a boss, and the paladin's own client can't announce its cast on RAID there either (M8). Closed as not planned. |
 
 ### Track 2: outside the plugin
 
@@ -773,7 +776,8 @@ d'outils de raid » first (off by default).
 **Built** (its PR, 2026-12-19): `Tools/raid_buffs.py` and `Plugins/Raid/BuffsData.lua`,
 `Report.lua`, `ReportLive.lua`, `API.GroupChat` and `API.ChatLockdown` (Compat), « Buffs » on
 the bar; tests `tests/test_raid_report.lua` and `Tools/tests/test_raid_buffs.py`. It works
-in a raid (the owner, 2026-12-20); a member in another zone is still unseen (M16b).
+in a raid (the owner, 2026-12-20); a member in another zone, and the automatic post from a native
+ready check there, are still unseen (M16b).
 
 The owner's scope (2026-12-19, on #205): when the leader or an assistant starts a ready check,
 their client posts who is missing a class buff or Well Fed to the group, in RaidBuffStatus's
@@ -881,9 +885,11 @@ communications' first planned), each line 255 bytes at most:
 - **On RAID in a raid group, PARTY in a party**, the group deciding (3.5). Never GUILD, a
   channel or a whisper. The lines go out at once through `C_ChatInfo.SendChatMessage`, through
   one helper, `API.GroupChat(text, channel)`, which reads the lockdown and pcalls the send.
-- **Inside a raid instance** it works (**M16b**, the owner's raid night, 2026-12-20): between pulls
-  chat isn't restricted and auras are readable (M3, M8). Still unseen: a buffed member across a
-  zone line, read or unknown. A line
+- **Inside a raid instance** the owner saw the report posted (2026-12-20), without noting whether
+  the click or `READY_CHECK` posted it. Between pulls the Chat restriction is off and auras are
+  readable (M3, M8). **Still to see there (M16b):** the automatic post, from a check started on
+  the raid frame or with `/readycheck` (9.6, step 6), and a buffed member across a zone line, read
+  or unknown. A line
   refused there (the lockdown, a raise) goes to `/pp erreurs`. If the event path fails there,
   that is reported back to the owner, not worked around.
 
@@ -931,3 +937,5 @@ Two characters grouped, then a raid group, in the open world, then in a raid ins
    discussion est bloquée ici »), or a ready check that came while the chat was locked (« Un
    appel a eu lieu pendant que la discussion était bloquée »), recorded without reading who
    started it.
+6. In a raid instance, between pulls (M16b, still open): a check from the raid frame, then from
+   `/readycheck`, never « Appel » or « Buffs »: the lines post by themselves.
