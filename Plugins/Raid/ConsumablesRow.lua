@@ -41,6 +41,7 @@ Row.SHADE = 0.35       -- the glass's darker band behind the texts
 Row.SPLIT = 3          -- the items of one reason with a line each
 
 local GREEN, ORANGE, RED = { 0.45, 0.9, 0.45 }, { 1, 0.55, 0.1 }, { 1, 0.35, 0.3 }
+local PALE = { 1, 0.78, 0.74 }          -- red text on a red patch: lighter, to be read
 local MIST = { 0.6, 0.75, 0.95 }       -- what can't be read: neither fine nor missing
 local GOLD, GREY, WHITE = { 1, 0.82, 0 }, { 0.75, 0.75, 0.75 }, { 1, 1, 1 }
 
@@ -90,6 +91,17 @@ function Row.Rows(n, room)
         left = left - out[i]
     end
     return out
+end
+
+-- The room for the tiles, in the panel's own units: the screen's width
+-- (UIParent's, whatever the panel hangs from: the demo's window is narrow, so
+-- it lays out as at a ready check), through both effective scales.
+function Row.Room(f)
+    local ok, wide, screen, mine = pcall(function()
+        return UIParent:GetWidth(), UIParent:GetEffectiveScale(), f:GetEffectiveScale()
+    end)
+    if not ok or type(wide) ~= "number" or type(screen) ~= "number" or type(mine) ~= "number" or mine <= 0 then return nil end
+    return wide * screen / mine * Row.ROOM - 2 * Row.PAD
 end
 
 -- Whether every tile is fine: running with time to spare, or in the bags for
@@ -277,7 +289,7 @@ PARTS.biome = {
 PARTS.wear = {
     look = function(h)
         local w = h.wear
-        local text = w[1] and paint(w.low and RED or GREEN, percent(w[1].fraction)) or paint(GREY, w.unread > 0 and "?" or "-")
+        local text = w[1] and paint(w.low and PALE or GREEN, percent(w[1].fraction)) or paint(GREY, w.unread > 0 and "?" or "-")
         if w[1] and w.unread > 0 then text = text .. paint(GREY, " ?") end
         return MEDIA .. "Durability", L("CONSO_WEAR", text), w.low
     end,
@@ -469,7 +481,7 @@ local function setCard(c, w)
     for i = 1, math.min(#w.slots, Row.SPLIT) do slots[i] = ns.RepairLive.SlotText(w.slots[i]) end
     local where = table.concat(slots, ", ")
     if #w.slots > Row.SPLIT then where = where .. " " .. L("CONSO_TIP_MORE", #w.slots - Row.SPLIT) end
-    local why = paint(color, L("CONSO_WARN_" .. w.why, w.biome and L("BIOME_" .. w.biome)))
+    local why = paint(Row.Critical(w) and PALE or color, L("CONSO_WARN_" .. w.why, w.biome and L("BIOME_" .. w.biome)))
     local name, icon
     if #w.slots > 1 then name = L(w.why == "empty" and "CONSO_WARN_SLOTS" or "CONSO_WARN_MANY", #w.slots)
     elseif w.why == "empty" or not w.ids[1] then name = where        -- its slot, when its item can't be read
@@ -617,8 +629,7 @@ function Row.New(parent)
             self.ready:SetWidth(math.ceil(self.ready.text:GetStringWidth()) + 60)
             y = y + Row.READY
         end
-        local screen = self:GetParent() and self:GetParent():GetWidth()
-        local rows = Row.Rows(n, screen and screen * Row.ROOM - 2 * Row.PAD)
+        local rows = Row.Rows(n, Row.Room(self))
         width = math.max(width, (rows[1] or 0) * Row.WIDTH)
         local hands = false
         for _, t in ipairs(tiles) do hands = hands or t.slot == PP.Consumables.OFF end

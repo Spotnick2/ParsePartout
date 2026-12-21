@@ -1132,7 +1132,8 @@ aura with no amount.
     When the screen's top has no room for it (many warnings on a short screen), it goes under the
     game's window instead, never over its buttons; clamped to the screen when neither side has room
     (`Live.Place`, Codex on #261).
-    The tiles' lines (`Row.Rows`): as many as 90 % of the screen's width holds, twelve at most and
+    The tiles' lines (`Row.Rows`): as many as 90 % of the screen's width holds (UIParent's, through both
+    effective scales, `Row.Room`: the demo's narrow window lays out as a ready check does), twelve at most and
     four at least, spread evenly in order: 11 on one line, 14 as 7 and 7, never a lone tile on a
     line of its own (the live audit, 2026-12-21). 6 px between two lines, for their captions.
   - The weapon enchant comes from `C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)`
@@ -1236,7 +1237,7 @@ From Astra's review and the owner's choices. The panel is the game's own look by
     be read (the subzone, or a wing's name): that wing's biomes are unknown, never idle, so no line, and
     « impossible à savoir dans cette aile » in the tooltip; the raid's own still count (Codex on #261).
   - **The durability** is red under the repair warning's threshold (#195), which stays its one setting,
-    larger and on a red patch then, the detail left to the warnings' lines.
+    larger, in a lighter red on a red patch then, the detail left to the warnings' lines.
   - **No mana**: the client hides the player's mana from addons, in and out of combat (the porting guide).
 - **The equipment's warnings** (`Head.Warnings`), one line each, only when there is one: a
   triangle (red or amber), the icon, the item's name in its quality's colour, lightened so an epic reads over red, then its slot and the reason in one column (Astra's second
@@ -1244,7 +1245,7 @@ From Astra's review and the owner's choices. The panel is the game's own look by
 
   | Check | Level | What |
   |---|---|---|
-  | `broken` | red, first, with a red stripe and a stronger patch: « ne donne plus rien » | an item at 0 %; one whose item can't be read shows its slot (Codex on #261) |
+  | `broken` | red, first, with a red stripe and a stronger patch, its reason in a lighter red on it: « ne donne plus rien » | an item at 0 %; one whose item can't be read shows its slot (Codex on #261) |
   | `empty` | red | an empty slot, at the level cap only; never the shirt, the tabard or the ranged slot, the off hand only beside a one-handed weapon |
   | `utility` | amber | an item worn for something else: `Head.UTILITY`, by id (Carrot on a Stick, Hook of the Master Angler, the fishing hats and boots, Herbalist's Gloves, Goblin Mining Helmet), and any fishing pole in the main hand |
   | `biome` | amber | a biome bonus that does nothing where the player stands (#200): « dans cette aile » when another wing has that biome, else « dans ce raid » |

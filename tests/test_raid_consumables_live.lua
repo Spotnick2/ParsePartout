@@ -270,7 +270,7 @@ eq(untex(parts.biome.text:GetText()), "Caverne", "    the instance's biome")
 check(not parts.biome.icon:IsShown() and parts.biome.text:GetText():find("Media\\Biome_CAVERN:", 1, true), "      with its own icon")
 check(tostring(parts.wear.icon:GetTexture()):find("Durability", 1, true), "      the durability's too")
 eq(plain(parts.wear.text:GetText()), "Durabilité 40 %", "    the lowest durability")
-check(parts.wear.text:GetText():find("ff594c", 1, true), "    in red under the repair warning's threshold")
+check(parts.wear.text:GetText():find("ffc6bc", 1, true), "    in a light red under the repair warning's threshold, readable on its red patch")
 check(parts.wear.alarm:IsShown() and parts.wear.text:GetFontObject() == "GameFontHighlightLarge", "      larger, on a red patch")
 for _, p in pairs(parts) do p:GetScript("OnEnter")(p) end
 local function cards()
@@ -457,6 +457,7 @@ check(list[1]:find("Cassé · ne donne plus rien$") and list[2]:find("Vitesse de
 check(row:GetHeight() > tall, "  the panel grows")
 check(row.cards[1].stripe:IsShown() and not row.cards[2].stripe:IsShown(), "  the broken one above the others: its stripe")
 check(row.cards[1].back._color[4] > row.cards[2].back._color[4], "    and a stronger patch")
+check(row.cards[1].text:GetText():find("|cffffc6bcCassé", 1, true), "    its reason in a light red, readable on it")
 S.SetRaidConsumablesCheck("utility", false)
 WoW.advance(0.01)
 eq(#cards(), 1, "  unticked: gone at once")
@@ -567,6 +568,22 @@ eq(rows(4, 2 * Row.WIDTH), "4", "    4 on one")
     f:Draw({}, { spec = { name = "x" }, wear = { unread = 0 }, warnings = { { level = "bad", why = "broken", slots = { 7, 16 }, ids = { nil, 902 } } } })
     check(f.cards[1].name:GetText() == ns.RepairLive.SlotText(7) and not f.cards[1].item, "  a broken item unread: its slot's name, no tooltip (Codex on #261)")
     check(f.cards[2].item == 902, "    the next one its own")
+    -- The demo's window is narrow: the same lines as at a ready check.
+    local narrow = CreateFrame("Frame", nil, UIParent)
+    narrow:SetSize(323, 400)
+    local d = Row.New(narrow)
+    d:Draw(tiles, { spec = { name = "x" }, wear = { unread = 0 }, warnings = {} })
+    local function lines(p)
+        local by, out = {}, {}
+        for i = 1, 14 do local y = select(5, p.tiles[i]:GetPoint()); by[y] = (by[y] or 0) + 1 end
+        for _, k in pairs(by) do out[#out + 1] = k end
+        table.sort(out)
+        return table.concat(out, "+")
+    end
+    eq(lines(d), lines(f), "  in a narrow window: the ready check's lines, from the screen's width")
+    eq(Row.Room(d), Row.Room(f), "    the same room as at a ready check")
+    narrow:SetScale(2)
+    eq(table.concat(Row.Rows(14, Row.Room(d)), "+"), "4+4+3+3", "  at twice the scale, half the room: 4 a line")
     UIParent._width = wasW
 end
 
