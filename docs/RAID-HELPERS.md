@@ -1016,8 +1016,13 @@ takes the first in the game's order. **The skill line picks the list**, never th
 name: `armory_talents.py` already has all 27 ids. A tree missing from the points has none spent.
 
 - Read at the ready check and when the settings page shows: switching specs needs no event.
-- **Feral has two guides**, one tree: a choice shown only to druids, « Farouche : Dégâts / Tank »,
-  damage by default, saved per character (`feralTank`).
+- **With dual spec, the settings page shows both specs' lists** (the owner, 2026-12-21), the active
+  one first and marked; the row uses the active one. Each spec group has its own configuration
+  (`GetNumSpecGroups`, `C_SpecializationInfo.GetCombatConfigIDForSpecGroup(1 | 2)`). Two groups on the
+  same list show it once. A second group with no points, or unreadable, shows nothing and says why.
+  **The second group is unmeasured** (AltStable's notes): the first in-game check (10.8).
+- **Feral has two guides**, one tree: a choice shown on a feral list, « Farouche : Dégâts / Tank »,
+  damage by default, saved per character and spec group (`feralTank[group]`): one can be the tank, the other the damage.
 - No points spent, no active configuration, or an unreadable tree: no spec, so the row shows food
   (any combat food; its icon and tooltip name no item) and the Healthstone only,
   and the settings page says why.
@@ -1136,11 +1141,11 @@ aura with no amount.
 - **No item is used from the row**: that needs secure buttons, which is what Apotheca is for. With
   Apotheca loaded the row works the same; nothing is read from it.
 - **Options**, its own page « Consommables » (the bar's page is the precedent, #233): the switch « Vérifier mes consommables à l'appel » with a grey line,
-  « Activé d'office pour les raiders et les rangs au-dessus. Ces réglages sont ceux de <personnage>. », « Aussi dans les donjons » (off), then the spec's name and icon and its
+  « Activé d'office pour les raiders et les rangs au-dessus. Ces réglages sont ceux de <personnage>. », « Aussi dans les donjons » (off), then each spec's name and icon (both with dual spec) and its
   list, a tick per need: the best item's icon and name from the client (loaded as
   the crafters' list loads its names), « ou équivalent » when others count, the needs' items in its tooltip. The
-  extras come under their own heading, and « Revenir à la liste de Wowhead » clears that spec's
-  ticks. A druid gets « Farouche : Dégâts / Tank ». The page says where the list comes from and when it was read.
+  extras come under their own heading, and « Revenir à la liste de Wowhead » clears that list's
+  ticks. A feral list gets « Farouche : Dégâts / Tank ». The page says where the list comes from and when it was read.
 
 ### 10.7 Tests
 
@@ -1155,7 +1160,8 @@ aura with no amount.
 - **Covered needs:** intellect and spirit with the buff on, and with only a mage or a priest
   in the group; crit untouched by both; auras unreadable.
 - **Hands:** a shield, a held item, an empty hand, a fishing pole, a sharp stone and a mace.
-- **Spec:** each tree, a tie, no points, a missing group entry, the second spec group, an absent API, feral's two lists.
+- **Spec:** each tree, a tie, no points, a missing group entry, two spec groups (two lists, the same list once, the second empty or
+  unreadable, the active one second), feral damage and feral tank side by side, an absent API, feral's two lists.
 - **The switch:** each rank's default; no complete read yet, then one; another guild; a rank gained and lost;
   `true` and `false` set over each rank, then cleared; a second character on the account keeps its own
   settings; an unchanged roster read checks nothing again.
@@ -1177,4 +1183,4 @@ Then in a dungeon group with both clients, « Aussi dans les donjons » on:
 5. Pull while the row is up: it goes, and no error is recorded.
 6. A check at a dungeon boss before the pull: « ? », never a cross.
 7. An intellect elixir's tile, then a mage's buff: it goes by itself.
-8. Dual spec: switch, then a check: the other spec's list.
+8. Dual spec: both lists on the settings page; switch, then a check: the row uses the other one.
