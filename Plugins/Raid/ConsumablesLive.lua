@@ -115,8 +115,18 @@ end
 local function draw()
     if act == nil then return end
     if not ns.Current(KEY, act) then hide() return end
-    row:Draw(Live.Tiles(), Live.Head())
-    Live.Place(row, rawget(_G, "ReadyCheckFrame"))
+    local game = rawget(_G, "ReadyCheckFrame")
+    row:Draw(Live.Tiles(), Live.Head(), Live.Room(game))
+    Live.Place(row, game)
+end
+
+-- The height the panel may take: the larger of the screen's room above the
+-- game's window and below it; nil when it can't be read.
+function Live.Room(game)
+    if type(game) ~= "table" then return nil end
+    local top, bottom, screen = game:GetTop(), game:GetBottom(), UIParent:GetTop()
+    if not (top and bottom and screen) then return nil end
+    return math.max(screen - top, bottom) - Live.GAP
 end
 
 -- Above the game's window, growing upward; under it when the screen's top

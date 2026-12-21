@@ -1130,8 +1130,10 @@ aura with no amount.
     window shows or not; a missing `ReadyCheckFrame` falls back to the screen's centre. No field of
     Blizzard's frame is written, nothing is hooked. It takes the mouse's hover, never its clicks.
     When the screen's top has no room for it (many warnings on a short screen), it goes under the
-    game's window instead, never over its buttons; clamped to the screen when neither side has room
-    (`Live.Place`, Codex on #261).
+    game's window instead, never over its buttons (`Live.Place`, Codex on #261). When neither side has
+    room (`Live.Room`, the larger side), the panel shrinks to it: first one line per reason, then fewer
+    lines, the most serious kept and the rest counted on a last line (« Et 3 autres avertissements sur
+    votre équipement »). The tiles always show; the clamp to the screen is the last resort.
     The tiles' lines (`Row.Rows`): as many as 90 % of the screen's width holds (UIParent's, through both
     effective scales, `Row.Room`: the demo's narrow window lays out as a ready check does), twelve at most and
     four at least, spread evenly in order: 11 on one line, 14 as 7 and 7, never a lone tile on a
@@ -1238,7 +1240,7 @@ From Astra's review and the owner's choices. The panel is the game's own look by
     (`ZONE_CHANGED`). The tooltip names the other wings' biomes. A wing's biomes are added to the raid's; whether
     the raid's still counts in a wing whose own list leaves it out (Blackmaw Den: no Cavern) isn't measured. Built from 1.60.1.71427, the newest build with all six
     tables saved. **Not compared in game with the server's own answer.** Where the player stands can't
-    be read (the subzone, or a wing's name): that wing's biomes are unknown, never idle, so no line, and
+    be read (the subzone, or a wing's name, blank included): that wing's biomes are unknown, never idle, so no line, and
     « impossible à savoir dans cette aile » in the tooltip; the raid's own still count (Codex on #261).
   - **The durability** is red under the repair warning's threshold (#195), which stays its one setting,
     larger, in a lighter red on a red patch then, the detail left to the warnings' lines.

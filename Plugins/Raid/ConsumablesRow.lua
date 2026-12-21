@@ -467,15 +467,27 @@ function Row.Critical(w) return w.why == "broken" end
 
 -- A line per item or empty slot; past SPLIT of them for one reason, one line
 -- for them all.
-function Row.Lines(warnings)
+-- `split`: past how many items a reason takes one line (0: one line each,
+-- the compact panel); `keep`: the lines shown at most, the rest counted on a
+-- last line, the most serious kept since they come first.
+function Row.Lines(warnings, split, keep)
     local out = {}
     for _, w in ipairs(warnings) do
-        if #w.slots > Row.SPLIT then out[#out + 1] = w
+        if #w.slots > (split or Row.SPLIT) then out[#out + 1] = w
         else
             for i, slot in ipairs(w.slots) do
                 out[#out + 1] = { level = w.level, why = w.why, biome = w.biome, slots = { slot }, ids = { w.ids[i] } }
             end
         end
+    end
+    if keep and #out > keep then
+        local more = { level = "note", why = "more", slots = {}, ids = {}, more = #out - keep }
+        for i = keep + 1, #out do
+            local l = out[i].level
+            if l == "bad" or l == "warn" and more.level == "note" then more.level = l end
+            out[i] = nil
+        end
+        out[#out + 1] = more
     end
     return out
 end
@@ -484,6 +496,17 @@ end
 -- then where and why.
 local function setCard(c, w)
     local color, slots = LEVEL[w.level], {}
+    c.icon:SetShown(w.why ~= "more")
+    if w.why == "more" then                     -- the compact panel's last line
+        c.item, c.critical = nil, false
+        c.name:SetText(L("CONSO_WARN_MORE_LINES", w.more))
+        c.text:SetText("")
+        c.stripe:Hide()
+        local sign = SIGN[w.level]
+        c.sign:SetVertexColor(sign[1], sign[2], sign[3])
+        c.back:SetColorTexture(color[1], color[2], color[3], 0.08)
+        return
+    end
     for i = 1, math.min(#w.slots, Row.SPLIT) do slots[i] = ns.RepairLive.SlotText(w.slots[i]) end
     local where = table.concat(slots, ", ")
     if #w.slots > Row.SPLIT then where = where .. " " .. L("CONSO_TIP_MORE", #w.slots - Row.SPLIT) end
@@ -593,7 +616,20 @@ function Row.New(parent)
     f.ready.mark:SetAtlas("UI-LFG-ReadyMark")
     f.tiles, f.cards = {}, {}
 
-    function f.Draw(self, tiles, head)
+    -- `room`: the height the panel may take. Past it, first a line per reason,
+    -- then fewer lines, the rest counted (Codex on #261: never over the
+    -- game's window's buttons). The tiles always show.
+    function f.Draw(self, tiles, head, room)
+        self:Layout(tiles, head)
+        if not room or self:GetHeight() <= room then return end
+        self:Layout(tiles, head, 0)
+        local over = self:GetHeight() - room
+        if over <= 0 then return end
+        local lines = #Row.Lines(head.warnings, 0)
+        self:Layout(tiles, head, 0, math.max(lines - math.ceil(over / Row.CARD) - 1, 0))
+    end
+
+    function f.Layout(self, tiles, head, split, keep)
         self.head = head
         local side, middle = 0, 0
         for key, p in pairs(self.parts) do
@@ -603,7 +639,7 @@ function Row.New(parent)
         local width = middle + 2 * (side + Row.GAP)         -- the biome in the exact middle
         local y = Row.PAD + Row.HEAD + 9                    -- under the gold line
 
-        local warnings, names = Row.Lines(head.warnings), 0
+        local warnings, names = Row.Lines(head.warnings, split, keep), 0
         for i, w in ipairs(warnings) do
             local c = self.cards[i] or makeCard(self.body)
             self.cards[i], c.panel = c, self

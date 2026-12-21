@@ -592,6 +592,56 @@ eq(rows(4, 2 * Row.WIDTH), "4", "    4 on one")
     UIParent._width = wasW
 end
 
+-- Codex on #261: a short screen with many warnings, neither side of the
+-- game's window has room: a line per reason, then fewer lines, never over it.
+do
+    local Row = ns.ConsumablesRow
+    local game, w = ReadyCheckFrame, {}
+    w.top, w.bottom, w.screen = game._top, game._bottom, UIParent._top
+    game._top, game._bottom, UIParent._top = 400, 330, 768
+    eq(Live.Room(game), 368 - Live.GAP, "room: the larger side, less the gap")
+    local tiles = {}
+    for i = 1, 13 do tiles[i] = { key = "k" .. i, state = "none" } end
+    local head = { spec = { name = "x" }, wear = { unread = 0 }, warnings = {
+        { level = "bad", why = "broken", slots = { 1, 3, 5 }, ids = { 101, 103, 105 } },
+        { level = "bad", why = "empty", slots = { 2, 15, 9 }, ids = {} },
+        { level = "warn", why = "fishing", slots = { 1 }, ids = { 19972 } },
+        { level = "warn", why = "mount", slots = { 14 }, ids = { 11122 } } } }
+    local f = Row.New(UIParent)
+    local function visible() local n = 0 for _, c in ipairs(f.cards) do if c:IsShown() then n = n + 1 end end return n end
+    f:Draw(tiles, head)
+    eq(visible(), 8, "  with room to spare: a line per item")
+    local full = f:GetHeight()
+    f:Draw(tiles, head, Live.Room(game))
+    check(full > Live.Room(game) and f:GetHeight() <= Live.Room(game), "  too tall (" .. full .. "): it fits (" .. f:GetHeight() .. ")")
+    eq(visible(), 4, "    a line per reason")
+    Live.Place(f, game)
+    local point, rel, relPoint, _, y = f:GetPoint()
+    check(point == "BOTTOM" and rel == game and relPoint == "TOP" and y > 0
+        and game._top + y + f:GetHeight() <= UIParent._top, "    above the game's window, inside the screen: never over its buttons")
+    f:Draw(tiles, head, 300)
+    check(f:GetHeight() <= 300, "  tighter still: it fits")
+    local last
+    for _, c in ipairs(f.cards) do if c:IsShown() then last = c end end
+    check(visible() < 4 and last.name:GetText():find("^Et %d+ autres avertissements"), "    fewer lines, the rest counted on the last")
+    check(f.cards[1].text:GetText():find("Cassé", 1, true), "    the broken one kept, first")
+    check(not last.icon:IsShown() and not last.item, "    the count has no icon and no item")
+    f:Draw(tiles, head, 1000)
+    eq(visible(), 8, "  room again: every line")
+    game._top, game._bottom = 600, 500
+    eq(Live.Room(game), 500 - Live.GAP, "  room: below when below is larger")
+    game._top, game._bottom = 400, 330
+    local got, orig = "none", row.Draw
+    row.Draw = function(self, t, h, r) got = r; return orig(self, t, h, r) end
+    ready()
+    WoW.fire("UNIT_AURA", "player")
+    WoW.advance(0.01)
+    eq(got, Live.Room(game), "  the live panel is drawn within that room")
+    row.Draw = orig
+    WoW.fire("READY_CHECK_FINISHED")
+    game._top, game._bottom, UIParent._top = w.top, w.bottom, w.screen
+end
+
 -- What ends it.
 local watch = Live._test.watcher
 for _, e in ipairs({ "READY_CHECK_FINISHED", "GROUP_LEFT", "PLAYER_REGEN_DISABLED", "PLAYER_LEAVING_WORLD" }) do

@@ -71,7 +71,7 @@ function Head.Biome(r, ids)
         local sub = read(r, r.subzone)
         for area, keys in pairs(wings) do
             local name = type(sub) == "string" and sub ~= "" and read(r, r.areaName, area)
-            if type(sub) ~= "string" or sub ~= "" and type(name) ~= "string" then
+            if type(sub) ~= "string" or sub ~= "" and (type(name) ~= "string" or name == "") then     -- a blank name is unread (Codex on #261)
                 for _, k in ipairs(keys) do unsure[k] = true end
             elseif name == sub then
                 for _, k in ipairs(keys) do here[k] = true end

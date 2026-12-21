@@ -149,6 +149,8 @@ W.sub = "Aile froide"
 local was = R.areaName
 R.areaName = function(id) if id == 71 then error("no") end return was(id) end
 check(not warn(Head.Read(R), "wing"), "    a wing's name unread: unknown too")
+R.areaName = function(id) if id == 71 then return "" end return was(id) end
+check(not warn(Head.Read(R), "wing"), "    or blank: unknown too (Codex on #261)")
 R.areaName = was
 W.sub = ""
 check(warn(Head.Read(R), "wing") and not Head.Read(R).biome.gear[3].unknown, "    outside every wing, read: idle, said")
