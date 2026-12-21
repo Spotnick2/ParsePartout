@@ -69,8 +69,6 @@ function Row.Left(seconds)
 end
 
 local function stateText(t)
-    -- Running out: its clock beside the minutes, as In bags says its word.
-    if t.state == "soon" and t.left then return "|A:auctionhouse-icon-clock:13:13|a" .. Row.Left(t.left) end
     if t.state == "on" or t.state == "soon" then return t.left and Row.Left(t.left) or L("CONSO_ON") end
     if t.state == "have" then return L("CONSO_COUNT", t.count) end
     return L("CONSO_" .. t.state)
@@ -213,12 +211,20 @@ local function tooltip(tile)
     Row.Place(s)
 end
 
--- A warning's line: its item.
+-- A warning's line: its item; a broken one says, on top, what that costs
+-- (the line itself stays short: its slot and « Cassé »).
 local function cardTip(c)
     if not c.item then return end
     above(c)
     GameTooltip:SetItemByID(c.item)
     GameTooltip:Show()
+    if not c.critical then return hideCard() end
+    local s = card(c)
+    s:SetText(L("CONSO_WARN_broken"), RED[1], RED[2], RED[3])
+    s:AddLine(L("CONSO_WARN_BROKEN_TIP"), 1, 1, 1, true)
+    s:SetMinimumWidth(math.floor(GameTooltip:GetWidth() or 0))
+    s:Show()
+    Row.Place(s)
 end
 
 -- Everything ready: the tiles' detail, a line each.
@@ -496,6 +502,7 @@ local function setCard(c, w)
     -- A broken item gives nothing at all: above the other red lines, a stripe
     -- and a stronger patch, its slot and reason kept.
     local critical = Row.Critical(w)
+    c.critical = critical
     c.stripe:SetShown(critical)
     c.back:SetColorTexture(color[1], color[2], color[3], critical and 0.24 or 0.08)
 end

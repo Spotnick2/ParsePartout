@@ -91,6 +91,12 @@ function Own.On()
     return Own.Default()
 end
 function Own.Dungeon() return get(false, "dungeon") == true end
+
+-- A dev build's test, for the session only, never saved: a real ready check
+-- outside an instance shows the panel too (`/pp conso partout`).
+local anywhere = false
+function Own.Anywhere() return anywhere and PP.IsDev() == true end
+function Own.SetAnywhere(on) anywhere = on == true end
 function Own.FeralTank(group, live) return get(live, "feralTank", group) == true end
 
 -- Whether a line of a list is ticked: the player's choice, else its default.

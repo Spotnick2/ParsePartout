@@ -712,6 +712,7 @@ local COMMANDS = {
     ["démo"] = "demo", demo = "demo",
     meneur = "lead", lead = "lead",
     banque = "bank", bank = "bank",
+    conso = "conso", consommables = "conso", consumables = "conso",
 }
 
 local function slash(msg)
@@ -744,6 +745,10 @@ local function slash(msg)
         elseif which == "banque" or which == "bank" then PP.BankDemo.Start()
         elseif which == "conso" or which == "consommables" or which == "consumables" then PP.RaidGate.ConsumablesDemo()
         else PP.GroupesDemo.Start(arg) end
+    elseif cmd == "conso" and PP.IsDev() and (arg == "partout" or arg == "anywhere") then
+        PP.ConsumablesOwn.SetAnywhere(not PP.ConsumablesOwn.Anywhere())
+        say(L(PP.ConsumablesOwn.Anywhere() and "CONSO_ANYWHERE_ON" or "CONSO_ANYWHERE_OFF"))
+        PP.RaidGate.Check()
     elseif cmd == "lead" and PP.CoreLeadGate.Available() then
         for _, line in ipairs(PP.CoreLeadGate.Command(arg)) do say(line) end
     else

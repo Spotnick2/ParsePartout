@@ -1191,6 +1191,10 @@ side, the page, the demo) and `Tools/tests/test_raid_consumables.py`, mutation-t
 
 ### 10.8 In game (its PR)
 
+**A real check anywhere: `/pp conso partout`** (`anywhere`; dev builds only, the owner, 2026-12-21): for the
+session, never saved, the panel also shows at a ready check outside an instance, so a real check in town tests
+it, the initiator's included. Typed again, or a release build, raids only.
+
 **The demo first: `/pp demo conso`** (dev builds, anywhere out of combat; the owner, 2026-12-21: nothing
 is used up to test this). `Plugins/Raid/ConsumablesDemo.lua`: a stand-in for the game's ready check
 window, where the real one shows, with the real row above it, its rules and tooltips too; only the
@@ -1245,7 +1249,7 @@ From Astra's review and the owner's choices. The panel is the game's own look by
 
   | Check | Level | What |
   |---|---|---|
-  | `broken` | red, first, with a red stripe and a stronger patch, its reason in a lighter red on it: « ne donne plus rien » | an item at 0 %; one whose item can't be read shows its slot (Codex on #261) |
+  | `broken` | red, first, with a red stripe and a stronger patch, its reason in a lighter red on it: « Cassé », and « il ne donne plus rien » on top of its item's tooltip | an item at 0 %; one whose item can't be read shows its slot (Codex on #261) |
   | `empty` | red | an empty slot, at the level cap only; never the shirt, the tabard or the ranged slot, the off hand only beside a one-handed weapon |
   | `utility` | amber | an item worn for something else: `Head.UTILITY`, by id (Carrot on a Stick, Hook of the Master Angler, the fishing hats and boots, Herbalist's Gloves, Goblin Mining Helmet), and any fishing pole in the main hand |
   | `biome` | amber | a biome bonus that does nothing where the player stands (#200): « dans cette aile » when another wing has that biome, else « dans ce raid » |
@@ -1256,8 +1260,8 @@ From Astra's review and the owner's choices. The panel is the game's own look by
   - A line is information: it blocks nothing and is said to nobody. It goes as soon as the gear changes.
 - **A mark only on what asks for something**: a clock (runs out soon), a bag (in the bags), a cross
   (missing), a blue mark and « Inconnu » (can't be read, never missing: its tooltip says why). What
-  runs is its time in green, its icon outlined in green; what runs out soon has its clock beside its
-  minutes, as « En sac » says its word. With everything ready, « Vos 7 consommables sont
+  runs is its time in green, its icon outlined in green; what runs out soon, its minutes in orange
+  beside the clock on its icon. With everything ready, « Vos 7 consommables sont
   prêts » replaces the tiles, the detail on hover; the header and the warnings stay.
 - **The header's biome and durability icons are ours** (`Media/Biome_<key>.tga`, `Media/Durability.tga`,
   Astra's set, the owner, 2026-12-21), in both looks; the compass (`Biome_COMPASS`) where there's no biome or it can't
