@@ -240,6 +240,65 @@ for _ = 1, 40 do WoW.step(1.01) end
 eq(snapsLabelled("encounter +") - before30, 3, "a disarm ends its encounter: no snapshot after a re-arm")
 eq(#SENT, sentBefore, "  nor its RAID message")
 
+-- #256: the end's list of boss units, in each shape it could come. The end
+-- itself is logged first, whatever the list does.
+local function lastEnd() local l = PartoutProbeDB.soir.ends; return l[#l] end
+local HOLDS = false
+issecrettable = function() return HOLDS end
+local function boss(id, name, hp) return { creatureID = id, creatureName = name, remainingHealthPercent = hp } end
+WoW.secretBlocked = 0
+
+WoW.fire("ENCOUNTER_END", 630, "Invented Boss", 9, 40, 0)
+eq(lastEnd().shape, "absent", "no sixth argument: absent")
+eq(lastEnd().argc, 5, "  five counted")
+WoW.fire("ENCOUNTER_END", 631, "Invented Boss", 9, 40, 0, nil)
+eq(lastEnd().shape, "nil", "a nil sixth argument: nil, not absent")
+WoW.fire("ENCOUNTER_END", 632, "Invented Boss", 9, 40, 0, WoW.Secret("status"))
+eq(lastEnd().shape, "secret", "a secret list: said")
+eq(lastEnd().units, nil, "  never indexed")
+eq(WoW.secretBlocked or 0, 0, "  nor touched")
+
+WoW.fire("ENCOUNTER_END", 633, "Invented Council", 9, 40, 0, { boss(90001, "Invented One", 23.5), boss(90002, "Invented Two", 0) })
+local e = lastEnd()
+eq(e.encounter .. " " .. e.success, "633 0", "a plain list: the encounter and its result")
+eq(e.shape .. " " .. e.count .. " " .. e.holdsSecret, "table 2 false", "  its shape, size and secrecy")
+eq(#e.units, 2, "  each boss unit read")
+eq(e.units[1].creatureID, 90001, "  its NPC id")
+eq(e.units[1].creatureName, "Invented One", "  its name")
+eq(e.units[1].remainingHealthPercent, 23.5, "  its health left")
+eq(e.units[2].remainingHealthPercent, 0, "  a dead one's zero kept")
+check(lastKind("UNITS").detail:find("creatureID 90001, creatureName Invented One, remainingHealthPercent 23.5", 1, true), "  and logged")
+
+HOLDS = true
+WoW.fire("ENCOUNTER_END", 634, "Invented Boss", 9, 40, 1,
+    { boss(WoW.Secret("id"), WoW.Secret("name"), WoW.Secret("hp")), WoW.Secret("entry"), boss(90003, "Invented Three", WoW.Secret("hp3")) })
+HOLDS = false
+e = lastEnd()
+eq(e.holdsSecret, "true", "a list holding secrets: said")
+eq(e.units[1].shapes.creatureID .. " " .. e.units[1].shapes.creatureName .. " " .. e.units[1].shapes.remainingHealthPercent,
+    "secret secret secret", "  each secret field by its shape")
+check(e.units[1].creatureID == nil and e.units[1].creatureName == nil and e.units[1].remainingHealthPercent == nil, "  its value never saved")
+eq(e.units[2].shape, "secret", "  a secret entry said, the next still read")
+eq(e.units[3].creatureID, 90003, "  a plain field beside a secret one kept")
+eq(e.units[3].shapes.remainingHealthPercent, "secret", "  the secret one said")
+eq(WoW.secretBlocked or 0, 0, "  no secret touched")
+
+WoW.fire("ENCOUNTER_END", 635, "Invented Boss", 9, 40, 1, {})
+eq(lastEnd().count .. " " .. #lastEnd().units .. "|" .. lastEnd().keys, "0 0|", "an empty list: empty")
+WoW.fire("ENCOUNTER_END", 636, "Invented Boss", 9, 40, 1, { { other = 1, npc = 2 } })
+eq(lastEnd().units[1].keys, "npc other", "undocumented fields: their names kept")
+WoW.fire("ENCOUNTER_END", 637, "Invented Boss", 9, 40, 1, setmetatable({}, { __index = function() error("no access") end }))
+eq(lastEnd().units[1].shape, "raised", "a list that raises: said")
+eq(lastKind("ENCOUNTER_END").detail:match("^%d+"), "637", "  the end itself recorded all the same")
+for i = 1, 45 do WoW.fire("ENCOUNTER_END", 700 + i, "Invented Boss", 9, 40, 0) end
+eq(#PartoutProbeDB.soir.ends, 40, "40 ends kept")
+eq(lastEnd().encounter, "745", "  the newest ones")
+S.report()
+S.arm(false)
+WoW.fire("ENCOUNTER_END", 799, "Invented Boss", 9, 40, 0, { boss(1, "x", 1) })
+eq(lastEnd().encounter, "745", "disarmed: no end recorded")
+S.arm(true)
+
 -- The healer command: the target read whole.
 HAS_TARGET = true
 SlashCmdList.FOREVERPROBE("partout soir healer")

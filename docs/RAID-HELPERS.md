@@ -326,7 +326,8 @@ what is already known, so the probe reads only the gap.
 - **M10** `ENCOUNTER_START` and `ENCOUNTER_END` at Forever's raid bosses: a kill's and a wipe's
   (#211, #212, #213). Known in a dungeon: both plain, DungeonEncounter ids, the end while still
   in combat, no `BOSS_KILL`, and a summoned boss's end missing (GlassPearls, 71346). The gap is
-  raids, and a wipe.
+  raids, and a wipe. Measured on 2026-12-20, but for `ENCOUNTER_END`'s `encounterUnitStatus`, the
+  boss units' NPC ids and health left (M10b, #256): the watcher reads it from the next raid night.
 - **M11** The actual Judgement of Wisdom on `boss1` or `target` in combat: identified while
   present, or not (#203). Known: an aura index read throws in combat (Priestly); Blizzard's own
   aura container shows a player's debuffs on an enemy (GlassActionBars), addon code doesn't read

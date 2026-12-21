@@ -20,7 +20,8 @@
 -- (raidN, never a name or a GUID: shapes, classes and counts only), and at
 -- 10 s into each encounter sends ONE test message on RAID (the test prefix),
 -- which the other armed client records. Never GUILD or a channel, never chat,
--- never a link saved.
+-- never a link saved. Each encounter's end also keeps its list of boss units
+-- (#256): their NPC ids, names and health left, when they read plainly.
 
 local ADDON, NS = ...
 local Probe = ForeverProbe:Module("PartoutProbe", { api = 1, cmd = "partout" })
@@ -32,6 +33,8 @@ local KEEP = 300
 local SNAPS = 80              -- a night: ready checks, then each boss every 30 s
 local EVERY = 30              -- seconds between an encounter's snapshots
 local AURAS = 40
+local ENDS = 40               -- encounter ends kept, apart from the log (it rolls over in a night)
+local UNITS = 10              -- boss units read at an encounter's end
 -- Judgement of Wisdom, every id the client's SpellName names so at 71542.
 local JOW = { [20186] = true, [20268] = true, [20352] = true, [20353] = true,
               [20354] = true, [20355] = true, [25757] = true, [25758] = true }
@@ -52,6 +55,7 @@ local function db()
     d.snaps = d.snaps or {}
     d.received = d.received or {}
     d.healers = d.healers or {}
+    d.ends = d.ends or {}
     return d
 end
 
@@ -256,6 +260,86 @@ local function snapshot(label)
 end
 
 --------------------------------------------------------------------------------
+-- #256: ENCOUNTER_END's sixth argument, encounterUnitStatus. The 71542
+-- documentation: the encounter's boss units, each a creatureID, a
+-- creatureName and a remainingHealthPercent. Every step is guarded and its
+-- shape kept (absent, nil, secret, raised, the type), a value only when plain.
+--------------------------------------------------------------------------------
+
+local FIELDS = { "creatureID", "creatureName", "remainingHealthPercent" }
+
+-- The keys a table really has, when the documented ones aren't there.
+local function keysOf(t)
+    local out = {}
+    local ok = Probe:Try("encounterUnitStatus keys", function()
+        for k in pairs(t) do
+            out[#out + 1] = secret(k) and "secret" or tostring(k)
+            if #out >= UNITS then break end
+        end
+    end)
+    if not ok then out[#out + 1] = "raised" end
+    table.sort(out)
+    return table.concat(out, " ")
+end
+
+local function readUnit(list, i)
+    local ok, e = Probe:Try("encounterUnitStatus[" .. i .. "]", function() return list[i] end)
+    local u = { shape = shapeOf(ok, e) }
+    if u.shape ~= "table" then return u end
+    u.shapes = {}
+    local found = false
+    for _, f in ipairs(FIELDS) do
+        local okF, v = Probe:Try("encounterUnitStatus[" .. i .. "]." .. f, function() return e[f] end)
+        local s = shapeOf(okF, v)
+        u.shapes[f] = s
+        if s ~= "nil" then found = true end
+        if s == "number" or s == "string" then u[f] = v end
+    end
+    if not found then u.keys = keysOf(e) end
+    return u
+end
+
+local function readStatus(argc, list)
+    local r = { argc = argc, shape = argc < 6 and "absent" or shapeOf(true, list) }
+    if r.shape ~= "table" then return r end
+    r.holdsSecret = val(call("issecrettable", list))
+    r.count = val(Probe:Try("#encounterUnitStatus", function() return #list end))
+    r.units = {}
+    for i = 1, UNITS do
+        local u = readUnit(list, i)
+        if u.shape == "nil" then break end
+        r.units[i] = u
+        if u.shape == "raised" then break end
+    end
+    if #r.units == 0 then r.keys = keysOf(list) end
+    return r
+end
+
+local function describeEnd(r)
+    local parts = {}
+    for _, u in ipairs(r.units or {}) do
+        local f = {}
+        for _, k in ipairs(FIELDS) do
+            f[#f + 1] = k .. " " .. (u[k] ~= nil and tostring(u[k]) or (u.shapes and u.shapes[k] or u.shape))
+        end
+        parts[#parts + 1] = table.concat(f, ", ") .. (u.keys and (", keys " .. u.keys) or "")
+    end
+    return string.format("%s, success %s, combat %s: %d arguments, the units %s%s%s%s", r.encounter, r.success, tostring(r.combat),
+        r.argc, r.shape, r.count and (", " .. r.count .. " listed, holds a secret " .. r.holdsSecret) or "",
+        r.keys and (", keys " .. r.keys) or "", #parts > 0 and ("; " .. table.concat(parts, "; ")) or "")
+end
+
+local function encounterUnits(...)
+    local id, _, _, _, success, list = ...
+    local r = readStatus(select("#", ...), list)
+    r.encounter, r.success, r.combat, r.at = val(true, id), val(true, success), inCombat(), time()
+    local ends = db().ends
+    ends[#ends + 1] = r
+    while #ends > ENDS do table.remove(ends, 1) end
+    log("UNITS", describeEnd(r))
+end
+
+--------------------------------------------------------------------------------
 -- The watcher
 --------------------------------------------------------------------------------
 
@@ -339,6 +423,7 @@ ev:SetScript("OnEvent", function(_, name, ...)
         encounter = encounter + 1
         fightAt, lastSnapAt = nil, nil
         log(name, string.format("%s %s, success %s, combat %s", show(id), show(bossName), show(success), tostring(inCombat())))
+        encounterUnits(...)
     elseif name == "UNIT_DIED" then
         local guid = ...
         local kind = secret(guid) and "secret" or (type(guid) == "string" and guid:match("^(%a+)%-") or show(guid))
@@ -405,8 +490,9 @@ end
 
 local function report()
     local d = db()
-    say(string.format("%d records, %d snapshots, %d messages received, %d healer reads", #d.log, #d.snaps, #d.received, #d.healers))
+    say(string.format("%d records, %d snapshots, %d messages received, %d healer reads, %d encounter ends", #d.log, #d.snaps, #d.received, #d.healers, #d.ends))
     for _, e in ipairs(d.log) do say(string.format("#%d %s %s", e.n, e.kind, e.detail or "")) end
+    for _, r in ipairs(d.ends) do say("end " .. describeEnd(r)) end
 end
 Probe:Command("soir", function(args)
     args = type(args) == "string" and args:lower() or ""
@@ -459,8 +545,8 @@ Probe:RegisterEvents(zone, { "PLAYER_ENTERING_WORLD" })
 zone:SetScript("OnEvent", function() entered() end)
 
 Probe:Steps("raidsoir", {
-    title = "Raid helpers (#194): the raid night's watcher (M2, M3, M5, M8 to M12)",
-    rev = 5,
+    title = "Raid helpers (#194): the raid night's watcher (M2, M3, M5, M8 to M12, #256)",
+    rev = 6,
     { text = "A raid instance. Arm the raid night's watcher? It records the ready checks, the bosses, deaths and the loot by shape, by itself, until a /reload.\n\nYour other client asks too: arm it there as well. Skip: not tonight.\n\nAt the end of the night: /reload both clients.",
       button = "Arm", run = function()
           -- Pressed after leaving the raid (a dungeon since the prompt opened):
