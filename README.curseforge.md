@@ -125,7 +125,7 @@ At each ready check in a raid, a panel above the game's window shows **your own 
 is active and for how long, what is waiting in your bags and what is missing (flask, food, elixirs,
 each weapon's oil, stone or poison, the Healthstone when a warlock is in the group). At the top, your
 specialization, the raid's biome and your lowest durability; under it, a broken item, an empty slot
-or the mount's carrot left on. Only you see it. The list is your specialization's, from Wowhead's
+at the level cap or the mount's carrot left on. Only you see it. The list is your specialization's, from Wowhead's
 guides: tick what you want checked in Options > Parse Partout > **Raid preparation**. On by default
 for raiders and the ranks above.
 
@@ -155,8 +155,9 @@ accounts, for its mains. French first, English too: it follows your game's langu
 ## New in 1.12.0
 
 **Your preparation at the ready check** (see above), on by default for raiders and the ranks above,
-and a **Look** option for its panel: the game's, or glass (following Glass UI if you have it). The
-missing buffs at the ready check now count Plated Armorfish and Fizzy Energy Drink as combat food.
+and a **Look** option for its panel: **Automatic** wears Glass UI's glass when Glass UI dresses
+Parse Partout, the game's look otherwise; **WoW Forever** is always the game's; **Glass** is always
+glass, Glass UI's or our own. The missing buffs at the ready check now count Plated Armorfish and Fizzy Energy Drink as combat food.
 
 1.11.0 brought **the raid tools bar**: marks and ground markers, Ready, Pull and pings, with keys of
 their own, shown in raids or wherever you choose. And **the missing buffs at the ready check**, in
@@ -342,8 +343,8 @@ options.
 consommables** : ce qui est actif et pour combien de temps, ce qui attend dans vos sacs et ce qui
 manque (flacon, nourriture, élixirs, l'huile, la pierre ou le poison de chaque arme, la Pierre de
 soins quand un démoniste est dans le groupe). En haut, votre spécialisation, le biome du raid et
-votre durabilité la plus basse ; dessous, un objet cassé, un emplacement vide ou la carotte de la
-monture restée en place. Vous seul le voyez. La liste est celle de votre spécialisation, d'après les
+votre durabilité la plus basse ; dessous, un objet cassé, un emplacement vide au niveau maximal ou
+la carotte de la monture restée en place. Vous seul le voyez. La liste est celle de votre spécialisation, d'après les
 guides de Wowhead : cochez ce que vous voulez vérifier dans Options > Parse Partout > **Préparation
 au combat**. Activé d'office pour les raiders et les rangs au-dessus.
 
@@ -374,8 +375,9 @@ donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il su
 ## Nouveau dans la 1.12.0
 
 **Votre préparation à l'appel** (voir plus haut), activée d'office pour les raiders et les rangs
-au-dessus, et une option **Apparence** pour son panneau : celle du jeu, ou le verre (qui suit
-Glass UI si vous l'avez). Les buffs manquants à l'appel comptent maintenant le Poisson cuirassé et
+au-dessus, et une option **Apparence** pour son panneau : **Automatique** prend le verre de Glass UI
+quand Glass UI habille Parse Partout, l'apparence du jeu sinon ; **WoW Forever**, toujours celle du
+jeu ; **Verre**, toujours le verre, celui de Glass UI ou le nôtre. Les buffs manquants à l'appel comptent maintenant le Poisson cuirassé et
 la Fizzy Energy Drink comme nourriture de combat.
 
 La 1.11.0 a apporté **la barre d'outils de raid** : les marques et les marqueurs au sol, l'appel, le
