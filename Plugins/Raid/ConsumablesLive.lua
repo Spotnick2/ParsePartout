@@ -74,10 +74,10 @@ Live.READS = {
     warlock = warlock,
 }
 
--- The tiles now (tests read them).
+-- The tiles now, always the logged-in character's (Codex on #259).
 function Live.Tiles()
     local class, list = Own.List()
-    return C.Tiles(list, class, function(line) return Own.Ticked(list, line) end, Live.READS)
+    return C.Tiles(list, class, function(line) return Own.Ticked(list, line, true) end, Live.READS)
 end
 
 local row, act          -- the frame, and the activation it's up for (nil: down)

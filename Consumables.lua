@@ -21,10 +21,12 @@ C.WEAPON = 2               -- item class Weapon
 -- Subclasses no coating goes on (Apotheca's list): bows, guns, miscellaneous,
 -- thrown, crossbows, wands, fishing poles.
 C.UNCOATABLE = { [2] = true, [3] = true, [14] = true, [16] = true, [18] = true, [19] = true, [20] = true }
--- What a stone or a mage's scroll fits, by weapon subclass (Apotheca's lists).
+-- What a stone or a mage's scroll fits, by weapon subclass: the client's
+-- SpellEquippedItems at 71542 (a weightstone goes on a fist weapon too, the
+-- sword scroll on a one-handed sword alone).
 local STONE = { [0] = "sharp", [1] = "sharp", [6] = "sharp", [7] = "sharp", [8] = "sharp", [15] = "sharp",
-                [4] = "blunt", [5] = "blunt", [10] = "blunt", [13] = "fist" }
-local SCROLL = { [10] = "staff", [15] = "dagger", [7] = "sword", [8] = "sword" }
+                [4] = "blunt", [5] = "blunt", [10] = "blunt", [13] = "blunt" }
+local SCROLL = { [10] = "staff", [15] = "dagger", [7] = "sword" }
 -- Who coats the off hand too.
 local OFF_HAND = { ROGUE = true, WARRIOR = true, ["SHAMAN.enhancement"] = true }
 

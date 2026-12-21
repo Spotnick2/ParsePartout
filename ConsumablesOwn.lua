@@ -25,8 +25,9 @@ local function guid() return API.PlayerGuid() end
 
 -- The character's table, or nil; `make` creates it. The demo stands in for
 -- the ticks and the feral choice only: whether the row runs stays the player's.
-local function mine(key, make)
-    if demo and key ~= "on" and key ~= "dungeon" then return demo.settings end
+-- `live`: the logged-in character's, even while the demo runs (the real row).
+local function mine(key, make, live)
+    if demo and not live and key ~= "on" and key ~= "dungeon" then return demo.settings end
     local all = PP.db and rawget(PP.db, "raidConsumables")
     local id = guid()
     if type(all) ~= "table" or not id then return nil end
@@ -57,8 +58,8 @@ local function set(path, value)
     end
 end
 
-local function get(...)
-    local t = mine((...))
+local function get(live, ...)
+    local t = mine((...), false, live)
     for i = 1, select("#", ...) do
         if type(t) ~= "table" then return nil end
         t = t[(select(i, ...))]
@@ -85,25 +86,27 @@ function Own.Default()
 end
 -- Whether the row is on for this character (RaidGate's setting).
 function Own.On()
-    local v = get("on")
+    local v = get(false, "on")
     if type(v) == "boolean" then return v end
     return Own.Default()
 end
-function Own.Dungeon() return get("dungeon") == true end
-function Own.FeralTank(group) return get("feralTank", group) == true end
+function Own.Dungeon() return get(false, "dungeon") == true end
+function Own.FeralTank(group, live) return get(live, "feralTank", group) == true end
 
 -- Whether a line of a list is ticked: the player's choice, else its default.
-function Own.Ticked(list, line)
-    local v = get("ticks", list or "", line.key)
+function Own.Ticked(list, line, live)
+    local v = get(live, "ticks", list or "", line.key)
     if type(v) == "boolean" then return v end
     return line.on
 end
-function Own.Changed(list) return get("ticks", list or "") ~= nil end
+function Own.Changed(list) return get(false, "ticks", list or "") ~= nil end
 
 -- Each setter: a value equal to the default is cleared, so a new default
 -- reaches everyone who left it alone.
+local was = false          -- the switch's answer the gate last acted on
 function Own.SetOn(on)
     if on == Own.Default() then set({ "on" }, nil) else set({ "on" }, on) end
+    was = Own.On()         -- its caller toggles the gate (Settings)
 end
 function Own.SetDungeon(on) set({ "dungeon" }, on or nil) end
 function Own.SetFeralTank(group, on) set({ "feralTank", group }, on or nil) end
@@ -123,7 +126,6 @@ function Own.Tell() for _, fn in ipairs(told) do fn() end end
 
 -- The roster can come after PLAYER_ENTERING_WORLD, and a rank can change: the
 -- gate is read again only when the answer moved.
-local was = false
 PP.Roster.OnChange(function()
     if not PP.db then return end
     readRank()
@@ -159,21 +161,22 @@ local READS = {
 }
 
 -- The class token played, and its specs (Consumables.Specs), each group with
--- its `list`; the demo's while it runs.
-function Own.Specs()
-    if demo then return demo.class, demo.specs() end
+-- its `list`; the demo's while it runs, unless `live`.
+function Own.Specs(live)
+    if demo and not live then return demo.class, demo.specs() end
     local ok, _, class = pcall(UnitClass, "player")
     if not ok or API.IsSecret(class) then class = nil end
     local specs = C.Specs(READS)
     for g = 1, 2 do
         local s = specs and specs[g]
-        if s and s.line then s.list = C.ListOf(s.line, Own.FeralTank(g)) end
+        if s and s.line then s.list = C.ListOf(s.line, Own.FeralTank(g, live)) end
     end
     return class, specs
 end
--- The class and the list the row uses now; nil: no spec, any food.
+-- The class and the list the real row uses now, never the demo's; no list:
+-- no spec, any food.
 function Own.List()
-    local class, specs = Own.Specs()
+    local class, specs = Own.Specs(true)
     local s = specs and specs[specs.active]
     return class, s and s.list
 end

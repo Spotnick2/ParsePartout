@@ -6,7 +6,7 @@
 -- one /pp erreurs reason and installs nothing: no event, no frame, no PP.Raid.
 
 local _, ns = ...
-ns.API_VERSION = 1
+ns.API_VERSION = 2
 
 local PP = rawget(_G, "ParsePartout")
 ns.ok = type(PP) == "table" and PP.PLUGIN_API == ns.API_VERSION

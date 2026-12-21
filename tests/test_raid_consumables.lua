@@ -210,6 +210,12 @@ local ON = { enchantID = 7, remainingTimeMs = 1800000, hasExpirationTime = true 
 eq(hands("WARRIOR.fury", "WARRIOR", SWORD, MACE, {}, { [12404] = 5 }), "16bags 17none",
     "hands: a sharp stone fits the sword, not the mace")
 eq(hands("WARRIOR.fury", "WARRIOR", SWORD, { 5, 4, 6 }), "16none", "  a shield has no tile")
+local FIST, BIG = { 5, 2, 13 }, { 5, 2, 8 }
+eq(hands("WARRIOR.fury", "WARRIOR", FIST, nil, {}, { [12643] = 5 }), "16bags", "  a weightstone fits a fist weapon (Codex on #259)")
+eq(hands("WARRIOR.fury", "WARRIOR", FIST, nil, {}, { [12404] = 5 }), "16none", "  a sharp stone doesn't")
+eq(hands("WARRIOR.fury", "WARRIOR", FIST, nil, {}, { [18262] = 5 }), "16bags", "  the Elemental one does")
+eq(hands("MAGE.frost", "MAGE", SWORD, nil, {}, { [277489] = 1 }), "16bags", "  the sword scroll on a one-handed sword")
+eq(hands("MAGE.frost", "MAGE", BIG, nil, {}, { [277489] = 1 }), "16none", "    not on a two-handed one")
 eq(hands("WARRIOR.fury", "WARRIOR"), "", "  nor an empty hand")
 eq(hands("WARRIOR.fury", "WARRIOR", { 5, 2, 20 }), "", "  nor a fishing pole")
 eq(hands("MAGE.frost", "MAGE", { 5, 2, 20 }), "", "  not even for an oil, which fits any weapon")

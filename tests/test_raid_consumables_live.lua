@@ -343,6 +343,20 @@ enter("none")
 WoW.fire("READY_CHECK", "x", 35)
 check(not row:IsShown(), "live: outside, no row")
 
+-- The switch turned back to its default, then a demotion: the gate follows
+-- (Codex on #259: the roster's callback compared with an old answer).
+enter("raid")
+S.SetRaidConsumables(false)
+rank(4)
+S.SetRaidConsumables(true)
+check(Live._test.ready:IsEventRegistered("READY_CHECK"), "switch: back on in a raid, the check is heard")
+rank(5)
+eq(Own.On(), false, "  then demoted to member: off")
+check(not Live._test.ready:IsEventRegistered("READY_CHECK"), "    and the check no longer heard")
+rank(4)
+check(Live._test.ready:IsEventRegistered("READY_CHECK"), "    promoted: heard again")
+enter("none")
+
 -- ===================== The settings page =====================
 for _, p in ipairs(PP.Options._test.pages) do
     if p.key == "OPTIONS_CONSO" then p.frame:Show() end
@@ -421,6 +435,14 @@ eq(Own.On(), true, "  the player's own switch is untouched")
 S.SetRaidConsumables(false)
 eq(tostring(Own.On()) .. tostring(saved() and saved().on), "falsefalse", "  and still theirs to change, saved")
 S.SetRaidConsumables(true)
+-- The real row, while the demo runs: the logged-in character's list and ticks.
+local class, list = Own.List()
+eq(class .. " " .. list, "MAGE MAGE.frost", "demo: the real row keeps the logged-in character's list (Codex on #259)")
+ParsePartoutDB.raidConsumables[ME] = { ticks = { ["MAGE.frost"] = { spellpower = false } } }
+local real = {}
+for _, x in ipairs(Live.Tiles()) do real[x.key] = true end
+check(real.flask and not real.spellpower, "  and their own ticks")
+ParsePartoutDB.raidConsumables[ME] = nil
 click(win.toggles[4])
 eq(shown(conso.heads), 2, "  dual spec: two lists")
 S.SetLanguage("en")
@@ -433,6 +455,9 @@ SlashCmdList.PARSEPARTOUT("demo conso")
 check(Demo.Running(), "demo: open again")
 WoW.fire("PLAYER_REGEN_DISABLED")
 check(not Demo.Running(), "  a fight closes it")
+SlashCmdList.PARSEPARTOUT("demo conso")
+WoW.fire("READY_CHECK", "x", 35)
+check(not Demo.Running(), "  so does a real ready check, whose window goes in the same place")
 WoW.combat = true
 SlashCmdList.PARSEPARTOUT("demo conso")
 check(not Demo.Running(), "  and it doesn't open in one")

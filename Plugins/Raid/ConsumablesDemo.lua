@@ -261,7 +261,7 @@ function Demo.Running() return frame ~= nil and frame:IsShown() end
 function Demo.Start()
     if PP.RaidGate.InCombat() then return false end
     if not frame then build() end
-    API.RegisterEvents(frame, { "PLAYER_REGEN_DISABLED" })
+    API.RegisterEvents(frame, { "PLAYER_REGEN_DISABLED", "READY_CHECK" })   -- the real window goes there
     frame:Show()
     Own.SetDemo({ class = S.class, specs = specs, settings = {} })
     Demo.Refresh(true)
@@ -271,6 +271,7 @@ end
 function Demo.Stop()
     if not Demo.Running() then return end
     frame:UnregisterEvent("PLAYER_REGEN_DISABLED")
+    frame:UnregisterEvent("READY_CHECK")
     frame:Hide()
     Own.SetDemo(nil)
 end

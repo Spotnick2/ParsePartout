@@ -997,7 +997,7 @@ How each kind of need is met:
     a moment before the mage buffs.
 - **A hand has a tile** when it holds a weapon a coating goes on: item class 2, not one of
   Apotheca's excluded subclasses. A shield, a held item, a fishing pole or an empty hand has none. A stone must fit
-  the weapon (sharp, blunt; Elemental for either, a fist weapon included). The off hand has a tile
+  the weapon (sharp; blunt, a fist weapon included; Elemental for either), by the client's SpellEquippedItems. The off hand has a tile
   only for a rogue, a warrior and an enhancement shaman.
 - **An item the character can't use yet** (its required level) never counts, a Healthstone
   included. A need with nothing usable at that level and nothing running has no tile.
@@ -1191,7 +1191,7 @@ reads are invented. Under it, buttons:
 - **Voir ses réglages**: the settings page, which is the invented character's while the demo runs:
   a tick changes the row at once, and nothing is saved. The switch and the dungeons stay the player's own.
 
-A fight closes it. What it can't show is what the client itself answers, below.
+A fight or a real ready check closes it, and a real row never reads its settings. What it can't show is what the client itself answers, below.
 
 First, on a raider and on a member: on for one, off for the other, and each character with its own ticks. The settings page on several classes and specs: the right spec and list, names in the client's language.
 Then in a dungeon group with both clients, « Aussi dans les donjons » on:
