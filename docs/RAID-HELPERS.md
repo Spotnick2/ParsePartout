@@ -1019,13 +1019,17 @@ name: `armory_talents.py` already has all 27 ids. A tree missing from the points
 - **With dual spec, the settings page shows both specs' lists** (the owner, 2026-12-21), the active
   one first and marked; the row uses the active one. Each spec group has its own configuration
   (`GetNumSpecGroups`, `C_SpecializationInfo.GetCombatConfigIDForSpecGroup(1 | 2)`). Two groups on the
-  same list show it once. A second group with no points, or unreadable, shows nothing and says why.
+  same list show it once, under both groups' names. A second group with no points, or unreadable, shows nothing and says why.
   **The second group is unmeasured** (AltStable's notes): the first in-game check (10.8).
 - **Feral has two guides**, one tree: a choice shown on a feral list, « Farouche : Dégâts / Tank »,
   damage by default, saved per character and spec group (`feralTank[group]`): one can be the tank, the other the damage.
+  Each feral group has its own choice on the page, even while both use the damage list and it shows
+  once: setting the inactive group to Tank then brings up the second list.
 - No points spent, no active configuration, or an unreadable tree: no spec, so the row shows food
-  (any combat food; its icon and tooltip name no item) and the Healthstone only,
-  and the settings page says why.
+  and the Healthstone only,
+  and the settings page says why. That food tile is met by any combat food buff, and its bag items
+  are **`ANY_FOOD`**, a generated set: the food of every list, weaker ones included, less the
+  excluded, filtered by level as always. So it says « En sac » too; its icon and name are generic.
 - Apotheca's role, the group finder's and the assigned one aren't used.
 
 ### 10.3 The guides, and keeping them fresh
@@ -1124,7 +1128,9 @@ aura with no amount.
   - The weapon enchant comes from `C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)`
     (`remainingTimeMs`, `hasExpirationTime`; M3 and M4: plain on the main hand at a raid's ready check), counts
     from `C_Item.GetItemCount(id)`, bags only.
-  - Its settings and the language redraw it through `Gate.Apply("consumables")`.
+  - **The switch and « Aussi dans les donjons » go through `Gate.Toggled()`**, which loads, enables or
+    disables the feature at once, inside an instance too. The ticks, the feral choice and the language
+    only redraw a running row: `Gate.Apply("consumables")`.
 - **Its settings are the character's** (the owner, 2026-12-21): everything is in
   `ParsePartoutDB.raidConsumables[guid] = { on, dungeon, feralTank, ticks }`, holding only what differs
   from the defaults, and the settings page shows only the character logged in.
@@ -1161,10 +1167,11 @@ aura with no amount.
   in the group; crit untouched by both; auras unreadable.
 - **Hands:** a shield, a held item, an empty hand, a fishing pole, a sharp stone and a mace.
 - **Spec:** each tree, a tie, no points, a missing group entry, two spec groups (two lists, the same list once, the second empty or
-  unreadable, the active one second), feral damage and feral tank side by side, an absent API, feral's two lists.
+  unreadable, the active one second), feral damage and feral tank side by side, two feral groups on damage and the inactive one set to Tank,
+  an unreadable spec with a usable food, a food too high in level and no food in the bags, an absent API, feral's two lists.
 - **The switch:** each rank's default; no complete read yet, then one; another guild; a rank gained and lost;
   `true` and `false` set over each rank, then cleared; a second character on the account keeps its own
-  settings; an unchanged roster read checks nothing again.
+  settings; the switch and the dungeon choice turned on and off inside an instance take effect at once; an unchanged roster read checks nothing again.
 - **Life:** a check in combat, a fight during the check, a second check, finished, group left, leaving
   the instance, switch off with the row up; no event but `READY_CHECK` registered while the row is
   down; ten events, one redraw; a secret initiator never touched.
