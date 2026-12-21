@@ -9,13 +9,15 @@ Release notes are in French first, then English.
   au-dessus de la fenêtre du jeu vous montre ce qui est actif et pour combien de temps, ce qui
   attend dans vos sacs et ce qui manque : flacon, nourriture, élixirs, armes, Pierre de soins.
   Il donne aussi votre spécialisation, le biome du raid et votre durabilité, et vous avertit d'un
-  objet cassé, d'un emplacement vide ou de la carotte de la monture restée en place.
+  objet cassé, d'un emplacement vide au niveau maximal ou de la carotte de la monture
+  restée en place.
   Vous seul le voyez. La liste est celle de votre spécialisation, d'après les guides de Wowhead :
   cochez ce que vous voulez vérifier dans Options > Parse Partout > **Préparation au combat**. Activé
   d'office pour les raiders et les rangs au-dessus ; les autres peuvent l'activer. Chaque
   personnage a ses réglages.
-- **Une option d'apparence** pour ce panneau : celle du jeu, ou le verre. En automatique, il suit
-  Glass UI si vous l'avez.
+- **Une option d'apparence** pour ce panneau : en **Automatique**, le verre de Glass UI quand
+  Glass UI habille Parse Partout, l'apparence du jeu sinon ; **WoW Forever**, toujours celle du
+  jeu ; **Verre**, toujours le verre, celui de Glass UI ou le nôtre.
 - **Buffs manquants à l'appel :** le Poisson cuirassé et la Fizzy Energy Drink
   comptent maintenant comme nourriture de combat.
 
@@ -25,12 +27,13 @@ Release notes are in French first, then English.
   above the game's window shows you what is active and for how long, what is waiting in your bags
   and what is missing: flask, food, elixirs, weapons, Healthstone. It also gives your
   specialization, the raid's biome and your durability, and warns you of a broken item, an empty
-  slot or the mount's carrot left on. Only you see it. The list is
+  slot at the level cap or the mount's carrot left on. Only you see it. The list is
   your specialization's, from Wowhead's guides: tick what you want checked in Options > Parse
   Partout > **Raid preparation**. On by default for raiders and the ranks above; the others can turn it
   on. Each character has its own settings.
-- **A look option** for this panel: the game's, or glass. On automatic, it follows Glass UI if
-  you have it.
+- **A look option** for this panel: on **Automatic**, Glass UI's glass when Glass UI dresses
+  Parse Partout, the game's look otherwise; **WoW Forever** is always the game's; **Glass** is
+  always glass, Glass UI's or our own.
 - **Missing buffs at the ready check:** Plated Armorfish and Fizzy Energy Drink now count as
   combat food.
 
