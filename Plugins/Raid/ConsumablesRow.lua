@@ -38,6 +38,7 @@ Row.READY = 26         -- the one line when everything is ready
 Row.CARD = 28          -- a warning's line, the space under it included
 Row.LIFT = 0.4         -- how much lighter a warning's item name is than its quality's colour
 Row.SHADE = 0.35       -- the glass's darker band behind the texts
+Row.DENSER = 0.05      -- this panel's glass, a little more opaque than the theme's (#262)
 Row.SPLIT = 3          -- the items of one reason with a line each
 
 local GREEN, ORANGE, RED = { 0.45, 0.9, 0.45 }, { 1, 0.55, 0.1 }, { 1, 0.35, 0.3 }
@@ -258,11 +259,13 @@ PARTS.spec = {
     end,
 }
 -- The header's own icons (Astra's, 2026-12-21), a gold one per biome; the
--- compass where the biome is none or can't be read.
+-- compass where the biome is none or can't be read; nothing outside an
+-- instance (#262).
 function Row.BiomeIcon(key) return MEDIA .. "Biome_" .. (key or "COMPASS") end
 PARTS.biome = {
     look = function(h)
         local b, names = h.biome, {}
+        if b == false then return nil, nil end
         if not b then return Row.BiomeIcon(), paint(GREY, "?") end
         for i, k in ipairs(b.keys) do
             local name = L("BIOME_" .. k)
@@ -355,6 +358,8 @@ end
 -- detail stays the warnings' line).
 local function setPart(p, key, head)
     local icon, text, alarm = PARTS[key].look(head)
+    p:SetShown(text ~= nil)                                 -- no text: the part isn't there (#262)
+    if text == nil then return 0 end
     p.text:SetFontObject(alarm and "GameFontHighlightLarge" or "GameFontHighlight")
     p.alarm:SetShown(alarm == true)
     if icon then p.icon:SetVertexColor(1, alarm and 0.55 or 1, alarm and 0.5 or 1) end
@@ -571,7 +576,7 @@ local function skin(f)
     if glass then
         local tint, smoke = PP.Theme.Body()
         pcall(PP.Glass.SetSurfaceTint, f.glass.surface, tint[1], tint[2], tint[3], tint[4])
-        f.glass.smoke:SetColorTexture(smoke[1], smoke[2], smoke[3], smoke[4])
+        f.glass.smoke:SetColorTexture(smoke[1], smoke[2], smoke[3], math.min(1, smoke[4] + Row.DENSER))
     end
     local c = glass and PP.Theme.Accent() or PP.Theme.GOLD
     f.line:SetColorTexture(c[1], c[2], c[3], 0.7)

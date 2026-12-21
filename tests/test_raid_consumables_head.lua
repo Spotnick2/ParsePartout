@@ -16,7 +16,7 @@ local MAPS = { MAPS = { [1] = { "FOREST", "HAUNTED" }, [2] = { "CAVERN" }, [3] =
 
 local W                    -- the invented world
 local function world(over)
-    W = { map = 1, sub = "", items = {}, loc = "INVTYPE_WEAPON", level = 60, wear = {}, threshold = 50,
+    W = { map = 1, where = "raid", sub = "", items = {}, loc = "INVTYPE_WEAPON", level = 60, wear = {}, threshold = 50,
         kind = { 2, 7 }, checks = { broken = true, empty = true, utility = true, biome = true } }
     for slot = 1, 17 do if slot ~= 4 then W.items[slot] = 1 end end
     for k, v in pairs(over or {}) do W[k] = v end
@@ -29,6 +29,7 @@ local R = {
     isSecret = function(v) return v == SECRET end, BIOMES = MAPS,
     spec = function() return { name = "Givre" } end,
     instance = function() return raise(W.map) end,
+    where = function() return raise(W.where) end,
     subzone = function() return raise(W.sub) end,
     areaName = function(id) return ({ [70] = "Aile froide", [71] = "Aile humide" })[id] end,
     item = function(slot) return raise(W.items[slot]) end,
@@ -67,6 +68,10 @@ eq(other({ map = 2 }), "SWAMP SNOWY", "  what only the other wings have, in orde
 eq(other({ map = 2, sub = "Aile froide" }), "SWAMP", "    not what this wing has")
 eq(other(), "", "    nothing in a raid without wings")
 eq(keys(read({ map = 1, sub = "Aile froide" })), "FOREST HAUNTED", "    nor a wing of another raid")
+eq(read({ where = "none" }).biome, false, "  outside an instance: no biome named, not « none » (#262)")
+eq(keys(read({ where = "party" })), "FOREST HAUNTED", "    a dungeon's: read")
+eq(keys(read({ where = SECRET })), "FOREST HAUNTED", "    where it is unread: the map decides, as before")
+eq(read({ where = "none", map = SECRET }).biome, false, "    outside, the map unread: still nothing named")
 
 local h = read()
 eq(#h.biome.gear .. tostring(next(h.biome.active)), "0nil", "gear: none with a biome bonus")
@@ -156,6 +161,9 @@ W.sub = ""
 check(warn(Head.Read(R), "wing") and not Head.Read(R).biome.gear[3].unknown, "    outside every wing, read: idle, said")
 W.map = SECRET
 check(not warn(Head.Read(R), "biome"), "  a raid that can't be read: no word on the biome")
+W.map, W.where = 1, "none"
+check(not warn(Head.Read(R), "biome") and not warn(Head.Read(R), "wing"), "  outside an instance: none either (#262)")
+W.where = "raid"
 world({ wear = { [16] = { 0, 100 }, [7] = { 0, 80 } } })
 W.items[7] = SECRET
 h = Head.Read(R)

@@ -137,6 +137,7 @@ function Demo.Head()
         isSecret = API.IsSecret, BIOMES = ns.BiomeData,
         spec = function() return Own.Spec() end,
         instance = function() return Demo.RAIDS[S.zone][1] end,
+        where = function() return "raid" end,
         subzone = function() return Demo.RAIDS[S.zone][2] and "wing" or "" end,
         areaName = function(id) return id == Demo.RAIDS[S.zone][2] and "wing" or nil end,
         item = function(slot)
