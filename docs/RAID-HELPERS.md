@@ -60,7 +60,7 @@ it, because they're used in town.
 | 1. The plugin and the repair warning | #194, #195 | The foundation, proved end to end by the smallest feature: one read of the player's own gear, on by default. Needs M0 and M1. |
 | 2. The repair bot | #196 | On by default. **Announced by the engineer's own client** (the owner, 2026-12-20): it knows its own summon cast (22700, 1307385 or 1324661; the player's own spell id stays plain, M7) and tells the group by addon message (section 3.5, M6b), out of combat, once the Chat restriction is off; its delivery in a raid instance is part of #196's in-game check. A bot from a player without Parse Partout goes unseen. Seeing it (the owner's first choice, 2026-12-17, Stakeout's way) needs its NPC id, and every creature GUID read secret in raids and dungeons (M6c, 2026-12-20). The engineer's cast itself is unmeasured: the owner has no bot. |
 | 3. The raid tools bar | #206 | Native marks, ready check and countdown: they work for raiders without the addon too. Needs M6 (measured). Marking and targeting start from Stakeout's measurements (its `docs/FOREVER-PROBE.md`, sections 1, 5 and 9, and `range`): `SetRaidTarget` is protected and `TargetUnit` forbidden, so a mark is a secure `/tm` macro on the player's click; `/tm N` toggles and `/tm !N` keeps; a marked unit's index reads back secret. |
-| 4. The ready check | #205 (responses), #197, #198 | One hook on the ready check, three views. **4a (section 9): the missing buffs in raid chat, #205's first piece (the owner, 2026-12-19).** #205's responses need only M2 and can ship alone if M3 or M4 fail. #197 and #198 need M3 and M4; #198 embeds LibGroupBuffs. #205's preparation details come after #197 and #198. |
+| 4. The ready check | #205 (responses), #197, #198 | One hook on the ready check, three views. **4a (section 9): the missing buffs in raid chat, #205's first piece (the owner, 2026-12-19).** #205's responses need only M2 and can ship alone if M3 or M4 fail. #197 and #198 need M3 and M4; #198 embeds LibGroupBuffs. #205's preparation details come after #197 and #198. **4b (section 10): #197's plan.** |
 | 5. Dungeon and gear | #201, #200 | Independent and local; #201 follows GlassPearls' measured behaviour, #200 needs its generator. Either can move forward whenever a raid step waits for a measurement. |
 | 6. Cooldowns and recovery | #199, then #212, #202 | M8 closed the caster's announcement (M7) **during a boss** (2026-12-20), so #199 needs another design. #202 can stay local: each client sees a member come back to life by its own poll (M9) and sends nothing. #212 opens after the wipe (M10): it sends once the Chat restriction clears, and **delivery then is unmeasured** (M8), its first in-game check. |
 | 7. Healer mana | #204 | Display only (section 1): bars, and a colour or alpha curve for the threshold. M5 (2026-12-20): the assigned role is plain on `raidN`, and the alpha path takes on every member. |
@@ -942,3 +942,239 @@ Two characters grouped, then a raid group, in the open world, then in a raid ins
    started it.
 6. In a raid instance, between pulls (M16b, still open): a check from the raid frame, then from
    `/readycheck`, never « Appel » or « Buffs »: the lines post by themselves.
+
+## 10. Step 4b: the player's own consumables at the ready check (#197)
+
+**A plan; nothing is built.** A row of icons above the game's ready check window says what the
+player has running and what they forgot. It's private: nothing is sent or said in chat.
+
+The owner's design (2026-12-21): **a list of consumables the player ticks on or off in the
+settings, whose defaults are Wowhead's best consumables for their spec**, looked at again from
+time to time. The item data and its rules come from **Apotheca** (the owner's consumables addon),
+which answers "what do I click"; this row answers "am I ready", for a guildmate who may not have it.
+
+### 10.1 The list: needs
+
+A line of the list is a **need**, not an item: « Agilité : Élixir de la Mangouste », met by that
+elixir or by a weaker one of the same kind. One need is one line in the settings and one tile in
+the row (the weapon need has a tile per hand). A need is a key and its items, best first: the
+guide's own, then the weaker ones of the same stat from Apotheca's data, so a character below 60 is
+judged on what they can use.
+
+- **Ticked by default:** flask, food, weapon, the elixirs (spell power and its schools, healing,
+  crit, agility, strength, attack power, mana per 5, health, intellect, spirit; the guides count
+  Juju with them), and the Healthstone.
+- **Listed, not ticked:** what a guide gives as an extra: Blasted Lands items, drinks, Dragonbreath
+  Chili, Gift of Arthas, Elixir of Minor Force, health per 5, armour, and what isn't a buff before the pull: potions, runes, mana gems, Thistle Tea.
+  A guide's file can also name a need as an extra for its spec alone (`extras`: spell and fire
+  power on the arms and protection warriors' lists).
+- **The Healthstone is on every list**, whether the guide names it or not.
+- **Only the ticks that differ from the default are saved**, per character and list (`ticks[list][need] =
+  true | false` in the character's own settings, 10.6, read with a nil check): a new version's
+  list reaches everyone who left a line alone. A click back to the default's value clears the
+  entry; nothing else does, so an update whose default comes to match a saved choice keeps it.
+
+How each kind of need is met:
+
+| Need | Met by | In the bags |
+|---|---|---|
+| Flask | any flask's aura (`ALL_FLASK_SPELLS`, Chromatic Resistance included), Petrification excepted | the need's items |
+| Food | any combat food buff (`BuffsData.lua`'s FOOD, section 9.1) | the need's items |
+| An elixir, Juju, Blasted Lands item, drink | the aura of any item of the need, by spell id | the need's items |
+| Weapon, one tile per hand | any temporary enchant on that hand (a shaman's imbue, a mage's scroll, a spellstone) | the need's items that fit the weapon (stones by its kind, a mage's scroll on a staff) |
+| Healthstone, only with a connected warlock in the group; potion, rune, gem, tea | at least one in the bags | the same |
+
+- **Elixirs stack** with each other (the owner, 2026-12-21; the balance guide says so too), so each
+  need stands alone. One elixir can meet two needs (Phalanx: health, armour).
+- **A need a class buff already covers has no tile** (the owner, 2026-12-21): an elixir's intellect
+  doesn't stack with Arcane Intellect, nor its spirit with Divine Spirit.
+  - The **intellect** need goes while Arcane Intellect or Arcane Brilliance is **on the player**, the
+    **spirit** need while Divine Spirit or Prayer of Spirit is. A mage or priest in the group isn't
+    enough: they may never cast it. The row follows the buff as it lands.
+  - Only those two needs. An elixir with a second effect stays useful for it: the Owl's crit
+    counts for a mage's **crit** need whatever its intellect does.
+  - The settings line and the tile's tooltip say it: « inutile avec Intelligence des Arcanes », so nobody drinks one
+    a moment before the mage buffs.
+- **A hand has a tile** when it holds a weapon a coating goes on: item class 2, not one of
+  Apotheca's excluded subclasses. A shield, a held item, a fishing pole or an empty hand has none. A stone must fit
+  the weapon (sharp, blunt; Elemental for either, a fist weapon included). The off hand has a tile
+  only for a rogue, a warrior and an enhancement shaman.
+- **An item the character can't use yet** (its required level) never counts, a Healthstone
+  included. A need with nothing usable at that level and nothing running has no tile.
+- **Left out:** scrolls of stats (they clash with the class buffs of section 9), ammunition,
+  explosives, resistance potions, Soulstone (#210) and the combat logging reminder (nothing says
+  who the designated logger is; its own issue if it's wanted).
+
+### 10.2 The spec
+
+**Read from the talents**, no role to pick: each class has one trait tree whose three classic trees
+are node groups, with the points spent in each. `C_Traits.GetGroupDisplayInfoByTreeID` gives them
+in the game's order, with their names and icons **in the client's language** and a `skillLineID`, and
+`C_Traits.GetGroupCurrencyInfo` their points (measured, AltStable's docs/forever-api-notes.md; its
+Roster plugin reads them this way). The spec is the active group's tree with the most points; a tie
+takes the first in the game's order. **The skill line picks the list**, never the order or the
+name: `armory_talents.py` already has all 27 ids. A tree missing from the points has none spent.
+
+- Read at the ready check and when the settings page shows: switching specs needs no event.
+- **Feral has two guides**, one tree: a choice shown only to druids, « Farouche : Dégâts / Tank »,
+  damage by default, saved per character (`feralTank`).
+- No points spent, no active configuration, or an unreadable tree: no spec, so the row shows food
+  (any combat food; its icon and tooltip name no item) and the Healthstone only,
+  and the settings page says why.
+- Apotheca's role, the group finder's and the assigned one aren't used.
+
+### 10.3 The guides, and keeping them fresh
+
+**`Tools/consumable_guides.json`** holds what the 28 guides list (read 2026-12-21), by hand: per spec, its
+page, the page's own « Updated » date, and each need's items, with their names for the reader. The pages are
+`https://www.wowhead.com/forever/guide/classes/<class>/<spec>/enchants-consumables-pve-<dps|healer|tank>`:
+27 specs and feral's second page (rogue's second spec is `combat`, not `outlaw`). The authors write
+them each their own way (by stat, by item, by level), so a person or Claude reads them; nothing parses them.
+Only item ids and our own grouping are kept, no text.
+
+**The routine** is a project skill, `.claude/skills/consumable-guides`: in Claude in Chrome, one page
+at a time (the root CLAUDE.md's guides rule), compare each page's « Updated » date with the file,
+read again only those that moved, edit the file, run the generator, and show the owner what changed
+before the PR. Pages that moved and pages with no date (`null`) are read again; the file's `read` date
+moves only once all 28 were checked. The skill comes with the build. It's run when the owner asks, and in a release's prep when the last read is over a
+month old. (23 dates weren't kept on the first read, `null` in the file: the first run fills them.)
+
+**A guide isn't proof.** Some list items the in-game scan didn't find (Lesser Wizard Oil, Lesser
+Mana Oil, Dark Rune, Demonic Rune), though the client's tables have
+them. A ticked need always has other items (the weaker ones), so such an item can't cause a false
+cross; runes, with none, aren't ticked.
+
+### 10.4 The data: `ConsumablesData.lua`
+
+Generated by **`Tools/raid_consumables.py [--check]`**, never edited by hand, from:
+- the guides' file, for each spec's needs and their order;
+- **Apotheca's `ApothecaItems.lua`**, at a commit pinned in the script (`git show`, loaded with Lua
+  5.1, never by regex), for the weaker items of each need, the flask spells, stones, poisons and Healthstones;
+- the client tables at `BuffsData.lua`'s build, as `raid_buffs.py` reads them: each item's
+  existence, required level (ItemSparse), use spell, and that spell's aura; and the ids of Divine
+  Spirit and Prayer of Spirit, by exact name. FOOD and Arcane Intellect's ids stay in the plugin's
+  `BuffsData.lua`: only the row needs them, and it hands them to the core.
+
+It **stops** when an item is gone or no longer has the name in the guides' file, when
+`BuffsData.lua` was built from another build, or when an item doesn't do what its need asks:
+- an elixir, Juju, Blasted Lands item or drink: its use spell applies an aura;
+- a food: a buff it triggers is in FOOD;
+- a weapon item: its use spell enchants the weapon (effect 54 or 360);
+- one that's only counted (potion, rune, gem, tea, Healthstone): its existence and level.
+
+A guide's item that fails its need for good is named in the file's `excluded`, with the reason:
+Festival Dumplings and Alterac Manna Biscuit, which only restore health and mana. The lists keep
+them, as the guides give them; the generator drops them. `--check` compares text, not bytes (line
+endings).
+
+**FOOD gains two buffs**, a correction to section 9's report too: 1319310, Plated Armorfish's Well
+Fed (150 armour; `raid_buffs.py` filed aura 674 under « Forever's own », but it's armour, as on the
+defence elixirs, its amount set by the server), and 29040, Fizzy Energy Drink's mana per 5. Today
+someone who ate either is reported as missing food. Both go in HAND, whose check accepts an armour
+aura with no amount.
+
+### 10.5 The states
+
+| State | Shown | When |
+|---|---|---|
+| Running | check mark, minutes left (none when it doesn't expire) | the effect reads present |
+| Runs out soon | check mark, minutes in orange | less than 10 minutes left |
+| In the bags | red cross, « En sac » | the effect reads absent, a usable item is in the bags |
+| None left | red cross, icon greyed, « Aucun » | the effect reads absent, every usable item's count reads 0 |
+| Unknown | « ? » | the effect can't be read, or it's absent and no count says yes while one can't be read |
+
+- **Unknown always beats missing.** `C_Secrets.ShouldAurasBeSecret()` true, a raise, a secret aura,
+  id or expiry, or a walk that doesn't reach its end makes every aura tile « ? », even with an
+  empty bag. Between pulls auras are plain (M3, 71542); at a dungeon boss they can go secret before the pull.
+- Several auras for one need: the one that lasts longest.
+- A need met from the bags (Healthstone, potion) shows its count, or « Aucun ».
+- The hover tooltip has the state in words, what's running with its time, and the best usable item
+  with its count. The state never depends on colour alone. The icon is the running aura's, else
+  the best usable item's.
+
+### 10.6 In the addon
+
+- **In Parse Partout**, since the settings page needs them with the plugin unloaded:
+  `ConsumablesData.lua`, and **`Consumables.lua`**, pure, every client call injected: `Spec(reads)`,
+  `Needs(class, spec, ticks, level)`, `Tiles(needs, reads)`. It has its own short walk of the
+  player's auras to the first empty index, ids with their expiry; the group report's walk
+  (`Report.Walk`) stays as it is.
+- **In the plugin**, `Plugins/Raid/ConsumablesLive.lua`, the row: a feature of the framework,
+  `consumables`, in `Gate.FEATURES` with its switch, for the character played (below), in raids, and in dungeons when chosen.
+  - `READY_CHECK` shows the row, whoever started the check, the player included, and its payload is
+    never read. A second check while the row is up starts it afresh. One that comes in combat
+    (`Gate.InCombat()`) shows nothing.
+  - While the row is up, and only then, these ask for one redraw on the next frame, however many
+    arrive: `UNIT_AURA` (player), `WEAPON_ENCHANT_CHANGED`, `BAG_UPDATE_DELAYED`,
+    `PLAYER_EQUIPMENT_CHANGED`, `GROUP_ROSTER_UPDATE`, `UNIT_CONNECTION`,
+    `ADDON_RESTRICTION_STATE_CHANGED` (a boss can turn auras secret before the fight), and a ticker every 5 seconds
+    for the minutes. Each carries the activation number (section 3.3).
+  - It hides at `READY_CHECK_FINISHED` and `GROUP_LEFT` (the game's window hides on the same two),
+    `PLAYER_REGEN_DISABLED`, `PLAYER_LEAVING_WORLD` and Disable, and doesn't come back for that check.
+  - Clicking « Prêt » hides the game's window but not the row: there's still time to eat.
+  - The row is a plain frame of ours, its bottom anchored to `ReadyCheckFrame`'s top, whether that
+    window shows or not; a missing `ReadyCheckFrame` falls back to the screen's centre. No field of
+    Blizzard's frame is written, nothing is hooked. It takes the mouse's hover, never its clicks.
+    Up to ten tiles on a line, then a second line above.
+  - The weapon enchant comes from `C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)`
+    (`remainingTimeMs`, `hasExpirationTime`; M3 and M4: plain on the main hand at a raid's ready check), counts
+    from `C_Item.GetItemCount(id)`, bags only.
+  - Its settings and the language redraw it through `Gate.Apply("consumables")`.
+- **Its settings are the character's** (the owner, 2026-12-21): everything is in
+  `ParsePartoutDB.raidConsumables[guid] = { on, dungeon, feralTank, ticks }`, holding only what differs
+  from the defaults, and the settings page shows only the character logged in.
+- **On by default for a raider and above, off for the others** (the owner, 2026-12-21), who can turn it on:
+  - `on` absent means by rank: `Directory.RoleOf` of the character's **own** roster row (never its
+    main's) is `raider` or `leader`, from a complete read, in Parse Partout. Until such a read,
+    outside the guild or for any other rank, it's off. The last rank read is kept for the session, so an incomplete read changes nothing.
+  - `on` set, `true` or `false`, wins everywhere, outside the guild too. A click back to the
+    rank's default clears it, as for the ticks.
+  - In `RaidGate.lua`, a feature's `setting` and a `where` value may be a **function** (today a name):
+    this feature's two read the character's settings. The gate also listens to `Roster.OnChange`, since the roster
+    can arrive after `PLAYER_ENTERING_WORLD`: it checks again only when this answer changed. The
+    other features' rules don't move.
+- **No item is used from the row**: that needs secure buttons, which is what Apotheca is for. With
+  Apotheca loaded the row works the same; nothing is read from it.
+- **Options**, its own page « Consommables » (the bar's page is the precedent, #233): the switch « Vérifier mes consommables à l'appel » with a grey line,
+  « Activé d'office pour les raiders et les rangs au-dessus. Ces réglages sont ceux de <personnage>. », « Aussi dans les donjons » (off), then the spec's name and icon and its
+  list, a tick per need: the best item's icon and name from the client (loaded as
+  the crafters' list loads its names), « ou équivalent » when others count, the needs' items in its tooltip. The
+  extras come under their own heading, and « Revenir à la liste de Wowhead » clears that spec's
+  ticks. A druid gets « Farouche : Dégâts / Tank ». The page says where the list comes from and when it was read.
+
+### 10.7 Tests
+
+`tests/test_raid_consumables.lua` and `Tools/tests/test_raid_consumables.py`, mutation-tested:
+- **States:** each one per kind of need; unknown with an empty bag; an aura secret, raising or cut
+  off halfway, a secret expiry; the 10 minute edge; an effect that doesn't expire; an unreadable
+  count beside a positive one.
+- **Needs:** each default kind, a list's own extra; a tick added and removed, a saved « off » read back as off, kept per spec and character; a new default
+  reaching an untouched line only; Chromatic Resistance counts and Petrification doesn't; fishing
+  food isn't food, 1319310 and 29040 are; a weaker elixir counts; a level 19 rogue has no poison tile; a level too low
+  for the Healthstone carried; the warlock offline, leaving, or the player.
+- **Covered needs:** intellect and spirit with the buff on, and with only a mage or a priest
+  in the group; crit untouched by both; auras unreadable.
+- **Hands:** a shield, a held item, an empty hand, a fishing pole, a sharp stone and a mace.
+- **Spec:** each tree, a tie, no points, a missing group entry, the second spec group, an absent API, feral's two lists.
+- **The switch:** each rank's default; no complete read yet, then one; another guild; a rank gained and lost;
+  `true` and `false` set over each rank, then cleared; a second character on the account keeps its own
+  settings; an unchanged roster read checks nothing again.
+- **Life:** a check in combat, a fight during the check, a second check, finished, group left, leaving
+  the instance, switch off with the row up; no event but `READY_CHECK` registered while the row is
+  down; ten events, one redraw; a secret initiator never touched.
+- **The generator** on invented data: each reason to stop, order and levels, all 28 lists present.
+
+### 10.8 In game (its PR)
+
+First, on a raider and on a member: on for one, off for the other, and each character with its own ticks. The settings page on several classes and specs: the right spec and list, names in the client's language.
+Then in a dungeon group with both clients, « Aussi dans les donjons » on:
+1. Nothing running, food in the bags: « En sac », then eat: the tile turns to a check mark by itself.
+2. An elixir, then an oil, a stone or a poison on each hand: the same. **The off hand and a poison
+   are the two reads M4 didn't see.** A shield: no tile.
+3. The starter of the check sees the row; so does the other client, above the game's window, at the
+   owner's scale.
+4. A second check while the row is up; a warlock joins, gives a Healthstone, leaves.
+5. Pull while the row is up: it goes, and no error is recorded.
+6. A check at a dungeon boss before the pull: « ? », never a cross.
+7. An intellect elixir's tile, then a mage's buff: it goes by itself.
+8. Dual spec: switch, then a check: the other spec's list.
