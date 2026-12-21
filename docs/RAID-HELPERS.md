@@ -1242,6 +1242,9 @@ From Astra's review and the owner's choices. The panel is the game's own look by
     tables saved. **Not compared in game with the server's own answer.** Where the player stands can't
     be read (the subzone, or a wing's name, blank included): that wing's biomes are unknown, never idle, so no line, and
     « impossible à savoir dans cette aile » in the tooltip; the raid's own still count (Codex on #261).
+    **Outside an instance** (`GetInstanceInfo`'s type `none`) the header names no biome at all (#262): the
+    data has only the instances', so the open world's would be a wrong « Aucun biome ». The spec and the
+    durability keep their places; it only shows there with the dev switch `/pp conso partout`.
   - **The durability** is red under the repair warning's threshold (#195), which stays its one setting,
     larger, in a lighter red on a red patch then, the detail left to the warnings' lines.
   - **No mana**: the client hides the player's mana from addons, in and out of combat (the porting guide).
@@ -1289,6 +1292,8 @@ From Astra's review and the owner's choices. The panel is the game's own look by
     (small text over a bright zone), and its `LookChanged` redraws the panel. Its
     button feedback isn't: the panel has no button.
   - In the glass, a darker band (`Row.SHADE`) behind the header's texts and under each warning, for
-    bright or moving scenery; none on the game's dark dialog.
+    bright or moving scenery; none on the game's dark dialog. This panel's backing is a further 5
+    points more opaque (`Row.DENSER`, #262: a nameplate's text read through it in game); the
+    game's dialog is unchanged.
   - The raid tools bar and the group board's toast are glass whatever the choice, as before.
   - The glass of the game's own ready check window is Glass UI's work (GlassUI #144).

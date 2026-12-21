@@ -86,6 +86,7 @@ Live.HEAD = {
     isSecret = API.IsSecret, BIOMES = ns.BiomeData,
     spec = function() return Own.Spec(true) end,
     instance = function() return (select(8, GetInstanceInfo())) end,
+    where = function() return (select(2, GetInstanceInfo())) end,
     subzone = function() return GetSubZoneText() end,
     areaName = function(id) return C_Map.GetAreaInfo(id) end,
     item = function(slot) return GetInventoryItemID("player", slot) end,

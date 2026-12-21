@@ -56,10 +56,13 @@ end
 
 -- The biomes here: { keys (in the order shown), gear = { { slot, id, text, key, here } },
 -- active = { [key] = true }, elsewhere = the keys only another wing of this raid
--- has, in order }, or nil when the instance can't be read. A piece's `unknown`:
--- its biome is a wing's, and where the player stands can't be read.
+-- has, in order }, nil when the instance can't be read, or false outside one
+-- (#262: the data has only the dungeons' and raids' biomes, so the open world's
+-- go unnamed, never « none »). A piece's `unknown`: its biome is a wing's, and
+-- where the player stands can't be read.
 function Head.Biome(r, ids)
     local D = r.BIOMES
+    if read(r, r.where) == "none" then return false end
     local map = read(r, r.instance)
     if type(map) ~= "number" then return nil end
     local here = {}
