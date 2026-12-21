@@ -23,6 +23,7 @@ Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml
 Compat.lua
 Locale.lua
 Glass.lua
+Theme.lua
 Wire.lua
 Version.lua
 Directory.lua

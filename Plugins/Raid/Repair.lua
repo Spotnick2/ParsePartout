@@ -38,6 +38,25 @@ function Repair.Scan(read, isSecret)
     return best
 end
 
+-- Every readable item, the most worn first (the lower slot on a tie): a list of
+-- { slot, fraction }, with `unread`, how many have a durability that can't be
+-- read (the panel of #197).
+function Repair.Worn(read, isSecret)
+    local out = { unread = 0 }
+    for slot = 1, Repair.SLOTS do
+        local ok, cur, max = pcall(read, slot)
+        if not ok or isSecret(cur) or isSecret(max) then out.unread = out.unread + 1
+        elseif type(cur) == "number" and type(max) == "number" and max > 0 and cur >= 0 then
+            out[#out + 1] = { slot = slot, fraction = cur / max }
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.fraction ~= b.fraction then return a.fraction < b.fraction end
+        return a.slot < b.slot
+    end)
+    return out
+end
+
 -- Whether a scan warns at a threshold in percent: strictly below it, the
 -- fraction compared before any rounding (exactly at the threshold doesn't).
 function Repair.Warns(scan, threshold)

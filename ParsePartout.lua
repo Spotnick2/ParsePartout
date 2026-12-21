@@ -11,6 +11,7 @@ local say = API.Print
 -- Account-wide (ParsePartoutDB): settings, the same on every character.
 local DEFAULTS = {
     language = "auto",   -- "auto" (the client's: frFR -> French, else English), "fr" or "en"
+    theme = "auto",      -- the look (Theme.lua): "auto", "forever" (the game's) or "glass"
     commLanguage = "fr", -- the guild's communications (What's new): "fr" or "en", whatever the addon's
     capChat = true,      -- a guildmate reaching the level cap: the chat line (Levels.lua)
     capSound = true,     -- ...and the fanfare, its own setting
@@ -84,6 +85,7 @@ local function ensureDefaults()
     end
     if db.language ~= nil and not PP.Locale.IsValid(db.language) then db.language = nil end
     if db.commLanguage ~= nil and not PP.Locale.IsCommValid(db.commLanguage) then db.commLanguage = nil end
+    if db.theme ~= nil and not PP.Theme.IsValid(db.theme) then db.theme = nil end
     -- LibDBIcon's own table (Minimap.lua): the button's place and `hide`. Made
     -- once and never replaced, as LibDBIcon keeps a reference to it.
     if type(rawget(db, "minimap")) ~= "table" then rawset(db, "minimap", {}) end
@@ -96,7 +98,7 @@ local function ensureDefaults()
     -- { [GUID] = true }, each one that opened the page with the module on.
     if type(rawget(db, "craftersOwn")) ~= "table" then rawset(db, "craftersOwn", {}) end
     -- The consumables at the ready check (#197), per character: { [GUID] =
-    -- { on, dungeon, feralTank, ticks } } (ConsumablesOwn.lua).
+    -- { on, dungeon, feralTank, ticks, checks } } (ConsumablesOwn.lua).
     if type(rawget(db, "raidConsumables")) ~= "table" then rawset(db, "raidConsumables", {}) end
     setmetatable(db, { __index = DEFAULTS })
     return db
@@ -134,6 +136,14 @@ function Settings.SetCommLanguage(choice)
     if choice == DEFAULTS.commLanguage then PP.db.commLanguage = nil else PP.db.commLanguage = choice end
     PP.WhatsNew.Refresh()
     PP.Options.Refresh()
+    return true
+end
+
+-- The look (Theme.lua): false for anything but its choices.
+function Settings.SetTheme(choice)
+    if not PP.Theme.IsValid(choice) then return false end
+    if choice == DEFAULTS.theme then PP.db.theme = nil else PP.db.theme = choice end
+    PP.Theme.Changed()
     return true
 end
 
@@ -431,6 +441,10 @@ local function consumablesChanged()
 end
 function Settings.SetRaidConsumablesTick(list, key, on)
     PP.ConsumablesOwn.SetTick(list, key, on == true)
+    consumablesChanged()
+end
+function Settings.SetRaidConsumablesCheck(kind, on)
+    PP.ConsumablesOwn.SetCheck(kind, on == true)
     consumablesChanged()
 end
 function Settings.ResetRaidConsumables(list)

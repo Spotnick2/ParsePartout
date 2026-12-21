@@ -25,6 +25,7 @@ ns.ConsumablesLive = Live
 Live.TICK = 5          -- seconds between two redraws of the minutes
 Live.GAP = 8           -- the row above the game's window
 Live.WATCH = { "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "GROUP_ROSTER_UPDATE",
+    "UPDATE_INVENTORY_DURABILITY", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
     "UNIT_CONNECTION", "ADDON_RESTRICTION_STATE_CHANGED", "READY_CHECK_FINISHED", "GROUP_LEFT",
     "PLAYER_REGEN_DISABLED", "PLAYER_LEAVING_WORLD" }
 local ENDS = { READY_CHECK_FINISHED = true, GROUP_LEFT = true, PLAYER_REGEN_DISABLED = true, PLAYER_LEAVING_WORLD = true }
@@ -80,6 +81,24 @@ function Live.Tiles()
     return C.Tiles(list, class, function(line) return Own.Ticked(list, line, true) end, Live.READS)
 end
 
+-- The header's (10.9).
+Live.HEAD = {
+    isSecret = API.IsSecret, BIOMES = ns.BiomeData,
+    spec = function() return Own.Spec(true) end,
+    instance = function() return (select(8, GetInstanceInfo())) end,
+    subzone = function() return GetSubZoneText() end,
+    areaName = function(id) return C_Map.GetAreaInfo(id) end,
+    item = function(slot) return GetInventoryItemID("player", slot) end,
+    itemText = ns.RepairLive.ItemText,
+    equipLoc = function(id) return (select(4, C_Item.GetItemInfoInstant(id))) end,
+    kind = function(id) return select(6, C_Item.GetItemInfoInstant(id)) end,
+    check = function(kind) return Own.Check(kind, true) end,
+    durability = function(slot) return GetInventoryItemDurability(slot) end,
+    threshold = function() return PP.db.raidRepairThreshold end,
+    level = Live.READS.level, cap = API.LevelCap,
+}
+function Live.Head() return ns.ConsumablesHead.Read(Live.HEAD) end
+
 local row, act          -- the frame, and the activation it's up for (nil: down)
 local queued = false
 local watcher = CreateFrame("Frame")
@@ -96,7 +115,7 @@ end
 local function draw()
     if act == nil then return end
     if not ns.Current(KEY, act) then hide() return end
-    row:Draw(Live.Tiles())
+    row:Draw(Live.Tiles(), Live.Head())
 end
 
 local function redrawSoon()

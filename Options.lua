@@ -242,6 +242,18 @@ page(nil, function(f)
         end)
     Options._test.languageRadios = group
 
+    -- The look (Theme.lua), beside the language: the page is long enough.
+    local theme = label(f, "OPTIONS_THEME", "GameFontNormal")
+    theme:SetPoint("TOPLEFT", language, "TOPLEFT", 300, 0)
+    local themes = {}
+    for _, v in ipairs(PP.Theme.CHOICES) do themes[#themes + 1] = { v, "THEME_" .. v } end
+    local themeLast, themeGroup = radios(f, theme, themes, function() return PP.db.theme end, PP.Settings.SetTheme)
+    Options._test.themeRadios = themeGroup
+    local themeNow = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    themeNow:SetPoint("TOPLEFT", themeLast, "BOTTOMLEFT", 0, -4)
+    refreshers[#refreshers + 1] = function() themeNow:SetText(PP.Theme.Text()) end
+    Options._test.themeNow = themeNow
+
     -- The guild's communications (What's new), French by default (#45).
     local comm = label(f, "OPTIONS_COMM_LANGUAGE", "GameFontNormal")
     comm:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
@@ -761,7 +773,23 @@ page("OPTIONS_CONSO", function(f, p)
 
     local y
     local heads, subs, rows, tanks = {}, {}, {}, {}
-    Options._test.conso = { heads = heads, subs = subs, rows = rows, tanks = tanks, content = content }
+    -- The equipment's checks (10.9), above the lists.
+    local gear = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    local lists = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    local boxes = {}
+    for i, c in ipairs(Own.CHECKS) do
+        local r = CreateFrame("Frame", nil, content)
+        r:SetSize(Options.NOTE_WIDTH + 30, Options.CONSO_ROW)
+        r.box = API.SafeFrame("CheckButton", r, "UICheckButtonTemplate", "text")
+        r.box:SetSize(22, 22)
+        r.box:SetPoint("LEFT")
+        r.box:SetScript("OnClick", function(self) PP.Settings.SetRaidConsumablesCheck(c.key, self:GetChecked() == true) end)
+        r.text = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        r.text:SetPoint("LEFT", r, "LEFT", 28, 0)
+        r.key = c.key
+        boxes[i] = r
+    end
+    Options._test.conso = { heads = heads, subs = subs, rows = rows, tanks = tanks, content = content, boxes = boxes }
     local function place(w, x, height)
         w:ClearAllPoints()
         w:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
@@ -877,6 +905,17 @@ page("OPTIONS_CONSO", function(f, p)
         local okL, level = pcall(UnitLevel, "player")
         if not okL or API.IsSecret(level) or Own.Demo() then level = nil end
         local editable = live()
+        gear:SetText(L("OPTIONS_CONSO_GEAR"))
+        place(gear, 0, 22)
+        for _, r in ipairs(boxes) do
+            r.text:SetText(L("OPTIONS_CONSO_CHECK_" .. r.key))
+            r.box:SetChecked(Own.Check(r.key))
+            if editable then r.box:Enable() else r.box:Disable() end
+            place(r, 0, Options.CONSO_ROW)
+        end
+        y = y + 12
+        lists:SetText(L("OPTIONS_CONSO_LISTS"))
+        place(lists, 0, 24)
         for i, s in ipairs(Own.Sections()) do
             if i > 1 then y = y + 14 end
             nh = nh + 1

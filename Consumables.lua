@@ -207,6 +207,19 @@ local function finish(t, running, held)
     return t
 end
 
+-- What an item puts on a weapon: "oil", "stone", "scroll" or "poison"; nil for
+-- none we know.
+function C.Coating(item)
+    local row = item and D.ITEMS[item]
+    if not row then return nil end
+    local fit = row[3]
+    if fit then return (fit == "any" or fit == "sharp" or fit == "blunt") and "stone" or "scroll" end
+    for _, group in ipairs({ "poison_instant", "poison_deadly" }) do
+        for _, id in ipairs(D.MORE[group]) do if id == item then return "poison" end end
+    end
+    return "oil"
+end
+
 local function weapon(out, line, r, level, slot)
     local ok, id, class, sub = pcall(r.weapon, slot)
     local known = ok and not r.isSecret(id) and not r.isSecret(class) and not r.isSecret(sub)

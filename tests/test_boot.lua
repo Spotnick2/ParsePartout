@@ -38,7 +38,7 @@ for i = 2, #WoW.categories do
     check(not c.registered, "  page " .. i .. " isn't a category of its own")
     names[#names + 1] = c.name
 end
-eq(table.concat(names, ", "), "Annuaire, Alts, Discussion, Groupes, Invitations de raid, Raid et donjons, Barre d'outils de raid, Consommables, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60", "  in order, named in French")
+eq(table.concat(names, ", "), "Annuaire, Alts, Discussion, Groupes, Invitations de raid, Raid et donjons, Barre d'outils de raid, Préparation au combat, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60", "  in order, named in French")
 local pages = PP.Options._test.pages
 local panel = PP.Options._test.panel
 eq(pages[1].frame, panel, "the main page comes first")

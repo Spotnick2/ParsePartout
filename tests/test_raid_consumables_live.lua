@@ -42,6 +42,7 @@ end
 local instantWas = C_Item.GetItemInfoInstant
 C_Item.GetItemInfoInstant = function(id)
     if id == 902 then return 902, "", "", "", 100, 2, 10 end        -- a staff
+    if id == 903 then return 903, "", "", "", 100, 2, 20 end        -- a fishing pole
     return instantWas(id)
 end
 
@@ -237,6 +238,10 @@ enter("raid")
 eq(active(), true, "  on in a raid")
 
 WoW.group = { raid = true, units = {} }
+WoW.instanceID = 409
+WoW.durability = { [5] = { 40, 100 }, [7] = { 90, 100 } }
+local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local function untex(s) return (s:gsub("|T.-|t ", "")) end
 HANDS = { [16] = 902 }
 local row
 -- The payload must never be read: anything done with it raises.
@@ -259,9 +264,25 @@ BAGS[food[1]] = 4
 local said = #WoW.sentChat
 ready()
 check(row and row:IsShown(), "  a check, whoever started it: the row shows")
+local parts = row.parts
+eq(parts.spec.text:GetText(), "Givre", "  its header: the spec, as the client names it")
+eq(untex(parts.biome.text:GetText()), "Caverne", "    the instance's biome")
+check(not parts.biome.icon:IsShown() and parts.biome.text:GetText():find("Media\\Biome_CAVERN:", 1, true), "      with its own icon")
+check(tostring(parts.wear.icon:GetTexture()):find("Durability", 1, true), "      the durability's too")
+eq(plain(parts.wear.text:GetText()), "Durabilité 40 %", "    the lowest durability")
+check(parts.wear.text:GetText():find("ff594c", 1, true), "    in red under the repair warning's threshold")
+for _, p in pairs(parts) do p:GetScript("OnEnter")(p) end
+local function cards()
+    local out = {}
+    for _, c in ipairs(row.cards) do if c:IsShown() then out[#out + 1] = plain(c.name:GetText() .. "/" .. c.text:GetText()) end end
+    return out
+end
+eq(#cards(), 1, "    one card: the empty slots")
+check(cards()[1]:find("^%d+ emplacements/.+ et %d+ autres · Rien d'équipé$"), "      how many, the first ones named")
+check(row.native:IsShown() and not row.glass:IsShown(), "    in the game's dress")
 local s = states()
 eq(tostring(s.flask) .. "/" .. tostring(s.food) .. "/" .. tostring(s.weapon) .. "/" .. tostring(s.spellpower),
-    "2 h/En sac/Aucun/5 min", "  each tile and its state")
+    "2 h/En sac/Manquant/5 min", "  each tile and its state")
 local point, rel, relPoint = row:GetPoint()
 check(point == "BOTTOM" and rel == ReadyCheckFrame and relPoint == "TOP", "  above the game's window")
 eq(#WoW.sentChat, said, "  nothing said")
@@ -288,6 +309,172 @@ for _, b in ipairs(row.tiles) do
     if b:IsShown() then b:GetScript("OnEnter")(b) end
 end
 check(not row.tiles[1]:GetScript("OnMouseUp") and not row.tiles[1]:GetScript("OnMouseDown"), "  no click on a tile")
+
+-- The tooltip is the client's own: the item to use, or the spell that runs.
+do
+    local function tileOf(k) for _, b in ipairs(row.tiles) do if b:IsShown() and b.data.key == k then return b end end end
+    local function tip(k)
+        local b = tileOf(k)
+        b:GetScript("OnEnter")(b)
+        return b
+    end
+    local b = tip("weapon")
+    eq(GameTooltip._item, b.data.item, "tooltip: missing, the item's own")
+    local text = table.concat(GameTooltip._lines, "/")
+    check(text:find("|a Manquant · rien dans vos sacs", 1, true) and text:find("Le meilleur pour vous · ", 1, true), "  then its state and that it's the best")
+    -- The client rebuilds it when the item's text arrives: our lines come back.
+    GameTooltip:SetItemByID(b.data.item)
+    WoW.fire("TOOLTIP_DATA_UPDATE", 1)
+    WoW.fire("TOOLTIP_DATA_UPDATE", 1)
+    WoW.advance(ns.ConsumablesRow.LATE + 0.01)
+    check(table.concat(GameTooltip._lines, "/"):find("Manquant · rien", 1, true), "  rebuilt late: our lines again")
+    check(ns.ConsumablesRow._late:IsEventRegistered("TOOLTIP_DATA_UPDATE"), "  listening while it's up")
+    b:GetScript("OnLeave")(b)
+    check(not ns.ConsumablesRow._late:IsEventRegistered("TOOLTIP_DATA_UPDATE"), "    and only then")
+    GameTooltip._lines = {}
+    WoW.fire("TOOLTIP_DATA_UPDATE", 1)
+    WoW.advance(1)
+    eq(#GameTooltip._lines, 0, "  left: nothing written any more")
+    b = tip("flask")
+    eq(GameTooltip._spell, 17628, "  running: the spell's own")
+    eq(GameTooltip._item, nil, "    not an item's, which may be another")
+    check(table.concat(GameTooltip._lines, "/"):find("|A:UI-LFG-ReadyMark:14:14|a Actif · encore ", 1, true), "    and what's left, after its mark")
+    local flask = b.data.item
+    BAGS[flask] = 2
+    WoW.fire("BAG_UPDATE_DELAYED")
+    WoW.advance(0.01)
+    b = tip("flask")
+    check(table.concat(GameTooltip._lines, "/"):find("Dans vos sacs · 2 × ", 1, true), "    and how many wait in the bags, on one line")
+    BAGS[flask] = nil
+    WoW.fire("BAG_UPDATE_DELAYED")
+    WoW.advance(0.01)
+    b:GetScript("OnLeave")(b)
+end
+
+-- The marks, the short names, and one line when everything is ready.
+local function tile(k) for _, b in ipairs(row.tiles) do if b:IsShown() and b.data.key == k then return b end end end
+local function marks()
+    local out = {}
+    for _, k in ipairs({ "flask", "food", "weapon", "spellpower" }) do
+        local m = tile(k).mark
+        out[#out + 1] = m:IsShown() and m._atlas or "-"
+    end
+    return table.concat(out, " ")
+end
+eq(marks(), "- - UI-LFG-DeclineMark auctionhouse-icon-clock", "marks: none on what is fine, a cross, a clock")
+check(tile("flask").frame._vertex[2] > tile("flask").frame._vertex[1], "  a green outline on what is fine")
+eq(tile("weapon").frame._vertex[2], tile("weapon").frame._vertex[1], "    not on what is missing")
+do
+    local was, name = C_Item.GetItemQualityColor, PP.ConsumablesOwn.Item
+    C_Item.GetItemQualityColor = function() return 0.6, 0.2, 1 end
+    PP.ConsumablesOwn.Item = function() return "Anathème", 1, 4 end
+    eq(ns.ConsumablesRow.ItemText(1), "|cff9933ffAnathème|r", "names: an epic's own purple")
+    eq(ns.ConsumablesRow.ItemText(1, 0.5), "|cffcc99ffAnathème|r", "  lighter on a warning's line")
+    C_Item.GetItemQualityColor, PP.ConsumablesOwn.Item = was, name
+end
+eq(tile("weapon").name:GetText(), "Huile d'arme", "  one weapon: what goes on it")
+AURAS[3] = nil
+WoW.fire("UNIT_AURA", "player")
+WoW.advance(0.01)
+eq(tile("food").mark._atlas, "bag-main", "  in the bags: a bag, not the cross")
+check(not row.ready:IsShown(), "ready: not with something missing")
+local keep = AURAS
+AURAS = {}
+for _, l in ipairs(C.Lines("MAGE.frost")) do
+    local id = l.kind == "food" and next(ns.BuffsData.FOOD) or l.kind ~= "weapon" and PP.ConsumablesData.ITEMS[l.items[1]][2]
+    if id then AURAS[#AURAS + 1] = { spellId = id, expirationTime = 1000 + 5400, icon = 7 } end
+end
+ENCHANT[16] = { enchantID = 1, remainingTimeMs = 3600000, hasExpirationTime = true }
+WoW.fire("UNIT_AURA", "player")
+WoW.advance(0.01)
+local fine = #Live.Tiles()
+check(fine > 2 and row.ready:IsShown() and not row.tiles[1]:IsShown(), "ready: all of it, one line instead of the tiles")
+eq(row.ready.text:GetText(), "Vos " .. fine .. " consommables sont prêts", "  how many")
+eq(parts.spec:IsShown() and parts.spec.text:GetText(), "Givre", "  the header stays")
+row.ready:GetScript("OnEnter")(row.ready)
+eq(#GameTooltip._lines - 1, fine, "  the detail on hover, a line each")
+check(not row.ready:GetScript("OnMouseUp"), "  no click on it")
+AURAS[1].expirationTime = 1000 + 300
+WoW.fire("UNIT_AURA", "player")
+WoW.advance(0.01)
+check(not row.ready:IsShown() and row.tiles[1]:IsShown(), "  one running out: the tiles again")
+AURAS, ENCHANT[16] = keep, nil
+WoW.durability[5] = { 100, 100 }
+WoW.fire("UPDATE_INVENTORY_DURABILITY")
+WoW.advance(0.01)
+eq(plain(parts.wear.text:GetText()), "Durabilité 90 %", "live: a repair shows")
+
+-- The equipment's warnings, as the gear changes.
+local tall = row:GetHeight()
+WoW.level = 40
+HANDS[13], HANDS[14] = 11122, 19979
+WoW.durability[16] = { 0, 100 }
+WoW.fire("PLAYER_EQUIPMENT_CHANGED", 14)
+WoW.advance(0.01)
+local list = cards()
+eq(#list, 3, "warnings: broken, for the mount, for swimming")
+check(list[1]:find("Cassé$") and list[2]:find("Vitesse de monture seulement$") and list[3]:find("Pour la nage seulement$"), "  the broken one first, each with its reason")
+check(row:GetHeight() > tall, "  the panel grows")
+S.SetRaidConsumablesCheck("utility", false)
+WoW.advance(0.01)
+eq(#cards(), 1, "  unticked: gone at once")
+S.SetRaidConsumablesCheck("utility", true)
+eq((saved() or {}).checks, nil, "  the default isn't saved")
+HANDS[16] = 903
+WoW.fire("PLAYER_EQUIPMENT_CHANGED", 16)
+WoW.advance(0.01)
+check(table.concat(cards(), " "):find("Pour la pêche", 1, true), "  a fishing pole in hand")
+HANDS[13], HANDS[14], HANDS[16] = nil, nil, 902
+WoW.durability[16] = nil
+WoW.fire("PLAYER_EQUIPMENT_CHANGED", 13)
+WoW.advance(0.01)
+eq(#cards(), 0, "  the gear changed: gone")
+WoW.level = 60
+
+-- A raid whose wings have their own biomes: the header follows the wing.
+local mapWas, D = rawget(_G, "C_Map"), ns.BiomeData
+C_Map = { GetAreaInfo = function(id) return id == 16587 and "Pics du Sud" or nil end }
+local SUB = ""
+GetSubZoneText = function() return SUB end
+WoW.instanceID = 2981
+for id, k in pairs(D.ITEMS) do if k == "SNOWY" then HANDS[13] = id break end end
+S.SetRaidConsumablesCheck("biome", true)
+WoW.fire("ZONE_CHANGED")
+WoW.advance(0.01)
+check(table.concat(cards(), " "):find("Bonus inactif dans cette aile (Neige)", 1, true), "wings: a trinket for another wing, said so")
+parts.biome:GetScript("OnEnter")(parts.biome)
+check(table.concat(GameTooltip._lines, " "):find("Dans d'autres ailes : ", 1, true), "  the header's tooltip names the other wings' biomes")
+SUB = "Pics du Sud"
+WoW.fire("ZONE_CHANGED_INDOORS")
+WoW.advance(0.01)
+check(not table.concat(cards(), " "):find("Bonus inactif", 1, true), "  in that wing: active, the card gone")
+check(parts.biome.text:GetText():find("Neige", 1, true), "    and the header has its biome")
+SUB = ""
+WoW.fire("ZONE_CHANGED")
+WoW.advance(0.01)
+check(not parts.biome.text:GetText():find("Neige", 1, true), "    out of it: gone again")
+S.SetRaidConsumablesCheck("biome", false)
+HANDS[13], SUB, WoW.instanceID, C_Map = nil, "", 409, mapWas
+WoW.fire("ZONE_CHANGED")
+WoW.advance(0.01)
+
+-- A line each up to three for one reason, then one for them all.
+local function lines(n)
+    local w = { level = "bad", why = "broken", slots = {}, ids = {} }
+    for i = 1, n do w.slots[i], w.ids[i] = i, 100 + i end
+    return ns.ConsumablesRow.Lines({ w, { level = "note", why = "wing", biome = "SNOWY", slots = { 13 }, ids = { 7 } } })
+end
+eq(#lines(3) .. " " .. lines(3)[2].slots[1] .. " " .. lines(3)[2].ids[1] .. " " .. lines(3)[4].biome, "4 2 102 SNOWY", "warnings: three broken items, a line each")
+eq(#lines(4) .. " " .. #lines(4)[1].slots, "2 4", "  four: one line")
+
+-- The look (Theme.lua): glass on demand, at once.
+S.SetTheme("glass")
+WoW.advance(0.01)
+check(row.glass:IsShown() and not row.native:IsShown(), "look: the glass, the game's dress put away")
+check(row.body:GetFrameLevel() > row.glass.surface.top:GetFrameLevel(), "  the content above it")
+S.SetTheme("auto")
+WoW.advance(0.01)
+check(row.native:IsShown() and not row.glass:IsShown(), "  and back")
 
 -- What ends it.
 local watch = Live._test.watcher
@@ -333,7 +520,7 @@ UnitIsConnected = function() return connected end
 WoW.group.units[1] = { guid = "Player-1-0000F00D", name = "Odile Brumefer", class = "WARLOCK" }
 WoW.fire("GROUP_ROSTER_UPDATE")
 WoW.advance(0.01)
-eq(states().healthstone, "Aucun", "live: a warlock joins: the Healthstone's tile")
+eq(states().healthstone, "Manquant", "live: a warlock joins: the Healthstone's tile")
 connected = false
 WoW.fire("UNIT_CONNECTION", "raid1", false)
 WoW.advance(0.01)
@@ -400,6 +587,20 @@ PP.Options.Refresh()
 eq(shown(conso.rows), 2, "page: no point spent: food and the Healthstone")
 SPENT[11] = { [3] = 31 }
 
+eq(#conso.boxes, 4, "page: the four equipment checks")
+local box = conso.boxes[4].box
+S.SetRaidConsumables(false)
+check(not box:IsEnabled(), "  greyed out with the switch off")
+S.SetRaidConsumables(true)
+check(box:IsEnabled(), "  and back")
+eq(tostring(conso.boxes[1].box:GetChecked()) .. tostring(box:GetChecked()), "truefalse", "  on, but the biome's")
+box:SetChecked(true)
+box:GetScript("OnClick")(box)
+eq(saved().checks.biome, true, "  a tick is saved for the character")
+box:SetChecked(false)
+box:GetScript("OnClick")(box)
+eq((saved() or {}).checks, nil, "  and back to the default, nothing is")
+
 -- ===================== The demo =====================
 local before = saved()
 SlashCmdList.PARSEPARTOUT("demo conso")
@@ -442,7 +643,73 @@ ParsePartoutDB.raidConsumables[ME] = { ticks = { ["MAGE.frost"] = { spellpower =
 local real = {}
 for _, x in ipairs(Live.Tiles()) do real[x.key] = true end
 check(real.flask and not real.spellpower, "  and their own ticks")
+S.SetRaidConsumablesCheck("broken", false)
+eq(tostring(Own.Check("broken")) .. tostring(Live.HEAD.check("broken")), "falsetrue", "  and their own equipment checks")
+S.SetRaidConsumablesCheck("broken", true)
 ParsePartoutDB.raidConsumables[ME] = nil
+-- Its header, and the off hand's name.
+click(win.classes[1])
+click(win.scenes[1])
+local hands = {}
+for _, b in ipairs(drow.tiles) do if b:IsShown() and b.data.kind == "weapon" then hands[#hands + 1] = b.name:GetText() end end
+eq(table.concat(hands, ", "), "Main droite, Main gauche", "demo: a warrior's two hands, each named")
+check(drow.parts.spec.text:GetText() == "Armes" and drow.parts.spec.icon:IsShown(), "  the spec and its icon")
+check(untex(drow.parts.biome.text:GetText()):find("|cff72e572Forêt|r · Hanté", 1, true), "  Zul'Gurub: the trinket's biome in green")
+check(drow.parts.wear.text:GetText():find("72e572", 1, true) and shown(drow.cards) == 0, "  nothing worn out, no warning")
+click(win.toggles[5])
+check(drow.parts.wear.text:GetText():find("0 %", 1, true) and shown(drow.cards) == 2, "  gear trouble: a broken weapon, and an empty slot")
+click(win.toggles[5])
+click(win.toggles[6])
+eq(shown(drow.cards), 1, "  the carrot left on")
+drow.cards[1]:GetScript("OnEnter")(drow.cards[1])
+eq(GameTooltip._item, Demo.CARROT, "    its tooltip on hover")
+S.SetRaidConsumablesCheck("utility", false)
+eq(shown(drow.cards), 0, "    unticked on the page: gone, saved nowhere")
+check(not GameTooltip:IsShown(), "    its tooltip with it")
+eq(saved(), nil, "    for the player either")
+S.SetRaidConsumablesCheck("utility", true)
+click(win.toggles[6])
+click(win.toggles[7])
+eq(untex(drow.parts.biome.text:GetText()), "Caverne", "  another raid: the trinket does nothing there")
+drow.parts.biome:GetScript("OnEnter")(drow.parts.biome)
+S.SetRaidConsumablesCheck("biome", true)
+eq(shown(drow.cards), 1, "    said in a card when asked for")
+S.SetRaidConsumablesCheck("biome", false)
+local met = { FOREST = true, HAUNTED = true, CAVERN = true }
+for _ = 3, #Demo.RAIDS do
+    click(win.toggles[7])
+    for _, k in ipairs(Demo.Head().biome.keys) do met[k] = true end
+end
+for _, k in ipairs(ns.BiomeData.ORDER) do
+    check(met[k], "  a raid or a wing shows " .. k)
+    check(io.open("Media/Biome_" .. k .. ".tga", "rb"), "    which has its icon")
+    check(ns.ConsumablesRow.BiomeIcon(k):find("\\Media\\Biome_" .. k .. "$"), "      by its name")
+end
+for _, name in ipairs({ "Biome_COMPASS", "Durability" }) do check(io.open("Media/" .. name .. ".tga", "rb"), "  " .. name .. " exists") end
+check(ns.ConsumablesRow.BiomeIcon():find("Biome_COMPASS$"), "  the compass with no biome")
+click(win.toggles[7])
+eq(#Demo.Head().biome.keys, 2, "  and back to the first")
+click(win.toggles[8])
+check(drow.glass:IsShown() and PP.db.theme == "auto", "  the glass, to look at: the setting untouched")
+click(win.scenes[3])
+check(drow.ready:IsShown(), "  all ready: one line")
+click(win.scenes[1])
+-- Every short name fits above its icon.
+for _, lang in ipairs({ "fr", "en" }) do
+    S.SetLanguage(lang)
+    for _, cls in ipairs(Demo.CLASSES) do
+        for _, spec in ipairs(Demo.SPECS[cls]) do
+            for _, l in ipairs(C.Lines(cls .. "." .. spec)) do
+                for _, h in ipairs(l.kind == "weapon" and { C.MAIN, C.OFF } or { false }) do
+                    local n = Own.ShortName(l.key, h or nil, h ~= false)
+                    local _, letters = n:gsub("[^\128-\191]", "")
+                    if letters > 13 or n:find("CONSO_") then check(false, lang .. ": " .. n .. " fits above an icon") end
+                end
+            end
+        end
+    end
+end
+S.SetLanguage("auto")
 click(win.toggles[4])
 eq(shown(conso.heads), 2, "  dual spec: two lists")
 S.SetLanguage("en")
@@ -450,6 +717,7 @@ eq(win.title:GetText(), "Ready check (demo)", "  its texts follow the language")
 S.SetLanguage("auto")
 click(win.close)
 check(not Demo.Running() and Own.Demo() == nil, "demo: closed")
+eq(PP.Theme.Now(), "forever", "  its look with it")
 eq(shown(conso.rows), #C.Lines("MAGE.frost"), "  the page is the player's again")
 SlashCmdList.PARSEPARTOUT("demo conso")
 check(Demo.Running(), "demo: open again")

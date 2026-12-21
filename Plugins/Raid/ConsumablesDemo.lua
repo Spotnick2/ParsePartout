@@ -5,7 +5,7 @@
 -- character has on and in their bags. The row, its rules and its tooltips are
 -- the real ones; only the reads are invented.
 --
--- While it runs, the options page « Consommables » is the invented
+-- While it runs, the options page « Préparation au combat » is the invented
 -- character's: its ticks change the row at once and are saved nowhere.
 
 local _, ns = ...
@@ -28,12 +28,25 @@ Demo.SPECS = {      -- in the game's order
     DRUID = { "balance", "feral", "feraltank", "restoration" },
 }
 Demo.SCENES = { "mixed", "bags", "ready", "empty", "unknown" }
+-- The specs' icons, as the talent window shows them.
+local ICONS = {
+    WARRIOR = { "Ability_Rogue_Eviscerate", "Ability_Warrior_InnerRage", "INV_Shield_06" },
+    PALADIN = { "Spell_Holy_HolyBolt", "Spell_Holy_DevotionAura", "Spell_Holy_AuraOfLight" },
+    HUNTER = { "Ability_Hunter_BeastTaming", "Ability_Marksmanship", "Ability_Hunter_SwiftStrike" },
+    ROGUE = { "Ability_Rogue_Eviscerate", "Ability_BackStab", "Ability_Stealth" },
+    PRIEST = { "Spell_Holy_WordFortitude", "Spell_Holy_HolyBolt", "Spell_Shadow_ShadowWordPain" },
+    SHAMAN = { "Spell_Nature_Lightning", "Spell_Nature_LightningShield", "Spell_Nature_MagicImmunity" },
+    MAGE = { "Spell_Holy_MagicalSentry", "Spell_Fire_FireBolt02", "Spell_Frost_FrostBolt02" },
+    WARLOCK = { "Spell_Shadow_DeathCoil", "Spell_Shadow_Metamorphosis", "Spell_Shadow_RainOfFire" },
+    DRUID = { "Spell_Nature_StarFall", "Ability_Racial_BearForm", "Ability_Racial_BearForm", "Spell_Nature_HealingTouch" },
+}
 -- What each class holds, by weapon subclass: main hand, off hand.
 local HANDS = { WARRIOR = { 7, 4 }, PALADIN = { 5 }, HUNTER = { 6 }, ROGUE = { 15, 15 }, SHAMAN = { 4, 4 } }
 local STAFF = { 10 }
 local MIXED = { "on", "bags", "soon", "none", "on" }
 
-local S = { class = "MAGE", spec = 1, scene = "mixed", dual = false, covered = false, warlock = true, young = false }
+local S = { class = "MAGE", spec = 1, scene = "mixed", dual = false, covered = false, warlock = true, young = false,
+    gear = false, carrot = false, zone = 1 }
 Demo.state = S
 local frame, row
 
@@ -112,12 +125,41 @@ function Demo.Tiles()
     return C.Tiles(list, S.class, function(line) return Own.Ticked(list, line) end, Demo.Reads())
 end
 
+-- The header's reads, in a trinket for the forests: Zul'Gurub, then raids and
+-- wings (an area id) that show every biome between them;
+-- « gear »: a broken weapon and nothing around the neck; « carrot »: the trinket
+-- left on from the ride.
+Demo.RAIDS = { { 309 }, { 409 }, { 531 }, { 2981, 16587 }, { 3052, 17182 }, { 3052, 17183 } }
+Demo.TRINKET, Demo.CARROT, Demo.STAFF = 18470, 11122, 18609
+function Demo.Head()
+    local wear = S.gear and { [16] = 0, [5] = 64, [7] = 71 } or { [16] = 82, [5] = 90, [7] = 96 }
+    return ns.ConsumablesHead.Read({
+        isSecret = API.IsSecret, BIOMES = ns.BiomeData,
+        spec = function() return Own.Spec() end,
+        instance = function() return Demo.RAIDS[S.zone][1] end,
+        subzone = function() return Demo.RAIDS[S.zone][2] and "wing" or "" end,
+        areaName = function(id) return id == Demo.RAIDS[S.zone][2] and "wing" or nil end,
+        item = function(slot)
+            if slot == 2 and S.gear then return nil end
+            return slot == 13 and Demo.TRINKET or slot == 14 and S.carrot and Demo.CARROT or slot == 16 and Demo.STAFF or 1
+        end,
+        itemText = function(_, id) return ns.ConsumablesRow.ItemText(id) end,
+        equipLoc = function() return "INVTYPE_2HWEAPON" end,
+        kind = function() return C.WEAPON, 10 end,
+        check = function(kind) return Own.Check(kind) end,
+        durability = function(slot) if wear[slot] then return wear[slot], 100 end end,
+        threshold = function() return PP.db.raidRepairThreshold end,
+        level = function() return S.young and 40 or 60 end, cap = function() return 60 end,
+    })
+end
+
 -- The invented character's talents, for the options page: the spec shown, and
 -- with dual spec the next one.
 local function specs()
     local function group(i, g)
         local list = listOf(i, g)
-        return { list = list, name = L("CONSO_SPEC_" .. (list:gsub("%.", "_"))) }
+        return { list = list, name = L("CONSO_SPEC_" .. (list:gsub("%.", "_"))),
+            icon = "Interface\\Icons\\" .. ICONS[S.class][i] }
     end
     local other = S.spec % #Demo.SPECS[S.class] + 1
     if feral(S.spec) then other = 4 end
@@ -157,7 +199,7 @@ local function build()
     f.text:SetWidth(290)
 
     local p = CreateFrame("Frame", nil, f)
-    p:SetSize(560, 176)
+    p:SetSize(560, 204)
     p:SetPoint("TOP", f, "BOTTOM", 0, -14)
     local pback = p:CreateTexture(nil, "BACKGROUND")
     pback:SetAllPoints()
@@ -201,9 +243,13 @@ local function build()
         f.scenes[i] = b
     end
     f.toggles = {}
-    for i, key in ipairs({ "covered", "warlock", "young", "dual" }) do
-        local b = button(p, 132, function() S[key] = not S[key] end)
-        b:SetPoint("TOPLEFT", p, "TOPLEFT", 10 + (i - 1) * 136, -114)
+    for i, key in ipairs({ "covered", "warlock", "young", "dual", "gear", "carrot", "zone", "glass" }) do
+        local b = button(p, 132, function()
+            if key == "zone" then S.zone = S.zone % #Demo.RAIDS + 1 return end
+            S[key] = not S[key]
+            if key == "glass" then PP.Theme.Preview(S.glass and "glass" or "forever") end
+        end)
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", 10 + (i - 1) % 4 * 136, i <= 4 and -114 or -142)
         b.key = key
         f.toggles[i] = b
     end
@@ -246,13 +292,13 @@ function Demo.Refresh(page)
     end
     for _, b in ipairs(frame.toggles) do
         b:SetText(L("CONSO_DEMO_" .. b.key))
-        pressed(b, S[b.key])
+        if b.key ~= "zone" then pressed(b, S[b.key]) end
     end
     frame.options:SetText(L("CONSO_DEMO_OPTIONS"))
     frame.close:SetText(L("CONSO_DEMO_CLOSE"))
     local d = Own.Demo()
     d.class = S.class
-    row:Draw(Demo.Tiles())
+    row:Draw(Demo.Tiles(), Demo.Head())
     if page then PP.Options.Refresh() end
 end
 
@@ -262,6 +308,7 @@ function Demo.Start()
     if PP.RaidGate.InCombat() then return false end
     if not frame then build() end
     API.RegisterEvents(frame, { "PLAYER_REGEN_DISABLED", "READY_CHECK" })   -- the real window goes there
+    S.glass = PP.Theme.Now() == "glass"
     frame:Show()
     Own.SetDemo({ class = S.class, specs = specs, settings = {} })
     Demo.Refresh(true)
@@ -273,6 +320,7 @@ function Demo.Stop()
     frame:UnregisterEvent("PLAYER_REGEN_DISABLED")
     frame:UnregisterEvent("READY_CHECK")
     frame:Hide()
+    PP.Theme.Preview(nil)
     Own.SetDemo(nil)
 end
 
