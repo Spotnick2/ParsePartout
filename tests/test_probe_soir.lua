@@ -60,9 +60,15 @@ IsInInstance = function()
 end
 GetInstanceInfo = function() return "Invented Keep", "raid", 9, "Normal", 40, 0, false, 409 end
 UnitAffectingCombat = function() return false end
-local SENT = {}
+local SENT, RESULT = {}, 0
+-- The sends of one kind: boss, kill, wipe or end.
+local function sentOf(when)
+    local n = 0
+    for _, m in ipairs(SENT) do if m[2]:find("^RS " .. when .. " ") then n = n + 1 end end
+    return n
+end
 C_ChatInfo.SendAddonMessage = function(prefix, text, channel)
-    if prefix == "ParsePartoutT" then SENT[#SENT + 1] = { prefix, text, channel } end   -- the addon's own hello aside
+    if prefix == "ParsePartoutT" then SENT[#SENT + 1] = { prefix, text, channel }; return RESULT end   -- the addon's own hello aside
     return 0
 end
 
@@ -155,7 +161,39 @@ WoW.fire("ENCOUNTER_START", 612, "Invented Boss", 9, 40)
 WoW.advance(3)
 WoW.fire("ENCOUNTER_END", 612, "Invented Boss", 9, 40, 0)
 WoW.advance(10)
-eq(#SENT, 1, "an encounter ended before 10 s sends nothing")
+eq(sentOf("boss"), 1, "an encounter ended before 10 s sends nothing during it")
+-- Between pulls: one message 5 s after an end, unless a new pull comes first.
+eq(sentOf("kill"), 0, "  a pull right after a kill: the kill's message cancelled")
+eq(sentOf("wipe"), 1, "5 s after a wipe: one message")
+eq(SENT[2][2], "RS wipe 612 2 " .. S.tag(), "  saying so, with its encounter")
+eq(SENT[2][3], "RAID", "  on RAID")
+local function lastSend() local l = PartoutProbeDB.soir.sends; return l[#l] end
+eq(lastSend().when .. " " .. lastSend().n .. " " .. lastSend().result .. " " .. lastSend().lockdown, "wipe 2 0 false",
+    "  kept with its result and the lockdown")
+WoW.fire("ENCOUNTER_END", 613, "Invented Boss", 9, 40, 1)
+WoW.advance(4)
+eq(sentOf("kill"), 0, "4 s after a kill: not yet")
+WoW.lockdown, RESULT = true, 11
+WoW.advance(1.1)
+WoW.lockdown, RESULT = false, 0
+eq(sentOf("kill"), 1, "5 s after a kill: one message, locked down or not")
+eq(lastSend().result .. " " .. lastSend().lockdown, "11 true", "  the refusal and the lockdown kept")
+eq(lastSend().where, "raid", "  sent in the raid: said so")
+-- Zoned out before the 5 s: sent, but never taken for an in-raid answer.
+WoW.fire("ENCOUNTER_END", 616, "Invented Boss", 9, 40, 0)
+ZONE.inside, ZONE.kind = false, "none"
+WoW.advance(5.1)
+eq(lastSend().id .. " " .. lastSend().where, "616 world", "a wipe's message sent after leaving: outside, where it was sent")
+check(lastKind("SENT").detail:find("616 %d+, in world,"), "  and logged so")
+ZONE.inside, ZONE.kind = true, "raid"
+WoW.fire("ENCOUNTER_END", 614, "Invented Boss", 9, 40, WoW.Secret("success"))
+WoW.advance(6)
+eq(sentOf("end"), 1, "a secret result: sent as an end")
+WoW.fire("ENCOUNTER_END", 615, "Invented Boss", 9, 40, 1)
+WoW.advance(1)
+S.arm(false); S.arm(true)
+WoW.advance(6)
+eq(sentOf("kill"), 1, "a disarm cancels it")
 -- The echo of our own (NodeRadar: RAID echoes) told apart from the peer's.
 WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", SENT[1][2], "RAID", "Invented Name")
 local got = PartoutProbeDB.soir.received[#PartoutProbeDB.soir.received]
@@ -165,9 +203,18 @@ WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RS boss 611 4 " .. otherTag, "RAID"
 got = PartoutProbeDB.soir.received[#PartoutProbeDB.soir.received]
 check(got and got.id == "611" and got.n == 4 and got.channel == '"RAID"', "a received one recorded, with its channel")
 eq(got.from, "peer", "  another session's tag: from the peer")
+eq(got.when, "boss", "  and when it was sent")
 check(got.tag == nil, "  the tag itself never saved")
 WoW.fire("CHAT_MSG_ADDON", "OtherPrefix", "RS boss 1 1 " .. otherTag, "RAID", "Invented Name")
 eq(#PartoutProbeDB.soir.received, 2, "  another prefix ignored")
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RS kill 613 5 " .. otherTag, "RAID", "Invented Name")
+got = PartoutProbeDB.soir.received[#PartoutProbeDB.soir.received]
+eq(got.when .. " " .. got.id .. " " .. got.n .. " " .. got.from, "kill 613 5 peer", "the peer's message after a kill recorded")
+eq(got.where, "raid", "  heard in the raid: said so")
+ZONE.inside, ZONE.kind = false, "none"
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RS wipe 616 6 " .. otherTag, "RAID", "Invented Name")
+eq(PartoutProbeDB.soir.received[#PartoutProbeDB.soir.received].where, "world", "  one heard after leaving: outside")
+ZONE.inside, ZONE.kind = true, "raid"
 
 -- M9: deaths as transitions, in combat only; a player's UNIT_DIED, not a creature's.
 WoW.combat = true
@@ -230,7 +277,7 @@ eq(snapsLabelled("encounter +") - before30, 3, "  5 s, 30 s and 60 s in: three")
 WoW.fire("ENCOUNTER_END", 620, "Invented Boss", 9, 40, 1)
 for _ = 1, 40 do WoW.step(1.01) end
 eq(snapsLabelled("encounter +") - before30, 3, "  none after its end")
-local sentBefore = #SENT
+local sentBefore = sentOf("boss")
 WoW.fire("ENCOUNTER_START", 621, "Invented Boss", 9, 40)
 WoW.step(1)
 S.arm(false)
@@ -238,7 +285,68 @@ WoW.fire("ENCOUNTER_END", 621, "Invented Boss", 9, 40, 0)   -- unseen, disarmed
 S.arm(true)
 for _ = 1, 40 do WoW.step(1.01) end
 eq(snapsLabelled("encounter +") - before30, 3, "a disarm ends its encounter: no snapshot after a re-arm")
-eq(#SENT, sentBefore, "  nor its RAID message")
+eq(sentOf("boss"), sentBefore, "  nor its RAID message")
+
+-- #256: the end's list of boss units, in each shape it could come. The end
+-- itself is logged first, whatever the list does.
+local function lastEnd() local l = PartoutProbeDB.soir.ends; return l[#l] end
+local HOLDS = false
+issecrettable = function() return HOLDS end
+local function boss(id, name, hp) return { creatureID = id, creatureName = name, remainingHealthPercent = hp } end
+WoW.secretBlocked = 0
+
+WoW.fire("ENCOUNTER_END", 630, "Invented Boss", 9, 40, 0)
+eq(lastEnd().shape, "absent", "no sixth argument: absent")
+eq(lastEnd().argc, 5, "  five counted")
+WoW.fire("ENCOUNTER_END", 631, "Invented Boss", 9, 40, 0, nil)
+eq(lastEnd().shape, "nil", "a nil sixth argument: nil, not absent")
+WoW.fire("ENCOUNTER_END", 632, "Invented Boss", 9, 40, 0, WoW.Secret("status"))
+eq(lastEnd().shape, "secret", "a secret list: said")
+eq(lastEnd().units, nil, "  never indexed")
+eq(WoW.secretBlocked or 0, 0, "  nor touched")
+
+WoW.fire("ENCOUNTER_END", 633, "Invented Council", 9, 40, 0, { boss(90001, "Invented One", 23.5), boss(90002, "Invented Two", 0) })
+local e = lastEnd()
+eq(e.encounter .. " " .. e.success, "633 0", "a plain list: the encounter and its result")
+eq(e.shape .. " " .. e.count .. " " .. e.holdsSecret, "table 2 false", "  its shape, size and secrecy")
+eq(#e.units, 2, "  each boss unit read")
+eq(e.units[1].creatureID, 90001, "  its NPC id")
+eq(e.units[1].creatureName, "Invented One", "  its name")
+eq(e.units[1].remainingHealthPercent, 23.5, "  its health left")
+eq(e.units[2].remainingHealthPercent, 0, "  a dead one's zero kept")
+check(lastKind("UNITS").detail:find("creatureID 90001, creatureName Invented One, remainingHealthPercent 23.5", 1, true), "  and logged")
+
+HOLDS = true
+WoW.fire("ENCOUNTER_END", 634, "Invented Boss", 9, 40, 1,
+    { boss(WoW.Secret("id"), WoW.Secret("name"), WoW.Secret("hp")), WoW.Secret("entry"), boss(90003, "Invented Three", WoW.Secret("hp3")) })
+HOLDS = false
+e = lastEnd()
+eq(e.holdsSecret, "true", "a list holding secrets: said")
+eq(e.units[1].shapes.creatureID .. " " .. e.units[1].shapes.creatureName .. " " .. e.units[1].shapes.remainingHealthPercent,
+    "secret secret secret", "  each secret field by its shape")
+check(e.units[1].creatureID == nil and e.units[1].creatureName == nil and e.units[1].remainingHealthPercent == nil, "  its value never saved")
+eq(e.units[2].shape, "secret", "  a secret entry said, the next still read")
+eq(e.units[3].creatureID, 90003, "  a plain field beside a secret one kept")
+eq(e.units[3].shapes.remainingHealthPercent, "secret", "  the secret one said")
+eq(WoW.secretBlocked or 0, 0, "  no secret touched")
+
+WoW.fire("ENCOUNTER_END", 635, "Invented Boss", 9, 40, 1, {})
+eq(lastEnd().count .. " " .. #lastEnd().units .. "|" .. lastEnd().keys, "0 0|", "an empty list: empty")
+WoW.fire("ENCOUNTER_END", 636, "Invented Boss", 9, 40, 1, { { other = 1, npc = 2 } })
+eq(lastEnd().units[1].keys, "npc other", "undocumented fields: their names kept")
+WoW.fire("ENCOUNTER_END", 637, "Invented Boss", 9, 40, 1, setmetatable({}, { __index = function() error("no access") end }))
+eq(lastEnd().units[1].shape, "raised", "a list that raises: said")
+eq(lastKind("ENCOUNTER_END").detail:match("^%d+"), "637", "  the end itself recorded all the same")
+for i = 1, 45 do WoW.fire("ENCOUNTER_END", 700 + i, "Invented Boss", 9, 40, 0) end
+for i = 1, 81 do WoW.fire("ENCOUNTER_END", 745, "Invented Boss", 9, 40, 0); WoW.advance(5.1) end
+eq(#PartoutProbeDB.soir.sends, 80, "80 sends kept")
+eq(#PartoutProbeDB.soir.ends, 40, "40 ends kept")
+eq(lastEnd().encounter, "745", "  the newest ones")
+S.report()
+S.arm(false)
+WoW.fire("ENCOUNTER_END", 799, "Invented Boss", 9, 40, 0, { boss(1, "x", 1) })
+eq(lastEnd().encounter, "745", "disarmed: no end recorded")
+S.arm(true)
 
 -- The healer command: the target read whole.
 HAS_TARGET = true

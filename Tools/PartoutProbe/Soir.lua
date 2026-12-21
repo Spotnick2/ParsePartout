@@ -19,8 +19,10 @@
 -- window and the restriction states, reads the raid's members by token
 -- (raidN, never a name or a GUID: shapes, classes and counts only), and at
 -- 10 s into each encounter sends ONE test message on RAID (the test prefix),
--- which the other armed client records. Never GUILD or a channel, never chat,
--- never a link saved.
+-- and one more 5 s after its end (a kill or a wipe: does it get through
+-- between pulls?), which the other armed client records. Never GUILD or a channel, never chat,
+-- never a link saved. Each encounter's end also keeps its list of boss units
+-- (#256): their NPC ids, names and health left, when they read plainly.
 
 local ADDON, NS = ...
 local Probe = ForeverProbe:Module("PartoutProbe", { api = 1, cmd = "partout" })
@@ -32,6 +34,10 @@ local KEEP = 300
 local SNAPS = 80              -- a night: ready checks, then each boss every 30 s
 local EVERY = 30              -- seconds between an encounter's snapshots
 local AURAS = 40
+local ENDS = 40               -- encounter ends kept, apart from the log (it rolls over in a night)
+local AFTER = 5               -- seconds after an encounter's end for its message
+local SENDS = 80              -- sends kept, apart from the log too (and twice as many receipts: echoes)
+local UNITS = 10              -- boss units read at an encounter's end
 -- Judgement of Wisdom, every id the client's SpellName names so at 71542.
 local JOW = { [20186] = true, [20268] = true, [20352] = true, [20353] = true,
               [20354] = true, [20355] = true, [25757] = true, [25758] = true }
@@ -52,6 +58,8 @@ local function db()
     d.snaps = d.snaps or {}
     d.received = d.received or {}
     d.healers = d.healers or {}
+    d.ends = d.ends or {}
+    d.sends = d.sends or {}
     return d
 end
 
@@ -83,6 +91,12 @@ local function lib(ns, name)
 end
 local function inCombat()
     return InCombatLockdown() and true or false
+end
+-- Where this client is: "raid", "party", ..., or "world" (outside, or unread).
+local function zoneKind()
+    local ok, inside, kind = call("IsInInstance")
+    if not ok or secret(inside) or secret(kind) or not inside then return "world" end
+    return type(kind) == "string" and kind or "world"
 end
 
 --------------------------------------------------------------------------------
@@ -256,6 +270,86 @@ local function snapshot(label)
 end
 
 --------------------------------------------------------------------------------
+-- #256: ENCOUNTER_END's sixth argument, encounterUnitStatus. The 71542
+-- documentation: the encounter's boss units, each a creatureID, a
+-- creatureName and a remainingHealthPercent. Every step is guarded and its
+-- shape kept (absent, nil, secret, raised, the type), a value only when plain.
+--------------------------------------------------------------------------------
+
+local FIELDS = { "creatureID", "creatureName", "remainingHealthPercent" }
+
+-- The keys a table really has, when the documented ones aren't there.
+local function keysOf(t)
+    local out = {}
+    local ok = Probe:Try("encounterUnitStatus keys", function()
+        for k in pairs(t) do
+            out[#out + 1] = secret(k) and "secret" or tostring(k)
+            if #out >= UNITS then break end
+        end
+    end)
+    if not ok then out[#out + 1] = "raised" end
+    table.sort(out)
+    return table.concat(out, " ")
+end
+
+local function readUnit(list, i)
+    local ok, e = Probe:Try("encounterUnitStatus[" .. i .. "]", function() return list[i] end)
+    local u = { shape = shapeOf(ok, e) }
+    if u.shape ~= "table" then return u end
+    u.shapes = {}
+    local found = false
+    for _, f in ipairs(FIELDS) do
+        local okF, v = Probe:Try("encounterUnitStatus[" .. i .. "]." .. f, function() return e[f] end)
+        local s = shapeOf(okF, v)
+        u.shapes[f] = s
+        if s ~= "nil" then found = true end
+        if s == "number" or s == "string" then u[f] = v end
+    end
+    if not found then u.keys = keysOf(e) end
+    return u
+end
+
+local function readStatus(argc, list)
+    local r = { argc = argc, shape = argc < 6 and "absent" or shapeOf(true, list) }
+    if r.shape ~= "table" then return r end
+    r.holdsSecret = val(call("issecrettable", list))
+    r.count = val(Probe:Try("#encounterUnitStatus", function() return #list end))
+    r.units = {}
+    for i = 1, UNITS do
+        local u = readUnit(list, i)
+        if u.shape == "nil" then break end
+        r.units[i] = u
+        if u.shape == "raised" then break end
+    end
+    if #r.units == 0 then r.keys = keysOf(list) end
+    return r
+end
+
+local function describeEnd(r)
+    local parts = {}
+    for _, u in ipairs(r.units or {}) do
+        local f = {}
+        for _, k in ipairs(FIELDS) do
+            f[#f + 1] = k .. " " .. (u[k] ~= nil and tostring(u[k]) or (u.shapes and u.shapes[k] or u.shape))
+        end
+        parts[#parts + 1] = table.concat(f, ", ") .. (u.keys and (", keys " .. u.keys) or "")
+    end
+    return string.format("%s, success %s, combat %s: %d arguments, the units %s%s%s%s", r.encounter, r.success, tostring(r.combat),
+        r.argc, r.shape, r.count and (", " .. r.count .. " listed, holds a secret " .. r.holdsSecret) or "",
+        r.keys and (", keys " .. r.keys) or "", #parts > 0 and ("; " .. table.concat(parts, "; ")) or "")
+end
+
+local function encounterUnits(...)
+    local id, _, _, _, success, list = ...
+    local r = readStatus(select("#", ...), list)
+    r.encounter, r.success, r.combat, r.at = val(true, id), val(true, success), inCombat(), time()
+    local ends = db().ends
+    ends[#ends + 1] = r
+    while #ends > ENDS do table.remove(ends, 1) end
+    log("UNITS", describeEnd(r))
+end
+
+--------------------------------------------------------------------------------
 -- The watcher
 --------------------------------------------------------------------------------
 
@@ -269,12 +363,21 @@ local deadWas = {}            -- [unit] = dead, for the transitions (M9)
 -- message carries this session's random tag, so a receipt is told "self" or
 -- "peer" here and only that word is saved, never the tag or a sender.
 local TAG = tostring(math.random(100000, 999999))
-local function sendRaid(id)
+-- `when`: boss (10 s in), kill or wipe (AFTER s after the end), or end (a
+-- result that is neither). The lockdown is read just before, never obeyed:
+-- what the send answers is the question. `where`: the watcher stays armed in
+-- the open world, and a player can release and zone out before the send or the
+-- receipt, so only "raid" on both sides answers M8b (Codex on #257).
+local function sendRaid(when, id)
     sent = sent + 1
-    local text = string.format("RS boss %s %d %s", show(id), sent, TAG)
+    local text = string.format("RS %s %s %d %s", when, show(id), sent, TAG)
+    local lock = val(Probe:Try("InChatMessagingLockdown", lib("C_ChatInfo", "InChatMessagingLockdown")))
     local ok, res = Probe:Try("SendAddonMessage RAID", lib("C_ChatInfo", "SendAddonMessage"), PREFIX, text, "RAID")
-    log("SENT", string.format("RS boss %s %d, combat %s, ok %s, result %s", show(id), sent, tostring(inCombat()), tostring(ok), show(res)),
-        { sentOK = ok and not secret(res) and res == SUCCESS })
+    local sends = db().sends
+    sends[#sends + 1] = { when = when, id = show(id), n = sent, result = val(ok, res), lockdown = lock, where = zoneKind(), combat = inCombat(), at = time() }
+    while #sends > SENDS do table.remove(sends, 1) end
+    log("SENT", string.format("RS %s %s %d, in %s, combat %s, lockdown %s, ok %s, result %s", when, show(id), sent, zoneKind(), tostring(inCombat()), lock,
+        tostring(ok), show(res)), { sentOK = ok and not secret(res) and res == SUCCESS })
 end
 
 local function pollDead()
@@ -333,12 +436,18 @@ ev:SetScript("OnEvent", function(_, name, ...)
             show(size), tostring(inCombat())), { encounterID = id })
         fightAt, lastSnapAt = GetTime(), GetTime()
         C_Timer.After(5, function() if armed and encounter == mine then snapshot("encounter +5 s") end end)
-        C_Timer.After(10, function() if armed and encounter == mine then sendRaid(id) end end)
+        C_Timer.After(10, function() if armed and encounter == mine then sendRaid("boss", id) end end)
     elseif name == "ENCOUNTER_END" then
         local id, bossName, difficulty, size, success = ...
         encounter = encounter + 1
+        local mine = encounter
         fightAt, lastSnapAt = nil, nil
         log(name, string.format("%s %s, success %s, combat %s", show(id), show(bossName), show(success), tostring(inCombat())))
+        encounterUnits(...)
+        local when = "end"
+        if not secret(success) then when = success == 1 and "kill" or success == 0 and "wipe" or "end" end
+        -- A new pull or a disarm within AFTER s cancels it.
+        C_Timer.After(AFTER, function() if armed and encounter == mine then sendRaid(when, id) end end)
     elseif name == "UNIT_DIED" then
         local guid = ...
         local kind = secret(guid) and "secret" or (type(guid) == "string" and guid:match("^(%a+)%-") or show(guid))
@@ -362,14 +471,14 @@ ev:SetScript("OnEvent", function(_, name, ...)
             log("RECEIVED", "a secret text on " .. show(channel))
             return
         end
-        local id, n, tag = text:match("^RS boss (%S+) (%d+) (%d+)$")
+        local when, id, n, tag = text:match("^RS (%a+) (%S+) (%d+) (%d+)$")
         if id then
-            local r = { id = id, n = tonumber(n), channel = show(channel), combat = inCombat(), at = time(),
+            local r = { when = when, id = id, n = tonumber(n), channel = show(channel), where = zoneKind(), combat = inCombat(), at = time(),
                         from = tag == TAG and "self" or "peer" }
             local list = db().received
             list[#list + 1] = r
-            while #list > 50 do table.remove(list, 1) end
-            log("RECEIVED", string.format("boss %s #%s from %s on %s, combat %s", id, n, r.from, r.channel, tostring(r.combat)))
+            while #list > 2 * SENDS do table.remove(list, 1) end
+            log("RECEIVED", string.format("%s %s #%s from %s on %s, in %s, combat %s", when, id, n, r.from, r.channel, r.where, tostring(r.combat)))
         end
     else
         log(name, nil)
@@ -405,8 +514,15 @@ end
 
 local function report()
     local d = db()
-    say(string.format("%d records, %d snapshots, %d messages received, %d healer reads", #d.log, #d.snaps, #d.received, #d.healers))
+    say(string.format("%d records, %d snapshots, %d messages received, %d healer reads, %d encounter ends, %d sends", #d.log, #d.snaps, #d.received, #d.healers, #d.ends, #d.sends))
     for _, e in ipairs(d.log) do say(string.format("#%d %s %s", e.n, e.kind, e.detail or "")) end
+    for _, r in ipairs(d.ends) do say("end " .. describeEnd(r)) end
+    for _, s in ipairs(d.sends) do
+        say(string.format("sent %s %s #%d: result %s, in %s, lockdown %s, combat %s", s.when, s.id, s.n, s.result, s.where, s.lockdown, tostring(s.combat)))
+    end
+    for _, r in ipairs(d.received) do
+        say(string.format("received %s %s #%d from %s, in %s, combat %s", r.when or "boss", r.id, r.n, r.from, r.where or "?", tostring(r.combat)))
+    end
 end
 Probe:Command("soir", function(args)
     args = type(args) == "string" and args:lower() or ""
@@ -422,11 +538,6 @@ end, "the raid night (#194): on, off, healer (your target), or what this client 
 -- repair keeps the night's watcher).
 --------------------------------------------------------------------------------
 
-local function zoneKind()
-    local ok, inside, kind = call("IsInInstance")
-    if not ok or secret(inside) or secret(kind) or not inside then return "world" end
-    return type(kind) == "string" and kind or "world"
-end
 -- Another procedure running (outils in town, say) is never interrupted:
 -- ForeverProbe's saved state, read only.
 local function otherProcedure()
@@ -459,8 +570,8 @@ Probe:RegisterEvents(zone, { "PLAYER_ENTERING_WORLD" })
 zone:SetScript("OnEvent", function() entered() end)
 
 Probe:Steps("raidsoir", {
-    title = "Raid helpers (#194): the raid night's watcher (M2, M3, M5, M8 to M12)",
-    rev = 5,
+    title = "Raid helpers (#194): the raid night's watcher (M2, M3, M5, M8 to M12, #256)",
+    rev = 6,
     { text = "A raid instance. Arm the raid night's watcher? It records the ready checks, the bosses, deaths and the loot by shape, by itself, until a /reload.\n\nYour other client asks too: arm it there as well. Skip: not tonight.\n\nAt the end of the night: /reload both clients.",
       button = "Arm", run = function()
           -- Pressed after leaving the raid (a dungeon since the prompt opened):
