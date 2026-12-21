@@ -116,6 +116,21 @@ local function draw()
     if act == nil then return end
     if not ns.Current(KEY, act) then hide() return end
     row:Draw(Live.Tiles(), Live.Head())
+    Live.Place(row, rawget(_G, "ReadyCheckFrame"))
+end
+
+-- Above the game's window, growing upward; under it when the screen's top
+-- has no room for it (many warnings on a short screen, Codex on #261), never
+-- over its buttons. Clamped to the screen when neither side has room.
+function Live.Place(f, game)
+    f:ClearAllPoints()
+    if type(game) ~= "table" then f:SetPoint("CENTER", UIParent, "CENTER", 0, 100) return end
+    local top, bottom, high, screen = game:GetTop(), game:GetBottom(), f:GetHeight(), UIParent:GetTop()
+    if top and bottom and high and screen and top + Live.GAP + high > screen and bottom - Live.GAP - high >= 0 then
+        f:SetPoint("TOP", game, "BOTTOM", 0, -Live.GAP)
+    else
+        f:SetPoint("BOTTOM", game, "TOP", 0, Live.GAP)
+    end
 end
 
 local function redrawSoon()
@@ -128,14 +143,13 @@ local function redrawSoon()
 end
 
 local function show()
-    if not row then row = ns.ConsumablesRow.New(UIParent) end
+    if not row then
+        row = ns.ConsumablesRow.New(UIParent)
+        row:SetClampedToScreen(true)
+    end
     act = ns.Activation(KEY)
     local token = {}
     Live.token = token
-    row:ClearAllPoints()
-    local game = rawget(_G, "ReadyCheckFrame")
-    if type(game) == "table" then row:SetPoint("BOTTOM", game, "TOP", 0, Live.GAP)
-    else row:SetPoint("CENTER", UIParent, "CENTER", 0, 100) end
     API.RegisterEvents(watcher, Live.WATCH)
     local ok, err = pcall(watcher.RegisterUnitEvent, watcher, "UNIT_AURA", "player")
     if not ok then API.Fail("raid consumables", err) end

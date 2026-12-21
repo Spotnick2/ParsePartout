@@ -28,29 +28,34 @@ Row.SIZE = 40          -- an icon
 Row.WIDTH = 76         -- a tile: its name needs more than the icon
 Row.HEIGHT = 80        -- its name, its icon and its state
 Row.PAD = 12
-Row.LINE = 10          -- the tiles on a line
+Row.MOST = 12          -- the tiles on a line, at most, when the screen has room
+Row.FEWEST = 4         -- and at least, however narrow
+Row.ROOM = 0.9         -- the share of the screen's width the tiles may take
+Row.ROWGAP = 6         -- between two lines of tiles
 Row.HEAD = 20          -- the header's height
 Row.GAP = 18           -- between two parts of the header, at least
 Row.READY = 26         -- the one line when everything is ready
 Row.CARD = 28          -- a warning's line, the space under it included
-Row.LATE = 0.1         -- after a late rebuild of the tooltip, in seconds
 Row.LIFT = 0.4         -- how much lighter a warning's item name is than its quality's colour
+Row.SHADE = 0.35       -- the glass's darker band behind the texts
 Row.SPLIT = 3          -- the items of one reason with a line each
 
 local GREEN, ORANGE, RED = { 0.45, 0.9, 0.45 }, { 1, 0.55, 0.1 }, { 1, 0.35, 0.3 }
+local MIST = { 0.6, 0.75, 0.95 }       -- what can't be read: neither fine nor missing
 local GOLD, GREY, WHITE = { 1, 0.82, 0 }, { 0.75, 0.75, 0.75 }, { 1, 1, 1 }
 
 local EDGE, FINE = { 0.8, 0.8, 0.8 }, { 0.5, 0.95, 0.5 }        -- an icon's outline, and what is fine's
 
--- Each state's mark (none for what is fine), its text's colour, and whether
--- the icon is greyed.
+-- Each state's mark (none for what is fine), its text's colour, whether the
+-- icon is greyed (missing) or only dimmed (unknown), and its outline.
 local LOOK = {
     on = { color = GREEN, fine = true, tip = "UI-LFG-ReadyMark" },
     have = { color = GREEN, fine = true, tip = "UI-LFG-ReadyMark" },
     soon = { mark = "auctionhouse-icon-clock", tint = ORANGE, color = ORANGE },
     bags = { mark = "bag-main", color = GOLD },
     none = { mark = "UI-LFG-DeclineMark", color = RED, grey = true },
-    unknown = { mark = "UI-LFG-PendingMark", color = GREY, grey = true },
+    -- Not greyed like what's missing: its own colour, a blue edge and a word.
+    unknown = { mark = "UI-LFG-PendingMark", tint = MIST, color = MIST, edge = MIST, dim = true },
 }
 
 local function paint(c, text) return ("|cff%02x%02x%02x%s|r"):format(c[1] * 255, c[2] * 255, c[3] * 255, text) end
@@ -63,9 +68,28 @@ function Row.Left(seconds)
 end
 
 local function stateText(t)
+    -- Running out: its clock beside the minutes, as In bags says its word.
+    if t.state == "soon" and t.left then return "|A:auctionhouse-icon-clock:13:13|a" .. Row.Left(t.left) end
     if t.state == "on" or t.state == "soon" then return t.left and Row.Left(t.left) or L("CONSO_ON") end
     if t.state == "have" then return L("CONSO_COUNT", t.count) end
     return L("CONSO_" .. t.state)
+end
+
+-- How many tiles go on each line: as many as `room` (pixels) holds, at most
+-- MOST and at least FEWEST, then spread evenly over the lines it takes, in
+-- order: 11 on one line, 14 as 7 and 7, never 10 and a lone 1.
+function Row.Rows(n, room)
+    local most = Row.MOST
+    if type(room) == "number" and room > 0 then
+        most = math.max(Row.FEWEST, math.min(most, math.floor(room / Row.WIDTH)))
+    end
+    local out, left = {}, n
+    local lines = math.ceil(n / most)
+    for i = 1, lines do
+        out[i] = math.ceil(left / (lines - i + 1))
+        left = left - out[i]
+    end
+    return out
 end
 
 -- Whether every tile is fine: running with time to spare, or in the bags for
@@ -90,23 +114,27 @@ function Row.ItemText(id, lift)
     return name
 end
 
--- The client rebuilds an item's tooltip when its text arrives late, without
--- the lines added under it: written again just after, while it's still up.
-local late, pending = CreateFrame("Frame"), false
-late:SetScript("OnEvent", function()
-    if pending then return end
-    pending = true
-    C_Timer.After(Row.LATE, function()
-        pending = false
-        local owner = late.owner
-        if owner and GameTooltip:GetOwner() == owner and owner:IsVisible() then owner.tip(owner) end
-    end)
-end)
-Row._late = late
-local function follow(owner)
-    if owner and not late.owner then API.RegisterEvents(late, { "TOOLTIP_DATA_UPDATE" })
-    elseif not owner and late.owner then late:UnregisterEvent("TOOLTIP_DATA_UPDATE") end
-    late.owner = owner
+-- The tile's own lines, the readiness first: the need, its state after its
+-- mark, the item, then why a state is what it is. On one line each, but the
+-- explanations.
+local function summary(tt, t, first)
+    local look = LOOK[t.state]
+    local c = look.color
+    local running = t.state == "on" or t.state == "soon"
+    if first then tt:SetText(Own.NeedName(t.key, t.slot), 1, 0.82, 0)
+    else tt:AddLine(Own.NeedName(t.key, t.slot), 1, 0.82, 0) end
+    local say = "CONSO_TIP_" .. t.state
+    if t.state == "on" and not t.left then say = "CONSO_TIP_on_forever" end
+    tt:AddLine(("|A:%s:14:14|a "):format(look.tip or look.mark) .. L(say, t.left and Row.Left(t.left)), c[1], c[2], c[3])
+    if t.item and t.count and t.count > 0 then
+        tt:AddLine(L("CONSO_TIP_ITEM_COUNT", t.count, Row.ItemText(t.item)), 0.85, 0.85, 0.85)
+    elseif t.item and not running then
+        tt:AddLine(L("CONSO_TIP_ITEM", Row.ItemText(t.item)), 0.85, 0.85, 0.85)
+    end
+    if t.state == "unknown" then tt:AddLine(L("CONSO_TIP_UNKNOWN_WHY"), GREY[1], GREY[2], GREY[3], true) end
+    if t.key == "intellect" or t.key == "spirit" then
+        tt:AddLine(L("CONSO_USELESS_" .. t.key), 0.6, 0.6, 0.6, true)
+    end
 end
 
 -- Over the panel, never on it: an item's tooltip is tall.
@@ -115,40 +143,62 @@ local function above(w)
     local top, mine = w.panel:GetTop(), w:GetTop()
     GameTooltip:ClearAllPoints()
     GameTooltip:SetPoint("BOTTOM", w, "TOP", 0, (top and mine and top - mine or 0) + 4)
-    follow(w)
 end
 
--- What runs is its spell's own tooltip, what doesn't the item's to use; then
--- the need, its state and its item. A weapon's coating has no spell to show.
+-- Our lines in a tooltip of their own, on top of the game's item or spell
+-- tooltip, so the readiness is read first and the game's tooltip stays whole
+-- (another addon's lines in it included). Beside it when the screen's top
+-- leaves no room. Gone with the game's tooltip, or when it changes owner.
+local sheet
+local function card(owner)
+    if not sheet then
+        sheet = CreateFrame("GameTooltip", "ParsePartoutConsumablesTip", UIParent, "GameTooltipTemplate")
+        sheet:SetFrameStrata("TOOLTIP")
+        sheet:SetClampedToScreen(true)
+        sheet:SetScript("OnUpdate", function(self)
+            if GameTooltip:GetOwner() ~= self.owner or not GameTooltip:IsShown() then self:Hide() end
+        end)
+        sheet:SetScript("OnHide", function(self) self.owner = nil end)
+        Row._sheet = sheet
+    end
+    sheet:SetOwner(owner, "ANCHOR_NONE")
+    sheet.owner = owner
+    return sheet
+end
+function Row.Place(s)
+    s:ClearAllPoints()
+    local top, high, room = GameTooltip:GetTop(), s:GetHeight(), UIParent:GetTop()
+    if top and high and room and top + high + 2 > room then
+        local left, wide = GameTooltip:GetLeft(), s:GetWidth()
+        if left and wide and left > wide + 2 then s:SetPoint("TOPRIGHT", GameTooltip, "TOPLEFT", -2, 0)
+        else s:SetPoint("TOPLEFT", GameTooltip, "TOPRIGHT", 2, 0) end
+    else
+        s:SetPoint("BOTTOMLEFT", GameTooltip, "TOPLEFT", 0, 2)
+    end
+end
+local function hideCard() if sheet then sheet:Hide() end end
+
+-- What runs is its spell's own tooltip, what doesn't the item's to use; our
+-- lines above it. A weapon's coating has no spell to show: our lines alone.
 local function tooltip(tile)
     local t = tile.data
     if not t then return end
     above(tile)
     local running = t.state == "on" or t.state == "soon"
-    if running and t.spell then GameTooltip:SetSpellByID(t.spell)
-    elseif not running and t.item then GameTooltip:SetItemByID(t.item) end
-    if running and not t.spell or not running and not t.item then
-        GameTooltip:SetText(Own.NeedName(t.key, t.slot), 1, 0.82, 0)
-    else
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(Own.NeedName(t.key, t.slot), 1, 0.82, 0)
+    local game = running and t.spell or not running and t.item
+    if not game then
+        hideCard()
+        summary(GameTooltip, t, true)
+        GameTooltip:Show()
+        return
     end
-    local look = LOOK[t.state]
-    local c = look.color
-    local say = "CONSO_TIP_" .. t.state
-    if t.state == "on" and not t.left then say = "CONSO_TIP_on_forever" end
-    -- Each on one line, never wrapped: its state's mark first, as on the tile.
-    GameTooltip:AddLine(("|A:%s:14:14|a "):format(look.tip or look.mark) .. L(say, t.left and Row.Left(t.left)),
-        c[1], c[2], c[3])
-    if t.item and t.count and t.count > 0 then
-        GameTooltip:AddLine(L("CONSO_TIP_ITEM_COUNT", t.count, Row.ItemText(t.item)), 0.85, 0.85, 0.85)
-    elseif t.item and not running then
-        GameTooltip:AddLine(L("CONSO_TIP_ITEM", Row.ItemText(t.item)), 0.85, 0.85, 0.85)
-    end
-    if t.key == "intellect" or t.key == "spirit" then
-        GameTooltip:AddLine(L("CONSO_USELESS_" .. t.key), 0.6, 0.6, 0.6, true)
-    end
+    if running then GameTooltip:SetSpellByID(t.spell) else GameTooltip:SetItemByID(t.item) end
     GameTooltip:Show()
+    local s = card(tile)
+    summary(s, t, true)
+    s:SetMinimumWidth(math.floor(GameTooltip:GetWidth() or 0))
+    s:Show()
+    Row.Place(s)
 end
 
 -- A warning's line: its item.
@@ -201,7 +251,7 @@ PARTS.biome = {
             names[i] = ("|T%s:18:18|t "):format(Row.BiomeIcon(k))
                 .. (b.active[k] and paint(GREEN, name) or name)
         end
-        if #names > 0 then return nil, table.concat(names, " · ") end
+        if #names > 0 then return nil, table.concat(names, "   " .. paint(GREY, "·") .. "   ") end
         return Row.BiomeIcon(), paint(GREY, L("BIOME_NONE"))
     end,
     tip = function(h)
@@ -218,9 +268,9 @@ PARTS.biome = {
         end
         GameTooltip:AddLine(L(#b.gear > 0 and "BIOME_GEAR" or "BIOME_NO_GEAR"), 0.85, 0.85, 0.85, true)
         for _, g in ipairs(b.gear) do
-            local c = g.here and GREEN or ORANGE
+            local c = g.here and GREEN or g.unknown and GREY or ORANGE
             GameTooltip:AddDoubleLine(g.text,
-                L(g.here and "BIOME_ACTIVE" or "BIOME_IDLE", L("BIOME_" .. g.key)), 1, 1, 1, c[1], c[2], c[3])
+                L(g.here and "BIOME_ACTIVE" or g.unknown and "BIOME_UNSURE" or "BIOME_IDLE", L("BIOME_" .. g.key)), 1, 1, 1, c[1], c[2], c[3])
         end
     end,
 }
@@ -229,7 +279,7 @@ PARTS.wear = {
         local w = h.wear
         local text = w[1] and paint(w.low and RED or GREEN, percent(w[1].fraction)) or paint(GREY, w.unread > 0 and "?" or "-")
         if w[1] and w.unread > 0 then text = text .. paint(GREY, " ?") end
-        return MEDIA .. "Durability", L("CONSO_WEAR", text)
+        return MEDIA .. "Durability", L("CONSO_WEAR", text), w.low
     end,
     tip = function(h)
         local w = h.wear
@@ -255,7 +305,7 @@ local function hover(f, tip)
     f:SetScript("OnEnter", tip)
     f:SetScript("OnLeave", function(self)
         if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
-        follow(nil)
+        hideCard()
     end)
     return f
 end
@@ -269,6 +319,11 @@ local function makePart(f, key)
     if key == "spec" then p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end      -- the game's icons have a border, ours a margin
     p.text = p:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     p.text:SetWordWrap(false)
+    p.alarm = p:CreateTexture(nil, "BACKGROUND")
+    p.alarm:SetPoint("TOPLEFT", -4, 3)
+    p.alarm:SetPoint("BOTTOMRIGHT", 4, -3)
+    p.alarm:SetColorTexture(RED[1], RED[2], RED[3], 0.3)
+    p.alarm:Hide()
     return hover(p, function(self)
         if not f.head then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -277,9 +332,14 @@ local function makePart(f, key)
     end)
 end
 
--- Sets a part, and returns its width.
+-- Sets a part, and returns its width. `alarm`: a red patch behind it and a
+-- larger font, for a durability under the repair warning's threshold (the
+-- detail stays the warnings' line).
 local function setPart(p, key, head)
-    local icon, text = PARTS[key].look(head)
+    local icon, text, alarm = PARTS[key].look(head)
+    p.text:SetFontObject(alarm and "GameFontHighlightLarge" or "GameFontHighlight")
+    p.alarm:SetShown(alarm == true)
+    if icon then p.icon:SetVertexColor(1, alarm and 0.55 or 1, alarm and 0.5 or 1) end
     p.icon:SetShown(icon ~= nil)
     if icon then p.icon:SetTexture(icon) end
     p.text:ClearAllPoints()
@@ -330,9 +390,9 @@ local function setTile(b, t, hands)
     b.name:SetText(Own.ShortName(t.key, t.slot, hands, t.item))
     b.icon:SetTexture(t.icon or icon or UNKNOWN_ICON)
     b.icon:SetDesaturated(look.grey == true)
-    local edge = look.fine and FINE or EDGE
+    local edge = look.edge or look.fine and FINE or EDGE
     b.frame:SetVertexColor(edge[1], edge[2], edge[3])
-    b.icon:SetAlpha(look.grey and 0.6 or 1)
+    b.icon:SetAlpha((look.grey or look.dim) and 0.6 or 1)
     b.mark:SetShown(look.mark ~= nil)
     if look.mark then
         b.mark:SetAtlas(look.mark)
@@ -357,8 +417,16 @@ local NAME_X = 60          -- the names' left edge: past the triangle and the ic
 local function makeCard(parent)
     local c = CreateFrame("Frame", nil, parent)
     c:SetHeight(Row.CARD - 2)
+    c.base = c:CreateTexture(nil, "BACKGROUND", nil, -1)      -- the glass's dark under the colour
+    c.base:SetAllPoints()
+    c.base:SetColorTexture(0, 0, 0, 0)
     c.back = c:CreateTexture(nil, "BACKGROUND")
     c.back:SetAllPoints()
+    c.stripe = c:CreateTexture(nil, "ARTWORK")
+    c.stripe:SetPoint("TOPLEFT")
+    c.stripe:SetPoint("BOTTOMLEFT")
+    c.stripe:SetWidth(3)
+    c.stripe:SetColorTexture(RED[1], RED[2], RED[3], 1)
     c.sign = c:CreateTexture(nil, "ARTWORK")
     c.sign:SetTexture("Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew")
     c.sign:SetDesaturated(true)         -- its own yellow gone: the severity's colour
@@ -375,6 +443,9 @@ local function makeCard(parent)
     c.text:SetWordWrap(false)
     return hover(c, cardTip)
 end
+
+-- The lines that come before every other: a broken item.
+function Row.Critical(w) return w.why == "broken" end
 
 -- A line per item or empty slot; past SPLIT of them for one reason, one line
 -- for them all.
@@ -401,7 +472,7 @@ local function setCard(c, w)
     local why = paint(color, L("CONSO_WARN_" .. w.why, w.biome and L("BIOME_" .. w.biome)))
     local name, icon
     if #w.slots > 1 then name = L(w.why == "empty" and "CONSO_WARN_SLOTS" or "CONSO_WARN_MANY", #w.slots)
-    elseif w.why == "empty" then name = where
+    elseif w.why == "empty" or not w.ids[1] then name = where        -- its slot, when its item can't be read
     else name = Row.ItemText(w.ids[1], Row.LIFT) end
     if w.why == "empty" then icon = EMPTY_ICON elseif w.ids[1] then icon = select(2, Own.Item(w.ids[1])) end
     c.item = #w.slots == 1 and w.ids[1] or nil
@@ -410,7 +481,11 @@ local function setCard(c, w)
     c.text:SetText(name == where and why or where .. " · " .. why)
     local sign = SIGN[w.level]
     c.sign:SetVertexColor(sign[1], sign[2], sign[3])
-    c.back:SetColorTexture(color[1], color[2], color[3], 0.08)
+    -- A broken item gives nothing at all: above the other red lines, a stripe
+    -- and a stronger patch, its slot and reason kept.
+    local critical = Row.Critical(w)
+    c.stripe:SetShown(critical)
+    c.back:SetColorTexture(color[1], color[2], color[3], critical and 0.24 or 0.08)
 end
 
 --------------------------------------------------------------------------------
@@ -458,6 +533,11 @@ local function skin(f)
     end
     local c = glass and PP.Theme.Accent() or PP.Theme.GOLD
     f.line:SetColorTexture(c[1], c[2], c[3], 0.7)
+    -- The glass lets the world through: a darker band behind the header's
+    -- texts and under each warning, for bright or moving scenery. The game's
+    -- dialog is dark enough.
+    f.shade:SetColorTexture(0, 0, 0, glass and Row.SHADE or 0)
+    for _, card in ipairs(f.cards) do card.base:SetColorTexture(0, 0, 0, glass and Row.SHADE or 0) end
 end
 
 -- A new panel on `parent`, hidden: :Draw(tiles, head) shows it. It's placed by
@@ -475,6 +555,10 @@ function Row.New(parent)
     f.parts.spec:SetPoint("TOPLEFT", f, "TOPLEFT", Row.PAD, -Row.PAD + 2)
     f.parts.biome:SetPoint("TOP", f, "TOP", 0, -Row.PAD + 2)
     f.parts.wear:SetPoint("TOPRIGHT", f, "TOPRIGHT", -Row.PAD, -Row.PAD + 2)
+    f.shade = f.body:CreateTexture(nil, "BACKGROUND")
+    f.shade:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4)
+    f.shade:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+    f.shade:SetHeight(Row.PAD + Row.HEAD - 2)
     f.line = f.body:CreateTexture(nil, "BORDER")
     f.line:SetPoint("TOPLEFT", f, "TOPLEFT", Row.PAD, -Row.PAD - Row.HEAD - 2)
     f.line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -Row.PAD, -Row.PAD - Row.HEAD - 2)
@@ -492,7 +576,6 @@ function Row.New(parent)
 
     function f.Draw(self, tiles, head)
         self.head = head
-        skin(self)
         local side, middle = 0, 0
         for key, p in pairs(self.parts) do
             local w = setPart(p, key, head)
@@ -520,6 +603,7 @@ function Row.New(parent)
             width = math.max(width, NAME_X + names + 20 + math.ceil(text:GetStringWidth()) + 12)
         end
         for i = #warnings + 1, #self.cards do self.cards[i]:Hide() end
+        skin(self)
         if #warnings > 0 then y = y + 6 end
 
         local ready = Row.AllReady(tiles)
@@ -533,24 +617,29 @@ function Row.New(parent)
             self.ready:SetWidth(math.ceil(self.ready.text:GetStringWidth()) + 60)
             y = y + Row.READY
         end
-        width = math.max(width, math.min(n, Row.LINE) * Row.WIDTH)
+        local screen = self:GetParent() and self:GetParent():GetWidth()
+        local rows = Row.Rows(n, screen and screen * Row.ROOM - 2 * Row.PAD)
+        width = math.max(width, (rows[1] or 0) * Row.WIDTH)
         local hands = false
         for _, t in ipairs(tiles) do hands = hands or t.slot == PP.Consumables.OFF end
-        for i = 1, n do
-            local b = self.tiles[i] or makeTile(self.body)
-            self.tiles[i], b.panel = b, self
-            local line = math.floor((i - 1) / Row.LINE)
-            local held = math.min(n - line * Row.LINE, Row.LINE)      -- this line's tiles, centred
-            b:ClearAllPoints()
-            b:SetPoint("TOP", self, "TOP", ((i - 1) % Row.LINE - (held - 1) / 2) * Row.WIDTH, -y - line * Row.HEIGHT)
-            setTile(b, tiles[i], hands)
-            b:Show()
+        local i = 0
+        for line, held in ipairs(rows) do                   -- each line's tiles, centred
+            for k = 1, held do
+                i = i + 1
+                local b = self.tiles[i] or makeTile(self.body)
+                self.tiles[i], b.panel = b, self
+                b:ClearAllPoints()
+                b:SetPoint("TOP", self, "TOP", (k - 1 - (held - 1) / 2) * Row.WIDTH,
+                    -y - (line - 1) * (Row.HEIGHT + Row.ROWGAP))
+                setTile(b, tiles[i], hands)
+                b:Show()
+            end
         end
         for i = n + 1, #self.tiles do
             self.tiles[i].data = nil
             self.tiles[i]:Hide()
         end
-        y = y + math.ceil(n / Row.LINE) * Row.HEIGHT
+        y = y + #rows * Row.HEIGHT + math.max(#rows - 1, 0) * Row.ROWGAP
         self:SetSize(width + 2 * Row.PAD, y + (n > 0 and 4 or 2))
         self:Show()
         -- The tooltip up follows what it's about.

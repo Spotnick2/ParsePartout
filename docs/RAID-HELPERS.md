@@ -1094,10 +1094,10 @@ aura with no amount.
 | Runs out soon | check mark, minutes in orange | less than 10 minutes left |
 | In the bags | red cross, « En sac » | the effect reads absent, a usable item is in the bags |
 | None left | red cross, icon greyed, « Aucun » | the effect reads absent, every usable item's count reads 0 |
-| Unknown | « ? » | the effect can't be read, or it's absent and no count says yes while one can't be read |
+| Unknown | « Inconnu » in blue, its own blue mark and edge, the icon dimmed but in colour (never greyed like what's missing) | the effect can't be read, or it's absent and no count says yes while one can't be read |
 
 - **Unknown always beats missing.** `C_Secrets.ShouldAurasBeSecret()` true, a raise, a secret aura,
-  id or expiry, or a walk that doesn't reach its end makes every aura tile « ? », even with an
+  id or expiry, or a walk that doesn't reach its end makes every aura tile « Inconnu », even with an
   empty bag. Between pulls auras are plain (M3, 71542); at a dungeon boss they can go secret before the pull.
 - Several auras for one need: the one that lasts longest.
 - A need met from the bags (Healthstone, potion) shows its count, or « Aucun ».
@@ -1129,7 +1129,12 @@ aura with no amount.
   - The row is a plain frame of ours, its bottom anchored to `ReadyCheckFrame`'s top, whether that
     window shows or not; a missing `ReadyCheckFrame` falls back to the screen's centre. No field of
     Blizzard's frame is written, nothing is hooked. It takes the mouse's hover, never its clicks.
-    Up to ten tiles on a line, then a second line above.
+    When the screen's top has no room for it (many warnings on a short screen), it goes under the
+    game's window instead, never over its buttons; clamped to the screen when neither side has room
+    (`Live.Place`, Codex on #261).
+    The tiles' lines (`Row.Rows`): as many as 90 % of the screen's width holds, twelve at most and
+    four at least, spread evenly in order: 11 on one line, 14 as 7 and 7, never a lone tile on a
+    line of its own (the live audit, 2026-12-21). 6 px between two lines, for their captions.
   - The weapon enchant comes from `C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)`
     (`remainingTimeMs`, `hasExpirationTime`; M3 and M4: plain on the main hand at a raid's ready check), counts
     from `C_Item.GetItemCount(id)`, bags only.
@@ -1207,7 +1212,7 @@ Then in a dungeon group with both clients, « Aussi dans les donjons » on:
    owner's scale.
 4. A second check while the row is up; a warlock joins, gives a Healthstone, leaves.
 5. Pull while the row is up: it goes, and no error is recorded.
-6. A check at a dungeon boss before the pull: « ? », never a cross.
+6. A check at a dungeon boss before the pull: « Inconnu », never a cross.
 7. An intellect elixir's tile, then a mage's buff: it goes by itself.
 8. Dual spec: both lists on the settings page; switch, then a check: the row uses the other one.
 9. The Carrot on a Stick or a fishing pole equipped: its card; taken off, it goes by itself.
@@ -1227,8 +1232,11 @@ From Astra's review and the owner's choices. The panel is the game's own look by
     their own, the only two raids that do: matched by the client's own area name, and followed as the player moves
     (`ZONE_CHANGED`). The tooltip names the other wings' biomes. A wing's biomes are added to the raid's; whether
     the raid's still counts in a wing whose own list leaves it out (Blackmaw Den: no Cavern) isn't measured. Built from 1.60.1.71427, the newest build with all six
-    tables saved. **Not compared in game with the server's own answer.**
-  - **The durability** is red under the repair warning's threshold (#195), which stays its one setting.
+    tables saved. **Not compared in game with the server's own answer.** Where the player stands can't
+    be read (the subzone, or a wing's name): that wing's biomes are unknown, never idle, so no line, and
+    « impossible à savoir dans cette aile » in the tooltip; the raid's own still count (Codex on #261).
+  - **The durability** is red under the repair warning's threshold (#195), which stays its one setting,
+    larger and on a red patch then, the detail left to the warnings' lines.
   - **No mana**: the client hides the player's mana from addons, in and out of combat (the porting guide).
 - **The equipment's warnings** (`Head.Warnings`), one line each, only when there is one: a
   triangle (red or amber), the icon, the item's name in its quality's colour, lightened so an epic reads over red, then its slot and the reason in one column (Astra's second
@@ -1236,7 +1244,7 @@ From Astra's review and the owner's choices. The panel is the game's own look by
 
   | Check | Level | What |
   |---|---|---|
-  | `broken` | red | an item at 0 % |
+  | `broken` | red, first, with a red stripe and a stronger patch: « ne donne plus rien » | an item at 0 %; one whose item can't be read shows its slot (Codex on #261) |
   | `empty` | red | an empty slot, at the level cap only; never the shirt, the tabard or the ranged slot, the off hand only beside a one-handed weapon |
   | `utility` | amber | an item worn for something else: `Head.UTILITY`, by id (Carrot on a Stick, Hook of the Master Angler, the fishing hats and boots, Herbalist's Gloves, Goblin Mining Helmet), and any fishing pole in the main hand |
   | `biome` | amber | a biome bonus that does nothing where the player stands (#200): « dans cette aile » when another wing has that biome, else « dans ce raid » |
@@ -1246,16 +1254,22 @@ From Astra's review and the owner's choices. The panel is the game's own look by
   - The list is short on purpose: only items worn for that alone. Adding one's own items waits for a request.
   - A line is information: it blocks nothing and is said to nobody. It goes as soon as the gear changes.
 - **A mark only on what asks for something**: a clock (runs out soon), a bag (in the bags), a cross
-  (missing), « ? ». What runs is its time in green, its icon outlined in green. With everything ready, « Vos 7 consommables sont
+  (missing), a blue mark and « Inconnu » (can't be read, never missing: its tooltip says why). What
+  runs is its time in green, its icon outlined in green; what runs out soon has its clock beside its
+  minutes, as « En sac » says its word. With everything ready, « Vos 7 consommables sont
   prêts » replaces the tiles, the detail on hover; the header and the warnings stay.
 - **The header's biome and durability icons are ours** (`Media/Biome_<key>.tga`, `Media/Durability.tga`,
   Astra's set, the owner, 2026-12-21), in both looks; the compass (`Biome_COMPASS`) where there's no biome or it can't
   be read. The spec, the consumables and the equipment keep the game's icons. GlassPanel could share the set, which
   also has Volcanic and Strongholds.
 - **The tooltips are the client's own** (the owner, 2026-12-21), over the panel: the item to use for what's missing or in
-  the bags, the running spell for what's active (the elixir drunk may not be the best one), a warning's item;
-  then our lines, the need, its state and the count. The client rebuilds an item's tooltip when its text arrives
-  late and drops added lines, so they are written again on `TOOLTIP_DATA_UPDATE`.
+  the bags, the running spell for what's active (the elixir drunk may not be the best one), a warning's item, left
+  whole, another addon's lines in it included. **Our lines are in a tooltip of their own on top of it**
+  (`ParsePartoutConsumablesTip`, the live audit: the readiness first): the need, its state after its mark, with
+  a verb (« prenez-en un dans vos sacs », « à renouveler »), the item and its count, why an unknown is
+  unknown. Beside the game's tooltip when the screen's top has no room, on the side that has. It goes
+  with the game's tooltip, or as soon as another owner takes it. A tile with nothing of the game's to show
+  (a running weapon coating) has our lines alone in the game's tooltip.
 - **One weapon's tile says what goes on it**: « Huile d'arme », « Pierre d'arme », « Poison », « Parchemin »
   (`Consumables.Coating`); two weapons are named by their hands.
 - **The look** is one setting for the whole addon, « Apparence » on the main options page
@@ -1267,5 +1281,7 @@ From Astra's review and the owner's choices. The panel is the game's own look by
   - Following Glass UI, its body tint and its accent are used, its backing 15 points more opaque
     (small text over a bright zone), and its `LookChanged` redraws the panel. Its
     button feedback isn't: the panel has no button.
+  - In the glass, a darker band (`Row.SHADE`) behind the header's texts and under each warning, for
+    bright or moving scenery; none on the game's dark dialog.
   - The raid tools bar and the group board's toast are glass whatever the choice, as before.
   - The glass of the game's own ready check window is Glass UI's work (GlassUI #144).

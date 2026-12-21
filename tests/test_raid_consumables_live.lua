@@ -271,6 +271,7 @@ check(not parts.biome.icon:IsShown() and parts.biome.text:GetText():find("Media\
 check(tostring(parts.wear.icon:GetTexture()):find("Durability", 1, true), "      the durability's too")
 eq(plain(parts.wear.text:GetText()), "Durabilité 40 %", "    the lowest durability")
 check(parts.wear.text:GetText():find("ff594c", 1, true), "    in red under the repair warning's threshold")
+check(parts.wear.alarm:IsShown() and parts.wear.text:GetFontObject() == "GameFontHighlightLarge", "      larger, on a red patch")
 for _, p in pairs(parts) do p:GetScript("OnEnter")(p) end
 local function cards()
     local out = {}
@@ -278,13 +279,31 @@ local function cards()
     return out
 end
 eq(#cards(), 1, "    one card: the empty slots")
+check(not row.cards[1].stripe:IsShown(), "      red, but not the broken item's stripe")
 check(cards()[1]:find("^%d+ emplacements/.+ et %d+ autres · Rien d'équipé$"), "      how many, the first ones named")
 check(row.native:IsShown() and not row.glass:IsShown(), "    in the game's dress")
 local s = states()
 eq(tostring(s.flask) .. "/" .. tostring(s.food) .. "/" .. tostring(s.weapon) .. "/" .. tostring(s.spellpower),
-    "2 h/En sac/Manquant/5 min", "  each tile and its state")
+    "2 h/En sac/Manquant/|A:auctionhouse-icon-clock:13:13|a5 min", "  each tile and its state, the clock beside what runs out")
 local point, rel, relPoint = row:GetPoint()
 check(point == "BOTTOM" and rel == ReadyCheckFrame and relPoint == "TOP", "  above the game's window")
+check(row._clamped, "    never past the screen's edge")
+do      -- Codex on #261: many warnings on a short screen
+    local game, w = ReadyCheckFrame, {}
+    w.top, w.bottom, w.high, w.screen = game._top, game._bottom, row._height, UIParent._top
+    game._top, game._bottom, UIParent._top, row._height = 500, 400, 768, 200
+    Live.Place(row, game)
+    eq(row:GetPoint(), "BOTTOM", "place: room above: above")
+    row._height = 300
+    Live.Place(row, game)
+    point, rel, relPoint = row:GetPoint()
+    check(point == "TOP" and rel == game and relPoint == "BOTTOM", "  no room above: under the game's window, never over its buttons")
+    game._bottom = 200
+    Live.Place(row, game)
+    eq(row:GetPoint(), "BOTTOM", "  no room under either: above, the clamp keeps it on screen")
+    game._top, game._bottom, UIParent._top, row._height = w.top, w.bottom, w.screen, w.high
+    Live.Place(row, game)
+end
 eq(#WoW.sentChat, said, "  nothing said")
 
 -- Ten changes, one redraw on the next frame.
@@ -310,8 +329,10 @@ for _, b in ipairs(row.tiles) do
 end
 check(not row.tiles[1]:GetScript("OnMouseUp") and not row.tiles[1]:GetScript("OnMouseDown"), "  no click on a tile")
 
--- The tooltip is the client's own: the item to use, or the spell that runs.
+-- The tooltip is the client's own, the item to use or the spell that runs,
+-- whole; our lines in a tooltip of their own on top of it, the readiness first.
 do
+    local Row = ns.ConsumablesRow
     local function tileOf(k) for _, b in ipairs(row.tiles) do if b:IsShown() and b.data.key == k then return b end end end
     local function tip(k)
         local b = tileOf(k)
@@ -319,35 +340,51 @@ do
         return b
     end
     local b = tip("weapon")
+    local sheet = Row._sheet
     eq(GameTooltip._item, b.data.item, "tooltip: missing, the item's own")
-    local text = table.concat(GameTooltip._lines, "/")
-    check(text:find("|a Manquant · rien dans vos sacs", 1, true) and text:find("Le meilleur pour vous · ", 1, true), "  then its state and that it's the best")
-    -- The client rebuilds it when the item's text arrives: our lines come back.
-    GameTooltip:SetItemByID(b.data.item)
-    WoW.fire("TOOLTIP_DATA_UPDATE", 1)
-    WoW.fire("TOOLTIP_DATA_UPDATE", 1)
-    WoW.advance(ns.ConsumablesRow.LATE + 0.01)
-    check(table.concat(GameTooltip._lines, "/"):find("Manquant · rien", 1, true), "  rebuilt late: our lines again")
-    check(ns.ConsumablesRow._late:IsEventRegistered("TOOLTIP_DATA_UPDATE"), "  listening while it's up")
+    check(not table.concat(GameTooltip._lines, "/"):find("Manquant", 1, true), "  none of our lines in it")
+    check(sheet:IsShown() and sheet:GetOwner() == b, "  ours beside it, for this tile")
+    eq(sheet._lines[1], PP.ConsumablesOwn.NeedName(b.data.key, b.data.slot), "  the need first")
+    check(sheet._lines[2]:find("|a Manquant · rien dans vos sacs", 1, true), "    then its state")
+    check(sheet._lines[3]:find("Le meilleur pour vous · ", 1, true), "    then the best for you")
+    local point, rel, relPoint = sheet:GetPoint()
+    check(point == "BOTTOMLEFT" and rel == GameTooltip and relPoint == "TOPLEFT", "  on top of the game's")
+    -- No room above: beside it, on the side with room.
+    local wasTop = UIParent._top
+    UIParent._top, GameTooltip._top, sheet._height, GameTooltip._left, sheet._width = 1000, 950, 80, 500, 200
+    Row.Place(sheet)
+    point, rel, relPoint = sheet:GetPoint()
+    check(point == "TOPRIGHT" and relPoint == "TOPLEFT", "  the screen's top too close: on its left")
+    GameTooltip._left = 100
+    Row.Place(sheet)
+    point, rel, relPoint = sheet:GetPoint()
+    check(point == "TOPLEFT" and relPoint == "TOPRIGHT", "    the left edge too: on its right")
+    GameTooltip._top = 500
+    Row.Place(sheet)
+    eq(sheet:GetPoint(), "BOTTOMLEFT", "    room again: on top")
+    UIParent._top, GameTooltip._top, sheet._height, GameTooltip._left, sheet._width = wasTop, nil, nil, nil, nil
+    -- Another tooltip takes the game's: ours goes with it, at once.
+    GameTooltip:SetOwner(UIParent)
+    sheet:GetScript("OnUpdate")(sheet)
+    check(not sheet:IsShown(), "  the game's tooltip taken by another: ours gone")
+    b = tip("weapon")
     b:GetScript("OnLeave")(b)
-    check(not ns.ConsumablesRow._late:IsEventRegistered("TOOLTIP_DATA_UPDATE"), "    and only then")
-    GameTooltip._lines = {}
-    WoW.fire("TOOLTIP_DATA_UPDATE", 1)
-    WoW.advance(1)
-    eq(#GameTooltip._lines, 0, "  left: nothing written any more")
+    check(not sheet:IsShown() and not GameTooltip:IsShown(), "  left: both gone")
     b = tip("flask")
     eq(GameTooltip._spell, 17628, "  running: the spell's own")
     eq(GameTooltip._item, nil, "    not an item's, which may be another")
-    check(table.concat(GameTooltip._lines, "/"):find("|A:UI-LFG-ReadyMark:14:14|a Actif · encore ", 1, true), "    and what's left, after its mark")
+    check(sheet._lines[2]:find("|A:UI-LFG-ReadyMark:14:14|a Actif · encore ", 1, true), "    and what's left, after its mark")
     local flask = b.data.item
     BAGS[flask] = 2
     WoW.fire("BAG_UPDATE_DELAYED")
     WoW.advance(0.01)
-    b = tip("flask")
-    check(table.concat(GameTooltip._lines, "/"):find("Dans vos sacs · 2 × ", 1, true), "    and how many wait in the bags, on one line")
+    check(sheet:IsShown() and sheet._lines[3]:find("Dans vos sacs · 2 × ", 1, true), "    redrawn while up: how many wait in the bags, on one line")
     BAGS[flask] = nil
     WoW.fire("BAG_UPDATE_DELAYED")
     WoW.advance(0.01)
+    b:GetScript("OnLeave")(b)
+    b = tip("spellpower")
+    check(sheet._lines[2]:find("à renouveler", 1, true), "  running out: renew it, in words")
     b:GetScript("OnLeave")(b)
 end
 
@@ -377,6 +414,9 @@ AURAS[3] = nil
 WoW.fire("UNIT_AURA", "player")
 WoW.advance(0.01)
 eq(tile("food").mark._atlas, "bag-main", "  in the bags: a bag, not the cross")
+tile("food"):GetScript("OnEnter")(tile("food"))
+check(ns.ConsumablesRow._sheet._lines[2]:find("prenez-en un dans vos sacs", 1, true), "    its tooltip: use one, in words")
+tile("food"):GetScript("OnLeave")(tile("food"))
 check(not row.ready:IsShown(), "ready: not with something missing")
 local keep = AURAS
 AURAS = {}
@@ -413,8 +453,10 @@ WoW.fire("PLAYER_EQUIPMENT_CHANGED", 14)
 WoW.advance(0.01)
 local list = cards()
 eq(#list, 3, "warnings: broken, for the mount, for swimming")
-check(list[1]:find("Cassé$") and list[2]:find("Vitesse de monture seulement$") and list[3]:find("Pour la nage seulement$"), "  the broken one first, each with its reason")
+check(list[1]:find("Cassé · ne donne plus rien$") and list[2]:find("Vitesse de monture seulement$") and list[3]:find("Pour la nage seulement$"), "  the broken one first, each with its reason")
 check(row:GetHeight() > tall, "  the panel grows")
+check(row.cards[1].stripe:IsShown() and not row.cards[2].stripe:IsShown(), "  the broken one above the others: its stripe")
+check(row.cards[1].back._color[4] > row.cards[2].back._color[4], "    and a stronger patch")
 S.SetRaidConsumablesCheck("utility", false)
 WoW.advance(0.01)
 eq(#cards(), 1, "  unticked: gone at once")
@@ -472,9 +514,61 @@ S.SetTheme("glass")
 WoW.advance(0.01)
 check(row.glass:IsShown() and not row.native:IsShown(), "look: the glass, the game's dress put away")
 check(row.body:GetFrameLevel() > row.glass.surface.top:GetFrameLevel(), "  the content above it")
+eq(row.shade._color[4], ns.ConsumablesRow.SHADE, "  a darker band behind the header's texts")
 S.SetTheme("auto")
 WoW.advance(0.01)
 check(row.native:IsShown() and not row.glass:IsShown(), "  and back")
+eq(row.shade._color[4], 0, "    none on the game's dark dialog")
+do
+    local was = WoW.durability
+    WoW.durability = { [5] = { 100, 100 } }
+    WoW.fire("UPDATE_INVENTORY_DURABILITY")
+    WoW.advance(0.01)
+    check(not parts.wear.alarm:IsShown() and parts.wear.text:GetFontObject() == "GameFontHighlight", "durability: repaired, no patch")
+    WoW.durability = was
+end
+
+-- The tiles' lines: as many as the screen holds, evenly, in order.
+do
+    local Row = ns.ConsumablesRow
+    local function rows(n, room) return table.concat(Row.Rows(n, room), "+") end
+    eq(rows(11), "11", "lines: 11 on one")
+    eq(rows(12), "12", "  12 too")
+    eq(rows(14), "7+7", "  14 as two of 7, never 12 and 2")
+    eq(rows(13), "7+6", "  13: the longer first")
+    eq(rows(25), "9+8+8", "  25: three")
+    eq(rows(3), "3", "  3 on one")
+    eq(rows(0), "", "  none: none")
+    eq(rows(11, 10 * Row.WIDTH), "6+5", "  a narrower screen: 11 as 6 and 5, never 10 and 1")
+    eq(rows(14, 10 * Row.WIDTH), "7+7", "  14 still 7 and 7")
+    eq(rows(6, 2 * Row.WIDTH), "3+3", "  however narrow, 4 a line at most is still allowed")
+eq(rows(4, 2 * Row.WIDTH), "4", "    4 on one")
+    eq(rows(11, 40 * Row.WIDTH), "11", "  however wide, 12 at most a line")
+    -- Drawn: the lines' tiles centred, one under the other.
+    local tiles = {}
+    for i = 1, 14 do tiles[i] = { key = "k" .. i, state = "none" } end
+    local by = {}
+    local wasW = UIParent._width
+    UIParent._width = 10 * Row.WIDTH / Row.ROOM + 2 * Row.PAD
+    local f = Row.New(UIParent)
+    f:Draw(tiles, { spec = { name = "x" }, wear = { unread = 0 }, warnings = {} })
+    for i = 1, 14 do
+        local _, _, _, x, y = f.tiles[i]:GetPoint()
+        by[y] = (by[y] or 0) + 1
+        if i == 1 or i == 8 then eq(x, -3 * Row.WIDTH, "  drawn: tile " .. i .. " starts its line") end
+    end
+    local counts = {}
+    for _, n in pairs(by) do counts[#counts + 1] = n end
+    eq(table.concat(counts, "+"), "7+7", "  14 drawn as two lines of 7")
+    local _, _, _, _, y1 = f.tiles[1]:GetPoint()
+    local _, _, _, _, y8 = f.tiles[8]:GetPoint()
+    eq(y1 - y8, Row.HEIGHT + Row.ROWGAP, "  a gap between the lines, for their captions")
+    -- A broken item that can't be read: its slot, never another item's name.
+    f:Draw({}, { spec = { name = "x" }, wear = { unread = 0 }, warnings = { { level = "bad", why = "broken", slots = { 7, 16 }, ids = { nil, 902 } } } })
+    check(f.cards[1].name:GetText() == ns.RepairLive.SlotText(7) and not f.cards[1].item, "  a broken item unread: its slot's name, no tooltip (Codex on #261)")
+    check(f.cards[2].item == 902, "    the next one its own")
+    UIParent._width = wasW
+end
 
 -- What ends it.
 local watch = Live._test.watcher
@@ -513,7 +607,17 @@ S.ResetRaidConsumables("MAGE.frost")
 SECRET = true
 WoW.fire("ADDON_RESTRICTION_STATE_CHANGED", 1, 1)
 WoW.advance(0.01)
-eq(states().flask, "?", "live: auras gone secret: unknown, never missing")
+eq(states().flask, "Inconnu", "live: auras gone secret: unknown, never missing")
+do
+    local b
+    for _, t in ipairs(row.tiles) do if t:IsShown() and t.data.key == "flask" then b = t end end
+    eq(b.mark._atlas, "UI-LFG-PendingMark", "  its own mark")
+    check(not b.icon._desaturated and b.frame._vertex[3] > b.frame._vertex[1], "  its icon in colour, a blue edge: not what's missing")
+    b:GetScript("OnEnter")(b)
+    local text = table.concat(ns.ConsumablesRow._sheet:IsShown() and ns.ConsumablesRow._sheet._lines or GameTooltip._lines, "/")
+    check(text:find("Inconnu · le jeu ne le montre pas", 1, true) and text:find("pas compté comme manquant", 1, true), "  its tooltip says why, and that it isn't missing")
+    b:GetScript("OnLeave")(b)
+end
 SECRET = false
 local connected = true
 UnitIsConnected = function() return connected end
@@ -621,7 +725,14 @@ for ci, class in ipairs(Demo.CLASSES) do
             if b.scene == "ready" then check(not has.none and not has.bags and not has.unknown, what .. ": nothing missing")
             elseif b.scene == "empty" then check(has.none and not has.on and not has.bags, what .. ": all missing")
             elseif b.scene == "unknown" then check(has.unknown and not has.none, what .. ": never missing")
-            elseif b.scene == "bags" then check(has.bags and not has.on, what .. ": nothing used")
+            elseif b.scene == "bags" then
+                check(has.bags and not has.on, what .. ": nothing used")
+                local by, most, least = {}, 0, math.huge          -- the lines even, none left with a lone tile
+                for _, t in ipairs(drow.tiles) do
+                    if t:IsShown() then local y = select(5, t:GetPoint()); by[y] = (by[y] or 0) + 1 end
+                end
+                for _, n in pairs(by) do most, least = math.max(most, n), math.min(least, n) end
+                check(most - least <= 1, what .. ": lines even (" .. most .. "/" .. least .. ")")
             else check(has.on and has.bags, what .. ": some of each") end
         end
     end
@@ -654,7 +765,7 @@ local hands = {}
 for _, b in ipairs(drow.tiles) do if b:IsShown() and b.data.kind == "weapon" then hands[#hands + 1] = b.name:GetText() end end
 eq(table.concat(hands, ", "), "Main droite, Main gauche", "demo: a warrior's two hands, each named")
 check(drow.parts.spec.text:GetText() == "Armes" and drow.parts.spec.icon:IsShown(), "  the spec and its icon")
-check(untex(drow.parts.biome.text:GetText()):find("|cff72e572Forêt|r · Hanté", 1, true), "  Zul'Gurub: the trinket's biome in green")
+check(untex(drow.parts.biome.text:GetText()):find("|cff72e572Forêt|r   |cffbfbfbf·|r   Hanté", 1, true), "  Zul'Gurub: the trinket's biome in green")
 check(drow.parts.wear.text:GetText():find("72e572", 1, true) and shown(drow.cards) == 0, "  nothing worn out, no warning")
 click(win.toggles[5])
 check(drow.parts.wear.text:GetText():find("0 %", 1, true) and shown(drow.cards) == 2, "  gear trouble: a broken weapon, and an empty slot")

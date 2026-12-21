@@ -141,9 +141,25 @@ h = Head.Read(R)
 check(all(h):find("note:biome:10 note:biome:11+13 note:wing:12", 1, true), "  a bonus another wing has is said apart")
 W.sub = "Aile humide"
 check(not warn(Head.Read(R), "wing"), "    and works there")
+W.sub = SECRET
+h = Head.Read(R)
+check(not warn(h, "wing") and h.biome.gear[3].unknown, "    where the player stands unread: unknown, not idle (Codex on #261)")
+check(warn(h, "biome") ~= nil and not h.biome.gear[1].unknown, "      the raid's own biomes still said")
+W.sub = "Aile froide"
+local was = R.areaName
+R.areaName = function(id) if id == 71 then error("no") end return was(id) end
+check(not warn(Head.Read(R), "wing"), "    a wing's name unread: unknown too")
+R.areaName = was
 W.sub = ""
+check(warn(Head.Read(R), "wing") and not Head.Read(R).biome.gear[3].unknown, "    outside every wing, read: idle, said")
 W.map = SECRET
 check(not warn(Head.Read(R), "biome"), "  a raid that can't be read: no word on the biome")
+world({ wear = { [16] = { 0, 100 }, [7] = { 0, 80 } } })
+W.items[7] = SECRET
+h = Head.Read(R)
+local b = warn(h, "broken")
+eq(table.concat(b.slots, " ") .. "/" .. tostring(b.ids[1]) .. " " .. tostring(b.ids[2]), "7 16/nil 1",
+    "  a broken item that can't be read: its slot, no other item's id in its place (Codex on #261)")
 for id, why in pairs(Head.UTILITY) do
     world()
     W.items[1] = id

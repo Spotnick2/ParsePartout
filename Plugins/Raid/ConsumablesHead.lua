@@ -56,21 +56,25 @@ end
 
 -- The biomes here: { keys (in the order shown), gear = { { slot, id, text, key, here } },
 -- active = { [key] = true }, elsewhere = the keys only another wing of this raid
--- has, in order }, or nil when the instance can't be read.
+-- has, in order }, or nil when the instance can't be read. A piece's `unknown`:
+-- its biome is a wing's, and where the player stands can't be read.
 function Head.Biome(r, ids)
     local D = r.BIOMES
     local map = read(r, r.instance)
     if type(map) ~= "number" then return nil end
     local here = {}
     for _, k in ipairs(D.MAPS[map] or {}) do here[k] = true end
-    local wings = D.WINGS[map]
+    -- A wing whose place can't be read leaves its biomes unknown, never idle
+    -- (Codex on #261): the subzone unread, or that wing's name.
+    local wings, unsure = D.WINGS[map], {}
     if wings then
         local sub = read(r, r.subzone)
-        if type(sub) == "string" and sub ~= "" then
-            for area, keys in pairs(wings) do
-                if read(r, r.areaName, area) == sub then
-                    for _, k in ipairs(keys) do here[k] = true end
-                end
+        for area, keys in pairs(wings) do
+            local name = type(sub) == "string" and sub ~= "" and read(r, r.areaName, area)
+            if type(sub) ~= "string" or sub ~= "" and type(name) ~= "string" then
+                for _, k in ipairs(keys) do unsure[k] = true end
+            elseif name == sub then
+                for _, k in ipairs(keys) do here[k] = true end
             end
         end
     end
@@ -85,7 +89,7 @@ function Head.Biome(r, ids)
         local key = ids[slot] and D.ITEMS[ids[slot]]
         if key then
             out.gear[#out.gear + 1] = { slot = slot, id = ids[slot], text = r.itemText(slot, ids[slot]), key = key, here = here[key] == true,
-                elsewhere = other[key] == true }
+                elsewhere = other[key] == true, unknown = not here[key] and unsure[key] == true }
             if here[key] then out.active[key] = true end
         end
     end
@@ -121,7 +125,8 @@ end
 
 -- The warnings, the most serious first, one per reason: { level ("bad",
 -- "warn", "note"), why, slots, ids, biome (a key, for a bonus idle here; why is
--- "wing" when another wing of this raid has it) }.
+-- "wing" when another wing of this raid has it) }. ids[i] is slots[i]'s item, nil
+-- when it can't be read.
 -- r.check(kind): whether the player wants that kind.
 function Head.Warnings(r, ids, unread, wear, biome)
     local out, by = {}, {}
@@ -132,7 +137,7 @@ function Head.Warnings(r, ids, unread, wear, biome)
             out[#out + 1] = by[k]
         end
         table.insert(by[k].slots, slot)
-        if id then table.insert(by[k].ids, id) end
+        by[k].ids[#by[k].slots] = id        -- by its slot's place: a hole for an item that can't be read (Codex on #261)
     end
     if r.check("broken") then
         for _, it in ipairs(wear) do
@@ -150,7 +155,7 @@ function Head.Warnings(r, ids, unread, wear, biome)
     end
     if biome and r.check("biome") then
         for _, g in ipairs(biome.gear) do
-            if not g.here then add("note", g.elsewhere and "wing" or "biome", g.slot, g.id, g.key) end
+            if not g.here and not g.unknown then add("note", g.elsewhere and "wing" or "biome", g.slot, g.id, g.key) end
         end
     end
     return out
