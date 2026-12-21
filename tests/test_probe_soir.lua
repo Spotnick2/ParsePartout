@@ -178,6 +178,14 @@ WoW.advance(1.1)
 WoW.lockdown, RESULT = false, 0
 eq(sentOf("kill"), 1, "5 s after a kill: one message, locked down or not")
 eq(lastSend().result .. " " .. lastSend().lockdown, "11 true", "  the refusal and the lockdown kept")
+eq(lastSend().where, "raid", "  sent in the raid: said so")
+-- Zoned out before the 5 s: sent, but never taken for an in-raid answer.
+WoW.fire("ENCOUNTER_END", 616, "Invented Boss", 9, 40, 0)
+ZONE.inside, ZONE.kind = false, "none"
+WoW.advance(5.1)
+eq(lastSend().id .. " " .. lastSend().where, "616 world", "a wipe's message sent after leaving: outside, where it was sent")
+check(lastKind("SENT").detail:find("616 %d+, in world,"), "  and logged so")
+ZONE.inside, ZONE.kind = true, "raid"
 WoW.fire("ENCOUNTER_END", 614, "Invented Boss", 9, 40, WoW.Secret("success"))
 WoW.advance(6)
 eq(sentOf("end"), 1, "a secret result: sent as an end")
@@ -202,6 +210,11 @@ eq(#PartoutProbeDB.soir.received, 2, "  another prefix ignored")
 WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RS kill 613 5 " .. otherTag, "RAID", "Invented Name")
 got = PartoutProbeDB.soir.received[#PartoutProbeDB.soir.received]
 eq(got.when .. " " .. got.id .. " " .. got.n .. " " .. got.from, "kill 613 5 peer", "the peer's message after a kill recorded")
+eq(got.where, "raid", "  heard in the raid: said so")
+ZONE.inside, ZONE.kind = false, "none"
+WoW.fire("CHAT_MSG_ADDON", "ParsePartoutT", "RS wipe 616 6 " .. otherTag, "RAID", "Invented Name")
+eq(PartoutProbeDB.soir.received[#PartoutProbeDB.soir.received].where, "world", "  one heard after leaving: outside")
+ZONE.inside, ZONE.kind = true, "raid"
 
 -- M9: deaths as transitions, in combat only; a player's UNIT_DIED, not a creature's.
 WoW.combat = true

@@ -92,6 +92,12 @@ end
 local function inCombat()
     return InCombatLockdown() and true or false
 end
+-- Where this client is: "raid", "party", ..., or "world" (outside, or unread).
+local function zoneKind()
+    local ok, inside, kind = call("IsInInstance")
+    if not ok or secret(inside) or secret(kind) or not inside then return "world" end
+    return type(kind) == "string" and kind or "world"
+end
 
 --------------------------------------------------------------------------------
 -- The raid's members, by token
@@ -359,16 +365,18 @@ local deadWas = {}            -- [unit] = dead, for the transitions (M9)
 local TAG = tostring(math.random(100000, 999999))
 -- `when`: boss (10 s in), kill or wipe (AFTER s after the end), or end (a
 -- result that is neither). The lockdown is read just before, never obeyed:
--- what the send answers is the question.
+-- what the send answers is the question. `where`: the watcher stays armed in
+-- the open world, and a player can release and zone out before the send or the
+-- receipt, so only "raid" on both sides answers M8b (Codex on #257).
 local function sendRaid(when, id)
     sent = sent + 1
     local text = string.format("RS %s %s %d %s", when, show(id), sent, TAG)
     local lock = val(Probe:Try("InChatMessagingLockdown", lib("C_ChatInfo", "InChatMessagingLockdown")))
     local ok, res = Probe:Try("SendAddonMessage RAID", lib("C_ChatInfo", "SendAddonMessage"), PREFIX, text, "RAID")
     local sends = db().sends
-    sends[#sends + 1] = { when = when, id = show(id), n = sent, result = val(ok, res), lockdown = lock, combat = inCombat(), at = time() }
+    sends[#sends + 1] = { when = when, id = show(id), n = sent, result = val(ok, res), lockdown = lock, where = zoneKind(), combat = inCombat(), at = time() }
     while #sends > SENDS do table.remove(sends, 1) end
-    log("SENT", string.format("RS %s %s %d, combat %s, lockdown %s, ok %s, result %s", when, show(id), sent, tostring(inCombat()), lock,
+    log("SENT", string.format("RS %s %s %d, in %s, combat %s, lockdown %s, ok %s, result %s", when, show(id), sent, zoneKind(), tostring(inCombat()), lock,
         tostring(ok), show(res)), { sentOK = ok and not secret(res) and res == SUCCESS })
 end
 
@@ -465,12 +473,12 @@ ev:SetScript("OnEvent", function(_, name, ...)
         end
         local when, id, n, tag = text:match("^RS (%a+) (%S+) (%d+) (%d+)$")
         if id then
-            local r = { when = when, id = id, n = tonumber(n), channel = show(channel), combat = inCombat(), at = time(),
+            local r = { when = when, id = id, n = tonumber(n), channel = show(channel), where = zoneKind(), combat = inCombat(), at = time(),
                         from = tag == TAG and "self" or "peer" }
             local list = db().received
             list[#list + 1] = r
             while #list > 2 * SENDS do table.remove(list, 1) end
-            log("RECEIVED", string.format("%s %s #%s from %s on %s, combat %s", when, id, n, r.from, r.channel, tostring(r.combat)))
+            log("RECEIVED", string.format("%s %s #%s from %s on %s, in %s, combat %s", when, id, n, r.from, r.channel, r.where, tostring(r.combat)))
         end
     else
         log(name, nil)
@@ -510,10 +518,10 @@ local function report()
     for _, e in ipairs(d.log) do say(string.format("#%d %s %s", e.n, e.kind, e.detail or "")) end
     for _, r in ipairs(d.ends) do say("end " .. describeEnd(r)) end
     for _, s in ipairs(d.sends) do
-        say(string.format("sent %s %s #%d: result %s, lockdown %s, combat %s", s.when, s.id, s.n, s.result, s.lockdown, tostring(s.combat)))
+        say(string.format("sent %s %s #%d: result %s, in %s, lockdown %s, combat %s", s.when, s.id, s.n, s.result, s.where, s.lockdown, tostring(s.combat)))
     end
     for _, r in ipairs(d.received) do
-        say(string.format("received %s %s #%d from %s, combat %s", r.when or "boss", r.id, r.n, r.from, tostring(r.combat)))
+        say(string.format("received %s %s #%d from %s, in %s, combat %s", r.when or "boss", r.id, r.n, r.from, r.where or "?", tostring(r.combat)))
     end
 end
 Probe:Command("soir", function(args)
@@ -530,11 +538,6 @@ end, "the raid night (#194): on, off, healer (your target), or what this client 
 -- repair keeps the night's watcher).
 --------------------------------------------------------------------------------
 
-local function zoneKind()
-    local ok, inside, kind = call("IsInInstance")
-    if not ok or secret(inside) or secret(kind) or not inside then return "world" end
-    return type(kind) == "string" and kind or "world"
-end
 -- Another procedure running (outils in town, say) is never interrupted:
 -- ForeverProbe's saved state, read only.
 local function otherProcedure()
