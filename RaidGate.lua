@@ -39,7 +39,8 @@ Gate.FEATURES = {
     { key = "report", setting = "raidReadyReport", where = { raid = true, party = true, none = true } },
     -- The player's own consumables at a ready check (#197).
     { key = "consumables", setting = function() return PP.ConsumablesOwn.On() end,
-        where = { raid = true, party = function() return PP.ConsumablesOwn.Dungeon() end } },
+        where = { raid = true, party = function() return PP.ConsumablesOwn.Dungeon() or PP.ConsumablesOwn.Anywhere() end,
+            none = function() return PP.ConsumablesOwn.Anywhere() end } },
 }
 
 -- "idle", "waiting" (for the end of combat), "loaded" or "refused".

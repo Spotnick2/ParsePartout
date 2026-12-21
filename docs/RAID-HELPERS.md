@@ -96,7 +96,7 @@ docs/CORE-INVITE.md section 2):
   (`## Dependencies: ParsePartout`, `## LoadOnDemand: 1`, `Notes` and `Notes-frFR`); the deploy
   copies it as one more folder, and CI's package check lists its files and its TOC's version.
 - **The contract**: its first file, `Contract.lua`, checks `PP.PLUGIN_API`, the one integer both
-  plugins share (1, defined once in Parse Partout, bumped only for an incompatible change of the
+  plugins share (2 since #197, defined once in Parse Partout, bumped only for an incompatible change of the
   shared contract), and sets its own `ns.ok` only when it matches; every other file starts `if not ns.ok then return end`.
   A mismatch records one `/pp erreurs` reason and installs nothing.
 - **Its settings and strings are Parse Partout's**: `PP.Settings`, `Locale.lua` (French first),
@@ -945,6 +945,10 @@ Two characters grouped, then a raid group, in the open world, then in a raid ins
 
 ## 10. Step 4b: the player's own consumables at the ready check (#197)
 
+*The panel's look is section 10.9's since the UX pass (2026-12-21): a header, the equipment's
+warnings, a short name on each tile, a mark only on what asks for something, one line when
+everything is ready.*
+
 **Built (#197), not yet seen in a raid** (10.8). A row of icons above the game's ready check window says what the
 player has running and what they forgot. It's private: nothing is sent or said in chat.
 
@@ -1090,10 +1094,10 @@ aura with no amount.
 | Runs out soon | check mark, minutes in orange | less than 10 minutes left |
 | In the bags | red cross, « En sac » | the effect reads absent, a usable item is in the bags |
 | None left | red cross, icon greyed, « Aucun » | the effect reads absent, every usable item's count reads 0 |
-| Unknown | « ? » | the effect can't be read, or it's absent and no count says yes while one can't be read |
+| Unknown | « Inconnu » in blue, its own blue mark and edge, the icon dimmed but in colour (never greyed like what's missing) | the effect can't be read, or it's absent and no count says yes while one can't be read |
 
 - **Unknown always beats missing.** `C_Secrets.ShouldAurasBeSecret()` true, a raise, a secret aura,
-  id or expiry, or a walk that doesn't reach its end makes every aura tile « ? », even with an
+  id or expiry, or a walk that doesn't reach its end makes every aura tile « Inconnu », even with an
   empty bag. Between pulls auras are plain (M3, 71542); at a dungeon boss they can go secret before the pull.
 - Several auras for one need: the one that lasts longest.
 - A need met from the bags (Healthstone, potion) shows its count, or « Aucun ».
@@ -1125,7 +1129,15 @@ aura with no amount.
   - The row is a plain frame of ours, its bottom anchored to `ReadyCheckFrame`'s top, whether that
     window shows or not; a missing `ReadyCheckFrame` falls back to the screen's centre. No field of
     Blizzard's frame is written, nothing is hooked. It takes the mouse's hover, never its clicks.
-    Up to ten tiles on a line, then a second line above.
+    When the screen's top has no room for it (many warnings on a short screen), it goes under the
+    game's window instead, never over its buttons (`Live.Place`, Codex on #261). When neither side has
+    room (`Live.Room`, the larger side), the panel shrinks to it: first one line per reason, then fewer
+    lines, the most serious kept and the rest counted on a last line (« Et 3 autres avertissements sur
+    votre équipement »). The tiles always show; the clamp to the screen is the last resort.
+    The tiles' lines (`Row.Rows`): as many as 90 % of the screen's width holds (UIParent's, through both
+    effective scales, `Row.Room`: the demo's narrow window lays out as a ready check does), twelve at most and
+    four at least, spread evenly in order: 11 on one line, 14 as 7 and 7, never a lone tile on a
+    line of its own (the live audit, 2026-12-21). 6 px between two lines, for their captions.
   - The weapon enchant comes from `C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)`
     (`remainingTimeMs`, `hasExpirationTime`; M3 and M4: plain on the main hand at a raid's ready check), counts
     from `C_Item.GetItemCount(id)`, bags only.
@@ -1133,7 +1145,7 @@ aura with no amount.
     disables the feature at once, inside an instance too. The ticks, the feral choice and the language
     only redraw a running row: `Gate.Apply("consumables")`.
 - **Its settings are the character's** (the owner, 2026-12-21): everything is in
-  `ParsePartoutDB.raidConsumables[guid] = { on, dungeon, feralTank, ticks }`, holding only what differs
+  `ParsePartoutDB.raidConsumables[guid] = { on, dungeon, feralTank, ticks, checks }`, holding only what differs
   from the defaults, and the settings page shows only the character logged in.
 - **On by default for a raider and above, off for the others** (the owner, 2026-12-21), who can turn it on:
   - `on` absent means by rank: `Directory.RoleOf` of the character's **own** roster row (never its
@@ -1147,8 +1159,8 @@ aura with no amount.
     other features' rules don't move.
 - **No item is used from the row**: that needs secure buttons, which is what Apotheca is for. With
   Apotheca loaded the row works the same; nothing is read from it.
-- **Options**, its own page « Consommables » (the bar's page is the precedent, #233): the switch « Vérifier mes consommables à l'appel » with a grey line,
-  « Activé d'office pour les raiders et les rangs au-dessus. Ces réglages sont ceux de <personnage>. », « Aussi dans les donjons » (off), then each spec's name and icon (both with dual spec) and its
+- **Options**, its own page, « Préparation au combat » since the UX pass (the bar's page is the precedent, #233): the switch « Vérifier ma préparation à l'appel » with a grey line,
+  « Activé d'office pour les raiders et les rangs au-dessus. Ces réglages sont ceux de <personnage>. », « Aussi dans les donjons » (off), « Équipement » and its four checks (10.9), then « Consommables »: each spec's name and icon (both with dual spec) and its
   list, a tick per need: the best item's icon and name from the client (loaded as
   the crafters' list loads its names), « ou équivalent » when others count, the needs' items in its tooltip. The
   extras come under their own heading, and « Revenir à la liste de Wowhead » clears that list's
@@ -1181,6 +1193,10 @@ side, the page, the demo) and `Tools/tests/test_raid_consumables.py`, mutation-t
 
 ### 10.8 In game (its PR)
 
+**A real check anywhere: `/pp conso partout`** (`anywhere`; dev builds only, the owner, 2026-12-21): for the
+session, never saved, the panel also shows at a ready check outside an instance, so a real check in town tests
+it, the initiator's included. Typed again, or a release build, raids only.
+
 **The demo first: `/pp demo conso`** (dev builds, anywhere out of combat; the owner, 2026-12-21: nothing
 is used up to test this). `Plugins/Raid/ConsumablesDemo.lua`: a stand-in for the game's ready check
 window, where the real one shows, with the real row above it, its rules and tooltips too; only the
@@ -1188,6 +1204,7 @@ reads are invented. Under it, buttons:
 - **the nine classes and every spec**, feral's two lists;
 - **what the character has**: a bit of each, all in the bags, all ready, empty bags, unreadable;
 - a mage's and a priest's buffs on, a warlock in the group, level 40, dual spec;
+- a broken weapon and an empty neck, a carrot left on, another raid's biome, the glass;
 - **Voir ses réglages**: the settings page, which is the invented character's while the demo runs:
   a tick changes the row at once, and nothing is saved. The switch and the dungeons stay the player's own.
 
@@ -1195,13 +1212,83 @@ A fight or a real ready check closes it, and a real row never reads its settings
 
 First, on a raider and on a member: on for one, off for the other, and each character with its own ticks. The settings page on several classes and specs: the right spec and list, names in the client's language.
 Then in a dungeon group with both clients, « Aussi dans les donjons » on:
-1. Nothing running, food in the bags: « En sac », then eat: the tile turns to a check mark by itself.
+1. Nothing running, food in the bags: « En sac », then eat: the tile turns green by itself.
 2. An elixir, then an oil, a stone or a poison on each hand: the same. **The off hand and a poison
    are the two reads M4 didn't see.** A shield: no tile.
 3. The starter of the check sees the row; so does the other client, above the game's window, at the
    owner's scale.
 4. A second check while the row is up; a warlock joins, gives a Healthstone, leaves.
 5. Pull while the row is up: it goes, and no error is recorded.
-6. A check at a dungeon boss before the pull: « ? », never a cross.
+6. A check at a dungeon boss before the pull: « Inconnu », never a cross.
 7. An intellect elixir's tile, then a mage's buff: it goes by itself.
 8. Dual spec: both lists on the settings page; switch, then a check: the row uses the other one.
+9. The Carrot on a Stick or a fishing pole equipped: its card; taken off, it goes by itself.
+10. The biome in the header against a trinket's own buff in that instance (10.9: the data hasn't been
+    compared with the server).
+
+### 10.9 The panel: the header, the equipment, the look (the UX pass, 2026-12-21)
+
+From Astra's review and the owner's choices. The panel is the game's own look by default.
+
+- **The header**, always there: the active spec, the instance's biomes, the lowest durability. Each has its
+  tooltip: where the list comes from, which worn items use the biome, every worn-down item.
+  `ConsumablesHead.lua`, pure: every read injected, a secret or a raise is unknown (« ? »).
+  - **The biome** has no API. `BiomeData.lua` is generated by `Tools/biome_data.py [--check]` from the client's
+    tables: an item's bonus names an area group, whose areas give each instance its biomes. The instance map
+    id finds them, in any language. Hyjal Summit and the Barrow Deeps also have wings with biomes of
+    their own, the only two raids that do: matched by the client's own area name, and followed as the player moves
+    (`ZONE_CHANGED`). The tooltip names the other wings' biomes. A wing's biomes are added to the raid's; whether
+    the raid's still counts in a wing whose own list leaves it out (Blackmaw Den: no Cavern) isn't measured. Built from 1.60.1.71427, the newest build with all six
+    tables saved. **Not compared in game with the server's own answer.** Where the player stands can't
+    be read (the subzone, or a wing's name, blank included): that wing's biomes are unknown, never idle, so no line, and
+    « impossible à savoir dans cette aile » in the tooltip; the raid's own still count (Codex on #261).
+  - **The durability** is red under the repair warning's threshold (#195), which stays its one setting,
+    larger, in a lighter red on a red patch then, the detail left to the warnings' lines.
+  - **No mana**: the client hides the player's mana from addons, in and out of combat (the porting guide).
+- **The equipment's warnings** (`Head.Warnings`), one line each, only when there is one: a
+  triangle (red or amber), the icon, the item's name in its quality's colour, lightened so an epic reads over red, then its slot and the reason in one column (Astra's second
+  review). The most serious first; past three for one reason, one line for them all:
+
+  | Check | Level | What |
+  |---|---|---|
+  | `broken` | red, first, with a red stripe and a stronger patch, its reason in a lighter red on it: « Cassé », and « il ne donne plus rien » on top of its item's tooltip | an item at 0 %; one whose item can't be read shows its slot (Codex on #261) |
+  | `empty` | red | an empty slot, at the level cap only; never the shirt, the tabard or the ranged slot, the off hand only beside a one-handed weapon |
+  | `utility` | amber | an item worn for something else: `Head.UTILITY`, by id (Carrot on a Stick, Hook of the Master Angler, the fishing hats and boots, Herbalist's Gloves, Goblin Mining Helmet), and any fishing pole in the main hand |
+  | `biome` | amber | a biome bonus that does nothing where the player stands (#200): « dans cette aile » when another wing has that biome, else « dans ce raid » |
+
+  - The first three are on; `biome` is off, since most of that gear is for one raid's biome and a player may
+    have nothing better for the others. The header's tooltip says it either way.
+  - The list is short on purpose: only items worn for that alone. Adding one's own items waits for a request.
+  - A line is information: it blocks nothing and is said to nobody. It goes as soon as the gear changes.
+- **A mark only on what asks for something**: a clock (runs out soon), a bag (in the bags), a cross
+  (missing), a blue mark and « Inconnu » (can't be read, never missing: its tooltip says why). What
+  runs is its time in green, its icon outlined in green; what runs out soon, its minutes in orange
+  beside the clock on its icon. With everything ready, « Vos 7 consommables sont
+  prêts » replaces the tiles, the detail on hover; the header and the warnings stay.
+- **The header's biome and durability icons are ours** (`Media/Biome_<key>.tga`, `Media/Durability.tga`,
+  Astra's set, the owner, 2026-12-21), in both looks; the compass (`Biome_COMPASS`) where there's no biome or it can't
+  be read. The spec, the consumables and the equipment keep the game's icons. GlassPanel could share the set, which
+  also has Volcanic and Strongholds.
+- **The tooltips are the client's own** (the owner, 2026-12-21), over the panel: the item to use for what's missing or in
+  the bags, the running spell for what's active (the elixir drunk may not be the best one), a warning's item, left
+  whole, another addon's lines in it included. **Our lines are in a tooltip of their own on top of it**
+  (`ParsePartoutConsumablesTip`, the live audit: the readiness first): the need, its state after its mark, with
+  a verb (« prenez-en un dans vos sacs », « à renouveler »), the item and its count, why an unknown is
+  unknown. Beside the game's tooltip when the screen's top has no room, on the side that has. It goes
+  with the game's tooltip, or as soon as another owner takes it. A tile with nothing of the game's to show
+  (a running weapon coating) has our lines alone in the game's tooltip.
+- **One weapon's tile says what goes on it**: « Huile d'arme », « Pierre d'arme », « Poison », « Parchemin »
+  (`Consumables.Coating`); two weapons are named by their hands.
+- **The look** is one setting for the whole addon, « Apparence » on the main options page
+  (`ParsePartoutDB.theme`, **`Theme.lua`**; the owner, 2026-12-21), and the page says what is in use:
+  - `auto`, the default: the game's, or the glass when **Glass UI itself** is loaded and has us follow.
+    LibGlass is embedded here, so its presence says nothing. `GlassUI.Suite` (API 1) is asked: `Theme`
+    answers, or it's ready and doesn't list us (its answer today). Turned off there: the game's.
+  - `forever`: always the game's. `glass`: always the glass, LibGlass's Pearl in our gold without Glass UI.
+  - Following Glass UI, its body tint and its accent are used, its backing 15 points more opaque
+    (small text over a bright zone), and its `LookChanged` redraws the panel. Its
+    button feedback isn't: the panel has no button.
+  - In the glass, a darker band (`Row.SHADE`) behind the header's texts and under each warning, for
+    bright or moving scenery; none on the game's dark dialog.
+  - The raid tools bar and the group board's toast are glass whatever the choice, as before.
+  - The glass of the game's own ready check window is Glass UI's work (GlassUI #144).

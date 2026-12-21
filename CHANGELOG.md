@@ -5,24 +5,32 @@ Release notes are in French first, then English.
 
 ## v1.12.0
 
-- **Nouveau : vos consommables à l'appel.** Dans un raid, à chaque appel, une rangée d'icônes
+- **Nouveau : votre préparation à l'appel.** Dans un raid, à chaque appel, un panneau
   au-dessus de la fenêtre du jeu vous montre ce qui est actif et pour combien de temps, ce qui
   attend dans vos sacs et ce qui manque : flacon, nourriture, élixirs, armes, Pierre de soins.
-  Vous seul la voyez. La liste est celle de votre spécialisation, d'après les guides de Wowhead :
-  cochez ce que vous voulez vérifier dans Options > Parse Partout > **Consommables**. Activé
+  Il donne aussi votre spécialisation, le biome du raid et votre durabilité, et vous avertit d'un
+  objet cassé, d'un emplacement vide ou de la carotte de la monture restée en place.
+  Vous seul le voyez. La liste est celle de votre spécialisation, d'après les guides de Wowhead :
+  cochez ce que vous voulez vérifier dans Options > Parse Partout > **Préparation au combat**. Activé
   d'office pour les raiders et les rangs au-dessus ; les autres peuvent l'activer. Chaque
   personnage a ses réglages.
+- **Une option d'apparence** pour ce panneau : celle du jeu, ou le verre. En automatique, il suit
+  Glass UI si vous l'avez.
 - **Buffs manquants à l'appel :** le Poisson cuirassé et la Fizzy Energy Drink
   comptent maintenant comme nourriture de combat.
 
 ---
 
-- **New: your consumables at the ready check.** In a raid, at each ready check, a row of icons
+- **New: your preparation at the ready check.** In a raid, at each ready check, a panel
   above the game's window shows you what is active and for how long, what is waiting in your bags
-  and what is missing: flask, food, elixirs, weapons, Healthstone. Only you see it. The list is
+  and what is missing: flask, food, elixirs, weapons, Healthstone. It also gives your
+  specialization, the raid's biome and your durability, and warns you of a broken item, an empty
+  slot or the mount's carrot left on. Only you see it. The list is
   your specialization's, from Wowhead's guides: tick what you want checked in Options > Parse
-  Partout > **Consumables**. On by default for raiders and the ranks above; the others can turn it
+  Partout > **Raid preparation**. On by default for raiders and the ranks above; the others can turn it
   on. Each character has its own settings.
+- **A look option** for this panel: the game's, or glass. On automatic, it follows Glass UI if
+  you have it.
 - **Missing buffs at the ready check:** Plated Armorfish and Fizzy Energy Drink now count as
   combat food.
 

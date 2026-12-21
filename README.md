@@ -483,15 +483,20 @@ groupe dans un raid. Le bouton **Buffs** de la barre fait de même hors combat, 
 d'appel. Jamais en combat ; un membre dont les buffs ne se lisent pas est compté à part, jamais nommé. Désactivé
 par défaut : page **Raid et donjons**.
 
-**Vos consommables à l'appel.** Dans un raid, à chaque appel, une rangée d'icônes au-dessus de la
+**Votre préparation à l'appel.** Dans un raid, à chaque appel, un panneau au-dessus de la
 fenêtre du jeu vous dit ce qui est actif et pour combien de temps, ce qui attend dans vos sacs, et
 ce qui manque : flacon, nourriture, élixirs, huile, pierre ou poison sur chaque arme, et la Pierre
-de soins quand un démoniste est dans le groupe. Vous seul la voyez, et rien n'est dit dans la
-discussion.
+de soins quand un démoniste est dans le groupe. Tout est prêt ? Une seule ligne le dit. Vous seul le
+voyez, et rien n'est dit dans la discussion.
+- En haut : votre spécialisation, le biome du raid et votre durabilité la plus basse, le détail au
+  survol.
+- Il vous avertit d'un objet cassé, d'un emplacement vide au niveau maximal, ou d'un objet qui n'est
+  pas pour le combat : la carotte de la monture, une canne à pêche, des gants d'herboriste. Et, si
+  vous le cochez, d'un bonus de biome inactif là où vous êtes, aile par aile.
 - La liste est celle de votre spécialisation, d'après les guides de Wowhead ; un élixir plus
-  faible du même genre compte aussi. Sur la page d'options **Consommables**, cochez ou décochez ce
-  que vous voulez vérifier. Avec la double spécialisation, les deux listes y sont.
-- L'élixir d'intelligence quitte la rangée quand vous avez l'Intelligence des Arcanes, celui
+  faible du même genre compte aussi. Sur la page d'options **Préparation au combat**, cochez
+  ou décochez ce que vous voulez vérifier. Avec la double spécialisation, les deux listes y sont.
+- L'élixir d'intelligence quitte le panneau quand vous avez l'Intelligence des Arcanes, celui
   d'esprit avec l'Esprit divin : ils ne se cumulent pas.
 - Activé d'office pour les raiders et les rangs au-dessus ; les autres peuvent l'activer. Ces réglages
   sont ceux de chaque personnage. Dans les donjons aussi, si vous le cochez.
@@ -576,6 +581,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | Parse Partout | **Ouvrir l'annuaire**, **Nouveautés** | deux boutons : l'annuaire, les nouveautés |
 | | **Bouton de la minicarte** | coché |
 | | **Langue** : Celle du jeu, Français ou English | celle du jeu |
+| | **Apparence** : Automatique (celle du jeu, ou le verre avec Glass UI), WoW Forever ou Verre ; pour le panneau de l'appel | automatique |
 | | **Langue des communications** : Français ou English | Français |
 | | **Afficher les nouveautés après une mise à jour** | coché |
 | Annuaire | **Afficher les mains** (aussi dans l'annuaire) | coché |
@@ -610,8 +616,9 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Les signaux du jeu (pings)** ; le modificateur, l'inversion, et sans cible | décoché ; Maj |
 | | **Afficher les raccourcis clavier sur les boutons**, **Verrouiller la barre** | coché, décoché |
 | | **Disposition** : horizontale ou verticale, 1 à 4 rangées, la taille et l'espacement des icônes | horizontale, 1 rangée, 32 px, 6 px |
-| Consommables | **Vérifier mes consommables à l'appel** (par personnage) | coché pour les raiders et les rangs au-dessus |
+| Préparation au combat | **Vérifier ma préparation à l'appel** (par personnage) | coché pour les raiders et les rangs au-dessus |
 | | **Aussi dans les donjons** | décoché |
+| | **Équipement** : un objet cassé, un emplacement vide, un objet qui n'est pas pour le combat ; un bonus de biome inactif | coché ; décoché |
 | | **La liste de chaque spécialisation**, une case par besoin | la liste de Wowhead |
 | Artisans | **Artisans de la guilde** | coché |
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
@@ -1170,14 +1177,19 @@ per buff, each name followed by its group in a raid. The bar's **Buffs** button 
 of combat, without a ready check. Never in combat; a member whose buffs can't be read is counted apart, never named. Off
 by default: the **Raids and dungeons** page.
 
-**Your consumables at the ready check.** In a raid, at each ready check, a row of icons above the
+**Your preparation at the ready check.** In a raid, at each ready check, a panel above the
 game's window tells you what is active and for how long, what is waiting in your bags and what is
 missing: flask, food, elixirs, an oil, stone or poison on each weapon, and the Healthstone when a
-warlock is in the group. Only you see it, and nothing is said in chat.
+warlock is in the group. Everything ready? One line says so. Only you see it, and nothing is said in
+chat.
+- At the top: your specialization, the raid's biome and your lowest durability, the detail on hover.
+- It warns you of a broken item, an empty slot at the level cap, or an item that isn't for a fight:
+  the mount's carrot, a fishing pole, herbalist's gloves. And, if you tick it, of a biome bonus that
+  is inactive where you are, wing by wing.
 - The list is your specialization's, from Wowhead's guides; a weaker elixir of the same kind
-  counts too. On the **Consumables** options page, tick or untick what you want checked. With dual
+  counts too. On the **Raid preparation** options page, tick or untick what you want checked. With dual
   spec, both lists are there.
-- The intellect elixir leaves the row when you have Arcane Intellect, the spirit one with Divine
+- The intellect elixir leaves the panel when you have Arcane Intellect, the spirit one with Divine
   Spirit: they don't stack.
 - On by default for raiders and the ranks above; the others can turn it on. These settings are each
   character's own. In dungeons too, if you tick it.
@@ -1258,6 +1270,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | Parse Partout | **Open the directory**, **What's new** | two buttons: the directory, What's new |
 | | **Minimap button** | ticked |
 | | **Language**: The game's, Français or English | the game's |
+| | **Look**: Automatic (the game's, or glass with Glass UI), WoW Forever or Glass; for the ready check's panel | automatic |
 | | **Communications language**: Français or English | Français |
 | | **Show what's new after an update** | ticked |
 | Directory | **Show mains** (also in the directory) | ticked |
@@ -1292,8 +1305,9 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **The game's pings**; the modifier, the swap, and with no target | unticked; Shift |
 | | **Show the key bindings on the buttons**, **Lock the bar** | ticked, unticked |
 | | **Layout**: horizontal or vertical, 1 to 4 rows, the icons' size and spacing | horizontal, 1 row, 32 px, 6 px |
-| Consumables | **Check my consumables at the ready check** (per character) | ticked for raiders and the ranks above |
+| Raid preparation | **Check my preparation at the ready check** (per character) | ticked for raiders and the ranks above |
 | | **In dungeons too** | unticked |
+| | **Equipment**: a broken item, an empty slot, an item that isn't for a fight; an inactive biome bonus | ticked; unticked |
 | | **Each specialization's list**, one box per need | Wowhead's list |
 | Crafters | **Guild crafters** | ticked |
 | | **Hide offline crafters** (also in the drawer) | unticked |

@@ -36,6 +36,12 @@ local function read(slot) return GetInventoryItemDurability(slot) end
 local function itemText(slot)
     local ok, link = pcall(GetInventoryItemLink, "player", slot)
     if ok and not API.IsSecret(link) and type(link) == "string" and link ~= "" then return link end
+    return Live.SlotText(slot)
+end
+Live.ItemText = itemText
+
+-- The slot's name in the client's language, else its number.
+function Live.SlotText(slot)
     local name = rawget(_G, Live.SLOT_NAMES[slot] or "")
     if type(name) == "string" and name ~= "" then return name end
     return tostring(slot)

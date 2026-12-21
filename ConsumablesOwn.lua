@@ -3,7 +3,7 @@
 -- it, its spec read from the talents, and the items' names and icons.
 --
 -- Everything is the character's (the owner, 2026-12-21), in
--- ParsePartoutDB.raidConsumables[guid] = { on, dungeon, feralTank, ticks },
+-- ParsePartoutDB.raidConsumables[guid] = { on, dungeon, feralTank, ticks, checks },
 -- only what differs from the defaults. On by default for a raider and the
 -- ranks above, by the character's own rank in Parse Partout, off for everyone
 -- else; the player's own choice wins either way.
@@ -91,6 +91,12 @@ function Own.On()
     return Own.Default()
 end
 function Own.Dungeon() return get(false, "dungeon") == true end
+
+-- A dev build's test, for the session only, never saved: a real ready check
+-- outside an instance shows the panel too (`/pp conso partout`).
+local anywhere = false
+function Own.Anywhere() return anywhere and PP.IsDev() == true end
+function Own.SetAnywhere(on) anywhere = on == true end
 function Own.FeralTank(group, live) return get(live, "feralTank", group) == true end
 
 -- Whether a line of a list is ticked: the player's choice, else its default.
@@ -116,6 +122,22 @@ function Own.SetTick(list, key, on)
             if on == line.on then set({ "ticks", list or "", key }, nil) else set({ "ticks", list or "", key }, on) end
         end
     end
+end
+-- The equipment's checks (10.9), in the page's order, and their defaults. The
+-- biome's is opt-in (#200): most of that gear is for one biome, and a raid keeps its own.
+Own.CHECKS = { { key = "broken", on = true }, { key = "empty", on = true }, { key = "utility", on = true },
+    { key = "biome", on = false } }
+local function checkDefault(kind)
+    for _, c in ipairs(Own.CHECKS) do if c.key == kind then return c.on end end
+    return false
+end
+function Own.Check(kind, live)
+    local v = get(live, "checks", kind)
+    if type(v) == "boolean" then return v end
+    return checkDefault(kind)
+end
+function Own.SetCheck(kind, on)
+    if on == checkDefault(kind) then set({ "checks", kind }, nil) else set({ "checks", kind }, on) end
 end
 function Own.Reset(list) set({ "ticks", list or "" }, nil) end
 
@@ -179,6 +201,19 @@ function Own.List()
     local class, specs = Own.Specs(true)
     local s = specs and specs[specs.active]
     return class, s and s.list
+end
+
+-- The active spec as the panel names it: { name, icon }, or { why } when there
+-- is none to read. A feral says which of its two lists is used.
+function Own.Spec(live)
+    local _, specs = Own.Specs(live)
+    local s = specs and specs[specs.active]
+    if not s or not s.list then return { why = s and s.why or "unread" } end
+    local name = s.name or "?"
+    if s.line and (s.list == "DRUID.feral" or s.list == "DRUID.feraltank") then
+        name = name .. " (" .. PP.L(Own.FeralTank(specs.active, live) and "CONSO_FERAL_TANK" or "CONSO_FERAL_DPS") .. ")"
+    end
+    return { name = name, icon = s.icon }
 end
 
 -- The settings page's sections, the active spec's first: { list, name, icon,
@@ -248,6 +283,16 @@ API.RegisterEvents(events, { "ITEM_DATA_LOAD_RESULT" })
 function Own.NeedName(key, slot)
     if slot == C.OFF then return PP.L("CONSO_NEED_weapon_off") end
     return PP.L("CONSO_NEED_" .. key)
+end
+
+-- The short one, above an icon: « Main gauche »; with `hands`, both weapons
+-- are shown and the main one is « Main droite »; with one, what goes on it
+-- (`item`): « Huile », « Pierre d'arme ».
+function Own.ShortName(key, slot, hands, item)
+    if key == "weapon" and hands then return PP.L(slot == C.OFF and "CONSO_SHORT_offhand" or "CONSO_SHORT_mainhand") end
+    local coating = key == "weapon" and C.Coating(item)
+    if coating then return PP.L("CONSO_SHORT_" .. coating) end
+    return PP.L("CONSO_SHORT_" .. key)
 end
 
 --------------------------------------------------------------------------------

@@ -241,4 +241,11 @@ eq(none[1].key .. none[1].state .. none[2].key, "foodbagshealthstone", "  food i
 world({ level = 10, bags = { [13933] = 2 } })
 eq(tiles(nil)[1].state, "none", "  a food too high in level doesn't count")
 
+-- What goes on a weapon, for its short name.
+for item, want in pairs({ [20750] = "oil", [20747] = "oil", [3829] = "oil", [12404] = "stone", [12643] = "stone", [18262] = "stone",
+    [8928] = "poison", [8985] = "poison", [277500] = "scroll", [277501] = "scroll", [277502] = "scroll" }) do
+    eq(ParsePartout.Consumables.Coating(item), want, "coating: " .. item)
+end
+eq(ParsePartout.Consumables.Coating(nil), nil, "  no item: none")
+
 done("test_raid_consumables")
