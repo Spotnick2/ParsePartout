@@ -36,7 +36,7 @@ PP.CoreLeadGate = Gate
 
 -- The contract's version (section 2, "The contract"): one integer, bumped only
 -- when what Parse Partout and the plugin call on each other changes.
-PP.PLUGIN_API = 1
+PP.PLUGIN_API = 2
 
 Gate.ADDON = "ParsePartout_CoreLead"
 Gate.LIVE = true

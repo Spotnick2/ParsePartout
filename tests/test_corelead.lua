@@ -68,7 +68,7 @@ local function names()
     for i = 2, #WoW.categories do out[#out + 1] = WoW.categories[i].name end
     return table.concat(out, ", ")
 end
-eq(names(), "Annuaire, Alts, Discussion, Groupes, Invitations de raid, Raid et donjons, Barre d'outils de raid, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60", "a release lists the page (LIVE)")
+eq(names(), "Annuaire, Alts, Discussion, Groupes, Invitations de raid, Raid et donjons, Barre d'outils de raid, Consommables, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60", "a release lists the page (LIVE)")
 PP.Roster.Update()
 eq(Gate.Mode(), "lead", "  a leader rank is the lead mode")
 eq(loads, 1, "  and a release loads the plugin (CoreLeadGate.LIVE)")
@@ -265,7 +265,7 @@ eq(loads, 1, "  not tried again")
 
 -- A PLUGIN_API mismatch: every plugin file runs, and nothing is installed.
 fresh()
-PP.PLUGIN_API = 2
+PP.PLUGIN_API = PP.PLUGIN_API + 1
 PP.Roster.Update()
 eq(loads, 1, "a mismatched plugin is loaded")
 eq(PP.CoreLead, nil, "  but installs nothing: no PP.CoreLead")
@@ -274,7 +274,7 @@ eq(PP.API.Reason(PP.failures["corelead api"]),
     "  one /pp erreurs reason, in French")
 PP.Roster.Update()
 eq(loads, 1, "  and Parse Partout has nothing to call on it")
-PP.PLUGIN_API = 1
+PP.PLUGIN_API = PP.PLUGIN_API - 1
 -- Each file but the first starts with the guard (a return ends only its own file).
 local files = pluginFiles()
 eq(files[1], "Contract.lua", "the contract is the plugin's first file")
@@ -349,10 +349,10 @@ refuse = "DISABLED"
 PP.Roster.Update()
 state("non chargé, refusé par le jeu (DISABLED)", "refused, the client's reason")
 fresh()
-PP.PLUGIN_API = 2
+PP.PLUGIN_API = PP.PLUGIN_API + 1
 PP.Roster.Update()
 state("chargé, mais d'une autre version que Parse Partout : rien n'est installé", "a mismatched plugin")
-PP.PLUGIN_API = 1
+PP.PLUGIN_API = PP.PLUGIN_API - 1
 fresh()
 state("pas encore chargé", "the gate holds, no read heard yet")
 WoW.addonVersion = "1.5.0"

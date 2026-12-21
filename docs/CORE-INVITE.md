@@ -85,7 +85,7 @@ calls on it, when loaded, is one table, `PP.CoreLead`:
 - `PP.CoreLead.Refresh()`: the switch, the rank or the roster changed. The plugin re-reads the
   gate itself (section 3) and ends a run when it no longer holds.
 
-Parse Partout publishes `PP.PLUGIN_API = 1`. The plugin's first file checks it before anything
+Parse Partout publishes `PP.PLUGIN_API` (2 since #197). The plugin's first file checks it before anything
 else and sets `ns.ok` in the plugin's private addon table (`local _, ns = ...`) only when it
 matches; **every** plugin file starts `if not ns.ok then return end` (Codex F10: a `return` ends
 only its own file, the TOC still runs the others). A mismatch records one `/pp erreurs` reason and

@@ -8,7 +8,7 @@
 -- One page ran past the bottom of the Settings panel (#67), so the main page
 -- holds what belongs to the whole addon (the window, What's new, the minimap
 -- button, the languages) and each feature module has a page of its own, as
--- GlassChat does: Annuaire, Alts, Discussion, Groupes, Meneurs, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60. A new module adds its
+-- GlassChat does: Annuaire, Alts, Discussion, Groupes, Meneurs, Raid et donjons, Barre d'outils de raid, Consommables, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60. A new module adds its
 -- page to PAGES. Every control of every page is built on the first show of any
 -- of them. The list's names are read in the language at login: a category's
 -- name is Blizzard's field, never written after registration, so a language
@@ -723,6 +723,225 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
         for _, rb in ipairs(pullGroup) do if pullLive then rb:Enable() else rb:Disable() end end
         for _, rb in ipairs(orientGroup) do if toolsOn() then rb:Enable() else rb:Disable() end end
     end
+end)
+
+-- The player's own consumables at the ready check (#197, docs/RAID-HELPERS.md
+-- 10.6): the switch, the dungeons, then each spec's list, one tick a need,
+-- the active spec's first; its extras under their own heading. All of it is
+-- the logged-in character's. In a scroll frame: two lists are long.
+Options.CONSO_ROW = 24
+page("OPTIONS_CONSO", function(f, p)
+    local Own, C = PP.ConsumablesOwn, PP.Consumables
+    local head = title(p)
+    local switch = check(f, head, -4, -16, "raidConsumables", "OPTIONS_CONSO_ON", Own.On, PP.Settings.SetRaidConsumables,
+        on("raidHelpers"))
+    local switchHint = hint(f, switch, "OPTIONS_CONSO_HINT")
+    refreshers[#refreshers + 1] = function()
+        switchHint:SetText(L("OPTIONS_CONSO_HINT", API.PlayerFullName() or "?"))
+    end
+    Options._test.consoHint = switchHint
+    local function live() return Own.Demo() ~= nil or (PP.db.raidHelpers ~= false and Own.On()) end
+    local dungeon = check(f, switchHint, -28, -4, "raidConsumablesDungeon", "OPTIONS_CONSO_DUNGEON", Own.Dungeon,
+        PP.Settings.SetRaidConsumablesDungeon, function() return PP.db.raidHelpers ~= false and Own.On() end)
+    local source = note(f, "OPTIONS_CONSO_SOURCE")
+    source:SetPoint("TOPLEFT", dungeon, "BOTTOMLEFT", 4, -6)
+    refreshers[#refreshers + 1] = function()
+        local text = L("OPTIONS_CONSO_SOURCE", PP.ConsumablesData.READ)
+        if Own.Demo() then text = "|cffffd100" .. L("OPTIONS_CONSO_DEMO") .. "|r\n" .. text end
+        source:SetText(text)
+    end
+
+    local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", source, "BOTTOMLEFT", 0, -8)
+    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 10)
+    if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(Options.NOTE_WIDTH + 40, 1)
+    scroll:SetScrollChild(content)
+
+    local y
+    local heads, subs, rows, tanks = {}, {}, {}, {}
+    Options._test.conso = { heads = heads, subs = subs, rows = rows, tanks = tanks, content = content }
+    local function place(w, x, height)
+        w:ClearAllPoints()
+        w:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
+        w:Show()
+        y = y + height
+    end
+    local function headRow(i)
+        if heads[i] then return heads[i] end
+        local h = CreateFrame("Frame", nil, content)
+        h:SetSize(Options.NOTE_WIDTH + 30, 26)
+        h.icon = h:CreateTexture(nil, "ARTWORK")
+        h.icon:SetSize(22, 22)
+        h.icon:SetPoint("LEFT")
+        h.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        h.name = h:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+        h.reset = CreateFrame("Button", nil, h, "UIPanelButtonTemplate")
+        h.reset:SetSize(210, 20)
+        h.reset:SetPoint("RIGHT")
+        h.reset:SetScript("OnClick", function(self) PP.Settings.ResetRaidConsumables(self.list) end)
+        heads[i] = h
+        return h
+    end
+    local function subRow(i)
+        if not subs[i] then
+            subs[i] = content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+            subs[i]:SetWidth(Options.NOTE_WIDTH)
+            subs[i]:SetJustifyH("LEFT")
+        end
+        return subs[i]
+    end
+    -- Feral's two guides (10.2): « Farouche : Dégâts / Tank », one pair of
+    -- round buttons for each spec group on the tree.
+    local function tankRow(i)
+        if tanks[i] then return tanks[i] end
+        local t = CreateFrame("Frame", nil, content)
+        t:SetSize(Options.NOTE_WIDTH, 22)
+        t.label = t:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        t.label:SetPoint("LEFT")
+        local prev = t.label
+        for n, tank in ipairs({ false, true }) do
+            local rb, fs = radioButton(t)
+            rb:SetPoint("LEFT", prev, "RIGHT", 14, 0)
+            rb.tank, rb.label = tank, fs
+            rb:SetScript("OnClick", function()
+                PP.Settings.SetRaidConsumablesFeralTank(t.group, tank)
+                Options.Refresh()
+            end)
+            t[n] = rb
+            prev = fs
+        end
+        tanks[i] = t
+        return t
+    end
+    local function itemText(id)
+        local name, _, quality = Own.Item(id)
+        if not name then return L("CONSO_ITEM_LOADING") end
+        local ok, r, g, b = pcall(C_Item.GetItemQualityColor, quality or 1)
+        if ok and type(r) == "number" and type(b) == "number" then
+            return ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, name)
+        end
+        return name
+    end
+    Options.CONSO_TIP = 10          -- the items a line's tooltip names
+    local function lineTip(self)
+        local line = self.line
+        if not line then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(Own.NeedName(line.key), 1, 0.82, 0)
+        GameTooltip:AddLine(L("CONSO_TIP_ANY_OF"), 0.8, 0.8, 0.8, true)
+        for i, id in ipairs(line.items) do
+            if i > Options.CONSO_TIP then
+                GameTooltip:AddLine(L("CONSO_TIP_MORE", #line.items - Options.CONSO_TIP), 0.6, 0.6, 0.6)
+                break
+            end
+            GameTooltip:AddLine(itemText(id))
+        end
+        if line.key == "intellect" or line.key == "spirit" then
+            GameTooltip:AddLine(L("CONSO_USELESS_" .. line.key), 0.6, 0.6, 0.6, true)
+        elseif line.key == "healthstone" then
+            GameTooltip:AddLine(L("CONSO_TIP_WARLOCK"), 0.6, 0.6, 0.6, true)
+        end
+        GameTooltip:Show()
+    end
+    local function lineRow(i)
+        if rows[i] then return rows[i] end
+        local r = CreateFrame("Frame", nil, content)
+        r:SetSize(Options.NOTE_WIDTH + 30, Options.CONSO_ROW)
+        r.box = API.SafeFrame("CheckButton", r, "UICheckButtonTemplate", "text")
+        r.box:SetSize(22, 22)
+        r.box:SetPoint("LEFT")
+        r.box:SetScript("OnClick", function(self)
+            PP.Settings.SetRaidConsumablesTick(r.list, r.line.key, self:GetChecked() == true)
+        end)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(18, 18)
+        r.icon:SetPoint("LEFT", r, "LEFT", 28, 0)
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.text = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        r.text:SetPoint("LEFT", r, "LEFT", 54, 0)
+        r.text:SetWidth(Options.NOTE_WIDTH - 24)
+        r.text:SetJustifyH("LEFT")
+        r.text:SetWordWrap(false)
+        r:EnableMouse(true)
+        r:SetScript("OnEnter", lineTip)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        rows[i] = r
+        return r
+    end
+
+    refreshers[#refreshers + 1] = function()
+        y = 0
+        local nh, ns, nr, nt = 0, 0, 0, 0
+        local okL, level = pcall(UnitLevel, "player")
+        if not okL or API.IsSecret(level) or Own.Demo() then level = nil end
+        local editable = live()
+        for i, s in ipairs(Own.Sections()) do
+            if i > 1 then y = y + 14 end
+            nh = nh + 1
+            local h = headRow(nh)
+            h.icon:SetShown(s.icon ~= nil)
+            if s.icon then h.icon:SetTexture(s.icon) end
+            h.name:ClearAllPoints()
+            h.name:SetPoint("LEFT", h, "LEFT", s.icon and 28 or 0, 0)
+            local name = s.name or L(s.active and "CONSO_SPEC_NONE" or "CONSO_SPEC_SECOND")
+            local which = #s.groups == 2 and "CONSO_SPEC_BOTH" or s.active and s.list and "CONSO_SPEC_ACTIVE"
+            if which then name = name .. " |cff40d040(" .. L(which) .. ")|r" end
+            h.name:SetText(name)
+            h.reset.list = s.list
+            h.reset:SetText(L("OPTIONS_CONSO_RESET"))
+            h.reset:SetShown(not s.empty and Own.Changed(s.list))
+            place(h, 0, 30)
+            if s.why then
+                ns = ns + 1
+                local sub = subRow(ns)
+                sub:SetText(L("CONSO_WHY_" .. s.why))
+                place(sub, 0, 18)
+            end
+            if s.list == "DRUID.feral" or s.list == "DRUID.feraltank" then
+                for _, g in ipairs(s.groups) do
+                    nt = nt + 1
+                    local t = tankRow(nt)
+                    t.group = g
+                    t.label:SetText(#s.groups == 2 and L("CONSO_FERAL_GROUP", g) or L("CONSO_FERAL"))
+                    for _, rb in ipairs({ t[1], t[2] }) do
+                        rb:SetChecked(rb.tank == Own.FeralTank(g))
+                        rb.label:SetText(L(rb.tank and "CONSO_FERAL_TANK" or "CONSO_FERAL_DPS"))
+                        if editable then rb:Enable() else rb:Disable() end
+                    end
+                    place(t, 0, 26)
+                end
+            end
+            local extras = false
+            for _, line in ipairs(s.empty and {} or C.Lines(s.list)) do
+                if not line.on and not extras then
+                    extras = true
+                    ns = ns + 1
+                    local sub = subRow(ns)
+                    sub:SetText(L("OPTIONS_CONSO_EXTRAS"))
+                    y = y + 6
+                    place(sub, 0, 18)
+                end
+                nr = nr + 1
+                local r = lineRow(nr)
+                r.list, r.line = s.list, line
+                r.box:SetChecked(Own.Ticked(s.list, line))
+                if editable then r.box:Enable() else r.box:Disable() end
+                local best = C.Best(line, level)
+                local _, icon = Own.Item(best)
+                r.icon:SetTexture(icon or 134400)
+                r.text:SetText("|cffffd100" .. Own.NeedName(line.key) .. "|r  " .. itemText(best)
+                    .. (#line.items > 1 and " |cff808080" .. L("OPTIONS_CONSO_OR") .. "|r" or ""))
+                place(r, 0, Options.CONSO_ROW)
+            end
+        end
+        for list, n in pairs({ [heads] = nh, [subs] = ns, [rows] = nr, [tanks] = nt }) do
+            for i = n + 1, #list do list[i]:Hide() end
+        end
+        content:SetHeight(math.max(1, y))
+    end
+    Own.OnItems(function() if f:IsVisible() then Options.Refresh() end end)
 end)
 
 page("OPTIONS_CRAFTERS", function(f, p)

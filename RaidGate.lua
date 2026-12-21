@@ -29,13 +29,17 @@ Gate.ADDON = "ParsePartout_Raid"
 -- types (IsInInstance's second return) it runs in. The plugin reads `where`
 -- from here, so the two can't disagree. A type's value is true, or the
 -- setting that chooses it (the bar's content, #229: "none" is the world
--- outside instances).
+-- outside instances). A setting may be a function answering true or not: the
+-- consumables' are the character's (#197, ConsumablesOwn.lua).
 Gate.FEATURES = {
     { key = "repair", setting = "raidRepair", where = { raid = true } },
     { key = "tools", setting = "raidTools",
         where = { raid = "raidToolsRaid", party = "raidToolsDungeon", none = "raidToolsWorld" } },
     -- The missing buffs report (#205): wherever a group checks, town included.
     { key = "report", setting = "raidReadyReport", where = { raid = true, party = true, none = true } },
+    -- The player's own consumables at a ready check (#197).
+    { key = "consumables", setting = function() return PP.ConsumablesOwn.On() end,
+        where = { raid = true, party = function() return PP.ConsumablesOwn.Dungeon() end } },
 }
 
 -- "idle", "waiting" (for the end of combat), "loaded" or "refused".
@@ -68,8 +72,14 @@ end
 -- switch on, and the type one of its `where`, true or its setting on.
 function Gate.Runs(key, kind)
     local f = feature(key)
-    if not f or not Gate.Enabled() or PP.db[f.setting] == false then return false end
+    if not f or not Gate.Enabled() then return false end
+    if type(f.setting) == "function" then
+        if f.setting() ~= true then return false end
+    elseif PP.db[f.setting] == false then
+        return false
+    end
     local w = f.where[kind]
+    if type(w) == "function" then return w() == true end
     if type(w) == "string" then return PP.db[w] == true end
     return w == true
 end
@@ -141,6 +151,18 @@ end
 -- A switch changed (Settings.SetRaidHelpers and each feature's): on, the gate
 -- is read; off, a loaded plugin turns that feature off in its Refresh.
 function Gate.Toggled() Gate.Check() end
+
+-- /pp demo conso (dev builds): the plugin loaded for it, wherever the player
+-- is, then its demo opened or closed (#197).
+function Gate.ConsumablesDemo()
+    if status ~= "loaded" and status ~= "refused" and not Gate.InCombat() then
+        stopWaiting()
+        load()
+    end
+    local Raid = rawget(PP, "Raid")
+    local toggle = type(Raid) == "table" and Raid.ConsumablesDemo
+    if type(toggle) ~= "function" or not toggle() then API.Print(PP.L("CONSO_DEMO_REFUSED")) end
+end
 
 -- A feature's finer setting or the language changed: a loaded plugin's
 -- features take it (PP.Raid.Apply); nothing loads for it.

@@ -29,7 +29,7 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 - **Les aides de raid et de donjon** : une extension chargée seulement là où l'une de ses aides
   est active. Le rappel de réparer en entrant dans un raid ; la **barre d'outils de raid**
   (marques, marqueurs au sol, appel, pull, signaux) ; les **buffs manquants**, annoncés à
-  l'appel.
+  l'appel ; **vos consommables**, vérifiés à l'appel.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
 - **La guilde sur la carte du monde** : combien de membres sont en ligne dans chaque zone, et qui.
@@ -483,6 +483,19 @@ groupe dans un raid. Le bouton **Buffs** de la barre fait de même hors combat, 
 d'appel. Jamais en combat ; un membre dont les buffs ne se lisent pas est compté à part, jamais nommé. Désactivé
 par défaut : page **Raid et donjons**.
 
+**Vos consommables à l'appel.** Dans un raid, à chaque appel, une rangée d'icônes au-dessus de la
+fenêtre du jeu vous dit ce qui est actif et pour combien de temps, ce qui attend dans vos sacs, et
+ce qui manque : flacon, nourriture, élixirs, huile, pierre ou poison sur chaque arme, et la Pierre
+de soins quand un démoniste est dans le groupe. Vous seul la voyez, et rien n'est dit dans la
+discussion.
+- La liste est celle de votre spécialisation, d'après les guides de Wowhead ; un élixir plus
+  faible du même genre compte aussi. Sur la page d'options **Consommables**, cochez ou décochez ce
+  que vous voulez vérifier. Avec la double spécialisation, les deux listes y sont.
+- L'élixir d'intelligence quitte la rangée quand vous avez l'Intelligence des Arcanes, celui
+  d'esprit avec l'Esprit divin : ils ne se cumulent pas.
+- Activé d'office pour les raiders et les rangs au-dessus ; les autres peuvent l'activer. Ces réglages
+  sont ceux de chaque personnage. Dans les donjons aussi, si vous le cochez.
+
 ## Versions (la direction)
 
 Le bouton **Versions** n'apparaît que pour les rangs de la direction. **Vérifier** demande sa
@@ -597,6 +610,9 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Les signaux du jeu (pings)** ; le modificateur, l'inversion, et sans cible | décoché ; Maj |
 | | **Afficher les raccourcis clavier sur les boutons**, **Verrouiller la barre** | coché, décoché |
 | | **Disposition** : horizontale ou verticale, 1 à 4 rangées, la taille et l'espacement des icônes | horizontale, 1 rangée, 32 px, 6 px |
+| Consommables | **Vérifier mes consommables à l'appel** (par personnage) | coché pour les raiders et les rangs au-dessus |
+| | **Aussi dans les donjons** | décoché |
+| | **La liste de chaque spécialisation**, une case par besoin | la liste de Wowhead |
 | Artisans | **Artisans de la guilde** | coché |
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
 | | **Description et outils des recettes** | coché |
@@ -733,7 +749,8 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
   vault.
 - **The raid and dungeon helpers**: an extension loaded only where one of its helpers is on.
   The reminder to repair when you enter a raid; the **raid tools bar** (marks, ground markers,
-  ready check, pull, pings); the **missing buffs**, announced at the ready check.
+  ready check, pull, pings); the **missing buffs**, announced at the ready check; **your
+  consumables**, checked at the ready check.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
 - **The guild on the world map**: how many guildmates are online in each zone, and who.
@@ -1153,6 +1170,18 @@ per buff, each name followed by its group in a raid. The bar's **Buffs** button 
 of combat, without a ready check. Never in combat; a member whose buffs can't be read is counted apart, never named. Off
 by default: the **Raids and dungeons** page.
 
+**Your consumables at the ready check.** In a raid, at each ready check, a row of icons above the
+game's window tells you what is active and for how long, what is waiting in your bags and what is
+missing: flask, food, elixirs, an oil, stone or poison on each weapon, and the Healthstone when a
+warlock is in the group. Only you see it, and nothing is said in chat.
+- The list is your specialization's, from Wowhead's guides; a weaker elixir of the same kind
+  counts too. On the **Consumables** options page, tick or untick what you want checked. With dual
+  spec, both lists are there.
+- The intellect elixir leaves the row when you have Arcane Intellect, the spirit one with Divine
+  Spirit: they don't stack.
+- On by default for raiders and the ranks above; the others can turn it on. These settings are each
+  character's own. In dungeons too, if you tick it.
+
 ### Versions (the leadership)
 
 The **Versions** button shows only for the leadership's ranks. **Check** asks every online member
@@ -1263,6 +1292,9 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **The game's pings**; the modifier, the swap, and with no target | unticked; Shift |
 | | **Show the key bindings on the buttons**, **Lock the bar** | ticked, unticked |
 | | **Layout**: horizontal or vertical, 1 to 4 rows, the icons' size and spacing | horizontal, 1 row, 32 px, 6 px |
+| Consumables | **Check my consumables at the ready check** (per character) | ticked for raiders and the ranks above |
+| | **In dungeons too** | unticked |
+| | **Each specialization's list**, one box per need | Wowhead's list |
 | Crafters | **Guild crafters** | ticked |
 | | **Hide offline crafters** (also in the drawer) | unticked |
 | | **Recipe descriptions and tools** | ticked |

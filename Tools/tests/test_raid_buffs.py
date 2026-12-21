@@ -117,6 +117,15 @@ class Food(Run):
             with self.assertRaises(SystemExit):
                 data.compute_rows(t, 'test')
 
+    def test_a_hand_id_with_armour_alone_is_kept(self):
+        # 1319310: armour, no amount in the tables (#197).
+        t = tables(BASE + [spell(9001, 'x')], [effect(9001, 674, points='0')])
+        self.assertIn(9001, data.compute_rows(t, 'test')[1])
+
+    def test_an_armour_well_fed_is_looked_at_by_hand(self):
+        _, food, _ = self.run_rows([spell(3004, 'Well Fed')], [effect(3004, 674, points='0')])
+        self.assertNotIn(3004, food)
+
     def test_an_aura_not_classified_is_refused(self):
         with self.assertRaises(SystemExit):
             self.run_rows([spell(8001, 'Well Fed')], [effect(8001, 29), effect(8001, 999)])
