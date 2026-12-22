@@ -14,6 +14,7 @@ ParsePartout.RELEASES = {
             "• |cffe8b03aOptions :|r les trois aides de l'appel ont maintenant leur page, |cffe8b03aAppel|r.",
             "• |cffe8b03aBuffs manquants à l'appel :|r un chasseur qui feint la mort n'est plus compté comme mort.",
             "• |cffe8b03aPréparation au combat :|r la liste du chasseur Survie ne propose plus l'Huile des ténèbres, affaiblie par Blizzard le 22 décembre.",
+            "• |cffe8b03aLe nom d'un objet dans l'autre langue :|r 17 noms anglais de plus, ajoutés par le serveur.",
         },
         en = {
             "• |cffe8b03aNew: no more forgotten Tarnished Undermine Reals.|r In the dungeons whose bosses each give one a day, from level 52, the currency's icon, large, glows at the top of the screen as soon as the fight ends, until you loot yours. A right click hides it, Alt + left-click moves it. To turn it off for good: Options > Parse Partout > |cffe8b03aRaids and dungeons|r.",
@@ -23,6 +24,7 @@ ParsePartout.RELEASES = {
             "• |cffe8b03aOptions:|r the three ready check helpers now have their own page, |cffe8b03aReady check|r.",
             "• |cffe8b03aMissing buffs at the ready check:|r a hunter feigning death no longer counts as dead.",
             "• |cffe8b03aRaid preparation:|r the Survival hunter's list no longer offers Shadow Oil, which Blizzard weakened on December 22.",
+            "• |cffe8b03aAn item's name in the other language:|r 17 more English names, added by the server.",
         },
     },
     {
