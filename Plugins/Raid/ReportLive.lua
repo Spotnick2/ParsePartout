@@ -75,6 +75,7 @@ local READS = {
     class = function(u) local _, token = UnitClass(u); return token end,
     visible = function(u) return UnitIsVisible(u) end,
     name = function(u) return (UnitName(u)) end,
+    full = function(u) return GetUnitName(u, false) end,
     group = group,
     aura = function(u, i) return C_UnitAuras.GetAuraDataByIndex(u, i, "HELPFUL") end,
 }

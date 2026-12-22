@@ -32,7 +32,7 @@ local function groups(tt, people, key, c)
     while i <= #people do                        -- a line per subgroup
         local group, names = people[i].group, {}
         while people[i] and people[i].group == group do
-            names[#names + 1] = people[i].name or "?"
+            names[#names + 1] = people[i].full or "?"
             i = i + 1
         end
         local text = table.concat(names, ", ")

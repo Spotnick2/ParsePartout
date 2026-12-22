@@ -57,7 +57,7 @@ local function sort(people)
             if size[x] ~= size[y] then return size[x] > size[y] end
             return x < y
         end
-        return (a.name or "") < (b.name or "")
+        return (a.full or "") < (b.full or "")
     end)
     return people
 end
@@ -97,15 +97,16 @@ function MyBuffs.Read(members, buffs, now, soon)
 end
 
 -- The names on one line: « G2 Garance, Odile · G5 Lucien, +1 », at most
--- `most` of them, the rest counted. No subgroup in a party.
+-- `most` of them, the rest counted: Report.Read's labels, a surname only when
+-- two members share a first name. No subgroup in a party.
 function MyBuffs.Names(people, most, L)
     local text, group = "", nil
     for i, m in ipairs(people) do
         if i > most then return text .. ", +" .. (#people - most) end
         if i == 1 or m.group ~= group then
-            text = text .. (i > 1 and " · " or "") .. (m.group and L("MYBUFFS_GROUP", m.group) .. " " or "") .. m.name
+            text = text .. (i > 1 and " · " or "") .. (m.group and L("MYBUFFS_GROUP", m.group) .. " " or "") .. m.label
         else
-            text = text .. ", " .. m.name
+            text = text .. ", " .. m.label
         end
         group = m.group
     end

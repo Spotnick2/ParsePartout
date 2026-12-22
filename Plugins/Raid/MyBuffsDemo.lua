@@ -46,7 +46,7 @@ function Demo.Read()
                 for _, b in ipairs(all) do auras[b.spell] = NOW + (what == "on" and 3000 or 300) end
             end
         end
-        members[i] = { name = p[1], class = p[2], group = S.scene ~= "party" and p[3] or nil,
+        members[i] = { name = p[1], full = p[1], label = p[1], class = p[2], group = S.scene ~= "party" and p[3] or nil,
             dead = what == "dead", auras = auras }
     end
     return ns.MyBuffs.Read(members, all, NOW, PP.Consumables.SOON)

@@ -36,7 +36,7 @@ for _, b in ipairs(D.BUFFS) do check(b.key ~= "spirit", "  and the chat report d
 
 -- ===================== Who is missing what =====================
 local NOW = 1000
-local function who(name, class, group, auras, dead) return { name = name, class = class, group = group, auras = auras, dead = dead } end
+local function who(name, class, group, auras, dead) return { name = name, full = name, label = name, class = class, group = group, auras = auras, dead = dead } end
 local function names(list)
     local out = {}
     for i, m in ipairs(list) do out[i] = m.name or "?" end
@@ -164,7 +164,12 @@ function UnitClass(u)
     return classWas(u)
 end
 local nameWas = UnitName
-function UnitName(u) if G[u] then return G[u].name end return nameWas(u) end
+-- As the client: the surname is the second return; GetUnitName has both.
+function UnitName(u)
+    if G[u] then return G[u].name:match("^(%S+)%s*(.*)$") end
+    return nameWas(u)
+end
+function GetUnitName(u) return G[u] and G[u].name end
 function UnitExists(u) return G[u] ~= nil or u == "player" end
 function UnitIsConnected(u) return G[u] ~= nil and not G[u].offline end
 function UnitIsDeadOrGhost(u) return G[u] ~= nil and G[u].dead == true end
@@ -320,8 +325,8 @@ local tipLines = function()
 end
 panel().cards[1]:GetScript("OnEnter")(panel().cards[1])
 local t = tipLines()
-for _, want in ipairs({ "Robustesse", "Sans ce buff : 2", "Groupe 1 : Edgar", "Groupe 2 : Bastien", "Moins de 10 minutes : 1", "Groupe 1 : Aline",
-    "Buffs illisibles pour l'instant : 1", "Groupe 1 : Gaspard" }) do
+for _, want in ipairs({ "Robustesse", "Sans ce buff : 2", "Groupe 1 : Edgar Vif", "Groupe 2 : Bastien Roc", "Moins de 10 minutes : 1", "Groupe 1 : Aline Dubois",
+    "Buffs illisibles pour l'instant : 1", "Groupe 1 : Gaspard Houx" }) do
     check(t:find(want, 1, true), "  on hover: " .. want .. " in " .. t)
 end
 G.raid5.auras = { { FORT, LONG } }
@@ -349,6 +354,37 @@ eq(READS, 0, "    none asked for")
 HIDDEN = false
 finish()
 check(not up(), "  the check over: gone")
+
+do      -- Codex on #266: one first name for two members, one of them buffed
+    raid()
+    G.raid4 = { class = "ROGUE", name = "Bastien Pin", group = 2, auras = { { FORT, LONG } } }
+    NUM = 4
+    ready()
+    eq(text(), "Robustesse / 1  G2 Bastien Roc", "names: a shared first name, the surname says who")
+    panel().cards[1]:GetScript("OnEnter")(panel().cards[1])
+    check(tipLines():find("Groupe 2 : Bastien Roc", 1, true), "  and on hover")
+    G.raid4.auras = {}
+    WoW.fire("UNIT_AURA", "raid4")
+    WoW.advance(1)
+    eq(text(), "Robustesse / 2  G2 Bastien Pin, Bastien Roc", "  both missing it: both named whole")
+    G.raid4.name = "Basile Pin"
+    WoW.fire("GROUP_ROSTER_UPDATE")
+    WoW.advance(1)
+    eq(text(), "Robustesse / 2  G2 Basile, Bastien", "  no longer shared: first names")
+    local was = GetUnitName
+    G.raid4.name = "Bastien Pin"
+    for name, fn in pairs({ secret = function() return WoW.Secret("x") end, raising = function() error("x") end }) do
+        GetUnitName = fn                  -- for our read alone: the board asks for names too
+        local ok, r = pcall(Live.Read)
+        GetUnitName = was
+        eq(ok and ns.MyBuffs.Names(r[1].missing, 9, PP.L), "G2 Bastien, Bastien", "  a " .. name .. " full name: the first one still")
+    end
+    -- The chat report names them the same way.
+    local lines = table.concat((ns.ReportLive.Lines()), " | ")
+    check(lines:find("Bastien Pin(2), Bastien Roc(2)", 1, true), "  the chat report too: " .. lines)
+    finish()
+    raid()
+end
 
 do      -- a long line keeps to its room
     raid()

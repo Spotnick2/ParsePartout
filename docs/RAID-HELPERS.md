@@ -1366,7 +1366,8 @@ A priest sees Fortitude, a mage Intellect. Nothing is sent, said or cast. Opt-in
   the feature registers no event for them, and its option says so, greyed.
 - **One line per buff**: its icon, its name, the count, then the names by subgroup, most missing
   first, so a group cast is an easy call: « Robustesse : 5 · G2 Garance, Odile, Pierrette · G5 Lucien, +1 ».
-  In a party, no subgroup. A line keeps to one row: past its room, « +N », every name on hover.
+  In a party, no subgroup. First names, the surname added only for members who share one (first names
+  aren't unique, Codex on #266); the full names on hover. The chat report does the same. A line keeps to one row: past its room, « +N », every name on hover.
 - **Four states, never mixed**:
   - missing: named, the count in red;
   - **expiring**: has it for less than `Consumables.SOON` (10 min; every one of these buffs lasts 60,
