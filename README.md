@@ -493,9 +493,10 @@ buffez. Vous seul le voyez, et rien n'est lancé à votre place. Désactivé par
 **Appel**.
 
 **Qui n'est pas prêt, et pourquoi.** Pour le chef de raid et ses assistants, dans un raid : à chaque
-appel, un panneau montre d'abord ceux qui retiennent le raid. Pas prêt, en attente, hors ligne, mort,
-ou prêt sans ses buffs de classe ou sans nourriture de combat. **Tout voir** montre tout le monde, par
-groupe. Une réponse ou des buffs qui ne se lisent pas sont dits illisibles, jamais manquants. À la fin de l'appel, le
+appel, un panneau compte les prêts et répond à deux questions. Qui retient le raid : pas prêt, mort,
+hors ligne, en attente. Et ce qui manque : les buffs de classe et la nourriture de combat, par joueur puis
+par buff, les noms au survol. Si tout va bien, une seule ligne le dit. **Tous les joueurs** montre tout le
+monde, par groupe. Une réponse ou des buffs qui ne se lisent pas sont dits illisibles, jamais manquants. À la fin de l'appel, le
 résultat reste affiché avec son heure, sans changer, jusqu'à ce que vous le fermiez ou qu'un combat
 commence ; `/pp appel` le rouvre. Le panneau se glisse où vous voulez. Vous seul le voyez, et rien n'est
 envoyé. Désactivé par défaut : page **Appel**.
@@ -1215,8 +1216,9 @@ apart; every name is on hover. The panel updates as you buff. Only you see it, a
 you. Off by default: the **Ready check** page.
 
 **Who isn't ready, and why.** For the raid leader and assistants, in a raid: at each ready check, a
-panel shows first who is holding the raid up. Not ready, waiting, offline, dead, or ready without
-their class buffs or a combat food. **Show all** lists everyone, by group. An answer or buffs that
+panel counts the ready and answers two questions. Who is holding the raid up: not ready, dead,
+offline, waiting. And what's missing: class buffs and combat food, by player then by buff, the names
+on hover. When all is well, a single line says so. **All players** lists everyone, by group. An answer or buffs that
 can't be read are called unreadable, never missing. When the check ends, the result stays up with its
 time, unchanged, until you close it or a fight starts; `/pp check` opens it again. Drag the panel
 where you like. Only you see it, and nothing is sent. Off by default: the **Ready check** page.

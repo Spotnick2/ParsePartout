@@ -14,8 +14,8 @@ Release notes are in French first, then English.
   groupe, et chez qui il se termine bientôt. Il se met à jour pendant que vous buffez. Vous seul le voyez. À activer
   dans Options > Parse Partout > **Appel**.
 - **Nouveau : qui n'est pas prêt, et pourquoi.** Chef de raid et assistants : dans un raid, à chaque
-  appel, un panneau montre d'abord ceux qui retiennent le raid : pas prêts, en attente, hors ligne, ou
-  prêts sans leurs buffs ou leur nourriture. Le résultat reste affiché ; `/pp appel` le rouvre. Vous
+  appel, un panneau montre ceux qui retiennent le raid (pas prêts, morts, hors ligne, en attente) et
+  les buffs et la nourriture qui manquent, par joueur et par buff. Le résultat reste affiché ; `/pp appel` le rouvre. Vous
   seul le voyez. À activer dans Options > Parse Partout > **Appel**.
 - **Options :** les trois aides de l'appel ont maintenant leur page, **Appel**.
 - **Buffs manquants à l'appel :** un chasseur qui feint la mort n'est plus compté comme mort.
@@ -33,8 +33,8 @@ Release notes are in French first, then English.
   whose is running out. It updates as you buff. Only you see it. Turn it on in Options > Parse
   Partout > **Ready check**.
 - **New: who isn't ready, and why.** Raid leaders and assistants: in a raid, at each ready check, a
-  panel shows first who is holding the raid up: not ready, waiting, offline, or ready without their
-  buffs or food. The result stays up; `/pp check` opens it again. Only you see it. Turn it on in
+  panel shows who is holding the raid up (not ready, dead, offline, waiting) and the missing buffs
+  and food, by player and by buff. The result stays up; `/pp check` opens it again. Only you see it. Turn it on in
   Options > Parse Partout > **Ready check**.
 - **Options:** the three ready check helpers now have their own page, **Ready check**.
 - **Missing buffs at the ready check:** a hunter feigning death no longer counts as dead.

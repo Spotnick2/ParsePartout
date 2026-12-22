@@ -2,8 +2,9 @@
 -- docs/RAID-HELPERS.md 13.1 and 13.3). LeadLive.lua hands it Lead.Read's answer,
 -- LeadDemo.lua an invented raid's.
 --
--- A title, the counts, then a row per member: the answer's mark, the name in its
--- class's colour, the subgroup, and in words and icons what holds them up. The
+-- Two questions apart (the owner's mockup, 2026-12-22): who isn't ready, and what
+-- is missing, by member then by buff. A header counts the ready. With nothing
+-- to say, one green line. « Tous les joueurs » shows everyone by subgroup. The
 -- dress is the consumables panel's. It's dragged, its place saved (raidLeadPos).
 -- It sends nothing and starts no check.
 
@@ -18,21 +19,30 @@ local paint, COLORS = Row.Paint, Row.COLORS
 local Panel = {}
 ns.LeadPanel = Panel
 
-Panel.PAD = 12
-Panel.TOP = 56         -- the title, the counts and the gold line
+Panel.PAD = 14
+Panel.TOP = 72         -- the header: title, bar, counts and the gold line
+Panel.SHORT = 42       -- the header once everyone answered ready: no bar, no counts
+Panel.EDGE = 20        -- the room kept to the screen's edges
+Panel.HEAD = 22        -- a section's title
+Panel.SUB = 18         -- a smaller one
 Panel.LINE = 20        -- a member's row
-Panel.ROWS = 10        -- a column's
+Panel.MOST = 15        -- a section's column, at most; two columns at most
+Panel.ROWS = 10        -- a column of everyone's
 Panel.NAME = 150       -- a name's width, at most
 Panel.GAP = 18         -- between two columns
-Panel.FOOT = 30        -- the button under the rows
-Panel.LEAST = 300      -- the panel's width, at least
+Panel.CELL = 62        -- a buff and its count
+Panel.STRIP = 26       -- their height
+Panel.FOOT = 34        -- the button under it all
+Panel.LEAST = 340      -- the panel's width, at least
 
 local DECLINE, PENDING, READY = "UI-LFG-DeclineMark", "UI-LFG-PendingMark", "UI-LFG-ReadyMark"
+local SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
 local LOOK = {
     ready = { mark = READY, color = COLORS.GREEN },
     notready = { mark = DECLINE, color = COLORS.RED },
+    dead = { file = SKULL, color = COLORS.RED },
     waiting = { mark = PENDING, color = COLORS.ORANGE },
-    none = { mark = DECLINE, color = COLORS.ORANGE },
+    none = { mark = PENDING, color = COLORS.ORANGE },
     late = { mark = PENDING, color = COLORS.GREY, grey = true },
     unknown = { mark = PENDING, color = COLORS.MIST, grey = true },
     offline = { mark = DECLINE, color = COLORS.GREY, grey = true },
@@ -45,17 +55,27 @@ local function icon(key)
     return ok and tex or 134400                  -- INV_Misc_QuestionMark
 end
 
--- What holds a member up, in words then icons: their answer when it isn't ready,
--- a death, buffs that can't be read, then each thing missing.
-local function text(row)
-    local words = {}
-    if row.kind ~= "ready" then words[1] = paint(LOOK[row.kind].color, L("LEAD_IS_" .. row.kind)) end
-    if row.m.dead then words[#words + 1] = paint(COLORS.RED, L("LEAD_DEAD")) end
-    if row.unread then words[#words + 1] = paint(COLORS.MIST, L("LEAD_UNREAD")) end
-    local icons = ""
-    for _, key in ipairs(row.missing) do icons = icons .. ("|T%s:16:16:0:0:64:64:5:59:5:59|t "):format(icon(key)) end
-    if icons ~= "" then words[#words + 1] = icons end
-    return table.concat(words, "  ")
+local function capital(s) return (s:gsub("^%l", string.upper)) end
+
+local function icons(row)
+    local out = {}
+    for i, key in ipairs(row.missing) do out[i] = ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(icon(key)) end
+    return table.concat(out, " ")
+end
+
+-- The words of a row in each list: its answer, what it lacks, or in everyone's
+-- (where the mark tells the answer) what it lacks alone, short.
+local SAYS = {
+    attention = function(row) return paint(LOOK[row.kind].color, capital(L("LEAD_IS_" .. row.kind))) end,
+    prep = function(row) return row.unread and paint(COLORS.MIST, capital(L("LEAD_UNREAD"))) or icons(row) end,
+    all = function(row) return row.unread and paint(COLORS.MIST, "?") or icons(row) end,
+}
+
+local function classColor(m)
+    local all = rawget(_G, "RAID_CLASS_COLORS")
+    local c = type(all) == "table" and m.class and all[m.class]
+    if c then return c.r, c.g, c.b end
+    return 1, 1, 1
 end
 
 local function tip(c)
@@ -64,11 +84,28 @@ local function tip(c)
     GameTooltip:SetOwner(c, "ANCHOR_BOTTOM")
     GameTooltip:SetText(row.m.full or "?", 1, 0.82, 0)
     local color = LOOK[row.kind].color
-    GameTooltip:AddLine(L("LEAD_IS_" .. row.kind), color[1], color[2], color[3])
-    if row.m.dead then GameTooltip:AddLine(L("LEAD_DEAD"), COLORS.RED[1], COLORS.RED[2], COLORS.RED[3]) end
+    GameTooltip:AddLine(capital(L("LEAD_IS_" .. row.kind)), color[1], color[2], color[3])
+    if row.kind == "dead" then
+        color = LOOK[row.answer].color
+        GameTooltip:AddLine(L("LEAD_ANSWER", L("LEAD_IS_" .. row.answer)), color[1], color[2], color[3])
+    end
     if row.unread then GameTooltip:AddLine(L("LEAD_UNREAD_TIP"), COLORS.MIST[1], COLORS.MIST[2], COLORS.MIST[3], true) end
     for _, key in ipairs(row.missing) do
         GameTooltip:AddLine(L("LEAD_MISSING", L("RAID_REPORT_" .. key)), COLORS.RED[1], COLORS.RED[2], COLORS.RED[3])
+    end
+    GameTooltip:Show()
+end
+
+-- Who lacks a buff, in their class's colour.
+local function buffTip(c)
+    local line = c.data
+    if not line then return end
+    GameTooltip:SetOwner(c, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L("RAID_REPORT_" .. line.key), 1, 0.82, 0)
+    for _, row in ipairs(line.rows) do
+        local name = row.m.full or "?"
+        if row.m.group then name = name .. paint(COLORS.GREY, "  " .. L("MYBUFFS_GROUP", row.m.group)) end
+        GameTooltip:AddLine(name, classColor(row.m))
     end
     GameTooltip:Show()
 end
@@ -82,34 +119,95 @@ local function makeRow(parent)
     c.mark:SetSize(16, 16)
     c.mark:SetPoint("LEFT", 2, 0)
     c.name = c:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    c.name:SetPoint("LEFT", 22, 0)
     c.name:SetJustifyH("LEFT")
     c.name:SetWordWrap(false)
     c.group = c:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    c.text = c:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    c.text = c:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     c.text:SetWordWrap(false)
     return Row.Hover(c, tip)
 end
 
-local function classColor(m)
-    local all = rawget(_G, "RAID_CLASS_COLORS")
-    local c = type(all) == "table" and m.class and all[m.class]
-    if c then return c.r, c.g, c.b end
-    return 1, 1, 1
+local function makeCell(parent)
+    local c = CreateFrame("Frame", nil, parent)
+    c:SetSize(Panel.CELL - 4, Panel.STRIP - 2)
+    c.icon = c:CreateTexture(nil, "ARTWORK")
+    c.icon:SetSize(22, 22)
+    c.icon:SetPoint("LEFT", 2, 0)
+    c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    c.text = c:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    c.text:SetPoint("LEFT", 29, 0)
+    return Row.Hover(c, buffTip)
 end
 
 local function counts(data)
     local parts = {}
     for _, kind in ipairs(Lead.KINDS) do
         local n = data.counts[kind]
-        if n then parts[#parts + 1] = paint(LOOK[kind].color, L("LEAD_COUNT_" .. kind, n)) end
+        if n and kind ~= "ready" then
+            parts[#parts + 1] = paint(LOOK[kind].color, n .. " " .. L((n > 1 and "LEAD_MANY_" or "LEAD_IS_") .. kind))
+        end
     end
     return table.concat(parts, paint(COLORS.GREY, "  ·  "))
 end
 
+-- Lays a list of rows out from (x, y), `per` to a column, `list` naming its
+-- words. Returns its width and height.
+local function lay(f, rows, list, x, y, per)
+    local at, name, said, grouped = f.used, 0, 0, false
+    local left = list == "prep" and 4 or 22      -- past the mark
+    for i, row in ipairs(rows) do
+        local c = f.cards[at + i] or makeRow(f.body)
+        f.cards[at + i], c.data = c, row
+        local look = LOOK[row.kind]
+        c.mark:SetShown(list ~= "prep")
+        if look.file then c.mark:SetTexture(look.file) else c.mark:SetAtlas(look.mark) end
+        c.mark:SetDesaturated(look.grey == true)
+        c.name:SetWidth(0)
+        c.name:SetText(row.m.label or "?")
+        c.name:SetTextColor(classColor(row.m))
+        c.group:SetText(row.m.group and L("MYBUFFS_GROUP", row.m.group) or "")
+        c.text:SetText(SAYS[list](row))
+        name = math.max(name, math.min(math.ceil(c.name:GetStringWidth()) + 2, Panel.NAME))
+        said = math.max(said, math.ceil(c.text:GetStringWidth()))
+        grouped = grouped or row.m.group ~= nil
+    end
+    local words = left + name + (grouped and 34 or 10)
+    local col = words + said + 6
+    for i = 1, #rows do
+        local c = f.cards[at + i]
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", f, "TOPLEFT", x + math.floor((i - 1) / per) * (col + Panel.GAP), -y - (i - 1) % per * Panel.LINE)
+        c:SetWidth(col)
+        c.name:ClearAllPoints()
+        c.name:SetPoint("LEFT", left, 0)
+        c.name:SetWidth(name)
+        c.group:ClearAllPoints()
+        c.group:SetPoint("LEFT", left + name + 8, 0)
+        c.text:ClearAllPoints()
+        c.text:SetPoint("LEFT", words, 0)
+        c:Show()
+    end
+    f.used = at + #rows
+    return math.ceil(#rows / per) * (col + Panel.GAP) - Panel.GAP, math.min(#rows, per) * Panel.LINE
+end
+
+-- A section's rows: one column, or two of the same height; the rest counted.
+local function section(f, rows, list, x, y, more)
+    local shown = {}
+    for i = 1, math.min(#rows, 2 * Panel.MOST) do shown[i] = rows[i] end
+    local wide, high = lay(f, shown, list, x, y, #shown > Panel.MOST and math.ceil(#shown / 2) or Panel.MOST)
+    more:SetShown(#rows > #shown)
+    if #rows > #shown then
+        more:SetText(L("LEAD_MORE", #rows - #shown))
+        more:ClearAllPoints()
+        more:SetPoint("TOPLEFT", f, "TOPLEFT", x + 4, -y - high - 3)
+        high = high + Panel.SUB
+    end
+    return wide, high
+end
+
 -- A new panel on UIParent, hidden. `closed`: the cross was clicked. :Draw(data)
--- lays it out (data.at: the hour of a check that's over); :Open() shows it at
--- its place.
+-- lays it out at its place (data.at: the hour of a check that's over).
 function Panel.New(closed)
     local f = CreateFrame("Frame", nil, UIParent)
     f:SetFrameStrata("DIALOG")
@@ -125,8 +223,12 @@ function Panel.New(closed)
     local function drop(self)
         self:StopMovingOrSizing()
         local x, y = self:GetLeft(), self:GetTop()
-        if x and y then PP.db.raidLeadPos = { x = x, y = y } end
         self.moving = false
+        if x and y then                          -- in UIParent's units, whatever the panel's scale
+            local s = self:GetScale()
+            PP.db.raidLeadPos = { x = x * s, y = y * s }
+        end
+        self:Place()
     end
     f:SetScript("OnDragStop", drop)
     f:SetScript("OnHide", function(self) if self.moving then drop(self) end end)   -- gone in the middle of a drag
@@ -137,18 +239,41 @@ function Panel.New(closed)
     f.shade = f.body:CreateTexture(nil, "BACKGROUND")
     f.shade:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4)
     f.shade:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
-    f.shade:SetHeight(Panel.TOP - 10)
-    f.title = f.body:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    f.title = f.body:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", f, "TOPLEFT", Panel.PAD, -Panel.PAD)
-    f.counts = f.body:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    f.counts:SetPoint("TOPLEFT", f, "TOPLEFT", Panel.PAD, -Panel.PAD - 19)
-    f.line = f.body:CreateTexture(nil, "BORDER")
-    f.line:SetPoint("TOPLEFT", f, "TOPLEFT", Panel.PAD, -Panel.TOP + 6)
-    f.line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -Panel.PAD, -Panel.TOP + 6)
+    f.ready = f.body:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    f.ready:SetPoint("TOPRIGHT", f, "TOPRIGHT", -Panel.PAD - 22, -Panel.PAD)
+    f.bar = CreateFrame("StatusBar", nil, f.body)
+    f.bar:SetPoint("TOPLEFT", f, "TOPLEFT", Panel.PAD, -Panel.PAD - 21)
+    f.bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -Panel.PAD, -Panel.PAD - 21)
+    f.bar:SetHeight(5)
+    f.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    f.bar:SetStatusBarColor(COLORS.GREEN[1], COLORS.GREEN[2], COLORS.GREEN[3])
+    f.bar.back = f.bar:CreateTexture(nil, "BACKGROUND")
+    f.bar.back:SetAllPoints()
+    f.bar.back:SetColorTexture(0, 0, 0, 0.6)
+    f.counts = f.body:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    f.counts:SetPoint("TOPLEFT", f, "TOPLEFT", Panel.PAD, -Panel.PAD - 31)
+    local function rule() return f.body:CreateTexture(nil, "BORDER") end
+    f.line = rule()
     f.line:SetHeight(1)
-    f.fine = f.body:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    f.fine:SetPoint("TOP", f, "TOP", 0, -Panel.TOP - 3)
+    f.split, f.under = rule(), rule()            -- between the sections; above the buffs' strip
+    f.split:SetWidth(1)
+    f.under:SetHeight(1)
+    local function head(font)
+        return f.body:CreateFontString(nil, "ARTWORK", font or "GameFontNormal")
+    end
+    f.attention, f.prep = head(), head()
+    f.missing, f.byBuff = head("GameFontNormalSmall"), head("GameFontNormalSmall")
+    f.moreAttention, f.morePrep = head("GameFontDisableSmall"), head("GameFontDisableSmall")
+    f.fine = head("GameFontNormalLarge")
+    f.fine:SetPoint("TOP", f, "TOP", 12, -Panel.SHORT - 4)
     f.fine:SetTextColor(COLORS.GREEN[1], COLORS.GREEN[2], COLORS.GREEN[3])
+    f.mark = f.body:CreateTexture(nil, "ARTWORK")
+    f.mark:SetSize(20, 20)
+    f.mark:SetPoint("RIGHT", f.fine, "LEFT", -4, 0)
+    f.mark:SetAtlas(READY)
+    f.buffs = {}                                 -- the strip's cells
     f.close = CreateFrame("Button", nil, f.body, "UIPanelCloseButton")
     f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
     f.close:SetScript("OnClick", function()
@@ -156,7 +281,7 @@ function Panel.New(closed)
         closed()
     end)
     f.view = CreateFrame("Button", nil, f.body, "UIPanelButtonTemplate")
-    f.view:SetSize(110, 20)
+    f.view:SetSize(170, 22)
     f.view:SetPoint("BOTTOM", f, "BOTTOM", 0, 9)
     f.view:SetScript("OnClick", function()
         Panel.all = not Panel.all                -- for the session
@@ -164,71 +289,138 @@ function Panel.New(closed)
     end)
     f.cards = {}                                 -- the rows; the skin darkens each one's base
 
-    function f.Open(self)
-        if self:IsShown() then return end
+    -- Shrunk when the screen can't hold it, so no row is ever out of reach
+    -- (Codex on #269), then put back at its place: an offset is in the panel's
+    -- own scale. Not while it's dragged.
+    function f.Place(self)
+        if self.moving then return end
+        local w, h = UIParent:GetWidth() - 2 * Panel.EDGE, UIParent:GetHeight() - 2 * Panel.EDGE
+        local s = math.min(1, w / self:GetWidth(), h / self:GetHeight())
+        self:SetScale(s)
         self:ClearAllPoints()
         local pos = PP.db.raidLeadPos
         if type(pos) == "table" and type(pos.x) == "number" and type(pos.y) == "number" then
-            self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
+            self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x / s, pos.y / s)
         else                                     -- clear of the ready check's window and its panels
-            self:SetPoint("TOPRIGHT", UIParent, "RIGHT", -40, 220)
+            self:SetPoint("TOPRIGHT", UIParent, "RIGHT", -40 / s, 220 / s)
         end
-        self:Show()
+    end
+
+    -- The two sections, side by side when both have something. Returns the width
+    -- and height past the header.
+    local function issues(self, data, top)
+        local x, wide, high = Panel.PAD, 0, 0
+        local att, prep = #data.attention > 0, #data.prep > 0
+        self.attention:SetShown(att)
+        self.moreAttention:SetShown(att)
+        if att then
+            self.attention:SetText(L("LEAD_ATTENTION", #data.attention))
+            self.attention:SetPoint("TOPLEFT", self, "TOPLEFT", x, -top)
+            local w, h = section(self, data.attention, "attention", x, top + Panel.HEAD, self.moreAttention)
+            wide, high = math.max(w, math.ceil(self.attention:GetStringWidth())), Panel.HEAD + h
+        end
+        for _, part in ipairs({ self.prep, self.missing, self.morePrep }) do part:SetShown(prep) end
+        self.split:SetShown(att and prep)
+        self.under:SetShown(#data.buffs > 0)
+        self.byBuff:SetShown(#data.buffs > 0)
+        if not prep then return wide, high end
+        if att then
+            x = x + wide + Panel.GAP + 1
+            self.split:SetPoint("TOPLEFT", self, "TOPLEFT", x - Panel.GAP / 2, -top)
+        end
+        local y = top
+        self.prep:SetText(L("LEAD_PREP", #data.prep))
+        self.prep:ClearAllPoints()
+        self.prep:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y)
+        self.missing:SetText(L("LEAD_PREP_MISSING"))
+        self.missing:ClearAllPoints()
+        self.missing:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y - Panel.HEAD)
+        y = y + Panel.HEAD + Panel.SUB
+        local w, h = section(self, data.prep, "prep", x, y, self.morePrep)
+        w, y = math.max(w, math.ceil(self.prep:GetStringWidth()), #data.buffs * Panel.CELL), y + h
+        if #data.buffs > 0 then
+            self.under:ClearAllPoints()
+            self.under:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y - 5)
+            self.under:SetWidth(w)
+            self.byBuff:SetText(L("LEAD_PREP_BUFFS"))
+            self.byBuff:ClearAllPoints()
+            self.byBuff:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y - 11)
+            y = y + 11 + Panel.SUB
+            for i, line in ipairs(data.buffs) do
+                local c = self.buffs[i] or makeCell(self.body)
+                self.buffs[i], c.data = c, line
+                c:ClearAllPoints()
+                c:SetPoint("TOPLEFT", self, "TOPLEFT", x + (i - 1) * Panel.CELL, -y)
+                c.icon:SetTexture(icon(line.key))
+                c.text:SetText("×" .. #line.rows)
+                c:Show()
+            end
+            y = y + Panel.STRIP
+        end
+        high = math.max(high, y - top)
+        self.split:SetHeight(high)
+        return x + w - Panel.PAD, high
     end
 
     function f.Draw(self, data)
-        self.data = data
-        local rows = Lead.View(data, Panel.all)
+        self.data, self.used = data, 0
+        local all = Panel.all
+        local ready = data.counts.ready or 0
+        local whole = ready == data.total        -- everyone answered ready: the short header
+        local fine = not all and #data.attention + #data.prep == 0
+        local top = whole and Panel.SHORT or Panel.TOP
+        self.bar:SetShown(not whole)
+        self.counts:SetShown(not whole)
+        self.ready:SetShown(not fine)
+        self.fine:SetShown(fine)
+        self.mark:SetShown(fine)
+        self.shade:SetHeight(top - 12)
+        self.line:SetPoint("TOPLEFT", self, "TOPLEFT", Panel.PAD, -top + 7)
+        self.line:SetPoint("TOPRIGHT", self, "TOPRIGHT", -Panel.PAD, -top + 7)
+        for _, c in ipairs(self.buffs) do
+            c.data = nil
+            c:Hide()
+        end
+        self.view:SetText(all and L("LEAD_VIEW_SOME") or L("LEAD_VIEW_ALL", data.total))
         self.title:SetText(data.at and L("LEAD_RESULT", data.at) or L("LEAD_TITLE"))
+        self.ready:SetText(L("LEAD_READY", ready, data.total))
+        -- Green while the answers come; plain once all are in and something's left.
+        local c = whole and { 1, 1, 1 } or COLORS.GREEN
+        self.ready:SetTextColor(c[1], c[2], c[3])
+        self.bar:SetMinMaxValues(0, math.max(1, data.total))
+        self.bar:SetValue(ready)
         self.counts:SetText(counts(data))
-        self.fine:SetShown(#rows == 0)
-        self.fine:SetText(L("LEAD_FINE"))
-        self.view:SetText(L(Panel.all and "LEAD_VIEW_SOME" or "LEAD_VIEW_ALL"))
-        local name, said, grouped = 0, 0, false
-        for i, row in ipairs(rows) do
-            local c = self.cards[i] or makeRow(self.body)
-            self.cards[i], c.data = c, row
-            local look = LOOK[row.kind]
-            c.mark:SetAtlas(look.mark)
-            c.mark:SetDesaturated(look.grey == true)
-            c.name:SetWidth(0)
-            c.name:SetText(row.m.label or "?")
-            c.name:SetTextColor(classColor(row.m))
-            c.group:SetText(row.m.group and L("MYBUFFS_GROUP", row.m.group) or "")
-            c.text:SetText(text(row))
-            name = math.max(name, math.min(math.ceil(c.name:GetStringWidth()) + 2, Panel.NAME))
-            said = math.max(said, math.ceil(c.text:GetStringWidth()))
-            grouped = grouped or row.m.group ~= nil
+        self.fine:SetText(L("LEAD_FINE", data.total))
+        local width = math.max(Panel.LEAST, whole and 0 or math.ceil(self.counts:GetStringWidth()),
+            math.ceil(self.title:GetStringWidth()) + math.ceil(self.ready:GetStringWidth()) + 60)
+        local high = top + 28
+        if fine or all then
+            for _, part in ipairs({ self.attention, self.moreAttention, self.prep, self.missing, self.morePrep, self.split,
+                self.under, self.byBuff }) do part:Hide() end
         end
-        local col = 22 + name + (grouped and 30 or 8) + said + 4
-        for i, row in ipairs(rows) do
-            local c = self.cards[i]
-            c:ClearAllPoints()
-            c:SetPoint("TOPLEFT", self, "TOPLEFT", Panel.PAD + math.floor((i - 1) / Panel.ROWS) * (col + Panel.GAP),
-                -Panel.TOP - (i - 1) % Panel.ROWS * Panel.LINE)
-            c:SetWidth(col)
-            c.name:SetWidth(name)
-            c.group:ClearAllPoints()
-            c.group:SetPoint("LEFT", 22 + name + 6, 0)
-            c.text:ClearAllPoints()
-            c.text:SetPoint("LEFT", 22 + name + (grouped and 30 or 8), 0)
-            c:Show()
+        if not fine then
+            local w, h
+            if all then w, h = lay(self, Lead.Roster(data), "all", Panel.PAD, top, Panel.ROWS)
+            else w, h = issues(self, data, top) end
+            width, high = math.max(width, w), top + h
         end
-        for i = #rows + 1, #self.cards do
+        for i = self.used + 1, #self.cards do
             self.cards[i].data = nil
             self.cards[i]:Hide()
         end
         Row.Skin(self)
-        local cols = math.ceil(#rows / Panel.ROWS)
-        local width = math.max(Panel.LEAST, cols * (col + Panel.GAP) - Panel.GAP, math.ceil(self.counts:GetStringWidth()),
-            math.ceil(self.title:GetStringWidth()) + 24)
-        local lines = math.max(1, math.min(#rows, Panel.ROWS))
-        self:SetSize(width + 2 * Panel.PAD, Panel.TOP + lines * Panel.LINE + Panel.FOOT + 6)
+        c = PP.Theme.Now() == "glass" and PP.Theme.Accent() or PP.Theme.GOLD
+        self.split:SetColorTexture(c[1], c[2], c[3], 0.4)
+        self.under:SetColorTexture(c[1], c[2], c[3], 0.4)
+        self:SetSize(width + 2 * Panel.PAD, high + Panel.FOOT + 6)
+        self:Place()
         -- The tooltip up follows what it's about.
         local owner = GameTooltip:GetOwner()
-        for _, c in ipairs(self.cards) do
-            if owner == c then
-                if c.data then tip(c) else GameTooltip:Hide() end
+        for _, list in ipairs({ self.cards, self.buffs }) do
+            for _, cell in ipairs(list) do
+                if owner == cell then
+                    if not cell.data then GameTooltip:Hide() elseif list == self.buffs then buffTip(cell) else tip(cell) end
+                end
             end
         end
     end

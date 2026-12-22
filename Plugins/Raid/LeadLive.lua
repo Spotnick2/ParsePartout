@@ -87,7 +87,7 @@ local function show(d)
     if not open then return end
     if not panel then panel = ns.LeadPanel.New(function() open = false end) end
     panel:Draw(d)
-    panel:Open()
+    panel:Show()
 end
 
 local function listen(list, on)

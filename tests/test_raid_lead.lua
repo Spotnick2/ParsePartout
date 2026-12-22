@@ -70,15 +70,25 @@ local function list(rows)
     end
     return table.concat(out, " ")
 end
-eq(list(Lead.View(d, false)), "B C E F L D(fortitude,food) G?", "view: who holds the raid up first; the ready and buffed left out; an offline mage brings no Intellect")
-eq(d.counts.ready .. " " .. d.counts.notready .. " " .. d.counts.waiting .. " " .. d.counts.offline .. " " .. d.counts.late, "4 1 1 1 1", "  the counts")
-eq(d.attention, 7, "  seven to see")
-who[4].group, who[1].group, who[2].group = 2, 2, 3
+eq(list(d.attention), "B F E C L", "attention: who isn't ready, first who holds the raid up; the dead one said ready")
+eq(list(d.prep), "D(fortitude,food) G?", "prep: who lacks something, then the unread; an offline mage brings no Intellect")
+eq(d.counts.ready .. " " .. d.counts.notready .. " " .. d.counts.waiting .. " " .. d.counts.offline .. " " .. d.counts.late .. " " .. d.total,
+    "4 1 1 1 1 8", "  the counts are the answers', the dead by theirs")
+local function buffs(data)
+    local out = {}
+    for i, b in ipairs(data.buffs) do out[i] = b.key .. ":" .. list(b.rows):gsub("%b()", "") end
+    return table.concat(out, " ")
+end
+eq(buffs(d), "fortitude:D food:D", "  by buff")
+who[3].auras, who[4].group, who[1].group, who[2].group = { [FOOD] = true }, 2, 2, 3
 d = Lead.Read(c, who, D.BUFFS, D.FOOD, false, true)
-eq(list(Lead.View(d, true)), "C E F L G? D(fortitude,food) A B", "  everyone: by subgroup, the same order within")
+eq(list(d.attention), "B F E C(fortitude) L", "  waiting and unbuffed: in both")
+eq(list(d.prep), "C(fortitude) D(fortitude,food) G?", "    by group, the unread last")
+eq(buffs(d), "fortitude:C D food:D", "    each buff its own")
+eq(list(Lead.Roster(d)), "F E C(fortitude) L G? A D(fortitude,food) B", "  everyone: by subgroup, the same order within")
 eq(list(Lead.Read(c, { m("H", "WARRIOR", OK), m("A", "MAGE", OK) }, D.BUFFS, D.FOOD).rows), "A(intellect) H", "  Intellect: never a warrior")
 eq(#Lead.Read(c, { m("H", nil, nil, { name = false, full = false }) }, D.BUFFS, D.FOOD).rows, 1, "  an unreadable class: still a row")
-eq(Lead.Read(c, { m("A", "ROGUE", OK, { dead = true }) }, D.BUFFS, D.FOOD).attention, 1, "  ready but dead: to see")
+eq(#Lead.Read(c, { m("A", "ROGUE", OK, { dead = true }) }, D.BUFFS, D.FOOD).attention, 1, "  ready but dead: to see")
 
 eq(Lead.Read(c, { m("A", "ROGUE", nil, { dead = true }) }, D.BUFFS, D.FOOD).rows[1].unread, nil, "    and not asked for their buffs")
 
@@ -126,9 +136,9 @@ WoW.guild = { name = "Parse Partout", myRank = 4,
 WoW.level, WoW.class = 60, "PRIEST"
 WoW.addonMeta["X-Dev"] = "1"
 local widthWas = WoW.Methods.GetStringWidth
-WoW.Methods.GetStringWidth = function(fs)             -- the client doesn't measure the colour codes
+WoW.Methods.GetStringWidth = function(fs)             -- the client doesn't measure the colour codes, an icon as itself
     local was = fs._text
-    fs._text = type(was) == "string" and was:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or was
+    fs._text = type(was) == "string" and was:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "MM") or was
     local w = widthWas(fs)
     fs._text = was
     return w
@@ -161,17 +171,26 @@ local function finish(pre) NILLED = true; WoW.fire("READY_CHECK_FINISHED", pre);
 local function panel() return Live._test.panel() end
 local function up() return panel() ~= nil and panel():IsShown() end
 local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T(%d+):.-|t", "<%1>")) end
-local function row(i)
-    local r = panel().cards[i]
-    if not r or not r:IsShown() then return nil end
+-- The rows by list: those with a mark, then the preparation's after " || ".
+local function text(r)
     return (plain(r.name:GetText() .. " " .. r.group:GetText() .. " " .. r.text:GetText()):gsub("%s+", " "):gsub(" $", ""))
 end
 local function rows()
-    local out = {}
-    for i = 1, 40 do out[#out + 1] = row(i) end
-    return table.concat(out, " | ")
+    local a, b = {}, {}
+    for _, r in ipairs(panel().cards) do
+        if r:IsShown() then
+            local to = r.mark:IsShown() and a or b
+            to[#to + 1] = text(r)
+        end
+    end
+    return table.concat(a, " | ") .. (#b > 0 and " || " .. table.concat(b, " | ") or "")
 end
-local function counts() return plain(panel().counts:GetText()) end
+local function strip()
+    local out = {}
+    for _, x in ipairs(panel().buffs) do if x:IsShown() then out[#out + 1] = x.icon:GetTexture() .. x.text:GetText() end end
+    return table.concat(out, " ")
+end
+local function counts() return panel().ready:GetText():match("^%d+/%d+") .. (panel().counts:IsShown() and " " .. plain(panel().counts:GetText()) or "") end
 local function title() return panel().title:GetText() end
 
 -- The switch and the gate.
@@ -204,19 +223,24 @@ eq(heard(), 0, "  and nothing else before one")
 local said = #WoW.sentChat
 start()
 check(up(), "check: the panel, the initiator never read")
-eq(title(), "Appel en cours", "  its title")
-eq(counts(), "prêts : 1  ·  en attente : 2", "  the counts")
-eq(rows(), "Bastien G2 en attente <135987> <136000> | Colombe G2 en attente", "  who's awaited, what they lack; nothing on the ready and buffed")
+eq(title(), "Appel", "  its title")
+eq(counts(), "1/3 2 en attente", "  the counts")
+eq(panel().ready:GetText(), "1/3 ont répondu prêt", "    in words")
+eq(select(2, panel().bar:GetMinMaxValues()) .. " " .. panel().bar:GetValue(), "3 1", "    and the bar")
+eq(rows(), "Bastien G2 En attente | Colombe G2 En attente || Bastien G2 <135987> <136000>", "  who's awaited; beside, what's missing; nothing on the ready and buffed")
+eq(strip(), "135987×1 136000×1", "  by buff")
+eq(panel().attention:GetText() .. " / " .. panel().prep:GetText(), "À surveiller (2) / Buffs et préparation (1)", "  each section counted")
 eq((select(2, panel().cards[1].name:GetTextColor())), 0.96, "  the class's colour")
 answer("raid2", "ready")
 WoW.advance(Live.EVERY)
-eq(rows(), "Colombe G2 en attente | Bastien G2 <135987> <136000>", "  ready without buffs: still there, both said")
+eq(rows(), "Colombe G2 En attente || Bastien G2 <135987> <136000>", "  ready without buffs: only there")
 answer("raid3", "notready")
 WoW.advance(Live.EVERY)
-eq(rows(), "Colombe G2 pas prêt | Bastien G2 <135987> <136000>", "  not ready first")
+eq(rows(), "Colombe G2 Pas prêt || Bastien G2 <135987> <136000>", "  not ready")
 panel().view:GetScript("OnClick")()
-eq(rows(), "Aline G1 | Colombe G2 pas prêt | Bastien G2 <135987> <136000>", "  Tout voir: everyone, by group")
-eq(panel().view:GetText(), "À voir", "    its button the way back")
+eq(rows(), "Aline G1 | Colombe G2 | Bastien G2 <135987> <136000>", "  everyone: by group")
+check(strip() == "" and not panel().prep:IsShown() and not panel().attention:IsShown() and not panel().split:IsShown(), "    no section left")
+eq(panel().view:GetText(), "Problèmes seulement", "    its button the way back")
 panel().view:GetScript("OnClick")()
 eq(#WoW.sentChat, said, "  nothing said")
 READS = 0
@@ -234,17 +258,17 @@ eq(READS, 0, "  another unit's: none")
 G.raid2.auras = { FORT, FOOD }                        -- just before the end, no refresh yet
 WoW.now = 1010
 finish(false)
-eq(title(), "Résultat de l'appel de " .. date("%H:%M"), "result: everyone answered, its hour")
-eq(rows(), "Colombe G2 pas prêt", "  a buff landed just before counts")
+eq(title(), "Appel · " .. date("%H:%M"), "result: everyone answered, its hour")
+eq(rows(), "Colombe G2 Pas prêt", "  a buff landed just before counts")
 G.raid2.auras, G.raid3.status = {}, "ready"
 READS = 0
 WoW.fire("UNIT_AURA", "raid2")
 WoW.fire("READY_CHECK_CONFIRM", POISON, POISON)
 WoW.fire("GROUP_ROSTER_UPDATE")
 WoW.advance(60)
-eq(READS .. rows(), "0Colombe G2 pas prêt", "  frozen: nothing read, nothing changed, its deadline passed too")
+eq(READS .. rows(), "0Colombe G2 Pas prêt", "  frozen: nothing read, nothing changed, its deadline passed too")
 panel().view:GetScript("OnClick")()
-eq(rows(), "Aline G1 | Colombe G2 pas prêt | Bastien G2", "  Tout voir on the frozen rows")
+eq(rows(), "Aline G1 | Colombe G2 | Bastien G2", "  everyone, on the frozen rows")
 panel().view:GetScript("OnClick")()
 
 -- Closed, opened again, a fight.
@@ -264,7 +288,7 @@ check(not up(), "    not opened in it")
 eq(#newChat(), 1, "    said why")
 WoW.combat = false
 SlashCmdList.PARSEPARTOUT("appel")
-check(up() and rows() == "Colombe G2 pas prêt", "    there after it")
+check(up() and rows() == "Colombe G2 Pas prêt", "    there after it")
 raid()
 WoW.combat = true
 start()
@@ -281,52 +305,52 @@ check(not up(), "closed during a check: a refresh doesn't open it")
 answer("raid3", "ready")
 finish(false)
 check(not up(), "  nor its end")
-check(PP.Raid.LeadToggle() and title():find("Résultat", 1, true), "  /pp appel has the result")
+check(PP.Raid.LeadToggle() and title():find("·", 1, true), "  /pp appel has the result")
 
 -- The end.
 raid()
 start()
 finish(true)
-eq(title(), "Appel en cours", "end: a finish with answers awaited is another check's")
+eq(title(), "Appel", "end: a finish with answers awaited is another check's")
 finish(false)
-eq(title(), "Appel en cours", "  whatever preempted says")
+eq(title(), "Appel", "  whatever preempted says")
 WoW.advance(33.5)
 finish(WoW.Secret(true))
-check(title():find("Résultat", 1, true), "  within two seconds of its time: the end")
-eq(counts(), "prêts : 1  ·  sans réponse : 2", "    the awaited never answered")
+check(title():find("·", 1, true), "  within two seconds of its time: the end")
+eq(counts(), "1/3 2 sans réponse", "    the awaited never answered")
 raid()
 start()
 WoW.advance(36.9)
-eq(title(), "Appel en cours", "  no finish heard: still running")
+eq(title(), "Appel", "  no finish heard: still running")
 WoW.advance(0.2)
-eq(counts(), "prêts : 1  ·  sans réponse : 2", "    then its own deadline")
+eq(counts(), "1/3 2 sans réponse", "    then its own deadline")
 raid()
 start(WoW.Secret(35))
 WoW.advance(30)
-eq(title(), "Appel en cours", "  a time that can't be read: the usual one")
+eq(title(), "Appel", "  a time that can't be read: the usual one")
 WoW.advance(7.1)
-eq(counts(), "prêts : 1  ·  illisibles : 2", "    its silences in doubt")
+eq(counts(), "1/3 2 réponses illisibles", "    its silences in doubt")
 raid()
 G.raid3.offline = true
 start()
 answer("raid2", "ready")
 finish(false)
-eq(counts(), "prêts : 2  ·  hors ligne : 1", "  the offline aren't waited for")
+eq(counts(), "2/3 1 hors ligne", "  the offline aren't waited for")
 raid()                                                -- a second check before the first one's end
 start()
 WoW.advance(20)
 start()
 finish(true)
-eq(title(), "Appel en cours", "second check: the first one's end after it, ignored")
+eq(title(), "Appel", "second check: the first one's end after it, ignored")
 WoW.advance(20)
-eq(title(), "Appel en cours", "  the first one's deadline too")
+eq(title(), "Appel", "  the first one's deadline too")
 WoW.advance(17.1)
-check(title():find("Résultat", 1, true), "  its own ends it")
+check(title():find("·", 1, true), "  its own ends it")
 raid()
 start()
 finish(true)
 start()
-eq(counts(), "prêts : 1  ·  en attente : 2", "  the first one's end before it: starts afresh")
+eq(counts(), "1/3 2 en attente", "  the first one's end before it: starts afresh")
 
 -- The roster.
 raid()
@@ -335,29 +359,29 @@ answer("raid2", "ready")
 G.raid3, NUM = nil, 2
 WoW.fire("GROUP_ROSTER_UPDATE")
 finish(false)
-check(title():find("Résultat", 1, true), "roster: the last one awaited left: the end is the end")
+check(title():find("·", 1, true), "roster: the last one awaited left: the end is the end")
 raid()
 start()
 panel().close:GetScript("OnClick")()
 G.raid2.auras = { FORT }
 SlashCmdList.PARSEPARTOUT("appel")
-eq(row(1), "Bastien G2 en attente <136000>", "  /pp appel during a check: read anew")
+check(rows():find("|| Bastien G2 <136000>", 1, true), "  /pp appel during a check: read anew")
 raid()
 start()
 answer("raid2", "ready")
 G.raid2 = { guid = "g9", class = "ROGUE", name = "Doris Lame", group = 2, auras = { FORT, FOOD } }
 WoW.fire("GROUP_ROSTER_UPDATE")
 WoW.advance(1)
-eq(rows(), "Colombe G2 en attente | Doris G2 arrivé après l'appel", "roster: a swap in the slot inherits nothing")
+eq(rows(), "Colombe G2 En attente | Doris G2 Arrivé après", "roster: a swap in the slot inherits nothing")
 HIDDEN = true
 WoW.fire("ADDON_RESTRICTION_STATE_CHANGED", 4, 1)
 WoW.advance(1)
-eq(row(1), "Colombe G2 en attente buffs ?", "  the auras secret: unreadable, never missing")
+check(rows():find("Colombe G2 Buffs inconnus", 1, true) and strip() == "", "  the auras secret: unreadable, never missing")
 HIDDEN = false
 G.raid2.class = WoW.Secret("ROGUE")
 WoW.fire("GROUP_ROSTER_UPDATE")
 WoW.advance(1)
-eq(row(2), "Doris Lame G2 arrivé après l'appel buffs ?", "  an unreadable class: a row still")
+eq(rows(), "Colombe G2 En attente | Doris Lame G2 Arrivé après || Doris Lame G2 Buffs inconnus", "  an unreadable class: a row still")
 
 -- Who may, and what drops it.
 local function dropped(what, fire)
@@ -420,35 +444,92 @@ enter("raid")
 raid()
 G.raid2.auras, G.raid2.status, G.raid3.status = { FORT, FOOD }, "ready", "ready"
 start()
-check(panel().fine:IsShown() and rows() == "", "all well: one line")
-eq(panel().fine:GetText(), "Tout le monde est prêt", "  in words")
+local fp = panel()
+check(fp.fine:IsShown() and fp.mark:IsShown() and rows() == "" and strip() == "", "all well: one line")
+eq(fp.fine:GetText(), "Les 3 joueurs sont prêts", "  in words")
+check(fp.title:IsShown() and not fp.ready:IsShown() and not fp.bar:IsShown() and not fp.counts:IsShown(), "  the short header")
+local compact = fp:GetHeight()
+fp.view:GetScript("OnClick")()
+check(not fp.fine:IsShown() and rows() == "Aline G1 | Bastien G2 | Colombe G2", "    everyone, on demand")
+fp.view:GetScript("OnClick")()
+check(fp.fine:IsShown(), "    and back")
 G.raid2.dead = true
 WoW.fire("UNIT_FLAGS", "raid2")
 WoW.advance(1)
-check(not panel().fine:IsShown() and rows() == "Bastien G2 mort", "  one dead, ready: not all well")
+eq(rows(), "Bastien G2 Mort", "  one dead, ready: not all well")
+check(not fp.fine:IsShown() and not fp.mark:IsShown() and not fp.bar:IsShown() and fp.ready:IsShown(), "    the short header still")
+eq(fp.ready:GetText(), "3/3 ont répondu prêt", "    everyone answered: that's what it says")
+check(tostring(fp.cards[1].mark:GetTexture()):find("RaidTargetingIcon_8", 1, true), "    a skull, never the green mark")
+fp.cards[1]:GetScript("OnEnter")(fp.cards[1])
+local function tipText()
+    local t = {}
+    for _, l in ipairs(GameTooltip._lines) do t[#t + 1] = type(l) == "table" and (l.text or l[1]) or l end
+    return table.concat(t, " / ")
+end
+check(tipText():find("Mort", 1, true) and tipText():find("Sa réponse : prêt", 1, true), "    their answer on hover")
+G.raid2.dead, G.raid2.auras = false, { FORT }
+WoW.fire("UNIT_FLAGS", "raid2")
+WoW.advance(1)
+eq(rows(), " || Bastien G2 <136000>", "  all ready, one without food: that alone")
+check(not fp.attention:IsShown() and not fp.split:IsShown() and fp.prep:IsShown(), "    in its one section")
 raid()
 for i = 4, 40 do G["raid" .. i] = { guid = "g" .. i, class = "ROGUE", name = ("Nom%02d Test"):format(i), group = math.ceil(i / 5), auras = {}, status = "waiting" } end
 NUM = 40
-local tenth = panel():GetHeight()
+local W, H, uw, uh = 1600, 900, UIParent.GetWidth, UIParent.GetHeight
+UIParent.GetWidth, UIParent.GetHeight = function() return W end, function() return H end
 start()
-ns.LeadPanel.all = true
-panel():Draw(panel().data)
-eq(select(2, rows():gsub("|", "")), 39, "forty: a row each")
-local p1, p11 = { panel().cards[1]:GetPoint() }, { panel().cards[11]:GetPoint() }
-check(p11[5] == p1[5] and p11[4] > p1[4], "  the eleventh at the top of the second column")
-check(panel():GetHeight() <= ns.LeadPanel.TOP + 10 * ns.LeadPanel.LINE + 40 and tenth < panel():GetHeight(), "  ten rows high")
-ns.LeadPanel.all = false
+local LP = ns.LeadPanel
+local function shownRows() local n = 0; for _, r in ipairs(fp.cards) do if r:IsShown() then n = n + 1 end end return n end
+eq(shownRows(), 60, "forty: thirty of each section")
+eq(fp.moreAttention:GetText() .. " / " .. fp.morePrep:GetText(), "et 9 de plus / et 8 de plus", "  the rest counted")
+local function at(i) local p = { fp.cards[i]:GetPoint() } return p[4], p[5] end
+check(fp.moreAttention:IsShown() and fp.morePrep:IsShown(), "    in sight")
+local x1, y1 = at(1); local x16, y16 = at(16); local x31 = at(31)
+check(x16 > x1 and y16 == y1 and x31 > x16, "  two columns, the second section past them")
+LP.all = true
+fp:Draw(fp.data)
+eq(shownRows(), 40, "  everyone: a row each")
+check(not fp.moreAttention:IsShown() and not fp.morePrep:IsShown(), "    none left out")
+local ax, ay = at(1); local bx, by = at(11); local dx = at(31)
+check(by == ay and bx > ax and dx > bx, "    ten rows a column")
+eq(fp:GetScale(), 1, "  a wide screen: full size")
+W = fp:GetWidth() - 100
+PP.db.raidLeadPos = { x = 70, y = 400 }
+fp:Draw(fp.data)
+local sc = fp:GetScale()
+check(sc < 1 and fp:GetWidth() * sc <= W - 2 * LP.EDGE + 0.01, "  a narrow one: shrunk to fit")
+local pt = { fp:GetPoint() }
+check(math.abs(pt[4] * sc - 70) < 0.01 and math.abs(pt[5] * sc - 400) < 0.01, "    at the same place")
+W, H = 1600, 200
+fp:Draw(fp.data)
+check(fp:GetScale() < 1 and fp:GetHeight() * fp:GetScale() <= H - 2 * LP.EDGE + 0.01, "    a low one too")
+W, H, PP.db.raidLeadPos, LP.all = 1600, 900, nil, false
+for i = 17, 40 do G["raid" .. i].status, G["raid" .. i].auras = "ready", { FORT, FOOD } end
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.advance(1)
+local _, ya = at(8); local xb, yb = at(9)
+eq(#fp.data.attention, 15, "  fifteen")
+check(select(2, at(15)) < ya and (at(15)) == x1, "    one column")
+check(fp:GetHeight() > compact, "    higher than all well")
+G.raid17.status = "notready"
+WoW.fire("READY_CHECK_CONFIRM", POISON, POISON)
+WoW.advance(1)
+check((at(9)) > x1 and select(2, at(9)) == y1 and (at(8)) == x1, "  sixteen: two columns of eight")
 raid()
 start()
-check(row(3) == nil, "  fewer after: none left over")
+check(shownRows() == 3, "  fewer after: none left over")
 local cell = panel().cards[1]
 cell:GetScript("OnEnter")(cell)
-local t = {}
-for _, l in ipairs(GameTooltip._lines) do t[#t + 1] = type(l) == "table" and (l.text or l[1]) or l end
-t = table.concat(t, " / ")
-for _, want in ipairs({ "Bastien Roc", "en attente", "Il manque : Robustesse", "Il manque : Nourriture" }) do
-    check(t:find(want, 1, true), "  on hover: " .. want .. " in " .. t)
+for _, want in ipairs({ "Bastien Roc", "En attente", "Il manque : Robustesse", "Il manque : Nourriture" }) do
+    check(tipText():find(want, 1, true), "  on hover: " .. want .. " in " .. tipText())
 end
+local food = fp.buffs[2]
+food:GetScript("OnEnter")(food)
+check(tipText():find("Nourriture", 1, true) and tipText():find("Bastien Roc", 1, true) and not tipText():find("Colombe", 1, true), "  a buff's hover: who lacks it")
+G.raid3.auras = { FORT, INT }
+WoW.fire("UNIT_AURA", "raid3")
+WoW.advance(1)
+check(tipText():find("Colombe Azur", 1, true), "    and follows")
 local f = panel()
 f.GetLeft, f.GetTop = function() return 120 end, function() return 640 end
 f:GetScript("OnDragStart")(f)
@@ -458,9 +539,10 @@ start()
 local at = { f:GetPoint() }
 eq(table.concat({ at[1], at[3], at[4], at[5] }, " "), "TOPLEFT BOTTOMLEFT 120 640", "  and kept at the next check")
 f:GetScript("OnDragStart")(f)
-f.GetLeft = function() return 200 end
+f:SetScale(0.5)
+f.GetLeft = function() return 400 end
 WoW.fire("GROUP_LEFT")
-eq(PP.db.raidLeadPos.x, 200, "  gone in the middle of a drag: dropped there")
+eq(PP.db.raidLeadPos.x, 200, "  gone in the middle of a drag: dropped there, in the screen's units")
 check(not f.moving, "    and not held")
 start()
 S.SetLanguage("en")
@@ -491,6 +573,7 @@ for _, size in ipairs(Demo.SIZES) do
         Demo.state.size, Demo.state.scene = size, scene
         Demo.Refresh()
         eq(#shown.data.rows, size, "  " .. size .. " " .. scene)
+        eq(shown.data.total, size, "    the whole raid")
         eq(shown.fine:IsShown(), scene == "fine", "    all well or not")
         eq(shown.data.at ~= nil, scene ~= "running", "    a result or not")
     end

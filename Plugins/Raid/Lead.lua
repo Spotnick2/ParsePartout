@@ -61,58 +61,72 @@ local function answer(c, m, over, timed)
 end
 
 -- The rows' order: who holds the raid up first.
-local RANK = { notready = 1, none = 2, waiting = 2, offline = 3, dead = 4, late = 5, unknown = 6, ready = 7 }
-local function rank(row)
-    if row.kind ~= "ready" then return RANK[row.kind] end
-    return row.m.dead and RANK.dead or row.attention and RANK.ready or RANK.ready + 1
-end
-Lead.KINDS = { "ready", "notready", "waiting", "none", "late", "unknown", "offline" }
+local RANK = { notready = 1, dead = 2, offline = 3, none = 4, waiting = 4, late = 5, unknown = 6, ready = 7 }
+Lead.KINDS = { "ready", "notready", "waiting", "none", "offline", "late", "unknown" }
 
--- What to show: { rows, counts, attention }. `members`: Report.Read's, and the
--- rest of the group with `offline` or nothing read. Each row: { m, kind (its
--- answer, or offline), missing = the checks' keys, unread, attention }, sorted
--- by who holds the raid up. `counts`: how many of each KINDS.
+local function byPlace(a, b)
+    if (a.m.group or 0) ~= (b.m.group or 0) then return (a.m.group or 0) < (b.m.group or 0) end
+    if a.m.full ~= b.m.full then return (a.m.full or "") < (b.m.full or "") end
+    return a.m.unit < b.m.unit
+end
+
+-- What to show, two questions apart: who isn't ready, and what's missing.
+-- `members`: Report.Read's, and the rest of the group with `offline` or nothing
+-- read. Returns { total, counts (how many of each of KINDS: the answers, the
+-- offline apart; the dead by what they answered), rows (everyone, who
+-- holds the raid up first), attention (the rows not ready), prep (those lacking
+-- something, then those unread), buffs = { { key, rows } } (who lacks each) }.
+-- A row: { m, kind, answer, missing = the checks' keys, unread }. Its kind is
+-- its answer, but offline or dead first: one who clicked ready and is dead has
+-- answered, and still holds the raid up.
 function Lead.Read(c, members, buffs, food, over, timed)
     local connected = {}
     for _, m in ipairs(members) do if not m.offline then connected[#connected + 1] = m end end
     local checks = Report.Checks(connected, buffs, food)
-    local out = { rows = {}, counts = {}, attention = 0 }
+    local out = { rows = {}, counts = {}, attention = {}, prep = {}, buffs = {}, total = #members }
     for _, m in ipairs(members) do
-        local row = { m = m, kind = m.offline and "offline" or answer(c, m, over, timed), missing = {} }
+        local row = { m = m, answer = answer(c, m, over, timed), missing = {} }
+        row.kind = m.offline and "offline" or m.dead and "dead" or row.answer
         if not m.offline and not m.dead then
             row.unread = not m.auras or not m.name
             for _, b in ipairs(checks) do
                 if Report.Lacks(m, b) then row.missing[#row.missing + 1] = b.key end
             end
         end
-        row.attention = row.kind ~= "ready" or m.dead == true or row.unread == true or #row.missing > 0
-        if row.attention then out.attention = out.attention + 1 end
-        out.counts[row.kind] = (out.counts[row.kind] or 0) + 1
+        local said = m.offline and "offline" or row.answer
+        out.counts[said] = (out.counts[said] or 0) + 1
         out.rows[#out.rows + 1] = row
     end
     table.sort(out.rows, function(a, b)
-        local x, y = rank(a), rank(b)
-        if x ~= y then return x < y end
-        if (a.m.group or 0) ~= (b.m.group or 0) then return (a.m.group or 0) < (b.m.group or 0) end
-        if a.m.full ~= b.m.full then return (a.m.full or "") < (b.m.full or "") end
-        return a.m.unit < b.m.unit
+        if RANK[a.kind] ~= RANK[b.kind] then return RANK[a.kind] < RANK[b.kind] end
+        return byPlace(a, b)
     end)
+    for _, row in ipairs(out.rows) do
+        if row.kind ~= "ready" then out.attention[#out.attention + 1] = row end
+        if row.unread or #row.missing > 0 then out.prep[#out.prep + 1] = row end
+    end
+    table.sort(out.prep, function(a, b)
+        if a.unread ~= b.unread then return b.unread end
+        return byPlace(a, b)
+    end)
+    for _, b in ipairs(checks) do
+        local line = { key = b.key, rows = {} }
+        for _, row in ipairs(out.prep) do
+            if Report.Lacks(row.m, b) then line.rows[#line.rows + 1] = row end
+        end
+        if #line.rows > 0 then out.buffs[#out.buffs + 1] = line end
+    end
     return out
 end
 
--- The rows of a view: those needing attention, or everyone by subgroup.
-function Lead.View(data, all)
-    local out = {}
-    for i, row in ipairs(data.rows) do
-        if all or row.attention then out[#out + 1] = { row = row, i = i } end
-    end
-    if all then
-        table.sort(out, function(a, b)
-            local x, y = a.row.m.group or 0, b.row.m.group or 0
-            if x ~= y then return x < y end
-            return a.i < b.i
-        end)
-    end
-    for i, e in ipairs(out) do out[i] = e.row end
+-- Everyone, by subgroup, who holds the raid up first in each.
+function Lead.Roster(data)
+    local out, at = {}, {}
+    for i, row in ipairs(data.rows) do out[i], at[row] = row, i end
+    table.sort(out, function(a, b)
+        local x, y = a.m.group or 0, b.m.group or 0
+        if x ~= y then return x < y end
+        return at[a] < at[b]
+    end)
     return out
 end

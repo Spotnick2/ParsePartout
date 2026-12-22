@@ -112,7 +112,7 @@ function Demo.Refresh()
     frame.glass:SetText(L("CONSO_DEMO_glass"))
     pressed(frame.glass, S.glass)
     panel:Draw(Demo.Read())
-    panel:Open()
+    panel:Show()
 end
 
 function Demo.Running() return frame ~= nil and frame:IsShown() end

@@ -1466,18 +1466,26 @@ and **in raid instances only** (the owner, 2026-12-22), its demo aside.
 
 ### 13.1 What it shows
 
-- **A line of counts**: « 14 prêts · 1 pas prêt · 3 en attente · 1 hors ligne ».
-- **Who needs attention**, one row each (the default view): the answer's mark, the name in its class's
-  colour (12.1's labels: a surname when two share a first name), the subgroup, and the icon of each
-  thing missing. « Tout voir » shows everyone, by subgroup; the choice lasts the session.
+The owner's mockup (2026-12-22): two questions apart, who holds the raid up and what's missing.
+
+- **The header**: « Appel », « 32/40 ont répondu prêt », a thin bar, then a count of each other answer. It
+  counts answers and says so: a dead member who clicked ready is in it, and still « À surveiller ».
+  Everyone answered ready: no bar and no counts.
+- **« À surveiller »**, whoever isn't ready, one row each: the mark, the name in its class's colour (12.1's
+  labels: a surname when two share a first name), the subgroup, the answer in words. Not ready first, then
+  dead, offline, waiting, joined since, unreadable.
 - **The answers**, never mixed: ready; not ready; waiting, which becomes « sans réponse » at the
-  check's end; « pas demandé », who is known to have joined after the check began; « ? », an answer that can't be
-  read or is in doubt.
-  Offline and dead members say so instead of their buffs.
-- **What's missing**: the chat report's checks (9.1), the class buffs whose class is in the group and
-  a combat food. Unreadable auras are one « ? », never a missing buff. A line on hover names each.
-- **Nobody needing attention**: one green line, « Tout le monde est prêt ». Someone dead, offline, late
-  or unknown needs attention, so the line never hides them (F7).
+  check's end; « arrivé après », who is known to have joined after the check began; « réponse illisible »,
+  an answer that can't be read or is in doubt. **A dead member needs attention whatever they clicked**:
+  a skull and « Mort », never a green mark, the answer on hover. The offline likewise.
+- **« Buffs et préparation »**, beside it: each member with something missing, its icons, then those whose
+  buffs can't be read, « buffs inconnus », never missing. Someone waiting and unbuffed is in both. The
+  checks are the chat report's (9.1): the class buffs whose class is in the group and a combat food.
+- **« Manquants par buff »**, under it: each buff's icon and how many lack it, their names on hover.
+- **Nothing in either**: a compact panel, one green line, « Les 40 joueurs sont prêts ». Someone dead,
+  offline, late or unknown keeps it from appearing (F7).
+- **« Tous les joueurs (40) »** shows everyone by subgroup, with marks and icons, and
+  « Problèmes seulement » goes back; the choice lasts the session.
 - **Left out of this version**: flasks and elixirs (which one is right depends on the member's spec,
   which we can't read; its absence isn't a fault as a missing Fortitude is), durability, weapon
   oils and Healthstones (only the member's own client knows them), and sharing any of it.
@@ -1500,7 +1508,7 @@ and **in raid instances only** (the owner, 2026-12-22), its demo aside.
   35 s, plus 2 s. Whoever is still waiting then is « sans réponse », or « ? » when the time left couldn't be
   read. A check cut short in its last 2 s shows as a result only until the check that cut it begins.
 - **Then it's a result**: one last read of the buffs, so one landed just before the end counts, then the
-  rows and the counts frozen together (F4). Titled « Résultat de l'appel de 21:04 ». Never refreshed, so
+  rows and the counts frozen together (F4). Titled « Appel · 21:04 », the hour a check that runs doesn't have. Never refreshed, so
   it never passes for the present. It stays up until closed or a fight starts; `/pp appel` shows it again.
 - **It's kept for this instance and this group only (F4, F6)**: any change of context (the feature's
   Disable), `GROUP_LEFT`, `GROUP_JOINED`, the right to start a check lost (read again at
@@ -1515,8 +1523,10 @@ and **in raid instances only** (the owner, 2026-12-22), its demo aside.
 - **Its own place**, dragged and saved (`raidLeadPos`), as the raid tools bar's: it stays after the
   game's window goes, so it isn't tied to it, and the consumables' and the player's buffs' panels keep
   theirs. By default at the right of the screen's middle, clear of the ready check window.
-- Ten rows a column, up to four columns: 40 members fit.
-- Buttons: « Tout voir » / « À voir », and close. The addon's look (`Theme`). **No button to start a
+- One column a section up to 15 rows, then two of the same height; past 30, « et N de plus ». Everyone: ten
+  rows a column, up to four columns. **A panel wider or taller than the screen shrinks to fit**, so no row is
+  out of reach (Codex on #269).
+- Buttons: the view's, and close. The addon's look (`Theme`). **No button to start a
   check**, though the issue asked for one: with the chat report on, it would post to the group from a
   panel that says it sends nothing (F2). The bar's « Appel » does it.
 - No automatic answer, report or pull. The chat report keeps its own button on the bar.
@@ -1524,7 +1534,7 @@ and **in raid instances only** (the owner, 2026-12-22), its demo aside.
 ### 13.4 In the plugin
 
 - `Lead.lua`, pure: `New()`, `Sweep(check, list)`, `Answered(check, gone)`, `Read(check, members, …)`,
-  `View(data, all)`. The checks come from `Report.Missing`'s rules, split out as `Report.Checks` and
+  `Roster(data)`. The checks come from `Report.Missing`'s rules, split out as `Report.Checks` and
   `Report.Lacks` and used by both, so the two can't disagree.
 - `Report.Read` still leaves out the offline: `LeadLive.lua` adds them
   to its own rows, so they never count as a buff's caster, a shared first name or an unreadable member
