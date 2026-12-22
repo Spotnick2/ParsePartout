@@ -432,7 +432,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   list at a pinned commit; never edit it by hand), **`Real.lua`** (pure: what waits, what ends it, a
   cleared loot row paired with a gain, `tests\test_raid_real.lua`), **`RealLive.lua`** (the icon in the
   game's proc glow, the chat line and the sound; the icon alone while GlassPearls' own reminder is
-  on). Per character in `ParsePartoutDB.raidReals[guid]`. Its switch `raidReal`, off by default;
+  on). Per character in `ParsePartoutDB.raidReals[guid]`. Its switch `raidReal`, on by default;
   `/pp demo real` (dev builds).
 - **Who is missing the player's buffs (#198), `docs/RAID-HELPERS.md` section 12:** at a ready check in
   a raid or dungeon, a private panel for priests, druids, mages and paladins. In the raid plugin:

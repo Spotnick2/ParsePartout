@@ -1318,11 +1318,12 @@ the end of the fight until it's looted**.
   - its own corpse is read whole with no Real on it (not for a Real that one of two corpses holds);
   - a gain has no row to explain it for 2 s and one boss alone waits: another addon's fast loot took
     it before our read. Not marked done. With several waiting it can't say which, so they stay;
-  - the player right-clicks the icon, turns it off (dead or a ghost too), or leaves the dungeon (a
+  - the player clicks the icon's cross, turns it off (dead or a ghost too), or leaves the dungeon (a
     last chat line says so).
 - **GlassPearls' Faster loot** can take the rows before our handler: our read is hooked after its
   `Reals.BeforeLoot`, which it calls just before its first pick (Codex on #265).
-- **The icon** (56 px, 150 under the top) shows whenever a boss waits and the player isn't in a fight,
+- **The icon** (224 px, 150 under the top; the owner, 2026-12-22: four times the first) takes no mouse,
+  only its corner cross does: a right click is how a corpse is looted, and it may cover one. It shows whenever a boss waits and the player isn't in a fight,
   so at the fight's end, and comes back after each later one. Its glow is the action bars' own proc
   ring (`ActionButtonSpellAlertTemplate`, its loop played by us); without the template, the icon alone.
 - **The chat line and the raid warning's sound** come once per boss, 8 s after the kill and out of
@@ -1330,15 +1331,15 @@ the end of the fight until it's looted**.
 - **GlassPearls**: while its own reminder is on (`GlassPearls.Reals.enabled`), ours is the icon alone.
 - **A /reload, or a ghost running back in**, keeps the bosses waiting for 30 min. Their names aren't
   saved (a display string): « un boss ».
-- Nothing is looted, clicked or sent. Off by default, its switch `raidReal`.
+- Nothing is looted, clicked or sent. On by default (the owner, 2026-12-22), its switch `raidReal`.
 
 The events and the loot rows are GlassPearls' measure (LootBossProbe, 71346, Lower Blackrock Spire).
 A summoned boss (Mor Grayhoof) sends no `ENCOUNTER_END`; none is in the list.
 
 ### 11.2 In game (its PR)
 
-1. `/pp demo real`, anywhere: the icon, its glow, the two lines; nothing it covers matters there. The
-   tooltip; a right click hides it.
+1. `/pp demo real`, anywhere: the icon, its glow, the two lines; its sound. The cross: its
+   tooltip, a click hides it. A click through the icon reaches what's behind.
 2. The option on, a listed dungeon: kill a boss, wait: the icon at the fight's end, then the line and
    the sound. Pull a pack: it leaves, then comes back. Loot the Real: it goes at once.
 3. With auto loot, and with GlassPearls' faster loot: it goes too.

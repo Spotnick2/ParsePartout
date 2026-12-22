@@ -3,7 +3,7 @@
 -- Real isn't taken today: from the end of the fight and until it's looted, the
 -- currency's icon at the top of the screen in the game's own proc glow, the
 -- message under it (the owner, 2026-12-22). It leaves for each fight and comes
--- back after it; a right click hides it. Once per boss, WAIT s after the kill,
+-- back after it; its cross hides it. Once per boss, WAIT s after the kill,
 -- a chat line and a sound. It loots, clicks and sends nothing.
 --
 -- GlassPearls has the same reminder as text. When its own is on, ours is the
@@ -21,7 +21,7 @@ local KEY = "real"
 local Live = {}
 ns.RealLive = Live
 
-Live.SIZE = 56
+Live.SIZE = 224           -- the owner, 2026-12-22: four times the first
 Live.TOP = -150            -- under the zone's name and the error lines
 Live.GLOW = 1.4            -- the ring's size, times the icon's (the action bars')
 Live.SOUND = 8959          -- SOUNDKIT.RAID_WARNING
@@ -91,7 +91,7 @@ Live.core = core
 local frame
 
 local function tooltip()
-    GameTooltip:SetOwner(frame, "ANCHOR_BOTTOM")
+    GameTooltip:SetOwner(frame.close, "ANCHOR_BOTTOMRIGHT")
     GameTooltip:SetText(realName())
     GameTooltip:AddLine(PP.L("RAID_REAL_TIP"), 1, 1, 1, true)
     GameTooltip:AddLine(PP.L("RAID_REAL_HIDE"), 0.6, 0.6, 0.6, true)
@@ -121,16 +121,20 @@ local function ensureFrame()
     frame.title:SetPoint("TOP", frame, "BOTTOM", 0, -14)
     frame.where = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
     frame.where:SetPoint("TOP", frame.title, "BOTTOM", 0, -4)
-    frame:EnableMouse(true)
-    frame:SetScript("OnMouseUp", function(_, button)
-        if button ~= "RightButton" then return end
+    -- At this size it may cover the very corpse to loot: it takes no mouse,
+    -- its cross alone does.
+    frame:EnableMouse(false)
+    frame.close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    frame.close:SetPoint("CENTER", frame, "TOPRIGHT", 0, 0)
+    frame.close:SetFrameLevel(frame:GetFrameLevel() + 10)      -- over the ring
+    frame.close:SetScript("OnClick", function()
         demo = false
         core.Dismiss()
     end)
-    frame:SetScript("OnEnter", tooltip)
-    frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame.close:SetScript("OnEnter", tooltip)
+    frame.close:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame:SetScript("OnHide", function()
-        if GameTooltip:GetOwner() == frame then GameTooltip:Hide() end
+        if GameTooltip:GetOwner() == frame.close then GameTooltip:Hide() end
     end)
     frame:Hide()
 end
@@ -171,14 +175,18 @@ function Live.Draw()
     end
 end
 
+local function sound()
+    local play = rawget(_G, "PlaySound")
+    if type(play) == "function" then pcall(play, Live.SOUND, "Master") end
+end
+
 -- The chat line and the sound, once per boss, out of combat.
 local function tell()
     if fighting then return end
     local list = core.Tell()
     if #list == 0 or Live.Shared() then return end
     API.Print(PP.L("RAID_REAL_CHAT", realName(), names(list)))
-    local play = rawget(_G, "PlaySound")
-    if type(play) == "function" then pcall(play, Live.SOUND, "Master") end
+    sound()
 end
 
 --------------------------------------------------------------------------------
@@ -243,11 +251,12 @@ ns.Feature({
 })
 
 -- /pp demo real (dev builds): the icon on an invented boss, wherever the
--- player is; again, or a right click, hides it.
+-- player is, with its sound at once; again, or its cross, hides it.
 PP.Raid.RealDemo = function()
     if fighting or Gate.InCombat() then return false end
     demo = not demo
     Live.Draw()
+    if demo then sound() end
     return true
 end
 

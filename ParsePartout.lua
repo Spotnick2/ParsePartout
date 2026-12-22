@@ -53,7 +53,7 @@ local DEFAULTS = {
     raidRepairThreshold = 50,     -- ...below this durability, in percent: 25, 50 or 75
     raidTools = false,            -- ...the raid tools bar (#206), opt-in; its place is raidToolsPos, saved when dragged
     raidReadyReport = false,      -- ...the missing buffs in group chat at the player's ready check (#205), opt-in
-    raidReal = false,             -- ...the Real left on a dungeon boss, an icon until it's looted (#201), opt-in
+    raidReal = true,              -- ...the Real left on a dungeon boss, an icon until it's looted (#201), on by default
     raidMyBuffs = false,          -- ...who is missing a buff the player can cast, at a ready check (#198), opt-in
     raidLeadPanel = false,        -- ...the leader's ready check panel, in raids (#205), opt-in; its place is raidLeadPos, saved when dragged
     raidToolsMarks = true,        -- ...the bar's marks section
@@ -437,7 +437,7 @@ function Settings.SetRaidReadyReport(on)
     PP.RaidGate.Apply("tools")
     PP.Options.Refresh()
 end
--- The Real left on a dungeon boss (#201): its switch, off by default.
+-- The Real left on a dungeon boss (#201): its switch, on by default.
 function Settings.SetRaidReal(on)
     setOnByDefault("raidReal", on)
     PP.RaidGate.Toggled()

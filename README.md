@@ -506,8 +506,8 @@ Scholomance, Stratholme, le Temple englouti, le Repaire des Noiregueules et la t
 donne un Réal par jour à chaque personnage. À partir du niveau 52, si vous n'avez pas encore pris le vôtre, l'icône de la monnaie
 brille en haut de l'écran dès la fin du combat, avec le nom du boss, jusqu'à ce que vous le
 preniez. Après 8 secondes, une ligne dans la discussion et un son. Elle s'efface pendant les combats
-suivants ; un clic droit la masque. Si GlassPearls vous le rappelle déjà, vous n'avez que l'icône en
-plus. Rien n'est ramassé à votre place, ni envoyé. Désactivé par défaut : page **Raid et donjons**.
+suivants ; sa croix la masque. Si GlassPearls vous le rappelle déjà, vous n'avez que l'icône en
+plus. Rien n'est ramassé à votre place, ni envoyé. Pour l'éteindre : page **Raid et donjons**.
 
 **Votre préparation à l'appel.** Dans un raid, à chaque appel, un panneau au-dessus de la
 fenêtre du jeu vous dit ce qui est actif et pour combien de temps, ce qui attend dans vos sacs, et
@@ -634,7 +634,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | Raid et donjons | **Aides de raid et de donjon** | coché |
 | | **Avertir de réparer en entrant dans un raid** | coché |
 | | **Seuil d'usure** : sous 25 %, 50 % ou 75 % | sous 50 % |
-| | **Me rappeler le Réal de Terremine terni laissé sur un boss** | décoché |
+| | **Me rappeler le Réal de Terremine terni laissé sur un boss** | coché |
 | Appel | **Annoncer les buffs manquants à l'appel** | décoché |
 | | **Me montrer à qui il manque mes buffs à l'appel** | décoché |
 | | **Me montrer qui n'est pas prêt, et pourquoi** | décoché |
@@ -1227,8 +1227,8 @@ where you like. Only you see it, and nothing is sent. Off by default: the **Read
 the Sunken Temple, Blackmaw Hold and The Shaper's Terrace: each boss there gives every character one
 Real a day. From level 52, if you haven't taken yours yet, the currency's icon glows at the top of
 the screen as soon as the fight ends, with the boss's name, until you loot it. After 8 seconds, a
-chat line and a sound. It leaves during the next fights; a right click hides it. If GlassPearls
-already reminds you, you only get the icon on top. Nothing is looted for you, nor sent. Off by default: the
+chat line and a sound. It leaves during the next fights; its cross hides it. If GlassPearls
+already reminds you, you only get the icon on top. Nothing is looted for you, nor sent. To turn it off: the
 **Raids and dungeons** page.
 
 **Your preparation at the ready check.** In a raid, at each ready check, a panel above the
@@ -1351,7 +1351,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | Raids and dungeons | **Raid and dungeon helpers** | ticked |
 | | **Warn me to repair when I enter a raid** | ticked |
 | | **Durability threshold**: below 25%, 50% or 75% | below 50% |
-| | **Remind me of a Tarnished Undermine Real left on a boss** | unticked |
+| | **Remind me of a Tarnished Undermine Real left on a boss** | ticked |
 | Ready check | **Announce missing buffs at the ready check** | unticked |
 | | **Show me who is missing my buffs at the ready check** | unticked |
 | | **Show me who isn't ready, and why** | unticked |

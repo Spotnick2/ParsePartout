@@ -297,12 +297,14 @@ local function peace() WoW.combat = false; WoW.fire("PLAYER_REGEN_ENABLED") end
 
 WoW.inInstance, WoW.level = false, 60
 local PP = loadAddon()
-eq(PP.db.raidReal, false, "off by default")
+eq(PP.db.raidReal, true, "on by default")
+PP.Settings.SetRaidReal(false)
+eq(rawget(ParsePartoutDB, "raidReal"), false, "  turned off: saved")
 enter("party", 229)
 eq(loads, 0, "off: a dungeon loads nothing")
 PP.Settings.SetRaidReal(true)
 eq(loads, 1, "turned on inside: loaded")
-eq(rawget(ParsePartoutDB, "raidReal"), true, "  saved")
+eq(rawget(ParsePartoutDB, "raidReal"), nil, "  the default again: nothing saved")
 local Live = plugin.RealLive
 -- Whether a line since the last hush() holds this text, plain.
 local mark = 0
@@ -349,15 +351,14 @@ check(not up(), "looted: gone")
 local ME = next(ParsePartoutDB.raidReals)
 check(ParsePartoutDB.raidReals[ME].done.omokk ~= nil, "  done today, saved for this character")
 
--- A right click, the tooltip.
+-- The cross, its tooltip; the icon itself takes no mouse.
 WoW.fire("ENCOUNTER_END", 269, "Voone", 1, 5, 1)
 check(up(), "a boss dead with the player out of combat: at once")
-icon()._scripts.OnEnter(icon())
+check(not icon():IsMouseEnabled() and icon()._scripts.OnMouseUp == nil, "the icon lets the mouse through, to the corpse behind")
+icon().close._scripts.OnEnter(icon().close)
 eq(GameTooltip._lines[#GameTooltip._lines], PP.L("RAID_REAL_HIDE"), "its tooltip says how to hide it")
-icon()._scripts.OnMouseUp(icon(), "LeftButton")
-check(up(), "a left click: nothing")
-icon()._scripts.OnMouseUp(icon(), "RightButton")
-check(not up(), "a right click hides it")
+icon().close._scripts.OnClick(icon().close)
+check(not up(), "its cross hides it")
 WoW.advance(9)
 eq(#sounds, 1, "  and it's never said")
 
@@ -432,7 +433,7 @@ WoW.fire("LOOT_READY"); WoW.fire("LOOT_OPENED"); WoW.fire("LOOT_CLOSED")
 WoW.advance(3)
 eq(icon().where:GetText(), PP.L("RAID_REAL_WHERE", "Halycon"), "Faster loot first, two waiting: the looted one goes")
 check(ParsePartoutDB.raidReals[ME].done.gizrul ~= nil, "  done today")
-icon()._scripts.OnMouseUp(icon(), "RightButton")
+icon().close._scripts.OnClick(icon().close)
 GlassPearls = nil
 
 -- A delayed line dies with its activation.
@@ -453,13 +454,16 @@ eq(PP.RaidGate.Runs("real", "raid"), false, "raids: never")
 
 -- The demo, anywhere.
 enter("none", nil)
+local heard = #sounds
 PP.RaidGate.RealDemo()
 check(up(), "/pp demo real: the icon, outside too")
+eq(#sounds, heard + 1, "  with its sound")
 PP.RaidGate.RealDemo()
+eq(#sounds, heard + 1, "  none on hiding it")
 check(not up(), "  again: gone")
 PP.RaidGate.RealDemo()
-icon()._scripts.OnMouseUp(icon(), "RightButton")
-check(not up(), "  a right click: gone")
+icon().close._scripts.OnClick(icon().close)
+check(not up(), "  its cross: gone")
 WoW.combat = true
 hush()
 PP.RaidGate.RealDemo()
