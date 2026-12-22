@@ -634,8 +634,19 @@ page("OPTIONS_RAID", function(f, p)
         function() return PP.db.raidReadyReport == true end, PP.Settings.SetRaidReadyReport, on("raidHelpers"))
     local reportHint = hint(f, report, "OPTIONS_RAID_REPORT_HINT")
 
+    -- Who is missing the player's buffs (#198), off by default; greyed out for
+    -- a class that has none.
+    local mine = check(f, reportHint, -4, -8, "raidMyBuffs", "OPTIONS_RAID_MYBUFFS",
+        function() return PP.db.raidMyBuffs == true end, PP.Settings.SetRaidMyBuffs,
+        function() return PP.db.raidHelpers ~= false and PP.RaidGate.CanBuff() end)
+    local mineHint = hint(f, mine, "OPTIONS_RAID_MYBUFFS_HINT")
+    refreshers[#refreshers + 1] = function()
+        mineHint:SetText(L(PP.RaidGate.CanBuff() and "OPTIONS_RAID_MYBUFFS_HINT" or "OPTIONS_RAID_MYBUFFS_NONE"))
+    end
+    Options._test.raidMyBuffsHint = mineHint
+
     -- The Real left on a dungeon boss (#201), off by default.
-    local real = check(f, reportHint, -4, -8, "raidReal", "OPTIONS_RAID_REAL",
+    local real = check(f, mineHint, -4, -8, "raidReal", "OPTIONS_RAID_REAL",
         function() return PP.db.raidReal == true end, PP.Settings.SetRaidReal, on("raidHelpers"))
     local realHint = hint(f, real, "OPTIONS_RAID_REAL_HINT")
 

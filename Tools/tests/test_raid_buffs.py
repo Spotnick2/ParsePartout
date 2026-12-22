@@ -38,7 +38,7 @@ def tables(spells, effects, items=(), links=()):
 
 
 # One spell per class buff name, so none is missing.
-BASE = [spell(1000 + i, n) for i, n in enumerate(n for _, _, names in data.NAMES for n in names)]
+BASE = [spell(1000 + i, n) for i, n in enumerate(n for _, _, names in data.NAMES + data.MINE for n in names)]
 HAND = {9001: 'a hand-listed food'}
 HAND_ROWS = ([spell(9001, 'Increased Agility')], [effect(9001, 29)])
 
@@ -63,7 +63,8 @@ class ClassBuffs(Run):
         self.assertIn(2001, fort)
         self.assertNotIn(2002, fort)
         self.assertEqual([(k, c) for k, c, _ in buffs],
-                         [('fortitude', 'PRIEST'), ('wild', 'DRUID'), ('intellect', 'MAGE'), ('blessing', 'PALADIN')])
+                         [('fortitude', 'PRIEST'), ('wild', 'DRUID'), ('intellect', 'MAGE'), ('blessing', 'PALADIN'),
+                          ('spirit', 'PRIEST')])
 
     def test_a_name_with_no_id_is_refused(self):
         t = tables([s for s in BASE if s['Name_lang'] != 'Gift of the Wild'] + HAND_ROWS[0], HAND_ROWS[1])

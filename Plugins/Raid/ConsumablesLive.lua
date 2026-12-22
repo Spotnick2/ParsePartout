@@ -105,12 +105,16 @@ local queued = false
 local watcher = CreateFrame("Frame")
 
 function Live.IsUp() return act ~= nil end
+-- The panel when it's on the screen: the player's buffs (#198) go around it.
+function Live.Shown() return act ~= nil and row and row:IsShown() and row or nil end
+local function moved() ns.MyBuffsLive.Place() end
 
 local function hide()
     act = nil
     for _, e in ipairs(Live.WATCH) do pcall(watcher.UnregisterEvent, watcher, e) end
     pcall(watcher.UnregisterEvent, watcher, "UNIT_AURA")
     if row then row:Hide() end
+    moved()
 end
 
 local function draw()
@@ -119,6 +123,7 @@ local function draw()
     local game = rawget(_G, "ReadyCheckFrame")
     row:Draw(Live.Tiles(), Live.Head(), Live.Room(game))
     Live.Place(row, game)
+    moved()
 end
 
 -- The height the panel may take: the larger of the screen's room above the

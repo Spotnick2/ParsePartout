@@ -43,7 +43,18 @@ Gate.FEATURES = {
             none = function() return PP.ConsumablesOwn.Anywhere() end } },
     -- The Tarnished Undermine Real left on a dungeon boss (#201).
     { key = "real", setting = "raidReal", where = { party = true } },
+    -- Who is missing a buff the player can cast, at a ready check (#198): only
+    -- for the classes that have one, so nothing loads for the others.
+    { key = "mybuffs", setting = function() return PP.db.raidMyBuffs == true and Gate.CanBuff() end,
+        where = { raid = true, party = true, none = function() return PP.ConsumablesOwn.Anywhere() end } },
 }
+
+-- The classes with a group buff in BuffsData.lua (test_raid_mybuffs compares them).
+Gate.BUFFERS = { PRIEST = true, DRUID = true, MAGE = true, PALADIN = true }
+function Gate.CanBuff()
+    local ok, _, class = pcall(UnitClass, "player")
+    return ok and not API.IsSecret(class) and Gate.BUFFERS[class] == true
+end
 
 -- "idle", "waiting" (for the end of combat), "loaded" or "refused".
 local status = "idle"
@@ -166,9 +177,10 @@ local function demo(name, refused)
     local toggle = type(Raid) == "table" and Raid[name]
     if type(toggle) ~= "function" or not toggle() then API.Print(PP.L(refused)) end
 end
--- /pp demo conso (#197) and /pp demo real (#201).
+-- /pp demo conso (#197), /pp demo real (#201) and /pp demo buffs (#198).
 function Gate.ConsumablesDemo() demo("ConsumablesDemo", "CONSO_DEMO_REFUSED") end
 function Gate.RealDemo() demo("RealDemo", "RAID_REAL_DEMO_REFUSED") end
+function Gate.MyBuffsDemo() demo("MyBuffsDemo", "MYBUFFS_DEMO_REFUSED") end
 
 -- A feature's finer setting or the language changed: a loaded plugin's
 -- features take it (PP.Raid.Apply); nothing loads for it.

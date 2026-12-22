@@ -54,7 +54,8 @@ local DEFAULTS = {
     raidTools = false,            -- ...the raid tools bar (#206), opt-in; its place is raidToolsPos, saved when dragged
     raidReadyReport = false,      -- ...the missing buffs in group chat at the player's ready check (#205), opt-in
     raidReal = false,             -- ...the Real left on a dungeon boss, an icon until it's looted (#201), opt-in
-    raidToolsMarks = true,        -- ...its marks section
+    raidMyBuffs = false,          -- ...who is missing a buff the player can cast, at a ready check (#198), opt-in
+    raidToolsMarks = true,        -- ...the bar's marks section
     raidToolsPull = true,         -- ...its ready check and pull section
     raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
     raidToolsPings = false,       -- ...the game's pings (#234), opt-in
@@ -442,6 +443,12 @@ function Settings.SetRaidReal(on)
     if not on then forgetReals() end
     PP.Options.Refresh()
 end
+-- Who is missing a buff the player can cast (#198): its switch, off by default.
+function Settings.SetRaidMyBuffs(on)
+    setOnByDefault("raidMyBuffs", on)
+    PP.RaidGate.Toggled()
+    PP.Options.Refresh()
+end
 -- The player's own consumables (#197), the character's settings: its switch
 -- and the dungeons change where it runs; the rest redraws a row that's up.
 function Settings.SetRaidConsumables(on)
@@ -765,6 +772,7 @@ local function slash(msg)
         elseif which == "banque" or which == "bank" then PP.BankDemo.Start()
         elseif which == "conso" or which == "consommables" or which == "consumables" then PP.RaidGate.ConsumablesDemo()
         elseif which == "real" then PP.RaidGate.RealDemo()
+        elseif which == "buffs" then PP.RaidGate.MyBuffsDemo()
         else PP.GroupesDemo.Start(arg) end
     elseif cmd == "conso" and PP.IsDev() and (arg == "partout" or arg == "anywhere") then
         PP.ConsumablesOwn.SetAnywhere(not PP.ConsumablesOwn.Anywhere())

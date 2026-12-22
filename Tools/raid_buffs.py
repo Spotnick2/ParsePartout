@@ -7,7 +7,7 @@ ItemEffect and ItemXItemEffect.
 
     python Tools/raid_buffs.py [--build 1.60.1.71542] [--check]
 
-The class buffs: every spell whose English name is exactly one of NAMES' (a
+The class buffs: every spell whose English name is exactly one of NAMES' or MINE's (a
 name with no id stops the generator: a rename to look at). A spell sharing
 the name that isn't the buff can only make a member look buffed, never
 missing.
@@ -46,6 +46,10 @@ NAMES = [
     ('blessing', 'PALADIN', ['Blessing of Might', 'Blessing of Wisdom', 'Blessing of Kings',
                              'Greater Blessing of Might', 'Greater Blessing of Wisdom',
                              'Greater Blessing of Kings']),
+]
+# Only for the player's own buffs (#198): the chat report keeps to NAMES.
+MINE = [
+    ('spirit', 'PRIEST', ['Divine Spirit', 'Prayer of Spirit']),
 ]
 WELL_FED = 'Well Fed'
 FOOD_CLASS, FOOD_SUBCLASS = '0', '5'
@@ -138,7 +142,7 @@ def compute(build):
 
 
 def compute_rows(t, build):
-    """The class buffs [(key, class, ids)], the food ids, and each id's name,
+    """The class buffs [(key, class, ids)], NAMES' then MINE's, the food ids, and each id's name,
     from the tables' rows (`t`, by table name)."""
     names = {}
     for r in t['spellname']:
@@ -147,7 +151,7 @@ def compute_rows(t, build):
     effects = effects_by_spell(t['spelleffect'])
 
     buffs = []
-    for key, cls, wanted in NAMES:
+    for key, cls, wanted in NAMES + MINE:
         ids = set()
         for n in wanted:
             if not names.get(n):
@@ -194,7 +198,9 @@ def build_text(build):
         '    -- In the report\'s order: the key, the class that casts it, its ids.',
         '    BUFFS = {',
     ]
-    for key, cls, ids in buffs:
+    for n, (key, cls, ids) in enumerate(buffs):
+        if n == len(NAMES):
+            lines += ['    },', "    -- The player's own buffs besides (#198): never in the report.", '    MINE = {']
         lines.append('        { key = "%s", class = "%s", ids = {' % (key, cls))
         for i in ids:
             lines.append('            [%d] = true,  -- %s' % (i, name_of.get(i, '?')))

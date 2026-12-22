@@ -14,7 +14,7 @@ if not ns.ok then return end
 local Report = {}
 ns.Report = Report
 
-Report.AURAS = 40                -- the helpful auras walked per member
+Report.AURAS = 100               -- the helpful auras walked per member, at most: past it, unknown
 Report.MAX_BYTES = 255           -- a chat line's limit
 Report.MAX_LINES = 6             -- the header and five buffs
 -- Who Intellect applies to: the mana classes, by class token.
@@ -38,27 +38,35 @@ local function plain(isSecret, ok, v, kind)
     return ok and not isSecret(v) and type(v) == kind
 end
 
--- One member's helpful auras: the set of spell ids, or nil when the walk
--- can't be trusted (a raise, a secret aura or id: its partial result dropped).
+-- One member's helpful auras, each spell id with when it ends (the longest
+-- when an id comes twice; true when there's no end to read: none, or secret),
+-- and how many; or nil when the walk can't be trusted (a raise, a secret aura
+-- or id, no end to the list: its partial result dropped).
 function Report.Walk(unit, aura, isSecret)
     local ids, n = {}, 0
     for i = 1, Report.AURAS do
         local ok, a = pcall(aura, unit, i)
         if not ok or isSecret(a) then return nil end
-        if a == nil then break end
+        if a == nil then return ids, n end
         if type(a) ~= "table" then return nil end
         local id = a.spellId
         if isSecret(id) or type(id) ~= "number" then return nil end
-        ids[id] = true
+        local left, had = a.expirationTime, ids[id]
+        if isSecret(left) or type(left) ~= "number" or left <= 0 then left = true end
+        if had == nil or had ~= true and (left == true or left > had) then ids[id] = left end
         n = n + 1
     end
-    return ids, n
+    return nil
 end
 
 -- The members: `r` holds the reads, each fn(unit) with the client's returns:
 -- exists, connected, dead, class (the token), visible, name, group (the
--- subgroup, nil in a party), aura(unit, i). Kept: existing, connected, a
--- plain class token. Each: { class, dead, name, group, auras } where
+-- subgroup, nil in a party), aura(unit, i), and feign (a hunter feigning
+-- death reads as dead and is not: #198) and full (the name with its surname:
+-- UnitName gives another member's first name alone). Kept: existing, connected, a
+-- plain class token. Each: { class, dead, name, full, label, group, auras },
+-- `name` the first name, `label` what to call them on a short line: the first
+-- name, or the full one when two members share it (Codex on #266), where
 -- `auras` is nil when unknown (an invisible member with no aura read is
 -- unknown too: an empty read across a zone isn't measured, M16b).
 function Report.Read(units, r, isSecret)
@@ -74,8 +82,17 @@ function Report.Read(units, r, isSecret)
             local okD, dead = pcall(r.dead, unit)
             -- A death that can't be read: not a recipient, as a dead one.
             m.dead = not plain(isSecret, okD, dead, "boolean") or dead
+            if m.dead and r.feign then
+                local okF, feign = pcall(r.feign, unit)
+                if plain(isSecret, okF, feign, "boolean") and feign then m.dead = false end
+            end
             local okN, name = pcall(r.name, unit)
             if plain(isSecret, okN, name, "string") and name ~= "" then m.name = name:match("^(%S+)") end
+            m.full = m.name
+            if m.name and r.full then
+                local okL, full = pcall(r.full, unit)
+                if plain(isSecret, okL, full, "string") and full ~= "" then m.full = full end
+            end
             local okG, group = pcall(r.group, unit)
             if plain(isSecret, okG, group, "number") then m.group = group end
             local ids, n = Report.Walk(unit, r.aura, isSecret)
@@ -87,6 +104,11 @@ function Report.Read(units, r, isSecret)
             members[#members + 1] = m
         end
     end
+    local shared = {}
+    for _, m in ipairs(members) do
+        if m.name then shared[m.name] = (shared[m.name] or 0) + 1 end
+    end
+    for _, m in ipairs(members) do m.label = shared[m.name] == 1 and m.name or m.full end
     return members
 end
 
@@ -130,7 +152,7 @@ function Report.Missing(members, buffs, food)
         if #people > 0 then
             table.sort(people, function(a, c)
                 if (a.group or 0) ~= (c.group or 0) then return (a.group or 0) < (c.group or 0) end
-                return a.name < c.name
+                return a.full < c.full
             end)
             rows[#rows + 1] = { key = b.key, people = people }
         end
@@ -154,7 +176,7 @@ function Report.Lines(result, L, inRaid)
         local names = ""
         local n = #row.people
         for i, m in ipairs(row.people) do
-            local item = m.name .. ((inRaid and m.group) and ("(" .. m.group .. ")") or "")
+            local item = m.label .. ((inRaid and m.group) and ("(" .. m.group .. ")") or "")
             local next = names == "" and item or (names .. ", " .. item)
             local rest = n - i
             -- Room for " +N" while others remain.

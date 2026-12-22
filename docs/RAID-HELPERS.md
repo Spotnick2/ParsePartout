@@ -1343,3 +1343,116 @@ A summoned boss (Mor Grayhoof) sends no `ENCOUNTER_END`; none is in the list.
 3. With auto loot, and with GlassPearls' faster loot: it goes too.
 4. A `/reload` while one waits: it comes back. Leave the dungeon with one waiting: the last line.
 5. GlassPearls' reminder on: our icon, no second line nor sound.
+
+## 12. Step 4c: the buffs you can cast, and who is missing them (#198)
+
+At a ready check, a small private panel: for each group buff **the player can cast**, who lacks it.
+A priest sees Fortitude, a mage Intellect. Nothing is sent, said or cast. Opt-in.
+
+### 12.1 What it shows
+
+- **The player's own buffs**, by class, each only when the character has learned a rank of it
+  (`C_SpellBook.IsSpellKnown(id, Player)` on the buff's ids, true for one of them):
+
+  | Class | Buff | Counts as having it | For |
+  |---|---|---|---|
+  | Priest | Fortitude | Power Word or Prayer, any rank | everyone |
+  | Priest | Divine Spirit | Divine Spirit or Prayer of Spirit, any rank | mana classes |
+  | Druid | Mark of the Wild | Mark or Gift, any rank | everyone |
+  | Mage | Arcane Intellect | Intellect or Brilliance, any rank | mana classes |
+  | Paladin | a Blessing | any one of the report's (9.1) | everyone |
+
+  Left out, as in 9.1: Shadow Protection, Battle Shout. The other classes have nothing to show:
+  the feature registers no event for them, and its option says so, greyed.
+- **One line per buff**: its icon, its name, the count, then the names by subgroup, most missing
+  first, so a group cast is an easy call: « Robustesse : 5 · G2 Garance, Odile, Pierrette · G5 Lucien, +1 ».
+  In a party, no subgroup. First names, the surname added only for members who share one (first names
+  aren't unique, Codex on #266); the full names on hover. The chat report does the same. A line keeps to one row: past its room, « +N », every name on hover.
+- **Four states, never mixed**:
+  - missing: named, the count in red;
+  - **expiring**: has it for less than `Consumables.SOON` (10 min; every one of these buffs lasts 60,
+    SpellDuration 71542): « 2 à renouveler », in orange, after the
+    missing, named on hover. The longest of the auras that count decides (two blessings, 2 and 40
+    min left: fine), and one whose expiry is secret, absent or 0 is a buff that runs. The secrecy is
+    read before any comparison. Orange shows on its own too, with nobody missing;
+  - **unknown**: a member whose auras can't be read (9.1's rule): « illisibles : 1 », in blue, never
+    named as missing, never remembered from an earlier read;
+  - dead, a ghost or offline: left out. A hunter feigning death (`UnitIsFeignDeath`) is alive.
+  Who a buff applies to comes first: an unreadable warrior isn't an unknown of Intellect's.
+- **All fine**: one green line, « Tout le monde a vos buffs », only when at least one learned buff was
+  checked on another member and nobody is missing, expiring or unknown. With unknowns and nobody
+  missing, the line says the unknowns.
+- **It says who lacks the buff, not that a cast will land**: a stronger one can refuse it.
+
+### 12.2 The panel
+
+- **Its own small frame on the free side of the game's ready check window**: under it when the
+  consumables panel is above (10.6), which is the usual case, or when that panel is off. It hides while
+  it has nothing to say (nobody else can have the buff). The two
+  features stay independent, neither hosts the other, and the ready buttons stay clear.
+- **One placement, in one function** (`MyBuffsLive.Place()`), called whenever either panel has drawn or
+  hidden, so the order of the two features' handlers never matters (Codex, F1). The consumables panel
+  is placed first, by its own rule. Then ours goes under the two of them, or above when the
+  consumables' went under, or on the other side when that one has no room, measured on the screen,
+  whatever each frame's scale. With neither, ours
+  hides for that layout: it's never clamped over the buttons or the other panel.
+- Both are children of `UIParent`, anchored to `ReadyCheckFrame`, which the game hides when the
+  player answers, before the check ends.
+- The addon's look (`Theme`), as the consumables panel's: its skin is shared, not copied.
+- It takes the hover for its tooltips, never a click. Casting from it needs secure buttons: that is
+  Buffy's work.
+
+### 12.3 When
+
+- `READY_CHECK`, whoever started it, out of combat, its payload never read; a second check starts
+  afresh. It goes at `READY_CHECK_FINISHED`, `GROUP_LEFT`, `PLAYER_REGEN_DISABLED`,
+  `PLAYER_LEAVING_WORLD` and Disable: the consumables panel's ends.
+- While it's up, and only then, **one refresh path**: `UNIT_AURA`, `GROUP_ROSTER_UPDATE`,
+  `UNIT_CONNECTION`, `UNIT_FLAGS`, `ADDON_RESTRICTION_STATE_CHANGED` and a 5 s ticker each ask for the
+  same one pending refresh, at most one every 0.5 s. Each is a full fresh read, the learned spells
+  included: no cache to go stale. The pending refresh and the ticker carry the check's own token, so
+  one from check A never lands in check B (F6).
+- **The group is the current one** (`GetNumGroupMembers()`, `IsInRaid()`), an instance group too: only
+  the chat report is tied to the home group, where it writes (F2). Alone: no panel.
+- `C_Secrets.ShouldAurasBeSecret()` true: everyone is unknown, nothing is walked.
+- Raids and dungeons, not the world; `/pp conso partout` opens it there too in dev builds.
+
+### 12.4 In the plugin
+
+- **LibGroupBuffs isn't embedded**, though the issue asked for it. Since then #205 brought what
+  this needs: `Report.Read` (the members, unknown apart from missing) and the generated ids. The
+  library is 7,800 lines, a window and addon messages, for a walk we have.
+- `Report.Walk` keeps each aura's expiry as the value (`ids[id] = expirationTime`, or true when it
+  can't be used; the longest when an id comes twice); `Report.Missing` reads only the keys.
+  It walks to the first empty index, 100 at most, instead of 40: a walk that never finds the end is
+  unknown, for the chat report too (F4). The feign death rule is `Report.Read`'s, so the chat report
+  gets it as well.
+- `Tools/raid_buffs.py` adds Divine Spirit to `BuffsData`, in its own list `MINE`: the chat report
+  keeps its five lines.
+- `Plugins/Raid/MyBuffs.lua`, pure: `Mine(class, known, data)`, `Read(members, buffs, now, soon)`,
+  `Names(people, most, L)`. `MyBuffsPanel.lua`: the drawing. `MyBuffsLive.lua`: the event, the reads
+  (`ReportLive`'s, shared), the placement. `MyBuffsDemo.lua`: the demo.
+- `Gate.CanBuff()`: the plugin doesn't load, and the option is greyed, for a class with none of them.
+- The feature `mybuffs`, its switch `raidMyBuffs`, off by default, on « Raid et donjons », under the
+  chat report's.
+- **With Buffy, Priestly, Magely or Wildly loaded** it still shows: it's opt-in, so whoever ticks it
+  wants it. The option's grey line says those addons show the same all the time.
+- `/pp demo buffs` (dev builds): each class; an invented raid with every state, a party, all buffed.
+
+### 12.5 Tests
+
+The pure core: each class and an unlearned buff; a warrior never listed for Intellect or Spirit; the
+group version counts; missing, expiring, unknown, dead and offline apart; the issue's example (20
+players, three missing over two subgroups, one unreadable: three and one); the groups' order; all
+fine only with no unknown. The client: shown and ended by each event, a second check fresh, a buff
+cast updates it, the throttle, a refresh left from an earlier check, secrets, the placement in both orders
+of the two features with the consumables panel above, under, moving, or off, nothing registered for a warrior or when off. Mutation-tested. The report's tests unchanged.
+
+### 12.6 In game (its PR)
+
+1. `/pp demo buffs`: the look, in both themes.
+2. On a priest, mage, druid or paladin in a dungeon: a check with a buff missing; cast it: the line
+   goes, then « Tout le monde a vos buffs ».
+3. The consumables panel on, then off.
+4. In a raid: the subgroups, a member far away or dead. Another member's expiry (M3 read the auras
+   plain; the expiry itself is unseen on others).
