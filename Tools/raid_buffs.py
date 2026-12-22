@@ -224,7 +224,7 @@ def main():
     if args.check:
         try:
             with open(OUT, encoding='utf-8', newline='') as f:
-                have = f.read()
+                have = f.read().replace('\r\n', '\n')  # a CRLF checkout is current too
         except FileNotFoundError:
             have = ''
         if have != text:

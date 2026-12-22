@@ -14,6 +14,8 @@ Release notes are in French first, then English.
   groupe, et chez qui il se termine bientôt. Il se met à jour pendant que vous buffez. Vous seul le voyez. À activer
   dans Options > Parse Partout > **Raid et donjons**.
 - **Buffs manquants à l'appel :** un chasseur qui feint la mort n'est plus compté comme mort.
+- **Préparation au combat :** la liste du chasseur Survie ne propose plus l'Huile des ténèbres,
+  affaiblie par Blizzard le 22 décembre.
 
 ---
 
@@ -26,6 +28,8 @@ Release notes are in French first, then English.
   whose is running out. It updates as you buff. Only you see it. Turn it on in Options > Parse
   Partout > **Raids and dungeons**.
 - **Missing buffs at the ready check:** a hunter feigning death no longer counts as dead.
+- **Raid preparation:** the Survival hunter's list no longer offers Shadow Oil, which Blizzard
+  weakened on December 22.
 
 ## v1.12.0
 

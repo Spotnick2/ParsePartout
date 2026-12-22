@@ -521,7 +521,7 @@ ParsePartout.ConsumablesData = {
         ["HUNTER.survival"] = {
             { "flask", { 274274, 274275, 13511 }, {} },
             { "food", { 250069, 250072 }, { "food_agility" } },
-            { "weapon", { 18262, 3824 }, { "stone" } },
+            { "weapon", { 18262 }, { "stone" } },
             { "agility", { 13452 }, { "agility" } },
             { "attackpower", { 12460 }, { "attackpower" } },
             { "mp5", { 250341 }, { "mp5" } },
