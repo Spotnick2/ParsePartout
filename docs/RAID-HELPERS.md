@@ -61,7 +61,7 @@ it, because they're used in town.
 | 2. The repair bot | #196 | On by default. **Announced by the engineer's own client** (the owner, 2026-12-20): it knows its own summon cast (22700, 1307385 or 1324661; the player's own spell id stays plain, M7) and tells the group by addon message (section 3.5, M6b), out of combat, once the Chat restriction is off; its delivery in a raid instance is part of #196's in-game check. A bot from a player without Parse Partout goes unseen. Seeing it (the owner's first choice, 2026-12-17, Stakeout's way) needs its NPC id, and every creature GUID read secret in raids and dungeons (M6c, 2026-12-20). The engineer's cast itself is unmeasured: the owner has no bot. |
 | 3. The raid tools bar | #206 | Native marks, ready check and countdown: they work for raiders without the addon too. Needs M6 (measured). Marking and targeting start from Stakeout's measurements (its `docs/FOREVER-PROBE.md`, sections 1, 5 and 9, and `range`): `SetRaidTarget` is protected and `TargetUnit` forbidden, so a mark is a secure `/tm` macro on the player's click; `/tm N` toggles and `/tm !N` keeps; a marked unit's index reads back secret. |
 | 4. The ready check | #205 (responses), #197, #198 | One hook on the ready check, three views. **4a (section 9): the missing buffs in raid chat, #205's first piece (the owner, 2026-12-19).** #205's responses need only M2 and can ship alone if M3 or M4 fail. #197 and #198 need M3 and M4; #198 embeds LibGroupBuffs. #205's preparation details come after #197 and #198. **4b (section 10): #197's plan.** |
-| 5. Dungeon and gear | #201, #200 | Independent and local; #201 follows GlassPearls' measured behaviour, #200 needs its generator. Either can move forward whenever a raid step waits for a measurement. |
+| 5. Dungeon and gear | #201, #200 | Independent and local; #201 follows GlassPearls' measured behaviour (section 11), #200 needs its generator. Either can move forward whenever a raid step waits for a measurement. |
 | 6. Cooldowns and recovery | #199, then #212, #202 | M8 closed the caster's announcement (M7) **during a boss** (2026-12-20), so #199 needs another design. #202 can stay local: each client sees a member come back to life by its own poll (M9) and sends nothing. #212 opens after the wipe (M10): it sends once the Chat restriction clears, and **delivery then is unmeasured** (M8), its first in-game check. |
 | 7. Healer mana | #204 | Display only (section 1): bars, and a colour or alpha curve for the threshold. M5 (2026-12-20): the assigned role is plain on `raidN`, and the alpha path takes on every member. |
 | 8. Plans and loot | #209, #210, #211, #213 | The largest: saved plans, revisions over the wire, timed prompts, one loot announcer. M10, M3 and M12 are measured (2026-12-20) and hold: plans go out before the pull, #213's list after the kill, once the Chat restriction clears. **Delivery at both moments is unmeasured** (M8 sent nothing between pulls): each one's first in-game check. |
@@ -1297,3 +1297,46 @@ From Astra's review and the owner's choices. The panel is the game's own look by
     game's dialog is unchanged.
   - The raid tools bar and the group board's toast are glass whatever the choice, as before.
   - The glass of the game's own ready check window is Glass UI's work (GlassUI #144).
+
+## 11. Step 5a: the Real left on a dungeon boss (#201)
+
+Each boss of eight dungeons gives every character a Tarnished Undermine Real (currency 3469) once a
+day, as a row on its corpse. GlassPearls reminds of it in text; the owner asked for a visual too
+(2026-12-22): **the currency's icon, glowing, at the top centre of the screen with the message, from
+the end of the fight until it's looted**.
+
+### 11.1 What it does
+
+- **Where**: the listed dungeons, from level 52, nothing at the currency's cap. The list is
+  GlassPearls' (`Tools/reals/bosses.csv`, checked there against DungeonEncounter), at the commit
+  `Tools/real_bosses.py` pins.
+- **A boss waits** from its `ENCOUNTER_END` (success) unless its Real was taken since the last daily
+  reset. It stops waiting when:
+  - its Real is taken: a cleared Real row paired with a gain, in either order, marked done until the
+    reset;
+  - its own corpse is read whole with no Real on it (not for a Real that one of two corpses holds);
+  - a gain has no row to explain it for 2 s and one boss alone waits: another addon's fast loot took
+    it before our read. Not marked done. With several waiting it can't say which, so they stay;
+  - the player right-clicks the icon, or leaves the dungeon (a last chat line says so).
+- **The icon** (56 px, 150 under the top) shows whenever a boss waits and the player isn't in a fight,
+  so at the fight's end, and comes back after each later one. Its glow is the action bars' own proc
+  ring (`ActionButtonSpellAlertTemplate`, its loop played by us); without the template, the icon alone.
+- **The chat line and the raid warning's sound** come once per boss, 8 s after the kill and out of
+  combat: time to loot first.
+- **GlassPearls**: while its own reminder is on (`GlassPearls.Reals.enabled`), ours is the icon alone.
+- **A /reload, or a ghost running back in**, keeps the bosses waiting for 30 min. Their names aren't
+  saved (a display string): « un boss ».
+- Nothing is looted, clicked or sent. Off by default, its switch `raidReal`.
+
+The events and the loot rows are GlassPearls' measure (LootBossProbe, 71346, Lower Blackrock Spire).
+A summoned boss (Mor Grayhoof) sends no `ENCOUNTER_END`; none is in the list.
+
+### 11.2 In game (its PR)
+
+1. `/pp demo real`, anywhere: the icon, its glow, the two lines; nothing it covers matters there. The
+   tooltip; a right click hides it.
+2. The option on, a listed dungeon: kill a boss, wait: the icon at the fight's end, then the line and
+   the sound. Pull a pack: it leaves, then comes back. Loot the Real: it goes at once.
+3. With auto loot, and with GlassPearls' faster loot: it goes too.
+4. A `/reload` while one waits: it comes back. Leave the dungeon with one waiting: the last line.
+5. GlassPearls' reminder on: our icon, no second line nor sound.

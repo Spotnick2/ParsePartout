@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.13.0",
+        fr = {
+            "• |cffe8b03aNouveau : n'oubliez plus vos Réals de Terremine ternis.|r Dans les donjons dont chaque boss en donne un par jour, à partir du niveau 52, l'icône de la monnaie brille en haut de l'écran dès la fin du combat, jusqu'à ce que vous preniez le vôtre. Un clic droit la masque. À activer dans Options > Parse Partout > |cffe8b03aRaid et donjons|r.",
+        },
+        en = {
+            "• |cffe8b03aNew: no more forgotten Tarnished Undermine Reals.|r In the dungeons whose bosses each give one a day, from level 52, the currency's icon glows at the top of the screen as soon as the fight ends, until you loot yours. A right click hides it. Turn it on in Options > Parse Partout > |cffe8b03aRaids and dungeons|r.",
+        },
+    },
+    {
         version = "1.12.0",
         fr = {
             "• |cffe8b03aNouveau : votre préparation à l'appel.|r Dans un raid, à chaque appel, un panneau au-dessus de la fenêtre du jeu vous montre ce qui est actif et pour combien de temps, ce qui attend dans vos sacs et ce qui manque : flacon, nourriture, élixirs, armes, Pierre de soins. Il donne aussi votre spécialisation, le biome du raid et votre durabilité, et vous avertit d'un objet cassé, d'un emplacement vide au niveau maximal ou de la carotte de la monture restée en place. Vous seul le voyez. La liste est celle de votre spécialisation, d'après les guides de Wowhead : cochez ce que vous voulez vérifier dans Options > Parse Partout > |cffe8b03aPréparation au combat|r. Activé d'office pour les raiders et les rangs au-dessus ; les autres peuvent l'activer. Chaque personnage a ses réglages.",

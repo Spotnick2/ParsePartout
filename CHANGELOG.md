@@ -3,6 +3,20 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.13.0
+
+- **Nouveau : n'oubliez plus vos Réals de Terremine ternis.** Dans les donjons dont chaque boss
+  en donne un par jour, à partir du niveau 52, l'icône de la monnaie brille en haut de l'écran dès
+  la fin du combat, jusqu'à ce que vous preniez le vôtre. Un clic droit la masque. À activer dans
+  Options > Parse Partout > **Raid et donjons**.
+
+---
+
+- **New: no more forgotten Tarnished Undermine Reals.** In the dungeons whose bosses each give one
+  a day, from level 52, the currency's icon glows at the top of the screen as soon as the fight ends,
+  until you loot yours. A right click hides it. Turn it on in Options > Parse Partout > **Raids and
+  dungeons**.
+
 ## v1.12.0
 
 - **Nouveau : votre préparation à l'appel.** Dans un raid, à chaque appel, un panneau
