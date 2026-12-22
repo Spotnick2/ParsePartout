@@ -9,6 +9,11 @@ Release notes are in French first, then English.
   en donne un par jour, à partir du niveau 52, l'icône de la monnaie brille en haut de l'écran dès
   la fin du combat, jusqu'à ce que vous preniez le vôtre. Un clic droit la masque. À activer dans
   Options > Parse Partout > **Raid et donjons**.
+- **Nouveau : à qui il manque vos buffs.** Prêtres, druides, mages et paladins : à chaque appel, en
+  raid et en donjon, un petit panneau vous dit à qui il manque un buff que vous savez lancer, par
+  groupe, et chez qui il se termine bientôt. Il se met à jour pendant que vous buffez. Vous seul le voyez. À activer
+  dans Options > Parse Partout > **Raid et donjons**.
+- **Buffs manquants à l'appel :** un chasseur qui feint la mort n'est plus compté comme mort.
 
 ---
 
@@ -16,6 +21,11 @@ Release notes are in French first, then English.
   a day, from level 52, the currency's icon glows at the top of the screen as soon as the fight ends,
   until you loot yours. A right click hides it. Turn it on in Options > Parse Partout > **Raids and
   dungeons**.
+- **New: who is missing your buffs.** Priests, druids, mages and paladins: at each ready check, in
+  raids and dungeons, a small panel tells you who is missing a buff you can cast, by group, and
+  whose is running out. It updates as you buff. Only you see it. Turn it on in Options > Parse
+  Partout > **Raids and dungeons**.
+- **Missing buffs at the ready check:** a hunter feigning death no longer counts as dead.
 
 ## v1.12.0
 

@@ -80,6 +80,17 @@ ns.BuffsData = {
             [1213408] = true,  -- Blessing of Kings
         } },
     },
+    -- The player's own buffs besides (#198): never in the report.
+    MINE = {
+        { key = "spirit", class = "PRIEST", ids = {
+            [14752] = true,  -- Divine Spirit
+            [14818] = true,  -- Divine Spirit
+            [14819] = true,  -- Divine Spirit
+            [16875] = true,  -- Divine Spirit
+            [27681] = true,  -- Prayer of Spirit
+            [27841] = true,  -- Divine Spirit
+        } },
+    },
     FOOD = {
         [18125] = true,  -- Blessed Sunfruit
         [18141] = true,  -- Blessed Sunfruit Juice

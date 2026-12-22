@@ -587,6 +587,11 @@ local function skin(f)
     for _, card in ipairs(f.cards) do card.base:SetColorTexture(0, 0, 0, glass and Row.SHADE or 0) end
 end
 
+-- The player's buffs' panel wears the same (MyBuffsPanel.lua, #198): a frame
+-- with `line`, `shade` and `cards`, each with its `base`.
+Row.Dress, Row.Skin, Row.Hover, Row.Paint = dress, skin, hover, paint
+Row.COLORS = { GREEN = GREEN, ORANGE = ORANGE, RED = RED, MIST = MIST, GREY = GREY }
+
 -- A new panel on `parent`, hidden: :Draw(tiles, head) shows it. It's placed by
 -- its bottom, so it grows upward.
 function Row.New(parent)

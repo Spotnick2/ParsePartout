@@ -29,7 +29,7 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 - **Les aides de raid et de donjon** : une extension chargée seulement là où l'une de ses aides
   est active. Le rappel de réparer en entrant dans un raid ; la **barre d'outils de raid**
   (marques, marqueurs au sol, appel, pull, signaux) ; les **buffs manquants**, annoncés à
-  l'appel ; **vos consommables**, vérifiés à l'appel ; le **Réal de Terremine terni** laissé sur
+  l'appel ; **vos buffs**, et à qui ils manquent ; **vos consommables**, vérifiés à l'appel ; le **Réal de Terremine terni** laissé sur
   un boss de donjon.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
@@ -484,6 +484,14 @@ groupe dans un raid. Le bouton **Buffs** de la barre fait de même hors combat, 
 d'appel. Jamais en combat ; un membre dont les buffs ne se lisent pas est compté à part, jamais nommé. Désactivé
 par défaut : page **Raid et donjons**.
 
+**Vos buffs à l'appel.** Prêtres, druides, mages et paladins : à chaque appel, en raid et en donjon, un
+petit panneau près de la fenêtre du jeu vous dit à qui il manque un buff que vous savez lancer
+(Robustesse et Esprit divin, Marque du fauve, Intelligence, une Bénédiction), par groupe, celui qui
+en manque le plus d'abord, et à qui il reste moins de 10 minutes. Un membre dont les buffs ne se lisent
+pas est compté à part ; les noms complets sont au survol. Le panneau se met à jour pendant que vous
+buffez. Vous seul le voyez, et rien n'est lancé à votre place. Désactivé par défaut : page
+**Raid et donjons**.
+
 **Le Réal de Terremine terni.** Les Profondeurs et le pic Rochenoire, Hache-Tripes, la
 Scholomance, Stratholme, le Temple englouti, le Repaire des Noiregueules et la terrasse du Façonneur : chaque boss y
 donne un Réal par jour à chaque personnage. À partir du niveau 52, si vous n'avez pas encore pris le vôtre, l'icône de la monnaie
@@ -618,6 +626,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Avertir de réparer en entrant dans un raid** | coché |
 | | **Seuil d'usure** : sous 25 %, 50 % ou 75 % | sous 50 % |
 | | **Annoncer les buffs manquants à l'appel** | décoché |
+| | **Me montrer à qui il manque mes buffs à l'appel** | décoché |
 | | **Me rappeler le Réal de Terremine terni laissé sur un boss** | décoché |
 | Barre d'outils de raid | **Activer la barre d'outils de raid** | décoché |
 | | **Afficher dans :** Raids, Donjons, Monde extérieur | Raids |
@@ -767,7 +776,7 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 - **The raid and dungeon helpers**: an extension loaded only where one of its helpers is on.
   The reminder to repair when you enter a raid; the **raid tools bar** (marks, ground markers,
   ready check, pull, pings); the **missing buffs**, announced at the ready check; **your
-  consumables**, checked at the ready check; the **Tarnished Undermine Real** left on a dungeon
+  buffs**, and who is missing them; **your consumables**, checked at the ready check; the **Tarnished Undermine Real** left on a dungeon
   boss.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
@@ -1188,6 +1197,13 @@ per buff, each name followed by its group in a raid. The bar's **Buffs** button 
 of combat, without a ready check. Never in combat; a member whose buffs can't be read is counted apart, never named. Off
 by default: the **Raids and dungeons** page.
 
+**Your buffs at the ready check.** Priests, druids, mages and paladins: at each ready check, in raids
+and dungeons, a small panel by the game's window tells you who is missing a buff you can cast
+(Fortitude and Divine Spirit, Mark of the Wild, Intellect, a Blessing), by group, the one missing
+the most first, and who has less than 10 minutes left. A member whose buffs can't be read is counted
+apart; every name is on hover. The panel updates as you buff. Only you see it, and nothing is cast for
+you. Off by default: the **Raids and dungeons** page.
+
 **The Tarnished Undermine Real.** Blackrock Depths and Spire, Dire Maul, Scholomance, Stratholme,
 the Sunken Temple, Blackmaw Hold and The Shaper's Terrace: each boss there gives every character one
 Real a day. From level 52, if you haven't taken yours yet, the currency's icon glows at the top of
@@ -1317,6 +1333,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **Warn me to repair when I enter a raid** | ticked |
 | | **Durability threshold**: below 25%, 50% or 75% | below 50% |
 | | **Announce missing buffs at the ready check** | unticked |
+| | **Show me who is missing my buffs at the ready check** | unticked |
 | | **Remind me of a Tarnished Undermine Real left on a boss** | unticked |
 | Raid tools bar | **Turn on the raid tools bar** | unticked |
 | | **Show in:** Raids, Dungeons, Open world | Raids |

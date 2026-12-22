@@ -39,6 +39,15 @@ local function home()
     return rawget(_G, "LE_PARTY_CATEGORY_HOME") or 1
 end
 
+-- Whether the client keeps the auras secret now (in a fight, at a boss).
+function Live.AurasSecret()
+    local secrets = rawget(_G, "C_Secrets")
+    local should = type(secrets) == "table" and secrets.ShouldAurasBeSecret
+    if type(should) ~= "function" then return false end
+    local ok, v = pcall(should)
+    return not ok or API.IsSecret(v) or v == true
+end
+
 -- Why a report can't go now, or nil.
 local function refusal()
     if not active then return "off" end
@@ -47,16 +56,11 @@ local function refusal()
         return "permission"
     end
     if not isTrue(IsInGroup, home()) then return "group" end
-    local secrets = rawget(_G, "C_Secrets")
-    local should = type(secrets) == "table" and secrets.ShouldAurasBeSecret
-    if type(should) == "function" then
-        local ok, v = pcall(should)
-        if not ok or API.IsSecret(v) or v == true then return "secret" end
-    end
+    if Live.AurasSecret() then return "secret" end
     return nil
 end
 
--- The client's reads, for Report.Read.
+-- The client's reads, for Report.Read (MyBuffsLive.lua's too, #198).
 local function group(unit)
     local i = unit:match("^raid(%d+)$")
     if not i then return nil end
@@ -67,12 +71,15 @@ local READS = {
     exists = function(u) return UnitExists(u) end,
     connected = function(u) return UnitIsConnected(u) end,
     dead = function(u) return UnitIsDeadOrGhost(u) end,
+    feign = function(u) return UnitIsFeignDeath(u) end,
     class = function(u) local _, token = UnitClass(u); return token end,
     visible = function(u) return UnitIsVisible(u) end,
     name = function(u) return (UnitName(u)) end,
     group = group,
     aura = function(u, i) return C_UnitAuras.GetAuraDataByIndex(u, i, "HELPFUL") end,
 }
+
+Live.READS = READS
 
 -- The lines for the group now (tests read them; Post sends them).
 function Live.Lines()

@@ -103,6 +103,7 @@ end
 -- The choice, or Glass UI's look, changed: what's up is drawn again.
 function Theme.Changed()
     PP.RaidGate.Apply("consumables")
+    PP.RaidGate.Apply("mybuffs")
     PP.ConsumablesOwn.Tell()
     PP.Options.Refresh()
 end

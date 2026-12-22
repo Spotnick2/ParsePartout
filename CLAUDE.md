@@ -434,6 +434,15 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   game's proc glow, the chat line and the sound; the icon alone while GlassPearls' own reminder is
   on). Per character in `ParsePartoutDB.raidReals[guid]`. Its switch `raidReal`, off by default;
   `/pp demo real` (dev builds).
+- **Who is missing the player's buffs (#198), `docs/RAID-HELPERS.md` section 12:** at a ready check in
+  a raid or dungeon, a private panel for priests, druids, mages and paladins. In the raid plugin:
+  **`MyBuffs.lua`** (pure: the learned buffs, who is missing, running out or unknown),
+  **`MyBuffsPanel.lua`** (the drawing, in the consumables panel's dress), **`MyBuffsLive.lua`** (one
+  throttled refresh per check; `Place()`, the one placement around the game's window and the
+  consumables' panel, which calls it too), **`MyBuffsDemo.lua`** (`/pp demo buffs`, dev builds). The
+  members come from `Report.Read` with `ReportLive.READS`; LibGroupBuffs isn't embedded. Its switch
+  `raidMyBuffs`, off by default; `Gate.CanBuff()` keeps it from loading for the other classes.
+  Tests: `tests\test_raid_mybuffs.lua`.
 - **The guild on the world map (#173), `docs/GUILD-MAP.md`:** how many guildmates are online in
   each zone, from the roster's zone text alone (never a position; nothing sent). **`GuildMap.lua`**
   (the core, pure: places, a bubble per direct child of the map shown, the corner badge),

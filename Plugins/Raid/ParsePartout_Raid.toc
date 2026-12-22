@@ -23,6 +23,10 @@ ConsumablesHead.lua
 ConsumablesRow.lua
 ConsumablesLive.lua
 ConsumablesDemo.lua
+MyBuffs.lua
+MyBuffsPanel.lua
+MyBuffsLive.lua
+MyBuffsDemo.lua
 RealData.lua
 Real.lua
 RealLive.lua
