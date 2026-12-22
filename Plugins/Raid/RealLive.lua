@@ -24,6 +24,7 @@ ns.RealLive = Live
 Live.SIZE = 168           -- the owner, 2026-12-22: three times the first, four was too much
 Live.TOP = -150            -- under the zone's name and the error lines
 Live.GLOW = 1.4            -- the ring's size, times the icon's (the action bars')
+Live.INSET = 0.08          -- the icon drawn in by this much a side: the ring's round corners cover its square ones
 Live.SOUND = 8959          -- SOUNDKIT.RAID_WARNING
 Live.ICON = 133799         -- the currency's own (CurrencyTypes), while it can't be read
 Live.EVENTS = { "ENCOUNTER_END", "LOOT_READY", "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_CLOSED",
@@ -133,6 +134,10 @@ local function ensureFrame()
         glow.ProcStartFlipbook:Hide()
         glow:EnableMouse(false)
         frame.glow = glow
+        local inset = Live.SIZE * Live.INSET
+        frame.icon:ClearAllPoints()
+        frame.icon:SetPoint("TOPLEFT", inset, -inset)
+        frame.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
     end
     frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     frame.title:SetPoint("TOP", frame, "BOTTOM", 0, -14)
