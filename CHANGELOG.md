@@ -23,6 +23,7 @@ Release notes are in French first, then English.
 - **Buffs manquants à l'appel :** un chasseur qui feint la mort n'est plus compté comme mort.
 - **Préparation au combat :** la liste du chasseur Survie ne propose plus l'Huile des ténèbres,
   affaiblie par Blizzard le 22 décembre.
+- **Le nom d'un objet dans l'autre langue :** 17 noms anglais de plus, ajoutés par le serveur.
 
 ---
 
@@ -43,6 +44,7 @@ Release notes are in French first, then English.
 - **Missing buffs at the ready check:** a hunter feigning death no longer counts as dead.
 - **Raid preparation:** the Survival hunter's list no longer offers Shadow Oil, which Blizzard
   weakened on December 22.
+- **An item's name in the other language:** 17 more English names, added by the server.
 
 ## v1.12.0
 

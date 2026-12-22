@@ -10,7 +10,10 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.12.0** (2026-12-21: the player's own consumables at the ready check, #197, PRs
+**Status: v1.13.0** (2026-12-22: the Real left on a dungeon boss, #201, #270, PRs #265, #271; who is
+missing the player's buffs at a ready check, #198, PR #266; the leader's ready check panel, #205,
+PR #269; the ready check panels' glass at least 95 % opaque).
+v1.12.0 (2026-12-21: the player's own consumables at the ready check, #197, PRs
 #258, #259; its UX pass, #260, #262, PRs #261, #263: the header, the equipment's warnings, the
 look option `Theme.lua`, `/pp conso partout` in dev builds).
 v1.11.0 (2026-12-19: the raid tools bar, #206, PRs #228, #230, #232, #244, #246:

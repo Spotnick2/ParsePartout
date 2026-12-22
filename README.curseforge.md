@@ -129,6 +129,21 @@ at the level cap or the mount's carrot left on. Only you see it. The list is you
 guides: tick what you want checked in Options > Parse Partout > **Raid preparation**. On by default
 for raiders and the ranks above.
 
+**Who is missing your buffs?** Priests, druids, mages and paladins can have a second small panel, in
+raids and dungeons: who is missing a buff you can cast, by group, and whose is running out. It
+updates as you buff.
+
+**Who isn't ready, and why?** For the raid leader and assistants, in raids: who is holding the raid
+up (not ready, dead, offline, waiting) beside the missing buffs and food, by player and by buff. The
+result stays up; `/pp check` opens it again. Both are off by default: Options > Parse Partout >
+**Ready check**.
+
+## No Real left behind
+
+In the dungeons whose bosses each give one **Tarnished Undermine Real** a day, from level 52, the
+currency's icon glows on your screen as soon as the fight ends, until you loot yours. A right click
+hides it, Alt + left-click moves it. On by default.
+
 ## Ding! Level 60
 
 When a guildmate reaches level 60, the fanfare plays and your chat says who. Already running
@@ -152,9 +167,13 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.12.0
+## New in 1.13.0
 
-**Your preparation at the ready check** (see above), on by default for raiders and the ranks above,
+**The Tarnished Undermine Real's reminder**, on by default, **who is missing your buffs** and **who
+isn't ready, and why** (see above), the last two to turn on in the new **Ready check** options page.
+With the glass look, the ready check panels are now nearly opaque, readable over anything.
+
+1.12.0 brought **your preparation at the ready check**, on by default for raiders and the ranks above,
 and a **Look** option for its panel: **Automatic** wears Glass UI's glass when Glass UI dresses
 Parse Partout, the game's look otherwise; **WoW Forever** is always the game's; **Glass** is always
 glass, Glass UI's or our own. The missing buffs at the ready check now count Plated Armorfish and Fizzy Energy Drink as combat food.
@@ -348,6 +367,21 @@ la carotte de la monture restée en place. Vous seul le voyez. La liste est cell
 guides de Wowhead : cochez ce que vous voulez vérifier dans Options > Parse Partout > **Préparation
 au combat**. Activé d'office pour les raiders et les rangs au-dessus.
 
+**À qui il manque vos buffs ?** Prêtres, druides, mages et paladins peuvent avoir un second petit
+panneau, en raid et en donjon : à qui il manque un buff que vous savez lancer, par groupe, et chez
+qui il se termine bientôt. Il se met à jour pendant que vous buffez.
+
+**Qui n'est pas prêt, et pourquoi ?** Pour le chef de raid et ses assistants, dans les raids : ceux
+qui retiennent le raid (pas prêts, morts, hors ligne, en attente) à côté des buffs et de la
+nourriture qui manquent, par joueur et par buff. Le résultat reste affiché ; `/pp appel` le rouvre.
+Les deux sont désactivés par défaut : Options > Parse Partout > **Appel**.
+
+## Aucun Réal oublié
+
+Dans les donjons dont chaque boss donne un **Réal de Terremine terni** par jour, à partir du niveau
+52, l'icône de la monnaie brille à l'écran dès la fin du combat, jusqu'à ce que vous preniez le
+vôtre. Un clic droit la masque, Alt + clic gauche la déplace. Activé par défaut.
+
 ## Ding ! Niveau 60
 
 Quand un membre atteint le niveau 60, la fanfare joue et votre discussion dit qui. GuildSpy est
@@ -372,9 +406,14 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.12.0
+## Nouveau dans la 1.13.0
 
-**Votre préparation à l'appel** (voir plus haut), activée d'office pour les raiders et les rangs
+**Le rappel du Réal de Terremine terni**, activé par défaut, **à qui il manque vos buffs** et **qui
+n'est pas prêt, et pourquoi** (voir plus haut), ces deux-là à activer dans la nouvelle page d'options
+**Appel**. Avec l'apparence Verre, les panneaux de l'appel sont maintenant presque opaques, lisibles
+sur n'importe quel décor.
+
+La 1.12.0 a apporté **votre préparation à l'appel**, activée d'office pour les raiders et les rangs
 au-dessus, et une option **Apparence** pour son panneau : **Automatique** prend le verre de Glass UI
 quand Glass UI habille Parse Partout, l'apparence du jeu sinon ; **WoW Forever**, toujours celle du
 jeu ; **Verre**, toujours le verre, celui de Glass UI ou le nôtre. Les buffs manquants à l'appel comptent maintenant le Poisson cuirassé et
