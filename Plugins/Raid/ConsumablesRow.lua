@@ -38,7 +38,7 @@ Row.READY = 26         -- the one line when everything is ready
 Row.CARD = 28          -- a warning's line, the space under it included
 Row.LIFT = 0.4         -- how much lighter a warning's item name is than its quality's colour
 Row.SHADE = 0.35       -- the glass's darker band behind the texts
-Row.DENSER = 0.05      -- this panel's glass, a little more opaque than the theme's (#262)
+Row.OPAQUE = 0.95      -- the ready check panels' glass, at least (the owner, 2026-12-22: read over anything)
 Row.SPLIT = 3          -- the items of one reason with a line each
 
 local GREEN, ORANGE, RED = { 0.45, 0.9, 0.45 }, { 1, 0.55, 0.1 }, { 1, 0.35, 0.3 }
@@ -576,7 +576,7 @@ local function skin(f)
     if glass then
         local tint, smoke = PP.Theme.Body()
         pcall(PP.Glass.SetSurfaceTint, f.glass.surface, tint[1], tint[2], tint[3], tint[4])
-        f.glass.smoke:SetColorTexture(smoke[1], smoke[2], smoke[3], math.min(1, smoke[4] + Row.DENSER))
+        f.glass.smoke:SetColorTexture(smoke[1], smoke[2], smoke[3], math.max(smoke[4], Row.OPAQUE))
     end
     local c = glass and PP.Theme.Accent() or PP.Theme.GOLD
     f.line:SetColorTexture(c[1], c[2], c[3], 0.7)

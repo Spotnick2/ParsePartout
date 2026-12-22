@@ -1293,9 +1293,9 @@ From Astra's review and the owner's choices. The panel is the game's own look by
     (small text over a bright zone), and its `LookChanged` redraws the panel. Its
     button feedback isn't: the panel has no button.
   - In the glass, a darker band (`Row.SHADE`) behind the header's texts and under each warning, for
-    bright or moving scenery; none on the game's dark dialog. This panel's backing is a further 5
-    points more opaque (`Row.DENSER`, #262: a nameplate's text read through it in game); the
-    game's dialog is unchanged.
+    bright or moving scenery; none on the game's dark dialog. The backing of all three ready
+    check panels is 95 % opaque at least (`Row.OPAQUE`, the owner, 2026-12-22: whatever is behind
+    must not read through); the game's dialog is unchanged.
   - The raid tools bar and the group board's toast are glass whatever the choice, as before.
   - The glass of the game's own ready check window is Glass UI's work (GlassUI #144).
 
@@ -1482,7 +1482,8 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
   always in the same column), then those whose
   buffs can't be read, « buffs inconnus », never missing. Someone waiting and unbuffed is in both. The
   checks are the chat report's (9.1): the class buffs whose class is in the group and a combat food.
-- **« Manquants par buff »**, under it: each buff's icon and how many lack it, their names on hover.
+- **« Manquants par buff »**, under it: each buff's icon and how many lack it, their names on hover. The hover also lights their rows
+  above; a member's hover lights their row in both sections.
 - **Nothing in either**: a compact panel, one green line, « Les 40 joueurs sont prêts ». Someone dead,
   offline, late or unknown keeps it from appearing (F7).
 - **« Tous les joueurs (40) »** shows everyone by subgroup, with marks and icons, and
@@ -1525,7 +1526,8 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
   game's window goes, so it isn't tied to it, and the consumables' and the player's buffs' panels keep
   theirs. By default at the right of the screen's middle, clear of the ready check window.
 - One column a section up to 15 rows, then two of the same height; past 30, « et N de plus ». Everyone: ten
-  rows a column, up to four columns. **A panel wider or taller than the screen shrinks to fit**, so no row is
+  rows a column, up to four columns. **A panel wider or taller than the screen shrinks to fit** (again when the screen or
+  the UI scale changes), so no row is
   out of reach (Codex on #269).
 - Buttons: the view's, and close. The addon's look (`Theme`). **No button to start a
   check**, though the issue asked for one: with the chat report on, it would post to the group from a

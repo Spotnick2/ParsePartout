@@ -17,6 +17,8 @@ Release notes are in French first, then English.
   appel, un panneau montre ceux qui retiennent le raid (pas prêts, morts, hors ligne, en attente) et
   les buffs et la nourriture qui manquent, par joueur et par buff. Le résultat reste affiché ; `/pp appel` le rouvre. Vous
   seul le voyez. À activer dans Options > Parse Partout > **Appel**.
+- **Apparence Verre :** les panneaux de l'appel sont presque opaques (95 %), lisibles quel que soit le
+  décor derrière.
 - **Options :** les trois aides de l'appel ont maintenant leur page, **Appel**.
 - **Buffs manquants à l'appel :** un chasseur qui feint la mort n'est plus compté comme mort.
 - **Préparation au combat :** la liste du chasseur Survie ne propose plus l'Huile des ténèbres,
@@ -36,6 +38,7 @@ Release notes are in French first, then English.
   panel shows who is holding the raid up (not ready, dead, offline, waiting) and the missing buffs
   and food, by player and by buff. The result stays up; `/pp check` opens it again. Only you see it. Turn it on in
   Options > Parse Partout > **Ready check**.
+- **Glass look:** the ready check panels are nearly opaque (95%), readable whatever is behind them.
 - **Options:** the three ready check helpers now have their own page, **Ready check**.
 - **Missing buffs at the ready check:** a hunter feigning death no longer counts as dead.
 - **Raid preparation:** the Survival hunter's list no longer offers Shadow Oil, which Blizzard

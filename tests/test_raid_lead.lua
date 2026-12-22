@@ -477,6 +477,7 @@ local function slot(r, i) local p = { fp.cards[r].icons[i]:GetPoint() } return f
 check(slot(1, 2) and slot(1, 2) == slot(2, 2) and slot(2, 1) < slot(2, 2), "    a buff in the same column on every row")
 check(not slot(1, 1), "    an empty place for the one had")
 check(fp.cards[1]:GetWidth() >= slot(1, 2) + 16, "    the row wide enough for the last")
+check(fp.cards[1]:GetWidth() >= #fp.data.buffs * ns.LeadPanel.CELL, "    and as wide as the strip under it")
 G.raid3.auras = { FORT, FOOD, INT }
 WoW.fire("UNIT_FLAGS", "raid3")
 WoW.advance(1)
@@ -510,6 +511,17 @@ local sc = fp:GetScale()
 check(sc < 1 and fp:GetWidth() * sc <= W - 2 * LP.EDGE + 0.01, "  a narrow one: shrunk to fit")
 local pt = { fp:GetPoint() }
 check(math.abs(pt[4] * sc - 70) < 0.01 and math.abs(pt[5] * sc - 400) < 0.01, "    at the same place")
+W = 1600
+WoW.fire("DISPLAY_SIZE_CHANGED")
+eq(fp:GetScale(), 1, "    the window widened, nothing redrawn: full size again")
+W = fp:GetWidth() - 200
+WoW.fire("UI_SCALE_CHANGED")
+check(fp:GetScale() < sc and fp:GetWidth() * fp:GetScale() <= W - 2 * LP.EDGE + 0.01, "    the UI's scale raised: refitted")
+fp:Hide()
+W = 1600
+WoW.fire("DISPLAY_SIZE_CHANGED")
+check(fp:GetScale() < 1, "    hidden: nothing heard")
+fp:Show()
 W, H = 1600, 200
 fp:Draw(fp.data)
 check(fp:GetScale() < 1 and fp:GetHeight() * fp:GetScale() <= H - 2 * LP.EDGE + 0.01, "    a low one too")
@@ -533,13 +545,39 @@ cell:GetScript("OnEnter")(cell)
 for _, want in ipairs({ "Bastien Roc", "En attente", "Il manque : Robustesse", "Il manque : Nourriture" }) do
     check(tipText():find(want, 1, true), "  on hover: " .. want .. " in " .. tipText())
 end
+local function lit()
+    local out = {}
+    for _, r in ipairs(fp.cards) do if r:IsShown() and r.glow:IsShown() then out[#out + 1] = r.list .. ":" .. r.name:GetText() end end
+    return table.concat(out, " ")
+end
+eq(lit(), "attention:Bastien prep:Bastien", "    their row lit in both lists")
+cell:GetScript("OnLeave")(cell)
+eq(lit(), "", "    and out on leaving")
 local food = fp.buffs[2]
 food:GetScript("OnEnter")(food)
+eq(lit(), "prep:Bastien", "  a buff's hover: those who lack it lit, in the preparation alone")
 check(tipText():find("Nourriture", 1, true) and tipText():find("Bastien Roc", 1, true) and not tipText():find("Colombe", 1, true), "  a buff's hover: who lacks it")
 G.raid3.auras = { FORT, INT }
 WoW.fire("UNIT_AURA", "raid3")
 WoW.advance(1)
 check(tipText():find("Colombe Azur", 1, true), "    and follows")
+eq(lit(), "prep:Bastien prep:Colombe", "    the lit rows too")
+food:GetScript("OnLeave")(food)
+eq(lit(), "", "    and out on leaving")
+do      -- one short name lacking five buffs: the row as wide as the strip
+    local row = { m = { unit = "raid1", label = "Zo", class = "ROGUE" }, kind = "ready", answer = "ready", missing = {} }
+    local data = { rows = { row }, counts = { ready = 1 }, attention = {}, prep = { row }, buffs = {}, total = 1 }
+    for i, key in ipairs({ "fortitude", "wild", "intellect", "blessing", "food" }) do
+        row.missing[i], data.buffs[i] = key, { key = key, rows = { row } }
+    end
+    fp:Draw(data)
+    eq(fp.cards[1]:GetWidth(), 5 * LP.CELL, "one short row: as wide as the strip")
+    LP.all = true
+    fp:Draw(data)
+    local p = { fp.cards[1].icons[5]:GetPoint() }
+    check(fp.cards[1]:GetWidth() >= p[2] + 16, "  everyone's: room for its five icons")
+    LP.all = false
+end
 local f = panel()
 f.GetLeft, f.GetTop = function() return 120 end, function() return 640 end
 f:GetScript("OnDragStart")(f)
@@ -563,6 +601,13 @@ ns.ConsumablesRow.Skin = function(x) skins = skins + (x == f and 1 or 0); return
 PP.Theme.Changed()
 eq(skins, 1, "  the look too")
 ns.ConsumablesRow.Skin = skinWas
+WoW.fire("GROUP_LEFT")
+
+start()
+PP.Theme.Preview("glass")
+f:Draw(f.data)
+eq(f.glass.smoke._color[4], 0.95, "the glass: 95% opaque here too")
+PP.Theme.Preview(nil)
 WoW.fire("GROUP_LEFT")
 
 -- The options and the demo.

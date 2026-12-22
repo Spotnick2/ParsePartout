@@ -74,9 +74,16 @@ local function classColor(m)
     return 1, 1, 1
 end
 
+-- Lights the rows `pick` chooses, puts the others out; nil: none.
+local function light(f, pick)
+    for _, c in ipairs(f.cards) do c.glow:SetShown(pick ~= nil and c.data ~= nil and pick(c)) end
+end
+
+-- A member's hover: their tooltip, and their row lit in both lists.
 local function tip(c)
     local row = c.data
     if not row then return end
+    light(c.panel, function(other) return other.data == row end)
     GameTooltip:SetOwner(c, "ANCHOR_BOTTOM")
     GameTooltip:SetText(row.m.full or "?", 1, 0.82, 0)
     local color = LOOK[row.kind].color
@@ -92,10 +99,13 @@ local function tip(c)
     GameTooltip:Show()
 end
 
--- Who lacks a buff, in their class's colour.
+-- Who lacks a buff, in their class's colour, their rows lit in the preparation.
 local function buffTip(c)
     local line = c.data
     if not line then return end
+    local lacks = {}
+    for _, row in ipairs(line.rows) do lacks[row] = true end
+    light(c.panel, function(other) return other.list == "prep" and lacks[other.data] == true end)
     GameTooltip:SetOwner(c, "ANCHOR_BOTTOM")
     GameTooltip:SetText(L("RAID_REPORT_" .. line.key), 1, 0.82, 0)
     for _, row in ipairs(line.rows) do
@@ -106,11 +116,23 @@ local function buffTip(c)
     GameTooltip:Show()
 end
 
-local function makeRow(parent)
-    local c = CreateFrame("Frame", nil, parent)
+-- A hovered part of the panel `f`: its tooltip and its lit rows go together.
+local function hovered(c, f, show)
+    c.panel = f
+    Row.Hover(c, show)
+    c:HookScript("OnLeave", function() light(f, nil) end)
+    return c
+end
+
+local function makeRow(f)
+    local c = CreateFrame("Frame", nil, f.body)
     c:SetHeight(Panel.LINE - 2)
     c.base = c:CreateTexture(nil, "BACKGROUND", nil, -1)      -- the glass's dark, set by the skin
     c.base:SetAllPoints()
+    c.glow = c:CreateTexture(nil, "BACKGROUND")
+    c.glow:SetAllPoints()
+    c.glow:SetColorTexture(1, 0.82, 0, 0.22)
+    c.glow:Hide()
     c.mark = c:CreateTexture(nil, "ARTWORK")
     c.mark:SetSize(16, 16)
     c.mark:SetPoint("LEFT", 2, 0)
@@ -121,7 +143,7 @@ local function makeRow(parent)
     c.text = c:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     c.text:SetWordWrap(false)
     c.icons = {}
-    return Row.Hover(c, tip)
+    return hovered(c, f, tip)
 end
 
 -- What a row lacks: an icon each, from `x`, a buff always in the same column
@@ -150,8 +172,8 @@ local function setIcons(c, row, buffs, x)
     end
 end
 
-local function makeCell(parent)
-    local c = CreateFrame("Frame", nil, parent)
+local function makeCell(f)
+    local c = CreateFrame("Frame", nil, f.body)
     c:SetSize(Panel.CELL - 4, Panel.STRIP - 2)
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetSize(22, 22)
@@ -159,7 +181,7 @@ local function makeCell(parent)
     c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     c.text = c:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     c.text:SetPoint("LEFT", 29, 0)
-    return Row.Hover(c, buffTip)
+    return hovered(c, f, buffTip)
 end
 
 local function counts(data)
@@ -174,14 +196,14 @@ local function counts(data)
 end
 
 -- Lays a list of rows out from (x, y), `per` to a column, `list` naming its
--- words. Returns its width and height.
-local function lay(f, rows, list, x, y, per)
+-- words; a single column is `least` wide. Returns its width and height.
+local function lay(f, rows, list, x, y, per, least)
     local at, name, said, grouped = f.used, 0, 0, false
     local left = list == "prep" and 4 or 22      -- past the mark
     local buffs = list == "attention" and {} or f.data.buffs
     for i, row in ipairs(rows) do
-        local c = f.cards[at + i] or makeRow(f.body)
-        f.cards[at + i], c.data = c, row
+        local c = f.cards[at + i] or makeRow(f)
+        f.cards[at + i], c.data, c.list = c, row, list
         local look = LOOK[row.kind]
         c.mark:SetShown(list ~= "prep")
         if look.file then c.mark:SetTexture(look.file) else c.mark:SetAtlas(look.mark) end
@@ -198,6 +220,7 @@ local function lay(f, rows, list, x, y, per)
     local words = left + name + (grouped and 34 or 10)
     said = math.max(said, #buffs * Panel.ICON)
     local col = words + said + 6
+    if least and #rows <= per then col = math.max(col, least) end
     for i = 1, #rows do
         local c = f.cards[at + i]
         c:ClearAllPoints()
@@ -218,10 +241,10 @@ local function lay(f, rows, list, x, y, per)
 end
 
 -- A section's rows: one column, or two of the same height; the rest counted.
-local function section(f, rows, list, x, y, more)
+local function section(f, rows, list, x, y, more, least)
     local shown = {}
     for i = 1, math.min(#rows, 2 * Panel.MOST) do shown[i] = rows[i] end
-    local wide, high = lay(f, shown, list, x, y, #shown > Panel.MOST and math.ceil(#shown / 2) or Panel.MOST)
+    local wide, high = lay(f, shown, list, x, y, #shown > Panel.MOST and math.ceil(#shown / 2) or Panel.MOST, least)
     more:SetShown(#rows > #shown)
     if #rows > #shown then
         more:SetText(L("LEAD_MORE", #rows - #shown))
@@ -257,7 +280,13 @@ function Panel.New(closed)
         self:Place()
     end
     f:SetScript("OnDragStop", drop)
-    f:SetScript("OnHide", function(self) if self.moving then drop(self) end end)   -- gone in the middle of a drag
+    -- A result stays up unread: the screen changing under it refits it (Codex on #269).
+    f:SetScript("OnEvent", function(self) self:Place() end)
+    f:SetScript("OnShow", function(self) PP.API.RegisterEvents(self, { "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED" }) end)
+    f:SetScript("OnHide", function(self)
+        self:UnregisterAllEvents()
+        if self.moving then drop(self) end       -- gone in the middle of a drag
+    end)
     local level = Row.Dress(f)
     f.body = CreateFrame("Frame", nil, f)
     f.body:SetAllPoints()
@@ -359,7 +388,7 @@ function Panel.New(closed)
         self.prep:ClearAllPoints()
         self.prep:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y)
         y = y + Panel.HEAD
-        local w, h = section(self, data.prep, "prep", x, y, self.morePrep)
+        local w, h = section(self, data.prep, "prep", x, y, self.morePrep, #data.buffs * Panel.CELL)
         w, y = math.max(w, math.ceil(self.prep:GetStringWidth()), #data.buffs * Panel.CELL), y + h
         if #data.buffs > 0 then
             self.under:ClearAllPoints()
@@ -370,7 +399,7 @@ function Panel.New(closed)
             self.byBuff:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y - 11)
             y = y + 11 + Panel.SUB
             for i, line in ipairs(data.buffs) do
-                local c = self.buffs[i] or makeCell(self.body)
+                local c = self.buffs[i] or makeCell(self)
                 self.buffs[i], c.data = c, line
                 c:ClearAllPoints()
                 c:SetPoint("TOPLEFT", self, "TOPLEFT", x + (i - 1) * Panel.CELL, -y)
@@ -437,7 +466,8 @@ function Panel.New(closed)
         self.under:SetColorTexture(c[1], c[2], c[3], 0.4)
         self:SetSize(width + 2 * Panel.PAD, high + Panel.FOOT + 6)
         self:Place()
-        -- The tooltip up follows what it's about.
+        -- The tooltip up follows what it's about, and the rows it lights.
+        light(self, nil)
         local owner = GameTooltip:GetOwner()
         for _, list in ipairs({ self.cards, self.buffs }) do
             for _, cell in ipairs(list) do

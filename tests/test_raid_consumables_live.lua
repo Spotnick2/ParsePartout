@@ -521,7 +521,15 @@ WoW.advance(0.01)
 check(row.glass:IsShown() and not row.native:IsShown(), "look: the glass, the game's dress put away")
 check(row.body:GetFrameLevel() > row.glass.surface.top:GetFrameLevel(), "  the content above it")
 eq(row.shade._color[4], ns.ConsumablesRow.SHADE, "  a darker band behind the header's texts")
-check(math.abs(row.glass.smoke._color[4] - (PP.Theme.SMOKE[4] + 0.05)) < 1e-9, "  this panel's glass 5 points denser than the theme's (#262)")
+eq(row.glass.smoke._color[4], 0.95, "  this panel's glass 95% opaque, whatever is behind")
+do
+    local was = PP.Theme.Body
+    PP.Theme.Body = function() return { 0, 0, 0, 0.5 }, { 0, 0, 0, 0.98 } end
+    ns.ConsumablesRow.Skin(row)
+    eq(row.glass.smoke._color[4], 0.98, "    more when the theme's own is")
+    PP.Theme.Body = was
+    ns.ConsumablesRow.Skin(row)
+end
 S.SetTheme("auto")
 WoW.advance(0.01)
 check(row.native:IsShown() and not row.glass:IsShown(), "  and back")
