@@ -29,7 +29,8 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 - **Les aides de raid et de donjon** : une extension chargée seulement là où l'une de ses aides
   est active. Le rappel de réparer en entrant dans un raid ; la **barre d'outils de raid**
   (marques, marqueurs au sol, appel, pull, signaux) ; les **buffs manquants**, annoncés à
-  l'appel ; **vos consommables**, vérifiés à l'appel.
+  l'appel ; **vos consommables**, vérifiés à l'appel ; le **Réal de Terremine terni** laissé sur
+  un boss de donjon.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
 - **La guilde sur la carte du monde** : combien de membres sont en ligne dans chaque zone, et qui.
@@ -483,6 +484,14 @@ groupe dans un raid. Le bouton **Buffs** de la barre fait de même hors combat, 
 d'appel. Jamais en combat ; un membre dont les buffs ne se lisent pas est compté à part, jamais nommé. Désactivé
 par défaut : page **Raid et donjons**.
 
+**Le Réal de Terremine terni.** Les Profondeurs et le pic Rochenoire, Hache-Tripes, la
+Scholomance, Stratholme, le Temple englouti, le Repaire des Noiregueules et la terrasse du Façonneur : chaque boss y
+donne un Réal par jour à chaque personnage. À partir du niveau 52, si vous n'avez pas encore pris le vôtre, l'icône de la monnaie
+brille en haut de l'écran dès la fin du combat, avec le nom du boss, jusqu'à ce que vous le
+preniez. Après 8 secondes, une ligne dans la discussion et un son. Elle s'efface pendant les combats
+suivants ; un clic droit la masque. Si GlassPearls vous le rappelle déjà, vous n'avez que l'icône en
+plus. Rien n'est ramassé à votre place, ni envoyé. Désactivé par défaut : page **Raid et donjons**.
+
 **Votre préparation à l'appel.** Dans un raid, à chaque appel, un panneau au-dessus de la
 fenêtre du jeu vous dit ce qui est actif et pour combien de temps, ce qui attend dans vos sacs, et
 ce qui manque : flacon, nourriture, élixirs, huile, pierre ou poison sur chaque arme, et la Pierre
@@ -609,6 +618,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | **Avertir de réparer en entrant dans un raid** | coché |
 | | **Seuil d'usure** : sous 25 %, 50 % ou 75 % | sous 50 % |
 | | **Annoncer les buffs manquants à l'appel** | décoché |
+| | **Me rappeler le Réal de Terremine terni laissé sur un boss** | décoché |
 | Barre d'outils de raid | **Activer la barre d'outils de raid** | décoché |
 | | **Afficher dans :** Raids, Donjons, Monde extérieur | Raids |
 | | **Les marques (Effacer, Suivante)** ; **Marqueurs au sol sur le clic droit d'une marque** | cochées |
@@ -757,7 +767,8 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 - **The raid and dungeon helpers**: an extension loaded only where one of its helpers is on.
   The reminder to repair when you enter a raid; the **raid tools bar** (marks, ground markers,
   ready check, pull, pings); the **missing buffs**, announced at the ready check; **your
-  consumables**, checked at the ready check.
+  consumables**, checked at the ready check; the **Tarnished Undermine Real** left on a dungeon
+  boss.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
 - **The guild on the world map**: how many guildmates are online in each zone, and who.
@@ -1177,6 +1188,14 @@ per buff, each name followed by its group in a raid. The bar's **Buffs** button 
 of combat, without a ready check. Never in combat; a member whose buffs can't be read is counted apart, never named. Off
 by default: the **Raids and dungeons** page.
 
+**The Tarnished Undermine Real.** Blackrock Depths and Spire, Dire Maul, Scholomance, Stratholme,
+the Sunken Temple, Blackmaw Hold and The Shaper's Terrace: each boss there gives every character one
+Real a day. From level 52, if you haven't taken yours yet, the currency's icon glows at the top of
+the screen as soon as the fight ends, with the boss's name, until you loot it. After 8 seconds, a
+chat line and a sound. It leaves during the next fights; a right click hides it. If GlassPearls
+already reminds you, you only get the icon on top. Nothing is looted for you, nor sent. Off by default: the
+**Raids and dungeons** page.
+
 **Your preparation at the ready check.** In a raid, at each ready check, a panel above the
 game's window tells you what is active and for how long, what is waiting in your bags and what is
 missing: flask, food, elixirs, an oil, stone or poison on each weapon, and the Healthstone when a
@@ -1298,6 +1317,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | **Warn me to repair when I enter a raid** | ticked |
 | | **Durability threshold**: below 25%, 50% or 75% | below 50% |
 | | **Announce missing buffs at the ready check** | unticked |
+| | **Remind me of a Tarnished Undermine Real left on a boss** | unticked |
 | Raid tools bar | **Turn on the raid tools bar** | unticked |
 | | **Show in:** Raids, Dungeons, Open world | Raids |
 | | **The marks (Clear, Next)**; **Ground markers on a mark's right click** | ticked |

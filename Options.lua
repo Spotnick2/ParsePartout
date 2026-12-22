@@ -634,9 +634,14 @@ page("OPTIONS_RAID", function(f, p)
         function() return PP.db.raidReadyReport == true end, PP.Settings.SetRaidReadyReport, on("raidHelpers"))
     local reportHint = hint(f, report, "OPTIONS_RAID_REPORT_HINT")
 
+    -- The Real left on a dungeon boss (#201), off by default.
+    local real = check(f, reportHint, -4, -8, "raidReal", "OPTIONS_RAID_REAL",
+        function() return PP.db.raidReal == true end, PP.Settings.SetRaidReal, on("raidHelpers"))
+    local realHint = hint(f, real, "OPTIONS_RAID_REAL_HINT")
+
     -- The raid tools bar has its own page since #233, just below.
     local elsewhere = note(f, "OPTIONS_RAID_TOOLS_ELSEWHERE")
-    elsewhere:SetPoint("TOPLEFT", reportHint, "BOTTOMLEFT", 0, -18)
+    elsewhere:SetPoint("TOPLEFT", realHint, "BOTTOMLEFT", 0, -18)
     refreshers[#refreshers + 1] = function()
         local live = PP.db.raidHelpers ~= false and PP.db.raidRepair ~= false
         for _, rb in ipairs(group) do if live then rb:Enable() else rb:Disable() end end

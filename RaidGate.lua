@@ -41,6 +41,8 @@ Gate.FEATURES = {
     { key = "consumables", setting = function() return PP.ConsumablesOwn.On() end,
         where = { raid = true, party = function() return PP.ConsumablesOwn.Dungeon() or PP.ConsumablesOwn.Anywhere() end,
             none = function() return PP.ConsumablesOwn.Anywhere() end } },
+    -- The Tarnished Undermine Real left on a dungeon boss (#201).
+    { key = "real", setting = "raidReal", where = { party = true } },
 }
 
 -- "idle", "waiting" (for the end of combat), "loaded" or "refused".
@@ -153,17 +155,20 @@ end
 -- is read; off, a loaded plugin turns that feature off in its Refresh.
 function Gate.Toggled() Gate.Check() end
 
--- /pp demo conso (dev builds): the plugin loaded for it, wherever the player
--- is, then its demo opened or closed (#197).
-function Gate.ConsumablesDemo()
+-- A demo of the plugin's (dev builds): the plugin loaded for it, wherever the
+-- player is, then its demo opened or closed; `refused`, the line when it can't.
+local function demo(name, refused)
     if status ~= "loaded" and status ~= "refused" and not Gate.InCombat() then
         stopWaiting()
         load()
     end
     local Raid = rawget(PP, "Raid")
-    local toggle = type(Raid) == "table" and Raid.ConsumablesDemo
-    if type(toggle) ~= "function" or not toggle() then API.Print(PP.L("CONSO_DEMO_REFUSED")) end
+    local toggle = type(Raid) == "table" and Raid[name]
+    if type(toggle) ~= "function" or not toggle() then API.Print(PP.L(refused)) end
 end
+-- /pp demo conso (#197) and /pp demo real (#201).
+function Gate.ConsumablesDemo() demo("ConsumablesDemo", "CONSO_DEMO_REFUSED") end
+function Gate.RealDemo() demo("RealDemo", "RAID_REAL_DEMO_REFUSED") end
 
 -- A feature's finer setting or the language changed: a loaded plugin's
 -- features take it (PP.Raid.Apply); nothing loads for it.
