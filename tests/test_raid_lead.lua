@@ -136,9 +136,9 @@ WoW.guild = { name = "Parse Partout", myRank = 4,
 WoW.level, WoW.class = 60, "PRIEST"
 WoW.addonMeta["X-Dev"] = "1"
 local widthWas = WoW.Methods.GetStringWidth
-WoW.Methods.GetStringWidth = function(fs)             -- the client doesn't measure the colour codes, an icon as itself
+WoW.Methods.GetStringWidth = function(fs)             -- the client doesn't measure the colour codes
     local was = fs._text
-    fs._text = type(was) == "string" and was:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "MM") or was
+    fs._text = type(was) == "string" and was:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or was
     local w = widthWas(fs)
     fs._text = was
     return w
@@ -170,10 +170,12 @@ local function answer(u, status) G[u].status = status; WoW.fire("READY_CHECK_CON
 local function finish(pre) NILLED = true; WoW.fire("READY_CHECK_FINISHED", pre); NILLED = false end
 local function panel() return Live._test.panel() end
 local function up() return panel() ~= nil and panel():IsShown() end
-local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T(%d+):.-|t", "<%1>")) end
+local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 -- The rows by list: those with a mark, then the preparation's after " || ".
 local function text(r)
-    return (plain(r.name:GetText() .. " " .. r.group:GetText() .. " " .. r.text:GetText()):gsub("%s+", " "):gsub(" $", ""))
+    local icons = {}
+    for _, t in ipairs(r.icons) do if t:IsShown() then icons[#icons + 1] = "<" .. t:GetTexture() .. ">" end end
+    return (plain(r.name:GetText() .. " " .. r.group:GetText() .. " " .. r.text:GetText() .. " " .. table.concat(icons, " ")):gsub("%s+", " "):gsub(" $", ""))
 end
 local function rows()
     local a, b = {}, {}
@@ -258,7 +260,7 @@ eq(READS, 0, "  another unit's: none")
 G.raid2.auras = { FORT, FOOD }                        -- just before the end, no refresh yet
 WoW.now = 1010
 finish(false)
-eq(title(), "Appel · " .. date("%H:%M"), "result: everyone answered, its hour")
+eq(title(), "Résultats de l'appel · " .. date("%H:%M"), "result: everyone answered, its hour")
 eq(rows(), "Colombe G2 Pas prêt", "  a buff landed just before counts")
 G.raid2.auras, G.raid3.status = {}, "ready"
 READS = 0
@@ -467,8 +469,16 @@ local function tipText()
     return table.concat(t, " / ")
 end
 check(tipText():find("Mort", 1, true) and tipText():find("Sa réponse : prêt", 1, true), "    their answer on hover")
-G.raid2.dead, G.raid2.auras = false, { FORT }
+G.raid2.dead, G.raid2.auras, G.raid3.auras = false, { FORT }, { INT }
 WoW.fire("UNIT_FLAGS", "raid2")
+WoW.advance(1)
+eq(rows(), " || Bastien G2 <136000> | Colombe G2 <135987> <136000>", "  all ready, two unprepared")
+local function slot(r, i) local p = { fp.cards[r].icons[i]:GetPoint() } return fp.cards[r].icons[i]:IsShown() and p[2] end
+check(slot(1, 2) and slot(1, 2) == slot(2, 2) and slot(2, 1) < slot(2, 2), "    a buff in the same column on every row")
+check(not slot(1, 1), "    an empty place for the one had")
+check(fp.cards[1]:GetWidth() >= slot(1, 2) + 16, "    the row wide enough for the last")
+G.raid3.auras = { FORT, FOOD, INT }
+WoW.fire("UNIT_FLAGS", "raid3")
 WoW.advance(1)
 eq(rows(), " || Bastien G2 <136000>", "  all ready, one without food: that alone")
 check(not fp.attention:IsShown() and not fp.split:IsShown() and fp.prep:IsShown(), "    in its one section")
@@ -575,9 +585,15 @@ for _, size in ipairs(Demo.SIZES) do
         eq(#shown.data.rows, size, "  " .. size .. " " .. scene)
         eq(shown.data.total, size, "    the whole raid")
         eq(shown.fine:IsShown(), scene == "fine", "    all well or not")
-        eq(shown.data.at ~= nil, scene ~= "running", "    a result or not")
+        eq(shown.data.at ~= nil, scene == "result" or scene == "fine", "    a result or not")
     end
 end
+Demo.state.size, Demo.state.scene = 40, "messy"
+Demo.Refresh()
+local mess, lacking = shown.data, 0
+for _, x in ipairs(mess.prep) do if #x.missing > 0 then lacking = lacking + 1 end end
+check(lacking >= 12 and #mess.attention >= 15 and mess.counts.offline == 5 and mess.counts.waiting >= 10 and mess.counts.notready, "  the mess is one: "
+    .. lacking .. " unprepared, " .. #mess.attention .. " to see")
 Demo.state.size, Demo.state.scene = 20, "running"
 Demo.Refresh()
 for _, kind in ipairs(ns.Lead.KINDS) do

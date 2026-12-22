@@ -14,7 +14,7 @@ local Demo = {}
 ns.LeadDemo = Demo
 
 Demo.SIZES = { 10, 20, 40 }
-Demo.SCENES = { "running", "result", "fine" }
+Demo.SCENES = { "running", "result", "fine", "messy" }
 local S = { size = 20, scene = "running" }
 Demo.state = S
 
@@ -36,7 +36,19 @@ function Demo.Read()
             full = first .. " " .. surname, group = math.ceil(i / 5), dead = false, auras = full }
         m.label = S.size > #NAMES and m.full or first
         local status = "ready"
-        if not fine then
+        if S.scene == "messy" then                                           -- the layout's worst: a bit of everything, often
+            if i % 8 == 2 or i % 8 == 3 or i % 8 == 5 then                   -- fifteen of forty, each lacking other things
+                m.auras = {}
+                for j, b in ipairs(D.BUFFS) do
+                    if (i + j) % 3 == 0 then m.auras[next(b.ids)] = true end
+                end
+                if i % 2 == 0 then m.auras[next(D.FOOD)] = true end
+            elseif i % 16 == 7 then m.auras = nil end
+            if i % 8 == 0 then m.offline, m.auras, status = true, nil, "waiting"
+            elseif i % 3 == 1 then status = "waiting"
+            elseif i % 9 == 5 then status = "notready"
+            elseif i % 13 == 6 then m.dead = true end
+        elseif not fine then
             if i == 3 then m.auras = {}                                      -- ready, with nothing on
             elseif i == 4 then m.auras = { [next(D.BUFFS[1].ids)] = true }
             elseif i == 5 then status = "notready"
@@ -48,9 +60,9 @@ function Demo.Read()
         statuses[i], members[i] = { guid = m.guid, status = status }, m
     end
     ns.Lead.Sweep(core, statuses)
-    if not fine then members[2].guid = "demo-late" end                       -- joined since
-    local d = ns.Lead.Read(core, members, D.BUFFS, D.FOOD, S.scene ~= "running", true)
-    if S.scene ~= "running" then d.at = "21:04" end
+    if not fine and S.scene ~= "messy" then members[2].guid = "demo-late" end                       -- joined since
+    local d = ns.Lead.Read(core, members, D.BUFFS, D.FOOD, S.scene ~= "running" and S.scene ~= "messy", true)
+    if S.scene == "result" or fine then d.at = "21:04" end
     return d
 end
 
@@ -83,7 +95,7 @@ local function build()
     for i, scene in ipairs(Demo.SCENES) do
         f.scenes[i] = button(i, -64, function() S.scene = scene end)
     end
-    f.glass = button(4, -64, function()
+    f.glass = button(4, -36, function()
         S.glass = not S.glass
         PP.Theme.Preview(S.glass and "glass" or "forever")
     end)

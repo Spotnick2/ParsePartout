@@ -28,6 +28,7 @@ Panel.SUB = 18         -- a smaller one
 Panel.LINE = 20        -- a member's row
 Panel.MOST = 15        -- a section's column, at most; two columns at most
 Panel.ROWS = 10        -- a column of everyone's
+Panel.ICON = 19        -- a missing buff on a row, each in its own column
 Panel.NAME = 150       -- a name's width, at most
 Panel.GAP = 18         -- between two columns
 Panel.CELL = 62        -- a buff and its count
@@ -57,18 +58,13 @@ end
 
 local function capital(s) return (s:gsub("^%l", string.upper)) end
 
-local function icons(row)
-    local out = {}
-    for i, key in ipairs(row.missing) do out[i] = ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(icon(key)) end
-    return table.concat(out, " ")
-end
-
--- The words of a row in each list: its answer, what it lacks, or in everyone's
--- (where the mark tells the answer) what it lacks alone, short.
+-- The words of a row in each list: its answer; in the preparation, and in
+-- everyone's where the mark tells the answer, only that it can't be read: what
+-- it lacks is in icons.
 local SAYS = {
     attention = function(row) return paint(LOOK[row.kind].color, capital(L("LEAD_IS_" .. row.kind))) end,
-    prep = function(row) return row.unread and paint(COLORS.MIST, capital(L("LEAD_UNREAD"))) or icons(row) end,
-    all = function(row) return row.unread and paint(COLORS.MIST, "?") or icons(row) end,
+    prep = function(row) return row.unread and paint(COLORS.MIST, capital(L("LEAD_UNREAD"))) or "" end,
+    all = function(row) return row.unread and paint(COLORS.MIST, "?") or "" end,
 }
 
 local function classColor(m)
@@ -124,7 +120,34 @@ local function makeRow(parent)
     c.group = c:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     c.text = c:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     c.text:SetWordWrap(false)
+    c.icons = {}
     return Row.Hover(c, tip)
+end
+
+-- What a row lacks: an icon each, from `x`, a buff always in the same column
+-- (the buffs' strip's order), so the rows compare at a glance.
+local function setIcons(c, row, buffs, x)
+    for _, t in ipairs(c.icons) do t:Hide() end
+    for i, b in ipairs(buffs) do
+        for _, key in ipairs(row.missing) do
+            if key == b.key then
+                local t = c.icons[i]
+                if not t then
+                    for j = #c.icons + 1, i do
+                        t = c:CreateTexture(nil, "ARTWORK")
+                        t:SetSize(16, 16)
+                        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+                        t:Hide()
+                        c.icons[j] = t
+                    end
+                end
+                t:SetTexture(icon(key))
+                t:ClearAllPoints()
+                t:SetPoint("LEFT", x + (i - 1) * Panel.ICON, 0)
+                t:Show()
+            end
+        end
+    end
 end
 
 local function makeCell(parent)
@@ -155,6 +178,7 @@ end
 local function lay(f, rows, list, x, y, per)
     local at, name, said, grouped = f.used, 0, 0, false
     local left = list == "prep" and 4 or 22      -- past the mark
+    local buffs = list == "attention" and {} or f.data.buffs
     for i, row in ipairs(rows) do
         local c = f.cards[at + i] or makeRow(f.body)
         f.cards[at + i], c.data = c, row
@@ -172,6 +196,7 @@ local function lay(f, rows, list, x, y, per)
         grouped = grouped or row.m.group ~= nil
     end
     local words = left + name + (grouped and 34 or 10)
+    said = math.max(said, #buffs * Panel.ICON)
     local col = words + said + 6
     for i = 1, #rows do
         local c = f.cards[at + i]
@@ -185,6 +210,7 @@ local function lay(f, rows, list, x, y, per)
         c.group:SetPoint("LEFT", left + name + 8, 0)
         c.text:ClearAllPoints()
         c.text:SetPoint("LEFT", words, 0)
+        setIcons(c, rows[i], buffs, words)
         c:Show()
     end
     f.used = at + #rows
@@ -264,7 +290,7 @@ function Panel.New(closed)
         return f.body:CreateFontString(nil, "ARTWORK", font or "GameFontNormal")
     end
     f.attention, f.prep = head(), head()
-    f.missing, f.byBuff = head("GameFontNormalSmall"), head("GameFontNormalSmall")
+    f.byBuff = head("GameFontNormalSmall")
     f.moreAttention, f.morePrep = head("GameFontDisableSmall"), head("GameFontDisableSmall")
     f.fine = head("GameFontNormalLarge")
     f.fine:SetPoint("TOP", f, "TOP", 12, -Panel.SHORT - 4)
@@ -319,7 +345,7 @@ function Panel.New(closed)
             local w, h = section(self, data.attention, "attention", x, top + Panel.HEAD, self.moreAttention)
             wide, high = math.max(w, math.ceil(self.attention:GetStringWidth())), Panel.HEAD + h
         end
-        for _, part in ipairs({ self.prep, self.missing, self.morePrep }) do part:SetShown(prep) end
+        for _, part in ipairs({ self.prep, self.morePrep }) do part:SetShown(prep) end
         self.split:SetShown(att and prep)
         self.under:SetShown(#data.buffs > 0)
         self.byBuff:SetShown(#data.buffs > 0)
@@ -332,10 +358,7 @@ function Panel.New(closed)
         self.prep:SetText(L("LEAD_PREP", #data.prep))
         self.prep:ClearAllPoints()
         self.prep:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y)
-        self.missing:SetText(L("LEAD_PREP_MISSING"))
-        self.missing:ClearAllPoints()
-        self.missing:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y - Panel.HEAD)
-        y = y + Panel.HEAD + Panel.SUB
+        y = y + Panel.HEAD
         local w, h = section(self, data.prep, "prep", x, y, self.morePrep)
         w, y = math.max(w, math.ceil(self.prep:GetStringWidth()), #data.buffs * Panel.CELL), y + h
         if #data.buffs > 0 then
@@ -395,7 +418,7 @@ function Panel.New(closed)
             math.ceil(self.title:GetStringWidth()) + math.ceil(self.ready:GetStringWidth()) + 60)
         local high = top + 28
         if fine or all then
-            for _, part in ipairs({ self.attention, self.moreAttention, self.prep, self.missing, self.morePrep, self.split,
+            for _, part in ipairs({ self.attention, self.moreAttention, self.prep, self.morePrep, self.split,
                 self.under, self.byBuff }) do part:Hide() end
         end
         if not fine then

@@ -1478,7 +1478,8 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
   check's end; « arrivé après », who is known to have joined after the check began; « réponse illisible »,
   an answer that can't be read or is in doubt. **A dead member needs attention whatever they clicked**:
   a skull and « Mort », never a green mark, the answer on hover. The offline likewise.
-- **« Buffs et préparation »**, beside it: each member with something missing, its icons, then those whose
+- **« Buffs et préparation »**, beside it: each member with something missing, its icons (a buff
+  always in the same column), then those whose
   buffs can't be read, « buffs inconnus », never missing. Someone waiting and unbuffed is in both. The
   checks are the chat report's (9.1): the class buffs whose class is in the group and a combat food.
 - **« Manquants par buff »**, under it: each buff's icon and how many lack it, their names on hover.
@@ -1508,7 +1509,7 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
   35 s, plus 2 s. Whoever is still waiting then is « sans réponse », or « ? » when the time left couldn't be
   read. A check cut short in its last 2 s shows as a result only until the check that cut it begins.
 - **Then it's a result**: one last read of the buffs, so one landed just before the end counts, then the
-  rows and the counts frozen together (F4). Titled « Appel · 21:04 », the hour a check that runs doesn't have. Never refreshed, so
+  rows and the counts frozen together (F4). Titled « Résultats de l'appel · 21:04 ». Never refreshed, so
   it never passes for the present. It stays up until closed or a fight starts; `/pp appel` shows it again.
 - **It's kept for this instance and this group only (F4, F6)**: any change of context (the feature's
   Disable), `GROUP_LEFT`, `GROUP_JOINED`, the right to start a check lost (read again at
@@ -1540,7 +1541,7 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
   to its own rows, so they never count as a buff's caster, a shared first name or an unreadable member
   elsewhere (F5).
 - `LeadPanel.lua` the drawing, `LeadLive.lua` the events, `LeadDemo.lua` (`/pp demo appel`: 10, 20 and
-  40 invented members, a running check, a result, all ready).
+  40 invented members, a running check, a result, all ready, a mess).
 - The feature `lead`, its switch `raidLeadPanel`, off by default, `where = { raid = true }`.
 - **Options**: « Raid et donjons » is full. The ready check's switches (the chat report, the player's
   buffs, this one) move to a page of their own, « Appel », after it.
