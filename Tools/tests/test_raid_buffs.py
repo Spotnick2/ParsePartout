@@ -2,9 +2,13 @@
 three sources and its combat filter, and the refusals (a name with no id, a
 hand-listed id gone or without a combat aura, an aura not classified).
 Invented rows only."""
+import contextlib
+import io
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import raid_buffs as data  # noqa: E402
@@ -137,6 +141,28 @@ class Food(Run):
             [effect(8101, 84, trigger=8102), effect(8102, 3)],
             [item(54, 0, 5)], [(54, 8101)])
         self.assertNotIn(8102, food)
+
+
+class Check(unittest.TestCase):
+    def check(self, content):
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, 'BuffsData.lua')
+            with open(out, 'wb') as f:
+                f.write(content)
+            with mock.patch.object(data, 'OUT', out), \
+                    mock.patch.object(data, 'build_text', return_value='a\nb\n'), \
+                    mock.patch.object(sys, 'argv', ['raid_buffs.py', '--build', '1.60.1.1', '--check']), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                data.main()
+
+    def test_a_crlf_checkout_is_current(self):
+        self.check(b'a\nb\n')
+        self.check(b'a\r\nb\r\n')
+
+    def test_another_text_is_out_of_date(self):
+        with self.assertRaises(SystemExit) as e:
+            self.check(b'a\r\nc\r\n')
+        self.assertEqual(e.exception.code, 1)
 
 
 if __name__ == '__main__':

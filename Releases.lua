@@ -8,9 +8,11 @@ ParsePartout.RELEASES = {
         version = "1.13.0",
         fr = {
             "• |cffe8b03aNouveau : n'oubliez plus vos Réals de Terremine ternis.|r Dans les donjons dont chaque boss en donne un par jour, à partir du niveau 52, l'icône de la monnaie brille en haut de l'écran dès la fin du combat, jusqu'à ce que vous preniez le vôtre. Un clic droit la masque. À activer dans Options > Parse Partout > |cffe8b03aRaid et donjons|r.",
+            "• |cffe8b03aPréparation au combat :|r la liste du chasseur Survie ne propose plus l'Huile des ténèbres, affaiblie par Blizzard le 22 décembre.",
         },
         en = {
             "• |cffe8b03aNew: no more forgotten Tarnished Undermine Reals.|r In the dungeons whose bosses each give one a day, from level 52, the currency's icon glows at the top of the screen as soon as the fight ends, until you loot yours. A right click hides it. Turn it on in Options > Parse Partout > |cffe8b03aRaids and dungeons|r.",
+            "• |cffe8b03aRaid preparation:|r the Survival hunter's list no longer offers Shadow Oil, which Blizzard weakened on December 22.",
         },
     },
     {

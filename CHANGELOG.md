@@ -9,6 +9,8 @@ Release notes are in French first, then English.
   en donne un par jour, à partir du niveau 52, l'icône de la monnaie brille en haut de l'écran dès
   la fin du combat, jusqu'à ce que vous preniez le vôtre. Un clic droit la masque. À activer dans
   Options > Parse Partout > **Raid et donjons**.
+- **Préparation au combat :** la liste du chasseur Survie ne propose plus l'Huile des ténèbres,
+  affaiblie par Blizzard le 22 décembre.
 
 ---
 
@@ -16,6 +18,8 @@ Release notes are in French first, then English.
   a day, from level 52, the currency's icon glows at the top of the screen as soon as the fight ends,
   until you loot yours. A right click hides it. Turn it on in Options > Parse Partout > **Raids and
   dungeons**.
+- **Raid preparation:** the Survival hunter's list no longer offers Shadow Oil, which Blizzard
+  weakened on December 22.
 
 ## v1.12.0
 
