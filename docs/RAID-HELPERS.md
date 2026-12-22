@@ -1317,7 +1317,10 @@ the end of the fight until it's looted**.
   - its own corpse is read whole with no Real on it (not for a Real that one of two corpses holds);
   - a gain has no row to explain it for 2 s and one boss alone waits: another addon's fast loot took
     it before our read. Not marked done. With several waiting it can't say which, so they stay;
-  - the player right-clicks the icon, or leaves the dungeon (a last chat line says so).
+  - the player right-clicks the icon, turns it off (dead or a ghost too), or leaves the dungeon (a
+    last chat line says so).
+- **GlassPearls' Faster loot** can take the rows before our handler: our read is hooked after its
+  `Reals.BeforeLoot`, which it calls just before its first pick (Codex on #265).
 - **The icon** (56 px, 150 under the top) shows whenever a boss waits and the player isn't in a fight,
   so at the fight's end, and comes back after each later one. Its glow is the action bars' own proc
   ring (`ActionButtonSpellAlertTemplate`, its loop played by us); without the template, the icon alone.

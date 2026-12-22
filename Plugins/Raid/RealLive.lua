@@ -184,6 +184,19 @@ end
 --------------------------------------------------------------------------------
 -- The events, only in a listed dungeon
 
+-- GlassPearls' Faster loot can take a row before our handler reads it. It calls
+-- its own Reals.BeforeLoot just before its first LootSlot, whatever that
+-- pearl's switch: our read follows it there (Codex on #265). A hook stays for
+-- the session; outside a listed dungeon the core reads nothing.
+local hooked = false
+local function hookFasterLoot()
+    local gp = rawget(_G, "GlassPearls")
+    local r = type(gp) == "table" and rawget(gp, "Reals")
+    if hooked or type(r) ~= "table" or type(r.BeforeLoot) ~= "function" then return end
+    hooked = true
+    hooksecurefunc(r, "BeforeLoot", function() core.Loot() end)
+end
+
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_REGEN_DISABLED" then
@@ -209,6 +222,7 @@ ns.Feature({
     Enable = function(ctx)
         demo, fighting = false, Gate.InCombat()
         if not core.Enter(ctx.id) then return end
+        hookFasterLoot()
         API.RegisterEvents(events, Live.EVENTS)
         tell()
     end,

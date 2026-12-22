@@ -221,6 +221,8 @@ do  -- said once, WAIT s after the kill
     pass(1)
     eq(#c.Tell(), 1, "8 s: said")
     eq(#c.Tell(), 0, "  once")
+    c.Enter(229)
+    eq(#c.Tell(), 0, "  not again after a /reload")
 end
 do  -- a /reload, a ghost, leaving
     local c = world()
@@ -393,13 +395,54 @@ check(said(PP.L("RAID_REAL_LEFT", "Réal de Terremine terni", PP.L("RAID_REAL_SO
 enter("party", 229)
 check(not up(), "  and nothing on coming back")
 
+-- Turned off while dead inside, or a ghost outside: forgotten too (Codex on #265).
+for _, set in ipairs({ PP.Settings.SetRaidReal, PP.Settings.SetRaidHelpers }) do
+    for _, outside in ipairs({ false, true }) do
+        WoW.fire("ENCOUNTER_END", 274, "Halycon", 1, 5, 1)
+        check(up(), "a boss waits")
+        ghost = true
+        if outside then enter("none", nil) end
+        set(false); set(true)
+        ghost = false
+        if outside then enter("party", 229) end
+        check(listens() and not up(), "  turned off " .. (outside and "as a ghost outside" or "dead inside") .. ", then on: forgotten")
+    end
+end
+check(ParsePartoutDB.raidReals[ME].done.omokk ~= nil, "  what was taken today stays known")
+
+-- GlassPearls' Faster loot takes every row before our handler (Codex on #265):
+-- two bosses waiting, the right one goes.
+GlassPearls = { Reals = { enabled = false, BeforeLoot = function() end } }
+enter("none", nil); enter("party", 229)
+enter("none", nil); enter("party", 229)
+WoW.fire("ENCOUNTER_END", 273, "Gizrul", 1, 5, 1)
+WoW.fire("ENCOUNTER_END", 274, "Halycon", 1, 5, 1)
+loot = { { kind = 1, from = { guid(10268), 1 } }, { kind = 3, currency = REAL, from = { guid(10268), 1 } } }
+local reads, count = 0, GetNumLootItems
+GetNumLootItems = function() reads = reads + 1 return count() end
+GlassPearls.Reals.BeforeLoot()
+eq(reads, 1, "Faster loot about to take: read once, however many entries")
+GetNumLootItems = count
+loot[1] = { kind = 0 }
+WoW.fire("LOOT_SLOT_CLEARED", 1); WoW.fire("LOOT_SLOT_CLEARED", 1)
+WoW.fire("CURRENCY_DISPLAY_UPDATE", REAL, 7, 1)
+loot[2] = { kind = 0 }
+WoW.fire("LOOT_SLOT_CLEARED", 2); WoW.fire("LOOT_SLOT_CLEARED", 2)
+WoW.fire("LOOT_READY"); WoW.fire("LOOT_OPENED"); WoW.fire("LOOT_CLOSED")
+WoW.advance(3)
+eq(icon().where:GetText(), PP.L("RAID_REAL_WHERE", "Halycon"), "Faster loot first, two waiting: the looted one goes")
+check(ParsePartoutDB.raidReals[ME].done.gizrul ~= nil, "  done today")
+icon()._scripts.OnMouseUp(icon(), "RightButton")
+GlassPearls = nil
+
 -- A delayed line dies with its activation.
 WoW.fire("ENCOUNTER_END", 271, "Urok", 1, 5, 1)
 hush()
 PP.Settings.SetRaidReal(false)
 check(not up() and not listens(), "turned off: gone, nothing heard")
+local before = #sounds
 WoW.advance(9)
-eq(#sounds, 2, "  no sound later")
+eq(#sounds, before, "  no sound later")
 check(not said("Urok"), "  nothing said")
 PP.Settings.SetRaidReal(true)
 check(not up(), "  back on: forgotten")

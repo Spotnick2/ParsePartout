@@ -408,9 +408,18 @@ end
 
 -- The raid and dungeon helpers (#194, docs/RAID-HELPERS.md section 3.4): the
 -- module's switch, then each feature's, then its finer settings.
+-- The Reals waiting (#201) are forgotten when their switch or the module's goes
+-- off, a ghost's too, kept for its run back in (Codex on #265). What was taken
+-- today stays known.
+local function forgetReals()
+    for _, s in pairs(rawget(PP.db, "raidReals")) do
+        if type(s) == "table" then s.pending = nil end
+    end
+end
 function Settings.SetRaidHelpers(on)
     setOnByDefault("raidHelpers", on)
     PP.RaidGate.Toggled()
+    if not on then forgetReals() end
     PP.Options.Refresh()
 end
 function Settings.SetRaidRepair(on)
@@ -430,6 +439,7 @@ end
 function Settings.SetRaidReal(on)
     setOnByDefault("raidReal", on)
     PP.RaidGate.Toggled()
+    if not on then forgetReals() end
     PP.Options.Refresh()
 end
 -- The player's own consumables (#197), the character's settings: its switch
