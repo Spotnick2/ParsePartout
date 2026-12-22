@@ -202,7 +202,8 @@ The raid tools bar has had its own page, « Barre d'outils de raid », since #23
 settings and its layout didn't fit on this one. That page has the bar's switch first (greyed while
 the module is off), then where it shows, its sections, the lock and the pull's seconds. In a right
 column, « Disposition » holds Apotheca's four settings (section 8.1). « Raid et donjons » keeps a
-grey line pointing to it.
+grey line pointing to it. What happens at a ready check has its own page too, « Appel », since #205: the
+chat report, the player's buffs, the leader's panel.
 
 ## 4. Step 1: the repair warning (#195)
 
@@ -1292,9 +1293,9 @@ From Astra's review and the owner's choices. The panel is the game's own look by
     (small text over a bright zone), and its `LookChanged` redraws the panel. Its
     button feedback isn't: the panel has no button.
   - In the glass, a darker band (`Row.SHADE`) behind the header's texts and under each warning, for
-    bright or moving scenery; none on the game's dark dialog. This panel's backing is a further 5
-    points more opaque (`Row.DENSER`, #262: a nameplate's text read through it in game); the
-    game's dialog is unchanged.
+    bright or moving scenery; none on the game's dark dialog. The backing of all three ready
+    check panels is 95 % opaque at least (`Row.OPAQUE`, the owner, 2026-12-22: whatever is behind
+    must not read through); the game's dialog is unchanged.
   - The raid tools bar and the group board's toast are glass whatever the choice, as before.
   - The glass of the game's own ready check window is Glass UI's work (GlassUI #144).
 
@@ -1456,3 +1457,108 @@ of the two features with the consumables panel above, under, moving, or off, not
 3. The consumables panel on, then off.
 4. In a raid: the subgroups, a member far away or dead. Another member's expiry (M3 read the auras
    plain; the expiry itself is unseen on others).
+
+## 13. Step 4d: the leader's panel, who isn't ready and why (#205)
+
+At a ready check, a private panel for the raid's leader and assistants: each member's answer beside
+what they lack. A raider who clicked ready without a food buff shows as both. Nothing is sent. Opt-in,
+and **in raid instances only** (the owner, 2026-12-22), its demo aside.
+
+### 13.1 What it shows
+
+The owner's mockup (2026-12-22): two questions apart, who holds the raid up and what's missing.
+
+- **The header**: « Appel », « 32/40 ont répondu prêt », a thin bar, then a count of each other answer. It
+  counts answers and says so: a dead member who clicked ready is in it, and still « À surveiller ».
+  Everyone answered ready: no bar and no counts.
+- **« À surveiller »**, whoever isn't ready, one row each: the mark, the name in its class's colour (12.1's
+  labels: a surname when two share a first name), the subgroup, the answer in words. Not ready first, then
+  dead, offline, waiting, joined since, unreadable.
+- **The answers**, never mixed: ready; not ready; waiting, which becomes « sans réponse » at the
+  check's end; « arrivé après », who is known to have joined after the check began; « réponse illisible »,
+  an answer that can't be read or is in doubt. **A dead member needs attention whatever they clicked**:
+  a skull and « Mort », never a green mark, the answer on hover. The offline likewise.
+- **« Buffs et préparation »**, beside it: each member with something missing, its icons (a buff
+  always in the same column), then those whose
+  buffs can't be read, « buffs inconnus », never missing. Someone waiting and unbuffed is in both. The
+  checks are the chat report's (9.1): the class buffs whose class is in the group and a combat food.
+- **« Manquants par buff »**, under it: each buff's icon and how many lack it, their names on hover. The hover also lights their rows
+  above; a member's hover lights their row in both sections.
+- **Nothing in either**: a compact panel, one green line, « Les 40 joueurs sont prêts ». Someone dead,
+  offline, late or unknown keeps it from appearing (F7).
+- **« Tous les joueurs (40) »** shows everyone by subgroup, with marks and icons, and
+  « Problèmes seulement » goes back; the choice lasts the session.
+- **Left out of this version**: flasks and elixirs (which one is right depends on the member's spec,
+  which we can't read; its absence isn't a fault as a missing Fortitude is), durability, weapon
+  oils and Healthstones (only the member's own client knows them), and sharing any of it.
+
+### 13.2 Its life
+
+- `READY_CHECK`, whoever started it, out of combat, when the player may start one themself: leader or
+  assistant in a raid group, leader in a party (a small group in a raid instance). Its payload isn't read but for the time left, when plain.
+- **The answers are the status's, never an event's.** `GetReadyCheckStatus(unit)` is read for every
+  member at `READY_CHECK`, which fixes who was asked, and again for all of them at each
+  `READY_CHECK_CONFIRM`, whose payload isn't read (Blizzard's raid frames and Glass Raid Frames read it
+  there too). Kept by the GUID the unit has at that moment, so a slot that changed hands, a confirm heard
+  twice or an unreadable one can't give an answer to the wrong member (F3). It's nil already at
+  `READY_CHECK_FINISHED` (M2): never read there. A status that isn't plain is « ? ».
+- **The end, one rule, `preempted` never read (F1).** `READY_CHECK_FINISHED` ends the check when every
+  member asked is known to have answered (an unreadable status isn't an answer; the offline aren't waited for), or when its time is up
+  (within 2 s). Any other is a check cut short by another, or the
+  end of an earlier one: ignored. A new `READY_CHECK` replaces the one that runs, which never becomes a
+  result. With no end heard, the check's own tokened deadline ends it: its time left when plain, else
+  35 s, plus 2 s. Whoever is still waiting then is « sans réponse », or « ? » when the time left couldn't be
+  read. A check cut short in its last 2 s shows as a result only until the check that cut it begins.
+- **Then it's a result**: one last read of the buffs, so one landed just before the end counts, then the
+  rows and the counts frozen together (F4). Titled « Résultats de l'appel · 21:04 ». Never refreshed, so
+  it never passes for the present. It stays up until closed or a fight starts; `/pp appel` shows it again.
+- **It's kept for this instance and this group only (F4, F6)**: any change of context (the feature's
+  Disable), `GROUP_LEFT`, `GROUP_JOINED`, the right to start a check lost (read again at
+  `GROUP_ROSTER_UPDATE` and `PARTY_LEADER_CHANGED`), the switch off or a new check, one in a fight
+  included, drops it. Dropping one too many costs a new check; keeping one too many misleads. A fight that
+  starts during a check drops that check. Never saved.
+- While the check runs, the buffs are read as in 12.3: one throttled refresh, the check's own token.
+- The group is the current one, an instance group too, for the members and the right alike.
+
+### 13.3 The panel
+
+- **Its own place**, dragged and saved (`raidLeadPos`), as the raid tools bar's: it stays after the
+  game's window goes, so it isn't tied to it, and the consumables' and the player's buffs' panels keep
+  theirs. By default at the right of the screen's middle, clear of the ready check window.
+- One column a section up to 15 rows, then two of the same height; past 30, « et N de plus ». Everyone: ten
+  rows a column, up to four columns. **A panel wider or taller than the screen shrinks to fit** (again when the screen or
+  the UI scale changes), so no row is
+  out of reach (Codex on #269).
+- Buttons: the view's, and close. The addon's look (`Theme`). **No button to start a
+  check**, though the issue asked for one: with the chat report on, it would post to the group from a
+  panel that says it sends nothing (F2). The bar's « Appel » does it.
+- No automatic answer, report or pull. The chat report keeps its own button on the bar.
+
+### 13.4 In the plugin
+
+- `Lead.lua`, pure: `New()`, `Sweep(check, list)`, `Answered(check, gone)`, `Read(check, members, …)`,
+  `Roster(data)`. The checks come from `Report.Missing`'s rules, split out as `Report.Checks` and
+  `Report.Lacks` and used by both, so the two can't disagree.
+- `Report.Read` still leaves out the offline: `LeadLive.lua` adds them
+  to its own rows, so they never count as a buff's caster, a shared first name or an unreadable member
+  elsewhere (F5).
+- `LeadPanel.lua` the drawing, `LeadLive.lua` the events, `LeadDemo.lua` (`/pp demo appel`: 10, 20 and
+  40 invented members, a running check, a result, all ready, a mess).
+- The feature `lead`, its switch `raidLeadPanel`, off by default, `where = { raid = true }`.
+- **Options**: « Raid et donjons » is full. The ready check's switches (the chat report, the player's
+  buffs, this one) move to a page of their own, « Appel », after it.
+
+### 13.5 Tests
+
+Mixed answers, a timeout, a second check with the first one's end before and after it, a
+second check in a fight, a buff just before the end, an instance group, a zone change, a group left or joined, a roster swap in the
+same slot, a confirm heard twice, losing assist, an unreadable answer or aura, offline and dead, 10, 20
+and 40 members, the result never refreshed, off inert. Mutation-tested. The report's lines unchanged.
+
+### 13.6 In game (its PR)
+
+1. `/pp demo appel`: the look, dragging, both views.
+2. The owner's two clients in a raid group inside a raid's entrance: ready, not ready, no answer until
+   the timeout; nothing in a dungeon.
+3. A second check started while the first runs: the panel starts again and ends with the second.
+4. A raid night: ten or twenty members, an assistant, a check at a boss.

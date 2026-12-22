@@ -55,6 +55,7 @@ local DEFAULTS = {
     raidReadyReport = false,      -- ...the missing buffs in group chat at the player's ready check (#205), opt-in
     raidReal = false,             -- ...the Real left on a dungeon boss, an icon until it's looted (#201), opt-in
     raidMyBuffs = false,          -- ...who is missing a buff the player can cast, at a ready check (#198), opt-in
+    raidLeadPanel = false,        -- ...the leader's ready check panel, in raids (#205), opt-in; its place is raidLeadPos, saved when dragged
     raidToolsMarks = true,        -- ...the bar's marks section
     raidToolsPull = true,         -- ...its ready check and pull section
     raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
@@ -449,6 +450,12 @@ function Settings.SetRaidMyBuffs(on)
     PP.RaidGate.Toggled()
     PP.Options.Refresh()
 end
+-- The leader's ready check panel (#205): its switch, off by default.
+function Settings.SetRaidLeadPanel(on)
+    setOnByDefault("raidLeadPanel", on)
+    PP.RaidGate.Toggled()
+    PP.Options.Refresh()
+end
 -- The player's own consumables (#197), the character's settings: its switch
 -- and the dungeons change where it runs; the rest redraws a row that's up.
 function Settings.SetRaidConsumables(on)
@@ -723,6 +730,7 @@ local function helpLines()
     }
     -- The core invites (#107): only for a character the plugin has a mode for.
     if PP.CoreLeadGate.Available() and PP.CoreLeadGate.Mode() then lines[#lines + 1] = L("HELP_LEAD") end
+    if PP.RaidGate.Enabled() and PP.db.raidLeadPanel == true then lines[#lines + 1] = L("HELP_CHECK") end
     return lines
 end
 PP.HelpLines = helpLines
@@ -738,6 +746,7 @@ local COMMANDS = {
     groupes = "groups", groups = "groups",
     ["démo"] = "demo", demo = "demo",
     meneur = "lead", lead = "lead",
+    appel = "check", check = "check",
     banque = "bank", bank = "bank",
     conso = "conso", consommables = "conso", consumables = "conso",
 }
@@ -773,11 +782,14 @@ local function slash(msg)
         elseif which == "conso" or which == "consommables" or which == "consumables" then PP.RaidGate.ConsumablesDemo()
         elseif which == "real" then PP.RaidGate.RealDemo()
         elseif which == "buffs" then PP.RaidGate.MyBuffsDemo()
+        elseif which == "appel" or which == "check" then PP.RaidGate.LeadDemo()
         else PP.GroupesDemo.Start(arg) end
     elseif cmd == "conso" and PP.IsDev() and (arg == "partout" or arg == "anywhere") then
         PP.ConsumablesOwn.SetAnywhere(not PP.ConsumablesOwn.Anywhere())
         say(L(PP.ConsumablesOwn.Anywhere() and "CONSO_ANYWHERE_ON" or "CONSO_ANYWHERE_OFF"))
         PP.RaidGate.Check()
+    elseif cmd == "check" then
+        PP.RaidGate.LeadToggle()
     elseif cmd == "lead" and PP.CoreLeadGate.Available() then
         for _, line in ipairs(PP.CoreLeadGate.Command(arg)) do say(line) end
     else

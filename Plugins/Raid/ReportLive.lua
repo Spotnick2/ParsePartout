@@ -82,6 +82,13 @@ local READS = {
 
 Live.READS = READS
 
+-- The same reads, with no aura asked for while the client keeps them secret:
+-- everyone unknown then.
+function Live.Reads()
+    if not Live.AurasSecret() then return READS end
+    return setmetatable({ aura = function() error("secret") end }, { __index = READS })
+end
+
 -- The lines for the group now (tests read them; Post sends them).
 function Live.Lines()
     local inRaid = isTrue(IsInRaid, home())

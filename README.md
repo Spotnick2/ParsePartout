@@ -29,7 +29,7 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
 - **Les aides de raid et de donjon** : une extension chargée seulement là où l'une de ses aides
   est active. Le rappel de réparer en entrant dans un raid ; la **barre d'outils de raid**
   (marques, marqueurs au sol, appel, pull, signaux) ; les **buffs manquants**, annoncés à
-  l'appel ; **vos buffs**, et à qui ils manquent ; **vos consommables**, vérifiés à l'appel ; le **Réal de Terremine terni** laissé sur
+  l'appel ; **vos buffs**, et à qui ils manquent ; **qui n'est pas prêt**, pour le chef de raid ; **vos consommables**, vérifiés à l'appel ; le **Réal de Terremine terni** laissé sur
   un boss de donjon.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
@@ -482,7 +482,7 @@ seulement si sa classe est dans le groupe) ou une nourriture de combat (pas cell
 d'expérience) : `PP :: Buffs manquants : 3`, puis une ligne par buff, chaque nom suivi de son
 groupe dans un raid. Le bouton **Buffs** de la barre fait de même hors combat, sans lancer
 d'appel. Jamais en combat ; un membre dont les buffs ne se lisent pas est compté à part, jamais nommé. Désactivé
-par défaut : page **Raid et donjons**.
+par défaut : page **Appel**.
 
 **Vos buffs à l'appel.** Prêtres, druides, mages et paladins : à chaque appel, en raid et en donjon, un
 petit panneau près de la fenêtre du jeu vous dit à qui il manque un buff que vous savez lancer
@@ -490,7 +490,16 @@ petit panneau près de la fenêtre du jeu vous dit à qui il manque un buff que 
 en manque le plus d'abord, et à qui il reste moins de 10 minutes. Un membre dont les buffs ne se lisent
 pas est compté à part ; les noms complets sont au survol. Le panneau se met à jour pendant que vous
 buffez. Vous seul le voyez, et rien n'est lancé à votre place. Désactivé par défaut : page
-**Raid et donjons**.
+**Appel**.
+
+**Qui n'est pas prêt, et pourquoi.** Pour le chef de raid et ses assistants, dans un raid : à chaque
+appel, un panneau compte les prêts et répond à deux questions. Qui retient le raid : pas prêt, mort,
+hors ligne, en attente. Et ce qui manque : les buffs de classe et la nourriture de combat, par joueur puis
+par buff, les noms au survol. Si tout va bien, une seule ligne le dit. **Tous les joueurs** montre tout le
+monde, par groupe. Une réponse ou des buffs qui ne se lisent pas sont dits illisibles, jamais manquants. À la fin de l'appel, le
+résultat reste affiché avec son heure, sans changer, jusqu'à ce que vous le fermiez ou qu'un combat
+commence ; `/pp appel` le rouvre. Le panneau se glisse où vous voulez. Vous seul le voyez, et rien n'est
+envoyé. Désactivé par défaut : page **Appel**.
 
 **Le Réal de Terremine terni.** Les Profondeurs et le pic Rochenoire, Hache-Tripes, la
 Scholomance, Stratholme, le Temple englouti, le Repaire des Noiregueules et la terrasse du Façonneur : chaque boss y
@@ -625,9 +634,10 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | Raid et donjons | **Aides de raid et de donjon** | coché |
 | | **Avertir de réparer en entrant dans un raid** | coché |
 | | **Seuil d'usure** : sous 25 %, 50 % ou 75 % | sous 50 % |
-| | **Annoncer les buffs manquants à l'appel** | décoché |
-| | **Me montrer à qui il manque mes buffs à l'appel** | décoché |
 | | **Me rappeler le Réal de Terremine terni laissé sur un boss** | décoché |
+| Appel | **Annoncer les buffs manquants à l'appel** | décoché |
+| | **Me montrer à qui il manque mes buffs à l'appel** | décoché |
+| | **Me montrer qui n'est pas prêt, et pourquoi** | décoché |
 | Barre d'outils de raid | **Activer la barre d'outils de raid** | décoché |
 | | **Afficher dans :** Raids, Donjons, Monde extérieur | Raids |
 | | **Les marques (Effacer, Suivante)** ; **Marqueurs au sol sur le clic droit d'une marque** | cochées |
@@ -661,6 +671,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | `/pp options` | ouvrir la page d'options |
 | `/pp groupes` | ouvrir les groupes de la guilde, dans la recherche de groupe |
 | `/pp meneur` | ouvrir les invitations de raid, dans la fenêtre Social |
+| `/pp appel` | revoir le dernier appel, ou fermer son panneau (chef de raid et assistants) |
 | `/pp banque` | ouvrir ou fermer la fenêtre des banques |
 | `/pp banque texte` | les mêmes banques, en texte |
 | `/pp nouveautes` | rouvrir la fenêtre des nouveautés |
@@ -776,7 +787,7 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
 - **The raid and dungeon helpers**: an extension loaded only where one of its helpers is on.
   The reminder to repair when you enter a raid; the **raid tools bar** (marks, ground markers,
   ready check, pull, pings); the **missing buffs**, announced at the ready check; **your
-  buffs**, and who is missing them; **your consumables**, checked at the ready check; the **Tarnished Undermine Real** left on a dungeon
+  buffs**, and who is missing them; **who isn't ready**, for the raid leader; **your consumables**, checked at the ready check; the **Tarnished Undermine Real** left on a dungeon
   boss.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
@@ -1195,14 +1206,22 @@ Partout writes in raid (or party) chat, in the addon's language, who lacks their
 or a combat food (not the fishing or experience one): `PP :: Missing buffs: 3`, then one line
 per buff, each name followed by its group in a raid. The bar's **Buffs** button does the same out
 of combat, without a ready check. Never in combat; a member whose buffs can't be read is counted apart, never named. Off
-by default: the **Raids and dungeons** page.
+by default: the **Ready check** page.
 
 **Your buffs at the ready check.** Priests, druids, mages and paladins: at each ready check, in raids
 and dungeons, a small panel by the game's window tells you who is missing a buff you can cast
 (Fortitude and Divine Spirit, Mark of the Wild, Intellect, a Blessing), by group, the one missing
 the most first, and who has less than 10 minutes left. A member whose buffs can't be read is counted
 apart; every name is on hover. The panel updates as you buff. Only you see it, and nothing is cast for
-you. Off by default: the **Raids and dungeons** page.
+you. Off by default: the **Ready check** page.
+
+**Who isn't ready, and why.** For the raid leader and assistants, in a raid: at each ready check, a
+panel counts the ready and answers two questions. Who is holding the raid up: not ready, dead,
+offline, waiting. And what's missing: class buffs and combat food, by player then by buff, the names
+on hover. When all is well, a single line says so. **All players** lists everyone, by group. An answer or buffs that
+can't be read are called unreadable, never missing. When the check ends, the result stays up with its
+time, unchanged, until you close it or a fight starts; `/pp check` opens it again. Drag the panel
+where you like. Only you see it, and nothing is sent. Off by default: the **Ready check** page.
 
 **The Tarnished Undermine Real.** Blackrock Depths and Spire, Dire Maul, Scholomance, Stratholme,
 the Sunken Temple, Blackmaw Hold and The Shaper's Terrace: each boss there gives every character one
@@ -1332,9 +1351,10 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | Raids and dungeons | **Raid and dungeon helpers** | ticked |
 | | **Warn me to repair when I enter a raid** | ticked |
 | | **Durability threshold**: below 25%, 50% or 75% | below 50% |
-| | **Announce missing buffs at the ready check** | unticked |
-| | **Show me who is missing my buffs at the ready check** | unticked |
 | | **Remind me of a Tarnished Undermine Real left on a boss** | unticked |
+| Ready check | **Announce missing buffs at the ready check** | unticked |
+| | **Show me who is missing my buffs at the ready check** | unticked |
+| | **Show me who isn't ready, and why** | unticked |
 | Raid tools bar | **Turn on the raid tools bar** | unticked |
 | | **Show in:** Raids, Dungeons, Open world | Raids |
 | | **The marks (Clear, Next)**; **Ground markers on a mark's right click** | ticked |
@@ -1368,6 +1388,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | `/pp options` | open the options page |
 | `/pp groups` | open guild groups, in the group finder |
 | `/pp lead` | open raid invites, in the Social window |
+| `/pp check` | see the last ready check again, or close its panel (raid leader and assistants) |
 | `/pp bank` | open or close the bank window |
 | `/pp bank text` | the same banks, as text |
 | `/pp whatsnew` | open the What's new window again |

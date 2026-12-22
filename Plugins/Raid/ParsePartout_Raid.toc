@@ -27,6 +27,10 @@ MyBuffs.lua
 MyBuffsPanel.lua
 MyBuffsLive.lua
 MyBuffsDemo.lua
+Lead.lua
+LeadPanel.lua
+LeadLive.lua
+LeadDemo.lua
 RealData.lua
 Real.lua
 RealLive.lua

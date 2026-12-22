@@ -119,22 +119,35 @@ local function hasAny(auras, ids)
     return false
 end
 
--- Who is missing what. `buffs`: BuffsData.BUFFS ({ key, class, ids }),
--- `food`: BuffsData.FOOD. A class buff counts when a member of its class is
--- in the group (connected, dead or alive: a dead priest is raised and buffs);
--- food always. A recipient is alive, known (its auras read) and named;
--- Intellect only on the mana classes. Returns { missing = members missing
--- at least one, unknown = members not read, rows = { { key, people } } },
--- the rows in the buffs' order, food last, each row's people by subgroup,
--- then name.
-function Report.Missing(members, buffs, food)
+-- What to look for: the buffs whose class is in the group (connected, dead or
+-- alive: a dead priest is raised and buffs), and food always. The leader's
+-- panel uses the same two rules (#205, Lead.lua).
+function Report.Checks(members, buffs, food)
     local present = {}
-    for _, m in ipairs(members) do present[m.class] = true end
+    for _, m in ipairs(members) do
+        if m.class then present[m.class] = true end
+    end
     local checks = {}
     for _, b in ipairs(buffs) do
         if present[b.class] then checks[#checks + 1] = b end
     end
     checks[#checks + 1] = { key = "food", ids = food }
+    return checks
+end
+
+-- Whether a member is known to lack a check: alive, read and named; Intellect
+-- only on the mana classes.
+function Report.Lacks(m, b)
+    if b.key == "intellect" and not Report.MANA[m.class] then return false end
+    return not m.dead and m.auras ~= nil and m.name ~= nil and not hasAny(m.auras, b.ids)
+end
+
+-- Who is missing what. `buffs`: BuffsData.BUFFS ({ key, class, ids }),
+-- `food`: BuffsData.FOOD. Returns { missing = members missing at least one,
+-- unknown = members not read, rows = { { key, people } } }, the rows in the
+-- buffs' order, food last, each row's people by subgroup, then name.
+function Report.Missing(members, buffs, food)
+    local checks = Report.Checks(members, buffs, food)
 
     local rows, missingSet, unknown = {}, {}, 0
     for _, m in ipairs(members) do
@@ -143,8 +156,7 @@ function Report.Missing(members, buffs, food)
     for _, b in ipairs(checks) do
         local people = {}
         for _, m in ipairs(members) do
-            local applies = b.key ~= "intellect" or Report.MANA[m.class]
-            if applies and not m.dead and m.auras and m.name and not hasAny(m.auras, b.ids) then
+            if Report.Lacks(m, b) then
                 people[#people + 1] = m
                 missingSet[m] = true
             end

@@ -104,6 +104,7 @@ end
 function Theme.Changed()
     PP.RaidGate.Apply("consumables")
     PP.RaidGate.Apply("mybuffs")
+    PP.RaidGate.Apply("lead")
     PP.ConsumablesOwn.Tell()
     PP.Options.Refresh()
 end
