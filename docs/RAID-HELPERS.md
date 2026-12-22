@@ -1310,7 +1310,9 @@ the end of the fight until it's looted**.
 
 - **Where**: the listed dungeons, from level 52, nothing at the currency's cap. The list is
   GlassPearls' (`Tools/reals/bosses.csv`, checked there against DungeonEncounter), at the commit
-  `Tools/real_bosses.py` pins.
+  `Tools/real_bosses.py` pins, plus its `MEASURED`: what the client showed and the list lacks
+  (2026-12-22: Balnazzar's corpse keeps Dathrohan's id, 10812, so his taken Real was never seen; four
+  bosses of the Shaper's Terrace).
 - **A boss waits** from its `ENCOUNTER_END` (success) unless its Real was taken since the last daily
   reset. It stops waiting when:
   - its Real is taken: a cleared Real row paired with a gain, in either order, marked done until the
@@ -1322,7 +1324,9 @@ the end of the fight until it's looted**.
     last chat line says so).
 - **GlassPearls' Faster loot** can take the rows before our handler: our read is hooked after its
   `Reals.BeforeLoot`, which it calls just before its first pick (Codex on #265).
-- **The icon** (56 px, 150 under the top) shows whenever a boss waits and the player isn't in a fight,
+- **The icon** (168 px, 150 under the top; the owner, 2026-12-22: three times the first; a right
+  click hides it, Alt and a left drag move it, its place in `raidRealPos`, its
+  two lines kept on the screen with it) shows whenever a boss waits and the player isn't in a fight,
   so at the fight's end, and comes back after each later one. Its glow is the action bars' own proc
   ring (`ActionButtonSpellAlertTemplate`, its loop played by us); without the template, the icon alone.
 - **The chat line and the raid warning's sound** come once per boss, 8 s after the kill and out of
@@ -1330,15 +1334,16 @@ the end of the fight until it's looted**.
 - **GlassPearls**: while its own reminder is on (`GlassPearls.Reals.enabled`), ours is the icon alone.
 - **A /reload, or a ghost running back in**, keeps the bosses waiting for 30 min. Their names aren't
   saved (a display string): « un boss ».
-- Nothing is looted, clicked or sent. Off by default, its switch `raidReal`.
+- Nothing is looted, clicked or sent. On by default (the owner, 2026-12-22), its switch `raidReal`.
 
 The events and the loot rows are GlassPearls' measure (LootBossProbe, 71346, Lower Blackrock Spire).
 A summoned boss (Mor Grayhoof) sends no `ENCOUNTER_END`; none is in the list.
 
 ### 11.2 In game (its PR)
 
-1. `/pp demo real`, anywhere: the icon, its glow, the two lines; nothing it covers matters there. The
-   tooltip; a right click hides it.
+1. `/pp demo real`, anywhere: the icon, its glow, the two lines; its sound. The tooltip;
+   a right click hides it; Alt and a left drag move it, at the
+   bottom edge its two lines stay on the screen, and its place survives a full client restart.
 2. The option on, a listed dungeon: kill a boss, wait: the icon at the fight's end, then the line and
    the sound. Pull a pack: it leaves, then comes back. Loot the Real: it goes at once.
 3. With auto loot, and with GlassPearls' faster loot: it goes too.

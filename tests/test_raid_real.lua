@@ -17,6 +17,14 @@ assert(loadfile(DIR .. "RealData.lua"))(PLUGIN, ns)
 assert(loadfile(DIR .. "Real.lua"))(PLUGIN, ns)
 local Real, D = ns.Real, ns.RealData
 
+-- What the client showed and GlassPearls' list lacks (2026-12-22).
+eq(D.npc[10812], "balnazzar", "Balnazzar's corpse keeps Dathrohan's id")
+eq(D.npc[10813], "balnazzar", "  or his own")
+eq(D.shared.balnazzar, nil, "  one corpse all the same: read without a Real, he's done waiting")
+for id, npc in pairs({ [3503] = 261974, [3597] = 262297, [3505] = 262081, [3600] = 272561 }) do
+    check(D.encounter[id] ~= nil and D.encounter[id] == D.npc[npc] and D.map[D.encounter[id]] == 3001, "the Shaper's Terrace: " .. id)
+end
+
 do  -- the list holds together
     local bosses = 0
     for key, map in pairs(D.map) do
@@ -297,12 +305,14 @@ local function peace() WoW.combat = false; WoW.fire("PLAYER_REGEN_ENABLED") end
 
 WoW.inInstance, WoW.level = false, 60
 local PP = loadAddon()
-eq(PP.db.raidReal, false, "off by default")
+eq(PP.db.raidReal, true, "on by default")
+PP.Settings.SetRaidReal(false)
+eq(rawget(ParsePartoutDB, "raidReal"), false, "  turned off: saved")
 enter("party", 229)
 eq(loads, 0, "off: a dungeon loads nothing")
 PP.Settings.SetRaidReal(true)
 eq(loads, 1, "turned on inside: loaded")
-eq(rawget(ParsePartoutDB, "raidReal"), true, "  saved")
+eq(rawget(ParsePartoutDB, "raidReal"), nil, "  the default again: nothing saved")
 local Live = plugin.RealLive
 -- Whether a line since the last hush() holds this text, plain.
 local mark = 0
@@ -316,12 +326,17 @@ local function up() return icon() ~= nil and icon():IsShown() end
 local function listens() return Live._test.events:IsEventRegistered("ENCOUNTER_END") end
 check(listens() and not up(), "a listed dungeon: listening, nothing shown")
 
+ParsePartoutDB.raidRealPos = { x = 70, y = 640 }
 fight()
 WoW.fire("ENCOUNTER_END", 267, "Généralissime Omokk", 1, 5, 1)
 check(not up(), "the boss dead, the fight not over: nothing yet")
 hush()
 peace()
 check(up(), "the fight over: the icon shows")
+do
+    local p = { icon():GetPoint() }
+    eq(p[1] .. " " .. p[4] .. " " .. p[5], "TOPLEFT 70 640", "  at its saved place")
+end
 eq(icon().title:GetText(), PP.L("RAID_REAL_BIG", "Réal de Terremine terni"), "  the message, the client's name for it")
 eq(icon().where:GetText(), PP.L("RAID_REAL_WHERE", "Généralissime Omokk"), "  the boss")
 eq(icon().icon:GetTexture(), 133799, "  the currency's icon")
@@ -353,9 +368,50 @@ check(ParsePartoutDB.raidReals[ME].done.omokk ~= nil, "  done today, saved for t
 WoW.fire("ENCOUNTER_END", 269, "Voone", 1, 5, 1)
 check(up(), "a boss dead with the player out of combat: at once")
 icon()._scripts.OnEnter(icon())
-eq(GameTooltip._lines[#GameTooltip._lines], PP.L("RAID_REAL_HIDE"), "its tooltip says how to hide it")
+eq(GameTooltip._lines[#GameTooltip._lines - 1], PP.L("RAID_REAL_HIDE"), "its tooltip says how to hide it")
+eq(GameTooltip._lines[#GameTooltip._lines], PP.L("RAID_REAL_MOVE"), "  and to move it")
 icon()._scripts.OnMouseUp(icon(), "LeftButton")
 check(up(), "a left click: nothing")
+do      -- the lines count in what stays on the screen
+    local f, got = icon(), nil
+    f.title.GetStringWidth, f.where.GetStringWidth = function() return 400 end, function() return 300 end
+    f.title.GetStringHeight, f.where.GetStringHeight = function() return 20 end, function() return 15 end
+    f.SetClampRectInsets = function(_, l, r, t, b) got = l .. " " .. r .. " " .. t .. " " .. b end
+    Live.Draw()
+    eq(got, "-116 116 0 -53", "the clamped rectangle: as wide as the longer line, down to the second")
+    f.where.GetStringWidth = function() return 500 end
+    Live.Draw()
+    eq(got, "-166 166 0 -53", "  a longer boss line: wider")
+    f.title.GetStringWidth, f.where.GetStringWidth = function() return 90 end, function() return 80 end
+    Live.Draw()
+    check(got:find("^%-?0 0 0 %-53$") ~= nil, "  both shorter than the icon: its own width, " .. got)
+    f.SetClampRectInsets = nil
+end
+do      -- Alt and a left drag
+    local f, alt, was = icon(), false, rawget(_G, "IsAltKeyDown")
+    local starts, stops = 0, 0
+    f.StartMoving = function() starts = starts + 1 end
+    f.StopMovingOrSizing = function() stops = stops + 1 end
+    f.GetLeft, f.GetTop = function() return 300 end, function() return 500 end
+    IsAltKeyDown = function() return alt end
+    f._scripts.OnMouseDown(f, "LeftButton"); f._scripts.OnMouseUp(f, "LeftButton")
+    eq(starts + stops, 0, "a left drag without Alt: not moved")
+    alt = true
+    f._scripts.OnMouseDown(f, "RightButton")
+    eq(starts, 0, "  nor with the right button")
+    f._scripts.OnMouseDown(f, "LeftButton")
+    eq(starts, 1, "  Alt and a left drag: moving")
+    f._scripts.OnMouseUp(f, "LeftButton")
+    eq(stops, 1, "  dropped")
+    eq(ParsePartoutDB.raidRealPos.x .. " " .. ParsePartoutDB.raidRealPos.y, "300 500", "    its place saved")
+    ParsePartoutDB.raidRealPos = nil
+    f._scripts.OnMouseDown(f, "LeftButton")
+    fight()
+    check(stops == 2 and ParsePartoutDB.raidRealPos ~= nil, "  a fight in the middle: dropped there")
+    peace()
+    check(up(), "    and back after it")
+    IsAltKeyDown = was
+end
 icon()._scripts.OnMouseUp(icon(), "RightButton")
 check(not up(), "a right click hides it")
 WoW.advance(9)
@@ -446,6 +502,19 @@ eq(#sounds, before, "  no sound later")
 check(not said("Urok"), "  nothing said")
 PP.Settings.SetRaidReal(true)
 check(not up(), "  back on: forgotten")
+
+-- Stratholme, 2026-12-22: Balnazzar's Real taken from a corpse with Dathrohan's id.
+enter("party", 329)
+WoW.fire("ENCOUNTER_END", 478, "Balnazzar", 1, 5, 1)
+check(up(), "Balnazzar dead: the icon")
+loot = { { kind = 3, currency = REAL, from = { guid(10812), 1 } } }
+WoW.fire("LOOT_READY"); WoW.fire("LOOT_OPENED")
+WoW.fire("CURRENCY_DISPLAY_UPDATE", REAL, 7, 1)
+loot[1] = { kind = 0 }
+WoW.fire("LOOT_SLOT_CLEARED", 1); WoW.fire("LOOT_CLOSED")
+WoW.advance(9)
+check(not up() and ParsePartoutDB.raidReals[ME].done.balnazzar ~= nil, "  taken from Dathrohan's corpse: gone, done today")
+
 enter("party", 389)
 check(not listens(), "a dungeon that isn't listed: nothing heard")
 enter("raid", 409)
@@ -453,9 +522,12 @@ eq(PP.RaidGate.Runs("real", "raid"), false, "raids: never")
 
 -- The demo, anywhere.
 enter("none", nil)
+local heard = #sounds
 PP.RaidGate.RealDemo()
 check(up(), "/pp demo real: the icon, outside too")
+eq(#sounds, heard + 1, "  with its sound")
 PP.RaidGate.RealDemo()
+eq(#sounds, heard + 1, "  none on hiding it")
 check(not up(), "  again: gone")
 PP.RaidGate.RealDemo()
 icon()._scripts.OnMouseUp(icon(), "RightButton")

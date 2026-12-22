@@ -198,6 +198,7 @@ local function title() return panel().title:GetText() end
 -- The switch and the gate.
 eq(PP.db.raidLeadPanel, false, "switch: off by default")
 eq(PP.db.raidLeadPos, nil, "  no place saved")
+S.SetRaidReal(false)      -- on by default, it loads the plugin in a dungeon
 enter("raid")
 eq(PP.RaidGate.Status(), "idle", "  off: nothing loads, in a raid")
 WoW.inInstance = "none"

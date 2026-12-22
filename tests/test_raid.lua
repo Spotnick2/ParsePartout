@@ -82,6 +82,9 @@ WoW.inInstance = false
 local PP = loadAddon()
 local Gate = PP.RaidGate
 eq(loads, 0, "outside: the plugin isn't loaded")
+eq(Gate.Runs("real", "party"), true, "the Real reminder, on by default, runs in dungeons (#201)")
+eq(Gate.Runs("real", "raid"), false, "  never in raids")
+PP.Settings.SetRaidReal(false)      -- off for the rest: this file is the gate and the repair warning
 eq(Gate.Status(), "idle", "  idle")
 check(PP.L("RAID_STATE_IDLE") == Gate.StateText(), "  /pp erreurs says so")
 enter("party", 389)

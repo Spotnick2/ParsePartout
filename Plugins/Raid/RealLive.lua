@@ -3,7 +3,7 @@
 -- Real isn't taken today: from the end of the fight and until it's looted, the
 -- currency's icon at the top of the screen in the game's own proc glow, the
 -- message under it (the owner, 2026-12-22). It leaves for each fight and comes
--- back after it; a right click hides it. Once per boss, WAIT s after the kill,
+-- back after it; a right click hides it, Alt and a left drag move it. Once per boss, WAIT s after the kill,
 -- a chat line and a sound. It loots, clicks and sends nothing.
 --
 -- GlassPearls has the same reminder as text. When its own is on, ours is the
@@ -21,9 +21,12 @@ local KEY = "real"
 local Live = {}
 ns.RealLive = Live
 
-Live.SIZE = 56
+Live.SIZE = 168           -- the owner, 2026-12-22: three times the first, four was too much
 Live.TOP = -150            -- under the zone's name and the error lines
 Live.GLOW = 1.4            -- the ring's size, times the icon's (the action bars')
+Live.INSET = 0.08          -- the icon drawn in by this much a side: the ring's round corners cover its square ones
+Live.GAP = 14              -- from the icon to its message,
+Live.LEAD = 4              -- ...and from that to the boss
 Live.SOUND = 8959          -- SOUNDKIT.RAID_WARNING
 Live.ICON = 133799         -- the currency's own (CurrencyTypes), while it can't be read
 Live.EVENTS = { "ENCOUNTER_END", "LOOT_READY", "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_CLOSED",
@@ -91,18 +94,35 @@ Live.core = core
 local frame
 
 local function tooltip()
-    GameTooltip:SetOwner(frame, "ANCHOR_BOTTOM")
+    GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")      -- beside it: the message is under it
     GameTooltip:SetText(realName())
     GameTooltip:AddLine(PP.L("RAID_REAL_TIP"), 1, 1, 1, true)
     GameTooltip:AddLine(PP.L("RAID_REAL_HIDE"), 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine(PP.L("RAID_REAL_MOVE"), 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
+end
+
+-- The end of a drag: its place saved, the account's.
+local function drop()
+    if not frame.moving then return end
+    frame.moving = false
+    frame:StopMovingOrSizing()
+    local x, y = frame:GetLeft(), frame:GetTop()
+    if x and y then PP.db.raidRealPos = { x = x, y = y } end
 end
 
 local function ensureFrame()
     if frame then return end
     frame = CreateFrame("Frame", nil, UIParent)
     frame:SetSize(Live.SIZE, Live.SIZE)
-    frame:SetPoint("TOP", UIParent, "TOP", 0, Live.TOP)
+    local pos = PP.db.raidRealPos
+    if type(pos) == "table" and type(pos.x) == "number" and type(pos.y) == "number" then
+        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
+    else
+        frame:SetPoint("TOP", UIParent, "TOP", 0, Live.TOP)
+    end
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
     frame:SetFrameStrata("HIGH")
     frame.icon = frame:CreateTexture(nil, "ARTWORK")
     frame.icon:SetAllPoints()
@@ -116,13 +136,23 @@ local function ensureFrame()
         glow.ProcStartFlipbook:Hide()
         glow:EnableMouse(false)
         frame.glow = glow
+        local inset = Live.SIZE * Live.INSET
+        frame.icon:ClearAllPoints()
+        frame.icon:SetPoint("TOPLEFT", inset, -inset)
+        frame.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
     end
     frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-    frame.title:SetPoint("TOP", frame, "BOTTOM", 0, -14)
+    frame.title:SetPoint("TOP", frame, "BOTTOM", 0, -Live.GAP)
     frame.where = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    frame.where:SetPoint("TOP", frame.title, "BOTTOM", 0, -4)
+    frame.where:SetPoint("TOP", frame.title, "BOTTOM", 0, -Live.LEAD)
     frame:EnableMouse(true)
+    frame:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or not IsAltKeyDown() then return end
+        self.moving = true
+        self:StartMoving()
+    end)
     frame:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" then drop() end
         if button ~= "RightButton" then return end
         demo = false
         core.Dismiss()
@@ -130,9 +160,19 @@ local function ensureFrame()
     frame:SetScript("OnEnter", tooltip)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame:SetScript("OnHide", function()
+        drop()                                   -- a fight started in the middle of a drag
         if GameTooltip:GetOwner() == frame then GameTooltip:Hide() end
     end)
     frame:Hide()
+end
+
+-- The two lines stay on the screen too, wherever the icon is dragged or was
+-- saved (Codex on #271): the clamped rectangle holds them.
+local function clamp()
+    local wide = math.max(frame.title:GetStringWidth(), frame.where:GetStringWidth())
+    local side = math.max(0, (wide - Live.SIZE) / 2)
+    local under = Live.GAP + frame.title:GetStringHeight() + Live.LEAD + frame.where:GetStringHeight()
+    frame:SetClampRectInsets(-side, side, 0, -under)
 end
 
 -- The bosses' names, as the client gave them; one restored after a /reload
@@ -163,6 +203,7 @@ function Live.Draw()
     frame.icon:SetTexture(readable(info().iconFileID, "number") or Live.ICON)
     frame.title:SetText(PP.L("RAID_REAL_BIG", realName()))
     frame.where:SetText(PP.L("RAID_REAL_WHERE", names(list)))
+    clamp()
     if frame:IsShown() then return end
     frame:Show()
     if frame.glow then
@@ -171,14 +212,18 @@ function Live.Draw()
     end
 end
 
+local function sound()
+    local play = rawget(_G, "PlaySound")
+    if type(play) == "function" then pcall(play, Live.SOUND, "Master") end
+end
+
 -- The chat line and the sound, once per boss, out of combat.
 local function tell()
     if fighting then return end
     local list = core.Tell()
     if #list == 0 or Live.Shared() then return end
     API.Print(PP.L("RAID_REAL_CHAT", realName(), names(list)))
-    local play = rawget(_G, "PlaySound")
-    if type(play) == "function" then pcall(play, Live.SOUND, "Master") end
+    sound()
 end
 
 --------------------------------------------------------------------------------
@@ -243,11 +288,12 @@ ns.Feature({
 })
 
 -- /pp demo real (dev builds): the icon on an invented boss, wherever the
--- player is; again, or a right click, hides it.
+-- player is, with its sound at once; again, or a right click, hides it.
 PP.Raid.RealDemo = function()
     if fighting or Gate.InCombat() then return false end
     demo = not demo
     Live.Draw()
+    if demo then sound() end
     return true
 end
 

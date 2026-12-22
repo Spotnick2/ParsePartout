@@ -228,6 +228,7 @@ WoW.CONDITIONS.exists = function(_, unit)
 end
 local Gate = PP.RaidGate
 PP.Settings.SetRaidRepair(false)
+PP.Settings.SetRaidReal(false)
 WoW.group = { raid = true, leader = true, units = { { guid = "Player-1-0000000A", name = "Brisa Ventclair" } } }
 enter("raid", 409)
 eq(loads, 0, "the bar is off by default: with the repair warning off, a raid loads nothing")

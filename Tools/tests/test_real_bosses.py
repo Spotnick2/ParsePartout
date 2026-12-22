@@ -25,6 +25,20 @@ class List(unittest.TestCase):
             with self.assertRaises(SystemExit, msg=rows):
                 data.parse(HEAD + rows)
 
+    def test_what_the_client_showed_is_added(self):
+        rows = data.complete(data.parse(HEAD + 'balnazzar,478,10813,1,329,reference\n'))
+        text = data.render(rows)
+        for line in ('[10812] = "balnazzar",', '[10813] = "balnazzar",', '[3503] = "cinder",', '[272561] = "vitrix",'):
+            self.assertIn('        ' + line, text)
+        self.assertNotIn('balnazzar = true', text)      # two ids, one corpse
+
+    def test_the_list_catching_up_stops_it(self):
+        base = 'balnazzar,478,10813,1,329,x\n'
+        for rows in ('a,1,2,1,230,x\n', 'balnazzar,478,10813 10812,1,329,x\n', base + 'cinder,1,2,1,3001,x\n',
+                     base + 'a,3503,2,1,3001,x\n', base + 'a,1,261974,1,3001,x\n'):
+            with self.assertRaises(SystemExit, msg=rows):
+                data.complete(data.parse(HEAD + rows))
+
 
 if __name__ == '__main__':
     unittest.main()
