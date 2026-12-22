@@ -17,6 +17,14 @@ assert(loadfile(DIR .. "RealData.lua"))(PLUGIN, ns)
 assert(loadfile(DIR .. "Real.lua"))(PLUGIN, ns)
 local Real, D = ns.Real, ns.RealData
 
+-- What the client showed and GlassPearls' list lacks (2026-12-22).
+eq(D.npc[10812], "balnazzar", "Balnazzar's corpse keeps Dathrohan's id")
+eq(D.npc[10813], "balnazzar", "  or his own")
+eq(D.shared.balnazzar, nil, "  one corpse all the same: read without a Real, he's done waiting")
+for id, npc in pairs({ [3503] = 261974, [3597] = 262297, [3505] = 262081, [3600] = 272561 }) do
+    check(D.encounter[id] ~= nil and D.encounter[id] == D.npc[npc] and D.map[D.encounter[id]] == 3001, "the Shaper's Terrace: " .. id)
+end
+
 do  -- the list holds together
     local bosses = 0
     for key, map in pairs(D.map) do
@@ -318,12 +326,17 @@ local function up() return icon() ~= nil and icon():IsShown() end
 local function listens() return Live._test.events:IsEventRegistered("ENCOUNTER_END") end
 check(listens() and not up(), "a listed dungeon: listening, nothing shown")
 
+ParsePartoutDB.raidRealPos = { x = 70, y = 640 }
 fight()
 WoW.fire("ENCOUNTER_END", 267, "Généralissime Omokk", 1, 5, 1)
 check(not up(), "the boss dead, the fight not over: nothing yet")
 hush()
 peace()
 check(up(), "the fight over: the icon shows")
+do
+    local p = { icon():GetPoint() }
+    eq(p[1] .. " " .. p[4] .. " " .. p[5], "TOPLEFT 70 640", "  at its saved place")
+end
 eq(icon().title:GetText(), PP.L("RAID_REAL_BIG", "Réal de Terremine terni"), "  the message, the client's name for it")
 eq(icon().where:GetText(), PP.L("RAID_REAL_WHERE", "Généralissime Omokk"), "  the boss")
 eq(icon().icon:GetTexture(), 133799, "  the currency's icon")
@@ -351,14 +364,41 @@ check(not up(), "looted: gone")
 local ME = next(ParsePartoutDB.raidReals)
 check(ParsePartoutDB.raidReals[ME].done.omokk ~= nil, "  done today, saved for this character")
 
--- The cross, its tooltip; the icon itself takes no mouse.
+-- A right click, the tooltip.
 WoW.fire("ENCOUNTER_END", 269, "Voone", 1, 5, 1)
 check(up(), "a boss dead with the player out of combat: at once")
-check(not icon():IsMouseEnabled() and icon()._scripts.OnMouseUp == nil, "the icon lets the mouse through, to the corpse behind")
-icon().close._scripts.OnEnter(icon().close)
-eq(GameTooltip._lines[#GameTooltip._lines], PP.L("RAID_REAL_HIDE"), "its tooltip says how to hide it")
-icon().close._scripts.OnClick(icon().close)
-check(not up(), "its cross hides it")
+icon()._scripts.OnEnter(icon())
+eq(GameTooltip._lines[#GameTooltip._lines - 1], PP.L("RAID_REAL_HIDE"), "its tooltip says how to hide it")
+eq(GameTooltip._lines[#GameTooltip._lines], PP.L("RAID_REAL_MOVE"), "  and to move it")
+icon()._scripts.OnMouseUp(icon(), "LeftButton")
+check(up(), "a left click: nothing")
+do      -- Alt and a left drag
+    local f, alt, was = icon(), false, rawget(_G, "IsAltKeyDown")
+    local starts, stops = 0, 0
+    f.StartMoving = function() starts = starts + 1 end
+    f.StopMovingOrSizing = function() stops = stops + 1 end
+    f.GetLeft, f.GetTop = function() return 300 end, function() return 500 end
+    IsAltKeyDown = function() return alt end
+    f._scripts.OnMouseDown(f, "LeftButton"); f._scripts.OnMouseUp(f, "LeftButton")
+    eq(starts + stops, 0, "a left drag without Alt: not moved")
+    alt = true
+    f._scripts.OnMouseDown(f, "RightButton")
+    eq(starts, 0, "  nor with the right button")
+    f._scripts.OnMouseDown(f, "LeftButton")
+    eq(starts, 1, "  Alt and a left drag: moving")
+    f._scripts.OnMouseUp(f, "LeftButton")
+    eq(stops, 1, "  dropped")
+    eq(ParsePartoutDB.raidRealPos.x .. " " .. ParsePartoutDB.raidRealPos.y, "300 500", "    its place saved")
+    ParsePartoutDB.raidRealPos = nil
+    f._scripts.OnMouseDown(f, "LeftButton")
+    fight()
+    check(stops == 2 and ParsePartoutDB.raidRealPos ~= nil, "  a fight in the middle: dropped there")
+    peace()
+    check(up(), "    and back after it")
+    IsAltKeyDown = was
+end
+icon()._scripts.OnMouseUp(icon(), "RightButton")
+check(not up(), "a right click hides it")
 WoW.advance(9)
 eq(#sounds, 1, "  and it's never said")
 
@@ -433,7 +473,7 @@ WoW.fire("LOOT_READY"); WoW.fire("LOOT_OPENED"); WoW.fire("LOOT_CLOSED")
 WoW.advance(3)
 eq(icon().where:GetText(), PP.L("RAID_REAL_WHERE", "Halycon"), "Faster loot first, two waiting: the looted one goes")
 check(ParsePartoutDB.raidReals[ME].done.gizrul ~= nil, "  done today")
-icon().close._scripts.OnClick(icon().close)
+icon()._scripts.OnMouseUp(icon(), "RightButton")
 GlassPearls = nil
 
 -- A delayed line dies with its activation.
@@ -447,6 +487,19 @@ eq(#sounds, before, "  no sound later")
 check(not said("Urok"), "  nothing said")
 PP.Settings.SetRaidReal(true)
 check(not up(), "  back on: forgotten")
+
+-- Stratholme, 2026-12-22: Balnazzar's Real taken from a corpse with Dathrohan's id.
+enter("party", 329)
+WoW.fire("ENCOUNTER_END", 478, "Balnazzar", 1, 5, 1)
+check(up(), "Balnazzar dead: the icon")
+loot = { { kind = 3, currency = REAL, from = { guid(10812), 1 } } }
+WoW.fire("LOOT_READY"); WoW.fire("LOOT_OPENED")
+WoW.fire("CURRENCY_DISPLAY_UPDATE", REAL, 7, 1)
+loot[1] = { kind = 0 }
+WoW.fire("LOOT_SLOT_CLEARED", 1); WoW.fire("LOOT_CLOSED")
+WoW.advance(9)
+check(not up() and ParsePartoutDB.raidReals[ME].done.balnazzar ~= nil, "  taken from Dathrohan's corpse: gone, done today")
+
 enter("party", 389)
 check(not listens(), "a dungeon that isn't listed: nothing heard")
 enter("raid", 409)
@@ -462,8 +515,8 @@ PP.RaidGate.RealDemo()
 eq(#sounds, heard + 1, "  none on hiding it")
 check(not up(), "  again: gone")
 PP.RaidGate.RealDemo()
-icon().close._scripts.OnClick(icon().close)
-check(not up(), "  its cross: gone")
+icon()._scripts.OnMouseUp(icon(), "RightButton")
+check(not up(), "  a right click: gone")
 WoW.combat = true
 hush()
 PP.RaidGate.RealDemo()

@@ -506,7 +506,7 @@ Scholomance, Stratholme, le Temple englouti, le Repaire des Noiregueules et la t
 donne un Réal par jour à chaque personnage. À partir du niveau 52, si vous n'avez pas encore pris le vôtre, l'icône de la monnaie
 brille en haut de l'écran dès la fin du combat, avec le nom du boss, jusqu'à ce que vous le
 preniez. Après 8 secondes, une ligne dans la discussion et un son. Elle s'efface pendant les combats
-suivants ; sa croix la masque. Si GlassPearls vous le rappelle déjà, vous n'avez que l'icône en
+suivants ; un clic droit la masque, Alt + clic gauche la déplace. Si GlassPearls vous le rappelle déjà, vous n'avez que l'icône en
 plus. Rien n'est ramassé à votre place, ni envoyé. Pour l'éteindre : page **Raid et donjons**.
 
 **Votre préparation à l'appel.** Dans un raid, à chaque appel, un panneau au-dessus de la
@@ -1227,7 +1227,7 @@ where you like. Only you see it, and nothing is sent. Off by default: the **Read
 the Sunken Temple, Blackmaw Hold and The Shaper's Terrace: each boss there gives every character one
 Real a day. From level 52, if you haven't taken yours yet, the currency's icon glows at the top of
 the screen as soon as the fight ends, with the boss's name, until you loot it. After 8 seconds, a
-chat line and a sound. It leaves during the next fights; its cross hides it. If GlassPearls
+chat line and a sound. It leaves during the next fights; a right click hides it, Alt + left-click moves it. If GlassPearls
 already reminds you, you only get the icon on top. Nothing is looted for you, nor sent. To turn it off: the
 **Raids and dungeons** page.
 

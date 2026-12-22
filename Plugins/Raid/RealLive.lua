@@ -3,7 +3,7 @@
 -- Real isn't taken today: from the end of the fight and until it's looted, the
 -- currency's icon at the top of the screen in the game's own proc glow, the
 -- message under it (the owner, 2026-12-22). It leaves for each fight and comes
--- back after it; its cross hides it. Once per boss, WAIT s after the kill,
+-- back after it; a right click hides it, Alt and a left drag move it. Once per boss, WAIT s after the kill,
 -- a chat line and a sound. It loots, clicks and sends nothing.
 --
 -- GlassPearls has the same reminder as text. When its own is on, ours is the
@@ -91,18 +91,35 @@ Live.core = core
 local frame
 
 local function tooltip()
-    GameTooltip:SetOwner(frame.close, "ANCHOR_BOTTOMRIGHT")
+    GameTooltip:SetOwner(frame, "ANCHOR_BOTTOM")
     GameTooltip:SetText(realName())
     GameTooltip:AddLine(PP.L("RAID_REAL_TIP"), 1, 1, 1, true)
     GameTooltip:AddLine(PP.L("RAID_REAL_HIDE"), 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine(PP.L("RAID_REAL_MOVE"), 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
+end
+
+-- The end of a drag: its place saved, the account's.
+local function drop()
+    if not frame.moving then return end
+    frame.moving = false
+    frame:StopMovingOrSizing()
+    local x, y = frame:GetLeft(), frame:GetTop()
+    if x and y then PP.db.raidRealPos = { x = x, y = y } end
 end
 
 local function ensureFrame()
     if frame then return end
     frame = CreateFrame("Frame", nil, UIParent)
     frame:SetSize(Live.SIZE, Live.SIZE)
-    frame:SetPoint("TOP", UIParent, "TOP", 0, Live.TOP)
+    local pos = PP.db.raidRealPos
+    if type(pos) == "table" and type(pos.x) == "number" and type(pos.y) == "number" then
+        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
+    else
+        frame:SetPoint("TOP", UIParent, "TOP", 0, Live.TOP)
+    end
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
     frame:SetFrameStrata("HIGH")
     frame.icon = frame:CreateTexture(nil, "ARTWORK")
     frame.icon:SetAllPoints()
@@ -121,20 +138,23 @@ local function ensureFrame()
     frame.title:SetPoint("TOP", frame, "BOTTOM", 0, -14)
     frame.where = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
     frame.where:SetPoint("TOP", frame.title, "BOTTOM", 0, -4)
-    -- At this size it may cover the very corpse to loot: it takes no mouse,
-    -- its cross alone does.
-    frame:EnableMouse(false)
-    frame.close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    frame.close:SetPoint("CENTER", frame, "TOPRIGHT", 0, 0)
-    frame.close:SetFrameLevel(frame:GetFrameLevel() + 10)      -- over the ring
-    frame.close:SetScript("OnClick", function()
+    frame:EnableMouse(true)
+    frame:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or not IsAltKeyDown() then return end
+        self.moving = true
+        self:StartMoving()
+    end)
+    frame:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" then drop() end
+        if button ~= "RightButton" then return end
         demo = false
         core.Dismiss()
     end)
-    frame.close:SetScript("OnEnter", tooltip)
-    frame.close:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame:SetScript("OnEnter", tooltip)
+    frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame:SetScript("OnHide", function()
-        if GameTooltip:GetOwner() == frame.close then GameTooltip:Hide() end
+        drop()                                   -- a fight started in the middle of a drag
+        if GameTooltip:GetOwner() == frame then GameTooltip:Hide() end
     end)
     frame:Hide()
 end
@@ -251,7 +271,7 @@ ns.Feature({
 })
 
 -- /pp demo real (dev builds): the icon on an invented boss, wherever the
--- player is, with its sound at once; again, or its cross, hides it.
+-- player is, with its sound at once; again, or a right click, hides it.
 PP.Raid.RealDemo = function()
     if fighting or Gate.InCombat() then return false end
     demo = not demo

@@ -1310,7 +1310,9 @@ the end of the fight until it's looted**.
 
 - **Where**: the listed dungeons, from level 52, nothing at the currency's cap. The list is
   GlassPearls' (`Tools/reals/bosses.csv`, checked there against DungeonEncounter), at the commit
-  `Tools/real_bosses.py` pins.
+  `Tools/real_bosses.py` pins, plus its `MEASURED`: what the client showed and the list lacks
+  (2026-12-22: Balnazzar's corpse keeps Dathrohan's id, 10812, so his taken Real was never seen; four
+  bosses of the Shaper's Terrace).
 - **A boss waits** from its `ENCOUNTER_END` (success) unless its Real was taken since the last daily
   reset. It stops waiting when:
   - its Real is taken: a cleared Real row paired with a gain, in either order, marked done until the
@@ -1318,12 +1320,12 @@ the end of the fight until it's looted**.
   - its own corpse is read whole with no Real on it (not for a Real that one of two corpses holds);
   - a gain has no row to explain it for 2 s and one boss alone waits: another addon's fast loot took
     it before our read. Not marked done. With several waiting it can't say which, so they stay;
-  - the player clicks the icon's cross, turns it off (dead or a ghost too), or leaves the dungeon (a
+  - the player right-clicks the icon, turns it off (dead or a ghost too), or leaves the dungeon (a
     last chat line says so).
 - **GlassPearls' Faster loot** can take the rows before our handler: our read is hooked after its
   `Reals.BeforeLoot`, which it calls just before its first pick (Codex on #265).
-- **The icon** (224 px, 150 under the top; the owner, 2026-12-22: four times the first) takes no mouse,
-  only its corner cross does: a right click is how a corpse is looted, and it may cover one. It shows whenever a boss waits and the player isn't in a fight,
+- **The icon** (224 px, 150 under the top; the owner, 2026-12-22: four times the first; a right
+  click hides it, Alt and a left drag move it, its place in `raidRealPos`) shows whenever a boss waits and the player isn't in a fight,
   so at the fight's end, and comes back after each later one. Its glow is the action bars' own proc
   ring (`ActionButtonSpellAlertTemplate`, its loop played by us); without the template, the icon alone.
 - **The chat line and the raid warning's sound** come once per boss, 8 s after the kill and out of
@@ -1338,8 +1340,9 @@ A summoned boss (Mor Grayhoof) sends no `ENCOUNTER_END`; none is in the list.
 
 ### 11.2 In game (its PR)
 
-1. `/pp demo real`, anywhere: the icon, its glow, the two lines; its sound. The cross: its
-   tooltip, a click hides it. A click through the icon reaches what's behind.
+1. `/pp demo real`, anywhere: the icon, its glow, the two lines; its sound. The tooltip;
+   a right click hides it; Alt and a left drag move it, and its place
+   survives a `/reload`.
 2. The option on, a listed dungeon: kill a boss, wait: the icon at the fight's end, then the line and
    the sound. Pull a pack: it leaves, then comes back. Loot the Real: it goes at once.
 3. With auto loot, and with GlassPearls' faster loot: it goes too.
