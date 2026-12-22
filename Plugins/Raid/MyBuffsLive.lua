@@ -44,11 +44,7 @@ function Live.Read()
     local _, class = UnitClass("player")
     local buffs = MyBuffs.Mine(class, known, ns.BuffsData)
     if #buffs == 0 then return nil end
-    local reads = ns.ReportLive.READS
-    if ns.ReportLive.AurasSecret() then          -- everyone unknown, no aura asked for
-        reads = setmetatable({ aura = function() error("secret") end }, { __index = reads })
-    end
-    local members = Report.Read(Report.Units(inRaid, count), reads, API.IsSecret)
+    local members = Report.Read(Report.Units(inRaid, count), ns.ReportLive.Reads(), API.IsSecret)
     return MyBuffs.Read(members, buffs, GetTime(), PP.Consumables.SOON)
 end
 

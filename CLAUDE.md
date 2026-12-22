@@ -443,6 +443,14 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   members come from `Report.Read` with `ReportLive.READS`; LibGroupBuffs isn't embedded. Its switch
   `raidMyBuffs`, off by default; `Gate.CanBuff()` keeps it from loading for the other classes.
   Tests: `tests\test_raid_mybuffs.lua`.
+- **The leader's ready check panel (#205), `docs/RAID-HELPERS.md` section 13:** in a raid instance only,
+  for whoever may start a check: each member's answer beside what they lack, then the frozen result. In
+  the raid plugin: **`Lead.lua`** (pure: the answers by GUID, from `GetReadyCheckStatus` alone; who needs
+  attention), **`LeadPanel.lua`** (the drawing, dragged, `raidLeadPos`), **`LeadLive.lua`** (the check's
+  life: one end rule, `preempted` never read), **`LeadDemo.lua`** (`/pp demo appel`, dev builds). The
+  missing buffs are the chat report's own rules (`Report.Checks`, `Report.Lacks`). `/pp appel` shows the
+  last result. No button starts a check: with the chat report on, it would post. Its switch
+  `raidLeadPanel`, off by default. Tests: `tests\test_raid_lead.lua`.
 - **The guild on the world map (#173), `docs/GUILD-MAP.md`:** how many guildmates are online in
   each zone, from the roster's zone text alone (never a position; nothing sent). **`GuildMap.lua`**
   (the core, pure: places, a bubble per direct child of the map shown, the corner badge),
@@ -522,7 +530,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194), Barre d'outils de raid (#206, its own page since #233), Préparation au combat (#197), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194), Appel (#205), Barre d'outils de raid (#206, its own page since #233), Préparation au combat (#197), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
   Choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
   delay, a `WowStyle1DropdownTemplate` (#107's UX pass, the owner's spec).

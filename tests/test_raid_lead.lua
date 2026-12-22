@@ -1,0 +1,516 @@
+-- The leader's ready check panel (#205, docs/RAID-HELPERS.md section 13): the
+-- pure core (Lead.lua), then the client side (LeadLive.lua): who sees it and
+-- where, a check's answers and its end, the frozen result and what drops it, the
+-- drawing, its place and its demo. Every name is invented.
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+local PLUGIN, DIR = "ParsePartout_Raid", "Plugins/Raid/"
+local pure = { ok = true }
+for _, file in ipairs({ "BuffsData.lua", "Report.lua", "Lead.lua" }) do assert(loadfile(DIR .. file))(PLUGIN, pure) end
+local Lead, D = pure.Lead, pure.BuffsData
+local FORT, INT, FOOD = 10938, 10157, 19705
+
+-- ===================== The answers =====================
+local function e(guid, status) return { guid = guid, status = status } end
+local function m(guid, class, auras, more)
+    local r = { unit = "u" .. tostring(guid), guid = guid, name = guid, full = guid, label = guid, class = class, group = 1, dead = false, auras = auras }
+    for k, v in pairs(more or {}) do r[k] = v end
+    return r
+end
+local OK = { [FORT] = true, [FOOD] = true }
+local function kinds(c, members, over, timed)
+    local by = {}
+    for _, row in ipairs(Lead.Read(c, members, D.BUFFS, D.FOOD, over, timed).rows) do by[row.m.guid or "?"] = row.kind end
+    local out = {}
+    for i, one in ipairs(members) do out[i] = by[one.guid or "?"] end
+    return table.concat(out, " ")
+end
+local A, B, C = m("A", "ROGUE", OK), m("B", "ROGUE", OK), m("C", "ROGUE", OK)
+local c = Lead.New()
+Lead.Sweep(c, { e("A", "ready"), e("B", "waiting"), e("C", "waiting") })
+eq(kinds(c, { A, B, C }), "ready waiting waiting", "answers: as read")
+eq(Lead.Answered(c, {}), false, "  not all in")
+Lead.Sweep(c, { e("A", nil), e("B", "notready"), e("C", nil) })
+eq(kinds(c, { A, B, C }), "ready notready unknown", "  an answer given survives a failed read; one awaited is unknown")
+eq(Lead.Answered(c, {}), false, "  an unreadable one isn't an answer")
+eq(Lead.Answered(c, { C = true }), true, "  but the offline aren't waited for")
+Lead.Sweep(c, { e("A", "ready"), e("D", nil), e("C", "ready") })
+eq(kinds(c, { A, m("D", "ROGUE", OK), C }), "ready late ready", "  a replacement in the slot: not asked, no answer inherited")
+eq(Lead.Answered(c, {}), true, "  nor waited for; the one gone neither")
+Lead.Sweep(c, { e("A", "ready"), e("C", "ready"), e(nil, "ready") })
+eq(Lead.Answered(c, {}), false, "  a member with no GUID: never sure")
+eq(Lead.Answered(Lead.New(), {}), false, "  nothing swept: no")
+
+c = Lead.New()
+Lead.Sweep(c, { e("A", "waiting"), e(nil, "waiting"), e("C", "odd") })
+eq(kinds(c, { A, B, C }, true, true), "none unknown unknown", "  over: no answer; joined or unread at the start: in doubt")
+eq(kinds(c, { A }, true, false), "unknown", "  over without a known time: in doubt")
+eq(kinds(c, { m(nil, "ROGUE", OK) }), "unknown", "  no GUID: unknown")
+
+c = Lead.New()
+Lead.Sweep(c, { e("A", "ready"), e("B", "waiting") })
+Lead.Sweep(c, { e("A", "ready") })
+eq(Lead.Answered(c, {}), true, "  someone who left without answering isn't waited for")
+
+-- ===================== What's missing, who comes first =====================
+c = Lead.New()
+local all = {}
+for _, g in ipairs({ "A", "B", "C", "D", "E", "F", "G", "H" }) do all[#all + 1] = e(g, g == "B" and "notready" or g == "C" and "waiting" or "ready") end
+Lead.Sweep(c, all)
+local who = {
+    m("A", "PRIEST", OK), m("B", "ROGUE", OK), m("C", "ROGUE", OK), m("D", "ROGUE", {}),
+    m("E", "MAGE", nil, { offline = true }), m("F", "ROGUE", {}, { dead = true }), m("G", "ROGUE", nil), m("L", "ROGUE", OK),
+}
+local d = Lead.Read(c, who, D.BUFFS, D.FOOD, false, true)
+local function list(rows)
+    local out = {}
+    for i, row in ipairs(rows) do
+        out[i] = row.m.guid .. (#row.missing > 0 and "(" .. table.concat(row.missing, ",") .. ")" or "") .. (row.unread and "?" or "")
+    end
+    return table.concat(out, " ")
+end
+eq(list(Lead.View(d, false)), "B C E F L D(fortitude,food) G?", "view: who holds the raid up first; the ready and buffed left out; an offline mage brings no Intellect")
+eq(d.counts.ready .. " " .. d.counts.notready .. " " .. d.counts.waiting .. " " .. d.counts.offline .. " " .. d.counts.late, "4 1 1 1 1", "  the counts")
+eq(d.attention, 7, "  seven to see")
+who[4].group, who[1].group, who[2].group = 2, 2, 3
+d = Lead.Read(c, who, D.BUFFS, D.FOOD, false, true)
+eq(list(Lead.View(d, true)), "C E F L G? D(fortitude,food) A B", "  everyone: by subgroup, the same order within")
+eq(list(Lead.Read(c, { m("H", "WARRIOR", OK), m("A", "MAGE", OK) }, D.BUFFS, D.FOOD).rows), "A(intellect) H", "  Intellect: never a warrior")
+eq(#Lead.Read(c, { m("H", nil, nil, { name = false, full = false }) }, D.BUFFS, D.FOOD).rows, 1, "  an unreadable class: still a row")
+eq(Lead.Read(c, { m("A", "ROGUE", OK, { dead = true }) }, D.BUFFS, D.FOOD).attention, 1, "  ready but dead: to see")
+
+eq(Lead.Read(c, { m("A", "ROGUE", nil, { dead = true }) }, D.BUFFS, D.FOOD).rows[1].unread, nil, "    and not asked for their buffs")
+
+-- ===================== On the client =====================
+local stubLoad = C_AddOns.LoadAddOn
+C_AddOns.LoadAddOn = function(name)
+    if name ~= PLUGIN then return stubLoad(name) end
+    local ns = {}
+    for line in io.open(DIR .. PLUGIN .. ".toc"):lines() do
+        line = line:gsub("%s+$", "")
+        if line:match("%.lua$") and not line:match("^#") then assert(loadfile(DIR .. line))(PLUGIN, ns) end
+    end
+    ParsePartout._raidNs = ns
+    return true, nil
+end
+local G, HIDDEN, READS, NUM = {}, false, 0, 0
+C_UnitAuras = rawget(_G, "C_UnitAuras") or {}
+C_UnitAuras.GetAuraDataByIndex = function(unit, i)
+    READS = READS + (i == 1 and unit == "raid1" and 1 or 0)
+    local a = G[unit] and G[unit].auras[i]
+    return a and { spellId = a } or nil
+end
+C_Secrets = rawget(_G, "C_Secrets") or {}
+C_Secrets.ShouldAurasBeSecret = function() return HIDDEN end
+local classWas, nameWas, guidWas = UnitClass, UnitName, UnitGUID
+function UnitClass(u) if G[u] then return "x", G[u].class end return classWas(u) end
+function UnitName(u) if G[u] then return G[u].name:match("^(%S+)%s*(.*)$") end return nameWas(u) end
+function UnitGUID(u) if G[u] then return G[u].guid end return guidWas(u) end
+function GetUnitName(u) return G[u] and G[u].name end
+function UnitExists(u) return G[u] ~= nil or u == "player" end
+function UnitIsConnected(u) return G[u] ~= nil and not G[u].offline end
+function UnitIsDeadOrGhost(u) return G[u] ~= nil and G[u].dead == true end
+function UnitIsFeignDeath() return false end
+function UnitIsVisible() return true end
+function GetRaidRosterInfo(i) return "x", 0, G["raid" .. i] and G["raid" .. i].group end
+function GetNumGroupMembers() return NUM end
+local NILLED = false
+function GetReadyCheckStatus(u) if NILLED then return nil end return G[u] and G[u].status end
+RAID_CLASS_COLORS = { ROGUE = { r = 1, g = 0.96, b = 0.41 } }
+WoW.spells[FORT] = { name = "Robustesse", icon = 135987 }
+WoW.spells[FOOD] = { name = "Bien nourri", icon = 136000 }
+WoW.guild = { name = "Parse Partout", myRank = 4,
+    ranks = { "Guild Master", "Conclave", "Officier", "Core Lead", "Raider", "Member" },
+    members = { { name = "Aline Dubois", rank = 4, level = 60, class = "PRIEST", online = true, note = "", guid = "Player-1-0000A11E" } } }
+WoW.level, WoW.class = 60, "PRIEST"
+WoW.addonMeta["X-Dev"] = "1"
+local widthWas = WoW.Methods.GetStringWidth
+WoW.Methods.GetStringWidth = function(fs)             -- the client doesn't measure the colour codes
+    local was = fs._text
+    fs._text = type(was) == "string" and was:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or was
+    local w = widthWas(fs)
+    fs._text = was
+    return w
+end
+local PP = loadAddon()
+local S = PP.Settings
+S.SetRaidRepair(false)
+S.SetRaidConsumables(false)
+
+local BUFFED = { FORT, FOOD }
+local function raid()
+    G = { raid1 = { guid = "g1", class = "PRIEST", name = "Aline Dubois", group = 1, auras = BUFFED, status = "ready" },
+        raid2 = { guid = "g2", class = "ROGUE", name = "Bastien Roc", group = 2, auras = {}, status = "waiting" },
+        raid3 = { guid = "g3", class = "MAGE", name = "Colombe Azur", group = 2, auras = { FORT, FOOD, INT }, status = "waiting" } }
+    G.raid1.auras = { FORT, FOOD, INT }
+    NUM, NILLED, HIDDEN = 3, false, false
+    WoW.group = { raid = true, units = {}, leader = true }
+end
+raid()
+WoW.now = 1000
+local function enter(kind)
+    WoW.inInstance = kind
+    WoW.fire("PLAYER_ENTERING_WORLD", false, false)
+end
+local ns, Live
+local POISON = setmetatable({}, { __tostring = function() error("read") end, __index = function() error("read") end })
+local function start(left) WoW.fire("READY_CHECK", POISON, left or 35) end
+local function answer(u, status) G[u].status = status; WoW.fire("READY_CHECK_CONFIRM", POISON, POISON) end
+local function finish(pre) NILLED = true; WoW.fire("READY_CHECK_FINISHED", pre); NILLED = false end
+local function panel() return Live._test.panel() end
+local function up() return panel() ~= nil and panel():IsShown() end
+local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T(%d+):.-|t", "<%1>")) end
+local function row(i)
+    local r = panel().cards[i]
+    if not r or not r:IsShown() then return nil end
+    return (plain(r.name:GetText() .. " " .. r.group:GetText() .. " " .. r.text:GetText()):gsub("%s+", " "):gsub(" $", ""))
+end
+local function rows()
+    local out = {}
+    for i = 1, 40 do out[#out + 1] = row(i) end
+    return table.concat(out, " | ")
+end
+local function counts() return plain(panel().counts:GetText()) end
+local function title() return panel().title:GetText() end
+
+-- The switch and the gate.
+eq(PP.db.raidLeadPanel, false, "switch: off by default")
+eq(PP.db.raidLeadPos, nil, "  no place saved")
+enter("raid")
+eq(PP.RaidGate.Status(), "idle", "  off: nothing loads, in a raid")
+WoW.inInstance = "none"
+S.SetRaidLeadPanel(true)
+for _, kind in ipairs({ "party", "none", "pvp", "arena", "scenario" }) do
+    enter(kind)
+    eq(PP.RaidGate.Runs("lead", kind), false, "gate: not in " .. kind)
+    eq(PP.RaidGate.Status(), "idle", "  nor does it load there")
+end
+enter("raid")
+eq(PP.RaidGate.Status(), "loaded", "  in a raid: loaded")
+ns = PP._raidNs
+Live = ns.LeadLive
+check(Live._test.ready:IsEventRegistered("READY_CHECK"), "  in a raid: a check is heard")
+local function heard()
+    local n = 0
+    for _, l in ipairs({ Live.CHECK, Live.KEPT }) do
+        for _, ev in ipairs(l) do if Live._test.watcher:IsEventRegistered(ev) then n = n + 1 end end
+    end
+    return n
+end
+eq(heard(), 0, "  and nothing else before one")
+
+-- A check.
+local said = #WoW.sentChat
+start()
+check(up(), "check: the panel, the initiator never read")
+eq(title(), "Appel en cours", "  its title")
+eq(counts(), "prêts : 1  ·  en attente : 2", "  the counts")
+eq(rows(), "Bastien G2 en attente <135987> <136000> | Colombe G2 en attente", "  who's awaited, what they lack; nothing on the ready and buffed")
+eq((select(2, panel().cards[1].name:GetTextColor())), 0.96, "  the class's colour")
+answer("raid2", "ready")
+WoW.advance(Live.EVERY)
+eq(rows(), "Colombe G2 en attente | Bastien G2 <135987> <136000>", "  ready without buffs: still there, both said")
+answer("raid3", "notready")
+WoW.advance(Live.EVERY)
+eq(rows(), "Colombe G2 pas prêt | Bastien G2 <135987> <136000>", "  not ready first")
+panel().view:GetScript("OnClick")()
+eq(rows(), "Aline G1 | Colombe G2 pas prêt | Bastien G2 <135987> <136000>", "  Tout voir: everyone, by group")
+eq(panel().view:GetText(), "À voir", "    its button the way back")
+panel().view:GetScript("OnClick")()
+eq(#WoW.sentChat, said, "  nothing said")
+READS = 0
+for _ = 1, 10 do WoW.fire("UNIT_AURA", "raid2") end
+WoW.advance(Live.EVERY)
+eq(READS, 1, "  one read for ten events")
+WoW.fire("UNIT_AURA", "raid2")
+WoW.advance(Live.EVERY - 0.1)
+eq(READS, 1, "    none sooner than its time")
+WoW.advance(1)
+READS = 0
+for _, u in ipairs({ "target", "nameplate2", "raidpet1" }) do WoW.fire("UNIT_AURA", u) end
+WoW.advance(1)
+eq(READS, 0, "  another unit's: none")
+G.raid2.auras = { FORT, FOOD }                        -- just before the end, no refresh yet
+WoW.now = 1010
+finish(false)
+eq(title(), "Résultat de l'appel de " .. date("%H:%M"), "result: everyone answered, its hour")
+eq(rows(), "Colombe G2 pas prêt", "  a buff landed just before counts")
+G.raid2.auras, G.raid3.status = {}, "ready"
+READS = 0
+WoW.fire("UNIT_AURA", "raid2")
+WoW.fire("READY_CHECK_CONFIRM", POISON, POISON)
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.advance(60)
+eq(READS .. rows(), "0Colombe G2 pas prêt", "  frozen: nothing read, nothing changed, its deadline passed too")
+panel().view:GetScript("OnClick")()
+eq(rows(), "Aline G1 | Colombe G2 pas prêt | Bastien G2", "  Tout voir on the frozen rows")
+panel().view:GetScript("OnClick")()
+
+-- Closed, opened again, a fight.
+panel().close:GetScript("OnClick")()
+check(not up(), "closed by its cross")
+newChat()
+SlashCmdList.PARSEPARTOUT("appel")
+check(up(), "  /pp appel: again")
+SlashCmdList.PARSEPARTOUT("check")
+check(not up(), "  /pp check: closed")
+SlashCmdList.PARSEPARTOUT("appel")
+WoW.fire("PLAYER_REGEN_DISABLED")
+check(not up(), "  a fight: hidden")
+WoW.combat = true
+SlashCmdList.PARSEPARTOUT("appel")
+check(not up(), "    not opened in it")
+eq(#newChat(), 1, "    said why")
+WoW.combat = false
+SlashCmdList.PARSEPARTOUT("appel")
+check(up() and rows() == "Colombe G2 pas prêt", "    there after it")
+raid()
+WoW.combat = true
+start()
+WoW.combat = false
+check(not up() and not PP.Raid.LeadToggle(), "  a new check in a fight: the old result dropped, nothing kept")
+eq(heard(), 0, "    nothing listened to")
+
+-- Closed during a check: stays closed, its end too.
+start()
+panel().close:GetScript("OnClick")()
+answer("raid2", "ready")
+WoW.advance(1)
+check(not up(), "closed during a check: a refresh doesn't open it")
+answer("raid3", "ready")
+finish(false)
+check(not up(), "  nor its end")
+check(PP.Raid.LeadToggle() and title():find("Résultat", 1, true), "  /pp appel has the result")
+
+-- The end.
+raid()
+start()
+finish(true)
+eq(title(), "Appel en cours", "end: a finish with answers awaited is another check's")
+finish(false)
+eq(title(), "Appel en cours", "  whatever preempted says")
+WoW.advance(33.5)
+finish(WoW.Secret(true))
+check(title():find("Résultat", 1, true), "  within two seconds of its time: the end")
+eq(counts(), "prêts : 1  ·  sans réponse : 2", "    the awaited never answered")
+raid()
+start()
+WoW.advance(36.9)
+eq(title(), "Appel en cours", "  no finish heard: still running")
+WoW.advance(0.2)
+eq(counts(), "prêts : 1  ·  sans réponse : 2", "    then its own deadline")
+raid()
+start(WoW.Secret(35))
+WoW.advance(30)
+eq(title(), "Appel en cours", "  a time that can't be read: the usual one")
+WoW.advance(7.1)
+eq(counts(), "prêts : 1  ·  illisibles : 2", "    its silences in doubt")
+raid()
+G.raid3.offline = true
+start()
+answer("raid2", "ready")
+finish(false)
+eq(counts(), "prêts : 2  ·  hors ligne : 1", "  the offline aren't waited for")
+raid()                                                -- a second check before the first one's end
+start()
+WoW.advance(20)
+start()
+finish(true)
+eq(title(), "Appel en cours", "second check: the first one's end after it, ignored")
+WoW.advance(20)
+eq(title(), "Appel en cours", "  the first one's deadline too")
+WoW.advance(17.1)
+check(title():find("Résultat", 1, true), "  its own ends it")
+raid()
+start()
+finish(true)
+start()
+eq(counts(), "prêts : 1  ·  en attente : 2", "  the first one's end before it: starts afresh")
+
+-- The roster.
+raid()
+start()
+answer("raid2", "ready")
+G.raid3, NUM = nil, 2
+WoW.fire("GROUP_ROSTER_UPDATE")
+finish(false)
+check(title():find("Résultat", 1, true), "roster: the last one awaited left: the end is the end")
+raid()
+start()
+panel().close:GetScript("OnClick")()
+G.raid2.auras = { FORT }
+SlashCmdList.PARSEPARTOUT("appel")
+eq(row(1), "Bastien G2 en attente <136000>", "  /pp appel during a check: read anew")
+raid()
+start()
+answer("raid2", "ready")
+G.raid2 = { guid = "g9", class = "ROGUE", name = "Doris Lame", group = 2, auras = { FORT, FOOD } }
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.advance(1)
+eq(rows(), "Colombe G2 en attente | Doris G2 arrivé après l'appel", "roster: a swap in the slot inherits nothing")
+HIDDEN = true
+WoW.fire("ADDON_RESTRICTION_STATE_CHANGED", 4, 1)
+WoW.advance(1)
+eq(row(1), "Colombe G2 en attente buffs ?", "  the auras secret: unreadable, never missing")
+HIDDEN = false
+G.raid2.class = WoW.Secret("ROGUE")
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.advance(1)
+eq(row(2), "Doris Lame G2 arrivé après l'appel buffs ?", "  an unreadable class: a row still")
+
+-- Who may, and what drops it.
+local function dropped(what, fire)
+    for _, over in ipairs({ false, true }) do
+        raid()
+        start()
+        if over then
+            answer("raid2", "ready")
+            answer("raid3", "ready")
+            finish(false)
+        end
+        check(up(), "drop: up")
+        fire()
+        check(not up() and not PP.Raid.LeadToggle(), "  " .. what .. (over and ", a result" or ", a check") .. ": gone")
+        eq(heard(), 0, "    nothing listened to")
+        WoW.advance(40)
+        check(not up(), "    and no late result")
+        raid()
+        PP.RaidGate.Check()
+    end
+end
+dropped("a group left", function() WoW.fire("GROUP_LEFT") end)
+dropped("a group joined", function() WoW.fire("GROUP_JOINED") end)
+dropped("assist lost", function() WoW.group.leader = false; WoW.fire("GROUP_ROSTER_UPDATE") end)
+dropped("the lead given away", function() WoW.group.leader = false; WoW.fire("PARTY_LEADER_CHANGED") end)
+dropped("out of the raid", function() enter("none"); enter("raid") end)
+dropped("the switch off", function() S.SetRaidLeadPanel(false); S.SetRaidLeadPanel(true) end)
+raid()
+start()
+WoW.fire("PLAYER_REGEN_DISABLED")
+check(not up() and not PP.Raid.LeadToggle(), "a fight during a check: dropped")
+start()
+WoW.fire("PLAYER_LEAVING_WORLD")
+check(not up(), "a loading screen during one: dropped")
+WoW.group.leader = false
+start()
+check(not up() and heard() == 0, "may: a plain raider sees nothing")
+WoW.group.assistant = true
+start()
+check(up(), "  an assistant does")
+WoW.fire("PARTY_LEADER_CHANGED")
+check(up(), "  and keeps it as the lead changes hands")
+WoW.fire("GROUP_LEFT")
+WoW.group.raid = false
+start()
+check(not up(), "  a party's assistant: no such thing")
+S.SetRaidLeadPanel(false)
+check(not Live._test.ready:IsEventRegistered("READY_CHECK"), "off: no check heard")
+enter("party")
+S.SetRaidLeadPanel(true)
+raid()
+start()
+check(not up(), "a dungeon, the plugin loaded: nothing")
+newChat()
+SlashCmdList.PARSEPARTOUT("appel")
+eq(#newChat(), 1, "  /pp appel says so")
+enter("raid")
+
+-- The drawing: all well, forty, its place, the tooltip, the look.
+raid()
+G.raid2.auras, G.raid2.status, G.raid3.status = { FORT, FOOD }, "ready", "ready"
+start()
+check(panel().fine:IsShown() and rows() == "", "all well: one line")
+eq(panel().fine:GetText(), "Tout le monde est prêt", "  in words")
+G.raid2.dead = true
+WoW.fire("UNIT_FLAGS", "raid2")
+WoW.advance(1)
+check(not panel().fine:IsShown() and rows() == "Bastien G2 mort", "  one dead, ready: not all well")
+raid()
+for i = 4, 40 do G["raid" .. i] = { guid = "g" .. i, class = "ROGUE", name = ("Nom%02d Test"):format(i), group = math.ceil(i / 5), auras = {}, status = "waiting" } end
+NUM = 40
+local tenth = panel():GetHeight()
+start()
+ns.LeadPanel.all = true
+panel():Draw(panel().data)
+eq(select(2, rows():gsub("|", "")), 39, "forty: a row each")
+local p1, p11 = { panel().cards[1]:GetPoint() }, { panel().cards[11]:GetPoint() }
+check(p11[5] == p1[5] and p11[4] > p1[4], "  the eleventh at the top of the second column")
+check(panel():GetHeight() <= ns.LeadPanel.TOP + 10 * ns.LeadPanel.LINE + 40 and tenth < panel():GetHeight(), "  ten rows high")
+ns.LeadPanel.all = false
+raid()
+start()
+check(row(3) == nil, "  fewer after: none left over")
+local cell = panel().cards[1]
+cell:GetScript("OnEnter")(cell)
+local t = {}
+for _, l in ipairs(GameTooltip._lines) do t[#t + 1] = type(l) == "table" and (l.text or l[1]) or l end
+t = table.concat(t, " / ")
+for _, want in ipairs({ "Bastien Roc", "en attente", "Il manque : Robustesse", "Il manque : Nourriture" }) do
+    check(t:find(want, 1, true), "  on hover: " .. want .. " in " .. t)
+end
+local f = panel()
+f.GetLeft, f.GetTop = function() return 120 end, function() return 640 end
+f:GetScript("OnDragStart")(f)
+f:GetScript("OnDragStop")(f)
+eq(PP.db.raidLeadPos.x .. " " .. PP.db.raidLeadPos.y, "120 640", "dragged: its place saved")
+start()
+local at = { f:GetPoint() }
+eq(table.concat({ at[1], at[3], at[4], at[5] }, " "), "TOPLEFT BOTTOMLEFT 120 640", "  and kept at the next check")
+f:GetScript("OnDragStart")(f)
+f.GetLeft = function() return 200 end
+WoW.fire("GROUP_LEFT")
+eq(PP.db.raidLeadPos.x, 200, "  gone in the middle of a drag: dropped there")
+check(not f.moving, "    and not held")
+start()
+S.SetLanguage("en")
+eq(title(), "Ready check", "the language changed: redrawn")
+S.SetLanguage("fr")
+local skins, skinWas = 0, ns.ConsumablesRow.Skin
+ns.ConsumablesRow.Skin = function(x) skins = skins + (x == f and 1 or 0); return skinWas(x) end
+PP.Theme.Changed()
+eq(skins, 1, "  the look too")
+ns.ConsumablesRow.Skin = skinWas
+WoW.fire("GROUP_LEFT")
+
+-- The options and the demo.
+PP.Options._test.pages[1].frame:Show()
+local box = PP.Options._test.raidLeadPanel
+check(box:GetChecked() and box:IsEnabled(), "options: ticked")
+S.SetRaidHelpers(false)
+check(not box:IsEnabled(), "  the helpers off: greyed")
+S.SetRaidHelpers(true)
+enter("none")
+SlashCmdList.PARSEPARTOUT("demo appel")
+local Demo = ns.LeadDemo
+check(Demo.Running(), "demo: opens anywhere")
+local _, shown = Demo._test.frame()
+check(shown:IsShown(), "  with the real panel")
+for _, size in ipairs(Demo.SIZES) do
+    for _, scene in ipairs(Demo.SCENES) do
+        Demo.state.size, Demo.state.scene = size, scene
+        Demo.Refresh()
+        eq(#shown.data.rows, size, "  " .. size .. " " .. scene)
+        eq(shown.fine:IsShown(), scene == "fine", "    all well or not")
+        eq(shown.data.at ~= nil, scene ~= "running", "    a result or not")
+    end
+end
+Demo.state.size, Demo.state.scene = 20, "running"
+Demo.Refresh()
+for _, kind in ipairs(ns.Lead.KINDS) do
+    if kind ~= "none" and kind ~= "unknown" then check(shown.data.counts[kind], "  the running scene has: " .. kind) end
+end
+shown.close:GetScript("OnClick")()
+check(not Demo.Running() and not shown:IsShown(), "  its cross closes both")
+SlashCmdList.PARSEPARTOUT("demo check")
+check(Demo.Running(), "  /pp demo check too")
+WoW.fire("READY_CHECK", POISON, 35)
+check(not Demo.Running() and not shown:IsShown(), "  a real check closes it")
+WoW.combat = true
+newChat()
+SlashCmdList.PARSEPARTOUT("demo appel")
+check(not Demo.Running() and #newChat() == 1, "  not in combat")
+WoW.combat = false
+eq(#WoW.sentChat, said, "nothing said, from start to end")
+eq(next(PP.failures), nil, "nothing failed")
+done("test_raid_lead")

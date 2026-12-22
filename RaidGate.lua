@@ -47,6 +47,9 @@ Gate.FEATURES = {
     -- for the classes that have one, so nothing loads for the others.
     { key = "mybuffs", setting = function() return PP.db.raidMyBuffs == true and Gate.CanBuff() end,
         where = { raid = true, party = true, none = function() return PP.ConsumablesOwn.Anywhere() end } },
+    -- Who isn't ready and why, for the leader and assistants (#205): raids only
+    -- (the owner, 2026-12-22), its demo aside.
+    { key = "lead", setting = "raidLeadPanel", where = { raid = true } },
 }
 
 -- The classes with a group buff in BuffsData.lua (test_raid_mybuffs compares them).
@@ -177,10 +180,18 @@ local function demo(name, refused)
     local toggle = type(Raid) == "table" and Raid[name]
     if type(toggle) ~= "function" or not toggle() then API.Print(PP.L(refused)) end
 end
--- /pp demo conso (#197), /pp demo real (#201) and /pp demo buffs (#198).
+-- /pp demo conso (#197), real (#201), buffs (#198) and appel (#205).
 function Gate.ConsumablesDemo() demo("ConsumablesDemo", "CONSO_DEMO_REFUSED") end
 function Gate.RealDemo() demo("RealDemo", "RAID_REAL_DEMO_REFUSED") end
 function Gate.MyBuffsDemo() demo("MyBuffsDemo", "MYBUFFS_DEMO_REFUSED") end
+function Gate.LeadDemo() demo("LeadDemo", "LEAD_DEMO_REFUSED") end
+
+-- /pp appel (#205): the leader's panel, shown again or closed. Loads nothing.
+function Gate.LeadToggle()
+    local Raid = rawget(PP, "Raid")
+    local toggle = type(Raid) == "table" and Raid.LeadToggle
+    if type(toggle) ~= "function" or not toggle() then API.Print(PP.L("LEAD_NOTHING")) end
+end
 
 -- A feature's finer setting or the language changed: a loaded plugin's
 -- features take it (PP.Raid.Apply); nothing loads for it.

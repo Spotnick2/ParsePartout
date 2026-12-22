@@ -12,7 +12,12 @@ Release notes are in French first, then English.
 - **Nouveau : à qui il manque vos buffs.** Prêtres, druides, mages et paladins : à chaque appel, en
   raid et en donjon, un petit panneau vous dit à qui il manque un buff que vous savez lancer, par
   groupe, et chez qui il se termine bientôt. Il se met à jour pendant que vous buffez. Vous seul le voyez. À activer
-  dans Options > Parse Partout > **Raid et donjons**.
+  dans Options > Parse Partout > **Appel**.
+- **Nouveau : qui n'est pas prêt, et pourquoi.** Chef de raid et assistants : dans un raid, à chaque
+  appel, un panneau montre d'abord ceux qui retiennent le raid : pas prêts, en attente, hors ligne, ou
+  prêts sans leurs buffs ou leur nourriture. Le résultat reste affiché ; `/pp appel` le rouvre. Vous
+  seul le voyez. À activer dans Options > Parse Partout > **Appel**.
+- **Options :** les trois aides de l'appel ont maintenant leur page, **Appel**.
 - **Buffs manquants à l'appel :** un chasseur qui feint la mort n'est plus compté comme mort.
 - **Préparation au combat :** la liste du chasseur Survie ne propose plus l'Huile des ténèbres,
   affaiblie par Blizzard le 22 décembre.
@@ -26,7 +31,12 @@ Release notes are in French first, then English.
 - **New: who is missing your buffs.** Priests, druids, mages and paladins: at each ready check, in
   raids and dungeons, a small panel tells you who is missing a buff you can cast, by group, and
   whose is running out. It updates as you buff. Only you see it. Turn it on in Options > Parse
-  Partout > **Raids and dungeons**.
+  Partout > **Ready check**.
+- **New: who isn't ready, and why.** Raid leaders and assistants: in a raid, at each ready check, a
+  panel shows first who is holding the raid up: not ready, waiting, offline, or ready without their
+  buffs or food. The result stays up; `/pp check` opens it again. Only you see it. Turn it on in
+  Options > Parse Partout > **Ready check**.
+- **Options:** the three ready check helpers now have their own page, **Ready check**.
 - **Missing buffs at the ready check:** a hunter feigning death no longer counts as dead.
 - **Raid preparation:** the Survival hunter's list no longer offers Shadow Oil, which Blizzard
   weakened on December 22.

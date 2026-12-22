@@ -8,7 +8,7 @@
 -- One page ran past the bottom of the Settings panel (#67), so the main page
 -- holds what belongs to the whole addon (the window, What's new, the minimap
 -- button, the languages) and each feature module has a page of its own, as
--- GlassChat does: Annuaire, Alts, Discussion, Groupes, Meneurs, Raid et donjons, Barre d'outils de raid, Consommables, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60. A new module adds its
+-- GlassChat does: Annuaire, Alts, Discussion, Groupes, Meneurs, Raid et donjons, Appel, Barre d'outils de raid, Consommables, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60. A new module adds its
 -- page to PAGES. Every control of every page is built on the first show of any
 -- of them. The list's names are read in the language at login: a category's
 -- name is Blizzard's field, never written after registration, so a language
@@ -628,9 +628,27 @@ page("OPTIONS_RAID", function(f, p)
         PP.Settings.SetRaidRepairThreshold)
     Options._test.raidThreshold = group
 
-    -- The missing buffs report (#205), off by default: lined up with the
+    -- The Real left on a dungeon boss (#201), off by default: lined up with the
     -- repair warning's switch (the radios sit 24 px in from its hint).
-    local report = check(f, lastThreshold, -52, -12, "raidReadyReport", "OPTIONS_RAID_REPORT",
+    local real = check(f, lastThreshold, -52, -12, "raidReal", "OPTIONS_RAID_REAL",
+        function() return PP.db.raidReal == true end, PP.Settings.SetRaidReal, on("raidHelpers"))
+    local realHint = hint(f, real, "OPTIONS_RAID_REAL_HINT")
+
+    -- The ready check (#205) and the raid tools bar (#233) have their own pages, just below.
+    local elsewhere = note(f, "OPTIONS_RAID_TOOLS_ELSEWHERE")
+    elsewhere:SetPoint("TOPLEFT", realHint, "BOTTOMLEFT", 0, -18)
+    refreshers[#refreshers + 1] = function()
+        local live = PP.db.raidHelpers ~= false and PP.db.raidRepair ~= false
+        for _, rb in ipairs(group) do if live then rb:Enable() else rb:Disable() end end
+    end
+end)
+
+-- What the raid helpers show and say at a ready check, a page of its own since
+-- #205 (the module's was full), under the module's switch.
+page("OPTIONS_CHECK", function(f, p)
+    local head = title(p)
+    -- The missing buffs report (#205), off by default.
+    local report = check(f, head, -4, -16, "raidReadyReport", "OPTIONS_RAID_REPORT",
         function() return PP.db.raidReadyReport == true end, PP.Settings.SetRaidReadyReport, on("raidHelpers"))
     local reportHint = hint(f, report, "OPTIONS_RAID_REPORT_HINT")
 
@@ -645,18 +663,12 @@ page("OPTIONS_RAID", function(f, p)
     end
     Options._test.raidMyBuffsHint = mineHint
 
-    -- The Real left on a dungeon boss (#201), off by default.
-    local real = check(f, mineHint, -4, -8, "raidReal", "OPTIONS_RAID_REAL",
-        function() return PP.db.raidReal == true end, PP.Settings.SetRaidReal, on("raidHelpers"))
-    local realHint = hint(f, real, "OPTIONS_RAID_REAL_HINT")
-
-    -- The raid tools bar has its own page since #233, just below.
-    local elsewhere = note(f, "OPTIONS_RAID_TOOLS_ELSEWHERE")
-    elsewhere:SetPoint("TOPLEFT", realHint, "BOTTOMLEFT", 0, -18)
-    refreshers[#refreshers + 1] = function()
-        local live = PP.db.raidHelpers ~= false and PP.db.raidRepair ~= false
-        for _, rb in ipairs(group) do if live then rb:Enable() else rb:Disable() end end
-    end
+    -- Who isn't ready and why (#205), for the leader and assistants, off by default.
+    local lead = check(f, mineHint, -4, -8, "raidLeadPanel", "OPTIONS_RAID_LEAD",
+        function() return PP.db.raidLeadPanel == true end, PP.Settings.SetRaidLeadPanel, on("raidHelpers"))
+    local leadHint = hint(f, lead, "OPTIONS_RAID_LEAD_HINT")
+    local module = note(f, "OPTIONS_CHECK_MODULE")
+    module:SetPoint("TOPLEFT", leadHint, "BOTTOMLEFT", 0, -18)
 end)
 
 -- The raid tools bar (#206), its own page since #233: its switch first (under
