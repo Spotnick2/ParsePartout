@@ -1324,7 +1324,7 @@ the end of the fight until it's looted**.
     last chat line says so).
 - **GlassPearls' Faster loot** can take the rows before our handler: our read is hooked after its
   `Reals.BeforeLoot`, which it calls just before its first pick (Codex on #265).
-- **The icon** (224 px, 150 under the top; the owner, 2026-12-22: four times the first; a right
+- **The icon** (168 px, 150 under the top; the owner, 2026-12-22: three times the first; a right
   click hides it, Alt and a left drag move it, its place in `raidRealPos`) shows whenever a boss waits and the player isn't in a fight,
   so at the fight's end, and comes back after each later one. Its glow is the action bars' own proc
   ring (`ActionButtonSpellAlertTemplate`, its loop played by us); without the template, the icon alone.

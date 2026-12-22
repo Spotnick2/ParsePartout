@@ -21,7 +21,7 @@ local KEY = "real"
 local Live = {}
 ns.RealLive = Live
 
-Live.SIZE = 224           -- the owner, 2026-12-22: four times the first
+Live.SIZE = 168           -- the owner, 2026-12-22: three times the first, four was too much
 Live.TOP = -150            -- under the zone's name and the error lines
 Live.GLOW = 1.4            -- the ring's size, times the icon's (the action bars')
 Live.SOUND = 8959          -- SOUNDKIT.RAID_WARNING
@@ -91,7 +91,7 @@ Live.core = core
 local frame
 
 local function tooltip()
-    GameTooltip:SetOwner(frame, "ANCHOR_BOTTOM")
+    GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")      -- beside it: the message is under it
     GameTooltip:SetText(realName())
     GameTooltip:AddLine(PP.L("RAID_REAL_TIP"), 1, 1, 1, true)
     GameTooltip:AddLine(PP.L("RAID_REAL_HIDE"), 0.6, 0.6, 0.6, true)
