@@ -1325,7 +1325,8 @@ the end of the fight until it's looted**.
 - **GlassPearls' Faster loot** can take the rows before our handler: our read is hooked after its
   `Reals.BeforeLoot`, which it calls just before its first pick (Codex on #265).
 - **The icon** (168 px, 150 under the top; the owner, 2026-12-22: three times the first; a right
-  click hides it, Alt and a left drag move it, its place in `raidRealPos`) shows whenever a boss waits and the player isn't in a fight,
+  click hides it, Alt and a left drag move it, its place in `raidRealPos`, its
+  two lines kept on the screen with it) shows whenever a boss waits and the player isn't in a fight,
   so at the fight's end, and comes back after each later one. Its glow is the action bars' own proc
   ring (`ActionButtonSpellAlertTemplate`, its loop played by us); without the template, the icon alone.
 - **The chat line and the raid warning's sound** come once per boss, 8 s after the kill and out of
@@ -1341,8 +1342,8 @@ A summoned boss (Mor Grayhoof) sends no `ENCOUNTER_END`; none is in the list.
 ### 11.2 In game (its PR)
 
 1. `/pp demo real`, anywhere: the icon, its glow, the two lines; its sound. The tooltip;
-   a right click hides it; Alt and a left drag move it, and its place
-   survives a `/reload`.
+   a right click hides it; Alt and a left drag move it, at the
+   bottom edge its two lines stay on the screen, and its place survives a full client restart.
 2. The option on, a listed dungeon: kill a boss, wait: the icon at the fight's end, then the line and
    the sound. Pull a pack: it leaves, then comes back. Loot the Real: it goes at once.
 3. With auto loot, and with GlassPearls' faster loot: it goes too.

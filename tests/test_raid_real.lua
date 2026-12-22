@@ -372,6 +372,21 @@ eq(GameTooltip._lines[#GameTooltip._lines - 1], PP.L("RAID_REAL_HIDE"), "its too
 eq(GameTooltip._lines[#GameTooltip._lines], PP.L("RAID_REAL_MOVE"), "  and to move it")
 icon()._scripts.OnMouseUp(icon(), "LeftButton")
 check(up(), "a left click: nothing")
+do      -- the lines count in what stays on the screen
+    local f, got = icon(), nil
+    f.title.GetStringWidth, f.where.GetStringWidth = function() return 400 end, function() return 300 end
+    f.title.GetStringHeight, f.where.GetStringHeight = function() return 20 end, function() return 15 end
+    f.SetClampRectInsets = function(_, l, r, t, b) got = l .. " " .. r .. " " .. t .. " " .. b end
+    Live.Draw()
+    eq(got, "-116 116 0 -53", "the clamped rectangle: as wide as the longer line, down to the second")
+    f.where.GetStringWidth = function() return 500 end
+    Live.Draw()
+    eq(got, "-166 166 0 -53", "  a longer boss line: wider")
+    f.title.GetStringWidth, f.where.GetStringWidth = function() return 90 end, function() return 80 end
+    Live.Draw()
+    check(got:find("^%-?0 0 0 %-53$") ~= nil, "  both shorter than the icon: its own width, " .. got)
+    f.SetClampRectInsets = nil
+end
 do      -- Alt and a left drag
     local f, alt, was = icon(), false, rawget(_G, "IsAltKeyDown")
     local starts, stops = 0, 0
