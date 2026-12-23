@@ -318,8 +318,8 @@ what is already known, so the probe reads only the gap.
   is success, 3 a throttle, 5 not grouped (NodeRadar, 70790); the Chat restriction goes active at
   a boss (GlassActionBars), so the boss is the gap. RAID echoes to its sender (NodeRadar), so
   each message carries the session's random tag and a receipt is saved as `self` or `peer`.
-  Refused on 2026-12-20. **M8b**, from the next raid night: one more, 5 s after a kill or a wipe,
-  for the sends between pulls (#196, #212, #213).
+  Refused on 2026-12-20. **M8b**, 5 s after a kill or a wipe, for the sends between pulls (#196,
+  #212, #213): accepted, 19 of 19, on 2026-12-22.
 - **M9** A raid member's real death and return in combat: `UNIT_DIED` for a player, then
   `UnitIsDeadOrGhost`, `INCOMING_RESURRECT_CHANGED`, `UnitHasIncomingResurrection` and the return
   (#202, #212). Known: the combat log is forbidden (Stakeout); `UNIT_DIED` carries a GUID for
@@ -330,7 +330,7 @@ what is already known, so the probe reads only the gap.
   (#211, #212, #213). Known in a dungeon: both plain, DungeonEncounter ids, the end while still
   in combat, no `BOSS_KILL`, and a summoned boss's end missing (GlassPearls, 71346). The gap is
   raids, and a wipe. Measured on 2026-12-20, but for `ENCOUNTER_END`'s `encounterUnitStatus`, the
-  boss units' NPC ids and health left (M10b, #256): the watcher reads it from the next raid night.
+  boss units' NPC ids and health left (M10b, #256): an empty table at all 19 ends of 2026-12-22.
 - **M11** The actual Judgement of Wisdom on `boss1` or `target` in combat: identified while
   present, or not (#203). Known: an aura index read throws in combat (Priestly); Blizzard's own
   aura container shows a player's debuffs on an enemy (GlassActionBars), addon code doesn't read

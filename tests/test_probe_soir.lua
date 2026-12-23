@@ -419,6 +419,30 @@ local rec = ForeverProbeDB.steps.records["PartoutProbe/raidsoir"]
 check(rec and tostring(rec.results[1] and rec.results[1].detail):find("not in a raid instance", 1, true), "  and says why")
 ZONE.kind = "raid"
 
+-- A ready check's starts and ends (M2b), kept apart from the log.
+do
+    S.arm(false)
+    PartoutProbeDB.soir.checks = nil
+    WoW.fire("READY_CHECK_FINISHED", true)
+    eq(#(PartoutProbeDB.soir.checks or {}), 0, "unarmed: no check kept")
+    S.arm(true)
+    WoW.fire("READY_CHECK", "Invented Leader", 30)
+    WoW.fire("READY_CHECK_FINISHED", true)
+    WoW.fire("READY_CHECK", "Invented Leader", 35)
+    WoW.fire("READY_CHECK_FINISHED", WoW.MarkSecret(0.3125, "preempted"))
+    local out = {}
+    for _, c in ipairs(PartoutProbeDB.soir.checks) do out[#out + 1] = c.what .. " " .. c.value end
+    eq(table.concat(out, ", "), 'start 30, initiator "string", end true, start 35, initiator "string", end secret',
+        "a check cut by another: each start and end, in order, the initiator by shape")
+    check(type(PartoutProbeDB.soir.checks[1].at) == "number", "  timed")
+    S.report()
+    for _ = 1, 50 do WoW.fire("READY_CHECK_FINISHED", false) end
+    eq(#PartoutProbeDB.soir.checks, 56, "  kept")
+    for _ = 1, 50 do WoW.fire("READY_CHECK_FINISHED", false) end
+    eq(#PartoutProbeDB.soir.checks, 80, "  the newest 80")
+    S.arm(false)
+end
+
 eq(#POINTS, 2, "the colour curve is made once for the session")
 
 done("test_probe_soir")
