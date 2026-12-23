@@ -673,24 +673,6 @@ local function header(b, outside)
     newerFS:SetText(b.newer and b.snap and L("BANK_WINDOW_NEWER") or "")
 end
 
-local function tabWidth(btn)
-    local resize = rawget(_G, "PanelTemplates_TabResize")
-    if type(resize) == "function" and btn.Text then pcall(resize, btn, 0) end
-    local w = btn:GetWidth()
-    if type(w) ~= "number" or w < 40 then
-        local fs = btn:GetFontString()
-        w = (fs and fs:GetStringWidth() or 100) + 40
-        btn:SetWidth(w)
-    end
-    return w
-end
-
-local function selectTab(btn, on)
-    local fn = rawget(_G, on and "PanelTemplates_SelectTab" or "PanelTemplates_DeselectTab")
-    if type(fn) == "function" and btn.LeftActive and pcall(fn, btn) then return end
-    if on then btn:LockHighlight() else btn:UnlockHighlight() end
-end
-
 -- The bank tabs under the frame, one per bank. When they don't all fit
 -- (a bank alt holding several ranks' snapshots, Codex on #220), arrows page
 -- them, and a bank newly shown is brought into view.
@@ -700,7 +682,7 @@ local function switch(list, current)
         local btn = getBankBtn(i)
         btn.key = b.key
         btn:SetText(PP.BankLive.BankName(b.key, list.outside))
-        widths[i] = tabWidth(btn)
+        widths[i] = PP.Window.TabWidth(btn)
         total = total + widths[i] + (i > 1 and 1 or 0)
         if b.key == current then at = i end
     end
@@ -733,7 +715,7 @@ local function switch(list, current)
             btn:ClearAllPoints()
             btn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, -30)
             x = x + widths[i] + 1
-            selectTab(btn, b.key == current)
+            PP.Window.SelectTab(btn, b.key == current)
             btn:Show()
         else
             btn:Hide()

@@ -13,6 +13,10 @@ Release notes are in French first, then English.
   équipe ou lancé une invitation de groupe. **Vous invitiez un joueur à la fois ?** Réactivez-les.
 - **Les options font peau neuve :** des encadrés titrés, une option par ligne, des menus déroulants,
   et les explications au survol.
+- **L'aperçu de la guilde :** une seconde vue de l'annuaire. Les classes de la guilde et de chaque
+  équipe dans un même tableau, les métiers, et combien de joueurs sont en ligne. **Cliquez sur un
+  nombre** pour voir qui. Un onglet sous la fenêtre de `/pp`, un bouton **Aperçu** dans la fenêtre de
+  guilde. Pour le masquer : Options > Parse Partout > **Guilde**.
 - **Moins de pages :** **Guilde** réunit l'annuaire, l'Armurerie, la carte du monde et le niveau 60.
   **Artisans et objets** réunit les artisans et les noms d'objets. **Raid et donjons** reprend la page
   **Appel**. **Alts et discussion** réunit vos personnages et les mains dans la discussion. Les
@@ -29,6 +33,10 @@ Release notes are in French first, then English.
   a team or run a group invite. **Did you invite players one at a time?** Turn them back on.
 - **The options have a new look:** titled panels, one option a line, dropdown menus, and the
   explanations on hover.
+- **The guild overview:** a second view of the directory. The classes of the guild and of each team
+  in one table, the professions, and how many players are online. **Click a number** to see who. A tab
+  under the `/pp` window, an **Overview** button in the guild window. To hide it: Options > Parse
+  Partout > **Guild**.
 - **Fewer pages:** **Guild** brings together the directory, the Armory, the world map and level 60.
   **Crafters and items** brings together the crafters and the item names. **Raids and dungeons** takes
   in the **Ready check** page. **Alts and chat** brings together your characters and the mains in chat.
