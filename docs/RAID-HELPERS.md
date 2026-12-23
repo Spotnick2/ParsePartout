@@ -1517,10 +1517,10 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
   `READY_CHECK_FINISHED` (M2): never read there. A status that isn't plain is « ? ».
 - **The end, one rule, `preempted` never read (F1).** `READY_CHECK_FINISHED` ends the check when every
   member asked is known to have answered (an unreadable status isn't an answer; the offline aren't waited for), or when its time is up
-  (within 2 s). Any other is a check cut short by another, or the
+  (from 2 s before it). Any other is a check cut short by another, or the
   end of an earlier one: ignored. A new `READY_CHECK` replaces the one that runs, which never becomes a
   result. With no end heard, the check's own tokened deadline ends it: its time left when plain, else
-  35 s, plus 2 s. Whoever is still waiting then is « sans réponse », or « ? » when the time left couldn't be
+  35 s, plus 10 s (one real end came 3.5 s past its time, M2b). Whoever is still waiting then is « sans réponse », or « ? » when the time left couldn't be
   read. A check cut short in its last 2 s shows as a result only until the check that cut it begins.
 - **Then it's a result**: one last read of the buffs, so one landed just before the end counts, then the
   rows and the counts frozen together (F4). Titled « Résultats de l'appel · 21:04 ». Never refreshed, so
