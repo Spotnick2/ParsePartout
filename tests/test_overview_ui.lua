@@ -51,7 +51,7 @@ local panel, win = A.Panel(), W._test.frame()
 local tabs = win.tabs
 eq(A.View(), "list", "each session starts on the list")
 eq(tabs[1]:GetText() .. ", " .. tabs[2]:GetText(), "Annuaire, Aperçu", "two tabs under the window, in French")
-check(not panel.overviewButton:IsShown(), "no button in /pp, it has tabs")
+check(not panel.viewsButton:IsShown(), "no menu in /pp, it has tabs")
 check(tabs[1]:IsShown() and tabs[1]._locked and not tabs[2]._locked, "  the list's selected")
 check(O._test.frame() == nil, "  nothing built before the first visit")
 local builds, realBuild = 0, PP.Overview.Build
@@ -227,24 +227,40 @@ WoW.fire("ADDON_LOADED", "Blizzard_Communities")
 cf:UpdateCommunitiesTabs()
 WoW.advance(0)
 PP.GuildTab.Show()
-local other = panel.overviewButton
+local other = panel.viewsButton
+-- The menu's entries as the client would open it, and the one picked.
+local function entries()
+    local out = {}
+    other._menu(other, { CreateRadio = function(_, text, isSelected, pick) out[#out + 1] = { text = text, on = isSelected(), pick = pick } end })
+    return out
+end
+local function choose(text)
+    for _, e in ipairs(entries()) do if e.text == text then return e.pick() end end
+    error("no entry " .. text)
+end
+local function shownEntry()
+    for _, e in ipairs(entries()) do if e.on then return e.text end end
+end
 eq(A.HostKind(), "guild", "in the guild window")
 eq(A.View() .. "/" .. A.View("window"), "list/overview", "  its own view: the list, /pp left on the Aperçu")
 check(panel.body:IsShown() and not O._test.frame():IsShown(), "  the list drawn")
-check(other:IsShown() and other:GetText() == "Aperçu", "  a button there, that names the other view")
-click(other)
+check(other:IsShown() and #entries() == 2 and shownEntry() == "Annuaire", "  a menu there, on the list")
+local made = other._generated
+A.Refresh()
+eq(other._generated, made, "  not made again when nothing changed")
+choose("Aperçu")
 eq(A.View(), "overview", "clicked: the Aperçu")
-eq(other:GetText(), "Annuaire", "  the button back to the list")
+check(shownEntry() == "Aperçu" and other._generated == made + 1, "  the menu on it, its text read again")
 D.Open("teams")
 eq(A.View(), "list", "an inside drawer: the list first")
 eq(D.Current(), "teams", "  then the drawer")
-eq(other:GetText(), "Aperçu", "  the button follows")
+check(shownEntry() == "Annuaire" and other._generated == made + 2, "  the menu follows")
 D.Close()                                     -- sliding shut
-click(other)
+choose("Aperçu")
 eq(A.View(), "overview", "back to the Aperçu, a drawer still sliding shut")
 eq(D._test.clip():IsShown() and D._test.clip():GetWidth() > 1, false, "  the drawer gone at once")
 D.Open("teams")
-click(other)
+choose("Aperçu")
 eq(D.Current(), nil, "  an open one too")
 -- The title gives way to the buttons.
 panel._width = 900
@@ -266,7 +282,7 @@ check(tabs[2]._locked and not tabs[1]._locked, "  its tab right")
 click(tabs[1])
 W.Hide()
 PP.GuildTab.Show()
-click(other)
+choose("Aperçu")
 PP.GuildTab.Hide()
 W.Show()
 eq(A.View() .. "/" .. A.View("guild"), "list/overview", "the other way round too")
@@ -353,7 +369,7 @@ PP.Settings.SetOverview(false)
 check(panel.body:IsShown() and not O._test.frame():IsShown(), "off while it shows: the list at once")
 W.Hide()
 PP.GuildTab.Show()
-check(not other:IsShown(), "  no button in the guild window either")
+check(not other:IsShown(), "  no menu in the guild window either")
 PP.Settings.SetOverview(true)
 check(other:IsShown(), "  back with it")
 PP.GuildTab.Hide()

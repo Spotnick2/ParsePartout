@@ -31,6 +31,8 @@ Versions.lua
 Overview.lua
 Groupes.lua
 GroupesData.lua
+ProgressData.lua
+Progress.lua
 Hello.lua
 Ask.lua
 Share.lua
@@ -62,6 +64,7 @@ BankLive.lua
 GroupesLive.lua
 Annuaire.lua
 OverviewPanel.lua
+ProgressPanel.lua
 GuildMapData.lua
 GuildMap.lua
 GuildMapLive.lua

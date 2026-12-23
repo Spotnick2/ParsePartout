@@ -122,6 +122,8 @@ page("OPTIONS_GUILD", function(f)
         get = on("armory"), set = S.SetArmory })
     Kit.Check(armory, { name = "armorySheet", text = "OPTIONS_ARMORY_SHEET", tip = "OPTIONS_ARMORY_SHEET_HINT",
         get = on("armorySheet"), set = S.SetArmorySheet, enabled = on("armory"), indent = Kit.INDENT })
+    Kit.Check(armory, { name = "progress", text = "OPTIONS_PROGRESS", tip = "OPTIONS_PROGRESS_HINT",
+        get = on("progress"), set = S.SetProgress, enabled = on("armory"), indent = Kit.INDENT })
 
     local map = Kit.Panel(body, "OPTIONS_MAP")
     Kit.Check(map, { name = "guildMap", text = "OPTIONS_MAP_ON", tip = "OPTIONS_MAP_HINT",

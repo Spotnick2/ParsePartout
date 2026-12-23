@@ -126,7 +126,7 @@ local function controls(frame)
 end
 raid:Hide()
 -- What each page shows, so that none is measured half empty.
-local PAGES = { main = { 7, 3, 2 }, OPTIONS_GUILD = { 9, 0, 0 }, OPTIONS_GROUPS = { 16, 0, 0 }, OPTIONS_CORELEAD = { 4, 1, 0 },
+local PAGES = { main = { 7, 3, 2 }, OPTIONS_GUILD = { 10, 0, 0 }, OPTIONS_GROUPS = { 16, 0, 0 }, OPTIONS_CORELEAD = { 4, 1, 0 },
     OPTIONS_RAID = { 12, 1, 0 }, OPTIONS_CRAFTERS_ITEMS = { 5, 0, 0 },
     OPTIONS_ALTS_CHAT = { 6, 2, 2 }, OPTIONS_BANK = { 3, 0, 2 },
     OPTIONS_CONSO = { consoTicks, 2, 2 }, OPTIONS_RAID_TOOLS = { 11, 4, 0 } }

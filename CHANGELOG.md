@@ -3,6 +3,26 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.16.0
+
+- **La progression de la guilde en raid :** une nouvelle vue de l'annuaire. Les boss tués par la guilde dans chaque
+  raid, ses rangs (monde, région, serveur), et où en est chaque équipe, d'après **Warcraft Logs**. C'est l'onglet
+  **Progression** sous la fenêtre de `/pp`. Elle demande l'addon **Parse Partout Armurerie**, mis à jour
+  chaque jour. Pour la masquer : Options > Parse Partout > **Guilde**.
+- **Une équipe compte les logs envoyés sous son nom :** choisissez votre équipe en envoyant un log à Warcraft
+  Logs, sinon il ne compte que pour la guilde.
+- **Dans la fenêtre de guilde,** le bouton **Aperçu** devient un menu : **Annuaire**, **Aperçu**, **Progression**.
+
+---
+
+- **The guild's raid progress:** a new view of the directory. The bosses the guild has killed in each raid, its
+  ranks (world, region, server), and where each team stands, from **Warcraft Logs**. It's the **Progress** tab
+  under the `/pp` window. It needs the **Parse Partout Armurerie** addon, updated every day. To hide it:
+  Options > Parse Partout > **Guild**.
+- **A team counts the logs uploaded under its name:** pick your team when you upload a log to Warcraft Logs,
+  or it counts only for the guild.
+- **In the guild window,** the **Overview** button is now a menu: **Directory**, **Overview**, **Progress**.
+
 ## v1.15.0
 
 - **Un addon plus léger, avec des modules à activer :** les **invitations de raid** et les **aides de

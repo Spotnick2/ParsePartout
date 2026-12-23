@@ -88,7 +88,7 @@ those characters**.
 
 - **`/pp` window:** the game's own bottom tabs, **Annuaire** and **Aperçu** (`PanelTabButtonTemplate`, as the bank window). The window's
   clamp insets grow so the tabs stay on screen.
-- **Guild window:** one more button in the panel's top row, **Aperçu**, which reads **Annuaire** while the overview shows (the owner, 2026-12-23:
+- **Guild window** (since #165 a menu of the views, `docs/PROGRESS-TAB.md` section 3)**:** one more button in the panel's top row, **Aperçu**, which reads **Annuaire** while the overview shows (the owner, 2026-12-23:
   kept over bottom tabs there, to look at again when there are more views). No tab on Blizzard's frame.
 - **Each window keeps its own view for the session** (the owner, 2026-12-23; one shared view at first), in `Annuaire`, never saved: each starts on the
   directory. A who list ends when the panel changes window. Both hosts derive their

@@ -92,13 +92,22 @@ en-têtes comptent alors les joueurs en ligne.
 **Raideurs**.
 
 **L'aperçu.** Une seconde vue de l'annuaire : l'onglet **Aperçu** sous la fenêtre de `/pp`, ou le
-bouton **Aperçu** dans la fenêtre de guilde. Un tableau donne, pour chaque classe, le nombre de
+menu des vues dans la fenêtre de guilde. Un tableau donne, pour chaque classe, le nombre de
 joueurs dans la guilde et dans chaque équipe ; dessous, combien de personnages ont chaque métier.
 Cliquez sur un nombre : l'annuaire montre ces personnages, et **Tout afficher** revient à la liste
 complète. Un joueur compte par la classe de son main ; dans une équipe, par le personnage qui en
 fait partie. Un alt que rien ne relie à son main compte comme un joueur.
 Les alts à relier ne comptent pas parmi les joueurs.
 Cochez **Niveau 60 uniquement** pour ne compter que les personnages de niveau 60 dans le tableau.
+
+**La progression.** Une autre vue de l'annuaire, quand **Parse Partout Armurerie** est installé
+(« L'Armurerie », plus bas) : l'onglet **Progression** sous la fenêtre de `/pp`, ou le menu des vues dans la fenêtre
+de guilde. Pour chaque raid, les boss tués par la guilde et ses rangs (monde, région, serveur). Cliquez sur
+un raid : le tableau montre la guilde et chaque équipe, un carré par boss, et le dernier boss que
+l'équipe a tenté sans le tuer. Survolez un carré pour le nom du boss. Les données viennent de
+[Warcraft Logs](https://forever.warcraftlogs.com/guild/id/835737), une fois par jour. **Une équipe
+compte seulement les logs publics envoyés sous son nom** ; sans log, elle dit « Aucun log ».
+**Voir sur Warcraft Logs**, ou un clic sur le nom d'une équipe, donne l'adresse de la page à copier.
 
 **Le bas de la liste** compte la guilde : ses **personnages**, ses **mains** et leurs **alts** (et
 les alts à relier, s'il y en a), et dit quand la liste a été lue. Les mains sont les **comptes**
@@ -633,6 +642,7 @@ une option pour savoir ce qu'elle fait.
 | | **Ouvrir la fenêtre de guilde sur l'annuaire** | décoché |
 | | **Données de l'Armurerie** | coché |
 | | **Fiche de l'Armurerie** (sous la précédente) | coché |
+| | **Afficher la progression des raids** (sous les données de l'Armurerie) | coché |
 | | **La guilde sur la carte du monde** | coché |
 | | **Afficher les membres de la guilde** (aussi dans le coin de la carte et le menu de ses filtres) | coché |
 | | **Annoncer dans la discussion qui atteint le niveau 60** | coché |
@@ -774,7 +784,8 @@ Par Spotnick, pour la guilde Parse Partout. L'emblème est l'œuvre de la guilde
 incluses gardent leurs auteurs : ChatThrottleLib (Mikk), LibStub, CallbackHandler-1.0 (l'équipe
 Ace3), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude), LibGlass-1.0 et
 LibForeverRecipes-1.0. Les données de
-l'Armurerie viennent de l'API de Battle.net de Blizzard ; Parse Partout n'est ni fait ni approuvé
+l'Armurerie viennent de l'API de Battle.net de Blizzard, et la progression des raids de Warcraft Logs, dont
+l'emblème appartient à RPGLogs, sans lien avec Parse Partout ; Parse Partout n'est ni fait ni approuvé
 par Blizzard Entertainment.
 
 ---
@@ -860,12 +871,21 @@ players online.
 **Teams.** The button opens a drawer: pick a team, and see its **Leadership** and its **Raiders**.
 
 **The overview.** A second view of the directory: the **Overview** tab under the `/pp` window, or the
-**Overview** button in the guild window. A table gives, for each class, how many players the guild
+menu of views in the guild window. A table gives, for each class, how many players the guild
 and each team have; below it, how many characters have each profession. Click a number: the directory
 shows those characters, and **Show everyone** goes back to the whole list. A player counts by their
 main's class; in a team, by the character that is in it. An alt that nothing links to its main counts
 as a player. The alts to link don't count among the
 players. Tick **Level 60 only** to count only level 60 characters in the table.
+
+**The raid progress.** Another view of the directory, when **Parse Partout Armurerie** is installed
+("The Armory", below): the **Progress** tab under the `/pp` window, or the menu of views in the guild
+window. For each raid, the bosses the guild has killed and its ranks (world, region, server). Click a
+raid: the table shows the guild and each team, a square per boss, and the last boss the team tried
+without killing it. Hover over a square for the boss's name. The data comes from
+[Warcraft Logs](https://forever.warcraftlogs.com/guild/id/835737), once a day. **A team counts only
+the public logs uploaded under its name**; without a log, it says "No log". **See on Warcraft Logs**, or a click
+on a team's name, gives the address of the page to copy.
 
 **At the bottom**, the directory counts the guild: its **characters**, **mains** and their
 **alts** (and the alts to link, if any), and says when the roster was read. The mains are the
@@ -1367,6 +1387,7 @@ option to learn what it does.
 | | **Open the guild window on the directory** | unticked |
 | | **Armory data** | ticked |
 | | **Armory sheet** (under the previous one) | ticked |
+| | **Show the raid progress** (under the Armory data) | ticked |
 | | **The guild on the world map** | ticked |
 | | **Show guildmates** (also in the map's corner and its filter menu) | ticked |
 | | **Say in chat who reaches level 60** | ticked |
@@ -1506,7 +1527,8 @@ By Spotnick, for the Parse Partout guild. The emblem is the guild's own artwork.
 libraries keep their authors: ChatThrottleLib (Mikk), LibStub, CallbackHandler-1.0 (the Ace3
 team), LibDataBroker-1.1 (tekkub), LibDBIcon-1.0 (funkydude), LibGlass-1.0 and
 LibForeverRecipes-1.0. The Armory data
-comes from Blizzard's Battle.net API; Parse Partout is not made or endorsed by Blizzard
+comes from Blizzard's Battle.net API, and the raid progress from Warcraft Logs, whose emblem belongs
+to RPGLogs, not affiliated with Parse Partout; Parse Partout is not made or endorsed by Blizzard
 Entertainment.
 
 ## Développement / Development

@@ -33,7 +33,7 @@ function Methods.SetTexCoord(w, ...) w._texCoord = { ... } end
 function Methods.SetVertexColor(w, r, g, b) w._vertex = { r, g, b } end
 -- A FontString's text width: 7 px a visible character (colour codes take none).
 function Methods.GetUnboundedStringWidth(w)
-    local plain = (w._text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local plain = (w._text or ""):gsub("|T.-|t", "  "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     return #plain * 7
 end
 -- A button lit while its drawer is open.
@@ -1236,11 +1236,20 @@ end
 -- showed in WoW.popups; WoW.popupAnswer(dialog, yes) clicks Yes or No.
 StaticPopupDialogs = rawget(_G, "StaticPopupDialogs") or {}
 YES, NO = rawget(_G, "YES") or "Oui", rawget(_G, "NO") or "Non"
+CLOSE = rawget(_G, "CLOSE") or "Fermer"
 function StaticPopup_Show(which, a1, a2, data)
     local d = StaticPopupDialogs[which]
     if not d then return nil end
     local dialog = { which = which, text = d.text:format(a1 or "", a2 or ""), data = data }
     WoW.popups[#WoW.popups + 1] = dialog
+    if d.hasEditBox then            -- GameDialogMixin:GetEditBox (Blizzard_StaticPopup_Game/GameDialog.lua:574)
+        local box = CreateFrame("EditBox")
+        box.HighlightText = function(self) self._highlighted = self:GetText() end
+        dialog.GetEditBox = function() return box end
+        dialog.Hide = function() dialog.hidden = true end
+        box.GetParent = function() return dialog end
+    end
+    if d.OnShow then d.OnShow(dialog, data) end
     return dialog
 end
 function WoW.popupAnswer(dialog, yes)

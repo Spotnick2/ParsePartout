@@ -58,6 +58,12 @@ in its folder:
                            beside it. It bundles LibStub (public domain).
                            Fetched at build time, not kept in this
                            repository.
+  Media/WarcraftLogs.tga   Warcraft Logs' emblem, a brand of RPGLogs, LLC,
+                           from its branding page, unedited but for its
+                           size and file format. Shown only to name
+                           Warcraft Logs as the source of the raid
+                           progress. Parse Partout isn't affiliated with
+                           RPGLogs, and the MIT terms don't cover it.
   Libs/ChatThrottleLib    ChatThrottleLib, Mikk. Public domain (its
                            header).
   Libs/LibStub             LibStub, Kaelten, Cladhaire, ckknight, Mikk,
