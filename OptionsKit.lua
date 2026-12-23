@@ -328,7 +328,8 @@ function Kit.Grid(col, specs, opts)
 end
 
 -- Buttons side by side, each as wide as its text wants; one that doesn't fit goes
--- to the next line. Specs: name, text, click.
+-- to the next line. Specs: name, text, click. opts.before: a widget with its own
+-- size, placed before them (a field); opts.pad: room above and under.
 function Kit.Buttons(col, specs, opts)
     local holder = CreateFrame("Frame", nil, col.frame)
     local list = {}
@@ -339,8 +340,16 @@ function Kit.Buttons(col, specs, opts)
         keep(spec, b)
         list[i] = b
     end
+    opts = opts or { gap = 12 }
+    local pad = opts.pad or 0
+    if opts.before then opts.before:SetParent(holder) end
     col:Add(holder, function(w)
-        local x, y = 0, 0
+        local x, y = 0, pad
+        if opts.before then
+            opts.before:ClearAllPoints()
+            opts.before:SetPoint("TOPLEFT", holder, "TOPLEFT", 6, -(y + 1))    -- InputBoxTemplate's left end sticks out
+            x = 6 + opts.before:GetWidth() + 8
+        end
         for _, b in ipairs(list) do
             local wide = math.min(w, math.max(120, math.ceil(b:GetTextWidth() or 0) + 32))
             if x > 0 and x + wide > w then x, y = 0, y + 28 end
@@ -349,8 +358,8 @@ function Kit.Buttons(col, specs, opts)
             b:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -y)
             x = x + wide + 8
         end
-        return y + 22
-    end, opts or { gap = 12 })
+        return y + 22 + pad
+    end, opts)
     return list
 end
 

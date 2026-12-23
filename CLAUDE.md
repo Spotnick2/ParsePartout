@@ -288,7 +288,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   combat; raid invites anchor on the team's character, key a household by its lowest GUID and
   keep ticks and pending invites per GUID; an excluded character is never the player's
   (`CraftersLive.MineChar`); the tooltip's « Lien confirmé par l'addon ». PR D: the Options page
-  **Alts** (the switch, then the player's characters from `Live.Characters()`: source, state
+  **Alts et discussion** (#285; the switch, and last on the page the player's characters from `Live.Characters()`: source, state
   « détecté »/« confirmé », the main's round button with « Automatique », « Pas à moi » and
   « Annuler »), `/pp erreurs`' line (`Live.StateText()`).
   Tests: `tests\test_alts_core.lua`, and households in `test_directory`, `test_core_invite*`.
@@ -300,7 +300,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `ChatFrameUtil.AddSenderNameFilter` on an explicit list of chat events, GlassChat's Levels
   route, and a `CHAT_MSG_SYSTEM` message filter for the presence lines, never in a dedicated
   whisper window; both only on a complete newest read, added while the switch is on, removed
-  when off). Its switch `chatMains`, **off by default**, its page « Discussion » with
+  when off). Its switch `chatMains`, **off by default**, its panel on the page « Alts et discussion » with
   `chatMainsWhere`, `chatMainsPresence`, `chatMainsFormat` and a preview. Tests:
   `tests\test_chat_mains.lua` (the stub's two registries, Blizzard-shaped, in `wow_stubs.lua`).
 - **The banks (#189), `docs/CORE-BANK.md`:** a core's bank guild and Parse Partout's own guild
@@ -543,10 +543,11 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages, the look, the versions) and **the feature modules' sub-pages**, one module or several to a
-  page, each in its own panel with its kill switch first (#67, #285): Guilde (the directory, the Armory, the world map #173, level 60), Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194; the ready check too, #205), Barre d'outils de raid (#206), Préparation au combat (#197), Artisans et objets (the crafters, the item names #151), Banques (#189). A new
+  page, each in its own panel with its kill switch first (#67, #285): Guilde (the directory, the Armory, the world map #173, level 60), Alts et discussion (#5, #63), Groupes, Invitations de raid (#107), Raid et donjons (#194; the ready check too, #205), Barre d'outils de raid (#206), Préparation au combat (#197), Artisans et objets (the crafters, the item names #151), Banques (#189). A new
   module adds its panel to the page it belongs with, or a page to `PAGES`. The list's names follow the
-  language at login. Alts, Discussion, Barre d'outils, Préparation and Banques are still on the old
-  helpers, where choices are radio groups (`radios`); they move in #285's third PR.
+  language at login. Barre d'outils and Préparation are still on the old helpers, where choices are
+  radio groups (`radios`): on hold while the owner reconsiders the raid helpers as a plugin of their own
+  (2026-12-23). The bank guild's draft belongs to the core it was typed for.
 - **`Minimap.lua`** (#22): the minimap button and the addon compartment's entry, GuildSpy's
   recipe: a LibDataBroker launcher shown by LibDBIcon, its table `ParsePartoutDB.minimap` (made
   once, never replaced), `PP.Settings.SetMinimapButton`, the TOC's `AddonCompartmentFunc*`
