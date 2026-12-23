@@ -75,6 +75,32 @@ local function member(shown)
 end
 local function mainOf(m, row) return row and ChatMains.MainOf(m, row.guid, API.PlayerGuid()) end
 
+-- The newcomers whose link is sure now, said once each; one held past JOINED
+-- is dropped first, whatever is known by then (Codex on #275).
+local function announce()
+    if not Live.On() or PP.db.chatMainsPresence == false then return end
+    for name, at in pairs(joined) do if GetTime() - at > Live.JOINED then joined[name] = nil end end
+    local m, why = model()
+    if not m or why then return end
+    for name in pairs(joined) do
+        local row = member(name)
+        local main = mainOf(m, row)
+        if main then
+            joined[name] = nil
+            API.Print(PP.L("CHATMAINS_JOINED", PP.Annuaire.Name(m.charOf[row.guid], true), PP.Annuaire.Name(main, true)))
+        end
+    end
+end
+-- A join is checked once by itself too, after its line: the roster's read can
+-- have come first, and one that changes nothing says nothing (Codex on #275).
+local queued = false
+local function hold(shown)
+    joined[PP.Directory.Lower(shown)] = GetTime()
+    if queued then return end
+    queued = true
+    C_Timer.After(0, function() queued = false; announce() end)
+end
+
 -- The message filter (section 3): `false` alone leaves the line, `false`
 -- and every argument with the new text changes it (F4). Never in a
 -- dedicated whisper window, which takes a system line only when its text
@@ -89,7 +115,7 @@ function Live.PresenceFilter(frame, event, text, ...)
     end
     local pats = linePatterns()
     ChatMains.Presence(text, pats.joined, function(shown)      -- once per chat frame: the same name
-        if PP.Roster.Home() then joined[PP.Directory.Lower(shown)] = GetTime() end
+        if PP.Roster.Home() then hold(shown) end
     end)
     local m, why = model()
     if not m or why then return false end
@@ -121,14 +147,7 @@ local function onRoster(what)
         end
         last = m
     end
-    for name, at in pairs(joined) do
-        local row = member(name)
-        local main = mainOf(m, row)
-        if main then
-            API.Print(PP.L("CHATMAINS_JOINED", PP.Annuaire.Name(m.charOf[row.guid], true), PP.Annuaire.Name(main, true)))
-        end
-        if main or GetTime() - at > Live.JOINED then joined[name] = nil end
-    end
+    announce()
 end
 PP.Roster.OnChange(onRoster)
 
