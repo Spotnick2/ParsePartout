@@ -25,10 +25,17 @@ players**, and right-click to whisper or invite.
 Your alts are recognised by the addon itself: this account's characters, and those on your other
 WoW accounts on the same Battle.net when two are online at once. Log in on each of them so it
 confirms: a guildmate with an up-to-date Parse Partout sees them as one person once their addon has
-received each one's confirmation, no note needed. Pick your main, or say **Not mine**, in Options > Alts.
+received each one's confirmation, no note needed. Pick your main, or say **Not mine**, in Options >
+Parse Partout > **Alts and chat**.
 
 And in chat, if you want it: when a guildmate speaks on an alt, their main follows their name,
-"[Ombrelune Vaillefer (Garance)]". Tick it in Options > Chat.
+"[Ombrelune Vaillefer (Garance)]". Tick it in Options > Parse Partout > **Alts and chat**.
+
+## The guild at a glance
+
+The **Overview** is the directory's second view: every class in the guild and in each raid team, in
+one table, the professions, and how many players are online. Click a number to see who they are, or
+tick **Level 60 only**. It's a tab under the `/pp` window, and a button in the guild window.
 
 ## Right where you look for it
 
@@ -93,7 +100,7 @@ on an alt gets a reminder to log on to their main and whisper you **inv**. Each 
 joined, declined or didn't answer, with **Invite again** and **Invite the rest**. A raider
 invites their core's online mains in one click, with no announcement, or one at a time. Without
 invite rights (in someone else's group, unless a raid assistant), you suggest to its leader
-instead.
+instead. Off by default: turn on **Raid invitations** in Options > Parse Partout.
 
 ## The guild's banks, from anywhere
 
@@ -107,8 +114,9 @@ tabs: the previous record stays). Read only, never in combat.
 ## Repair before the raid
 
 Enter a raid with your gear below 50% (or 25%, or 75%) and a large message, a chat line naming the
-item and a sound remind you. One of the **raid and dungeon helpers**, an extension that loads only
-where one of its helpers is on.
+item and a sound remind you. This and the next three sections are the **raid and
+dungeon helpers**, off by default: turn them on in Options > **Parse Partout**, under **Modules to turn
+on**. They load only where one of them is needed.
 
 ## Lead the raid from one bar
 
@@ -117,7 +125,8 @@ The **raid tools bar**, a small golden glass bar for the leader and assistants: 
 and, if you want them, the game's **pings**. Each mark, Next, Ready and Pull also have their own
 keys; a mark's key marks the creature under your mouse, even in combat. And at each ready check,
 **the missing buffs**: who lacks a class buff present in the group or a combat food, in raid
-chat (the bar's **Buffs** button does the same out of combat, without a ready check). Both off by default, in the options.
+chat (the bar's **Buffs** button does the same out of combat, without a ready check). Both start
+unticked: tick them in the options.
 
 ## Ready for the pull
 
@@ -127,8 +136,8 @@ each weapon's oil, stone or poison). The Healthstone can be ticked in the option
 only when a warlock is in the group. At the top, your specialization, the raid's biome and your
 lowest durability; under it, a broken item, an empty slot at the level cap or the mount's carrot left
 on. Only you see it. The list is your specialization's, from Wowhead's guides: tick what you want
-checked in Options > Parse Partout > **Raid preparation**. On by default for raiders and the ranks
-above.
+checked in Options > Parse Partout > **Raid preparation**. Once the helpers are on, raiders and the ranks
+above have it by default.
 
 **Who is missing your buffs?** Priests, druids, mages and paladins can have a second small panel, in
 raids and dungeons: who is missing a buff you can cast, by group, and whose is running out. It
@@ -141,13 +150,13 @@ up (not ready, dead, offline, waiting) beside the missing buffs, food and flasks
 buff. You choose what it checks, and hovering a player names the flask they have. The result stays
 up; `/pp check` opens it again.
 
-These last two are off by default: Options > Parse Partout > **Ready check**.
+These last two start unticked: Options > Parse Partout > **Raids and dungeons**.
 
 ## No Real left behind
 
 In the dungeons whose bosses each give one **Tarnished Undermine Real** a day, from level 52, the
 currency's icon glows on your screen as soon as the fight ends, until you loot yours. A right click
-hides it, Alt + left-click moves it. On by default.
+hides it, Alt + left-click moves it. It comes with the raid and dungeon helpers.
 
 ## Ding! Level 60
 
@@ -172,25 +181,29 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.14.0
+## New in 1.15.0
 
-**The raid leader's panel shows flasks**, and the leader chooses what it checks: each class buff,
+**Modules to turn on.** The raid invitations and the raid and dungeon helpers are now **off for
+everyone**, even if you were using them. Turn them back on in Options > **Parse Partout**, under
+**Modules to turn on**: your settings are kept. **The guild overview** is the directory's new second
+view (see above). And **the options** have a new look, on fewer pages, with the explanations on hover.
+
+1.14.0 brought these. **The raid leader's panel shows flasks**, and the leader chooses what it checks: each class buff,
 food, the flask. **The ready check panels move and hide**, with Alt + left-click and a right-click. The
 Healthstone is no longer checked by default. And **the main in chat**, if you turned it on, also
 follows an alt who joins or leaves the guild.
 
-1.13.0 brought **the Tarnished Undermine Real's reminder**, on by default, **who is missing your
-buffs** and **who isn't ready, and why**, the last two to turn on in the **Ready check** options page.
+1.13.0 brought **the Tarnished Undermine Real's reminder**, **who is missing your
+buffs** and **who isn't ready, and why**, the last two to turn on in the options.
 With the glass look, the ready check panels are now nearly opaque, readable over anything.
 
-1.12.0 brought **your preparation at the ready check**, on by default for raiders and the ranks above,
-and a **Look** option for its panel: **Automatic** wears Glass UI's glass when Glass UI dresses
+1.12.0 brought **your preparation at the ready check**, and a **Look** option for its panel: **Automatic** wears Glass UI's glass when Glass UI dresses
 Parse Partout, the game's look otherwise; **WoW Forever** is always the game's; **Glass** is always
 glass, Glass UI's or our own. The missing buffs at the ready check now count Plated Armorfish and Fizzy Energy Drink as combat food.
 
 1.11.0 brought **the raid tools bar**: marks and ground markers, Ready, Pull and pings, with keys of
 their own, shown in raids or wherever you choose. And **the missing buffs at the ready check**, in
-raid or party chat. Both are off by default: turn them on in Options > Parse Partout.
+raid or party chat. Each has its own tick in the options.
 
 1.10.0 brought **the guild's banks:** the guild's bank at your rank and your core's, from anywhere, in a window
 dressed as the game's guild vault (`/pp bank`, the directory's **Bank** button, or the Parse Partout
@@ -200,7 +213,7 @@ helpers**, with their first: a reminder to repair when you enter a raid.
 
 1.9.0 brought **your alts, recognised by the addon:** your characters show as one person in an
 up-to-date guildmate's directory, without a note, once it has received each one's confirmation. Log
-in on each of them for a minute or two, so it confirms. Your main, and what isn't yours, are in the new **Alts** options page. A player
+in on each of them for a minute or two, so it confirms. Your main, and what isn't yours, are in the options. A player
 in two teams is now invited to the raid on that team's character. And, if you want it, **the main in
 chat**: a guildmate's main after their name when they speak on an alt.
 
@@ -268,10 +281,19 @@ ligne**, et un clic droit pour chuchoter ou inviter.
 Vos alts sont reconnus par l'addon lui-même : les personnages de ce compte, et ceux de vos
 autres comptes WoW du même Battle.net quand deux sont en ligne en même temps. Connectez-vous
 sur chacun pour qu'il confirme : un membre dont Parse Partout est à jour les voit comme une seule
-personne dès que son addon a reçu la confirmation de chacun, sans note. Choisissez votre principal, ou dites **Pas à moi**, dans Options > Alts.
+personne dès que son addon a reçu la confirmation de chacun, sans note. Choisissez votre principal, ou dites **Pas à moi**, dans
+Options > Parse Partout > **Alts et discussion**.
 
 Et dans la discussion, si vous le voulez : quand un membre parle sur un alt, son main suit son
-nom, « [Ombrelune Vaillefer (Garance)] ». Cochez-le dans Options > Discussion.
+nom, « [Ombrelune Vaillefer (Garance)] ». Cochez-le dans Options > Parse Partout > **Alts et
+discussion**.
+
+## La guilde d'un coup d'œil
+
+L'**aperçu** est la seconde vue de l'annuaire : toutes les classes de la guilde et de chaque équipe de
+raid dans un même tableau, les métiers, et combien de joueurs sont en ligne. Cliquez sur un nombre pour
+voir qui, ou cochez **Niveau 60 uniquement**. C'est un onglet sous la fenêtre de `/pp`, et un bouton
+dans la fenêtre de guilde.
 
 ## Là où vous le cherchez
 
@@ -338,6 +360,7 @@ rappel : se connecter sur son main et vous chuchoter **inv**. Chaque ligne dit q
 refusé ou n'a pas répondu, avec **Réinviter** et **Inviter les restants**. Un raider invite d'un
 clic les mains en ligne de son core, sans annonce, ou un à la fois. Sans le droit d'inviter (dans
 le groupe de quelqu'un d'autre, sauf assistant d'un raid), on suggère plutôt au chef du groupe.
+Désactivé par défaut : activez les **invitations de raid** dans Options > Parse Partout.
 
 ## Les banques de la guilde, de n'importe où
 
@@ -352,8 +375,9 @@ seule, jamais en combat.
 ## Réparez avant le raid
 
 Entrez dans un raid avec votre équipement sous 50 % (ou 25 %, ou 75 %), et un grand message, une
-ligne dans la discussion qui nomme l'objet et un son vous le rappellent. L'une des **aides de raid
-et de donjon**, une extension qui ne se charge que là où l'une de ses aides est active.
+ligne dans la discussion qui nomme l'objet et un son vous le rappellent. Cette section et les trois suivantes
+sont les **aides de raid et de donjon**, désactivées par défaut : activez-les dans Options > **Parse
+Partout**, sous **Modules à activer**. Elles ne se chargent que là où l'une d'elles doit servir.
 
 ## Le raid mené d'une seule barre
 
@@ -363,8 +387,8 @@ le compte à rebours du **Pull** et, si vous les voulez, les **signaux** du jeu.
 Suivante, l'appel et le pull ont aussi leurs touches ; celle d'une marque marque la créature sous
 la souris, même en combat. Et à chaque appel, **les buffs manquants** : qui n'a pas un buff de
 classe présent dans le groupe ou une nourriture de combat, dans la discussion du raid (le bouton
-**Buffs** de la barre fait de même hors combat, sans lancer d'appel). Les deux sont désactivés par défaut, dans les
-options.
+**Buffs** de la barre fait de même hors combat, sans lancer d'appel). Les deux
+sont décochés au départ : cochez-les dans les options.
 
 ## Prêt pour le pull
 
@@ -375,8 +399,8 @@ soins se coche dans les options : elle n'est alors vérifiée que si un démonis
 En haut, votre spécialisation, le biome du raid et votre durabilité la plus basse ; dessous, un objet
 cassé, un emplacement vide au niveau maximal ou la carotte de la monture restée en place. Vous seul
 le voyez. La liste est celle de votre spécialisation, d'après les guides de Wowhead : cochez ce que
-vous voulez vérifier dans Options > Parse Partout > **Préparation au combat**. Activé d'office pour
-les raiders et les rangs au-dessus.
+vous voulez vérifier dans Options > Parse Partout > **Préparation au combat**. Une fois les
+aides activées, les raiders et les rangs au-dessus l'ont d'office.
 
 **À qui il manque vos buffs ?** Prêtres, druides, mages et paladins peuvent avoir un second petit
 panneau, en raid et en donjon : à qui il manque un buff que vous savez lancer, par groupe, et chez
@@ -390,13 +414,14 @@ qui retiennent le raid (pas prêts, morts, hors ligne, en attente) à côté des
 et des flacons qui manquent, par joueur et par buff. Vous choisissez ce qu'il vérifie, et le survol
 d'un joueur nomme le flacon qu'il a. Le résultat reste affiché ; `/pp appel` le rouvre.
 
-Ces deux derniers sont désactivés par défaut : Options > Parse Partout > **Appel**.
+Ces deux derniers sont décochés au départ : Options > Parse Partout > **Raid et donjons**.
 
 ## Aucun Réal oublié
 
 Dans les donjons dont chaque boss donne un **Réal de Terremine terni** par jour, à partir du niveau
 52, l'icône de la monnaie brille à l'écran dès la fin du combat, jusqu'à ce que vous preniez le
-vôtre. Un clic droit la masque, Alt + clic gauche la déplace. Activé par défaut.
+vôtre. Un clic droit la masque, Alt + clic gauche la déplace. Il fait partie des aides de raid et
+de donjon.
 
 ## Ding ! Niveau 60
 
@@ -422,28 +447,31 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.14.0
+## Nouveau dans la 1.15.0
 
-**Le panneau du chef de raid montre les flacons**, et le chef choisit ce qu'il vérifie : chaque buff
+**Des modules à activer.** Les invitations de raid et les aides de raid et de donjon sont maintenant
+**désactivées pour tout le monde**, même si vous vous en serviez. Réactivez-les dans Options > **Parse
+Partout**, sous **Modules à activer** : vos réglages sont gardés. **L'aperçu de la guilde** est la
+nouvelle seconde vue de l'annuaire (voir plus haut). Et **les options** font peau neuve, sur moins de
+pages, avec les explications au survol.
+
+La 1.14.0 a apporté ce qui suit. **Le panneau du chef de raid montre les flacons**, et le chef choisit ce qu'il vérifie : chaque buff
 de classe, la nourriture, le flacon. **Les panneaux de l'appel se déplacent et se masquent**, avec
 Alt + clic gauche et un clic droit. La Pierre de soins n'est plus vérifiée par défaut. Et **le main
 dans la discussion**, si vous l'avez activé, suit aussi un alt qui rejoint ou quitte la guilde.
 
-La 1.13.0 a apporté **le rappel du Réal de Terremine terni**, activé par défaut, **à qui il manque
-vos buffs** et **qui n'est pas prêt, et pourquoi**, ces deux-là à activer dans la page d'options
-**Appel**. Avec l'apparence Verre, les panneaux de l'appel sont maintenant presque opaques, lisibles
+La 1.13.0 a apporté **le rappel du Réal de Terremine terni**, **à qui il manque
+vos buffs** et **qui n'est pas prêt, et pourquoi**, ces deux-là à activer dans les options. Avec l'apparence Verre, les panneaux de l'appel sont maintenant presque opaques, lisibles
 sur n'importe quel décor.
 
-La 1.12.0 a apporté **votre préparation à l'appel**, activée d'office pour les raiders et les rangs
-au-dessus, et une option **Apparence** pour son panneau : **Automatique** prend le verre de Glass UI
+La 1.12.0 a apporté **votre préparation à l'appel**, et une option **Apparence** pour son panneau : **Automatique** prend le verre de Glass UI
 quand Glass UI habille Parse Partout, l'apparence du jeu sinon ; **WoW Forever**, toujours celle du
 jeu ; **Verre**, toujours le verre, celui de Glass UI ou le nôtre. Les buffs manquants à l'appel comptent maintenant le Poisson cuirassé et
 la Fizzy Energy Drink comme nourriture de combat.
 
 La 1.11.0 a apporté **la barre d'outils de raid** : les marques et les marqueurs au sol, l'appel, le
 pull et les signaux, avec leurs propres touches, affichée dans les raids ou là où vous le
-choisissez. Et **les buffs manquants à l'appel**, dans la discussion du raid ou du groupe. Les deux
-sont désactivés par défaut : à cocher dans Options > Parse Partout.
+choisissez. Et **les buffs manquants à l'appel**, dans la discussion du raid ou du groupe. Chacun a sa case dans les options.
 
 La 1.10.0 a apporté **les banques de la guilde :** la banque de la guilde à votre rang et celle de votre core, de
 n'importe où, dans une fenêtre au décor du coffre de guilde du jeu (`/pp banque`, le bouton
@@ -454,8 +482,7 @@ première : un rappel de réparer en entrant dans un raid.
 
 La 1.9.0 a apporté **vos alts, reconnus par l'addon :** vos personnages paraissent comme une seule
 personne dans l'annuaire d'un membre à jour, sans note, dès qu'il a reçu la confirmation de chacun. Connectez-vous
-sur chacun, une minute ou deux, pour qu'il confirme. Votre principal, et ce qui n'est pas à vous, se règlent dans la
-nouvelle page d'options **Alts**. Un joueur dans deux équipes est maintenant invité au raid sur le
+sur chacun, une minute ou deux, pour qu'il confirme. Votre principal, et ce qui n'est pas à vous, se règlent dans les options. Un joueur dans deux équipes est maintenant invité au raid sur le
 personnage de l'équipe. Et, si vous le voulez, **le main dans la discussion** : le main d'un membre
 après son nom quand il parle sur un alt.
 

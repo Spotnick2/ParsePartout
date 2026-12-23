@@ -43,8 +43,8 @@ From `Roster.Model()`, whatever the list's filters. Pure rules, in `Overview.lua
   Joueurs header's tooltip says how many are left out, and that the minimap's count and the account count can differ. The
   footer and the minimap don't change.
 - **Classes, the Joueurs column:** each person of the model, by their main's class. An alt that no note and no addon links
-  is a person of its own, so the total is above the account count (seen in game, 2026-12-23: 494 for 384 accounts); the
-  header's tooltip says so.
+  is a person of its own, so the total can be above the account count (one roster, 2026-12-23: 494 for 384
+  accounts). The header's tooltip gives the rule, without comparing the two.
 - **Missing data:** a complete roster read can still lack a class or a level (`Roster.lua` requires a name, rank and GUID). A player of
   unknown class counts in the totals and in no class row, and the same tooltip says how many. An average uses known positive
   levels only; with none, a dash. A class count never fills in for another.
