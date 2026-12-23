@@ -536,18 +536,17 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   its behaviour only, never its code) was the model for the delay and the length.
 - **`OptionsKit.lua`** (#285, `docs/OPTIONS.md`): the settings pages' widgets, adapted from Buffy's
   `Family/Settings.lua` (not its pinned copy): `Kit.Page` (the header, a body that scrolls), `Kit.Panel` (a
-  titled box), and its rows `Check`, `Grid`, `Dropdown`, `Buttons`, `Text`, placed from measured heights. A
+  titled box), `Kit.Split` (two columns, one when narrow) and the rows `Check`, `Grid`, `Dropdown`, `Slider`, `Buttons`, `Text`, placed from measured heights. A
   setting's explanation is its `tip` (a tooltip, greyed out or not); `note` is a line that stays
   visible: what others see or receive, why something is greyed out. A dropdown's menu is never rebuilt
-  while it is open. A page still on Options.lua's old helpers moves, it isn't extended. Tests: `tests\test_options.lua`.
+  while it is open. Every page is on it. Tests: `tests\test_options.lua`.
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages, the look, the versions) and **the feature modules' sub-pages**, one module or several to a
-  page, each in its own panel with its kill switch first (#67, #285): Guilde (the directory, the Armory, the world map #173, level 60), Alts et discussion (#5, #63), Groupes, Invitations de raid (#107), Raid et donjons (#194; the ready check too, #205), Barre d'outils de raid (#206), Préparation au combat (#197), Artisans et objets (the crafters, the item names #151), Banques (#189). A new
+  page, each in its own panel with its kill switch first (#67, #285): Guilde (the directory, the Armory, the world map #173, level 60), Alts et discussion (#5, #63), Groupes, Invitations de raid (#107), Raid et donjons (#194; the ready check too, #205), Préparation au combat (#197), Barre d'outils de raid (#206), Artisans et objets (the crafters, the item names #151), Banques (#189). A new
   module adds its panel to the page it belongs with, or a page to `PAGES`. The list's names follow the
-  language at login. Barre d'outils and Préparation are still on the old helpers, where choices are
-  radio groups (`radios`): on hold while the owner reconsiders the raid helpers as a plugin of their own
-  (2026-12-23). The bank guild's draft belongs to the core it was typed for.
+  language at login.
+  The bank guild's draft belongs to the core it was typed for.
 - **`Minimap.lua`** (#22): the minimap button and the addon compartment's entry, GuildSpy's
   recipe: a LibDataBroker launcher shown by LibDBIcon, its table `ParsePartoutDB.minimap` (made
   once, never replaced), `PP.Settings.SetMinimapButton`, the TOC's `AddonCompartmentFunc*`

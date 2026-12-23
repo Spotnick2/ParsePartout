@@ -21,6 +21,17 @@ Kit.Text = function(...) local fs = addText(...); texts[#texts + 1] = fs; return
 local mode, ranks, why = "lead", {}, nil
 PP.CoreLeadGate.Mode = function() return mode end
 PP.GroupesNotify.Ranks = function() return ranks, why end
+-- Two feral lists, both changed: the most a character's own consumables show.
+local Own, C = PP.ConsumablesOwn, PP.Consumables
+local specs = { { list = "DRUID.feral", name = "Combat farouche", icon = 1, groups = { 1 }, active = true },
+    { list = "DRUID.feraltank", name = "Combat farouche", icon = 1, groups = { 2 } } }
+local changed, demo = true, "DRUID.feral"
+Own.Sections = function() return specs end
+Own.Changed = function() return changed end
+Own.Demo = function() return demo end
+local itemCame
+Own.OnItems = function(fn) itemCame = fn end
+local consoTicks = 2 + #Own.CHECKS + #C.Lines("DRUID.feral") + #C.Lines("DRUID.feraltank")
 for i = 1, 10 do ranks[i] = { name = "Rang inventé " .. ("x"):rep(i), key = "rang" .. i } end
 WoW.loadedAddOns.GuildSpy = true
 -- The player's characters: this one, a guildmate's name as long as they come,
@@ -87,7 +98,7 @@ local function on(w, frame)
     return w ~= nil
 end
 local function controls(frame)
-    local out, had = { CheckButton = {}, DropdownButton = {}, Button = {}, FontString = {}, EditBox = {} }, {}
+    local out, had = { CheckButton = {}, DropdownButton = {}, Button = {}, FontString = {}, EditBox = {}, Slider = {} }, {}
     local function add(w)
         if had[w] or not on(w, frame) then return end
         had[w] = true
@@ -101,6 +112,15 @@ local function controls(frame)
         for _, w in ipairs({ r.radio, r.info, r.button }) do add(w) end
     end
     add(T.bankBox)
+    for _, p in ipairs(T.conso) do
+        for _, w in ipairs(p.rows) do add(w) end
+        for _, w in ipairs(p.tanks) do add(w) end
+        add(p.reset)
+        add(p.title)
+    end
+    for _, name in ipairs({ "raidToolsRows", "raidToolsIconSize", "raidToolsIconPadding" }) do
+        if on(T[name], frame) then out.Slider[#out.Slider + 1] = T[name] end
+    end
     for _, fs in ipairs(texts) do if (fs:GetText() or "") ~= "" then add(fs) end end
     return out
 end
@@ -108,9 +128,10 @@ raid:Hide()
 -- What each page shows, so that none is measured half empty.
 local PAGES = { main = { 7, 3, 2 }, OPTIONS_GUILD = { 8, 0, 0 }, OPTIONS_GROUPS = { 16, 0, 0 }, OPTIONS_CORELEAD = { 4, 1, 0 },
     OPTIONS_RAID = { 12, 1, 0 }, OPTIONS_CRAFTERS_ITEMS = { 5, 0, 0 },
-    OPTIONS_ALTS_CHAT = { 6, 2, 2 }, OPTIONS_BANK = { 3, 0, 2 } }
+    OPTIONS_ALTS_CHAT = { 6, 2, 2 }, OPTIONS_BANK = { 3, 0, 2 },
+    OPTIONS_CONSO = { consoTicks, 2, 2 }, OPTIONS_RAID_TOOLS = { 11, 4, 0 } }
 for key, p in pairs(pages) do
-    check((p.frame.body ~= nil) == (PAGES[key] ~= nil), key .. ": on the kit, or on the old helpers (#285)")
+    check(p.frame.body ~= nil and PAGES[key] ~= nil, key .. ": on the kit, and measured below (#285)")
 end
 for key, counts in pairs(PAGES) do
     local frame = pages[key].frame
@@ -144,6 +165,12 @@ for key, counts in pairs(PAGES) do
                 areas[#areas + 1] = { rect(dd.label) }
                 if dd.note:GetText() ~= "" then areas[#areas + 1] = { rect(dd.note) } end
             end
+            for _, s in ipairs(seen.Slider) do
+                for _, w in ipairs({ s, s.label }) do areas[#areas + 1] = { rect(w) } end
+                local x, y, _, h = rect(s.value)
+                areas[#areas + 1] = { x, y, s.value:GetUnboundedStringWidth(), h }
+            end
+            eq(#seen.Slider, key == "OPTIONS_RAID_TOOLS" and 3 or 0, at .. "its sliders")
             for _, kind in ipairs({ "Button", "FontString", "EditBox" }) do
                 for _, w in ipairs(seen[kind]) do areas[#areas + 1] = { rect(w) } end
             end
@@ -174,7 +201,8 @@ end
 -- The module's switch comes first in its panel.
 for key, names in pairs({ main = { "moduleCoreInvite", "hello" }, OPTIONS_GUILD = { "armory", "guildMap" }, OPTIONS_GROUPS = { "groupBoard" },
     OPTIONS_CORELEAD = { "coreInvite" }, OPTIONS_RAID = { "raidHelpers" }, OPTIONS_CRAFTERS_ITEMS = { "crafters", "itemNames" },
-    OPTIONS_ALTS_CHAT = { "alts", "chatMains" }, OPTIONS_BANK = { "bank" } }) do
+    OPTIONS_ALTS_CHAT = { "alts", "chatMains" }, OPTIONS_BANK = { "bank" },
+    OPTIONS_CONSO = { "raidConsumables" }, OPTIONS_RAID_TOOLS = { "raidTools", "raidToolsMarks", "raidToolsPings" } }) do
     for _, name in ipairs(names) do
         local _, _, _, _, dy = T[name]:GetParent():GetPoint()
         check(on(T[name], pages[key].frame) or not pages[key].frame:IsShown(), name .. " is on its page")
@@ -290,6 +318,112 @@ S.SetAlts(true)
 check(T.alts.note:GetText():find("autre compte WoW", 1, true), "what unticking does is on the page")
 altsPage:Hide()
 
+-- The bar: two columns on a wide page, one on a narrow one.
+local bar = pages.OPTIONS_RAID_TOOLS.frame
+S.SetRaidTools(true)
+S.SetRaidToolsPings(true)
+bar._width = 690
+bar:Show()
+content = bar.content
+local mx, my = rect(T.raidToolsMarks)
+local px, py2 = rect(T.raidToolsPings)
+local ox2, oy2 = rect(T.raidToolsOrientation.label)
+check(ox2 > mx + 250 and px > mx + 250 and py2 > oy2 and math.abs(oy2 - my) < 20, "the bar, wide: the layout and the pings beside the buttons")
+bar._width = 500
+PP.Options.Refresh()
+mx, my = rect(T.raidToolsKeybinds)
+ox2, oy2 = rect(T.raidToolsOrientation.label)
+check(ox2 < mx + 50 and oy2 > my, "  narrow: under them")
+bar._width = 690
+-- The sliders: a step is a step, and only the player writes.
+local size = T.raidToolsIconSize
+size.Forward:GetScript("OnClick")()
+eq(PP.db.raidToolsIconSize, 34, "a slider's arrow: one step of two pixels")
+eq(size.value:GetText(), "34 px", "  shown beside it")
+size.Back:GetScript("OnClick")()
+eq(rawget(ParsePartoutDB, "raidToolsIconSize"), nil, "  and back to the default")
+S.SetRaidToolsIconSize(40)
+ParsePartoutDB.raidToolsIconSize = 33          -- by hand, between two steps
+PP.Options.Refresh()
+eq(rawget(ParsePartoutDB, "raidToolsIconSize") .. " " .. size.Slider:GetValue(), "33 32", "  a refresh moves the slider, and writes nothing")
+ParsePartoutDB.raidToolsIconSize = nil
+T.raidToolsRows.Slider:SetValue(99)
+T.raidToolsIconPadding.Forward:GetScript("OnClick")()
+eq(PP.db.raidToolsIconPadding, 7, "  the padding: by one")
+S.SetRaidToolsIconPadding(6)
+S.SetRaidToolsRows(1)
+local lo, hi = size.Slider:GetMinMaxValues()
+eq(lo .. " " .. hi, "20 60", "  between its two ends")
+S.SetRaidTools(false)
+check(not size:IsEnabled(), "the bar off: greyed out")
+size.Slider:SetValue(50)
+eq(PP.db.raidToolsIconSize, 32, "  a move then writes nothing")
+PP.Options.Refresh()
+eq(size.Slider:GetValue(), 32, "  and is put back")
+check(T.raidTools.note:GetText():find("tout le groupe", 1, true), "the group sees marks, checks and pulls: said")
+S.SetRaidHelpers(false)
+check(T.raidTools.note:GetText():find(PP.L("OPTIONS_MODULE_RAID_OFF"), 1, true) and not T.raidTools:IsEnabled(), "the module off: said, with where to turn it on (#291)")
+S.SetRaidHelpers(true)
+S.SetRaidToolsPings(false)
+bar:Hide()
+
+-- The preparation: its lists, their titles, their own tooltips.
+local prep = pages.OPTIONS_CONSO.frame
+prep._width = 690
+prep:Show()
+content = prep.content
+local first, second = T.conso[1], T.conso[2]
+local bx1, by1, bw1 = rect(first.reset)
+local tx1, ty1, tw1 = rect(first.title)
+check(bx1 >= tx1 + first.title:GetUnboundedStringWidth() and math.abs(by1 - ty1) < 12 and math.abs(bx1 + bw1 - content:GetWidth()) < 1,
+    "the preparation: Wowhead's list at the right of the title")
+eq(tx1, 26, "  the title after its icon")
+prep._width = 300
+PP.Options.Refresh()
+check(select(2, rect(first.reset)) > select(2, rect(first.title)), "  under it on a narrow page")
+prep._width = 690
+check(T.consoDemo:IsVisible() and select(2, rect(T.consoDemo)) > select(2, rect(T.raidConsumablesDungeon))
+    and select(2, rect(T.consoDemo)) < select(2, rect(T.consoCheck_broken)), "the demo's line: under the two switches, above what it covers")
+local line = first.rows[1]
+local item = C.Lines("DRUID.feral")[1]
+local ix, _, iw = rect(line.icon)
+check(ix >= select(1, rect(line)) + line:GetWidth() and select(1, rect(line.label)) >= ix + iw, "an item's row: the box, its icon, its name")
+line:GetScript("OnEnter")(line)
+check(GameTooltip._shown and GameTooltip._lines[1] == Own.NeedName(item.key) and #GameTooltip._lines > 2, "an item's row: its own tooltip, the equivalents")
+line:GetScript("OnLeave")(line)
+check(not GameTooltip._shown, "  gone with the pointer")
+check(select(2, rect(first.extras)) > select(2, rect(line)), "  the extras after the list")
+S.SetRaidConsumables(false)
+PP.Options.Refresh()
+check(line:IsEnabled() and T.consoCheck_broken:IsEnabled(), "the check off during the demo: its lists still live")
+demo = nil
+PP.Options.Refresh()
+check(not line:IsEnabled() and not T.consoCheck_broken:IsEnabled() and not first.tanks[1]:IsEnabled(), "the check off: its lists greyed out")
+check(first.reset:IsVisible() and first.reset:IsEnabled(), "  Wowhead's list still offered back")
+check(not T.consoDemo:IsVisible(), "  no demo: no line")
+S.SetRaidConsumables(true)
+changed = false
+local allOfThem = content:GetHeight()
+specs = { { why = "unread", groups = {}, active = true } }
+PP.Options.Refresh()
+check(first.why:IsVisible() and first.why:GetText() == PP.L("CONSO_WHY_unread"), "no spec read: why")
+check(not second.title:IsVisible() and not first.reset:IsVisible() and not first.tanks[1]:IsVisible(), "  one panel, nothing to put back")
+check(content:GetHeight() < allOfThem, "  and a shorter page")
+-- An item name that comes late: the open page follows, a hidden one waits.
+local named, late = Own.Item, nil
+Own.Item = function(id) return late, 1, 1 end
+PP.Options.Refresh()
+check(first.rows[1].label:GetText():find(PP.L("CONSO_ITEM_LOADING"), 1, true), "an item not named yet: loading")
+late = "Un objet inventé au nom assez long pour passer à la ligne dans une page étroite, vraiment très long"
+local before = content:GetHeight()
+itemCame()
+check(first.rows[1].label:GetText():find("inventé", 1, true) and content:GetHeight() > before, "  its name comes: the row and the page grow")
+prep:Hide()
+late = "Un autre"
+itemCame()
+check(first.rows[1].label:GetText():find("inventé", 1, true), "  a hidden page isn't redrawn")
+Own.Item = named
+
 -- The bank guild's field: what is being typed belongs to the core it is for.
 local bank = pages.OPTIONS_BANK.frame
 bank:Show()
@@ -398,7 +532,7 @@ local _, y1 = rect(T.raidLeadFortitude)
 local _, y3 = rect(T.raidLeadIntellect)
 local _, y4 = rect(T.raidLeadBlessing)
 check(y1 == y3 and y4 > y1, "the leader's ticks: three a line")
-raid._width = 380
+raid._width = 300
 PP.Options.Refresh()
 check(select(2, rect(T.raidLeadIntellect)) > select(2, rect(T.raidLeadFortitude)), "  fewer on a narrow page")
 local ddx, ddy = rect(T.raidThreshold)

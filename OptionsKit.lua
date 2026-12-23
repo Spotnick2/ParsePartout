@@ -15,6 +15,7 @@
 --   tip      the explanation, in a tooltip, greyed out or not
 --   get, set the setting, through PP.Settings;  enabled(), shown()
 --   indent   under the setting it depends on
+--   icon()   a picture before the label;  hover(owner): a tooltip of its own (a tick)
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -61,6 +62,11 @@ end
 -- font string, and the whole choice comes first. A button keeps its hover while
 -- greyed out only when its maker says so (SetMotionScriptsWhileDisabled).
 local function tooltip(owner, spec, choice)
+    if spec.hover then
+        owner:HookScript("OnEnter", spec.hover)
+        owner:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        return
+    end
     if not spec.tip then return end
     owner:HookScript("OnEnter", function(self)
         local tip = read(spec.tip)
@@ -157,7 +163,9 @@ end
 
 local PANEL_X, PANEL_Y = 12, 4
 -- A titled panel in `col`: a section title with a gold line to the edge, then a
--- dark box edged in bronze. Returns the box's column. opts: shown.
+-- dark box edged in bronze. Returns the box's column. opts: shown; icon(), a
+-- picture before the title; button, { text, click, shown }, at the title's right,
+-- under it when they don't both fit.
 function Kit.Panel(col, title, opts)
     opts = opts or {}
     local head = CreateFrame("Frame", nil, col.frame)
@@ -167,22 +175,52 @@ function Kit.Panel(col, title, opts)
     rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.6)
     rule:SetHeight(1)
     onRefresh(function() text:SetText(read(title)) end)
+    local icon, button = nil, opts.button and CreateFrame("Button", nil, head, "UIPanelButtonTemplate")
+    if opts.icon then
+        icon = head:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(20, 20)
+        icon:SetPoint("TOPLEFT", head, "TOPLEFT", 0, 0)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        onRefresh(function()
+            icon:SetTexture(opts.icon())
+            icon:SetShown(opts.icon() ~= nil)
+        end)
+    end
+    if button then
+        button:SetScript("OnClick", opts.button.click)
+        onRefresh(function()
+            button:SetText(read(opts.button.text))
+            button:SetShown(opts.button.shown() == true)
+        end)
+    end
     col:Add(head, function(w)
         text:SetWidth(0)
         local natural = math.ceil(text:GetUnboundedStringWidth() or 0)
-        local room = w - natural - 10
+        local x = icon and icon:IsShown() and 26 or 0
+        text:SetPoint("TOPLEFT", head, "TOPLEFT", x, -4)
+        local wide, under = 0, false
+        if button and button:IsShown() then
+            wide = math.min(w, math.ceil(button:GetTextWidth() or 0) + 32)
+            under = x + natural + 10 + wide > w
+        end
+        local room = w - x - natural - 10 - (wide > 0 and not under and wide + 10 or 0)
         rule:SetShown(room > 20)
         rule:ClearAllPoints()
-        rule:SetPoint("LEFT", head, "LEFT", natural + 10, 0)
+        rule:SetPoint("LEFT", head, "TOPLEFT", x + natural + 10, -12)
         rule:SetWidth(math.max(1, room))
-        return height(text, math.min(w, natural + 2)) + 8
+        local h = height(text, math.min(w - x, natural + 2)) + 8
+        if wide == 0 then return h end
+        button:SetSize(wide, 22)
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", head, "TOPLEFT", under and 0 or w - wide, under and -h or 0)
+        return under and h + 24 or math.max(h, 24)
     end, { gap = 4, shown = opts.shown })
 
     local box = CreateFrame("Frame", nil, col.frame)
     border(box)
     local inner = column(box, Panel)
     inner.frame:SetPoint("TOPLEFT", box, "TOPLEFT", PANEL_X, -PANEL_Y)
-    inner.title, inner.box = text, box
+    inner.title, inner.box, inner.button = text, box, button
     col:Add(box, function(w)
         local h = Column.Layout(inner, w - 2 * PANEL_X)
         local above = false
@@ -198,6 +236,23 @@ function Kit.Panel(col, title, opts)
         return h + 2 * PANEL_Y
     end, { gap = 14, shown = opts.shown })
     return inner
+end
+
+-- Two columns side by side in `col` once it is `least` wide, else the second under
+-- the first.
+function Kit.Split(col, least)
+    local holder = CreateFrame("Frame", nil, col.frame)
+    local left, right = column(holder), column(holder)
+    left.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+    col:Add(holder, function(w)
+        local beside = w >= least
+        local each = beside and math.floor((w - 16) / 2) or w
+        local a, b = left:Layout(each), right:Layout(each)
+        right.frame:ClearAllPoints()
+        right.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", beside and each + 16 or 0, beside and 0 or -(a + 14))
+        return beside and math.max(a, b) or a + 14 + b
+    end, { gap = 14 })
+    return left, right
 end
 
 --------------------------------------------------------------------------------
@@ -269,23 +324,36 @@ local function tick(parent, spec, inGrid)
             label:SetShown(there)
         end)
     end
+    local lead, icon = Kit.INDENT, nil
+    if spec.icon then
+        lead = lead + 24
+        icon = parent:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(18, 18)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        box.icon = icon
+        onRefresh(function() icon:SetTexture(spec.icon()) end)
+    end
     keep(spec, box)
     local t = { box = box }
     function t.Height(w)
-        t.used, t.line, t.labelHeight = measure(w - Kit.INDENT)
+        t.used, t.line, t.labelHeight = measure(w - lead)
         return math.max(ROW, t.used + 2 * PAD)
     end
     -- At (x, y) in the parent, w wide and h high, after Height(w).
     function t.Place(x, y, w, h)
         local top = y + math.floor((h - t.used) / 2)
-        place(x + Kit.INDENT, top, t.labelHeight)
+        place(x + lead, top, t.labelHeight)
+        if icon then
+            icon:ClearAllPoints()
+            icon:SetPoint("TOPLEFT", parent, "TOPLEFT", x + Kit.INDENT, -math.max(y, top + math.floor(t.line / 2) - 9))
+        end
         local boxTop = math.max(y, top + math.floor(t.line / 2) - BOX / 2)
         box:ClearAllPoints()
         box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -boxTop)
         box:SetHitRectInsets(0, -(w - BOX), -(boxTop - y), -(y + h - boxTop - BOX))
     end
     function t.Width()
-        return Kit.INDENT + math.ceil(label:GetUnboundedStringWidth() or 0)
+        return lead + math.ceil(label:GetUnboundedStringWidth() or 0)
     end
     return t
 end
@@ -363,6 +431,12 @@ function Kit.Buttons(col, specs, opts)
     return list
 end
 
+-- Whether a control goes beside its label: what is left of `w` holds the label on
+-- one line, or enough of it to wrap.
+local function fitsBeside(label, w, control)
+    return w - control - 12 >= math.min(LABEL_ROOM, math.ceil(label:GetUnboundedStringWidth() or 0))
+end
+
 -- A labelled round button: UIRadioButtonTemplate when the client has it (its
 -- own label, rb.text, takes the text), else the client's own radio art and a
 -- label of ours. Returns the button and its label.
@@ -423,6 +497,57 @@ local function radios(col, spec)
     return group
 end
 
+-- A number: the game's slider with an arrow at each end, its value at its right.
+-- spec.range: min, max, step; spec.format(v): the value's text. Only the player's
+-- own move writes: a refresh puts it back on get(), greyed out or not.
+function Kit.Slider(col, spec)
+    local holder = CreateFrame("Frame", nil, col.frame)
+    local label, _, sync, measure, place = words(holder, spec)
+    local value = fontString(holder, "GameFontHighlight")
+    local range, format = spec.range, spec.format or tostring
+    local s = CreateFrame("Frame", nil, holder, "MinimalSliderWithSteppersTemplate")
+    s.label, s.value = label, value
+    -- Its fourth argument is how many steps there are, not how long one is.
+    s:Init(spec.get(), range.min, range.max, (range.max - range.min) / range.step)
+    local quiet = false
+    s:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, v)
+        if quiet or not usable(spec) then return end
+        spec.set(range.min + math.floor((v - range.min) / range.step + 0.5) * range.step)
+    end, holder)
+    onRefresh(function()
+        local on = usable(spec)
+        quiet = true
+        s:SetValue(spec.get())
+        quiet = false
+        s:SetEnabled(on)
+        sync(on)
+        value:SetText(format(spec.get()))
+        value:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
+    end)
+    keep(spec, s)
+    col:Add(holder, function(w)
+        local number = 44
+        local wide = math.min(150, w - number)
+        local beside = fitsBeside(label, w, wide + number)
+        local used, _, labelHeight = measure(beside and w - wide - number - 12 or w)
+        s:SetSize(wide, 20)
+        s:ClearAllPoints()
+        value:ClearAllPoints()
+        local x, y, h = 0, PAD + used + 2, used + 2 * PAD + 22
+        if beside then
+            h = math.max(ROW, used + 2 * PAD)
+            x, y = w - wide - number, math.floor((h - 20) / 2)
+            place(0, math.floor((h - used) / 2), labelHeight)
+        else
+            place(0, PAD, labelHeight)
+        end
+        s:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -y)
+        value:SetPoint("TOPLEFT", holder, "TOPLEFT", x + wide + 4, -(y + 3))
+        return h
+    end, spec)
+    return s
+end
+
 -- A dropdown of spec.choices, { value, text } each, its label on the left, under
 -- it when the panel is too narrow. spec.width: 160 by default.
 --
@@ -468,7 +593,7 @@ function Kit.Dropdown(col, spec)
     keep(spec, dd)
     col:Add(holder, function(w)
         local wide = math.min(spec.width or 160, w)
-        local beside = w - wide - 12 >= LABEL_ROOM
+        local beside = fitsBeside(label, w, wide)
         local used, _, labelHeight = measure(beside and w - wide - 12 or w)
         dd:SetSize(wide, 25)
         dd:ClearAllPoints()

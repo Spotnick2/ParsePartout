@@ -8,17 +8,15 @@
 -- One page ran past the bottom of the Settings panel (#67): the main page holds
 -- what belongs to the whole addon, and the feature modules have theirs, one or
 -- several to a page (#285, docs/OPTIONS.md): Guilde, Alts et discussion, Groupes,
--- Invitations de raid, Raid et donjons, Barre d'outils de raid, Préparation au
--- combat, Artisans et objets, Banques. A new module adds its panel to one, or a
+-- Invitations de raid, Raid et donjons, Préparation au combat, Barre
+-- d'outils de raid, Artisans et objets, Banques. A new module adds its panel to one, or a
 -- page to PAGES. Every control of every page is built on the first show of any
 -- of them. The list's names are read in the language at login: a category's
 -- name is Blizzard's field, never written after registration, so a language
 -- change renames them at the next /reload (the pages' own texts change at
 -- once).
---
--- The pages are moving to OptionsKit.lua's panels (#285, docs/OPTIONS.md), which
--- place their own rows. Barre d'outils de raid and Préparation au combat still use
--- the helpers below, which anchor each control to the one above and go with them.
+-- Their widgets are OptionsKit.lua's, which places every row from its measured
+-- height: a page here says only what it holds.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -34,132 +32,6 @@ panel:Hide()
 
 local category
 local refreshers = Kit.refreshers
-local notes = {}   -- every grey line, for the tests
-
--- A grey line's width: it wraps inside the page, whatever the language (the
--- French runs longer). GlassChat's measured 560, inside the canvas (about 690
--- wide) from either indent.
-Options.NOTE_WIDTH = 560
-
--- A label whose text is a locale key (re-read on every show) or a literal.
-local function label(parent, key, font, literal)
-    local fs = parent:CreateFontString(nil, "ARTWORK", font or "GameFontHighlight")
-    if literal then
-        fs:SetText(key)
-    else
-        refreshers[#refreshers + 1] = function() fs:SetText(L(key)) end
-    end
-    return fs
-end
-
--- Mutually exclusive choices, stacked under `anchor`: { {value, localeKey}, ... }.
--- Returns the last button, to anchor what follows. The whole group re-syncs
--- after a click, so a refused choice snaps back.
-local function radios(parent, anchor, options, get, set)
-    local group = {}
-    local function sync()
-        local current = get()
-        for _, rb in ipairs(group) do
-            rb:SetChecked(rb.value == current)
-            rb.label:SetText(L(rb.key))
-        end
-    end
-    local prev = anchor
-    for _, o in ipairs(options) do
-        local rb, fs = Kit.RadioButton(parent)
-        rb.value, rb.key, rb.label = o[1], o[2], fs
-        rb:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, prev == anchor and -8 or -4)
-        rb:SetScript("OnClick", function() set(o[1]); sync() end)
-        group[#group + 1] = rb
-        prev = rb
-    end
-    refreshers[#refreshers + 1] = sync
-    return prev, group
-end
-
--- A check button at (x, y) from `anchor`'s BOTTOMLEFT: its label the locale
--- key `text` (formatted with arg() when given), its state get(), set(v) on a
--- click, greyed out while enabled() is false. Kept in _test under `name`.
-local function check(parent, anchor, x, y, name, text, get, set, enabled, arg)
-    local box = API.SafeFrame("CheckButton", parent, "UICheckButtonTemplate", "text")
-    box:SetSize(24, 24)
-    box:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x, y)
-    box:SetScript("OnClick", function(self) set(self:GetChecked() == true) end)
-    local boxLabel = box.text or label(parent, "", "GameFontHighlight", true)
-    if not box.text then boxLabel:SetPoint("LEFT", box, "RIGHT", 4, 0) end
-    refreshers[#refreshers + 1] = function()
-        box:SetChecked(get() == true)
-        if enabled then
-            if enabled() then box:Enable() else box:Disable() end
-        end
-        boxLabel:SetText(arg and L(text, arg()) or L(text))
-    end
-    Options._test[name] = box
-    return box
-end
-
--- A grey line of the locale key, wrapping at NOTE_WIDTH.
-local function note(parent, key)
-    local fs = label(parent, key, "GameFontDisableSmall")
-    fs:SetWidth(Options.NOTE_WIDTH)
-    fs:SetJustifyH("LEFT")
-    notes[#notes + 1] = fs
-    return fs
-end
-
--- A grey line under a check button, indented to its label.
-local function hint(parent, box, key)
-    local fs = note(parent, key)
-    fs:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 28, 0)
-    return fs
-end
-
--- A slider (#233, Apotheca's): its title above, its range's ends under it
--- (UISliderTemplateWithLabels' Low and High), its value at its right in
--- `fmt` (tostring by default). A move rounds to the step, then set(v); the
--- refresh puts it back on get() without calling set. Greyed out while
--- enabled() is false. Kept in _test under `name`; returns the slider.
-local sliders = 0
-local function slider(parent, anchor, x, y, name, text, range, get, set, enabled, fmt)
-    fmt = fmt or tostring
-    local head = label(parent, text, "GameFontHighlight")
-    head:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x, y)
-    sliders = sliders + 1
-    local s, templated = API.SafeFrame("Slider", parent, "UISliderTemplateWithLabels", "Low",
-        "ParsePartoutOptionsSlider" .. sliders)
-    if not templated then
-        s:SetOrientation("HORIZONTAL")
-        s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-    end
-    s:SetSize(200, 17)
-    s:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 2, -6)
-    s:SetMinMaxValues(range.min, range.max)
-    s:SetValueStep(range.step)
-    if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
-    if s.Text then s.Text:SetText("") end
-    local value = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    value:SetPoint("LEFT", s, "RIGHT", 10, 0)
-    local syncing = false
-    s:SetScript("OnValueChanged", function(_, v)
-        if syncing or type(v) ~= "number" then return end
-        set(range.min + math.floor((v - range.min) / range.step + 0.5) * range.step)
-    end)
-    refreshers[#refreshers + 1] = function()
-        syncing = true
-        s:SetValue(get())
-        syncing = false
-        value:SetText(fmt(get()))
-        if s.Low then s.Low:SetText(fmt(range.min)) end
-        if s.High then s.High:SetText(fmt(range.max)) end
-        local on = enabled()
-        if on then s:Enable() else s:Disable() end
-        head:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
-        value:SetFontObject(on and "GameFontNormal" or "GameFontDisable")
-    end
-    s.head, s.value = head, value
-    Options._test[name] = s
-    return s
-end
 
 local function on(key) return function() return PP.db[key] ~= false end end
 local function ticked(key) return function() return PP.db[key] == true end end
@@ -178,14 +50,6 @@ local function page(key, build, listed)
     local frame = key and CreateFrame("Frame") or panel
     frame:Hide()
     PAGES[#PAGES + 1] = { frame = frame, key = key, build = build, listed = listed }
-end
-
--- A module page's title, in the current language.
-local function title(p)
-    local fs = p.frame:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
-    fs:SetPoint("TOPLEFT", p.frame, "TOPLEFT", 16, -16)
-    refreshers[#refreshers + 1] = function() fs:SetText(L(p.key)) end
-    return fs
 end
 
 page(nil, function(f)
@@ -555,210 +419,39 @@ page("OPTIONS_RAID", function(f)
     Kit.Text(body, "OPTIONS_RAID_ELSEWHERE")
 end)
 
--- The raid tools bar (#206), its own page since #233: its switch first (under
--- the module's), where it shows (#229), its sections, the lock and the
--- pull's seconds; beside them its layout, Apotheca's four settings.
--- Why it and the preparation are greyed out while the module is off (#291).
+-- Why the preparation and the bar are greyed out while the module is off (#291).
 local function raidOff()
     return PP.RaidGate.Enabled() and "" or "|cffff8040" .. L("OPTIONS_MODULE_RAID_OFF") .. "|r\n"
 end
-page("OPTIONS_RAID_TOOLS", function(f, p)
-    local head = title(p)
-    local tools = check(f, head, -4, -16, "raidTools", "OPTIONS_RAID_TOOLS_ON",
-        function() return PP.db.raidTools == true end, PP.Settings.SetRaidTools, on("raidHelpers"))
-    local toolsHint = hint(f, tools, "OPTIONS_RAID_TOOLS_HINT")
-    -- Turned off in a fight: what still answers until its end (Codex on #232).
-    refreshers[#refreshers + 1] = function()
-        local text = raidOff() .. L("OPTIONS_RAID_TOOLS_HINT")
-        if PP.RaidGate.ToolsPending() then
-            text = text .. "\n|cffff8040" .. L("OPTIONS_RAID_TOOLS_PENDING") .. "|r"
-        end
-        toolsHint:SetText(text)
-    end
-    Options._test.raidToolsHint = toolsHint
-    local function toolsOn() return PP.db.raidHelpers ~= false and PP.db.raidTools == true end
-    local where = label(f, "OPTIONS_RAID_TOOLS_WHERE", "GameFontNormal")
-    where:SetPoint("TOPLEFT", toolsHint, "BOTTOMLEFT", 0, -10)
-    local prev = where
-    for _, w in ipairs({ { "raidToolsRaid", "OPTIONS_RAID_TOOLS_IN_RAID", PP.Settings.SetRaidToolsRaid },
-        { "raidToolsDungeon", "OPTIONS_RAID_TOOLS_IN_DUNGEON", PP.Settings.SetRaidToolsDungeon },
-        { "raidToolsWorld", "OPTIONS_RAID_TOOLS_IN_WORLD", PP.Settings.SetRaidToolsWorld } }) do
-        local box = check(f, where, 0, 0, w[1], w[2], function() return PP.db[w[1]] == true end, w[3], toolsOn)
-        box:ClearAllPoints()
-        box:SetPoint("LEFT", prev, "RIGHT", prev == where and 6 or 14, 0)
-        prev = box.text or box
-    end
-    local marks = check(f, where, -4, -12, "raidToolsMarks", "OPTIONS_RAID_TOOLS_MARKS", on("raidToolsMarks"),
-        PP.Settings.SetRaidToolsMarks, toolsOn)
-    local function marksOn() return toolsOn() and PP.db.raidToolsMarks ~= false end
-    local ground = check(f, marks, 16, -2, "raidToolsGround", "OPTIONS_RAID_TOOLS_GROUND", on("raidToolsGround"),
-        PP.Settings.SetRaidToolsGround, marksOn)
-    local pull = check(f, ground, -16, -2, "raidToolsPull", "OPTIONS_RAID_TOOLS_PULL", on("raidToolsPull"),
-        PP.Settings.SetRaidToolsPull, toolsOn)
-    local pings = check(f, pull, 0, -2, "raidToolsPings", "OPTIONS_RAID_TOOLS_PINGS",
-        function() return PP.db.raidToolsPings == true end, PP.Settings.SetRaidToolsPings, toolsOn)
-    local keybinds = check(f, pings, 0, -2, "raidToolsKeybinds", "OPTIONS_RAID_TOOLS_KEYBINDS",
-        on("raidToolsKeybinds"), PP.Settings.SetRaidToolsKeybinds, toolsOn)
-    local lock = check(f, keybinds, 0, -2, "raidToolsLock", "OPTIONS_RAID_TOOLS_LOCK",
-        function() return PP.db.raidToolsLock == true end, PP.Settings.SetRaidToolsLock, toolsOn)
-    local seconds = label(f, "OPTIONS_RAID_TOOLS_SECONDS", "GameFontNormal")
-    seconds:SetPoint("TOPLEFT", lock, "BOTTOMLEFT", 4, -10)
-    local pulls = {}
-    for _, s in ipairs(PP.Settings.RAID_TOOLS_SECONDS) do pulls[#pulls + 1] = { s, "OPTIONS_RAID_TOOLS_S" .. s } end
-    local _, pullGroup = radios(f, seconds, pulls, function() return PP.db.raidToolsPullSeconds end,
-        PP.Settings.SetRaidToolsPullSeconds)
-    Options._test.raidToolsSeconds = pullGroup
-
-    -- Its layout, in the right column: the direction, then three sliders.
-    local layoutHead = label(f, "OPTIONS_RAID_TOOLS_LAYOUT", "GameFontNormal")
-    layoutHead:SetPoint("TOPLEFT", marks, "TOPLEFT", 300, 0)
-    local lastOrient, orientGroup = radios(f, layoutHead, {
-        { "HORIZONTAL", "OPTIONS_RAID_TOOLS_HORIZONTAL" }, { "VERTICAL", "OPTIONS_RAID_TOOLS_VERTICAL" } },
-        function() return PP.db.raidToolsOrientation end, PP.Settings.SetRaidToolsOrientation)
-    Options._test.raidToolsOrientation = orientGroup
-    local S = PP.Settings
-    local function px(v) return L("OPTIONS_RAID_TOOLS_PX", v) end
-    local rows = slider(f, lastOrient, 0, -14, "raidToolsRows", "OPTIONS_RAID_TOOLS_ROWS", S.RAID_TOOLS_ROWS,
-        function() return S.RaidToolsValue("raidToolsRows") end, S.SetRaidToolsRows, toolsOn)
-    local size = slider(f, rows, -2, -22, "raidToolsIconSize", "OPTIONS_RAID_TOOLS_ICON_SIZE", S.RAID_TOOLS_ICON_SIZE,
-        function() return S.RaidToolsValue("raidToolsIconSize") end, S.SetRaidToolsIconSize, toolsOn, px)
-    local padding = slider(f, size, -2, -22, "raidToolsIconPadding", "OPTIONS_RAID_TOOLS_PADDING", S.RAID_TOOLS_PADDING,
-        function() return S.RaidToolsValue("raidToolsIconPadding") end, S.SetRaidToolsIconPadding, toolsOn)
-    -- The pings (#240, #236), under the layout: the modifier that pings the
-    -- target, the swap, then the target click with no target.
-    local modLabel = label(f, "OPTIONS_RAID_TOOLS_PING_MODIFIER", "GameFontNormal")
-    modLabel:SetPoint("TOPLEFT", padding, "BOTTOMLEFT", -2, -30)
-    local lastMod, modGroup = radios(f, modLabel, {
-        { "SHIFT", "RAID_TOOLS_CLICK_SHIFT" }, { "CTRL", "RAID_TOOLS_CLICK_CTRL" },
-        { "ALT", "RAID_TOOLS_CLICK_ALT" } },
-        function() return S.RaidToolsPingModifier() end, S.SetRaidToolsPingModifier)
-    Options._test.raidToolsPingModifier = modGroup
-    local function pingsOn() return toolsOn() and PP.db.raidToolsPings == true end
-    local invert = check(f, lastMod, -4, -4, "raidToolsPingInvert", "OPTIONS_RAID_TOOLS_PING_INVERT",
-        function() return PP.db.raidToolsPingInvert == true end, S.SetRaidToolsPingInvert, pingsOn)
-    local noTarget = label(f, "OPTIONS_RAID_TOOLS_PING_NO_TARGET", "GameFontNormal")
-    noTarget:SetPoint("TOPLEFT", invert, "BOTTOMLEFT", 4, -10)
-    local _, pingGroup = radios(f, noTarget, {
-        { "CLICK", "OPTIONS_RAID_TOOLS_PING_CLICK" }, { "SELF", "OPTIONS_RAID_TOOLS_PING_SELF" },
-        { "NONE", "OPTIONS_RAID_TOOLS_PING_NONE" } },
-        function() return S.RaidToolsPingNoTarget() end, S.SetRaidToolsPingNoTarget)
-    Options._test.raidToolsPingNoTarget = pingGroup
-    refreshers[#refreshers + 1] = function()
-        local pingsLive = toolsOn() and PP.db.raidToolsPings == true
-        for _, rb in ipairs(pingGroup) do if pingsLive then rb:Enable() else rb:Disable() end end
-        for _, rb in ipairs(modGroup) do if pingsLive then rb:Enable() else rb:Disable() end end
-        local pullLive = toolsOn() and PP.db.raidToolsPull ~= false
-        for _, rb in ipairs(pullGroup) do if pullLive then rb:Enable() else rb:Disable() end end
-        for _, rb in ipairs(orientGroup) do if toolsOn() then rb:Enable() else rb:Disable() end end
-    end
-end)
 
 -- The player's own consumables at the ready check (#197, docs/RAID-HELPERS.md
--- 10.6): the switch, the dungeons, then each spec's list, one tick a need,
--- the active spec's first; its extras under their own heading. All of it is
--- the logged-in character's. In a scroll frame: two lists are long.
-Options.CONSO_ROW = 24
-page("OPTIONS_CONSO", function(f, p)
-    local Own, C = PP.ConsumablesOwn, PP.Consumables
-    local head = title(p)
-    local switch = check(f, head, -4, -16, "raidConsumables", "OPTIONS_CONSO_ON", Own.On, PP.Settings.SetRaidConsumables,
-        on("raidHelpers"))
-    local switchHint = hint(f, switch, "OPTIONS_CONSO_HINT")
-    refreshers[#refreshers + 1] = function()
-        switchHint:SetText(raidOff() .. L("OPTIONS_CONSO_HINT", API.PlayerFullName() or "?"))
-    end
-    Options._test.consoHint = switchHint
-    local function live() return Own.Demo() ~= nil or (PP.db.raidHelpers ~= false and Own.On()) end
-    local dungeon = check(f, switchHint, -28, -4, "raidConsumablesDungeon", "OPTIONS_CONSO_DUNGEON", Own.Dungeon,
-        PP.Settings.SetRaidConsumablesDungeon, function() return PP.db.raidHelpers ~= false and Own.On() end)
-    local source = note(f, "OPTIONS_CONSO_SOURCE")
-    source:SetPoint("TOPLEFT", dungeon, "BOTTOMLEFT", 4, -6)
-    refreshers[#refreshers + 1] = function()
-        local text = L("OPTIONS_CONSO_SOURCE", PP.ConsumablesData.READ)
-        if Own.Demo() then text = "|cffffd100" .. L("OPTIONS_CONSO_DEMO") .. "|r\n" .. text end
-        source:SetText(text)
-    end
+-- 10.6): the switch, the dungeons; the equipment's checks (10.9); then a panel
+-- for each spec's list, the active one's first, one tick a need, its extras
+-- under their own heading. All of it is the logged-in character's.
+Options.CONSO_TIP = 10          -- the items a line's tooltip names
+page("OPTIONS_CONSO", function(f)
+    local S, Own, C = PP.Settings, PP.ConsumablesOwn, PP.Consumables
+    local body = Kit.Page(f, "OPTIONS_CONSO", "OPTIONS_CONSO_SUB")
+    local raidOn = on("raidHelpers")
+    local function live() return Own.Demo() ~= nil or (raidOn() and Own.On()) end
 
-    local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", source, "BOTTOMLEFT", 0, -8)
-    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 10)
-    if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
-    local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(Options.NOTE_WIDTH + 40, 1)
-    scroll:SetScrollChild(content)
+    local check = Kit.Panel(body, "OPTIONS_RAID_CHECK")
+    Kit.Check(check, { name = "raidConsumables", text = "OPTIONS_CONSO_ON", tip = "OPTIONS_CONSO_HINT",
+        note = function() return raidOff() .. L("OPTIONS_CONSO_WHOSE", API.PlayerFullName() or "?") end,
+        get = Own.On, set = S.SetRaidConsumables, enabled = raidOn })
+    Kit.Check(check, { name = "raidConsumablesDungeon", text = "OPTIONS_CONSO_DUNGEON", get = Own.Dungeon,
+        set = S.SetRaidConsumablesDungeon, enabled = function() return raidOn() and Own.On() end, indent = Kit.INDENT })
 
-    local y
-    local heads, subs, rows, tanks = {}, {}, {}, {}
-    -- The equipment's checks (10.9), above the lists.
-    local gear = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-    local lists = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-    local boxes = {}
-    for i, c in ipairs(Own.CHECKS) do
-        local r = CreateFrame("Frame", nil, content)
-        r:SetSize(Options.NOTE_WIDTH + 30, Options.CONSO_ROW)
-        r.box = API.SafeFrame("CheckButton", r, "UICheckButtonTemplate", "text")
-        r.box:SetSize(22, 22)
-        r.box:SetPoint("LEFT")
-        r.box:SetScript("OnClick", function(self) PP.Settings.SetRaidConsumablesCheck(c.key, self:GetChecked() == true) end)
-        r.text = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        r.text:SetPoint("LEFT", r, "LEFT", 28, 0)
-        r.key = c.key
-        boxes[i] = r
+    -- Right above what it covers: the two switches still save during the demo.
+    Options._test.consoDemo = Kit.Text(body, function() return "|cffffd100" .. L("OPTIONS_CONSO_DEMO") .. "|r" end,
+        { shown = function() return Own.Demo() ~= nil end })
+    local gear = Kit.Panel(body, "OPTIONS_CONSO_GEAR")
+    for _, c in ipairs(Own.CHECKS) do
+        Kit.Check(gear, { name = "consoCheck_" .. c.key, text = "OPTIONS_CONSO_CHECK_" .. c.key,
+            get = function() return Own.Check(c.key) end, set = function(v) S.SetRaidConsumablesCheck(c.key, v) end, enabled = live })
     end
-    Options._test.conso = { heads = heads, subs = subs, rows = rows, tanks = tanks, content = content, boxes = boxes }
-    local function place(w, x, height)
-        w:ClearAllPoints()
-        w:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
-        w:Show()
-        y = y + height
-    end
-    local function headRow(i)
-        if heads[i] then return heads[i] end
-        local h = CreateFrame("Frame", nil, content)
-        h:SetSize(Options.NOTE_WIDTH + 30, 26)
-        h.icon = h:CreateTexture(nil, "ARTWORK")
-        h.icon:SetSize(22, 22)
-        h.icon:SetPoint("LEFT")
-        h.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        h.name = h:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-        h.reset = CreateFrame("Button", nil, h, "UIPanelButtonTemplate")
-        h.reset:SetSize(210, 20)
-        h.reset:SetPoint("RIGHT")
-        h.reset:SetScript("OnClick", function(self) PP.Settings.ResetRaidConsumables(self.list) end)
-        heads[i] = h
-        return h
-    end
-    local function subRow(i)
-        if not subs[i] then
-            subs[i] = content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-            subs[i]:SetWidth(Options.NOTE_WIDTH)
-            subs[i]:SetJustifyH("LEFT")
-        end
-        return subs[i]
-    end
-    -- Feral's two guides (10.2): « Farouche : Dégâts / Tank », one pair of
-    -- round buttons for each spec group on the tree.
-    local function tankRow(i)
-        if tanks[i] then return tanks[i] end
-        local t = CreateFrame("Frame", nil, content)
-        t:SetSize(Options.NOTE_WIDTH, 22)
-        t.label = t:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        t.label:SetPoint("LEFT")
-        local prev = t.label
-        for n, tank in ipairs({ false, true }) do
-            local rb, fs = Kit.RadioButton(t)
-            rb:SetPoint("LEFT", prev, "RIGHT", 14, 0)
-            rb.tank, rb.label = tank, fs
-            rb:SetScript("OnClick", function()
-                PP.Settings.SetRaidConsumablesFeralTank(t.group, tank)
-                Options.Refresh()
-            end)
-            t[n] = rb
-            prev = fs
-        end
-        tanks[i] = t
-        return t
-    end
+    Kit.Text(body, function() return L("OPTIONS_CONSO_SOURCE", PP.ConsumablesData.READ) end)
+
     local function itemText(id)
         local name, _, quality = Own.Item(id)
         if not name then return L("CONSO_ITEM_LOADING") end
@@ -768,11 +461,8 @@ page("OPTIONS_CONSO", function(f, p)
         end
         return name
     end
-    Options.CONSO_TIP = 10          -- the items a line's tooltip names
-    local function lineTip(self)
-        local line = self.line
-        if not line then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    local function lineTip(owner, line)
+        GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
         GameTooltip:SetText(Own.NeedName(line.key), 1, 0.82, 0)
         GameTooltip:AddLine(L("CONSO_TIP_ANY_OF"), 0.8, 0.8, 0.8, true)
         for i, id in ipairs(line.items) do
@@ -789,114 +479,160 @@ page("OPTIONS_CONSO", function(f, p)
         end
         GameTooltip:Show()
     end
-    local function lineRow(i)
-        if rows[i] then return rows[i] end
-        local r = CreateFrame("Frame", nil, content)
-        r:SetSize(Options.NOTE_WIDTH + 30, Options.CONSO_ROW)
-        r.box = API.SafeFrame("CheckButton", r, "UICheckButtonTemplate", "text")
-        r.box:SetSize(22, 22)
-        r.box:SetPoint("LEFT")
-        r.box:SetScript("OnClick", function(self)
-            PP.Settings.SetRaidConsumablesTick(r.list, r.line.key, self:GetChecked() == true)
-        end)
-        r.icon = r:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(18, 18)
-        r.icon:SetPoint("LEFT", r, "LEFT", 28, 0)
-        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        r.text = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        r.text:SetPoint("LEFT", r, "LEFT", 54, 0)
-        r.text:SetWidth(Options.NOTE_WIDTH - 24)
-        r.text:SetJustifyH("LEFT")
-        r.text:SetWordWrap(false)
-        r:EnableMouse(true)
-        r:SetScript("OnEnter", lineTip)
-        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        rows[i] = r
-        return r
-    end
 
-    refreshers[#refreshers + 1] = function()
-        y = 0
-        local nh, ns, nr, nt = 0, 0, 0, 0
-        local okL, level = pcall(UnitLevel, "player")
-        if not okL or API.IsSecret(level) or Own.Demo() then level = nil end
-        local editable = live()
-        gear:SetText(L("OPTIONS_CONSO_GEAR"))
-        place(gear, 0, 22)
-        for _, r in ipairs(boxes) do
-            r.text:SetText(L("OPTIONS_CONSO_CHECK_" .. r.key))
-            r.box:SetChecked(Own.Check(r.key))
-            if editable then r.box:Enable() else r.box:Disable() end
-            place(r, 0, Options.CONSO_ROW)
+    -- A list's lines, the extras apart: they start at the first one not ticked
+    -- by default. The panels hold as many rows as the longest list.
+    local function split(list)
+        local main, extras = {}, {}
+        for _, line in ipairs(C.Lines(list)) do
+            local to = (#extras > 0 or not line.on) and extras or main
+            to[#to + 1] = line
         end
-        y = y + 12
-        lists:SetText(L("OPTIONS_CONSO_LISTS"))
-        place(lists, 0, 24)
-        for i, s in ipairs(Own.Sections()) do
-            if i > 1 then y = y + 14 end
-            nh = nh + 1
-            local h = headRow(nh)
-            h.icon:SetShown(s.icon ~= nil)
-            if s.icon then h.icon:SetTexture(s.icon) end
-            h.name:ClearAllPoints()
-            h.name:SetPoint("LEFT", h, "LEFT", s.icon and 28 or 0, 0)
+        return main, extras
+    end
+    local mainRows, extraRows = 0, 0
+    local function longest(list)
+        local main, extras = split(list)
+        mainRows, extraRows = math.max(mainRows, #main), math.max(extraRows, #extras)
+    end
+    longest(nil)
+    for list in pairs(PP.ConsumablesData.LISTS) do longest(list) end
+
+    -- One panel or two (Own.Sections): the active spec, and the second one's.
+    local sections, level = {}, nil
+    refreshers[#refreshers + 1] = function()
+        local ok, l = pcall(UnitLevel, "player")
+        level = ok and not API.IsSecret(l) and not Own.Demo() and l or nil
+        sections = Own.Sections()
+        for _, s in ipairs(sections) do
+            s.main, s.extras = {}, {}
+            if not s.empty then s.main, s.extras = split(s.list) end
+        end
+    end
+    local panels = {}
+    Options._test.conso = panels
+    for i = 1, 2 do
+        local function here() return sections[i] ~= nil end
+        local spec = Kit.Panel(body, function()
+            local s = sections[i]
+            if not s then return "" end
             local name = s.name or L(s.active and "CONSO_SPEC_NONE" or "CONSO_SPEC_SECOND")
             local which = #s.groups == 2 and "CONSO_SPEC_BOTH" or s.active and s.list and "CONSO_SPEC_ACTIVE"
-            if which then name = name .. " |cff40d040(" .. L(which) .. ")|r" end
-            h.name:SetText(name)
-            h.reset.list = s.list
-            h.reset:SetText(L("OPTIONS_CONSO_RESET"))
-            h.reset:SetShown(not s.empty and Own.Changed(s.list))
-            place(h, 0, 30)
-            if s.why then
-                ns = ns + 1
-                local sub = subRow(ns)
-                sub:SetText(L("CONSO_WHY_" .. s.why))
-                place(sub, 0, 18)
+            return which and name .. " |cff40d040(" .. L(which) .. ")|r" or name
+        end, { shown = here, icon = function() return here() and sections[i].icon or nil end,
+            button = { text = "OPTIONS_CONSO_RESET", click = function() S.ResetRaidConsumables(sections[i].list) end,
+                shown = function() return here() and not sections[i].empty and Own.Changed(sections[i].list) end } })
+        local out = { title = spec.title, reset = spec.button, tanks = {}, rows = {} }
+        panels[i] = out
+        out.why = Kit.Text(spec, function() return here() and sections[i].why and L("CONSO_WHY_" .. sections[i].why) or "" end,
+            { shown = function() return here() and sections[i].why ~= nil end })
+        -- Feral's two guides (10.2): « Farouche : Dégâts / Tank », for each spec
+        -- group on the tree.
+        for n = 1, 2 do
+            local function group()
+                local s = sections[i]
+                return s and (s.list == "DRUID.feral" or s.list == "DRUID.feraltank") and s.groups[n] or nil
             end
-            if s.list == "DRUID.feral" or s.list == "DRUID.feraltank" then
-                for _, g in ipairs(s.groups) do
-                    nt = nt + 1
-                    local t = tankRow(nt)
-                    t.group = g
-                    t.label:SetText(#s.groups == 2 and L("CONSO_FERAL_GROUP", g) or L("CONSO_FERAL"))
-                    for _, rb in ipairs({ t[1], t[2] }) do
-                        rb:SetChecked(rb.tank == Own.FeralTank(g))
-                        rb.label:SetText(L(rb.tank and "CONSO_FERAL_TANK" or "CONSO_FERAL_DPS"))
-                        if editable then rb:Enable() else rb:Disable() end
-                    end
-                    place(t, 0, 26)
-                end
-            end
-            local extras = false
-            for _, line in ipairs(s.empty and {} or C.Lines(s.list)) do
-                if not line.on and not extras then
-                    extras = true
-                    ns = ns + 1
-                    local sub = subRow(ns)
-                    sub:SetText(L("OPTIONS_CONSO_EXTRAS"))
-                    y = y + 6
-                    place(sub, 0, 18)
-                end
-                nr = nr + 1
-                local r = lineRow(nr)
-                r.list, r.line = s.list, line
-                r.box:SetChecked(Own.Ticked(s.list, line))
-                if editable then r.box:Enable() else r.box:Disable() end
-                local best = C.Best(line, level)
-                local _, icon = Own.Item(best)
-                r.icon:SetTexture(icon or 134400)
-                r.text:SetText("|cffffd100" .. Own.NeedName(line.key) .. "|r  " .. itemText(best)
-                    .. (#line.items > 1 and " |cff808080" .. L("OPTIONS_CONSO_OR") .. "|r" or ""))
-                place(r, 0, Options.CONSO_ROW)
-            end
+            out.tanks[n] = Kit.Dropdown(spec, {
+                text = function()
+                    if not group() then return "" end
+                    return #sections[i].groups == 2 and L("CONSO_FERAL_GROUP", group()) or L("CONSO_FERAL")
+                end,
+                choices = { { false, "CONSO_FERAL_DPS" }, { true, "CONSO_FERAL_TANK" } },
+                get = function() return group() ~= nil and Own.FeralTank(group()) end,
+                set = function(tank) if group() then S.SetRaidConsumablesFeralTank(group(), tank) end end,
+                enabled = live, shown = function() return group() ~= nil end })
         end
-        for list, n in pairs({ [heads] = nh, [subs] = ns, [rows] = nr, [tanks] = nt }) do
-            for i = n + 1, #list do list[i]:Hide() end
+        local function row(kind, n)
+            local function line() return here() and sections[i][kind][n] or nil end
+            out.rows[#out.rows + 1] = Kit.Check(spec, {
+                text = function()
+                    local l = line()
+                    if not l then return "" end
+                    return "|cffffd100" .. Own.NeedName(l.key) .. "|r  " .. itemText(C.Best(l, level))
+                        .. (#l.items > 1 and " |cff808080" .. L("OPTIONS_CONSO_OR") .. "|r" or "")
+                end,
+                icon = function() return line() and select(2, Own.Item(C.Best(line(), level))) or 134400 end,
+                hover = function(owner) if line() then lineTip(owner, line()) end end,
+                get = function() return line() ~= nil and Own.Ticked(sections[i].list, line()) end,
+                set = function(v) S.SetRaidConsumablesTick(sections[i].list, line().key, v) end,
+                enabled = live, shown = function() return line() ~= nil end })
         end
-        content:SetHeight(math.max(1, y))
+        for n = 1, mainRows do row("main", n) end
+        out.extras = Kit.Text(spec, "OPTIONS_CONSO_EXTRAS", { font = "GameFontNormalSmall",
+            shown = function() return here() and #sections[i].extras > 0 end })
+        for n = 1, extraRows do row("extras", n) end
     end
     Own.OnItems(function() if f:IsVisible() then Options.Refresh() end end)
+end)
+
+-- The raid tools bar (#206), its own page since #233: its switch first (under
+-- the module's) and where it shows (#229); then its buttons on the left, and
+-- on the right its layout (Apotheca's four settings, and the lock) and the
+-- pings (#234, #236, #240), one under the other on a narrow page.
+page("OPTIONS_RAID_TOOLS", function(f)
+    local S = PP.Settings
+    local body = Kit.Page(f, "OPTIONS_RAID_TOOLS", "OPTIONS_RAID_TOOLS_SUB")
+    local function toolsOn() return PP.db.raidHelpers ~= false and PP.db.raidTools == true end
+    local function with(key) return function() return toolsOn() and PP.db[key] == true end end
+
+    local bar = Kit.Panel(body, "OPTIONS_RAID_TOOLS")
+    Kit.Check(bar, { name = "raidTools", text = "OPTIONS_RAID_TOOLS_ON", tip = "OPTIONS_RAID_TOOLS_HINT",
+        get = ticked("raidTools"), set = S.SetRaidTools, enabled = on("raidHelpers"),
+        -- Turned off in a fight: what still answers until its end (Codex on #232).
+        note = function()
+            local pending = PP.RaidGate.ToolsPending() and "\n|cffff8040" .. L("OPTIONS_RAID_TOOLS_PENDING") .. "|r" or ""
+            return raidOff() .. L("OPTIONS_RAID_TOOLS_NOTE") .. pending
+        end })
+    Kit.Text(bar, "OPTIONS_RAID_TOOLS_WHERE", { indent = Kit.INDENT })
+    Kit.Grid(bar, {
+        { name = "raidToolsRaid", text = "OPTIONS_RAID_TOOLS_IN_RAID", get = ticked("raidToolsRaid"), set = S.SetRaidToolsRaid, enabled = toolsOn },
+        { name = "raidToolsDungeon", text = "OPTIONS_RAID_TOOLS_IN_DUNGEON", get = ticked("raidToolsDungeon"), set = S.SetRaidToolsDungeon, enabled = toolsOn },
+        { name = "raidToolsWorld", text = "OPTIONS_RAID_TOOLS_IN_WORLD", get = ticked("raidToolsWorld"), set = S.SetRaidToolsWorld, enabled = toolsOn },
+    }, { columns = 3, indent = Kit.INDENT, line = false })
+
+    local left, right = Kit.Split(body, 600)
+    local buttons = Kit.Panel(left, "OPTIONS_RAID_TOOLS_BUTTONS")
+    Kit.Check(buttons, { name = "raidToolsMarks", text = "OPTIONS_RAID_TOOLS_MARKS", get = on("raidToolsMarks"),
+        set = S.SetRaidToolsMarks, enabled = toolsOn })
+    Kit.Check(buttons, { name = "raidToolsGround", text = "OPTIONS_RAID_TOOLS_GROUND", get = on("raidToolsGround"),
+        set = S.SetRaidToolsGround, enabled = function() return toolsOn() and PP.db.raidToolsMarks ~= false end, indent = Kit.INDENT })
+    Kit.Check(buttons, { name = "raidToolsPull", text = "OPTIONS_RAID_TOOLS_PULL", get = on("raidToolsPull"),
+        set = S.SetRaidToolsPull, enabled = toolsOn })
+    Kit.Dropdown(buttons, { name = "raidToolsSeconds", text = "OPTIONS_RAID_TOOLS_SECONDS", width = 130,
+        choices = choices(S.RAID_TOOLS_SECONDS, "OPTIONS_RAID_TOOLS_S"), get = function() return PP.db.raidToolsPullSeconds end,
+        set = S.SetRaidToolsPullSeconds, enabled = function() return toolsOn() and PP.db.raidToolsPull ~= false end, indent = Kit.INDENT })
+    Kit.Check(buttons, { name = "raidToolsKeybinds", text = "OPTIONS_RAID_TOOLS_KEYBINDS", get = on("raidToolsKeybinds"),
+        set = S.SetRaidToolsKeybinds, enabled = toolsOn })
+
+    local layout = Kit.Panel(right, "OPTIONS_RAID_TOOLS_LAYOUT")
+    Kit.Dropdown(layout, { name = "raidToolsOrientation", text = "OPTIONS_RAID_TOOLS_ORIENTATION", width = 130,
+        choices = { { "HORIZONTAL", "OPTIONS_RAID_TOOLS_HORIZONTAL" }, { "VERTICAL", "OPTIONS_RAID_TOOLS_VERTICAL" } },
+        get = function() return PP.db.raidToolsOrientation end, set = S.SetRaidToolsOrientation, enabled = toolsOn })
+    local function size(key, text, range, set, format)
+        Kit.Slider(layout, { name = key, text = text, range = range, format = format,
+            get = function() return S.RaidToolsValue(key) end, set = set, enabled = toolsOn })
+    end
+    size("raidToolsRows", "OPTIONS_RAID_TOOLS_ROWS", S.RAID_TOOLS_ROWS, S.SetRaidToolsRows)
+    size("raidToolsIconSize", "OPTIONS_RAID_TOOLS_ICON_SIZE", S.RAID_TOOLS_ICON_SIZE, S.SetRaidToolsIconSize,
+        function(v) return L("OPTIONS_RAID_TOOLS_PX", v) end)
+    size("raidToolsIconPadding", "OPTIONS_RAID_TOOLS_PADDING", S.RAID_TOOLS_PADDING, S.SetRaidToolsIconPadding)
+    Kit.Check(layout, { name = "raidToolsLock", text = "OPTIONS_RAID_TOOLS_LOCK", get = ticked("raidToolsLock"),
+        set = S.SetRaidToolsLock, enabled = toolsOn })
+
+    -- The modifier that pings the target, the swap, then that click with no target.
+    local pings = Kit.Panel(right, "OPTIONS_RAID_TOOLS_SIGNALS")
+    local pingsOn = with("raidToolsPings")
+    Kit.Check(pings, { name = "raidToolsPings", text = "OPTIONS_RAID_TOOLS_PINGS", get = ticked("raidToolsPings"),
+        set = S.SetRaidToolsPings, enabled = toolsOn })
+    Kit.Dropdown(pings, { name = "raidToolsPingModifier", text = "OPTIONS_RAID_TOOLS_PING_MODIFIER", width = 130,
+        choices = { { "SHIFT", "RAID_TOOLS_CLICK_SHIFT" }, { "CTRL", "RAID_TOOLS_CLICK_CTRL" }, { "ALT", "RAID_TOOLS_CLICK_ALT" } },
+        get = S.RaidToolsPingModifier, set = S.SetRaidToolsPingModifier, enabled = pingsOn, indent = Kit.INDENT })
+    Kit.Check(pings, { name = "raidToolsPingInvert", text = "OPTIONS_RAID_TOOLS_PING_INVERT", get = ticked("raidToolsPingInvert"),
+        set = S.SetRaidToolsPingInvert, enabled = pingsOn, indent = Kit.INDENT })
+    Kit.Dropdown(pings, { name = "raidToolsPingNoTarget", text = "OPTIONS_RAID_TOOLS_PING_NO_TARGET", width = 200,
+        choices = { { "CLICK", "OPTIONS_RAID_TOOLS_PING_CLICK" }, { "SELF", "OPTIONS_RAID_TOOLS_PING_SELF" }, { "NONE", "OPTIONS_RAID_TOOLS_PING_NONE" } },
+        get = S.RaidToolsPingNoTarget, set = S.SetRaidToolsPingNoTarget, enabled = pingsOn, indent = Kit.INDENT })
 end)
 
 -- The guild crafters (#8): their switch, then under it Masquer hors ligne,
@@ -1039,7 +775,7 @@ page("OPTIONS_BANK", function(f)
 end)
 
 local function buildAll()
-    for _, p in ipairs(PAGES) do p.build(p.frame, p) end
+    for _, p in ipairs(PAGES) do p.build(p.frame) end
     Options.ready = true
 end
 
@@ -1101,5 +837,5 @@ function Options.Open(key)
     return pcall(Settings.OpenToCategory, target:GetID()) and true or false
 end
 
-Options._test = { panel = panel, refreshers = refreshers, pages = PAGES, notes = notes }
+Options._test = { panel = panel, refreshers = refreshers, pages = PAGES }
 Kit.controls = Options._test

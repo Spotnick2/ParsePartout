@@ -38,7 +38,7 @@ for i = 2, #WoW.categories do
     check(not c.registered, "  page " .. i .. " isn't a category of its own")
     names[#names + 1] = c.name
 end
-eq(table.concat(names, ", "), "Guilde, Alts et discussion, Groupes, Invitations de raid, Raid et donjons, Barre d'outils de raid, Préparation au combat, Artisans et objets, Banques", "  in order, named in French")
+eq(table.concat(names, ", "), "Guilde, Alts et discussion, Groupes, Invitations de raid, Raid et donjons, Préparation au combat, Barre d'outils de raid, Artisans et objets, Banques", "  in order, named in French")
 local pages = PP.Options._test.pages
 local panel = PP.Options._test.panel
 eq(pages[1].frame, panel, "the main page comes first")
@@ -59,23 +59,15 @@ local where = { open = 1, whatsNewOpen = 1, minimap = 1, language = 1, commLangu
     coreInvite = 5, coreInviteWhisper = 5, coreInviteGuild = 5, coreInviteSwap = 5, coreInviteDelay = 5,
     raidHelpers = 6, raidRepair = 6, raidThreshold = 6, raidReal = 6, raidReadyReport = 6, raidMyBuffs = 6, raidLeadPanel = 6,
     raidLeadFortitude = 6, raidLeadWild = 6, raidLeadIntellect = 6, raidLeadBlessing = 6, raidLeadFood = 6, raidLeadFlasks = 6,
-    raidTools = 7, raidToolsMarks = 7, raidToolsPull = 7, raidToolsPings = 7, raidToolsKeybinds = 7, raidToolsPingInvert = 7, raidToolsLock = 7, raidToolsRaid = 7, raidToolsRows = 7,
-    raidToolsIconSize = 7, raidToolsIconPadding = 7,
-    raidConsumables = 8, raidConsumablesDungeon = 8, crafters = 9, craftersHideOffline = 9, craftersNeeds = 9, craftersAnswer = 9, itemNames = 9, bank = 10, bankSave = 10, bankDefault = 10,
+    raidTools = 8, raidToolsMarks = 8, raidToolsPull = 8, raidToolsPings = 8, raidToolsKeybinds = 8, raidToolsPingInvert = 8, raidToolsLock = 8, raidToolsRaid = 8, raidToolsRows = 8,
+    raidToolsIconSize = 8, raidToolsIconPadding = 8,
+    raidConsumables = 7, raidConsumablesDungeon = 7, crafters = 9, craftersHideOffline = 9, craftersNeeds = 9, craftersAnswer = 9, itemNames = 9, bank = 10, bankSave = 10, bankDefault = 10,
     guildMap = 2, guildMapShown = 2, capChat = 2, capSound = 2 }
 for name, i in pairs(where) do
     local w = PP.Options._test[name]
     while w and w ~= pages[i].frame do w = w:GetParent() end
     check(w, name .. " is on page " .. i)
 end
--- Every grey line wraps inside the page: the French runs longer (#67).
-local notes = PP.Options._test.notes
-eq(#notes, 3, "the grey lines of the pages not on the kit yet (#285)")
-for i, fs in ipairs(notes) do
-    eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
-end
-check(PP.Options.NOTE_WIDTH + 64 + 16 <= 690, "  inside the canvas from the deepest indent")
-
 -- /pp, and the older names: one command.
 eq(SLASH_PARSEPARTOUT1, "/pp", "/pp")
 eq(SLASH_PARSEPARTOUT2, "/partout", "/partout")

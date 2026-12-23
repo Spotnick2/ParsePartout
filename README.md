@@ -652,6 +652,10 @@ une option pour savoir ce qu'elle fait.
 | | **Me montrer à qui il manque mes buffs**, à l'appel | décoché |
 | | **Me montrer qui n'est pas prêt, et pourquoi** : le panneau du chef de raid et des assistants | décoché |
 | | **Vérifications en plus des réponses** : chaque buff de classe, la nourriture, le flacon | cochées |
+| Préparation au combat | **Vérifier ma préparation à l'appel** (par personnage) | coché pour les raiders et les rangs au-dessus |
+| | **Aussi dans les donjons** | décoché |
+| | **Équipement** : un objet cassé, un emplacement vide, un objet qui n'est pas pour le combat ; un bonus de biome inactif | coché ; décoché |
+| | **La liste de chaque spécialisation**, une case par besoin | la liste de Wowhead |
 | Barre d'outils de raid | **Activer la barre d'outils de raid** | décoché |
 | | **Afficher dans :** Raids, Donjons, Monde extérieur | Raids |
 | | **Les marques (Effacer, Suivante)** ; **Marqueurs au sol sur le clic droit d'une marque** | cochées |
@@ -659,10 +663,6 @@ une option pour savoir ce qu'elle fait.
 | | **Les signaux du jeu (pings)** ; le modificateur, l'inversion, et sans cible | décoché ; Maj |
 | | **Afficher les raccourcis clavier sur les boutons**, **Verrouiller la barre** | coché, décoché |
 | | **Disposition** : horizontale ou verticale, 1 à 4 rangées, la taille et l'espacement des icônes | horizontale, 1 rangée, 32 px, 6 px |
-| Préparation au combat | **Vérifier ma préparation à l'appel** (par personnage) | coché pour les raiders et les rangs au-dessus |
-| | **Aussi dans les donjons** | décoché |
-| | **Équipement** : un objet cassé, un emplacement vide, un objet qui n'est pas pour le combat ; un bonus de biome inactif | coché ; décoché |
-| | **La liste de chaque spécialisation**, une case par besoin | la liste de Wowhead |
 | Artisans et objets | **Artisans de la guilde** | coché |
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
 | | **Description et outils des recettes** | coché |
@@ -1377,6 +1377,10 @@ option to learn what it does.
 | | **Show me who is missing my buffs**, at the ready check | unticked |
 | | **Show me who isn't ready, and why**: the raid leader's and assistants' panel | unticked |
 | | **Checked besides the answers**: each class buff, food, the flask | ticked |
+| Raid preparation | **Check my preparation at the ready check** (per character) | ticked for raiders and the ranks above |
+| | **In dungeons too** | unticked |
+| | **Equipment**: a broken item, an empty slot, an item that isn't for a fight; an inactive biome bonus | ticked; unticked |
+| | **Each specialization's list**, one box per need | Wowhead's list |
 | Raid tools bar | **Turn on the raid tools bar** | unticked |
 | | **Show in:** Raids, Dungeons, Open world | Raids |
 | | **The marks (Clear, Next)**; **Ground markers on a mark's right click** | ticked |
@@ -1384,10 +1388,6 @@ option to learn what it does.
 | | **The game's pings**; the modifier, the swap, and with no target | unticked; Shift |
 | | **Show the key bindings on the buttons**, **Lock the bar** | ticked, unticked |
 | | **Layout**: horizontal or vertical, 1 to 4 rows, the icons' size and spacing | horizontal, 1 row, 32 px, 6 px |
-| Raid preparation | **Check my preparation at the ready check** (per character) | ticked for raiders and the ranks above |
-| | **In dungeons too** | unticked |
-| | **Equipment**: a broken item, an empty slot, an item that isn't for a fight; an inactive biome bonus | ticked; unticked |
-| | **Each specialization's list**, one box per need | Wowhead's list |
 | Crafters and items | **Guild crafters** | ticked |
 | | **Hide offline crafters** (also in the drawer) | unticked |
 | | **Recipe descriptions and tools** | ticked |
