@@ -10,7 +10,11 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.14.0** (2026-12-22: the flasks on the leader's ready check panel and the leader's choice
+**Status: v1.15.0** (2026-12-23: the raid helpers and raid invites off for everyone, turned on in the
+« Modules à activer » panel, #291, PRs #292, #295; the Aperçu, the guild and each team at a glance,
+#294, PR #296; the settings on the new kit, sixteen pages to ten, #285, PRs #288, #289, #290, #293;
+the Real's bosses from GlassPearls' list alone, #286, PR #287).
+v1.14.0 (2026-12-22: the flasks on the leader's ready check panel and the leader's choice
 of what it checks, #282, PR #283; the ready check panels moved and hidden, #276, PR #277; the
 leader's panel waits for the check's real end, #278, PR #279; the Healthstone off by default, #280,
 PR #281; an alt's main as they join or leave the guild, PR #275).
