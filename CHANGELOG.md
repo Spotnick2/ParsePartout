@@ -5,16 +5,27 @@ Release notes are in French first, then English.
 
 ## v1.15.0
 
+- **Un addon plus léger :** les **invitations de raid** et les **aides de raid et de donjon** (la
+  vérification des consommables à l'appel, le rappel de réparer, le Réal oublié sur un boss, la barre
+  d'outils…) sont maintenant désactivées par défaut. **Pour les activer :** Options > **Parse
+  Partout**, sous **Modules à activer**. Un module dont vous aviez
+  changé un réglage ou déplacé un panneau reste activé ; les invitations aussi, si vous aviez choisi une
+  équipe ou lancé une invitation de groupe. **Vous invitiez un joueur à la fois ?** Réactivez-les.
 - **Les options font peau neuve :** des encadrés titrés, une option par ligne, des menus déroulants,
-  et les explications au survol. Vos réglages ne changent pas.
+  et les explications au survol.
 - **Moins de pages :** **Guilde** réunit l'annuaire, l'Armurerie, la carte du monde et le niveau 60.
   **Artisans et objets** réunit les artisans et les noms d'objets. **Raid et donjons** reprend la page
   **Appel**. Les versions sont sur la page **Parse Partout**.
 
 ---
 
+- **A lighter addon:** the **raid invites** and the **raid and dungeon helpers** (the consumables check
+  at a ready check, the repair reminder, the Real left on a boss, the tools bar…) are now off by
+  default. **To turn them on:** Options > **Parse Partout**, under **Modules to turn on**. A module stays on
+  if you had changed one of its settings or moved one of its panels; the invites too, if you had picked
+  a team or run a group invite. **Did you invite players one at a time?** Turn them back on.
 - **The options have a new look:** titled panels, one option a line, dropdown menus, and the
-  explanations on hover. Your settings don't change.
+  explanations on hover.
 - **Fewer pages:** **Guild** brings together the directory, the Armory, the world map and level 60.
   **Crafters and items** brings together the crafters and the item names. **Raids and dungeons** takes
   in the **Ready check** page. The versions are on the **Parse Partout** page.

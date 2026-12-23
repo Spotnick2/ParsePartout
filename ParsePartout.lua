@@ -32,7 +32,7 @@ local DEFAULTS = {
     craftersHideOffline = false,  -- ...and under it, the drawer's "Masquer hors ligne"
     craftersNeeds = true,         -- ...and the drawer's description and Requiert line (#112)
     craftersAnswer = true,        -- ...and answering the guild's "!pp craft" by a whisper (#90, AskLive.lua)
-    coreInvite = true,   -- the core leads' plugin (#107, CoreLeadGate.lua): its switch; off, never loaded, inert
+    coreInvite = false,  -- the core leads' plugin (#107, CoreLeadGate.lua): its switch, opt-in (#291); off, never loaded, inert
     coreInviteDelay = 5,          -- ...and under it, a lead's: the seconds between the warnings and the invites
     coreInviteWhisper = true,     -- ...a whisper to each one invited
     coreInviteGuild = true,       -- ...a line in guild chat
@@ -48,7 +48,7 @@ local DEFAULTS = {
     chatMainsPresence = true,     -- ...also in the login and logout lines
     chatMainsFormat = "first",    -- ...the main's name: "first", "full" or "short" (ChatMains.FORMATS)
     bank = true,         -- the banks (#189, BankRecord.lua): its switch; off, nothing recorded, asked, sent or received
-    raidHelpers = true,  -- the raid and dungeon helpers (#194, RaidGate.lua): its switch; off, never loaded, inert
+    raidHelpers = false, -- the raid and dungeon helpers (#194, RaidGate.lua): its switch, opt-in (#291); off, never loaded, inert
     raidRepair = true,            -- ...and under it, the repair warning on entering a raid (#195)
     raidRepairThreshold = 50,     -- ...below this durability, in percent: 25, 50 or 75
     raidTools = false,            -- ...the raid tools bar (#206), opt-in; its place is raidToolsPos, saved when dragged
@@ -82,6 +82,47 @@ local DEFAULTS = {
 }
 PP.DEFAULTS = DEFAULTS
 
+-- The plugins became opt-in in v1.15.0 (#291): the raid helpers and the raid
+-- invites were on by default. Once per account, at the first load after that
+-- update, whoever visibly used one keeps it on: only a trace the player's own
+-- choices or invites left counts. One saved off stays off. `pluginsOptIn` says
+-- it's done, so that turning a module off later holds. Runs before the values
+-- equal to a default are dropped: a saved false still says "turned off" here.
+local RAID_PLACES = { "raidToolsPos", "raidLeadPos", "raidMyBuffsPos", "raidConsoPos", "raidRealPos" }
+local CORE_INVITE_SETTINGS = { "coreInviteDelay", "coreInviteWhisper", "coreInviteGuild", "coreInviteSwap",
+    "coreInviteOffline", "coreInviteOnline" }
+local function usedRaidHelpers(db)
+    -- A helper turned on or a finer setting changed; one turned off isn't a use.
+    for key, default in pairs(DEFAULTS) do
+        local v = db[key]
+        if key:find("^raid") and v ~= nil and v ~= false and v ~= default then return true end
+    end
+    for _, key in ipairs(RAID_PLACES) do       -- a panel dragged
+        if db[key] ~= nil then return true end
+    end
+    -- A character's consumables, set by hand (only what differs from the defaults is there).
+    if type(db.raidConsumables) == "table" then
+        for _, own in pairs(db.raidConsumables) do
+            if type(own) == "table" and next(own) ~= nil and own.on ~= false then return true end
+        end
+    end
+    return false
+end
+local function usedCoreInvite(db)
+    if type(db.coreInviteTeam) == "table" and next(db.coreInviteTeam) ~= nil then return true end   -- a lead's team, picked
+    if db.coreInviteHoldUntil ~= nil then return true end                                           -- invites sent
+    for _, key in ipairs(CORE_INVITE_SETTINGS) do
+        if db[key] ~= nil and db[key] ~= DEFAULTS[key] then return true end
+    end
+    return false
+end
+local function keepUsedPlugins(db)
+    if db.pluginsOptIn == true then return end
+    db.pluginsOptIn = true
+    if db.raidHelpers == nil and usedRaidHelpers(db) then db.raidHelpers = true end
+    if db.coreInvite == nil and usedCoreInvite(db) then db.coreInvite = true end
+end
+
 -- Only what the player SET is saved: everything else falls through to
 -- DEFAULTS, so a changed default reaches everyone. Saved keys equal to the
 -- default are dropped. Nothing may REQUIRE a value to have survived
@@ -89,6 +130,7 @@ PP.DEFAULTS = DEFAULTS
 local function ensureDefaults()
     if type(ParsePartoutDB) ~= "table" then ParsePartoutDB = {} end
     local db = ParsePartoutDB
+    keepUsedPlugins(db)
     for k, v in pairs(DEFAULTS) do
         if db[k] == v then db[k] = nil end
     end

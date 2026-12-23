@@ -86,7 +86,7 @@ WoW.guild = {
 }
 WoW.level, WoW.class = 60, "MAGE"
 WoW.addonMeta["X-Dev"] = "1"
-local PP = loadAddon()
+local PP = loadAddon({ plugins = true })
 local C, Own, S = PP.Consumables, PP.ConsumablesOwn, PP.Settings
 local ME = "Player-1-0000A11E"
 local function line(list, key)

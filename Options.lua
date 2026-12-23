@@ -215,6 +215,20 @@ page(nil, function(f)
     Kit.Check(general, { name = "whatsNew", text = "OPTIONS_WHATSNEW", tip = "OPTIONS_WHATSNEW_HINT",
         get = on("whatsNew"), set = S.SetWhatsNew })
 
+    -- The plugins, all opt-in (#291): the same switches as on their own pages.
+    local modules = Kit.Panel(body, "OPTIONS_MODULES")
+    Kit.Check(modules, { name = "moduleCoreInvite", text = "OPTIONS_CORELEAD", note = "OPTIONS_MODULE_CORELEAD_NOTE",
+        tip = "OPTIONS_COREINV_HINT", get = on("coreInvite"), set = S.SetCoreInvite })
+    Kit.Check(modules, { name = "moduleRaidHelpers", text = "OPTIONS_RAID_HEAD", tip = "OPTIONS_RAID_HINT",
+        get = on("raidHelpers"), set = S.SetRaidHelpers,
+        -- Turned off in a fight: what still answers, as on its page.
+        note = function()
+            if PP.RaidGate.ToolsPending() then return "|cffff8040" .. L("OPTIONS_RAID_PENDING") .. "|r" end
+            return L("OPTIONS_MODULE_RAID_NOTE")
+        end })
+    Kit.Check(modules, { name = "moduleItemNames", text = "OPTIONS_ITEMNAMES", note = "OPTIONS_MODULE_ITEMNAMES_NOTE",
+        tip = "OPTIONS_ITEMNAMES_HINT", get = ticked("itemNames"), set = S.SetItemNames })
+
     -- The hello (#3): its switch, then under it the out-of-date notice.
     local versions = Kit.Panel(body, "OPTIONS_VERSIONS")
     Kit.Check(versions, { name = "hello", text = "OPTIONS_HELLO", note = "OPTIONS_HELLO_NOTE", tip = "OPTIONS_HELLO_HINT",
@@ -561,6 +575,10 @@ end)
 -- The raid tools bar (#206), its own page since #233: its switch first (under
 -- the module's), where it shows (#229), its sections, the lock and the
 -- pull's seconds; beside them its layout, Apotheca's four settings.
+-- Why it and the preparation are greyed out while the module is off (#291).
+local function raidOff()
+    return PP.RaidGate.Enabled() and "" or "|cffff8040" .. L("OPTIONS_MODULE_RAID_OFF") .. "|r\n"
+end
 page("OPTIONS_RAID_TOOLS", function(f, p)
     local head = title(p)
     local tools = check(f, head, -4, -16, "raidTools", "OPTIONS_RAID_TOOLS_ON",
@@ -568,7 +586,7 @@ page("OPTIONS_RAID_TOOLS", function(f, p)
     local toolsHint = hint(f, tools, "OPTIONS_RAID_TOOLS_HINT")
     -- Turned off in a fight: what still answers until its end (Codex on #232).
     refreshers[#refreshers + 1] = function()
-        local text = L("OPTIONS_RAID_TOOLS_HINT")
+        local text = raidOff() .. L("OPTIONS_RAID_TOOLS_HINT")
         if PP.RaidGate.ToolsPending() then
             text = text .. "\n|cffff8040" .. L("OPTIONS_RAID_TOOLS_PENDING") .. "|r"
         end
@@ -664,7 +682,7 @@ page("OPTIONS_CONSO", function(f, p)
         on("raidHelpers"))
     local switchHint = hint(f, switch, "OPTIONS_CONSO_HINT")
     refreshers[#refreshers + 1] = function()
-        switchHint:SetText(L("OPTIONS_CONSO_HINT", API.PlayerFullName() or "?"))
+        switchHint:SetText(raidOff() .. L("OPTIONS_CONSO_HINT", API.PlayerFullName() or "?"))
     end
     Options._test.consoHint = switchHint
     local function live() return Own.Demo() ~= nil or (PP.db.raidHelpers ~= false and Own.On()) end

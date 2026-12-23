@@ -15,7 +15,8 @@ a plain column of ticks placed by hand, with 47 grey lines of text under them.
 - **Dropdowns** replace the groups of round buttons, except where the choice is part of a list.
 - **A click anywhere on a tick's row** ticks it, not only on the box.
 - A page scrolls when it's longer than the window, and shows a scroll bar only then.
-- **No setting is added, removed or renamed in the saved data, and no default changes.**
+- **No setting is added, removed or renamed in the saved data, and no default changes** (#291 then
+  changed two defaults, section 2, "Modules à activer").
 
 ### What stays visible
 
@@ -57,6 +58,22 @@ des communications de la guilde ». The alts' list comes last on its page, as it
 **The kill-switch rule, adapted.** It said "first on the module's own page". It becomes: **first in the
 module's own panel**, with the module's finer settings under it, greyed out while it is off. Every
 module keeps its switch. CLAUDE.md's rule is reworded with the first PR.
+
+### Modules à activer (#291, the owner, 2026-12-23)
+
+The feedback was that the addon does too much, so its plugins are opt-in: `coreInvite` and
+`raidHelpers` are off by default since v1.15.0, as `itemNames` already was. The main page has a
+panel « Modules à activer » with the three switches, the same settings as on their own pages. The
+plugins stay ticked in the client's AddOns list: our switches decide, so a player never has to go
+there. While the raid helpers are off, Préparation au combat and Barre d'outils de raid say so at their
+top. The Armory pack is a separate download and keeps its default.
+
+**Who used one keeps it**, once per account (`keepUsedPlugins` in ParsePartout.lua, the marker
+`pluginsOptIn`): the raid helpers for a helper turned on, a finer setting changed, a
+panel dragged or a character's own consumables settings; the raid invites for a team picked, a run made
+or a setting changed. A row's own Inviter button saves nothing, so its users tick the module again. A module saved
+off stays off. The marker matters: without it, a player who turns the raid helpers off with the bar
+still ticked would get them back at the next login.
 
 ### Raid et donjons, the page that prompted this
 

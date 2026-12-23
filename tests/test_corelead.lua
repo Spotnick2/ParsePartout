@@ -61,7 +61,7 @@ end
 -- A release first: LIVE, so the Invitations de raid page and the plugin for a leader.
 as("lead", "Lead Orange")
 WoW.addonVersion = "1.5.0"
-local PP = loadAddon()
+local PP = loadAddon({ plugins = true })
 local Gate, S = PP.CoreLeadGate, PP.Settings
 local function names()
     local out = {}
@@ -111,12 +111,12 @@ WoW.guild.members[3].guid = guidOf(0xC03)
 fresh()
 as("lead", "Lead Orange")
 S.SetCoreInvite(false)
-eq(rawget(PP.db, "coreInvite"), false, "the switch off is saved")
+eq(rawget(PP.db, "coreInvite"), nil, "the switch off, the default: nothing saved (#291)")
 PP.Roster.Update()
 eq(loads, 0, "the switch off: a leader's read loads nothing")
 -- On again: the gate read at once, the plugin loaded.
 S.SetCoreInvite(true)
-eq(rawget(PP.db, "coreInvite"), nil, "  on again, the default: nothing saved")
+eq(rawget(PP.db, "coreInvite"), true, "  on again: saved")
 eq(loads, 1, "  the switch on: loaded")
 eq(Gate.Status(), "loaded", "  its status")
 
@@ -199,7 +199,7 @@ WoW.combat = false
 WoW.fire("PLAYER_REGEN_ENABLED")
 eq(loads, 0, "  the switch off by the combat's end: nothing loads")
 eq(Gate.Status(), "idle", "  no longer waiting")
-PP.db.coreInvite = nil
+PP.db.coreInvite = true
 -- ...and the rank lost while waiting, read at the combat's end.
 WoW.combat = true
 PP.Roster.Update()
@@ -466,7 +466,7 @@ check(not O.coreInviteMember:IsVisible(), "  not the members' note")
 check(dd:IsEnabled() and O.coreInviteGuild:IsEnabled(), "  enabled while on")
 O.coreInvite:SetChecked(false)
 O.coreInvite:GetScript("OnClick")(O.coreInvite)
-eq(rawget(PP.db, "coreInvite"), false, "the page's switch turns it off")
+eq(PP.db.coreInvite, false, "the page's switch turns it off")
 check(not dd:IsEnabled() and not O.coreInviteGuild:IsEnabled(), "  the lead settings greyed out")
 S.SetCoreInvite(true)
 items[4].pick()
