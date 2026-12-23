@@ -9,7 +9,9 @@
 -- asks for something (a clock, a bag, a cross), and the state under it in
 -- words or minutes, so it never rests on colour alone. With everything ready,
 -- one line instead of the tiles, the detail on hover (Astra's review, the
--- owner, 2026-12-21). In the game's dress or in glass (Theme.lua). It takes the mouse's hover for its tooltips, never a click.
+-- owner, 2026-12-21). In the game's dress or in glass (Theme.lua). Its parts take the
+-- mouse's hover for their tooltips, never a click: the panel under them takes
+-- those that move it and hide it (Row.Handle).
 
 local _, ns = ...
 if not ns.ok then return end
@@ -590,6 +592,79 @@ end
 -- The player's buffs' panel wears the same (MyBuffsPanel.lua, #198): a frame
 -- with `line`, `shade` and `cards`, each with its `base`.
 Row.Dress, Row.Skin, Row.Hover, Row.Paint = dress, skin, hover, paint
+
+--------------------------------------------------------------------------------
+-- Moved and hidden (the owner, 2026-12-22), this panel and the player's buffs':
+-- Alt and a left drag move it, a right click hides it, Alt and a right click
+-- give it back its own place. The place saved is its top's middle, so the title
+-- stays put whatever the panel holds.
+
+-- Whether the player moved it, or is moving it.
+function Row.Moved(f)
+    local pos = PP.db[f.place]
+    return f.moving == true or type(pos) == "table" and type(pos.x) == "number" and type(pos.y) == "number"
+end
+
+-- Puts it where the player did; false when they never moved it.
+function Row.PlaceMoved(f)
+    if not Row.Moved(f) then return false end
+    if f.moving then return true end             -- in their hand
+    local pos, s = PP.db[f.place], f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    f:ClearAllPoints()
+    f:SetPoint("TOP", UIParent, "BOTTOMLEFT", pos.x / s, pos.y / s)
+    return true
+end
+
+-- `key`: where its place is saved; `placed`: puts it at its place, after a drop;
+-- `dismiss`: the right click.
+function Row.Handle(f, key, placed, dismiss)
+    f.place = key
+    f:SetMovable(true)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    local function drop(self)
+        if not self.moving then return end
+        self:StopMovingOrSizing()
+        self.moving = false
+        local x, y = self:GetCenter(), self:GetTop()
+        if x and y then                          -- in UIParent's units
+            local s = self:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            PP.db[key] = { x = x * s, y = y * s }
+        end
+    end
+    f:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or not IsAltKeyDown() then return end
+        GameTooltip:Hide()
+        self.moving = true
+        self:StartMoving()
+    end)
+    f:SetScript("OnMouseUp", function(self, button)
+        if button == "LeftButton" and self.moving then
+            drop(self)
+            placed()
+        elseif button == "RightButton" and not self.moving then
+            if not IsAltKeyDown() then return dismiss() end
+            PP.db[key] = nil
+            placed()
+        end
+    end)
+    f:SetScript("OnEnter", function(self)
+        if self.moving then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L("PANEL_MOVE"), 1, 1, 1)
+        GameTooltip:AddLine(L("PANEL_HIDE"), 1, 1, 1)
+        if Row.Moved(self) then GameTooltip:AddLine(L("PANEL_BACK"), 1, 1, 1) end
+        GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", function(self)
+        if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+    end)
+    f:SetScript("OnHide", function(self)
+        drop(self)                               -- a fight or the check's end in the middle of a drag
+        if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+    end)
+end
+
 Row.COLORS = { GREEN = GREEN, ORANGE = ORANGE, RED = RED, MIST = MIST, GREY = GREY }
 
 -- A new panel on `parent`, hidden: :Draw(tiles, head) shows it. It's placed by

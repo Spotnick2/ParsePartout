@@ -491,7 +491,8 @@ petit panneau près de la fenêtre du jeu vous dit à qui il manque un buff que 
 (Robustesse et Esprit divin, Marque du fauve, Intelligence, une Bénédiction), par groupe, celui qui
 en manque le plus d'abord, et à qui il reste moins de 10 minutes. Un membre dont les buffs ne se lisent
 pas est compté à part ; les noms complets sont au survol. Le panneau se met à jour pendant que vous
-buffez. Vous seul le voyez, et rien n'est lancé à votre place. Désactivé par défaut : page
+buffez. Vous seul le voyez, et rien n'est lancé à votre place. Un clic droit le masque jusqu'au prochain
+appel, Alt + clic gauche le déplace, Alt + clic droit le remet à sa place. Désactivé par défaut : page
 **Appel**.
 
 **Qui n'est pas prêt, et pourquoi.** Pour le chef de raid et ses assistants, dans un raid : à chaque
@@ -500,7 +501,7 @@ hors ligne, en attente. Et ce qui manque : les buffs de classe et la nourriture 
 par buff, les noms au survol. Si tout va bien, une seule ligne le dit. **Tous les joueurs** montre tout le
 monde, par groupe. Une réponse ou des buffs qui ne se lisent pas sont dits illisibles, jamais manquants. À la fin de l'appel, le
 résultat reste affiché avec son heure, sans changer, jusqu'à ce que vous le fermiez ou qu'un combat
-commence ; `/pp appel` le rouvre. Le panneau se glisse où vous voulez. Vous seul le voyez, et rien n'est
+commence ; `/pp appel` le rouvre. Le panneau se glisse où vous voulez, et un clic droit le ferme. Vous seul le voyez, et rien n'est
 envoyé. Désactivé par défaut : page **Appel**.
 
 **Le Réal de Terremine terni.** Les Profondeurs et le pic Rochenoire, Hache-Tripes, la
@@ -515,7 +516,8 @@ plus. Rien n'est ramassé à votre place, ni envoyé. Pour l'éteindre : page **
 fenêtre du jeu vous dit ce qui est actif et pour combien de temps, ce qui attend dans vos sacs, et
 ce qui manque : flacon, nourriture, élixirs, huile, pierre ou poison sur chaque arme, et la Pierre
 de soins quand un démoniste est dans le groupe. Tout est prêt ? Une seule ligne le dit. Vous seul le
-voyez, et rien n'est dit dans la discussion.
+voyez, et rien n'est dit dans la discussion. Un clic droit le masque jusqu'au prochain appel,
+Alt + clic gauche le déplace, Alt + clic droit le remet à sa place.
 - En haut : votre spécialisation, le biome du raid et votre durabilité la plus basse, le détail au
   survol.
 - Il vous avertit d'un objet cassé, d'un emplacement vide au niveau maximal, ou d'un objet qui n'est
@@ -1217,7 +1219,8 @@ and dungeons, a small panel by the game's window tells you who is missing a buff
 (Fortitude and Divine Spirit, Mark of the Wild, Intellect, a Blessing), by group, the one missing
 the most first, and who has less than 10 minutes left. A member whose buffs can't be read is counted
 apart; every name is on hover. The panel updates as you buff. Only you see it, and nothing is cast for
-you. Off by default: the **Ready check** page.
+you. A right-click hides it until the next ready check, Alt + left-click moves it, Alt + right-click puts
+it back. Off by default: the **Ready check** page.
 
 **Who isn't ready, and why.** For the raid leader and assistants, in a raid: at each ready check, a
 panel counts the ready and answers two questions. Who is holding the raid up: not ready, dead,
@@ -1225,7 +1228,7 @@ offline, waiting. And what's missing: class buffs and combat food, by player the
 on hover. When all is well, a single line says so. **All players** lists everyone, by group. An answer or buffs that
 can't be read are called unreadable, never missing. When the check ends, the result stays up with its
 time, unchanged, until you close it or a fight starts; `/pp check` opens it again. Drag the panel
-where you like. Only you see it, and nothing is sent. Off by default: the **Ready check** page.
+where you like; a right-click closes it. Only you see it, and nothing is sent. Off by default: the **Ready check** page.
 
 **The Tarnished Undermine Real.** Blackrock Depths and Spire, Dire Maul, Scholomance, Stratholme,
 the Sunken Temple, Blackmaw Hold and The Shaper's Terrace: each boss there gives every character one
@@ -1239,7 +1242,8 @@ already reminds you, you only get the icon on top. Nothing is looted for you, no
 game's window tells you what is active and for how long, what is waiting in your bags and what is
 missing: flask, food, elixirs, an oil, stone or poison on each weapon, and the Healthstone when a
 warlock is in the group. Everything ready? One line says so. Only you see it, and nothing is said in
-chat.
+chat. A right-click hides it until the next ready check, Alt + left-click moves it, Alt + right-click
+puts it back.
 - At the top: your specialization, the raid's biome and your lowest durability, the detail on hover.
 - It warns you of a broken item, an empty slot at the level cap, or an item that isn't for a fight:
   the mount's carrot, a fishing pole, herbalist's gloves. And, if you tick it, of a biome bonus that

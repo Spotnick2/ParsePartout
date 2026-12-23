@@ -5,7 +5,8 @@
 -- A line per buff: its icon, its name, how many miss it and who, then who runs
 -- out and who can't be read, in words, so it never rests on colour alone.
 -- With everyone buffed, one green line. The dress is the consumables panel's.
--- It takes the mouse's hover for its tooltips, never a click.
+-- Its lines take the mouse's hover for their tooltips; moved and hidden as the
+-- consumables' (Row.Handle).
 
 local _, ns = ...
 if not ns.ok then return end

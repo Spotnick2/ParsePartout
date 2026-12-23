@@ -183,6 +183,13 @@ local function className(class)
     return type(names) == "table" and names[class] or class
 end
 
+-- Where the real one goes: the player's own place, else beside this window.
+local function place()
+    if ns.ConsumablesRow.PlaceMoved(row) then return end
+    row:ClearAllPoints()
+    row:SetPoint("BOTTOM", frame, "TOP", 0, ns.ConsumablesLive.GAP)
+end
+
 local function build()
     local f = CreateFrame("Frame", "ParsePartoutConsumablesDemo", UIParent)
     frame = f
@@ -262,7 +269,7 @@ local function build()
     f.close:SetScript("OnClick", function() Demo.Stop() end)
 
     row = ns.ConsumablesRow.New(f)
-    row:SetPoint("BOTTOM", f, "TOP", 0, ns.ConsumablesLive.GAP)
+    ns.ConsumablesRow.Handle(row, "raidConsoPos", place, function() Demo.Stop() end)
     f:SetScript("OnEvent", function() Demo.Stop() end)
 end
 
@@ -300,6 +307,7 @@ function Demo.Refresh(page)
     local d = Own.Demo()
     d.class = S.class
     row:Draw(Demo.Tiles(), Demo.Head())
+    place()
     if page then PP.Options.Refresh() end
 end
 

@@ -72,10 +72,12 @@ end
 -- consumables' goes where its own rule says, then ours under the two of them,
 -- or above. Under the game's window is the usual place; above it first when the
 -- consumables went under. No room on either side: hidden for now, never over
--- the game's buttons or the other panel.
+-- the game's buttons or the other panel. Where the player moved it, it stays.
 function Live.Place()
     if not (panel and full) then return end
+    if ns.ConsumablesRow.PlaceMoved(panel) then panel:Show() return end
     local game, other = rawget(_G, "ReadyCheckFrame"), ns.ConsumablesLive.Shown()
+    if other and ns.ConsumablesRow.Moved(other) then other = nil end     -- the player's own place: not followed
     local top, bottom = rect(game)
     panel:ClearAllPoints()
     if not top then                              -- nothing to measure: the usual place
@@ -110,7 +112,10 @@ local function draw()
         if panel then panel:Hide() end
         return
     end
-    if not panel then panel = ns.MyBuffsPanel.New(UIParent) end
+    if not panel then
+        panel = ns.MyBuffsPanel.New(UIParent)
+        ns.ConsumablesRow.Handle(panel, "raidMyBuffsPos", Live.Place, hide)
+    end
     panel:Draw(data)
     Live.Place()
 end

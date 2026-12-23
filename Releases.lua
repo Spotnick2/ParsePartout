@@ -7,9 +7,11 @@ ParsePartout.RELEASES = {
     {
         version = "1.14.0",
         fr = {
+            "• |cffe8b03aLes panneaux de l'appel se déplacent et se masquent :|r vos consommables et vos buffs. Alt + clic gauche pour les déplacer (leur place est gardée), clic droit pour les masquer jusqu'au prochain appel, Alt + clic droit pour les remettre à leur place. Le panneau du chef de raid se ferme aussi d'un clic droit.",
             "• |cffe8b03aLe main dans la discussion :|r le main d'un alt suit aussi son nom quand il quitte la guilde ou en est renvoyé. Et quand un alt arrive, une ligne dit de qui il est l'alt dès que le lien est sûr. Pour ceux qui ont coché l'option, dans Options > Parse Partout > |cffe8b03aDiscussion|r.",
         },
         en = {
+            "• |cffe8b03aThe ready check panels move and hide:|r your consumables and your buffs. Alt + left-click to move them (their place is kept), right-click to hide them until the next ready check, Alt + right-click to put them back. The raid leader's panel closes with a right-click too.",
             "• |cffe8b03aThe main in chat:|r an alt's main also follows their name when they leave the guild or are removed from it. And when an alt joins, a line says whose alt they are once the link is sure. For those who ticked the option, in Options > Parse Partout > |cffe8b03aChat|r.",
         },
     },
