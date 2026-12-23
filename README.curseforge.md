@@ -123,7 +123,8 @@ chat (the bar's **Buffs** button does the same out of combat, without a ready ch
 
 At each ready check in a raid, a panel above the game's window shows **your own consumables**: what
 is active and for how long, what is waiting in your bags and what is missing (flask, food, elixirs,
-each weapon's oil, stone or poison, the Healthstone when a warlock is in the group). At the top, your
+each weapon's oil, stone or poison). The Healthstone can be ticked in the options: it's then checked only when a
+warlock is in the group. At the top, your
 specialization, the raid's biome and your lowest durability; under it, a broken item, an empty slot
 at the level cap or the mount's carrot left on. Only you see it. The list is your specialization's, from Wowhead's
 guides: tick what you want checked in Options > Parse Partout > **Raid preparation**. On by default
@@ -360,8 +361,8 @@ options.
 
 À chaque appel dans un raid, un panneau au-dessus de la fenêtre du jeu montre **vos propres
 consommables** : ce qui est actif et pour combien de temps, ce qui attend dans vos sacs et ce qui
-manque (flacon, nourriture, élixirs, l'huile, la pierre ou le poison de chaque arme, la Pierre de
-soins quand un démoniste est dans le groupe). En haut, votre spécialisation, le biome du raid et
+manque (flacon, nourriture, élixirs, l'huile, la pierre ou le poison de chaque arme). La Pierre de
+soins se coche dans les options : elle n'est alors vérifiée que si un démoniste est dans le groupe. En haut, votre spécialisation, le biome du raid et
 votre durabilité la plus basse ; dessous, un objet cassé, un emplacement vide au niveau maximal ou
 la carotte de la monture restée en place. Vous seul le voyez. La liste est celle de votre spécialisation, d'après les
 guides de Wowhead : cochez ce que vous voulez vérifier dans Options > Parse Partout > **Préparation
