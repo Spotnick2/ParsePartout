@@ -1,6 +1,6 @@
 -- The plugins, opt-in since v1.15.0 (#291): off by default, turned on from the
--- main options page's Modules panel or their own, and kept on once per account
--- for whoever visibly used one before the update. Off stays off.
+-- main options page's Modules panel or their own. The update turns them off for
+-- everyone, what is under each switch kept.
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 ParsePartoutDB = nil
@@ -12,52 +12,33 @@ eq(PP.CoreLeadGate.Enabled(), false, "  the raid invites too")
 eq(PP.ItemNames.Enabled(), false, "  and the item names")
 
 -- An update: `db` as an older version saved it, read by this one.
-local function update(db)
+local function read(db)
     ParsePartoutDB = setmetatable(db, nil)      -- the saved file holds no fallback to the defaults
-    local out = PP._test.ensureDefaults()
-    return out.raidHelpers, out.coreInvite, out
+    PP.db = PP._test.ensureDefaults()
+    return tostring(PP.RaidGate.Enabled()) .. " " .. tostring(PP.CoreLeadGate.Enabled())
 end
-local function kept(db, raid, core, msg)
-    local r, c = update(db)
-    eq(tostring(r) .. " " .. tostring(c), tostring(raid) .. " " .. tostring(core), msg)
-end
-kept({}, false, false, "an update, nothing chosen: both off")
-for _, key in ipairs({ "raidTools", "raidReadyReport", "raidMyBuffs", "raidLeadPanel" }) do
-    kept({ [key] = true }, true, false, key .. " on: the raid helpers kept")
-end
-kept({ raidRepairThreshold = 75 }, true, false, "the repair threshold changed: kept")
-kept({ raidRepairThreshold = 50 }, false, false, "  equal to the default: not a use")
-for _, key in ipairs({ "raidToolsPos", "raidLeadPos", "raidMyBuffsPos", "raidConsoPos", "raidRealPos" }) do
-    kept({ [key] = { x = 1, y = 2 } }, true, false, key .. ", a panel dragged: kept")
-end
-kept({ raidLeadFlasks = false }, true, false, "a finer setting unticked, its helper off: kept (Codex on #292)")
-kept({ raidRepair = false, raidReal = false }, false, false, "a helper turned off isn't a use")
-kept({ raidConsumables = { g1 = { on = true } } }, true, false, "a character's consumables turned on: kept")
-kept({ raidConsumables = { g1 = { ticks = { x = { y = false } } } } }, true, false, "  a list of its own: kept")
-kept({ raidConsumables = { g1 = { on = false } } }, false, false, "  only turned off: not a use")
-local _, _, off = update({ raidConsumables = { g1 = { on = false, dungeon = true } } })
-eq(off.raidHelpers, true, "  turned off, its dungeons chosen: the module kept (Codex on #292)")
-eq(off.raidConsumables.g1.on, false, "  and that character's panel still off")
-kept({ raidHelpers = false, raidConsumables = { g1 = { dungeon = true } } }, false, false, "  the module turned off: it stays off")
-kept({ raidConsumables = {}, coreInviteTeam = {}, raidReals = {} }, false, false, "the empty tables every version made: not a use")
-kept({ coreInviteTeam = { g1 = "orange" } }, false, true, "a lead's team picked: the raid invites kept")
-kept({ coreInviteHoldUntil = 5 }, false, true, "invites sent: kept")
-kept({ coreInviteWhisper = false }, false, true, "a setting changed: kept")
-kept({ coreInviteWhisper = true, coreInviteDelay = 5 }, false, false, "  equal to the default: not a use")
-kept({ raidHelpers = false, raidTools = true, coreInvite = false, coreInviteHoldUntil = 5 }, false, false,
-    "turned off before the update: they stay off")
-
--- Once only: turned off after the update, the next login leaves it off.
-local _, _, db = update({ raidTools = true, coreInviteHoldUntil = 5 })
-PP.db = db
-S.SetRaidHelpers(false)
-S.SetCoreInvite(false)
-kept(db, false, false, "turned off later, with the bar still ticked: off at the next login")
+local db = { raidTools = true, raidRepairThreshold = 75, raidToolsPos = { x = 1, y = 2 },
+    raidConsumables = { g1 = { on = true, dungeon = true } },
+    coreInviteTeam = { g1 = "orange" }, coreInviteHoldUntil = 5, coreInviteWhisper = false }
+eq(read(db), "false false", "an update: both off, even for who used them")
+check(PP.db.raidTools == true and PP.db.raidRepairThreshold == 75 and PP.db.raidToolsPos.x == 1
+    and PP.db.raidConsumables.g1.dungeon == true, "  the raid helpers' own settings kept")
+check(PP.db.coreInviteTeam.g1 == "orange" and PP.db.coreInviteWhisper == false, "  the raid invites' too")
+-- A Real waiting as the update turns the helpers off: nobody would see it
+-- looted, so it is forgotten; what was taken today stays (Codex on #295).
+local function reals() return { g1 = { done = { omokk = 5 }, pending = { { key = "gizrul", server = 1 } } } } end
+read({ raidReals = reals() })
+eq(PP.db.raidReals.g1.pending, nil, "a Real waiting: forgotten with the helpers off")
+eq(PP.db.raidReals.g1.done.omokk, 5, "  the one taken today kept")
+read({ raidHelpers = true, raidReals = reals() })
+eq(#PP.db.raidReals.g1.pending, 1, "  with them on, it still waits after a /reload")
+eq(read({ raidHelpers = false, coreInvite = false }), "false false", "turned off before the update: off")
 S.SetRaidHelpers(true)
 S.SetCoreInvite(true)
-kept(db, true, true, "  turned on: on at the next login")
+eq(read(PP.db), "true true", "turned on: still on at the next login")
 S.SetRaidHelpers(false)
 S.SetCoreInvite(false)
+eq(read(PP.db), "false false", "  turned off: off")
 
 -- The Modules panel: the same settings as the modules' own pages.
 local pages = {}

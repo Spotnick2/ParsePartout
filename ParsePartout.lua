@@ -82,52 +82,13 @@ local DEFAULTS = {
 }
 PP.DEFAULTS = DEFAULTS
 
--- The plugins became opt-in in v1.15.0 (#291): the raid helpers and the raid
--- invites were on by default. Once per account, at the first load after that
--- update, whoever visibly used one keeps it on: only a trace the player's own
--- choices or invites left counts. One saved off stays off. `pluginsOptIn` says
--- it's done, so that turning a module off later holds. Runs before the values
--- equal to a default are dropped: a saved false still says "turned off" here.
-local RAID_ON_SWITCHES = { raidRepair = true, raidReal = true }     -- the helpers that are on by default
-local RAID_PLACES = { "raidToolsPos", "raidLeadPos", "raidMyBuffsPos", "raidConsoPos", "raidRealPos" }
-local CORE_INVITE_SETTINGS = { "coreInviteDelay", "coreInviteWhisper", "coreInviteGuild", "coreInviteSwap",
-    "coreInviteOffline", "coreInviteOnline" }
-local function usedRaidHelpers(db)
-    -- A helper turned on or a finer setting changed, unticked included; a
-    -- helper turned off isn't a use.
-    for key, default in pairs(DEFAULTS) do
-        local v = db[key]
-        if key:find("^raid") and v ~= nil and v ~= default and not RAID_ON_SWITCHES[key] then return true end
+-- The Reals waiting on every character, dropped: with the raid helpers off
+-- nobody sees one looted, so turned on again they'd show it as still there.
+-- What was taken today (`done`) stays.
+local function forgetReals(db)
+    for _, s in pairs(rawget(db, "raidReals")) do
+        if type(s) == "table" then s.pending = nil end
     end
-    for _, key in ipairs(RAID_PLACES) do       -- a panel dragged
-        if db[key] ~= nil then return true end
-    end
-    -- A character's consumables, set by hand (only what differs from the
-    -- defaults is there): anything but the panel turned off.
-    if type(db.raidConsumables) == "table" then
-        for _, own in pairs(db.raidConsumables) do
-            if type(own) == "table" then
-                for key, v in pairs(own) do
-                    if key ~= "on" or v ~= false then return true end
-                end
-            end
-        end
-    end
-    return false
-end
-local function usedCoreInvite(db)
-    if type(db.coreInviteTeam) == "table" and next(db.coreInviteTeam) ~= nil then return true end   -- a lead's team, picked
-    if db.coreInviteHoldUntil ~= nil then return true end                                           -- invites sent
-    for _, key in ipairs(CORE_INVITE_SETTINGS) do
-        if db[key] ~= nil and db[key] ~= DEFAULTS[key] then return true end
-    end
-    return false
-end
-local function keepUsedPlugins(db)
-    if db.pluginsOptIn == true then return end
-    db.pluginsOptIn = true
-    if db.raidHelpers == nil and usedRaidHelpers(db) then db.raidHelpers = true end
-    if db.coreInvite == nil and usedCoreInvite(db) then db.coreInvite = true end
 end
 
 -- Only what the player SET is saved: everything else falls through to
@@ -137,7 +98,6 @@ end
 local function ensureDefaults()
     if type(ParsePartoutDB) ~= "table" then ParsePartoutDB = {} end
     local db = ParsePartoutDB
-    keepUsedPlugins(db)
     for k, v in pairs(DEFAULTS) do
         if db[k] == v then db[k] = nil end
     end
@@ -161,6 +121,7 @@ local function ensureDefaults()
     -- The dungeon bosses whose Real is taken today or waits (#201), per
     -- character: { [GUID] = { done, pending } } (Plugins/Raid/RealLive.lua).
     if type(rawget(db, "raidReals")) ~= "table" then rawset(db, "raidReals", {}) end
+    if db.raidHelpers ~= true then forgetReals(db) end      -- v1.15.0 turns them off without the switch (Codex on #295)
     setmetatable(db, { __index = DEFAULTS })
     return db
 end
@@ -468,15 +429,10 @@ end
 -- The Reals waiting (#201) are forgotten when their switch or the module's goes
 -- off, a ghost's too, kept for its run back in (Codex on #265). What was taken
 -- today stays known.
-local function forgetReals()
-    for _, s in pairs(rawget(PP.db, "raidReals")) do
-        if type(s) == "table" then s.pending = nil end
-    end
-end
 function Settings.SetRaidHelpers(on)
     setOnByDefault("raidHelpers", on)
     PP.RaidGate.Toggled()
-    if not on then forgetReals() end
+    if not on then forgetReals(PP.db) end
     PP.Options.Refresh()
 end
 function Settings.SetRaidRepair(on)
@@ -496,7 +452,7 @@ end
 function Settings.SetRaidReal(on)
     setOnByDefault("raidReal", on)
     PP.RaidGate.Toggled()
-    if not on then forgetReals() end
+    if not on then forgetReals(PP.db) end
     PP.Options.Refresh()
 end
 -- Who is missing a buff the player can cast (#198): its switch, off by default.
