@@ -1,7 +1,8 @@
 # The settings pages, redesigned (#285)
 
 Plan, 2026-12-23, approved by the owner the same day. Reviewed with Codex to consensus, twice (the
-second time gpt-6.3-astra). Status: **PR 1 built** (the kit, Raid et donjons).
+second time gpt-6.3-astra). Status: **PR 1 merged** (#288: the kit, Raid et
+donjons), **PR 2 built** (the plain pages).
 
 Asked by the owner on 2026-12-22: the settings in the style of Buffy's. Today there are 16 pages, each
 a plain column of ticks placed by hand, with 47 grey lines of text under them.
@@ -265,13 +266,13 @@ pages it moves. Nothing half-done ships: `main` isn't tagged in between.
 | `RAID_HINT`, `RAID_REPAIR_HINT`, `RAID_REAL_HINT`, `RAID_REPORT_HINT`, `RAID_MYBUFFS_HINT`, `RAID_LEAD_HINT` | their setting's tooltip; the repair's on its threshold too |
 | `RAID_TOOLS_ELSEWHERE` | visible at the foot, `RAID_ELSEWHERE` |
 | `CHECK_MODULE` | removed: the module's switch is on the page |
-| **PR 2** | |
+| **PR 2, done** | |
 | `HINT` (/pp aide), `COREINV_MEMBER`, `GROUP_RANKS_WAIT` | visible, as today |
 | `COMM_LANGUAGE_HINT`, `HELLO_HINT` | reworded: a visible line, the rest in the tooltip |
 | `CAP_HINT` | visible, with GuildSpy loaded only |
 | `WHATSNEW_HINT`, `MAINS_HINT`, `OPEN_DIRECTORY_HINT`, `ARMORY_HINT`, `ARMORY_SHEET_HINT`, `MAP_HINT`, `MAP_SHOWN_HINT`, `GROUP_BOARD_HINT`, `GROUP_LISTED_TOAST_HINT`, `COREINV_HINT`, `COREINV_SWAP_HINT`, the four `CRAFTERS_..._HINT`, `ITEMNAMES_HINT`, `UPDATE_NOTICE_HINT` | their setting's tooltip |
 | `GROUP_ALERTS_HINT` | the tooltip of both alerts |
-| `GROUP_LISTED_HINT`, `GROUP_LISTED_RANKS_HINT`, `COREINV_BEFORE_HINT` | a short visible line in their panel |
+| `GROUP_LISTED_HINT`, `GROUP_LISTED_RANKS_HINT`, `COREINV_BEFORE_HINT` | a visible line in their panel; the ranks' gives way to why there are none |
 | **PR 3** | |
 | `ALTS_HINT` | a visible line (section 1), the rest in the tooltip |
 | `ALTS_CHARS_HINT`, `CONSO_SOURCE`, `BANK_LEAD_HINT`, `BANK_CONSENTS_NONE`, `BANK_RIGHTS`, the bank guild's state | visible, shortened where they can be |

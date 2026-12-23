@@ -151,7 +151,7 @@ for _, case in ipairs({ { "capChat", "Annoncer dans la discussion qui atteint le
     local key, text = case[1], case[2]
     local box = PP.Options._test[key]
     check(box:GetChecked() == true, key .. "'s box: ticked by default")
-    eq(type(box.text) == "table" and box.text:GetText(), text, "  the cap in its label")
+    eq(box.label:GetText(), text, "  the cap in its label")
     box:SetChecked(false)
     box:GetScript("OnClick")(box)
     eq(rawget(ParsePartoutDB, key), false, "  unticking it turns it off")

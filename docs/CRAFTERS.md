@@ -573,8 +573,8 @@ Two addons saving and restoring the same anchor would put a stale point back, so
   `DefaultPanelTemplate` for the drawer, `SearchBoxTemplate`, `WowStyle1DropdownTemplate` for the
   professions and `WowStyle1FilterDropdownTemplate` for the filters.
 - **`CraftersData.lua`:** the auction house tree's shape (§4).
-- **The kill switch, `crafters`,** is first on its own Options page, "Artisans". Its finer
-  setting sits under it: Masquer hors ligne (also in the drawer). **Off is inert** (Codex F11).
+- **The kill switch, `crafters`,** is first in its own panel, "Artisans", on the Options page "Artisans et objets" (#285). Its
+  finer setting sits under it: Masquer hors ligne (also in the drawer). **Off is inert** (Codex F11).
   Turning it off:
   - hides the page and the drawer, and puts the tab anchor back if we hold it;
   - hides the tab;
@@ -681,7 +681,7 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
    offline), Chuchoter on the character playing and that one named with its own skill, Possédé / Requis against the
    bags and again after moving a reagent out (the reagents filter too), the search with
    accents, the profession and the three filters, a favourite kept after `/reload`.
-8. **The switch:** off in Options > Artisans, the tab, the page and the drawer go at once; on, the
+8. **The switch:** off in Options > Artisans et objets, the tab, the page and the drawer go at once; on, the
    tab is back. The Armory switch off: the page says why, the counts read "—". The language
    changed with the page open: the tab's tooltip, the page and the drawer follow.
 9. **Combat:** the window open when combat starts, our page shown; the pack loaded after combat
@@ -700,7 +700,7 @@ Deployed with `Tools\deploy.ps1`, the Armory pack installed (`-Pack`), `/reload`
    - an enchantment (Enchant Boots - Greater Agility, 20023): its description, then its rod;
      one whose description wasn't loaded appears in the drawer a moment after it opens;
    - a long description wraps and the rows under it move down; the scroll still stops on rows;
-   - the option off in Options > Artisans: neither line; on: both back.
+   - the option off in Options > Artisans et objets: neither line; on: both back.
 12. **Partager and the clicks (#136):**
    - Partager with no chat box open: the box opens on the main chat frame with the line, the
      link clickable; with a box open and a short draft: the line after it; with a long draft:

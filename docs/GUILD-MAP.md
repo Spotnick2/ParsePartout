@@ -56,7 +56,8 @@ of section 7 is open. The corner badge became a switch in #176.
 
 ## 3. The switches
 
-- `guildMap`, on by default: the module's kill switch, first on its own Options page (« Carte du monde »).
+- `guildMap`, on by default: the module's kill switch, first in its own panel, « Carte du monde », on the
+  Options page « Guilde » (#285).
   Off is inert: nothing drawn or counted, and no entry in the map's menu.
 - `guildMapShown`, on by default, under it: what the map's menu ticks, « Membres de la guilde ».
   Unticked, nothing is counted or asked for; the entry, and the corner badge in grey, stay there to

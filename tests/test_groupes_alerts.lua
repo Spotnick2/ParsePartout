@@ -143,9 +143,7 @@ eq(#sounds, 2, "ticking the sound plays it")
 PP.Options._test.panel:Show()
 local chatBox, soundBox = PP.Options._test.groupChat, PP.Options._test.groupSound
 check(chatBox:IsEnabled() and soundBox:IsEnabled(), "the two boxes under the switch, enabled")
-if type(chatBox.text) == "table" then
-    eq(chatBox.text:GetText(), "Annoncer chaque nouvelle candidature dans la discussion", "  labelled in French")
-end
+eq(chatBox.label:GetText(), "Annoncer chaque nouvelle candidature dans la discussion", "  labelled in French")
 soundBox:SetChecked(false)
 soundBox:GetScript("OnClick")(soundBox)
 eq(rawget(ParsePartoutDB, "groupSound"), false, "  unticking the sound saves it off")

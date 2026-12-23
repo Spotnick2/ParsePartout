@@ -668,15 +668,17 @@ eq(plain(toast().who:GetText()), "Denise Roy 38 · Level 20+", "  its level")
 --------------------------------------------------------------------------------
 
 fresh({ db = {} })
-local pages = PP.Options._test.pages
-pages[3].frame:Show()
+local function groupsPage()
+    for _, p in ipairs(PP.Options._test.pages) do if p.key == "OPTIONS_GROUPS" then return p.frame end end
+end
+groupsPage():Show()
 local O = PP.Options._test
 local boxes = O.rankBoxes
 check(not O.groupListedChat:GetChecked() and not O.groupListedToast:GetChecked(), "the outputs unticked by default")
 check(O.groupListedCombat:GetChecked(), "  the hold ticked")
 check(not O.groupListedCombat:IsEnabled(), "  greyed while both outputs are off")
 local labels = {}
-for i, b in ipairs(boxes) do if b:IsShown() then labels[#labels + 1] = b.text:GetText() end end
+for i, b in ipairs(boxes) do if b:IsShown() then labels[#labels + 1] = b.label:GetText() end end
 eq(table.concat(labels, ", "), "Maître de guilde, Officier, Raider, Membre", "a box per rank, the client's names, highest first")
 check(boxes[1]:GetChecked() and boxes[4]:GetChecked(), "  all ticked")
 check(not boxes[1]:IsEnabled(), "  greyed while both outputs are off")
@@ -698,13 +700,12 @@ boxes[1]:GetScript("OnClick")(boxes[1])
 check(N().RankMuted(PP.Directory.RankKey("Maître  de   Guilde")), "a rank with accents and spaces: muted by its key")
 fresh({ db = {} })
 -- A rank the guild adds later: a box, ticked.
-pages = PP.Options._test.pages
-pages[3].frame:Show()
+groupsPage():Show()
 boxes = PP.Options._test.rankBoxes
 table.insert(WoW.guild.ranks, "Recrue")
 PP.Roster.Update()
 WoW.advance(2)
-check(boxes[5]:IsShown() and boxes[5].text:GetText() == "Recrue", "a rank added: its box, while the page shows")
+check(boxes[5]:IsShown() and boxes[5].label:GetText() == "Recrue", "a rank added: its box, while the page shows")
 check(boxes[5]:GetChecked(), "  ticked")
 -- Not readable yet, a secret name, outside the guild.
 local realName = GuildControlGetRankName
@@ -712,7 +713,8 @@ GuildControlGetRankName = function() return WoW.Secret("rank") end
 local ranks, why = N().Ranks()
 check(ranks == nil and why == "OPTIONS_GROUP_RANKS_WAIT", "a secret rank name: not read")
 PP.Options.Refresh()
-check(not boxes[1]:IsShown(), "  no box")
+check(not boxes[1]:IsShown() and not boxes[1].label:IsShown(), "  no box, nor its label")
+check(PP.Options._test.ranksNote:GetText():find("pas encore lus", 1, true), "  and the page says why")
 GuildControlGetRankName = realName
 local realCount = GuildControlGetNumRanks
 GuildControlGetNumRanks = function() return 0 end

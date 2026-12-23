@@ -15,6 +15,15 @@ local raid = pages.OPTIONS_RAID.frame
 local function click(w) w:SetChecked(not w:GetChecked()); w:GetScript("OnClick")(w) end
 local function frames() WoW.advance(0) end
 
+-- The longest each page gets: a lead, ten ranks, GuildSpy; every visible text kept.
+local texts, addText = {}, Kit.Text
+Kit.Text = function(...) local fs = addText(...); texts[#texts + 1] = fs; return fs end
+local mode, ranks, why = "lead", {}, nil
+PP.CoreLeadGate.Mode = function() return mode end
+PP.GroupesNotify.Ranks = function() return ranks, why end
+for i = 1, 10 do ranks[i] = { name = "Rang inventé " .. ("x"):rep(i), key = "rang" .. i } end
+WoW.loadedAddOns.GuildSpy = true
+
 raid._width, raid._height = 690, 560
 raid:Show()
 frames()
@@ -22,9 +31,10 @@ eq(raid.title:GetText(), "Parse Partout – Raid et donjons", "the page's title"
 check((raid.sub:GetText() or "") ~= "", "  and its sentence")
 
 -- ===================== Where everything lands =====================
--- A widget's rectangle in the page's body, from its own anchor and size.
+-- A widget's rectangle in its page's body, from its own anchor and size.
+local content = raid.content
 local function rect(w)
-    if w == raid.content then return 0, 0, w:GetWidth(), w:GetHeight() end
+    if w == content then return 0, 0, w:GetWidth(), w:GetHeight() end
     local point, rel, relPoint, dx, dy = w:GetPoint()
     local x, y, rw, rh = rect(rel)
     local ww, wh = w:GetWidth() or 0, w:GetHeight() or 0
@@ -45,51 +55,192 @@ end
 local function apart(a, b)
     return a[1] + a[3] <= b[1] + 0.5 or b[1] + b[3] <= a[1] + 0.5 or a[2] + a[4] <= b[2] + 0.5 or b[2] + b[4] <= a[2] + 0.5
 end
-local ticks = { "raidHelpers", "raidRepair", "raidReal", "raidReadyReport", "raidMyBuffs", "raidLeadPanel" }
-for _, s in ipairs(S.RAID_LEAD_SHOWS) do ticks[#ticks + 1] = s.setting end
-for _, lang in ipairs({ "fr", "en" }) do
-    S.SetLanguage(lang)
-    for _, width in ipairs({ 690, 560, 380 }) do
-        raid._width = width
-        raid:GetScript("OnSizeChanged")(raid)
-        local at = lang .. " " .. width .. ": "
-        local W, H = raid.content:GetWidth(), raid.content:GetHeight()
-        eq(W, width - 52, at .. "the body takes the page's width")
-        local areas, fits, own = {}, true, true
-        for _, name in ipairs(ticks) do
-            local box = T[name]
-            local a = { hit(box) }
-            areas[#areas + 1] = a
-            fits = fits and inside(a[1], a[2], a[3], a[4], 0, 0, W, H)
-            for _, fs in ipairs({ box.label, box.note }) do
-                if (fs:GetText() or "") ~= "" then
-                    local x, y, w, h = rect(fs)
-                    own = own and h > 0 and inside(x, y, w, h, a[1], a[2], a[3], a[4])
+-- The kit's controls on a page the player would see: ticks, dropdowns, buttons,
+-- and the texts between them.
+local function on(w, frame)
+    if type(w) ~= "table" or not w._type or not w:IsVisible() then return false end
+    while w and w ~= frame do w = w:GetParent() end
+    return w ~= nil
+end
+local function controls(frame)
+    local out, had = { CheckButton = {}, DropdownButton = {}, Button = {}, FontString = {} }, {}
+    local function add(w)
+        if had[w] or not on(w, frame) then return end
+        had[w] = true
+        local kind = w._menu and "DropdownButton" or w._type      -- the stub makes both a Button
+        if out[kind] then table.insert(out[kind], w) end
+    end
+    for _, w in pairs(T) do add(w) end
+    for _, w in ipairs(T.rankBoxes) do add(w) end
+    for _, fs in ipairs(texts) do if (fs:GetText() or "") ~= "" then add(fs) end end
+    return out
+end
+raid:Hide()
+-- What each page shows, so that none is measured half empty.
+local PAGES = { main = { 4, 3, 2 }, OPTIONS_GUILD = { 8, 0, 0 }, OPTIONS_GROUPS = { 16, 0, 0 }, OPTIONS_CORELEAD = { 4, 1, 0 },
+    OPTIONS_RAID = { 12, 1, 0 }, OPTIONS_CRAFTERS_ITEMS = { 5, 0, 0 } }
+for key, p in pairs(pages) do
+    check((p.frame.body ~= nil) == (PAGES[key] ~= nil), key .. ": on the kit, or on the old helpers (#285)")
+end
+for key, counts in pairs(PAGES) do
+    local frame = pages[key].frame
+    content = frame.content
+    frame._width, frame._height = 690, 560
+    frame:Show()
+    for _, lang in ipairs({ "fr", "en" }) do
+        S.SetLanguage(lang)
+        for _, width in ipairs({ 690, 560, 380 }) do
+            frame._width = width
+            frame:GetScript("OnSizeChanged")(frame)
+            local at = key .. " " .. lang .. " " .. width .. ": "
+            local W, H = content:GetWidth(), content:GetHeight()
+            eq(W, width - 52, at .. "the body takes the page's width")
+            local seen = controls(frame)
+            eq(#seen.CheckButton .. " " .. #seen.DropdownButton .. " " .. #seen.Button, table.concat(counts, " "),
+                at .. "its ticks, dropdowns and buttons")
+            local areas, own = {}, true
+            for _, box in ipairs(seen.CheckButton) do
+                local a = { hit(box) }
+                areas[#areas + 1] = a
+                for _, fs in ipairs({ box.label, box.note }) do
+                    if (fs:GetText() or "") ~= "" then
+                        local x, y, w, h = rect(fs)
+                        own = own and h > 0 and inside(x, y, w, h, a[1], a[2], a[3], a[4])
+                    end
                 end
             end
+            for _, dd in ipairs(seen.DropdownButton) do
+                areas[#areas + 1] = { rect(dd) }
+                areas[#areas + 1] = { rect(dd.label) }
+                if dd.note:GetText() ~= "" then areas[#areas + 1] = { rect(dd.note) } end
+            end
+            for _, kind in ipairs({ "Button", "FontString" }) do
+                for _, w in ipairs(seen[kind]) do areas[#areas + 1] = { rect(w) } end
+            end
+            check(own, at .. "a label and its note are inside their own click area")
+            local fits, clear = true, true
+            for i, a in ipairs(areas) do
+                fits = fits and inside(a[1], a[2], a[3], a[4], 0, 0, W, H)
+                for j = i + 1, #areas do clear = clear and apart(a, areas[j]) end
+            end
+            check(fits, at .. "nothing runs past the page")
+            check(clear, at .. "no two rows overlap")
+            -- Every panel holds its rows, and each comes under the one before.
+            local below, packed = 0, true
+            for _, item in ipairs(frame.body.items) do
+                if item.region:IsShown() then
+                    local x, y, w, h = rect(item.region)
+                    packed = packed and y >= below - 0.5 and inside(x, y, w, h, 0, 0, W, H)
+                    below = y + h
+                end
+            end
+            check(packed, at .. "the panels follow each other")
+            check(H >= below, at .. "the page's height takes in the last row")
         end
-        local d = T.raidThreshold
-        local dx, dy, dw, dh = rect(d)
-        local lx, ly, lw, lh = rect(d.label)
-        areas[#areas + 1] = { dx, dy, dw, dh }
-        areas[#areas + 1] = { lx, ly, lw, lh }
-        fits = fits and inside(dx, dy, dw, dh, 0, 0, W, H) and inside(lx, ly, lw, lh, 0, 0, W, H)
-        check(fits, at .. "nothing runs past the page")
-        check(own, at .. "a label and its note are inside their own click area")
-        local clear = true
-        for i = 1, #areas do for j = i + 1, #areas do clear = clear and apart(areas[i], areas[j]) end end
-        check(clear, at .. "no two rows overlap")
-        -- Every panel holds its rows, and each comes under the one before.
-        local below, packed = 0, true
-        for _, item in ipairs(raid.body.items) do
-            local x, y, w, h = rect(item.region)
-            packed = packed and y >= below - 0.5 and inside(x, y, w, h, 0, 0, W, H)
-            below = y + h
-        end
-        check(packed, at .. "the panels follow each other")
-        check(H >= below, at .. "the page's height takes in the last row")
+    end
+    frame:Hide()
+end
+
+-- The module's switch comes first in its panel.
+for key, names in pairs({ main = { "hello" }, OPTIONS_GUILD = { "armory", "guildMap" }, OPTIONS_GROUPS = { "groupBoard" },
+    OPTIONS_CORELEAD = { "coreInvite" }, OPTIONS_RAID = { "raidHelpers" }, OPTIONS_CRAFTERS_ITEMS = { "crafters", "itemNames" } }) do
+    for _, name in ipairs(names) do
+        local _, _, _, _, dy = T[name]:GetParent():GetPoint()
+        check(on(T[name], pages[key].frame) or not pages[key].frame:IsShown(), name .. " is on its page")
+        eq(dy, 0, "  first in its panel")
     end
 end
+
+-- Each finer setting greys out with the switch it's under, and only then.
+for name, set in pairs({ updateNotice = S.SetHello, armorySheet = S.SetArmory, guildMapShown = S.SetGuildMap,
+    groupChat = S.SetGroupBoard, groupSound = S.SetGroupBoard, coreInviteGuild = S.SetCoreInvite, coreInviteDelay = S.SetCoreInvite,
+    coreInviteSwap = S.SetCoreInvite, craftersHideOffline = S.SetCrafters, craftersNeeds = S.SetCrafters,
+    craftersAnswer = S.SetCrafters }) do
+    PP.Options.Refresh()
+    check(T[name]:IsEnabled(), name .. ": live by default")
+    set(false)
+    PP.Options.Refresh()
+    check(not T[name]:IsEnabled(), "  greyed out with its switch off")
+    set(true)
+end
+PP.Options.Refresh()
+
+-- Buttons that don't fit side by side go one under the other.
+local front = pages.main.frame
+content = front.content
+front._width = 260
+front:Show()
+local ox, oy = rect(T.open)
+local nx, ny, _, nh = rect(T.whatsNewOpen)
+check(nx == ox and ny > oy, "a very narrow page: the second button goes under the first")
+local _, py = rect(front.body.items[2].region)
+check(py >= ny + nh, "  and the panels come after it")
+front._width = 690
+front:Hide()
+
+-- What comes and goes with the state.
+S.SetLanguage("fr")
+local core = pages.OPTIONS_CORELEAD.frame
+core:Show()
+content = core.content
+local tall = content:GetHeight()
+T.coreInviteDelay:OpenMenu()
+mode = "raider"
+PP.Options.Refresh()
+check(not T.coreInviteDelay:IsMenuOpen(), "a lead no longer: the delay's menu closes")
+local seen = controls(core)
+eq(#seen.CheckButton, 1, "  the switch alone is left")
+check(T.coreInviteMember:IsVisible(), "  with the line saying who sees the rest")
+check(content:GetHeight() < tall / 2, "  and the page is shorter")
+mode = "lead"
+core:Hide()
+
+local groups = pages.OPTIONS_GROUPS.frame
+groups._width = 690
+groups:Show()
+content = groups.content
+local r = T.rankBoxes
+local ax, ay = rect(r[1]); local bx, by = rect(r[2]); local cx, cy = rect(r[3])
+check(ay == by and bx > ax and cx == ax and cy > ay, "the ranks: two columns")
+tall = content:GetHeight()
+ranks = { ranks[1], ranks[2], ranks[3] }
+PP.Options.Refresh()
+check(r[3]:IsShown() and not r[4]:IsShown() and not r[4].label:IsShown(), "fewer ranks: the other ticks go, labels too")
+check(content:GetHeight() < tall, "  and leave no hole")
+S.SetGroupListedChat(true)
+click(r[2])
+eq(ParsePartoutDB.groups.muteRanks.rang2, true, "a rank unticked is muted by its key")
+click(r[2])
+S.SetGroupListedChat(false)
+ranks, why = nil, "OPTIONS_GROUP_RANKS_NONE"
+PP.Options.Refresh()
+check(not r[1]:IsShown() and T.ranksNote:GetText():find("Hors de la guilde", 1, true), "no ranks: none shown, and why")
+groups:Hide()
+
+local guild = pages.OPTIONS_GUILD.frame
+guild:Show()
+local spy
+for _, fs in ipairs(texts) do if (fs:GetText() or ""):find("GuildSpy", 1, true) then spy = fs end end
+check(spy:IsVisible(), "GuildSpy loaded: the page says it announces the levels")
+WoW.loadedAddOns.GuildSpy = nil
+PP.Options.Refresh()
+check(not spy:IsVisible(), "  without it: no line")
+guild:Hide()
+
+-- The main page: the look in use, what the communications' language covers.
+local main = pages.main.frame
+main:Show()
+eq(main.title:GetText(), "Parse Partout", "the main page: the addon's name alone")
+check(main.sub:GetText():find("Spotnick", 1, true), "  its version and author")
+S.SetTheme("glass")
+eq(T.theme.note:GetText(), PP.L("THEME_NOW_GLASS"), "  the look in use follows")
+S.SetTheme("auto")
+check(T.commLanguage.note:GetText():find("artisans", 1, true) and T.hello.note:GetText():find("direction", 1, true),
+    "  what the guild's language covers, and what the version still answers")
+main:Hide()
+
+content = raid.content
+raid:Show()
 S.SetLanguage("fr")
 raid._width = 690
 PP.Options.Refresh()
@@ -107,12 +258,6 @@ raid._width = 690
 PP.Options.Refresh()
 check(select(1, rect(T.raidThreshold)) > tx, "  beside it on a wide one")
 
--- Each module's switch first in its own panel.
-local first
-for _, item in ipairs(raid.body.items) do
-    if not first and item.region:GetHeight() > 30 and T.raidHelpers:GetParent():GetParent():GetParent() == item.region then first = item end
-end
-check(first == raid.body.items[2], "the module's switch is in the first panel, first")
 
 -- The scroll bar only when it runs past, and the scroll kept within the page.
 raid._height = 300
@@ -129,11 +274,10 @@ raid._height = 560
 PP.Options.Refresh()
 
 -- ===================== A tick =====================
-for _, name in ipairs(ticks) do
-    local box = T[name]
+for name, box in pairs(T) do if type(box) == "table" and box._type == "CheckButton" and box.tip then
     check(box.text == nil or (box.text:GetText() or "") == "", name .. ": one label")
     check(box._hoverDisabled, "  its hover kept while greyed out")
-end
+end end
 click(T.raidReal)
 eq(PP.db.raidReal, false, "a click unticks the Real")
 click(T.raidReal)
