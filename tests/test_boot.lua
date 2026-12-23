@@ -58,6 +58,7 @@ local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, a
     groupBoard = 5, groupChat = 5, groupSound = 5, groupListedChat = 5, groupListedToast = 5, groupListedCombat = 5,
     coreInvite = 6, coreInviteWhisper = 6, coreInviteGuild = 6, coreInviteSwap = 6,
     raidHelpers = 7, raidRepair = 7, raidReadyReport = 8, raidReal = 7, raidMyBuffs = 8, raidLeadPanel = 8,
+    raidLeadFortitude = 8, raidLeadWild = 8, raidLeadIntellect = 8, raidLeadBlessing = 8, raidLeadFood = 8, raidLeadFlasks = 8,
     raidTools = 9, raidToolsMarks = 9, raidToolsPull = 9, raidToolsPings = 9, raidToolsKeybinds = 9, raidToolsPingInvert = 9, raidToolsLock = 9, raidToolsRaid = 9, raidToolsRows = 9,
     raidToolsIconSize = 9, raidToolsIconPadding = 9,
     raidConsumables = 10, raidConsumablesDungeon = 10, crafters = 11, craftersHideOffline = 11, craftersNeeds = 11, craftersAnswer = 11, bank = 12, guildMap = 13, guildMapShown = 13,

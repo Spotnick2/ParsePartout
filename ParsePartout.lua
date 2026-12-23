@@ -56,6 +56,12 @@ local DEFAULTS = {
     raidReal = true,              -- ...the Real left on a dungeon boss, an icon until it's looted (#201), on by default
     raidMyBuffs = false,          -- ...who is missing a buff the player can cast, at a ready check (#198), opt-in
     raidLeadPanel = false,        -- ...the leader's ready check panel, in raids (#205), opt-in; its place is raidLeadPos, saved when dragged
+    raidLeadFortitude = true,     -- ...what it looks for, each the leader's choice (Settings.RAID_LEAD_SHOWS, #282)
+    raidLeadWild = true,
+    raidLeadIntellect = true,
+    raidLeadBlessing = true,
+    raidLeadFood = true,
+    raidLeadFlasks = true,
     raidToolsMarks = true,        -- ...the bar's marks section
     raidToolsPull = true,         -- ...its ready check and pull section
     raidToolsPullSeconds = 10,    -- ...the pull's seconds: 5, 10 or 15
@@ -454,6 +460,22 @@ end
 function Settings.SetRaidLeadPanel(on)
     setOnByDefault("raidLeadPanel", on)
     PP.RaidGate.Toggled()
+    PP.Options.Refresh()
+end
+-- What it looks for besides the answers (#282): each check's key (the plugin's),
+-- its setting and its name.
+Settings.RAID_LEAD_SHOWS = {
+    { key = "fortitude", setting = "raidLeadFortitude", name = "RAID_REPORT_fortitude" },
+    { key = "wild", setting = "raidLeadWild", name = "RAID_REPORT_wild" },
+    { key = "intellect", setting = "raidLeadIntellect", name = "RAID_REPORT_intellect" },
+    { key = "blessing", setting = "raidLeadBlessing", name = "RAID_REPORT_blessing" },
+    { key = "food", setting = "raidLeadFood", name = "RAID_REPORT_food" },
+    { key = "flask", setting = "raidLeadFlasks", name = "RAID_REPORT_flask" },
+}
+function Settings.SetRaidLeadShow(setting, on)
+    setOnByDefault(setting, on)
+    local raid = rawget(PP, "Raid")
+    if type(raid) == "table" and raid.LeadChanged then raid.LeadChanged() end
     PP.Options.Refresh()
 end
 -- The player's own consumables (#197), the character's settings: its switch

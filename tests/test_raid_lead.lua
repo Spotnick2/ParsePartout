@@ -92,6 +92,35 @@ eq(#Lead.Read(c, { m("A", "ROGUE", OK, { dead = true }) }, D.BUFFS, D.FOOD).atte
 
 eq(Lead.Read(c, { m("A", "ROGUE", nil, { dead = true }) }, D.BUFFS, D.FOOD).rows[1].unread, nil, "    and not asked for their buffs")
 
+-- The flask, one more check (#282), and what the leader wants.
+local FLASK = 17628
+local FL = { [FLASK] = true }
+c = Lead.New()
+Lead.Sweep(c, { e("A", "ready"), e("B", "ready"), e("D", "ready"), e("E", "ready"), e("F", "ready") })
+who = { m("A", "ROGUE", { [FORT] = true, [FOOD] = true, [FLASK] = true }), m("B", "ROGUE", OK), m("D", "ROGUE", OK, { dead = true }),
+    m("E", "ROGUE", nil, { offline = true }), m("F", "ROGUE", nil) }
+d = Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL)
+eq(list(d.prep) .. " / " .. buffs(d), "B(flask) F? / flask:B", "flask: who has none, never the dead, the offline or the unread")
+eq(list(Lead.Read(c, who, D.BUFFS, D.FOOD, false, true).prep), "F?", "  not asked for: not looked for")
+local function flaskOf(d, name) for _, r in ipairs(d.rows) do if r.m.name == name then return r.flask end end end
+eq(flaskOf(d, "A"), FLASK, "  which one they have")
+eq(flaskOf(d, "B"), nil, "    none")
+eq(flaskOf(Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, function(k) return k ~= "flask" end), "A"), nil, "    not wanted: not said")
+local function wants(...)
+    local set = {}
+    for _, k in ipairs({ ... }) do set[k] = true end
+    return function(k) return set[k] == true end
+end
+who = { m("A", "PRIEST", {}), m("F", "ROGUE", nil) }
+eq(buffs(Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, wants("food"))), "food:A", "wants: food without Fortitude")
+eq(buffs(Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, wants("fortitude"))), "fortitude:A", "  Fortitude without food")
+eq(buffs(Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, wants("food", "flask"))), "food:A flask:A", "  the flask after the food")
+eq(#Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, wants()).prep, 0, "  nothing wanted: nothing to prepare, the unread neither")
+who = { m("A", "MAGE", { [INT] = true }), m("F", "WARRIOR", nil) }
+eq(#Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, wants("intellect")).prep, 0, "  Intellect alone: an unread warrior isn't expected to have it")
+who[2].class = "PRIEST"
+eq(list(Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, wants("intellect")).prep), "F?", "    an unread priest is")
+
 -- ===================== On the client =====================
 local stubLoad = C_AddOns.LoadAddOn
 C_AddOns.LoadAddOn = function(name)
@@ -129,6 +158,9 @@ local NILLED = false
 function GetReadyCheckStatus(u) if NILLED then return nil end return G[u] and G[u].status end
 RAID_CLASS_COLORS = { ROGUE = { r = 1, g = 0.96, b = 0.41 } }
 WoW.spells[FORT] = { name = "Robustesse", icon = 135987 }
+WoW.spells[17628] = { name = "Pouvoir suprême", icon = 134821 }
+WoW.spells[17626] = { name = "Flacon des Titans", icon = 134842 }
+WoW.items[13510] = { name = "Flacon des Titans" }
 WoW.spells[FOOD] = { name = "Bien nourri", icon = 136000 }
 WoW.guild = { name = "Parse Partout", myRank = 4,
     ranks = { "Guild Master", "Conclave", "Officier", "Core Lead", "Raider", "Member" },
@@ -147,6 +179,7 @@ local PP = loadAddon()
 local S = PP.Settings
 S.SetRaidRepair(false)
 S.SetRaidConsumables(false)
+S.SetRaidLeadShow("raidLeadFlasks", false)      -- its own part, below
 
 local BUFFED = { FORT, FOOD }
 local function raid()
@@ -561,6 +594,76 @@ end
 eq(lit(), "attention:Bastien prep:Bastien", "    their row lit in both lists")
 cell:GetScript("OnLeave")(cell)
 eq(lit(), "", "    and out on leaving")
+-- The flask, and the leader's choices (#282), redrawn at once.
+S.SetRaidLeadShow("raidLeadFlasks", true)
+eq(strip(), "135987×1 136000×1 134821×3", "flask: its own icon after the food's, who has none counted")
+check(rows():find("Colombe G2 <134821>", 1, true) and rows():find("Bastien G2 <135987> <136000> <134821>", 1, true), "  and on the rows: " .. rows())
+local bottle = fp.buffs[3]
+bottle:GetScript("OnEnter")(bottle)
+check(tipText():find("Flacon", 1, true) and tipText():find("Colombe Azur", 1, true), "  on hover: who has none")
+G.raid1.auras, G.raid3.auras = { FORT, FOOD, INT, 17628 }, { FORT, FOOD, INT, 17628 }
+WoW.fire("UNIT_AURA", "raid1")
+WoW.advance(1)
+eq(strip(), "135987×1 136000×1 134821×1", "  two drank one")
+G.raid1.auras = { FORT, FOOD, INT, 17626 }
+WoW.fire("UNIT_AURA", "raid1")
+WoW.advance(1)
+fp.view:GetScript("OnClick")()
+local function hoverOf(name)
+    for _, r in ipairs(fp.cards) do
+        if r:IsShown() and r.name:GetText():find(name, 1, true) then r:GetScript("OnEnter")(r); return tipText() end
+    end
+end
+check(hoverOf("Aline"):find("Flacon : |T134842:16|t Flacon des Titans", 1, true), "  a member's hover: theirs, its own icon and name: " .. tipText())
+check(hoverOf("Bastien"):find("Il manque : Flacon", 1, true) and not tipText():find("|T", 1, true), "    without one: missing, none named")
+-- The item names it: the client gives 1293743 (Natural Swiftness) and 1293740
+-- the same spell name (Codex on #283).
+local named = 0
+for aura in pairs(PP.ConsumablesData.FLASKS) do
+    local items = 0
+    for _, it in pairs(PP.ConsumablesData.ITEMS) do if it[2] == aura then items = items + 1 end end
+    if items == 1 and ns.LeadPanel.FLASK_ITEM[aura] then named = named + 1 end
+end
+eq(named, 8, "    each flask's aura has its one item")
+WoW.spells[1293740] = { name = "Flacon de précision naturelle", icon = 463902 }
+WoW.spells[1293743] = { name = "Flacon de précision naturelle", icon = 463901 }
+WoW.items[274273] = { name = "Flacon de précision naturelle" }
+WoW.items[274276] = { name = "Flacon de rapidité naturelle", cold = true }
+G.raid1.auras, G.raid3.auras = { FORT, FOOD, INT, 1293740 }, { FORT, FOOD, INT, 1293743 }
+WoW.fire("UNIT_AURA", "raid1")
+WoW.advance(1)
+check(hoverOf("Aline"):find("|T463902:16|t Flacon de précision naturelle", 1, true), "    Natural Accuracy")
+local THIRD
+for _, r in ipairs(fp.data.rows) do if r.m.unit == "raid3" then THIRD = r.m.name end end
+check(hoverOf(THIRD):find("|T463901:16|t nom inconnu", 1, true), "    Natural Swiftness, its name not loaded: never the other's: " .. tipText())
+WoW.answerItems()
+WoW.advance(0.1)
+check(tipText():find("|T463901:16|t Flacon de rapidité naturelle", 1, true), "    loaded: the tooltip still up follows: " .. tipText())
+fp.view:GetScript("OnClick")()
+S.SetRaidLeadShow("raidLeadFortitude", false)
+eq(strip(), "136000×1 134821×1", "choices: Fortitude off")
+eq(rawget(ParsePartoutDB, "raidLeadFortitude"), false, "  saved")
+S.SetRaidLeadShow("raidLeadFood", false)
+S.SetRaidLeadShow("raidLeadFlasks", false)
+check(strip() == "" and not fp.prep:IsShown(), "  food and flask too: nothing to prepare")
+answer("raid2", "ready")
+answer("raid3", "ready")
+finish(false)
+check(fp.fine:IsShown(), "  the end: all well, with nothing else wanted")
+G.raid2.auras = { FORT, FOOD, 17628 }
+S.SetRaidLeadShow("raidLeadFood", true)
+S.SetRaidLeadShow("raidLeadFlasks", true)
+eq(strip(), "136000×1 134821×1", "  back on the result: from its frozen reads, not the raid now")
+check(title():find("·", 1, true), "    its hour kept")
+fp.close:GetScript("OnClick")()
+S.SetRaidLeadShow("raidLeadFortitude", true)
+check(not up(), "  closed: a choice doesn't open it")
+eq(rawget(ParsePartoutDB, "raidLeadFortitude"), nil, "  back to the default: nothing saved")
+eq(rawget(ParsePartoutDB, "raidLeadFlasks"), nil, "    the flask's is on")
+S.SetRaidLeadShow("raidLeadFlasks", false)
+raid()
+start()
+cell = fp.cards[1]
 local food = fp.buffs[2]
 food:GetScript("OnEnter")(food)
 eq(lit(), "prep:Bastien", "  a buff's hover: those who lack it lit, in the preparation alone")
@@ -634,6 +737,16 @@ check(box:GetChecked() and box:IsEnabled(), "options: ticked")
 S.SetRaidHelpers(false)
 check(not box:IsEnabled(), "  the helpers off: greyed")
 S.SetRaidHelpers(true)
+S.SetRaidLeadShow("raidLeadFlasks", true)
+local flaskBox = PP.Options._test.raidLeadFlasks
+check(flaskBox:GetChecked() and flaskBox:IsEnabled(), "  what it shows: ticked")
+flaskBox:SetChecked(false)
+flaskBox:GetScript("OnClick")(flaskBox)
+eq(PP.db.raidLeadFlasks, false, "    a click unticks it")
+S.SetRaidLeadShow("raidLeadFlasks", true)
+S.SetRaidLeadPanel(false)
+check(not flaskBox:IsEnabled(), "    the panel off: greyed")
+S.SetRaidLeadPanel(true)
 enter("none")
 SlashCmdList.PARSEPARTOUT("demo appel")
 local Demo = ns.LeadDemo
@@ -650,6 +763,15 @@ for _, size in ipairs(Demo.SIZES) do
         eq(shown.data.at ~= nil, scene == "result" or scene == "fine", "    a result or not")
     end
 end
+local function bottles()
+    for _, b in ipairs(shown.data.buffs) do if b.key == "flask" then return #b.rows end end
+end
+Demo.state.scene = "running"
+Demo.Refresh()
+check(bottles() and bottles() < 20, "  its flasks: some without")
+S.SetRaidLeadShow("raidLeadFlasks", false)
+eq(bottles(), nil, "    the leader's choices there too, at once")
+S.SetRaidLeadShow("raidLeadFlasks", true)
 Demo.state.size, Demo.state.scene = 40, "messy"
 Demo.Refresh()
 local mess, lacking = shown.data, 0

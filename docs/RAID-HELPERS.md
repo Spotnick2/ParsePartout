@@ -1503,8 +1503,18 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
   offline, late or unknown keeps it from appearing (F7).
 - **« Tous les joueurs (40) »** shows everyone by subgroup, with marks and icons, and
   « Problèmes seulement » goes back; the choice lasts the session.
-- **Left out of this version**: flasks and elixirs (which one is right depends on the member's spec,
-  which we can't read; its absence isn't a fault as a missing Fortitude is), durability, weapon
+- **The flask is one more check** (#282, the raid leader's ask, 2026-12-22), after the food: any
+  flask's aura (`ConsumablesData.FLASKS`), an icon on the rows and in « Manquants par buff » like the others
+  (the owner, over a line of its own at the foot). So a member without one is listed, and the green
+  line waits for everyone's: a leader who doesn't expect flasks unticks it. Any flask counts, as the
+  right one depends on the spec; a member's hover shows theirs, its own icon and its item's
+  name (two auras share a spell name: Natural Accuracy and Natural Swiftness), for the leader to judge.
+- **What it shows is the leader's choice** (#282, the owner, 2026-12-22): a tick for each class buff, food and
+  flasks on the « Appel » page, all on by default (`Settings.RAID_LEAD_SHOWS`). One unticked is as if it
+  weren't looked for: no icon, no count, no issue. The answers always show. A change redraws the check
+  that runs, a result from its own frozen reads, or the demo. The chat report keeps all its checks.
+- **Left out of this version**: elixirs (which one is right depends on the member's spec,
+  which we can't read), durability, weapon
   oils and Healthstones (only the member's own client knows them), and sharing any of it.
 
 ### 13.2 Its life

@@ -668,7 +668,24 @@ page("OPTIONS_CHECK", function(f, p)
         function() return PP.db.raidLeadPanel == true end, PP.Settings.SetRaidLeadPanel, on("raidHelpers"))
     local leadHint = hint(f, lead, "OPTIONS_RAID_LEAD_HINT")
     local module = note(f, "OPTIONS_CHECK_MODULE")
-    module:SetPoint("TOPLEFT", leadHint, "BOTTOMLEFT", 0, -18)
+    -- What it shows besides the answers (#282): three ticks a line.
+    local shows = label(f, "OPTIONS_RAID_LEAD_SHOWS", "GameFontNormal")
+    shows:SetPoint("TOPLEFT", leadHint, "BOTTOMLEFT", 0, -10)
+    local first, prev
+    for i, s in ipairs(PP.Settings.RAID_LEAD_SHOWS) do
+        local box = check(f, shows, 0, 0, s.setting, s.name, on(s.setting),
+            function(v) PP.Settings.SetRaidLeadShow(s.setting, v) end,
+            function() return PP.db.raidHelpers ~= false and PP.db.raidLeadPanel == true end)
+        box:ClearAllPoints()
+        if i % 3 == 1 then
+            box:SetPoint("TOPLEFT", first or shows, "BOTTOMLEFT", first and 0 or -4, first and -2 or -4)
+            first = box
+        else
+            box:SetPoint("LEFT", prev, "RIGHT", 14, 0)
+        end
+        prev = box.text or box
+    end
+    module:SetPoint("TOPLEFT", first, "BOTTOMLEFT", 4, -14)
 end)
 
 -- The raid tools bar (#206), its own page since #233: its switch first (under
