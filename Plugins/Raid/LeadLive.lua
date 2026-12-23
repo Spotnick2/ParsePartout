@@ -33,6 +33,7 @@ Live.CHECK, Live.KEPT = CHECK, KEPT
 
 local run              -- the check that runs: { core, at, ends, timed, pending }
 local result           -- the last one's data, frozen
+local again            -- reads it anew from the same frozen members
 local open = false     -- whether the panel may show: closed, it stays so until a new check or /pp appel
 local panel
 local watcher = CreateFrame("Frame")
@@ -80,8 +81,16 @@ function Live.Members()
     return members
 end
 
-local function data(over)
-    return Lead.Read(run.core, Live.Members(), ns.BuffsData.BUFFS, ns.BuffsData.FOOD, over, run.timed)
+-- Whether the leader wants a check shown (the options, all by default).
+function Live.Wants(key)
+    for _, s in ipairs(PP.Settings.RAID_LEAD_SHOWS) do
+        if s.key == key then return PP.db[s.setting] ~= false end
+    end
+    return true
+end
+local function data(over, mine, members)
+    return Lead.Read(mine.core, members, ns.BuffsData.BUFFS, ns.BuffsData.FOOD, over, mine.timed,
+        PP.ConsumablesData.FLASKS, Live.Wants)
 end
 
 local function show(d)
@@ -97,7 +106,7 @@ local function listen(list, on)
 end
 
 local function drop()
-    run, result, open = nil, nil, false
+    run, result, again, open = nil, nil, nil, false
     listen(CHECK, false)
     listen(KEPT, false)
     if panel then panel:Hide() end
@@ -106,7 +115,7 @@ end
 local function refresh(mine)
     if run ~= mine then return end
     mine.pending, mine.at = false, GetTime()
-    show(data(false))
+    show(data(false, mine, Live.Members()))
 end
 
 local function ask()
@@ -119,8 +128,13 @@ end
 -- One last read of the buffs, then the rows and the counts stay as they are.
 local function finish(mine)
     if run ~= mine then return end
-    result = data(true)
-    result.at = mine.hour
+    local members = Live.Members()
+    -- The same frozen reads, for the checks wanted now (LeadChanged).
+    again = function()
+        result = data(true, mine, members)
+        result.at = mine.hour
+    end
+    again()
     run = nil
     listen(CHECK, false)
     show(result)
@@ -186,6 +200,16 @@ ns.Feature({
         if panel and panel:IsShown() then panel:Draw(panel.data) end
     end,
 })
+
+-- What the leader wants to see changed (the options): the check that runs, a
+-- result from its own reads, or the demo.
+PP.Raid.LeadChanged = function()
+    if run then refresh(run) elseif again then
+        again()
+        show(result)
+    end
+    ns.LeadDemo.Refresh()
+end
 
 -- /pp appel: shows the check that runs or the last result, or closes it. False
 -- with nothing to show, or in a fight.

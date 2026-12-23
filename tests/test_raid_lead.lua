@@ -92,6 +92,31 @@ eq(#Lead.Read(c, { m("A", "ROGUE", OK, { dead = true }) }, D.BUFFS, D.FOOD).atte
 
 eq(Lead.Read(c, { m("A", "ROGUE", nil, { dead = true }) }, D.BUFFS, D.FOOD).rows[1].unread, nil, "    and not asked for their buffs")
 
+-- The flasks, for information (#282), and what the leader wants.
+local FLASK = 17628
+local function withFlask(t) local o = { [FLASK] = true } for k in pairs(t) do o[k] = true end return o end
+c = Lead.New()
+Lead.Sweep(c, { e("A", "ready"), e("B", "ready"), e("C", "waiting"), e("D", "ready"), e("E", "ready"), e("F", "ready") })
+who = { m("A", "ROGUE", withFlask(OK)), m("C", "ROGUE", OK, { group = 2 }), m("B", "ROGUE", OK, { group = 2 }), m("D", "ROGUE", OK, { dead = true }),
+    m("E", "ROGUE", nil, { offline = true }), m("F", "ROGUE", nil) }
+local FL = { [FLASK] = true }
+d = Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL)
+eq(d.flasks.have .. "/" .. d.flasks.known .. " " .. d.flasks.unread .. " " .. list(d.flasks.rows), "1/3 3 B C",
+    "flasks: one of the three read, the dead, offline and unread apart; who has none by group and name")
+eq(list(d.prep), "F?", "  no flask: never an issue")
+eq(Lead.Read(c, who, D.BUFFS, D.FOOD, false, true).flasks, nil, "  not asked for: none")
+local function wants(...)
+    local set = {}
+    for _, k in ipairs({ ... }) do set[k] = true end
+    return function(k) return set[k] == true end
+end
+who = { m("A", "PRIEST", {}), m("F", "ROGUE", nil) }
+eq(buffs(Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, wants("food", "flask"))), "food:A", "wants: food without Fortitude")
+eq(buffs(Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, wants("fortitude", "flask"))), "fortitude:A", "  Fortitude without food")
+d = Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, wants("flask"))
+eq(#d.prep .. " " .. d.flasks.known .. " " .. d.flasks.unread, "0 1 1", "  flasks alone: no issue, the unread still counted apart")
+eq(Lead.Read(c, who, D.BUFFS, D.FOOD, false, true, FL, wants("food")).flasks, nil, "  no flasks: no line")
+
 -- ===================== On the client =====================
 local stubLoad = C_AddOns.LoadAddOn
 C_AddOns.LoadAddOn = function(name)
@@ -561,6 +586,53 @@ end
 eq(lit(), "attention:Bastien prep:Bastien", "    their row lit in both lists")
 cell:GetScript("OnLeave")(cell)
 eq(lit(), "", "    and out on leaving")
+-- The flasks' line, and the leader's choices (#282).
+local fl = fp.flasks
+local function flaskText() return fl:IsShown() and plain(fl.text:GetText()) or nil end
+eq(flaskText(), "Flacons : 0/3", "flasks: at the foot")
+local tall = fp:GetHeight()
+G.raid1.auras, G.raid2.offline = { FORT, FOOD, INT, 17628 }, true
+WoW.fire("UNIT_AURA", "raid1")
+WoW.advance(1)
+eq(flaskText(), "Flacons : 1/2  ·  non lus : 1", "  one has it, one offline")
+fl:GetScript("OnEnter")(fl)
+local tt = plain(tipText())
+check(tt:find("Sans flacon (1)", 1, true) and tt:find("G2  Colombe", 1, true) and not tt:find("Aline", 1, true) and tt:find("illisibles : 1", 1, true)
+    and tt:find("Pour information", 1, true), "  on hover: who has none, by group: " .. tt)
+eq(lit(), "attention:Colombe", "    their rows lit")
+G.raid3.auras, G.raid2.offline, G.raid2.auras = { FORT, FOOD, INT, 17628 }, false, { 17628 }
+WoW.fire("UNIT_AURA", "raid3")
+WoW.advance(1)
+check(plain(tipText()):find("Tout le monde a un flacon", 1, true), "    still up, it follows the raid")
+fl:GetScript("OnLeave")(fl)
+eq(flaskText(), "Flacons : 3/3", "  all of them")
+S.SetRaidLeadShow("raidLeadFortitude", false)
+eq(strip(), "136000×1", "choices: Fortitude off, redrawn at once")
+eq(rawget(ParsePartoutDB, "raidLeadFortitude"), false, "  saved")
+local with = fp:GetHeight()
+S.SetRaidLeadShow("raidLeadFlasks", false)
+eq(with - fp:GetHeight(), LP.FLASKS + 2, "  the flasks' line has its own room")
+S.SetRaidLeadShow("raidLeadFlasks", true)
+S.SetRaidLeadShow("raidLeadFood", false)
+check(strip() == "" and not fp.prep:IsShown(), "  food too: nothing to prepare")
+S.SetRaidLeadShow("raidLeadFlasks", false)
+check(flaskText() == nil and fp:GetHeight() < tall, "  flasks: no line, no room for it")
+answer("raid2", "ready")
+answer("raid3", "ready")
+finish(false)
+check(fp.fine:IsShown(), "  the end: all well, with nothing else wanted")
+G.raid2.auras = { FORT, FOOD, 17628 }
+S.SetRaidLeadShow("raidLeadFood", true)
+S.SetRaidLeadShow("raidLeadFlasks", true)
+eq(strip() .. " " .. flaskText(), "136000×1 Flacons : 3/3", "  back on the result: from its frozen reads, not the raid now")
+check(title():find("·", 1, true), "    its hour kept")
+fp.close:GetScript("OnClick")()
+S.SetRaidLeadShow("raidLeadFortitude", true)
+check(not up(), "  closed: a choice doesn't open it")
+eq(rawget(ParsePartoutDB, "raidLeadFortitude"), nil, "  back to the default: nothing saved")
+raid()
+start()
+cell = fp.cards[1]
 local food = fp.buffs[2]
 food:GetScript("OnEnter")(food)
 eq(lit(), "prep:Bastien", "  a buff's hover: those who lack it lit, in the preparation alone")
@@ -634,6 +706,15 @@ check(box:GetChecked() and box:IsEnabled(), "options: ticked")
 S.SetRaidHelpers(false)
 check(not box:IsEnabled(), "  the helpers off: greyed")
 S.SetRaidHelpers(true)
+local flaskBox = PP.Options._test.raidLeadFlasks
+check(flaskBox:GetChecked() and flaskBox:IsEnabled(), "  what it shows: ticked")
+flaskBox:SetChecked(false)
+flaskBox:GetScript("OnClick")(flaskBox)
+eq(PP.db.raidLeadFlasks, false, "    a click unticks it")
+S.SetRaidLeadShow("raidLeadFlasks", true)
+S.SetRaidLeadPanel(false)
+check(not flaskBox:IsEnabled(), "    the panel off: greyed")
+S.SetRaidLeadPanel(true)
 enter("none")
 SlashCmdList.PARSEPARTOUT("demo appel")
 local Demo = ns.LeadDemo
@@ -650,6 +731,10 @@ for _, size in ipairs(Demo.SIZES) do
         eq(shown.data.at ~= nil, scene == "result" or scene == "fine", "    a result or not")
     end
 end
+check(shown.flasks:IsShown() and shown.data.flasks.have > 0 and #shown.data.flasks.rows > 0, "  its flasks: some with, some without")
+S.SetRaidLeadShow("raidLeadFlasks", false)
+check(not shown.flasks:IsShown(), "    the leader's choices there too, at once")
+S.SetRaidLeadShow("raidLeadFlasks", true)
 Demo.state.size, Demo.state.scene = 40, "messy"
 Demo.Refresh()
 local mess, lacking = shown.data, 0

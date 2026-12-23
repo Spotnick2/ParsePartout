@@ -57,11 +57,17 @@ function Demo.Read()
             elseif i == 8 then m.auras = nil
             elseif i == 10 then m.dead = true end
         end
+        if m.auras and i % 3 ~= 0 then                                       -- two of three with a flask
+            local own = { [next(PP.ConsumablesData.FLASKS)] = true }
+            for id in pairs(m.auras) do own[id] = true end
+            m.auras = own
+        end
         statuses[i], members[i] = { guid = m.guid, status = status }, m
     end
     ns.Lead.Sweep(core, statuses)
     if not fine and S.scene ~= "messy" then members[2].guid = "demo-late" end                       -- joined since
-    local d = ns.Lead.Read(core, members, D.BUFFS, D.FOOD, S.scene ~= "running" and S.scene ~= "messy", true)
+    local d = ns.Lead.Read(core, members, D.BUFFS, D.FOOD, S.scene ~= "running" and S.scene ~= "messy", true,
+        PP.ConsumablesData.FLASKS, ns.LeadLive.Wants)
     if S.scene == "result" or fine then d.at = "21:04" end
     return d
 end

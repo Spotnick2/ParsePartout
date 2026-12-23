@@ -8,12 +8,14 @@ ParsePartout.RELEASES = {
         version = "1.14.0",
         fr = {
             "• |cffe8b03aLes panneaux de l'appel se déplacent et se masquent :|r vos consommables et vos buffs. Alt + clic gauche pour les déplacer (leur place est gardée), clic droit pour les masquer jusqu'au prochain appel, Alt + clic droit pour les remettre à leur place. Le panneau du chef de raid se ferme aussi d'un clic droit.",
+            "• |cffe8b03aLe panneau du chef de raid montre les flacons :|r combien en ont un, et qui n'en a pas au survol. Et vous choisissez ce qu'il montre : chaque buff de classe, la nourriture, les flacons. Dans Options > Parse Partout > |cffe8b03aAppel|r.",
             "• |cffe8b03aLe panneau du chef de raid :|r il attend la vraie fin de l'appel. Une réponse donnée à la toute dernière seconde pouvait s'afficher « sans réponse ».",
             "• |cffe8b03aVotre préparation à l'appel :|r la Pierre de soins n'est plus vérifiée par défaut, les démonistes les créant une à une. Pour la vérifier, cochez-la dans Options > Parse Partout > |cffe8b03aPréparation au combat|r.",
             "• |cffe8b03aLe main dans la discussion :|r le main d'un alt suit aussi son nom quand il quitte la guilde ou en est renvoyé. Et quand un alt arrive, une ligne dit de qui il est l'alt dès que le lien est sûr. Pour ceux qui ont coché l'option, dans Options > Parse Partout > |cffe8b03aDiscussion|r.",
         },
         en = {
             "• |cffe8b03aThe ready check panels move and hide:|r your consumables and your buffs. Alt + left-click to move them (their place is kept), right-click to hide them until the next ready check, Alt + right-click to put them back. The raid leader's panel closes with a right-click too.",
+            "• |cffe8b03aThe raid leader's panel shows flasks:|r how many have one, and who doesn't on hover. And you choose what it shows: each class buff, food, flasks. In Options > Parse Partout > |cffe8b03aReady check|r.",
             "• |cffe8b03aThe raid leader's panel:|r it waits for the ready check's real end. An answer given at the very last second could show as \"no answer\".",
             "• |cffe8b03aYour preparation at the ready check:|r the Healthstone is no longer checked by default, as warlocks make them one at a time. To check it, tick it in Options > Parse Partout > |cffe8b03aRaid preparation|r.",
             "• |cffe8b03aThe main in chat:|r an alt's main also follows their name when they leave the guild or are removed from it. And when an alt joins, a line says whose alt they are once the link is sure. For those who ticked the option, in Options > Parse Partout > |cffe8b03aChat|r.",
