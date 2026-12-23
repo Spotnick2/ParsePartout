@@ -28,7 +28,7 @@ PP.db = ParsePartoutDB
 -- the first one shown, whichever it is, builds them all. The stub client is a
 -- dev build, so Invitations de raid is listed (#107: only there until the plugin works;
 -- test_corelead checks a release leaves it out).
-eq(#WoW.categories, 11, "the main page and ten module pages")
+eq(#WoW.categories, 10, "the main page and nine module pages")
 check(WoW.categories[1].registered, "the main page is an AddOns category")
 eq(WoW.categories[1].name, "Parse Partout", "  named after the addon")
 local names = {}
@@ -38,7 +38,7 @@ for i = 2, #WoW.categories do
     check(not c.registered, "  page " .. i .. " isn't a category of its own")
     names[#names + 1] = c.name
 end
-eq(table.concat(names, ", "), "Guilde, Alts, Discussion, Groupes, Invitations de raid, Raid et donjons, Barre d'outils de raid, Préparation au combat, Artisans et objets, Banques", "  in order, named in French")
+eq(table.concat(names, ", "), "Guilde, Alts et discussion, Groupes, Invitations de raid, Raid et donjons, Barre d'outils de raid, Préparation au combat, Artisans et objets, Banques", "  in order, named in French")
 local pages = PP.Options._test.pages
 local panel = PP.Options._test.panel
 eq(pages[1].frame, panel, "the main page comes first")
@@ -54,14 +54,14 @@ check(PP.Options._test.groupBoard and PP.Options._test.minimap and PP.Options._t
 pages[5].frame:Hide()
 panel:Show()
 local where = { open = 1, whatsNewOpen = 1, minimap = 1, language = 1, commLanguage = 1, theme = 1, whatsNew = 1, hello = 1, updateNotice = 1, showMains = 2, openOnDirectory = 2, armory = 2, armorySheet = 2,
-    alts = 3, chatMains = 4,
-    groupBoard = 5, groupChat = 5, groupSound = 5, groupListedChat = 5, groupListedToast = 5, groupListedCombat = 5,
-    coreInvite = 6, coreInviteWhisper = 6, coreInviteGuild = 6, coreInviteSwap = 6, coreInviteDelay = 6,
-    raidHelpers = 7, raidRepair = 7, raidThreshold = 7, raidReal = 7, raidReadyReport = 7, raidMyBuffs = 7, raidLeadPanel = 7,
-    raidLeadFortitude = 7, raidLeadWild = 7, raidLeadIntellect = 7, raidLeadBlessing = 7, raidLeadFood = 7, raidLeadFlasks = 7,
-    raidTools = 8, raidToolsMarks = 8, raidToolsPull = 8, raidToolsPings = 8, raidToolsKeybinds = 8, raidToolsPingInvert = 8, raidToolsLock = 8, raidToolsRaid = 8, raidToolsRows = 8,
-    raidToolsIconSize = 8, raidToolsIconPadding = 8,
-    raidConsumables = 9, raidConsumablesDungeon = 9, crafters = 10, craftersHideOffline = 10, craftersNeeds = 10, craftersAnswer = 10, itemNames = 10, bank = 11,
+    alts = 3, chatMains = 3, chatMainsWhere = 3, chatMainsPresence = 3, chatMainsFormat = 3,
+    groupBoard = 4, groupChat = 4, groupSound = 4, groupListedChat = 4, groupListedToast = 4, groupListedCombat = 4,
+    coreInvite = 5, coreInviteWhisper = 5, coreInviteGuild = 5, coreInviteSwap = 5, coreInviteDelay = 5,
+    raidHelpers = 6, raidRepair = 6, raidThreshold = 6, raidReal = 6, raidReadyReport = 6, raidMyBuffs = 6, raidLeadPanel = 6,
+    raidLeadFortitude = 6, raidLeadWild = 6, raidLeadIntellect = 6, raidLeadBlessing = 6, raidLeadFood = 6, raidLeadFlasks = 6,
+    raidTools = 7, raidToolsMarks = 7, raidToolsPull = 7, raidToolsPings = 7, raidToolsKeybinds = 7, raidToolsPingInvert = 7, raidToolsLock = 7, raidToolsRaid = 7, raidToolsRows = 7,
+    raidToolsIconSize = 7, raidToolsIconPadding = 7,
+    raidConsumables = 8, raidConsumablesDungeon = 8, crafters = 9, craftersHideOffline = 9, craftersNeeds = 9, craftersAnswer = 9, itemNames = 9, bank = 10, bankSave = 10, bankDefault = 10,
     guildMap = 2, guildMapShown = 2, capChat = 2, capSound = 2 }
 for name, i in pairs(where) do
     local w = PP.Options._test[name]
@@ -70,7 +70,7 @@ for name, i in pairs(where) do
 end
 -- Every grey line wraps inside the page: the French runs longer (#67).
 local notes = PP.Options._test.notes
-eq(#notes, 12, "the grey lines of the pages not on the kit yet (#285)")
+eq(#notes, 3, "the grey lines of the pages not on the kit yet (#285)")
 for i, fs in ipairs(notes) do
     eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
 end

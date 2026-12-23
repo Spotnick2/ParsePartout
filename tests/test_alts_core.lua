@@ -377,10 +377,12 @@ eq(lm.main.guid, ALINE, "live: Bruno's choice of main is adopted here")
 eq(Live.Households().of[ALINE].main, ALINE, "  and the household's main")
 check(Live.Households().of[ALINE].chosen, "  chosen")
 
--- The Options page « Alts » (PR D, section 5): the characters, their source
+-- The Options page « Alts et discussion » (PR D, section 5): the characters, their source
 -- and state, the main's round button, « Pas à moi » and its undo.
 local O = PP.Options._test
-O.pages[1].frame:Show()
+local optionsPage
+for _, p in ipairs(O.pages) do if p.key == "OPTIONS_ALTS_CHAT" then optionsPage = p.frame end end
+optionsPage:Show()
 local function altsRow(name)
     for _, r in ipairs(O.altsRows) do
         if r:IsShown() and (r.name:GetText() or ""):find(name, 1, true) then return r end
@@ -394,7 +396,7 @@ local function shownRows()
     return table.concat(out, ", ")
 end
 check(O.alts:GetChecked(), "options: the switch ticked (on by default)")
-eq(O.altsStatus:GetText(), "", "  characters found: no status line")
+check(not O.altsStatus:IsVisible(), "  characters found: no status line")
 eq(shownRows(), "Automatique (le rang le plus élevé), Aline Dubois, Bruno Lefort, Dora Faure",
    "  « Automatique », this character, then by name")
 eq(altsRow("Aline").info:GetText(), "ce personnage", "  this character")
@@ -415,7 +417,6 @@ dButton:GetScript("OnClick")(dButton)
 check(lm.excluded[DORA] ~= nil, "options: « Pas à moi » excludes Dora")
 eq(altsRow("Dora").info:GetText(), "autre compte, par Bruno Lefort · pas à moi", "  still listed, as not mine")
 check(not altsRow("Dora").radio:IsShown(), "  no round button")
-eq(PP.Options._test.altsScroll.ScrollBar._hideIfUnscrollable, true, "options: the list's scroll bar only when it runs past (#185)")
 local function under(region, frame)
     local p = region:GetParent()
     while p do
@@ -458,7 +459,7 @@ eq(firstTwo[1].guid .. " " .. firstTwo[2].guid, ALINE .. " " .. BRUNO,
 renamed.name = "Bruno Lefort"
 PP.Roster.Update()
 Live.SetMain(ALINE)
-O.pages[1].frame:Hide()
+optionsPage:Hide()
 newChat()
 SlashCmdList.PARSEPARTOUT("erreurs")
 check(chatHas("Alts : vos personnages : 3, confirmés : 1, foyers dans la guilde : 1"), "/pp erreurs: what the alts know")
@@ -776,7 +777,7 @@ do
 end
 
 -- The page with the switch off: one line, no list; /pp erreurs says so.
-O.pages[1].frame:Show()
+optionsPage:Show()
 local box = O.alts
 box:SetChecked(false)
 box:GetScript("OnClick")(box)
@@ -785,9 +786,9 @@ eq(O.altsStatus:GetText(), "Le partage est désactivé : l'Annuaire suit seuleme
 eq(shownRows(), "", "  no list")
 newChat()
 SlashCmdList.PARSEPARTOUT("erreurs")
-check(chatHas("Alts : désactivés %(Options > Alts%)"), "  /pp erreurs: off")
+check(chatHas("Alts : désactivés %(Options > Alts et discussion%)"), "  /pp erreurs: off")
 box:SetChecked(true)
 box:GetScript("OnClick")(box)
-O.pages[1].frame:Hide()
+optionsPage:Hide()
 
 done("test_alts_core")

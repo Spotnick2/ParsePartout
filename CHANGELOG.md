@@ -9,7 +9,10 @@ Release notes are in French first, then English.
   et les explications au survol. Vos réglages ne changent pas.
 - **Moins de pages :** **Guilde** réunit l'annuaire, l'Armurerie, la carte du monde et le niveau 60.
   **Artisans et objets** réunit les artisans et les noms d'objets. **Raid et donjons** reprend la page
-  **Appel**. Les versions sont sur la page **Parse Partout**.
+  **Appel**. **Alts et discussion** réunit vos personnages et les mains dans la discussion. Les
+  versions sont sur la page **Parse Partout**.
+- **La guilde de banque d'un core :** si vous cessez de mener un core pendant que vous tapez son nom, le
+  texte est abandonné au lieu d'être enregistré pour votre nouveau core.
 
 ---
 
@@ -17,7 +20,10 @@ Release notes are in French first, then English.
   explanations on hover. Your settings don't change.
 - **Fewer pages:** **Guild** brings together the directory, the Armory, the world map and level 60.
   **Crafters and items** brings together the crafters and the item names. **Raids and dungeons** takes
-  in the **Ready check** page. The versions are on the **Parse Partout** page.
+  in the **Ready check** page. **Alts and chat** brings together your characters and the mains in chat.
+  The versions are on the **Parse Partout** page.
+- **A core's bank guild:** if you stop leading a core while typing its name, the text is dropped
+  instead of being saved for your new core.
 
 ## v1.14.0
 

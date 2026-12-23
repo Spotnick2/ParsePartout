@@ -306,22 +306,24 @@ WoW.guild.name = "Parse Partout"
 WoW.fire("PLAYER_GUILD_UPDATE")
 PP.Roster.Update()
 
--- The Options page « Discussion »: the switch, the format, the preview.
+-- The Options page « Alts et discussion »: the switch, the format, the preview.
 local O = PP.Options._test
-O.pages[1].frame:Show()
+local optionsPage
+for _, p in ipairs(O.pages) do if p.key == "OPTIONS_ALTS_CHAT" then optionsPage = p.frame end end
+optionsPage:Show()
 local box = O.chatMains
 check(box:GetChecked(), "options: the switch ticked (on now)")
 local function previewText() return (O.chatMainsPreview:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
 eq(previewText(), "[Ombrelune Vaillefer (Garance)] : on part dans 5 ?", "  the preview, in French")
-local full = O.chatMainsFormat[2]
-full:GetScript("OnClick")(full)
-eq(PP.db.chatMainsFormat, "full", "  a format's radio: the setting")
+O.chatMainsFormat:OpenMenu()
+WoW.pickMenu(O.chatMainsFormat, 2)
+eq(PP.db.chatMainsFormat, "full", "  a format picked: the setting")
 eq(previewText(), "[Ombrelune Vaillefer (Garance Brisefer)] : on part dans 5 ?", "  the preview follows")
 box:SetChecked(false)
 box:GetScript("OnClick")(box)
 eq(PP.db.chatMains, false, "  unticking: off")
 check(not Live.Registered(), "  the filters removed")
-check(not O.chatMainsFormat[1]:IsEnabled(), "  the format greyed out")
-O.pages[1].frame:Hide()
+check(not O.chatMainsFormat:IsEnabled() and not O.chatMainsWhere:IsEnabled() and not O.chatMainsPresence:IsEnabled(), "  what is under it greyed out")
+optionsPage:Hide()
 
 done("test_chat_mains")

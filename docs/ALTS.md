@@ -479,7 +479,7 @@ it yet.
     households' own links are applied after the notes, so no loose reversal can move them.
 
 **D. UI.** The Options page, the tooltip, `Locale.lua` (French, then English), the README, the
-CHANGELOG, and `Releases.lua` regenerated. As built: the page **Alts** follows the Annuaire's: the switch and
+CHANGELOG, and `Releases.lua` regenerated. As built (the page is « Alts et discussion » since #285): the page **Alts** follows the Annuaire's: the switch and
 its hint, then « Vos personnages dans la guilde », a scrolling list (`AltsLive.Characters()`:
 this character first, then by name; the excluded ones too, never a revoked one), each row the
 main's round button (« Automatique » on top), the name, its source and state, and « Pas à moi »

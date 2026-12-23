@@ -139,7 +139,11 @@ eq(select(2, lastRev()), nil, "  nothing again while it stands")
 
 -- The Options page « Banques »: the lead's field.
 local O = PP.Options._test
-O.pages[1].frame:Show()
+local optionsPage
+for _, p in ipairs(O.pages) do if p.key == "OPTIONS_BANK" then optionsPage = p.frame end end
+WoW.advance(PP.Roster.COALESCE)      -- the queued roster read lands: a save waits for it (Codex on #290)
+check(not PP.Roster.Pending(), "no roster read left queued")
+optionsPage:Show()
 check(O.bank:GetChecked(), "options: the switch ticked (on by default)")
 eq(O.bankLead:GetText(), "Votre core, Orange, garde sa banque dans la guilde :", "  the lead's line")
 check(O.bankBox:IsShown(), "  her field shown")
@@ -160,8 +164,8 @@ O.bankBox:SetText("Banque Agrume")
 O.bankSave:GetScript("OnClick")()
 eq(Rec.Choice("orange").name, "Banque Agrume", "Enregistrer saves the field")
 eq(O.bankStatus:GetText(), "Actuellement : Banque Agrume", "  shown")
-eq(O.bankConsents[1]:IsShown(), false, "no consent yet: no row")
-O.pages[1].frame:Hide()
+eq(O.bankConsents[1]:IsVisible(), false, "no consent yet: no row")
+optionsPage:Hide()
 
 --------------------------------------------------------------------------------
 -- The recorder at home (section 5)
@@ -381,8 +385,8 @@ WoW.closeBank()
 eq(banks()["core:orange"], before, "Orange's snapshot untouched")
 
 -- The Options page on the bank alt: no field, the consent listed and changed there.
-PP.Options.Refresh()
-eq(O.bankBox:IsShown(), false, "options on the bank alt: no field")
+optionsPage:Show()
+eq(O.bankBox:IsVisible(), false, "options on the bank alt: no field")
 check(O.bankLead:GetText():find("Seul le meneur", 1, true) ~= nil, "  a line saying only a lead chooses")
 eq(O.bankConsents[1].label:GetText(), "Banque Agrume, pour le core Bleu", "  the consent listed")
 eq(O.bankConsents[1]:GetChecked(), false, "  unticked (Non)")
@@ -391,6 +395,7 @@ O.bankConsents[1]:GetScript("OnClick")(O.bankConsents[1])
 eq(Rec.Consent("Banque Agrume", "bleu"), true, "  ticked: allowed")
 WoW.openBank()
 WoW.advance(1.5)
+optionsPage:Hide()
 check(banks()["core:bleu"] ~= nil, "  and the next open records it")
 WoW.closeBank()
 
