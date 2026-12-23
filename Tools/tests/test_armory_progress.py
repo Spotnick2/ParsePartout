@@ -331,10 +331,12 @@ class Deadline(unittest.TestCase):
         self.assertEqual(len(sent), 1)
 
     def test_the_shared_tool_goes_through_it(self):
-        with mock.patch.object(pr, "limited", side_effect=lambda t, s: ("limited", s)):
-            sys.path.insert(0, str(ap.locate("wcl.py", "Tools/WarcraftLogs/wcl.py").parent))
-            c = pr.shared_client()
-        self.assertEqual((c.transport, c.budget), (("limited", 300), 200))
+        # A stand-in for wcl.py: CI has no References folder.
+        wcl = mock.Mock(http="its transport")
+        with mock.patch.dict(sys.modules, wcl=wcl), \
+                mock.patch.object(pr, "limited", side_effect=lambda t, s: ("limited", t, s)):
+            pr.shared_client()
+        wcl.Client.assert_called_once_with(budget=200, transport=("limited", "its transport", 300))
 
 
 class InThePack(tb.Base):
