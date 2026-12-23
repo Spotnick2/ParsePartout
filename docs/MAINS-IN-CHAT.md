@@ -178,6 +178,7 @@ Under the presence lines' setting, no setting of their own.
 - **A join** (`ERR_GUILD_JOIN_S`): nobody knows a newcomer's main at that moment, neither the roster
   nor their addon. Their name is held for 30 min, for the session, and a line of ours says « Nouveau
   dans la guilde : X est un alt de Y » at the first complete read whose link is sure (section 2's
-  rule: an addon household or an explicit note). A main joining says nothing.
+  rule: an addon household or an explicit note), or right after the join's line when the roster
+  already has it. A link that only comes after the 30 min is never said. A main joining says nothing.
 - In game: an alt that leaves, one that is kicked, one that joins with the addon, one whose note is
   written after. The kick and leave lines were only read as strings so far (GuildSpy's probe).

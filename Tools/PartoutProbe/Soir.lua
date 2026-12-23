@@ -37,6 +37,7 @@ local AURAS = 40
 local ENDS = 40               -- encounter ends kept, apart from the log (it rolls over in a night)
 local AFTER = 5               -- seconds after an encounter's end for its message
 local SENDS = 80              -- sends kept, apart from the log too (and twice as many receipts: echoes)
+local CHECKS = 80             -- ready checks' starts and ends kept, apart from the log too
 local UNITS = 10              -- boss units read at an encounter's end
 -- Judgement of Wisdom, every id the client's SpellName names so at 71542.
 local JOW = { [20186] = true, [20268] = true, [20352] = true, [20353] = true,
@@ -60,6 +61,7 @@ local function db()
     d.healers = d.healers or {}
     d.ends = d.ends or {}
     d.sends = d.sends or {}
+    d.checks = d.checks or {}
     return d
 end
 
@@ -79,6 +81,18 @@ local function log(kind, detail, extra)
     return e
 end
 
+local function inCombat()
+    return InCombatLockdown() and true or false
+end
+
+-- A ready check's start or end (M2b): what cut a check short, and in which
+-- order a second check's events come. `at` is GetTime(), for the order's gaps.
+local function check(what, v)
+    local l = db().checks
+    l[#l + 1] = { what = what, at = GetTime(), value = secret(v) and "secret" or show(v), combat = inCombat() }
+    while #l > CHECKS do table.remove(l, 1) end
+end
+
 local function call(name, ...)
     local fn = rawget(_G, name)
     return Probe:Try(name, fn, ...)
@@ -88,9 +102,6 @@ end
 local function lib(ns, name)
     local t = rawget(_G, ns)
     return type(t) == "table" and t[name] or nil
-end
-local function inCombat()
-    return InCombatLockdown() and true or false
 end
 -- Where this client is: "raid", "party", ..., or "world" (outside, or unread).
 local function zoneKind()
@@ -418,7 +429,9 @@ end
 ev:SetScript("OnEvent", function(_, name, ...)
     if not armed then return end
     if name == "READY_CHECK" then
-        local _, timeLeft = ...                          -- the initiator's name is never kept
+        local who, timeLeft = ...                        -- the initiator's name is never kept, its shape is
+        check("start", timeLeft)
+        check("initiator", shapeOf(true, who))
         log(name, "timeLeft " .. show(timeLeft) .. ", combat " .. tostring(inCombat()))
         snapshot("ready check")
     elseif name == "READY_CHECK_CONFIRM" then
@@ -426,7 +439,9 @@ ev:SetScript("OnEvent", function(_, name, ...)
         log(name, string.format("unit %s, ready %s", secret(unit) and "secret" or (type(unit) == "string" and unit:match("^%a+") or show(unit)),
             secret(isReady) and "secret" or show(isReady)))
     elseif name == "READY_CHECK_FINISHED" then
-        log(name, nil)
+        local preempted = ...
+        check("end", preempted)
+        log(name, "preempted " .. (secret(preempted) and "secret" or show(preempted)))
         snapshot("ready check finished")
     elseif name == "ENCOUNTER_START" then
         local id, bossName, difficulty, size = ...
@@ -516,6 +531,7 @@ local function report()
     local d = db()
     say(string.format("%d records, %d snapshots, %d messages received, %d healer reads, %d encounter ends, %d sends", #d.log, #d.snaps, #d.received, #d.healers, #d.ends, #d.sends))
     for _, e in ipairs(d.log) do say(string.format("#%d %s %s", e.n, e.kind, e.detail or "")) end
+    for _, c in ipairs(d.checks) do say(string.format("check %s %s at %.1f, combat %s", c.what, c.value, c.at, tostring(c.combat))) end
     for _, r in ipairs(d.ends) do say("end " .. describeEnd(r)) end
     for _, s in ipairs(d.sends) do
         say(string.format("sent %s %s #%d: result %s, in %s, lockdown %s, combat %s", s.when, s.id, s.n, s.result, s.where, s.lockdown, tostring(s.combat)))
