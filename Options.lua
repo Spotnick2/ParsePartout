@@ -926,6 +926,7 @@ page("OPTIONS_BANK", function(f)
     -- only incomplete, when the field stays and nothing can be saved.
     local lead = Kit.Panel(body, "OPTIONS_BANK_LEAD_HEAD")
     local team, draft, err, list
+    local loaded           -- the core whose name is in the field
     local box = CreateFrame("EditBox", nil, lead.frame, "InputBoxTemplate")
     local function waiting() return PP.Roster.Home() and PP.Roster.CompleteRows() == nil end
     refreshers[#refreshers + 1] = function()
@@ -941,6 +942,9 @@ page("OPTIONS_BANK", function(f)
         end
         list = Rec.Consents()
         if not team then return end
+        -- Another core's name never stays in the field, the cursor in it or not (Codex on #290).
+        if loaded ~= team then box:ClearFocus() end
+        loaded = team
         if draft then
             if box:GetText() ~= draft.text then box:SetText(draft.text) end
         elseif not box:HasFocus() then
@@ -961,8 +965,10 @@ page("OPTIONS_BANK", function(f)
     box:SetMaxLetters(Bank.NAME_MAX)
     local function submit(text)
         local core = draft and draft.team or team
-        if waiting() then
-            err = "wait"                     -- the draft is kept
+        -- A read is queued: the rows held may still call a demoted lead one (Codex on #290).
+        if waiting() or PP.Roster.Pending() then
+            err = "wait"
+            draft = { team = core, text = text }          -- kept, to save once it's read
         else
             local ok, why = Rec.SetChoice(core, text)
             err = not ok and why or nil

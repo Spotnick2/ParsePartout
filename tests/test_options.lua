@@ -33,6 +33,8 @@ local mainOf = "-"
 PP.AltsLive.Characters = function() return mine, mainOf end
 local Rec = PP.BankRecord
 local ledCore, home, complete, saves = "orange", true, true, {}
+local pending = false
+PP.Roster.Pending = function() return pending end
 Rec.LeadTeam = function() return complete and ledCore or nil end
 PP.Roster.Home = function() return home end
 PP.Roster.CompleteRows = function() return complete and {} or nil end
@@ -330,6 +332,25 @@ T.bankSave:GetScript("OnClick")()
 eq(#saves, 1, "  nor saved for it by a click before the refresh")
 ledCore = "orange"
 PP.Options.Refresh()
+box:SetFocus()                        -- the cursor in it, nothing typed
+ledCore = "bleu"
+PP.Options.Refresh()
+eq(box:GetText(), PP.Bank.DEFAULT_GUILD.bleu, "another core, the field only focused: its own name, not the last core's")
+check(not box:HasFocus(), "  the focus gone")
+ledCore = "orange"
+PP.Options.Refresh()
+typing("Coffre Orange")
+pending = true
+box:GetScript("OnEnterPressed")(box)
+eq(#saves, 1, "a roster read queued: nothing saved on the old one")
+eq(T.bankStatus:GetText(), PP.L("BANK_ERR_wait"), "  and why")
+eq(box:GetText(), "Coffre Orange", "  the text kept")
+box:GetScript("OnEscapePressed")(box)
+T.bankDefault:GetScript("OnClick")()
+eq(#saves .. " " .. box:GetText(), "1 " .. PP.Bank.DEFAULT_GUILD.orange, "  Nom par défaut waits too, its name kept")
+pending = false
+T.bankSave:GetScript("OnClick")()
+eq(saves[2], "orange=" .. PP.Bank.DEFAULT_GUILD.orange, "  the read done: saved")
 typing("Coffre Orange")
 box:GetScript("OnEscapePressed")(box)
 eq(box:GetText(), "Banque Agrume", "Escape: the saved name back")

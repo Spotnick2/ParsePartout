@@ -141,6 +141,8 @@ eq(select(2, lastRev()), nil, "  nothing again while it stands")
 local O = PP.Options._test
 local optionsPage
 for _, p in ipairs(O.pages) do if p.key == "OPTIONS_BANK" then optionsPage = p.frame end end
+WoW.advance(PP.Roster.COALESCE)      -- the queued roster read lands: a save waits for it (Codex on #290)
+check(not PP.Roster.Pending(), "no roster read left queued")
 optionsPage:Show()
 check(O.bank:GetChecked(), "options: the switch ticked (on by default)")
 eq(O.bankLead:GetText(), "Votre core, Orange, garde sa banque dans la guilde :", "  the lead's line")
