@@ -191,9 +191,13 @@ class Reader:
         z = field(field(field(d, "guildData", dict), "guild", dict), "zoneRanking", dict)
         if "progress" not in z:
             raise ProgressError("Warcraft Logs: no progress field")
-        out = {}
+        if z["progress"] is None:           # not ranked in this raid
+            return {}
+        out, p = {}, need(z["progress"], dict, "progress")
         for name in ("world", "region", "server"):
-            r = (z["progress"] or {}).get(name + "Rank")
+            if name + "Rank" not in p:
+                raise ProgressError("Warcraft Logs: no %sRank field" % name)
+            r = p[name + "Rank"]
             if r is not None:
                 out[name] = [field(r, "number", int), field(r, "color", str)]
         return out
@@ -203,6 +207,7 @@ class Reader:
             self.team_list(key)
         zones = self.zones()
         teams = {key: {"id": tid, "zones": self.team(key, zones)} for key, tid in self.w["teams"].items()}
+        teams = {key: t for key, t in teams.items() if t["zones"]}      # no log: not there, never 0
         out = []
         for zid, bosses, _ in zones:
             for b in bosses:

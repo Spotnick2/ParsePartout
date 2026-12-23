@@ -112,7 +112,7 @@ class Read(Base):
     def test_a_teams_row(self):
         self.refresh()
         teams = self.got()["teams"]
-        self.assertEqual(teams["gris"], {"id": 902, "zones": {}}, "no log: nothing, never 0")
+        self.assertEqual(list(teams), ["orange"], "no log: not there, never 0")
         z = teams["orange"]["zones"]
         self.assertEqual(sorted(z), ["31", "32"], "another raid's boss isn't counted")
         self.assertEqual(z["31"], {"reports": 1, "last": T0 // 1000 + 9000, "bosses": {"311": {"kill": T0 // 1000 + 100}}})
@@ -171,7 +171,7 @@ class Read(Base):
         self.refresh(NOW + DAY)
         self.assertEqual([z["killed"] for z in self.got()["zones"]], [[311], [322]])
         self.assertNotIn(322, self.asked("boss"))
-        self.assertEqual(self.got()["teams"]["orange"]["zones"], {}, "the team's row follows its logs")
+        self.assertEqual(self.got()["teams"], {}, "the team's row follows its logs")
 
     def test_kills_outlive_a_raid_taken_out_of_the_configuration(self):
         self.refresh()
@@ -210,8 +210,11 @@ class Malformed(Base):
                       lambda s: s.heads["o1"]["fights"][1].pop("bossPercentage"),
                       lambda s: s.heads["o1"]["fights"][1].update(bossPercentage=250),
                       lambda s: s.heads["o1"]["fights"][1].update(startTime=float("inf")),
-                      lambda s: setattr(s, "progress", {"worldRank": {"number": "12", "color": "rare"}}),
-                      lambda s: setattr(s, "progress", {"worldRank": {"number": 12, "color": '"}'}})):
+                      lambda s: s.progress["worldRank"].update(number="12"),
+                      lambda s: s.progress["worldRank"].update(color='"}'),
+                      lambda s: s.progress.pop("worldRank"),
+                      lambda s: s.progress.update(worldRank=False),
+                      lambda s: setattr(s, "progress", {}), lambda s: setattr(s, "progress", False)):
             self.site = Site()
             self.site.heads = copy.deepcopy(whole)
             spoil(self.site)
@@ -372,7 +375,7 @@ class InThePack(tb.Base):
 local p = ParsePartoutArmoryData.progress
 local z, o = p.zones[2], p.teams.orange.zones[32]
 print(p.at, z.id, #z.bosses, tostring(z.killed[322]), tostring(z.killed[321]), z.world[1], z.world[2], tostring(z.region),
-    o.reports, o.bosses[321].pulls, o.bosses[321].best, tostring(p.teams.gris.zones[32]), p.teams.orange.zones[31].bosses[311].kill)
+    o.reports, o.bosses[321].pulls, o.bosses[321].best, tostring(p.teams.gris), p.teams.orange.zones[31].bosses[311].kill)
 ''', encoding="utf-8")
             out = subprocess.run([lua, str(f)], capture_output=True, text=True)
         self.assertEqual(out.stdout.split(), [str(NOW), "32", "3", "true", "nil", "12", "rare", "nil", "2", "3", "20.13",
@@ -398,6 +401,18 @@ print(p.at, z.id, #z.bosses, tostring(z.killed[322]), tostring(z.killed[321]), z
         with mock.patch.object(ap, "locate", side_effect=ap.BuildError("can't find wcl.py")):
             b = self.build(cfg=tb.config(warcraft_logs=W))
         self.assertIn("can't find wcl.py", b["progress_said"])
+
+    def test_our_own_module_missing_doesnt_stop_the_pack(self):
+        with mock.patch.dict(sys.modules, armory_progress=None):
+            b = self.build(cfg=tb.config(warcraft_logs=W))
+        self.assertTrue(b["progress_said"].startswith("none (ModuleNotFoundError"), b["progress_said"])
+
+    def test_the_tool_missing_the_last_read_still_serves(self):
+        text, _ = pr.refresh(W, self.work / "progress.json", NOW - DAY, Site)
+        with mock.patch.object(ap, "locate", side_effect=ap.BuildError("can't find wcl.py")):
+            b = self.build(cfg=tb.config(warcraft_logs=W))
+        self.assertEqual((b["folder"] / "Progress.lua").read_text(encoding="utf-8"), text)
+        self.assertIn("from 1 day(s) ago", b["progress_said"])
 
     def test_a_new_date_alone_isnt_a_change(self):
         a = self.pack(self.text(NOW))["hash"]

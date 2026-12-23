@@ -651,12 +651,17 @@ def read_progress(config, work, now):
     warcraft_logs (#165). Nothing here stops the pack, a missing module included."""
     if config.get("warcraft_logs") is None:
         return None, None
+    def known(folder):
+        if str(folder) not in sys.path:
+            sys.path.insert(0, str(folder))
+
+    def client():                       # looked for inside refresh(): missing, the last read still serves
+        known(locate("wcl.py", "Tools/WarcraftLogs/wcl.py").parent)
+        return armory_progress.shared_client()
     try:
-        for d in (locate("wcl.py", "Tools/WarcraftLogs/wcl.py").parent, HERE):
-            if str(d) not in sys.path:
-                sys.path.insert(0, str(d))
+        known(HERE)
         import armory_progress
-        return armory_progress.refresh(config["warcraft_logs"], Path(work) / "progress.json", now)
+        return armory_progress.refresh(config["warcraft_logs"], Path(work) / "progress.json", now, client)
     except Exception as e:
         return None, "none (%s: %s)" % (type(e).__name__, str(e)[:200])
 
