@@ -1312,9 +1312,9 @@ the end of the fight until it's looted**.
 
 - **Where**: the listed dungeons, from level 52, nothing at the currency's cap. The list is
   GlassPearls' (`Tools/reals/bosses.csv`, checked there against DungeonEncounter), at the commit
-  `Tools/real_bosses.py` pins, plus its `MEASURED`: what the client showed and the list lacks
-  (2026-12-22: Balnazzar's corpse keeps Dathrohan's id, 10812, so his taken Real was never seen; four
-  bosses of the Shaper's Terrace).
+  `Tools/real_bosses.py` pins. Its `forms` column is another id of the same single corpse:
+  Balnazzar's keeps Dathrohan's, 10812 (measured 2026-12-22: without it, his taken Real was never seen).
+  King Op (3504) isn't listed: no Real seen from him yet.
 - **A boss waits** from its `ENCOUNTER_END` (success) unless its Real was taken since the last daily
   reset. It stops waiting when:
   - its Real is taken: a cleared Real row paired with a gain, in either order, marked done until the
