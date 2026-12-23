@@ -255,7 +255,7 @@ local function section(f, rows, list, x, y, more, least)
     return wide, high
 end
 
--- A new panel on UIParent, hidden. `closed`: the cross was clicked. :Draw(data)
+-- A new panel on UIParent, hidden. `closed`: the cross or a right click. :Draw(data)
 -- lays it out at its place (data.at: the hour of a check that's over).
 function Panel.New(closed)
     local f = CreateFrame("Frame", nil, UIParent)
@@ -280,6 +280,11 @@ function Panel.New(closed)
         self:Place()
     end
     f:SetScript("OnDragStop", drop)
+    f:SetScript("OnMouseUp", function(self, button)      -- as the cross
+        if button ~= "RightButton" or self.moving then return end
+        self:Hide()
+        closed()
+    end)
     -- A result stays up unread: the screen changing under it refits it (Codex on #269).
     f:SetScript("OnEvent", function(self) self:Place() end)
     f:SetScript("OnShow", function(self) PP.API.RegisterEvents(self, { "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED" }) end)

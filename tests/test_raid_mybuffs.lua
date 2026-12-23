@@ -579,6 +579,80 @@ S.SetLanguage("en")
 WoW.advance(1)
 eq(panel().title:GetText() .. ": " .. text(), "Your buffs: Fortitude / 1  G2 Bastien", "  in English, changed while it's up")
 S.SetLanguage("fr")
+-- Moved and hidden (the owner, 2026-12-22).
+do
+    local Row, KEY = ns.ConsumablesRow, "raidMyBuffsPos"
+    local f, alt, altWas, starts, stops = panel(), false, rawget(_G, "IsAltKeyDown"), 0, 0
+    local function down(b) f:GetScript("OnMouseDown")(f, b) end
+    local function release(b) f:GetScript("OnMouseUp")(f, b) end
+    local function where() local p, r, rp, x, y = f:GetPoint() return p .. " " .. (r == UIParent and "screen" or "?") .. " " .. rp .. " " .. tostring(x) .. " " .. tostring(y) end
+    IsAltKeyDown = function() return alt end
+    f.StartMoving = function() starts = starts + 1 end
+    f.StopMovingOrSizing = function() stops = stops + 1 end
+    f.GetCenter = function() return 300, 0 end
+    local topWas = rawget(f, "GetTop")
+    f.GetTop = function() return 500 end
+    check(not Row.Moved(f), "move: at its own place")
+    down("LeftButton"); release("LeftButton")
+    eq(starts + stops, 0, "  a left drag without Alt: nothing")
+    f:GetScript("OnEnter")(f)
+    eq(GameTooltip:GetOwner(), f, "  its tooltip")
+    f:GetScript("OnLeave")(f)
+    check(GameTooltip:GetOwner() ~= f or not GameTooltip:IsShown(), "    gone with the mouse")
+    alt = true
+    down("RightButton")
+    eq(starts, 0, "  nor Alt and the right button")
+    down("LeftButton")
+    check(starts == 1 and Row.Moved(f), "  Alt and a left drag: moving")
+    f:ClearAllPoints()
+    f:SetPoint("TOP", UIParent, "BOTTOMLEFT", 1, 2)
+    Live.Place()
+    eq(where(), "TOP screen BOTTOMLEFT 1 2", "    a redraw meanwhile leaves it in the hand")
+    alt = false
+    release("RightButton")
+    check(f:IsShown() and f.moving, "    a right click meanwhile: nothing")
+    release("LeftButton")
+    eq(stops, 1, "  dropped")
+    eq(PP.db[KEY].x .. " " .. PP.db[KEY].y, "300 500", "    its place saved")
+    eq(where(), "TOP screen BOTTOMLEFT 300 500", "    and kept")
+    f._escale = 0.5
+    Live.Place()
+    eq(where(), "TOP screen BOTTOMLEFT 600 1000", "    whatever its scale")
+    f._escale = nil
+    alt = false
+    release("RightButton")
+    check(not f:IsShown(), "  a right click: hidden")
+    WoW.advance(20)
+    check(not f:IsShown(), "    for this check")
+    WoW.fire("READY_CHECK", "x", 35)
+    check(f:IsShown(), "    back at the next one")
+    eq(where(), "TOP screen BOTTOMLEFT 300 500", "      where it was put")
+    alt = true
+    release("RightButton")
+    check(f:IsShown() and rawget(ParsePartoutDB, KEY) == nil, "  Alt and a right click: up, its place forgotten")
+    check(not where():find("screen", 1, true), "    back by the game's window")
+    down("LeftButton")
+    f.GetCenter = function() return 310, 0 end
+    WoW.fire("READY_CHECK_FINISHED")
+    check(stops == 2 and not f.moving and PP.db[KEY].x == 310, "  the check over in the middle of a drag: dropped there")
+    -- The consumables' moved: this one no longer goes around it.
+    local on = PP.ConsumablesOwn.On()
+    S.SetRaidConsumables(true)
+    WoW.fire("READY_CHECK", "x", 35)
+    PP.db[KEY] = nil
+    local conso = C._test.row()
+    check(conso:IsShown(), "  (the consumables' is up)")
+    PP.db.raidConsoPos = { x = 100, y = 200 }
+    conso._top, conso._bottom = 200, 20
+    at(ReadyCheckFrame, 450, 350)
+    Live.Place()
+    check(select(1, f:GetPoint()) == "TOP" and select(2, f:GetPoint()) == ReadyCheckFrame, "  the consumables' panel moved: not followed")
+    PP.db.raidConsoPos = nil
+    S.SetRaidConsumables(on)
+    PP.db[KEY] = nil
+    f.StartMoving, f.StopMovingOrSizing, f.GetCenter, f.GetTop = nil, nil, nil, topWas
+    IsAltKeyDown = altWas or function() return false end
+end
 S.SetRaidMyBuffs(false)
 check(not up() and not Live._test.ready:IsEventRegistered("READY_CHECK"), "switch: off, gone at once, no check heard")
 for _, e in ipairs(Live.WATCH) do check(not Live._test.watcher:IsEventRegistered(e), "  nor " .. e) end
@@ -612,6 +686,15 @@ for _, b in ipairs(frame.classes) do
         end
     end
 end
+PP.db.raidMyBuffsPos = { x = 40, y = 60 }
+Demo.Refresh()
+eq(select(4, shown:GetPoint()), 40, "  at the player's own place")
+PP.db.raidMyBuffsPos = nil
+Demo.Refresh()
+eq(select(2, shown:GetPoint()), frame, "  else under its window")
+shown:GetScript("OnMouseUp")(shown, "RightButton")
+check(not Demo.Running(), "  a right click closes it")
+SlashCmdList.PARSEPARTOUT("demo buffs")
 frame.glass:GetScript("OnClick")(frame.glass)
 check(shown.glass:IsShown(), "  in glass")
 WoW.fire("READY_CHECK", "x", 35)

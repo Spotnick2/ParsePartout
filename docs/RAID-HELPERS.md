@@ -1405,8 +1405,16 @@ A priest sees Fortitude, a mage Intellect. Nothing is sent, said or cast. Opt-in
 - Both are children of `UIParent`, anchored to `ReadyCheckFrame`, which the game hides when the
   player answers, before the check ends.
 - The addon's look (`Theme`), as the consumables panel's: its skin is shared, not copied.
-- It takes the hover for its tooltips, never a click. Casting from it needs secure buttons: that is
-  Buffy's work.
+- Its lines take the hover for their tooltips, never a click. Casting from it needs secure buttons:
+  that is Buffy's work.
+- **Moved and hidden (the owner, 2026-12-22)**, as the consumables' panel, by one function
+  (`ConsumablesRow.Handle`): Alt and a left drag move it, a right click hides it until the next check,
+  Alt and a right click give it back its own place. The panel's tooltip, off its lines, says so.
+  The places are the account's, `raidConsoPos` and `raidMyBuffsPos`: the top's middle, in
+  `UIParent`'s units, so the title stays put whatever the panel holds. A moved panel is never placed
+  around the game's window, and the other one no longer goes around it. The demos (`/pp demo conso`,
+  `/pp demo buffs`) show and set the same places. A click on a panel no longer goes through to the
+  world under it.
 
 ### 12.3 When
 
@@ -1534,7 +1542,7 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
   rows a column, up to four columns. **A panel wider or taller than the screen shrinks to fit** (again when the screen or
   the UI scale changes), so no row is
   out of reach (Codex on #269).
-- Buttons: the view's, and close. The addon's look (`Theme`). **No button to start a
+- Buttons: the view's, and close (a right click closes it too). The addon's look (`Theme`). **No button to start a
   check**, though the issue asked for one: with the chat report on, it would post to the group from a
   panel that says it sends nothing (F2). The bar's « Appel » does it.
 - No automatic answer, report or pull. The chat report keeps its own button on the bar.

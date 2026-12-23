@@ -6,7 +6,7 @@
 -- While the row is up, and only then, what can change it asks for one redraw
 -- on the next frame. It goes at the check's end, when the group is left, a
 -- fight starts, a loading screen comes or the feature is turned off, and
--- doesn't come back for that check.
+-- doesn't come back for that check; the player's right click hides it the same.
 
 local _, ns = ...
 if not ns.ok then return end
@@ -121,8 +121,9 @@ local function draw()
     if act == nil then return end
     if not ns.Current(KEY, act) then hide() return end
     local game = rawget(_G, "ReadyCheckFrame")
-    row:Draw(Live.Tiles(), Live.Head(), Live.Room(game))
-    Live.Place(row, game)
+    local own = ns.ConsumablesRow.Moved(row)     -- where the player put it: the whole screen's height
+    row:Draw(Live.Tiles(), Live.Head(), own and UIParent:GetTop() or not own and Live.Room(game) or nil)
+    if not own then Live.Place(row, game) else ns.ConsumablesRow.PlaceMoved(row) end
     moved()
 end
 
@@ -161,7 +162,7 @@ end
 local function show()
     if not row then
         row = ns.ConsumablesRow.New(UIParent)
-        row:SetClampedToScreen(true)
+        ns.ConsumablesRow.Handle(row, "raidConsoPos", draw, hide)
     end
     act = ns.Activation(KEY)
     local token = {}

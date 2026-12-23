@@ -62,6 +62,13 @@ local function button(x, y, click)
     return b
 end
 
+-- Where the real one goes: the player's own place, else beside this window.
+local function place()
+    if ns.ConsumablesRow.PlaceMoved(panel) then return end
+    panel:ClearAllPoints()
+    panel:SetPoint("TOP", frame, "BOTTOM", 0, -ns.MyBuffsLive.GAP)
+end
+
 local function build()
     local f = CreateFrame("Frame", "ParsePartoutMyBuffsDemo", UIParent)
     frame = f
@@ -89,7 +96,7 @@ local function build()
     f.close:SetPoint("TOPRIGHT", 2, 2)
     f.close:SetScript("OnClick", function() Demo.Stop() end)
     panel = ns.MyBuffsPanel.New(f)
-    panel:SetPoint("TOP", f, "BOTTOM", 0, -ns.MyBuffsLive.GAP)
+    ns.ConsumablesRow.Handle(panel, "raidMyBuffsPos", place, function() Demo.Stop() end)
     f:SetScript("OnEvent", function() Demo.Stop() end)
 end
 
@@ -112,6 +119,7 @@ function Demo.Refresh()
     frame.glass:SetText(L("CONSO_DEMO_glass"))
     pressed(frame.glass, S.glass)
     panel:Draw(Demo.Read())
+    place()
     panel:Show()
 end
 
