@@ -196,14 +196,16 @@ refused (and why), or the first reason it isn't loaded.
 
 The module's switch first, then one switch per built feature, each saying where it runs
 (« dans les raids », « dans les donjons »), its finer settings under it. Every switch goes
-through `PP.Settings` and calls `Gate.Toggled()`. Radio groups for choices (the project's rule).
+through `PP.Settings` and calls `Gate.Toggled()`. Since #285 (docs/OPTIONS.md) the page is made of
+titled panels, the explanations in tooltips: the module, « En entrant dans un raid », « Dans les
+donjons », « À l'appel » (the chat report, the player's buffs) and « Panneau du chef de raid et des
+assistants ». The page « Appel » (#205) is gone.
 
 The raid tools bar has had its own page, « Barre d'outils de raid », since #233 (the owner): its
 settings and its layout didn't fit on this one. That page has the bar's switch first (greyed while
 the module is off), then where it shows, its sections, the lock and the pull's seconds. In a right
 column, « Disposition » holds Apotheca's four settings (section 8.1). « Raid et donjons » keeps a
-grey line pointing to it. What happens at a ready check has its own page too, « Appel », since #205: the
-chat report, the player's buffs, the leader's panel.
+line pointing to it.
 
 ## 4. Step 1: the repair warning (#195)
 
@@ -1510,7 +1512,7 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
   right one depends on the spec; a member's hover shows theirs, its own icon and its item's
   name (two auras share a spell name: Natural Accuracy and Natural Swiftness), for the leader to judge.
 - **What it shows is the leader's choice** (#282, the owner, 2026-12-22): a tick for each class buff, food and
-  flasks on the « Appel » page, all on by default (`Settings.RAID_LEAD_SHOWS`). One unticked is as if it
+  flasks on the « Raid et donjons » page, all on by default (`Settings.RAID_LEAD_SHOWS`). One unticked is as if it
   weren't looked for: no icon, no count, no issue. The answers always show. A change redraws the check
   that runs, a result from its own frozen reads, or the demo. The chat report keeps all its checks.
 - **Left out of this version**: elixirs (which one is right depends on the member's spec,

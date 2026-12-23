@@ -59,7 +59,8 @@ eq(PP.GroupesForm.Letters(Pb.NOTE80), 80, "the long note is 80 letters, as the f
 local function form() return PP.GroupesForm._test.ui() and PP.GroupesForm._test.ui().publish end
 local function menuText()
     local f = form()
-    if not f or rawget(f.inst, "Text") then return end
+    if not f or f.inst._probeText then return end
+    f.inst._probeText = true
     f.inst.Text = { GetText = function()
         local text = f.inst._defaultText
         f.inst._menu(nil, { CreateRadio = function(_, t, isSelected) if isSelected() then text = t end end })

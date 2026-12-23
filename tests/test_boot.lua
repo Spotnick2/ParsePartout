@@ -28,7 +28,7 @@ PP.db = ParsePartoutDB
 -- the first one shown, whichever it is, builds them all. The stub client is a
 -- dev build, so Invitations de raid is listed (#107: only there until the plugin works;
 -- test_corelead checks a release leaves it out).
-eq(#WoW.categories, 16, "the main page and fifteen module pages")
+eq(#WoW.categories, 15, "the main page and fourteen module pages")
 check(WoW.categories[1].registered, "the main page is an AddOns category")
 eq(WoW.categories[1].name, "Parse Partout", "  named after the addon")
 local names = {}
@@ -38,7 +38,7 @@ for i = 2, #WoW.categories do
     check(not c.registered, "  page " .. i .. " isn't a category of its own")
     names[#names + 1] = c.name
 end
-eq(table.concat(names, ", "), "Annuaire, Alts, Discussion, Groupes, Invitations de raid, Raid et donjons, Appel, Barre d'outils de raid, Préparation au combat, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60", "  in order, named in French")
+eq(table.concat(names, ", "), "Annuaire, Alts, Discussion, Groupes, Invitations de raid, Raid et donjons, Barre d'outils de raid, Préparation au combat, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60", "  in order, named in French")
 local pages = PP.Options._test.pages
 local panel = PP.Options._test.panel
 eq(pages[1].frame, panel, "the main page comes first")
@@ -57,14 +57,16 @@ local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, a
     alts = 3, chatMains = 4,
     groupBoard = 5, groupChat = 5, groupSound = 5, groupListedChat = 5, groupListedToast = 5, groupListedCombat = 5,
     coreInvite = 6, coreInviteWhisper = 6, coreInviteGuild = 6, coreInviteSwap = 6,
-    raidHelpers = 7, raidRepair = 7, raidReadyReport = 8, raidReal = 7, raidMyBuffs = 8, raidLeadPanel = 8,
-    raidLeadFortitude = 8, raidLeadWild = 8, raidLeadIntellect = 8, raidLeadBlessing = 8, raidLeadFood = 8, raidLeadFlasks = 8,
-    raidTools = 9, raidToolsMarks = 9, raidToolsPull = 9, raidToolsPings = 9, raidToolsKeybinds = 9, raidToolsPingInvert = 9, raidToolsLock = 9, raidToolsRaid = 9, raidToolsRows = 9,
-    raidToolsIconSize = 9, raidToolsIconPadding = 9,
-    raidConsumables = 10, raidConsumablesDungeon = 10, crafters = 11, craftersHideOffline = 11, craftersNeeds = 11, craftersAnswer = 11, bank = 12, guildMap = 13, guildMapShown = 13,
-    itemNames = 14, hello = 15, updateNotice = 15, capChat = 16, capSound = 16 }
+    raidHelpers = 7, raidRepair = 7, raidThreshold = 7, raidReal = 7, raidReadyReport = 7, raidMyBuffs = 7, raidLeadPanel = 7,
+    raidLeadFortitude = 7, raidLeadWild = 7, raidLeadIntellect = 7, raidLeadBlessing = 7, raidLeadFood = 7, raidLeadFlasks = 7,
+    raidTools = 8, raidToolsMarks = 8, raidToolsPull = 8, raidToolsPings = 8, raidToolsKeybinds = 8, raidToolsPingInvert = 8, raidToolsLock = 8, raidToolsRaid = 8, raidToolsRows = 8,
+    raidToolsIconSize = 8, raidToolsIconPadding = 8,
+    raidConsumables = 9, raidConsumablesDungeon = 9, crafters = 10, craftersHideOffline = 10, craftersNeeds = 10, craftersAnswer = 10, bank = 11, guildMap = 12, guildMapShown = 12,
+    itemNames = 13, hello = 14, updateNotice = 14, capChat = 15, capSound = 15 }
 for name, i in pairs(where) do
-    check(PP.Options._test[name]:GetParent() == pages[i].frame, name .. " is on page " .. i)
+    local w = PP.Options._test[name]
+    while w and w ~= pages[i].frame do w = w:GetParent() end
+    check(w, name .. " is on page " .. i)
 end
 -- A module's options line up, none stepping right of the one above.
 local function left(r, page)
@@ -76,15 +78,14 @@ local function left(r, page)
     end
     return x
 end
-for i, names in pairs({ [8] = { "raidReadyReport", "raidMyBuffs", "raidLeadPanel" },
-    [11] = { "craftersHideOffline", "craftersNeeds", "craftersAnswer" } }) do
+for i, names in pairs({ [10] = { "craftersHideOffline", "craftersNeeds", "craftersAnswer" } }) do
     for _, name in ipairs(names) do
         eq(left(PP.Options._test[name], pages[i].frame), left(PP.Options._test[names[1]], pages[i].frame), name .. " lines up")
     end
 end
 -- Every grey line wraps inside the page: the French runs longer (#67).
 local notes = PP.Options._test.notes
-eq(#notes, 47, "forty-seven grey lines")
+eq(#notes, 39, "the grey lines of the pages not on the kit yet (#285)")
 for i, fs in ipairs(notes) do
     eq(fs:GetWidth(), PP.Options.NOTE_WIDTH, "  line " .. i .. " has the page's width")
 end

@@ -1,6 +1,7 @@
 # The settings pages, redesigned (#285)
 
-Plan, 2026-12-23. Status: **waiting for the owner's OK; no code yet.**
+Plan, 2026-12-23, approved by the owner the same day. Reviewed with Codex to consensus, twice (the
+second time gpt-6.3-astra). Status: **PR 1 built** (the kit, Raid et donjons).
 
 Asked by the owner on 2026-12-22: the settings in the style of Buffy's. Today there are 16 pages, each
 a plain column of ticks placed by hand, with 47 grey lines of text under them.
@@ -198,15 +199,16 @@ scroll back within the page.
   panel's title already says it. French first, then English, in `Locale.lua`.
 - **Every text that names a page is corrected with it**: `/pp erreurs` (Alts, Banks, Raid, Item names),
   the bar's « verrouillée » message (it names the wrong page today), the crafters' Armory line, the buffs
-  report's refusal and `/pp appel`'s empty answer (both send to the page Appel), both
-  READMEs and the in-game checklists.
+  report's refusal and `/pp appel`'s empty answer (both send to the page Appel), the README and the
+  in-game checklists. `README.curseforge.md` waits for the release's prep: it describes the version
+  players can download.
 - The list's page names follow the language at the next `/reload`, as today: the name is Blizzard's
   field.
 - `OPTIONS_CHECK_MODULE`, `OPTIONS_RAID_TOOLS_ELSEWHERE` and any other text no page uses are removed.
 
 ## 5. Delivery
 
-Three PRs, one release at the end (v1.15.0). Each corrects the READMEs, texts and tests that name the
+Three PRs, one release at the end (v1.15.0). Each corrects the README, texts and tests that name the
 pages it moves. Nothing half-done ships: `main` isn't tagged in between.
 
 1. **The kit (without the slider) and Raid et donjons**, with Appel merged into it. The owner looks at it
@@ -254,6 +256,26 @@ pages it moves. Nothing half-done ships: `main` isn't tagged in between.
     game stops the scroll under a menu only for its newer scroll frames. If the menu comes loose, it
     will close on a scroll; nothing is written for that before it's seen;
   - the bar turned off in combat from both switches: the warning shows, then goes when the fight ends.
+
+### The grey lines, and where each goes
+
+| Today (`OPTIONS_...`) | New place |
+|---|---|
+| **PR 1, done** | |
+| `RAID_HINT`, `RAID_REPAIR_HINT`, `RAID_REAL_HINT`, `RAID_REPORT_HINT`, `RAID_MYBUFFS_HINT`, `RAID_LEAD_HINT` | their setting's tooltip; the repair's on its threshold too |
+| `RAID_TOOLS_ELSEWHERE` | visible at the foot, `RAID_ELSEWHERE` |
+| `CHECK_MODULE` | removed: the module's switch is on the page |
+| **PR 2** | |
+| `HINT` (/pp aide), `COREINV_MEMBER`, `GROUP_RANKS_WAIT` | visible, as today |
+| `COMM_LANGUAGE_HINT`, `HELLO_HINT` | reworded: a visible line, the rest in the tooltip |
+| `CAP_HINT` | visible, with GuildSpy loaded only |
+| `WHATSNEW_HINT`, `MAINS_HINT`, `OPEN_DIRECTORY_HINT`, `ARMORY_HINT`, `ARMORY_SHEET_HINT`, `MAP_HINT`, `MAP_SHOWN_HINT`, `GROUP_BOARD_HINT`, `GROUP_LISTED_TOAST_HINT`, `COREINV_HINT`, `COREINV_SWAP_HINT`, the four `CRAFTERS_..._HINT`, `ITEMNAMES_HINT`, `UPDATE_NOTICE_HINT` | their setting's tooltip |
+| `GROUP_ALERTS_HINT` | the tooltip of both alerts |
+| `GROUP_LISTED_HINT`, `GROUP_LISTED_RANKS_HINT`, `COREINV_BEFORE_HINT` | a short visible line in their panel |
+| **PR 3** | |
+| `ALTS_HINT` | a visible line (section 1), the rest in the tooltip |
+| `ALTS_CHARS_HINT`, `CONSO_SOURCE`, `BANK_LEAD_HINT`, `BANK_CONSENTS_NONE`, `BANK_RIGHTS`, the bank guild's state | visible, shortened where they can be |
+| `CHAT_HINT`, `RAID_TOOLS_HINT`, `CONSO_HINT`, `BANK_HINT`, `BANK_CONSENTS_HINT` | the tooltip; what section 1 lists stays visible |
 
 ## 7. Left out
 

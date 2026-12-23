@@ -245,25 +245,27 @@ SlashCmdList.PARSEPARTOUT("erreurs")
 check(has(newChat(), PP.L("RAID_STATE", PP.L("RAID_STATE_ACTIVE", PP.L("RAID_FEATURE_repair")))), "/pp erreurs: the raid helpers' line")
 
 -- The Options page: the switch first, the repair warning under it, greyed
--- with the module off; the threshold's choices greyed with either off.
+-- with the module off; the threshold greyed with either off.
 local page
 for _, p in ipairs(PP.Options._test.pages) do if p.key == "OPTIONS_RAID" then page = p end end
 check(page ~= nil, "the Options page « Raid et donjons »")
 page.frame:Show()
 local T = PP.Options._test
-check(T.raidHelpers:GetParent() == page.frame and T.raidRepair:GetParent() == page.frame, "  its two switches")
-eq(#T.raidThreshold, 3, "  three thresholds")
+T.raidThreshold:OpenMenu()
+eq(#T.raidThreshold._items, 3, "  three thresholds")
+T.raidThreshold:CloseMenu()
 PP.Settings.SetRaidHelpers(false)
 check(not T.raidRepair:IsEnabled(), "  module off: the repair switch greyed")
-check(not T.raidThreshold[1]:IsEnabled(), "  and the thresholds")
+check(not T.raidThreshold:IsEnabled(), "  and the threshold")
 PP.Settings.SetRaidHelpers(true)
-check(T.raidRepair:IsEnabled() and T.raidThreshold[1]:IsEnabled(), "  on: live")
+check(T.raidRepair:IsEnabled() and T.raidThreshold:IsEnabled(), "  on: live")
 PP.Settings.SetRaidRepair(false)
-check(not T.raidThreshold[2]:IsEnabled(), "  repair off: the thresholds greyed")
+check(not T.raidThreshold:IsEnabled(), "  repair off: the threshold greyed")
 PP.Settings.SetRaidRepair(true)
-T.raidThreshold[3]._scripts.OnClick(T.raidThreshold[3])
+T.raidThreshold:OpenMenu()
+WoW.pickMenu(T.raidThreshold, 3)
 eq(PP.db.raidRepairThreshold, 75, "  a click picks 75")
-check(T.raidThreshold[3]:GetChecked() and not T.raidThreshold[2]:GetChecked(), "  and checks it alone")
+check(T.raidThreshold._items[3].selected() and not T.raidThreshold._items[2].selected(), "  and marks it alone")
 PP.Settings.SetRaidRepairThreshold(50)
 page.frame:Hide()
 

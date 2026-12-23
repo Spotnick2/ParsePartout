@@ -52,7 +52,35 @@ function Methods.ScrollToNearest(w, i) w._nearest = w._nearest or {}; w._nearest
 -- A WowStyle1DropdownTemplate's menu (DropdownButtonMixin:SetupMenu): the
 -- generator, run by a test with a fake root; GenerateMenu re-reads the selection.
 function Methods.SetupMenu(w, fn) w._menu = fn end
-function Methods.GenerateMenu(w) w._generated = (w._generated or 0) + 1 end
+-- A description put on an open menu replaces it under the player's click
+-- (DropdownButton.lua, RegisterMenu): counted in _replaced.
+function Methods.GenerateMenu(w)
+    w._generated = (w._generated or 0) + 1
+    if w._open then w._replaced = (w._replaced or 0) + 1 end
+end
+-- Its life: opening regenerates it, and only while enabled; closing fires
+-- OnMenuClose (DropdownButton.lua:88 and :108-141).
+function Methods.IsMenuOpen(w) return w._open == true end
+function Methods.OpenMenu(w)
+    if w._open or not w:IsEnabled() then return end
+    w:GenerateMenu()
+    w._items = {}
+    w._menu(w, { CreateRadio = function(_, text, isSelected, pick)
+        w._items[#w._items + 1] = { text = text, selected = isSelected, pick = pick }
+    end })
+    w._open = true
+end
+function Methods.CloseMenu(w)
+    if not w._open then return end
+    w._open = false
+    if w._onMenuClose then w._onMenuClose() end
+end
+-- A choice in the open menu: no answer closes it; a truthy one that isn't
+-- MenuResponse.Close or CloseAll leaves it open (Menu.lua:2339-2363).
+function WoW.pickMenu(w, i)
+    local answer = w._items[i].pick()
+    if answer == nil or answer == 3 or answer == 4 then w:CloseMenu() end
+end
 -- Its text when nothing is selected (DropdownSelectionTextMixin:SetDefaultText,
 -- Blizzard_Menu/MenuTemplates.lua:791, in WowStyle1DropdownMixin).
 function Methods.SetDefaultText(w, text) w._defaultText = text end
@@ -89,6 +117,21 @@ end
 WoW.templates.UICheckButtonTemplate = unlessMissing(function(w) w.text = templateFontString(w, "GameFontNormalSmall") end)
 -- CheckButtonTemplates.xml:1-12: its label, parentKey="text", a child of the button.
 WoW.templates.UIRadioButtonTemplate = unlessMissing(function(w) w.text = templateFontString(w, "GameFontNormalSmall") end)
+-- WowStyle1DropdownTemplate (Blizzard_Menu/Mainline/MenuTemplates.xml:3): its
+-- text, cut when _truncated says so; its callbacks (CallbackRegistryMixin).
+WoW.templates.WowStyle1DropdownTemplate = unlessMissing(function(w)
+    w.Text = templateFontString(w, "GameFontHighlight")
+    rawset(w, "RegisterCallback", function(self, event, fn)
+        assert(event == "OnMenuClose", "an event of the dropdown's")
+        self._onMenuClose = fn
+    end)
+end)
+function Methods.IsTruncated(fs) return fs._truncated == true end
+-- A button's hit area past its edges, and its hover kept while disabled.
+function Methods.SetHitRectInsets(w, ...) w._insets = { ... } end
+function Methods.SetMotionScriptsWhileDisabled(w, on) w._hoverDisabled = on == true end
+-- UIPanelScrollFrameTemplate's bar (SecureScrollTemplates.xml:36).
+WoW.templates.UIPanelScrollFrameTemplate = unlessMissing(function(w) w.ScrollBar = CreateFrame("Slider", nil, w) end)
 WoW.templates.UIPanelButtonTemplate = unlessMissing(function(w) w.Text = templateFontString(w, "GameFontNormal") end)
 WoW.templates.RightSideTabTemplate = unlessMissing(function(w) w.Icon = WoW.newWidget("Texture", w) end)
 WoW.templates.PortraitFrameTemplate = unlessMissing(function(w)

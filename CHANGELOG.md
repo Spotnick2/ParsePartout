@@ -3,6 +3,18 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.15.0
+
+- **La page Raid et donjons fait peau neuve :** des encadrés titrés, une option par ligne, et les
+  explications au survol. Elle reprend la page **Appel** : tout ce qui touche l'appel est au même
+  endroit, et le panneau du chef de raid a son propre encadré. Vos réglages ne changent pas.
+
+---
+
+- **The Raids and dungeons page has a new look:** titled panels, one option a line, and the
+  explanations on hover. It takes in the **Ready check** page: everything about the ready check is in
+  one place, and the raid leader's panel has its own box. Your settings don't change.
+
 ## v1.14.0
 
 - **Les panneaux de l'appel se déplacent et se masquent :** vos consommables et vos buffs. Alt + clic
