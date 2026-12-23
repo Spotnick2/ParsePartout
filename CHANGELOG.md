@@ -9,9 +9,9 @@ Release notes are in French first, then English.
   gauche pour les déplacer (leur place est gardée), clic droit pour les masquer jusqu'au prochain
   appel, Alt + clic droit pour les remettre à leur place. Le panneau du chef de raid se ferme aussi
   d'un clic droit.
-- **Le panneau du chef de raid montre les flacons :** combien en ont un, et qui n'en a pas au survol. Et
-  vous choisissez ce qu'il montre : chaque buff de classe, la nourriture, les flacons. Dans Options >
-  Parse Partout > **Appel**.
+- **Le panneau du chef de raid montre les flacons :** qui n'en a pas, avec les buffs et la
+  nourriture. Et vous choisissez ce qu'il montre : chaque buff de classe, la nourriture, le flacon.
+  Dans Options > Parse Partout > **Appel**.
 - **Le panneau du chef de raid :** il attend la vraie fin de l'appel. Une réponse donnée à la toute
   dernière seconde pouvait s'afficher « sans réponse ».
 - **Votre préparation à l'appel :** la Pierre de soins n'est plus vérifiée par défaut, les démonistes
@@ -26,8 +26,8 @@ Release notes are in French first, then English.
 - **The ready check panels move and hide:** your consumables and your buffs. Alt + left-click to move
   them (their place is kept), right-click to hide them until the next ready check, Alt + right-click
   to put them back. The raid leader's panel closes with a right-click too.
-- **The raid leader's panel shows flasks:** how many have one, and who doesn't on hover. And you choose
-  what it shows: each class buff, food, flasks. In Options > Parse Partout > **Ready check**.
+- **The raid leader's panel shows flasks:** who has none, with the buffs and the food. And you
+  choose what it shows: each class buff, food, the flask. In Options > Parse Partout > **Ready check**.
 - **The raid leader's panel:** it waits for the ready check's real end. An answer given at the very
   last second could show as "no answer".
 - **Your preparation at the ready check:** the Healthstone is no longer checked by default, as

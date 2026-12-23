@@ -4,8 +4,7 @@
 --
 -- Two questions apart (the owner's mockup, 2026-12-22): who isn't ready, and what
 -- is missing, by member then by buff. A header counts the ready. With nothing
--- to say, one green line. At the foot, how many have a flask, for information
--- alone (#FLASK). « Tous les joueurs » shows everyone by subgroup. The
+-- to say, one green line. « Tous les joueurs » shows everyone by subgroup. The
 -- dress is the consumables panel's. It's dragged, its place saved (raidLeadPos).
 -- It sends nothing and starts no check.
 
@@ -34,7 +33,6 @@ Panel.NAME = 150       -- a name's width, at most
 Panel.GAP = 18         -- between two columns
 Panel.CELL = 62        -- a buff and its count
 Panel.STRIP = 26       -- their height
-Panel.FLASKS = 24      -- the flasks' line, above it
 Panel.FOOT = 34        -- the button under it all
 Panel.LEAST = 340      -- the panel's width, at least
 
@@ -119,32 +117,6 @@ local function buffTip(c)
     GameTooltip:Show()
 end
 
--- Who has no flask: a line for each subgroup, forty names being too many for one each.
-local function flaskTip(c)
-    local d = c.data
-    if not d then return end
-    local lacks, groups, order = {}, {}, {}
-    for _, row in ipairs(d.rows) do
-        lacks[row] = true
-        local g = row.m.group or 0
-        if not groups[g] then
-            groups[g] = {}
-            order[#order + 1] = g
-        end
-        table.insert(groups[g], paint({ classColor(row.m) }, row.m.label or "?"))
-    end
-    light(c.panel, function(other) return lacks[other.data] == true end)
-    GameTooltip:SetOwner(c, "ANCHOR_BOTTOM")
-    GameTooltip:SetText(#d.rows == 0 and d.unread == 0 and L("LEAD_FLASKS_ALL") or L("LEAD_FLASKS_NONE", #d.rows), 1, 0.82, 0)
-    for _, g in ipairs(order) do
-        local names = table.concat(groups[g], ", ")
-        GameTooltip:AddLine(g > 0 and paint(COLORS.GREY, L("MYBUFFS_GROUP", g) .. "  ") .. names or names, 1, 1, 1, true)
-    end
-    if d.unread > 0 then GameTooltip:AddLine(L("LEAD_FLASKS_UNREAD_TIP", d.unread), COLORS.MIST[1], COLORS.MIST[2], COLORS.MIST[3], true) end
-    GameTooltip:AddLine(L("LEAD_FLASKS_TIP"), COLORS.GREY[1], COLORS.GREY[2], COLORS.GREY[3], true)
-    GameTooltip:Show()
-end
-
 -- A hovered part of the panel `f`: its tooltip and its lit rows go together.
 local function hovered(c, f, show)
     c.panel = f
@@ -201,17 +173,16 @@ local function setIcons(c, row, buffs, x)
     end
 end
 
--- An icon and its count, `size` the icon's.
-local function makeCell(f, show, size)
+local function makeCell(f)
     local c = CreateFrame("Frame", nil, f.body)
-    c:SetSize(Panel.CELL - 4, size + 2)
+    c:SetSize(Panel.CELL - 4, Panel.STRIP - 2)
     c.icon = c:CreateTexture(nil, "ARTWORK")
-    c.icon:SetSize(size, size)
+    c.icon:SetSize(22, 22)
     c.icon:SetPoint("LEFT", 2, 0)
     c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     c.text = c:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    c.text:SetPoint("LEFT", size + 7, 0)
-    return hovered(c, f, show)
+    c.text:SetPoint("LEFT", 29, 0)
+    return hovered(c, f, buffTip)
 end
 
 local function counts(data)
@@ -364,7 +335,6 @@ function Panel.New(closed)
     f.mark:SetPoint("RIGHT", f.fine, "LEFT", -4, 0)
     f.mark:SetAtlas(READY)
     f.buffs = {}                                 -- the strip's cells
-    f.flasks = makeCell(f, flaskTip, 18)
     f.close = CreateFrame("Button", nil, f.body, "UIPanelCloseButton")
     f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
     f.close:SetScript("OnClick", function()
@@ -435,7 +405,7 @@ function Panel.New(closed)
             self.byBuff:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y - 11)
             y = y + 11 + Panel.SUB
             for i, line in ipairs(data.buffs) do
-                local c = self.buffs[i] or makeCell(self, buffTip, 22)
+                local c = self.buffs[i] or makeCell(self)
                 self.buffs[i], c.data = c, line
                 c:ClearAllPoints()
                 c:SetPoint("TOPLEFT", self, "TOPLEFT", x + (i - 1) * Panel.CELL, -y)
@@ -492,19 +462,6 @@ function Panel.New(closed)
             else w, h = issues(self, data, top) end
             width, high = math.max(width, w), top + h
         end
-        local flasks = data.flasks
-        self.flasks.data = flasks
-        self.flasks:SetShown(flasks ~= nil)
-        if flasks then
-            self.flasks.icon:SetTexture(icon("flask"))
-            self.flasks.text:SetText(L("LEAD_FLASKS", flasks.have, flasks.known)
-                .. (flasks.unread > 0 and paint(COLORS.GREY, "  ·  " .. L("LEAD_FLASKS_UNREAD", flasks.unread)) or ""))
-            local w = 27 + math.ceil(self.flasks.text:GetStringWidth())
-            self.flasks:SetWidth(w)
-            self.flasks:ClearAllPoints()
-            self.flasks:SetPoint("TOPLEFT", self, "TOPLEFT", Panel.PAD, -high - 6)
-            width, high = math.max(width, w), high + Panel.FLASKS + 2
-        end
         for i = self.used + 1, #self.cards do
             self.cards[i].data = nil
             self.cards[i]:Hide()
@@ -518,10 +475,10 @@ function Panel.New(closed)
         -- The tooltip up follows what it's about, and the rows it lights.
         light(self, nil)
         local owner = GameTooltip:GetOwner()
-        for show, list in pairs({ [tip] = self.cards, [buffTip] = self.buffs, [flaskTip] = { self.flasks } }) do
+        for _, list in ipairs({ self.cards, self.buffs }) do
             for _, cell in ipairs(list) do
                 if owner == cell then
-                    if cell.data then show(cell) else GameTooltip:Hide() end
+                    if not cell.data then GameTooltip:Hide() elseif list == self.buffs then buffTip(cell) else tip(cell) end
                 end
             end
         end

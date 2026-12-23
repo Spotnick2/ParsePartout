@@ -78,16 +78,16 @@ end
 -- something, then those unread), buffs = { { key, rows } } (who lacks each) }.
 -- A row: { m, kind, answer, missing = the checks' keys, unread }. Its kind is
 -- its answer, but offline or dead first: one who clicked ready and is dead has
--- answered, and still holds the raid up. With `flasks` (the flasks' auras):
--- flasks = { have, known, unread, rows (who has none) }, for information alone:
--- never an issue, and nobody dead, offline or unread is without one.
--- `want(key)`: whether the leader wants that check (no function: all); one they
--- don't is as if it weren't looked for. Who isn't ready is always there.
+-- answered, and still holds the raid up. `flasks`: any of these auras is one
+-- more check, after the food (#282; the chat report has none). `want(key)`:
+-- whether the leader wants a check (no function: all); one they don't is as if
+-- it weren't looked for. Who isn't ready is always there.
 function Lead.Read(c, members, buffs, food, over, timed, flasks, want)
     local connected = {}
     for _, m in ipairs(members) do if not m.offline then connected[#connected + 1] = m end end
-    local checks = {}
-    for _, b in ipairs(Report.Checks(connected, buffs, food)) do
+    local looked, checks = Report.Checks(connected, buffs, food), {}
+    if flasks then looked[#looked + 1] = { key = "flask", ids = flasks } end
+    for _, b in ipairs(looked) do
         if not want or want(b.key) then checks[#checks + 1] = b end
     end
     local out = { rows = {}, counts = {}, attention = {}, prep = {}, buffs = {}, total = #members }
@@ -122,18 +122,6 @@ function Lead.Read(c, members, buffs, food, over, timed, flasks, want)
             if Report.Lacks(row.m, b) then line.rows[#line.rows + 1] = row end
         end
         if #line.rows > 0 then out.buffs[#out.buffs + 1] = line end
-    end
-    if flasks and (not want or want("flask")) then
-        local f, check = { have = 0, known = 0, unread = 0, rows = {} }, { key = "flask", ids = flasks }
-        for _, row in ipairs(out.rows) do
-            if row.m.offline or row.m.dead or not row.m.auras or not row.m.name then f.unread = f.unread + 1
-            else
-                f.known = f.known + 1
-                if Report.Lacks(row.m, check) then f.rows[#f.rows + 1] = row else f.have = f.have + 1 end
-            end
-        end
-        table.sort(f.rows, function(a, b) return byPlace(a, b) end)
-        out.flasks = f
     end
     return out
 end

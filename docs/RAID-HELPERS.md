@@ -1503,11 +1503,10 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
   offline, late or unknown keeps it from appearing (F7).
 - **« Tous les joueurs (40) »** shows everyone by subgroup, with marks and icons, and
   « Problèmes seulement » goes back; the choice lasts the session.
-- **« Flacons : 14/18 · non lus : 2 »** (#282, the raid leader's ask, 2026-12-22), one line at the foot
-  of every view: any flask's aura (`ConsumablesData.FLASKS`), who has none by subgroup on hover. For
-  information alone: its absence isn't a fault as a missing Fortitude is, so it makes nobody « à
-  surveiller » and doesn't keep the green line away. The dead, the offline and the unread are
-  « non lus », never without one.
+- **The flask is one more check** (#282, the raid leader's ask, 2026-12-22), after the food: any
+  flask's aura (`ConsumablesData.FLASKS`), an icon on the rows and in « Manquants par buff » like the others
+  (the owner, over a line of its own at the foot). So a member without one is listed, and the green
+  line waits for everyone's: a leader who doesn't expect flasks unticks it.
 - **What it shows is the leader's choice** (#282, the owner, 2026-12-22): a tick for each class buff, food and
   flasks on the « Appel » page, all on by default (`Settings.RAID_LEAD_SHOWS`). One unticked is as if it
   weren't looked for: no icon, no count, no issue. The answers always show. A change redraws the check

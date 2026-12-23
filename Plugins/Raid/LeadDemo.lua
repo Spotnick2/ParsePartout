@@ -57,7 +57,7 @@ function Demo.Read()
             elseif i == 8 then m.auras = nil
             elseif i == 10 then m.dead = true end
         end
-        if m.auras and i % 3 ~= 0 then                                       -- two of three with a flask
+        if m.auras and (fine or i % 3 ~= 0) then                             -- two of three with a flask
             local own = { [next(PP.ConsumablesData.FLASKS)] = true }
             for id in pairs(m.auras) do own[id] = true end
             m.auras = own

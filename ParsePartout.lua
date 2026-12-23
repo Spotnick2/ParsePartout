@@ -470,7 +470,7 @@ Settings.RAID_LEAD_SHOWS = {
     { key = "intellect", setting = "raidLeadIntellect", name = "RAID_REPORT_intellect" },
     { key = "blessing", setting = "raidLeadBlessing", name = "RAID_REPORT_blessing" },
     { key = "food", setting = "raidLeadFood", name = "RAID_REPORT_food" },
-    { key = "flask", setting = "raidLeadFlasks", name = "OPTIONS_RAID_LEAD_FLASKS" },
+    { key = "flask", setting = "raidLeadFlasks", name = "RAID_REPORT_flask" },
 }
 function Settings.SetRaidLeadShow(setting, on)
     setOnByDefault(setting, on)
