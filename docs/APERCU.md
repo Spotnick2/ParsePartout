@@ -88,8 +88,8 @@ those characters**.
 
 - **`/pp` window:** the game's own bottom tabs, **Annuaire** and **Aperçu** (`PanelTabButtonTemplate`, as the bank window). The window's
   clamp insets grow so the tabs stay on screen.
-- **Guild window:** the same two tabs under it (the owner, 2026-12-23, after a button in the top row), children of our own host, so nothing
-  is added to Blizzard's frame and they go with our panel.
+- **Guild window:** one more button in the panel's top row, **Aperçu**, which reads **Annuaire** while the overview shows (the owner, 2026-12-23:
+  kept over bottom tabs there, to look at again when there are more views). No tab on Blizzard's frame.
 - **Each window keeps its own view for the session** (the owner, 2026-12-23; one shared view at first), in `Annuaire`, never saved: each starts on the
   directory. A who list ends when the panel changes window. Both hosts derive their
   controls from it on mount, view change, setting change and language change, the tabs' widths measured again; the hidden host too.
@@ -105,7 +105,7 @@ those characters**.
 | Équipes or Versions clicked in the overview, guild window | the list, then the drawer, in the same click (Versions reads the Guild Information, which only a click may) |
 | Closed and reopened | the window's view kept; the drawers reset by the mount, as today |
 | Opened in the other window | that window's own view; a who list ends |
-| The switch off, the host hidden or not | the who list and the overview end, the sheet closes, the plain list; the tabs go, the clamp insets back. On again: the list |
+| The switch off, the host hidden or not | the who list and the overview end, the sheet closes, the plain list; the tabs and the button go, the clamp insets back. On again: the list |
 
 ## 5. Size
 
@@ -134,7 +134,7 @@ the rest. Team names in the header are the short ones (Gris, Orange...), in the 
 ## 7. The switch
 
 `overview`, **on by default**: it is a view the player chooses to open, it alerts nobody and costs nothing closed. It is one of the Annuaire's
-display options, not a module of its own: in Options > Guilde, the Annuaire panel, beside « Afficher les mains » and the default view: « Afficher l'aperçu de la guilde ». Off: no tabs, and the panel goes back to the list.
+display options, not a module of its own: in Options > Guilde, the Annuaire panel, beside « Afficher les mains » and the default view: « Afficher l'aperçu de la guilde ». Off: no tabs, no button, and the panel goes back to the list.
 
 ## 8. Delivery and checks
 

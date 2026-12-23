@@ -14,8 +14,8 @@ Release notes are in French first, then English.
   et les explications au survol.
 - **L'aperçu de la guilde :** une seconde vue de l'annuaire. Les classes de la guilde et de chaque
   équipe dans un même tableau, les métiers, et combien de joueurs sont en ligne. **Cliquez sur un
-  nombre** pour voir qui, ou cochez **Niveau 60 uniquement**. C'est l'onglet **Aperçu**, sous la
-  fenêtre de `/pp` et sous l'annuaire de la fenêtre de guilde. Pour le masquer : Options > Parse
+  nombre** pour voir qui, ou cochez **Niveau 60 uniquement**. C'est l'onglet **Aperçu** sous la
+  fenêtre de `/pp`, et le bouton **Aperçu** dans la fenêtre de guilde. Pour le masquer : Options > Parse
   Partout > **Guilde**.
 - **Moins de pages :** **Guilde** réunit l'annuaire, l'Armurerie, la carte du monde et le niveau 60.
   **Artisans et objets** réunit les artisans et les noms d'objets. **Raid et donjons** reprend la page
@@ -34,8 +34,8 @@ Release notes are in French first, then English.
   explanations on hover.
 - **The guild overview:** a second view of the directory. The classes of the guild and of each team
   in one table, the professions, and how many players are online. **Click a number** to see who, or
-  tick **Level 60 only**. It's the **Overview** tab, under the `/pp` window and under the guild
-  window's directory. To hide it: Options > Parse Partout > **Guild**.
+  tick **Level 60 only**. It's the **Overview** tab under the `/pp` window, and the **Overview**
+  button in the guild window. To hide it: Options > Parse Partout > **Guild**.
 - **Fewer pages:** **Guild** brings together the directory, the Armory, the world map and level 60.
   **Crafters and items** brings together the crafters and the item names. **Raids and dungeons** takes
   in the **Ready check** page. **Alts and chat** brings together your characters and the mains in chat.

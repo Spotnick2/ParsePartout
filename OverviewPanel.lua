@@ -213,9 +213,13 @@ function Panel.Hide()
     if frame then frame:Hide() end
 end
 
-local function hideOwnTip()
+-- The cell the tooltip is on, or nil.
+local function tipCell()
     local owner = GameTooltip:GetOwner()
-    if owner and owner.GetParent and owner:GetParent() == frame then GameTooltip:Hide() end
+    return owner and owner.GetParent and owner:GetParent() == frame and owner or nil
+end
+local function hideOwnTip()
+    if tipCell() then GameTooltip:Hide() end
 end
 
 -- Draws the view over the directory's list, for a model, or `why` there is
@@ -225,7 +229,6 @@ function Panel.Show(host, model, cap, why, capOnly)
         build(host)
         frame:SetScript("OnHide", hideOwnTip)
     end
-    hideOwnTip()                                -- a tooltip never keeps an older number
     frame:SetFrameLevel(host:GetFrameLevel() + 2)
     frame:Show()
     local data = model and Overview.Build(model, cap, capOnly)
@@ -241,7 +244,7 @@ function Panel.Show(host, model, cap, why, capOnly)
     for _, part in ipairs(parts) do part:SetShown(data ~= nil) end
     notice:SetText(not data and why or "")
     notice:SetShown(not data)
-    if not data then return end
+    if not data then return hideOwnTip() end
 
     local g = data.guild
     layOut(Panel.Sizes(frame:GetWidth() or 0, frame:GetHeight() or 0), data.max, g)
@@ -290,6 +293,10 @@ function Panel.Show(host, model, cap, why, capOnly)
         fill(b, { prof = b.id }, n, data, Annuaire.Esc(profName(b.id, data)))
         b.count:SetText(n > 0 and tostring(n) or DASH)
     end
+    -- Hovered through a roster read: its tooltip stays, with the new numbers
+    -- (Codex on #296).
+    local hovered = tipCell()
+    if hovered then hovered:GetScript("OnEnter")(hovered) end
 end
 
 Panel._test = {

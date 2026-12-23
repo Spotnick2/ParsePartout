@@ -51,6 +51,7 @@ local panel, win = A.Panel(), W._test.frame()
 local tabs = win.tabs
 eq(A.View(), "list", "each session starts on the list")
 eq(tabs[1]:GetText() .. ", " .. tabs[2]:GetText(), "Annuaire, Aperçu", "two tabs under the window, in French")
+check(not panel.overviewButton:IsShown(), "no button in /pp, it has tabs")
 check(tabs[1]:IsShown() and tabs[1]._locked and not tabs[2]._locked, "  the list's selected")
 check(O._test.frame() == nil, "  nothing built before the first visit")
 local builds, realBuild = 0, PP.Overview.Build
@@ -91,6 +92,33 @@ local tip = {}
 for _, l in ipairs(GameTooltip._lines or {}) do tip[#tip + 1] = type(l) == "table" and (l.text or l[1]) or l end
 check(table.concat(tip, " "):find("alts à relier (1)", 1, true), "the total's tooltip tells the unlinked left out")
 cells().head.count._scripts.OnLeave(cells().head.count)
+-- Hovered through a roster read: it stays, with the new number (Codex on #296).
+local function tipText()
+    local out = {}
+    for _, l in ipairs(GameTooltip._lines or {}) do out[#out + 1] = type(l) == "table" and (l.text or l[1]) or l end
+    return tostring(GameTooltip._text or "") .. " " .. table.concat(out, " ")
+end
+warrior.count._scripts.OnEnter(warrior.count)
+check(tipText():find("Guerrier : 2", 1, true), "a count's tooltip: " .. tipText())
+A.Refresh()
+check(GameTooltip:IsShown() and GameTooltip:GetOwner() == warrior.count, "  an unchanged read: still there")
+WoW.guild.members[4].class = "MAGE"
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(2)
+check(GameTooltip:IsShown() and tipText():find("Guerrier : 1", 1, true), "  a changed one: the new number")
+WoW.guild.members[4].class = "WARRIOR"
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(2)
+click(tabs[1])
+check(not GameTooltip:IsShown(), "  the view left: gone")
+click(tabs[2])
+warrior.count._scripts.OnEnter(warrior.count)
+local model0 = PP.Roster.Model
+PP.Roster.Model = function() return nil, "loading" end
+A.Refresh()
+check(not GameTooltip:IsShown(), "  no numbers any more: gone")
+PP.Roster.Model = model0
+A.Refresh()
 
 --------------------------------------------------------------------------------
 -- A click: who, whatever the saved filters, a search before it and closed sections
@@ -191,7 +219,7 @@ WoW.fire("GUILD_ROSTER_UPDATE")
 WoW.advance(2)
 
 --------------------------------------------------------------------------------
--- The guild window: its own tabs, its own view
+-- The guild window: a button, its own view
 --------------------------------------------------------------------------------
 W.Hide()
 local cf = newCommunitiesFrame()
@@ -199,28 +227,24 @@ WoW.fire("ADDON_LOADED", "Blizzard_Communities")
 cf:UpdateCommunitiesTabs()
 WoW.advance(0)
 PP.GuildTab.Show()
-local host = PP.GuildTab._test.host()
-local gtabs = host.tabs
+local other = panel.overviewButton
 eq(A.HostKind(), "guild", "in the guild window")
 eq(A.View() .. "/" .. A.View("window"), "list/overview", "  its own view: the list, /pp left on the Aperçu")
 check(panel.body:IsShown() and not O._test.frame():IsShown(), "  the list drawn")
-eq(gtabs[1]:GetText() .. ", " .. gtabs[2]:GetText(), "Annuaire, Aperçu", "  the same two tabs")
-check(gtabs[1]._locked and not gtabs[2]._locked, "  the list's selected")
-eq(gtabs[1]:GetParent(), host, "  on our own frame, gone with it")
-eq(gtabs[1]._points[1][2], host, "  and hung from it")
-click(gtabs[2])
-eq(A.View(), "overview", "its second tab: the Aperçu")
-check(gtabs[2]._locked and not gtabs[1]._locked, "  selected")
+check(other:IsShown() and other:GetText() == "Aperçu", "  a button there, that names the other view")
+click(other)
+eq(A.View(), "overview", "clicked: the Aperçu")
+eq(other:GetText(), "Annuaire", "  the button back to the list")
 D.Open("teams")
 eq(A.View(), "list", "an inside drawer: the list first")
 eq(D.Current(), "teams", "  then the drawer")
-check(gtabs[1]._locked, "  the tab follows")
+eq(other:GetText(), "Aperçu", "  the button follows")
 D.Close()                                     -- sliding shut
-click(gtabs[2])
+click(other)
 eq(A.View(), "overview", "back to the Aperçu, a drawer still sliding shut")
 eq(D._test.clip():IsShown() and D._test.clip():GetWidth() > 1, false, "  the drawer gone at once")
 D.Open("teams")
-click(gtabs[2])
+click(other)
 eq(D.Current(), nil, "  an open one too")
 -- The title gives way to the buttons.
 panel._width = 900
@@ -232,7 +256,7 @@ check(not panel.title:IsShown(), "  gone without")
 panel._width = nil
 -- A list of who opened there ends in the other window; each keeps its view.
 click(cells().total.count)
-check(A.ViewState().who ~= nil and gtabs[1]._locked, "who a count is, in the guild window")
+check(A.ViewState().who ~= nil and A.View() == "list", "who a count is, in the guild window")
 PP.GuildTab.Hide()
 closed = 0
 W.Show()
@@ -242,7 +266,7 @@ check(tabs[2]._locked and not tabs[1]._locked, "  its tab right")
 click(tabs[1])
 W.Hide()
 PP.GuildTab.Show()
-click(gtabs[2])
+click(other)
 PP.GuildTab.Hide()
 W.Show()
 eq(A.View() .. "/" .. A.View("guild"), "list/overview", "the other way round too")
@@ -259,7 +283,6 @@ end
 for _, lang in ipairs({ "fr", "en" }) do
     PP.Settings.SetLanguage(lang)
     eq(tabs[2]:GetText(), lang == "fr" and "Aperçu" or "Overview", lang .. ": the tab")
-    eq(gtabs[2]:GetText(), tabs[2]:GetText(), "  the hidden guild window's too")
     for _, size in ipairs({ { 626, 333 }, { 626, 468 }, { 866, 608 } }) do
         f._width, f._height = size[1], size[2]
         A.Refresh()
@@ -312,8 +335,7 @@ eq(rawget(ParsePartoutDB, "overview"), false, "the switch off: saved")
 eq(closed, 1, "  the sheet closed")
 W.Show()
 check(not tabs[1]:IsShown() and not tabs[2]:IsShown(), "  no tabs")
-check(not gtabs[1]:IsShown() and not gtabs[2]:IsShown(), "  nor under the guild window")
-eq(A.View("guild"), "list", "  whose view ends too")
+eq(A.View("guild"), "list", "  the guild window's view ends too")
 eq(insets, 0, "  nor their room under the window")
 check(A.ViewState().who == nil and panel.online:IsShown() and panel.body:IsShown(), "  the plain list")
 A.ShowView("overview")
@@ -329,7 +351,13 @@ check(tabs[2]:IsShown() and A.View() == "list", "  the tabs back, on the list")
 click(tabs[2])
 PP.Settings.SetOverview(false)
 check(panel.body:IsShown() and not O._test.frame():IsShown(), "off while it shows: the list at once")
+W.Hide()
+PP.GuildTab.Show()
+check(not other:IsShown(), "  no button in the guild window either")
 PP.Settings.SetOverview(true)
+check(other:IsShown(), "  back with it")
+PP.GuildTab.Hide()
+W.Show()
 
 A.ShowWho({ class = "WARRIOR" })
 WoW.guild.name = "Autre Guilde"

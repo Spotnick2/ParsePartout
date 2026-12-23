@@ -237,8 +237,7 @@ local function endWho()
 end
 
 local function viewChanged()
-    PP.Window.Refresh()         -- the bottom tabs, both windows'
-    PP.GuildTab.Refresh()
+    PP.Window.Refresh()         -- its bottom tabs
     Annuaire.Refresh()
 end
 
@@ -835,6 +834,13 @@ local function build()
     bank:SetSize(96, 22)
     bank:SetScript("OnClick", function() PP.BankPanel.Toggle() end)
     panel.bank = bank
+    -- The other view (#294), in the guild window; ParsePartout's own has tabs.
+    local overview = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    overview:SetSize(96, 22)
+    overview:SetScript("OnClick", function()
+        Annuaire.ShowView(Annuaire.View() == "overview" and "list" or "overview")
+    end)
+    panel.overviewButton = overview
 
     local search = CreateFrame("EditBox", nil, panel, "SearchBoxTemplate")
     search:SetSize(170, 20)
@@ -914,7 +920,6 @@ function Annuaire.Mount(host, level, kind, edge)
     if not panel then build() end
     if kind ~= hostKind then endWho() end       -- that list belongs to the window it was opened in
     hostKind = kind
-    PP.GuildTab.Refresh()
     panel:SetParent(host)
     panel:ClearAllPoints()
     panel:SetAllPoints(host)
@@ -1058,10 +1063,10 @@ local function layOutControls(model, overview)
 end
 
 -- The title gives way to the buttons: hidden when it doesn't fit beside them
--- (four, in a narrow guild window).
+-- (five in the guild window, in French).
 local function layOutTitle()
     local shown = 0
-    for _, b in ipairs({ panel.versions, panel.teams, panel.groups, panel.bank }) do
+    for _, b in ipairs({ panel.versions, panel.teams, panel.groups, panel.bank, panel.overviewButton }) do
         if b:IsShown() then shown = shown + 1 end
     end
     local w = panel:GetWidth() or 0
@@ -1097,6 +1102,11 @@ function Annuaire.Refresh()
         panel.teams:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -10, -12)
     end
     local overview = Annuaire.View() == "overview"
+    panel.overviewButton:SetText(L(overview and "TAB_LIST" or "TAB_OVERVIEW"))
+    panel.overviewButton:SetShown(hostKind == "guild" and Annuaire.OverviewOn())
+    panel.overviewButton:ClearAllPoints()
+    panel.overviewButton:SetPoint("RIGHT", (panel.bank:IsShown() and panel.bank) or (panel.groups:IsShown() and panel.groups)
+        or panel.teams, "LEFT", -6, 0)
     layOutTitle()
     local open = PP.Drawers.Current()
     if open == "teams" then panel.teams:LockHighlight() else panel.teams:UnlockHighlight() end
