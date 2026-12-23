@@ -135,11 +135,14 @@ function Report.Checks(members, buffs, food)
     return checks
 end
 
--- Whether a member is known to lack a check: alive, read and named; Intellect
--- only on the mana classes.
+-- Whether a check is looked for on a member: Intellect only on the mana classes.
+function Report.Applies(m, b)
+    return b.key ~= "intellect" or Report.MANA[m.class] == true
+end
+
+-- Whether a member is known to lack a check: alive, read and named.
 function Report.Lacks(m, b)
-    if b.key == "intellect" and not Report.MANA[m.class] then return false end
-    return not m.dead and m.auras ~= nil and m.name ~= nil and not hasAny(m.auras, b.ids)
+    return Report.Applies(m, b) and not m.dead and m.auras ~= nil and m.name ~= nil and not hasAny(m.auras, b.ids)
 end
 
 -- Who is missing what. `buffs`: BuffsData.BUFFS ({ key, class, ids }),

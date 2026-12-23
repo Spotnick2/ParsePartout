@@ -52,8 +52,8 @@ local LOOK = {
 local SPELL = { fortitude = 10938, wild = 9885, intellect = 10157, blessing = 20217, food = 19705,
     flask = 17628 }                              -- Supreme Power's
 
-local function icon(key)
-    local ok, tex = pcall(C_Spell.GetSpellTexture, SPELL[key])
+local function icon(key)                         -- a check's, or a spell id's own
+    local ok, tex = pcall(C_Spell.GetSpellTexture, SPELL[key] or key)
     return ok and tex or 134400                  -- INV_Misc_QuestionMark
 end
 
@@ -96,6 +96,12 @@ local function tip(c)
     if row.unread then GameTooltip:AddLine(L("LEAD_UNREAD_TIP"), COLORS.MIST[1], COLORS.MIST[2], COLORS.MIST[3], true) end
     for _, key in ipairs(row.missing) do
         GameTooltip:AddLine(L("LEAD_MISSING", L("RAID_REPORT_" .. key)), COLORS.RED[1], COLORS.RED[2], COLORS.RED[3])
+    end
+    -- Which flask they have: whether it's the right one is the leader's to judge.
+    if row.flask then
+        local ok, name = pcall(C_Spell.GetSpellName, row.flask)
+        name = ok and type(name) == "string" and name ~= "" and name or L("LEAD_FLASK_UNNAMED")
+        GameTooltip:AddLine(L("LEAD_FLASK", ("|T%s:16|t %s"):format(icon(row.flask), name)), 1, 1, 1)
     end
     GameTooltip:Show()
 end

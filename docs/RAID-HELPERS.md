@@ -1506,7 +1506,8 @@ The owner's mockup (2026-12-22): two questions apart, who holds the raid up and 
 - **The flask is one more check** (#282, the raid leader's ask, 2026-12-22), after the food: any
   flask's aura (`ConsumablesData.FLASKS`), an icon on the rows and in « Manquants par buff » like the others
   (the owner, over a line of its own at the foot). So a member without one is listed, and the green
-  line waits for everyone's: a leader who doesn't expect flasks unticks it.
+  line waits for everyone's: a leader who doesn't expect flasks unticks it. Any flask counts, as the
+  right one depends on the spec; a member's hover shows theirs, its own icon and name, for the leader to judge.
 - **What it shows is the leader's choice** (#282, the owner, 2026-12-22): a tick for each class buff, food and
   flasks on the « Appel » page, all on by default (`Settings.RAID_LEAD_SHOWS`). One unticked is as if it
   weren't looked for: no icon, no count, no issue. The answers always show. A change redraws the check

@@ -76,7 +76,8 @@ end
 -- offline apart; the dead by what they answered), rows (everyone, who
 -- holds the raid up first), attention (the rows not ready), prep (those lacking
 -- something, then those unread), buffs = { { key, rows } } (who lacks each) }.
--- A row: { m, kind, answer, missing = the checks' keys, unread }. Its kind is
+-- A row: { m, kind, answer, missing = the checks' keys, unread, flask = the
+-- aura of the one they have, when that check is wanted }. Its kind is
 -- its answer, but offline or dead first: one who clicked ready and is dead has
 -- answered, and still holds the raid up. `flasks`: any of these auras is one
 -- more check, after the food (#282; the chat report has none). `want(key)`:
@@ -95,9 +96,13 @@ function Lead.Read(c, members, buffs, food, over, timed, flasks, want)
         local row = { m = m, answer = answer(c, m, over, timed), missing = {} }
         row.kind = m.offline and "offline" or m.dead and "dead" or row.answer
         if not m.offline and not m.dead then
-            row.unread = #checks > 0 and (not m.auras or not m.name)
+            row.unread = false                   -- only for a check that applies to them
             for _, b in ipairs(checks) do
+                if Report.Applies(m, b) and (not m.auras or not m.name) then row.unread = true end
                 if Report.Lacks(m, b) then row.missing[#row.missing + 1] = b.key end
+                if b.key == "flask" then
+                    for id in pairs(m.auras or {}) do if flasks[id] then row.flask = id end end
+                end
             end
         end
         local said = m.offline and "offline" or row.answer

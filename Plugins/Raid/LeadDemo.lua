@@ -23,6 +23,9 @@ local NAMES = { "Aubépine", "Brasier", "Corvin", "Dentelle", "Écorce", "Farand
     "Jonquille", "Korrigan", "Luciole", "Mirabelle", "Noisetier", "Ondine", "Pivoine", "Quenouille", "Roncier",
     "Sarrasin", "Tisane" }
 local CLASSES = { "PRIEST", "WARRIOR", "MAGE", "DRUID", "ROGUE", "PALADIN", "HUNTER", "WARLOCK", "SHAMAN" }
+local FLASKS = {}
+for id in pairs(PP.ConsumablesData.FLASKS) do FLASKS[#FLASKS + 1] = id end
+table.sort(FLASKS)
 
 function Demo.Read()
     local D, fine = ns.BuffsData, S.scene == "fine"
@@ -58,7 +61,7 @@ function Demo.Read()
             elseif i == 10 then m.dead = true end
         end
         if m.auras and (fine or i % 3 ~= 0) then                             -- two of three with a flask
-            local own = { [next(PP.ConsumablesData.FLASKS)] = true }
+            local own = { [FLASKS[i % #FLASKS + 1]] = true }
             for id in pairs(m.auras) do own[id] = true end
             m.auras = own
         end
