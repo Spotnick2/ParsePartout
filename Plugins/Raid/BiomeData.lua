@@ -3,13 +3,13 @@
 -- wings, by their area id, and the items with a bonus in a biome (#197,
 -- docs/RAID-HELPERS.md section 10.9). Pure data.
 -- Sources: Forever's client tables SpellCastingRequirements, AreaGroupMember,
--- AreaTable, Map, ItemEffect and ItemXItemEffect, 1.60.1.71427.
+-- AreaTable, Map, ItemEffect and ItemXItemEffect, 1.60.1.71619.
 
 local _, ns = ...
 if not ns.ok then return end
 
 ns.BiomeData = {
-    BUILD = "1.60.1.71427",
+    BUILD = "1.60.1.71619",
     ORDER = { "FOREST", "DESERT", "SWAMP", "WASTELAND", "SNOWY", "MOUNTAIN", "HAUNTED", "CAVERN" },
     MAPS = {
         [33] = { "FOREST", "HAUNTED" },  -- Shadowfang Keep
