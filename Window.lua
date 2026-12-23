@@ -50,6 +50,46 @@ end
 
 function Window.IsMaximized() return savedWindow().max == true end
 
+-- A tab under a window (PanelTabButtonTemplate), sized to its text: its width.
+-- The bank window's are these too.
+function Window.TabWidth(btn)
+    local resize = rawget(_G, "PanelTemplates_TabResize")
+    if type(resize) == "function" and btn.Text then pcall(resize, btn, 0) end
+    local w = btn:GetWidth()
+    if type(w) ~= "number" or w < 40 then
+        local fs = btn:GetFontString()
+        w = (fs and fs:GetStringWidth() or 100) + 40
+        btn:SetWidth(w)
+    end
+    return w
+end
+
+function Window.SelectTab(btn, on)
+    local fn = rawget(_G, on and "PanelTemplates_SelectTab" or "PanelTemplates_DeselectTab")
+    if type(fn) == "function" and btn.LeftActive and pcall(fn, btn) then return end
+    if on then btn:LockHighlight() else btn:UnlockHighlight() end
+end
+
+-- The directory's two views (#294): this window's tabs, following its own
+-- Annuaire.View; gone with the overview's switch.
+Window.TABS_H = 32          -- below the frame, kept on screen
+local VIEWS = { { "list", "TAB_LIST" }, { "overview", "TAB_OVERVIEW" } }
+local function placeTabs()
+    local on, x = PP.Annuaire.OverviewOn(), 11
+    for i, v in ipairs(VIEWS) do
+        local tab = frame.tabs[i]
+        tab:SetShown(on)
+        if on then
+            tab:SetText(PP.L(v[2]))
+            tab:ClearAllPoints()
+            tab:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, -30)
+            x = x + Window.TabWidth(tab) + 1
+            Window.SelectTab(tab, PP.Annuaire.View("window") == v[1])
+        end
+    end
+    frame:SetClampRectInsets(0, 0, 0, on and -Window.TABS_H or 0)
+end
+
 local function build()
     local f, native = API.SafeFrame("Frame", UIParent, "PortraitFrameTemplate", "PortraitContainer", FRAME_NAME)
     f:SetSize(Window.WIDTH, Window.HEIGHT)
@@ -104,17 +144,25 @@ local function build()
     content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
     content:SetFrameLevel(f:GetFrameLevel() + 2)
     f.content = content
+    f.tabs = {}
+    for i, v in ipairs(VIEWS) do
+        local tab = CreateFrame("Button", FRAME_NAME .. "Tab" .. i, f, "PanelTabButtonTemplate")
+        tab:SetScript("OnClick", function() PP.Annuaire.ShowView(v[1]) end)
+        f.tabs[i] = tab
+    end
     -- Every text re-read on every show: the language can change meanwhile.
     f:SetScript("OnShow", Window.Refresh)
     return f
 end
 
--- The title in the current language; the language setting calls it too.
+-- The title and the tabs in the current language; the language setting and a
+-- change of view call it too.
 function Window.Refresh()
     if not frame then return end
     local title = PP.L("ANNUAIRE_TITLE")
     if frame.native and frame.SetTitle then frame:SetTitle(title)
     elseif frame.fallbackTitle then frame.fallbackTitle:SetText(title) end
+    placeTabs()
 end
 
 function Window.Get()

@@ -112,6 +112,8 @@ page("OPTIONS_GUILD", function(f)
     local directory = Kit.Panel(body, "OPTIONS_ANNUAIRE")
     Kit.Check(directory, { name = "showMains", text = "FILTER_MAINS", tip = "OPTIONS_MAINS_HINT",
         get = on("showMains"), set = S.SetShowMains })
+    Kit.Check(directory, { name = "overview", text = "OPTIONS_OVERVIEW", tip = "OPTIONS_OVERVIEW_HINT",
+        get = on("overview"), set = S.SetOverview })
     Kit.Check(directory, { name = "openOnDirectory", text = "OPTIONS_OPEN_DIRECTORY", tip = "OPTIONS_OPEN_DIRECTORY_HINT",
         get = ticked("openOnDirectory"), set = S.SetOpenOnDirectory })
 

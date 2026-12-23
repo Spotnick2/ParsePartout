@@ -10,7 +10,11 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.14.0** (2026-12-22: the flasks on the leader's ready check panel and the leader's choice
+**Status: v1.15.0** (2026-12-23: the raid helpers and raid invites off for everyone, turned on in the
+« Modules à activer » panel, #291, PRs #292, #295; the Aperçu, the guild and each team at a glance,
+#294, PR #296; the settings on the new kit, sixteen pages to ten, #285, PRs #288, #289, #290, #293;
+the Real's bosses from GlassPearls' list alone, #286, PR #287).
+v1.14.0 (2026-12-22: the flasks on the leader's ready check panel and the leader's choice
 of what it checks, #282, PR #283; the ready check panels moved and hidden, #276, PR #277; the
 leader's panel waits for the check's real end, #278, PR #279; the Healthstone off by default, #280,
 PR #281; an alt's main as they join or leave the guild, PR #275).
@@ -146,8 +150,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Theme.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `BankTabs.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `RaidGate.lua` → `ConsumablesData.lua` → `Consumables.lua` → `ConsumablesOwn.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` → `BankLive.lua` →
-`GroupesLive.lua` → `Annuaire.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `BankPanel.lua` → `BankDemo.lua` → `BankGuildTab.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
+`Versions.lua` → `Overview.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `BankTabs.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `RaidGate.lua` → `ConsumablesData.lua` → `Consumables.lua` → `ConsumablesOwn.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` → `BankLive.lua` →
+`GroupesLive.lua` → `Annuaire.lua` → `OverviewPanel.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `BankPanel.lua` → `BankDemo.lua` → `BankGuildTab.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `OptionsKit.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
@@ -196,6 +200,13 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
     (#24, off by default) makes the directory the default view: each opening of the window owes
     it, shown a frame after our tab is first there (also when the guild's club arrives after the
     window opened), unless a side tab is clicked first).
+- The Aperçu (#294), `docs/APERCU.md`, the directory's second view: **`Overview.lua`** (pure: players by
+  class, each team by class, professions by character; `Who`, the characters a count is, from the same
+  loops, so a number and its list can't disagree), **`OverviewPanel.lua`** (the table, sized to fit both
+  hosts without scrolling). `Annuaire.View`/`ShowView`/`ShowWho`: each window's own view for the session,
+  switched by bottom tabs in ours and a button in the guild window; the list a click opens
+  is `Flatten`'s `st.who`, and writes nothing saved. Its switch `overview`, on by default, a display
+  option of the Annuaire. Tests: `tests\test_overview.lua`, `tests\test_overview_ui.lua`.
 - The group board (#6), `docs/GROUPES.md`: **`GroupesLive.lua`** (builds the core on the client:
   its dependencies, the board's `Comm.On`, group events, the tick, the kill switch `groupBoard`
   and its drain; `Source()` is what the panel draws, the live board or the demo's; a new

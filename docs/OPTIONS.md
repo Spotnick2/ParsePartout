@@ -70,12 +70,10 @@ plugins stay ticked in the client's AddOns list: our switches decide, so a playe
 there. While the raid helpers are off, Préparation au combat and Barre d'outils de raid say so at their
 top. The Armory pack is a separate download and keeps its default.
 
-**Who used one keeps it**, once per account (`keepUsedPlugins` in ParsePartout.lua, the marker
-`pluginsOptIn`): the raid helpers for a helper turned on, a finer setting changed, a
-panel dragged or a character's own consumables settings; the raid invites for a team picked, a run made
-or a setting changed. A row's own Inviter button saves nothing, so its users tick the module again. A module saved
-off stays off. The marker matters: without it, a player who turns the raid helpers off with the bar
-still ticked would get them back at the next login.
+**Off for everyone at the update**, those who used one included (the owner, 2026-12-23): What's new says
+they are off and where to turn them on. An older version never saved the two switches on (it was their
+default), so the new default reaches everyone. Everything under a switch is kept: turned on again, a
+module comes back as the player had set it.
 
 ### Raid et donjons, the page that prompted this
 

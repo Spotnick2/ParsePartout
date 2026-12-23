@@ -7,7 +7,8 @@
 -- client's language.
 --
 -- The rules are Directory.lua's; this file only draws Directory.Flatten's
--- items. The drawers (Équipes, Versions) are Drawers.lua's.
+-- items. The drawers (Équipes, Versions) are Drawers.lua's, the second view,
+-- the Aperçu (#294), OverviewPanel.lua's.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -156,9 +157,15 @@ function Annuaire.SortBy(by)
     Annuaire.Refresh()
 end
 
--- The state Directory.Flatten reads.
+-- The state Directory.Flatten reads. Showing who an Aperçu's count is (#294),
+-- only those characters, one row each, whatever the saved filters.
 function Annuaire.ViewState(model)
     local s = saved()
+    if view.who then
+        return { search = view.search, online = false, cap = false, mains = false,
+                 who = (PP.Overview.Who(model or PP.Roster.Model(), view.who)),
+                 expanded = {}, open = s.people, sort = Annuaire.Sort() }
+    end
     return { search = view.search, online = s.online == true, cap = s.cap == true, mains = Annuaire.ShowMains(),
              expanded = Annuaire.Expanded(model or PP.Roster.Model()), open = s.people, sort = Annuaire.Sort() }
 end
@@ -194,6 +201,87 @@ function Annuaire.TogglePerson(guid)
 end
 
 function Annuaire.LastTeam() return view.lastTeam end
+
+--------------------------------------------------------------------------------
+-- The two views (#294, docs/APERCU.md): the list and the Aperçu, for the
+-- session, never saved. `view.overview[host]`: the Aperçu shows in that
+-- window, each keeping its own (the owner, 2026-12-23). `view.who`: the
+-- list shows only who one of its counts is ({ class, team, prof, level }).
+-- `view.capOnly`: the Aperçu's table counts the level cap only.
+--------------------------------------------------------------------------------
+
+function Annuaire.OverviewOn() return PP.db ~= nil and PP.db.overview ~= false end
+-- The view of a window ("window" or "guild"), else of the one the panel is in.
+function Annuaire.View(kind)
+    local o = view.overview
+    return o and o[kind or hostKind or "window"] and Annuaire.OverviewOn() and "overview" or "list"
+end
+local function setOverview(on)
+    view.overview = view.overview or {}
+    view.overview[hostKind or "window"] = on or nil
+end
+
+local function clearSearch()
+    view.search = ""
+    if panel then panel.search:SetText("") end
+    view.toTop = true           -- after it: its OnTextChanged redraws the list
+end
+
+-- Leaving that list: its search goes with it, and the Armory sheet, whose
+-- selection is one of its rows.
+local function endWho()
+    if not view.who then return end
+    view.who = nil
+    clearSearch()
+    PP.ArmoryDrawer.Hide()
+end
+
+local function viewChanged()
+    PP.Window.Refresh()         -- its bottom tabs
+    Annuaire.Refresh()
+end
+
+function Annuaire.ShowView(name)
+    local overview = name == "overview" and Annuaire.OverviewOn()
+    endWho()
+    setOverview(overview)
+    if overview then
+        PP.ArmoryDrawer.Hide()
+        -- Inside the guild window a drawer takes the view's width; one still
+        -- sliding shut too.
+        if PP.Drawers.Mode() == "inside" then PP.Drawers.Close(true) end
+    end
+    viewChanged()
+end
+
+function Annuaire.ShowWho(what)
+    if not Annuaire.OverviewOn() then return end
+    endWho()
+    setOverview(false)
+    view.who = what
+    clearSearch()
+    viewChanged()
+end
+
+-- The Aperçu's « Niveau 60 uniquement ».
+function Annuaire.SetOverviewCap(on)
+    view.capOnly = on == true or nil
+    Annuaire.Refresh()
+end
+
+function Annuaire.EndWho()
+    endWho()
+    viewChanged()
+end
+
+-- The switch: off, the plain list, also while the panel is hidden.
+function Annuaire.OverviewChanged()
+    if not Annuaire.OverviewOn() then
+        endWho()
+        view.overview = nil
+    end
+    viewChanged()
+end
 
 --------------------------------------------------------------------------------
 -- Text helpers
@@ -447,7 +535,8 @@ local function buildRow(row)
             end
             return
         end
-        if el.kind == "header" then Annuaire.ToggleSection(el.key)
+        if el.kind == "header" then
+            if not el.passive then Annuaire.ToggleSection(el.key) end
         elseif PP.ArmoryDrawer.On() then
             hideTip()
             PP.ArmoryDrawer.Toggle(el)                  -- #134: the row inspects
@@ -586,7 +675,8 @@ function Annuaire.InitRow(row, el)
         for _, k in ipairs({ "hLeft", "hRight", "hMiddle" }) do row[k]:SetVertexColor(c[1], c[2], c[3]) end
         row.toggle:SetTexture(el.open and ART.minus or ART.plus)
         row.hName:SetText(L("SECTION_" .. el.key))
-        row.hCount:SetText(count(el))
+        row.toggle:SetShown(not el.passive)
+        row.hCount:SetText(el.passive and "" or count(el))
         return
     end
     local alt, person = el.kind == "alt", el.kind == "person"
@@ -678,7 +768,7 @@ local function colHeader(bar, sortKey)
         GameTooltip:AddLine(L("SORT_HINT"), nil, nil, nil, true)
         -- The Direction's own order: by rank, or by name with one row per
         -- character (Codex, #44).
-        GameTooltip:AddLine(L(Annuaire.ShowMains() and "SORT_DIRECTION" or "SORT_DIRECTION_NAMES"), nil, nil, nil, true)
+        GameTooltip:AddLine(L(not view.who and Annuaire.ShowMains() and "SORT_DIRECTION" or "SORT_DIRECTION_NAMES"), nil, nil, nil, true)
         GameTooltip:Show()
     end)
     h:SetScript("OnLeave", hideTip)
@@ -744,6 +834,13 @@ local function build()
     bank:SetSize(96, 22)
     bank:SetScript("OnClick", function() PP.BankPanel.Toggle() end)
     panel.bank = bank
+    -- The other view (#294), in the guild window; ParsePartout's own has tabs.
+    local overview = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    overview:SetSize(96, 22)
+    overview:SetScript("OnClick", function()
+        Annuaire.ShowView(Annuaire.View() == "overview" and "list" or "overview")
+    end)
+    panel.overviewButton = overview
 
     local search = CreateFrame("EditBox", nil, panel, "SearchBoxTemplate")
     search:SetSize(170, 20)
@@ -762,6 +859,16 @@ local function build()
     local cap = checkbox(panel)
     cap:SetScript("OnClick", function(self) Annuaire.SetFilter("cap", self:GetChecked()) end)
     panel.cap = cap
+    -- In their place while the list shows who a count is (#294).
+    local all = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    all:SetSize(120, 22)
+    all:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -10, -Annuaire.CONTROLS_Y + 1)
+    all:SetScript("OnClick", function() Annuaire.EndWho() end)
+    panel.whoAll = all
+    panel.whoText = font(panel, "GameFontNormal", "LEFT")
+    panel.whoText:SetPoint("LEFT", search, "RIGHT", 14, 0)
+    panel.whoText:SetPoint("RIGHT", all, "LEFT", -8, 0)
+    panel.whoText:SetWordWrap(false)
 
     -- The list's area: the column headers, then the list. The inside drawer
     -- narrows both (Drawers.lua).
@@ -811,6 +918,7 @@ end
 -- guild window's tab). `edge` is the frame an outside drawer slides from.
 function Annuaire.Mount(host, level, kind, edge)
     if not panel then build() end
+    if kind ~= hostKind then endWho() end       -- that list belongs to the window it was opened in
     hostKind = kind
     panel:SetParent(host)
     panel:ClearAllPoints()
@@ -894,7 +1002,9 @@ end
 
 local function setItems(items)
     local constants = rawget(_G, "ScrollBoxConstants")
-    panel.box:SetDataProvider(CreateDataProvider(items), constants and constants.RetainScrollPosition)
+    local keep = not view.toTop         -- another list (#294) starts at its top
+    view.toTop = nil
+    panel.box:SetDataProvider(CreateDataProvider(items), keep and constants and constants.RetainScrollPosition or false)
 end
 
 -- The list's width changed (the inside drawer sliding, the window maximized):
@@ -935,6 +1045,35 @@ local function layOutFilters()
     panel.cap:SetPoint("LEFT", panel.mains, "RIGHT", w2 + 10, 0)
 end
 
+-- The row above the list: the search with the filters, or with who is shown
+-- (#294); nothing in the Aperçu.
+local function layOutControls(model, overview)
+    local who = view.who
+    for _, cb in ipairs({ panel.online, panel.mains, panel.cap }) do cb:SetShown(not overview and not who) end
+    panel.search:SetShown(not overview)
+    panel.whoAll:SetShown(who ~= nil)
+    panel.whoText:SetShown(who ~= nil)
+    if overview then return end
+    if not who then return layOutFilters() end
+    panel.search:SetWidth(170)
+    panel.whoAll:SetText(L("OVERVIEW_SHOW_ALL"))
+    local n = 0
+    for _ in pairs(panel.st.who) do n = n + 1 end
+    panel.whoText:SetText(L("OVERVIEW_WHO", PP.OverviewPanel.Label(who, model and PP.Overview.Build(model)), n))
+end
+
+-- The title gives way to the buttons: hidden when it doesn't fit beside them
+-- (five in the guild window, in French).
+local function layOutTitle()
+    local shown = 0
+    for _, b in ipairs({ panel.versions, panel.teams, panel.groups, panel.bank, panel.overviewButton }) do
+        if b:IsShown() then shown = shown + 1 end
+    end
+    local w = panel:GetWidth() or 0
+    local room = w - (hostKind == "guild" and 48 or 60) - 10 - shown * (96 + 6)
+    panel.title:SetShown(w <= 0 or (panel.title:GetUnboundedStringWidth() or 0) <= room)
+end
+
 -- Redraws every text and the list. Cheap enough to run on each roster read
 -- (one a second at most, Roster.lua) while the panel is shown.
 function Annuaire.Refresh()
@@ -962,6 +1101,13 @@ function Annuaire.Refresh()
     else
         panel.teams:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -10, -12)
     end
+    local overview = Annuaire.View() == "overview"
+    panel.overviewButton:SetText(L(overview and "TAB_LIST" or "TAB_OVERVIEW"))
+    panel.overviewButton:SetShown(hostKind == "guild" and Annuaire.OverviewOn())
+    panel.overviewButton:ClearAllPoints()
+    panel.overviewButton:SetPoint("RIGHT", (panel.bank:IsShown() and panel.bank) or (panel.groups:IsShown() and panel.groups)
+        or panel.teams, "LEFT", -6, 0)
+    layOutTitle()
     local open = PP.Drawers.Current()
     if open == "teams" then panel.teams:LockHighlight() else panel.teams:UnlockHighlight() end
     if open == "versions" then panel.versions:LockHighlight() else panel.versions:UnlockHighlight() end
@@ -980,9 +1126,12 @@ function Annuaire.Refresh()
     panel.mains:SetChecked(st.mains)
     panel.cap.text:SetText(L("FILTER_CAP", levelCap))
     panel.cap:SetChecked(st.cap)
-    layOutFilters()
+    layOutControls(model, overview)
+    -- Its character no longer one of those shown (#294): the sheet closes.
+    local sheet = PP.ArmoryDrawer.Selected()
+    if st.who and sheet and not sheet.demo and not st.who[sheet.guid] then PP.ArmoryDrawer.Hide() end
 
-    layOut()
+    panel.body:SetShown(not overview)
     local items = {}
     if model and not reason then
         -- Forget the persons no longer in the guild (only on a complete read).
@@ -991,22 +1140,29 @@ function Annuaire.Refresh()
             if not (p and p.guid == guid) then st.open[guid] = nil end
         end
     end
-    if model then
+    local notice = not model and why(guild and reason or (reason == "notours" and reason) or "noguild") or nil
+    if overview then
+        PP.OverviewPanel.Show(panel, model, levelCap, notice, view.capOnly == true)
+    else
+        PP.OverviewPanel.Hide()
+        layOut()
+    end
+    if model and not overview then
         items = Directory.Flatten(model, st, levelCap)
         local odd = false
         for _, it in ipairs(items) do
             if it.kind == "header" then odd = false else odd = not odd; it.odd = odd end
         end
     end
-    panel.items = items
-    setItems(items)
-    panel.colbar:SetShown(#items > 0)
-
-    local empty
-    if not model then empty = why(guild and reason or (reason == "notours" and reason) or "noguild")
-    elseif #items == 0 then empty = st.search:match("%S") and L("EMPTY_SEARCH") or L("EMPTY_FILTERS") end
-    panel.empty:SetText(empty or "")
-    panel.empty:SetShown(empty ~= nil)
+    if not overview then
+        panel.items = items
+        setItems(items)
+        panel.colbar:SetShown(#items > 0)
+        local empty = notice
+        if model and #items == 0 then empty = st.search:match("%S") and L("EMPTY_SEARCH") or L("EMPTY_FILTERS") end
+        panel.empty:SetText(empty or "")
+        panel.empty:SetShown(empty ~= nil)
+    end
     -- The Armory pack's date (#36) after the stamp, alone over a stale list.
     local armory = PP.Armory.FooterText()
     if model and reason then
@@ -1022,7 +1178,10 @@ function Annuaire.Refresh()
     PP.Drawers.Refresh()
 end
 
-PP.Roster.OnChange(function() Annuaire.Refresh() end)
+PP.Roster.OnChange(function(what)
+    if what == "guild" then endWho() end        -- another guild's: nobody clicked there (#294)
+    Annuaire.Refresh()
+end)
 
 Annuaire._test = {
     panel = function() return panel end,

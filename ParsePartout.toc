@@ -28,6 +28,7 @@ Wire.lua
 Version.lua
 Directory.lua
 Versions.lua
+Overview.lua
 Groupes.lua
 GroupesData.lua
 Hello.lua
@@ -60,6 +61,7 @@ BankRecord.lua
 BankLive.lua
 GroupesLive.lua
 Annuaire.lua
+OverviewPanel.lua
 GuildMapData.lua
 GuildMap.lua
 GuildMapLive.lua
