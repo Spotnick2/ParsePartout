@@ -25,10 +25,15 @@ N'importe qui peut télécharger un addon sur CurseForge. Pour chaque membre de 
 - son équipement (sans la chemise ni le tabard) et ses talents, ceux de ses deux
   spécialisations, avec la date où Blizzard a changé chacun pour la dernière fois.
 
-Il ne contient aucun nom. Mais chaque numéro mène à un personnage sur l'Armurerie publique : lu
+Il ne contient aucun nom de joueur. Mais chaque numéro mène à un personnage sur l'Armurerie publique : lu
 avec l'API publique, le pack dit qui fait partie de Parse Partout et ce qu'il fabrique. Tout cela
 est déjà public sur l'Armurerie, un personnage à la fois; le pack le rassemble pour la guilde.
 Le pack contient aussi les arbres de talents du jeu, les mêmes pour tous.
+
+**La progression de la guilde en raid** vient de [Warcraft Logs](https://forever.warcraftlogs.com/guild/id/835737) :
+les boss tués par la guilde et ses rangs, puis, pour chaque équipe, ses boss tués et ses essais,
+d'après les journaux publics de l'équipe. Aucun joueur n'y est nommé. Une prochaine version de Parse
+Partout l'affichera.
 
 - **Pour ne plus y figurer,** chuchotez à un officier ou écrivez-lui sur le Discord. Vos
   personnages sont retirés du prochain pack, le jour même, et les versions qui les contenaient
@@ -64,10 +69,14 @@ holds:
 - their equipment (without the shirt or tabard) and their talents, both specializations', with
   the date Blizzard last changed each.
 
-It holds no names. But each id leads to a character on the public Armory: read with the public
+It holds no player names. But each id leads to a character on the public Armory: read with the public
 API, the pack says who is in Parse Partout and what they craft. All of it is already public on
 the Armory, one character at a time; the pack gathers it for the guild. The pack also holds the
 game's talent trees, the same for everyone.
+
+**The guild's raid progress** comes from [Warcraft Logs](https://forever.warcraftlogs.com/guild/id/835737): the
+bosses the guild has killed and its ranks, then each team's kills and attempts, from the team's public
+logs. No player is named. A coming version of Parse Partout will show it.
 
 - **To be left out,** whisper an officer or message one on the Discord. Your characters leave the
   next pack, that day, and the versions that held them are deleted from CurseForge.

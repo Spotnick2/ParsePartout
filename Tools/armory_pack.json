@@ -5,6 +5,11 @@
   "skill_line_ability_build": "1.60.1.71139",
   "talent_build": "1.60.1.71542",
   "sheet": true,
+  "warcraft_logs": {
+    "guild": 835737, "region": "us", "server": "normal",
+    "zones": [3001, 3002, 3003],
+    "teams": {"gris": 835748, "orange": 835750, "bleu": 835751, "mauve": 835759, "noir": 835761}
+  },
   "curseforge_project": 1851901,
   "curseforge_game_version": 17053,
   "curseforge_requires": {"slug": "parse-partout", "project": 1787925}

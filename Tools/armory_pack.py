@@ -589,11 +589,12 @@ def data_lua(chars, built, guild):
     return "\n".join(out)
 
 
-def toc_text(template, iface, version, project, talents=False):
-    """talents: Talents.lua is in the pack (#134); else its line is left out."""
+def toc_text(template, iface, version, project, talents=False, progress=False):
+    """talents, progress: Talents.lua (#134), Progress.lua (#165) is in the pack; else its line is left out."""
+    absent = {"Talents.lua": not talents, "Progress.lua": not progress}
     lines = []
     for line in template.splitlines():
-        if line.strip() == "Talents.lua" and not talents:
+        if absent.get(line.strip()):
             continue
         if "@curse-project@" in line:
             if project is None:
@@ -609,7 +610,7 @@ def toc_text(template, iface, version, project, talents=False):
 
 def content_hash(folder):
     """The pack's content, for "something changed": every file, Data.lua without `built`,
-    the TOC without `## Version`."""
+    Progress.lua without `at`, the TOC without `## Version`."""
     h = hashlib.sha256()
     folder = Path(folder)
     for f in sorted(p for p in folder.rglob("*") if p.is_file()):
@@ -617,6 +618,8 @@ def content_hash(folder):
         data = f.read_bytes()
         if rel == "Data.lua":
             data = re.sub(rb"(?m)^    built = \d+,$", b"    built = 0,", data)
+        elif rel == "Progress.lua":
+            data = re.sub(rb"(?m)^    at = \d+,$", b"    at = 0,", data)
         elif rel.endswith(".toc"):
             data = re.sub(rb"(?m)^## Version:.*\n", b"", data)
         h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(data).digest())
@@ -641,6 +644,21 @@ def clear_staging(work):
     staging = Path(work) / "staging"
     if staging.exists():
         shutil.rmtree(staging)
+
+
+def read_progress(config, work, now):
+    """(Progress.lua's text or None, what became of it), or (None, None) without the configuration's
+    warcraft_logs (#165). Nothing here stops the pack, a missing module included."""
+    if config.get("warcraft_logs") is None:
+        return None, None
+    try:
+        for d in (locate("wcl.py", "Tools/WarcraftLogs/wcl.py").parent, HERE):
+            if str(d) not in sys.path:
+                sys.path.insert(0, str(d))
+        import armory_progress
+        return armory_progress.refresh(config["warcraft_logs"], Path(work) / "progress.json", now)
+    except Exception as e:
+        return None, "none (%s: %s)" % (type(e).__name__, str(e)[:200])
 
 
 def version_of(now):
@@ -788,12 +806,15 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
         if template.get("talents") is None:
             raise BuildError("Pack\\Talents.lua is missing (python Tools/armory_talents.py)")
         (folder / "Talents.lua").write_bytes(template["talents"])
+    progress, progress_said = read_progress(config, work, now)
+    if progress is not None:
+        (folder / "Progress.lua").write_bytes(progress.encode("utf-8"))
     for cid, c in chars.items():
         if "a" in c:
             shutil.copyfile(c["a"], folder / "Portraits" / str(PORTRAIT) / ("%d.tga" % cid))
     (folder / (PACK + ".toc")).write_bytes(
         toc_text(template["toc"], iface, version, config.get("curseforge_project"),
-                 talents=bool(with_talents)).encode("utf-8"))
+                 talents=bool(with_talents), progress=progress is not None).encode("utf-8"))
     (folder / "README.md").write_bytes(template["readme"])
     zip_path = staging / ("%s-%s.zip" % (PACK, version))
     write_zip(folder, zip_path)
@@ -805,7 +826,8 @@ def build(armory, config, work, recipe_map, iface, template, now=None, fetch_err
             "recipes": recipes, "mapped": mapped, "misses": misses,
             "hash": content_hash(folder), "exclusions": excluded,
             "sheet": sheet, "gear": with_gear, "talents": with_talents, "dropped": dropped,
-            "groups": groups, "placed": placed}
+            "groups": groups, "placed": placed,
+            "progress": progress is not None, "progress_said": progress_said}
 
 
 def read_template(pack_dir=None):
@@ -881,6 +903,19 @@ if d.talents ~= nil then
     if type(d.talents) ~= "table" or type(d.talents.classes) ~= "table" then bad("Talents.lua") end
     print("TALENTS " .. tostring(d.talents.rev))
 end
+if d.progress ~= nil then
+    local p = d.progress
+    if type(p) ~= "table" or not num(p.at) or type(p.zones) ~= "table" or type(p.teams) ~= "table" then
+        bad("Progress.lua")
+    end
+    for _, z in ipairs(p.zones) do
+        if not num(z.id) or type(z.bosses) ~= "table" or type(z.killed) ~= "table" then bad("raid") end
+    end
+    for _, t in pairs(p.teams) do
+        if type(t) ~= "table" or type(t.zones) ~= "table" then bad("team") end
+    end
+    print("PROGRESS " .. tostring(p.rev))
+end
 """
 
 
@@ -900,10 +935,10 @@ def toc_files(toc):
 
 def pack_check(zip_path, guild, lua=None):
     """Loads the zip's Lua files in its TOC's order, in Lua 5.1: {"fails", "a", "files", "g",
-    "t", "talents"}: the ids with a = 1, the portrait files, the ids with equipment and with
-    talents, and Talents.lua's rev (None without it)."""
+    "t", "talents", "progress"}: the ids with a = 1, the portrait files, the ids with equipment and
+    with talents, Talents.lua's and Progress.lua's rev (None without it)."""
     lua = lua or find_lua()
-    out = {"fails": [], "a": set(), "files": set(), "g": set(), "t": set(), "talents": None}
+    out = {"fails": [], "a": set(), "files": set(), "g": set(), "t": set(), "talents": None, "progress": None}
     with zipfile.ZipFile(zip_path) as z:
         names = z.namelist()
         toc = z.read("%s/%s.toc" % (PACK, PACK)).decode("utf-8") if "%s/%s.toc" % (PACK, PACK) in names else None
@@ -956,7 +991,7 @@ def pack_check(zip_path, guild, lua=None):
         fails.append("its guild is %s, not %d" % (head.get("GUILD"), guild))
     for key in ("A", "G", "T"):
         out[key.lower()] = {int(l[2:]) for l in lines if l.startswith(key + " ")}
-    out["talents"] = head.get("TALENTS")
+    out["talents"], out["progress"] = head.get("TALENTS"), head.get("PROGRESS")
     return out
 
 
@@ -1021,6 +1056,10 @@ def checks(b, last, lua=None):
                                                       "rev %s" % c["talents"] if c["talents"] else "absent"))
     elif not fails and (c["g"] or c["t"] or c["talents"]):
         add("sheet in the pack", False, "equipment or talents in a pack built without the sheet")
+    if b.get("progress_said") is not None:      # Warcraft Logs' (#165): said, never a FAIL
+        out.append(("raid progress", "ok" if b["progress"] else "skip", b["progress_said"]))
+    if not fails and (c["progress"] is not None) != bool(b.get("progress")):
+        add("progress loads", False, "the pack and its Progress.lua don't agree")
     return out
 
 
@@ -1575,7 +1614,9 @@ def install(work, at=None, git=git, tasks=None, python=None, now=None):
     files = {"armory_pack.py": HERE / "armory_pack.py", "armory_pack.json": CONFIG,
              "armory.py": locate("armory.py", "Tools/Armory/armory.py"),
              "run.ps1": HERE / "armory_run.ps1",
-             "armory_talents.json": HERE / "armory_talents.json"}
+             "armory_talents.json": HERE / "armory_talents.json",
+             "armory_progress.py": HERE / "armory_progress.py",      # the raid progress (#165)
+             "wcl.py": locate("wcl.py", "Tools/WarcraftLogs/wcl.py")}
     csv_path = sla_csv(config["skill_line_ability_build"])
     files[csv_path.name] = csv_path
     iface = interface()
