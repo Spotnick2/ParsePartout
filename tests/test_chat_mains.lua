@@ -241,14 +241,13 @@ table.insert(WoW.guild.members, pervenche)
 PP.Roster.Update()
 eq(said("Pervenche"), 0, "a newcomer on a guess: nothing")
 WoW.advance(1801)
-fauve.level = 60
-PP.Roster.Update()
-pervenche.note = "Main: Garance Brisefer"
+pervenche.note = "Main: Garance Brisefer"            -- the first change since the join (Codex on #275)
 PP.Roster.Update()
 eq(said("Pervenche"), 0, "  linked past 30 min: nothing")
 sys(ordinary, "Pervenche Lin" .. JOINED)
 S.SetChatMainsPresence(false)
-fauve.level = 59
+WoW.advance(0.01)
+fauve.level = 58
 PP.Roster.Update()
 eq(said("Pervenche"), 0, "the setting off: nothing said")
 pervenche.note = "Garance"
@@ -267,6 +266,20 @@ fauve.level = 60
 table.insert(WoW.guild.members, fauve)
 PP.Roster.Update()
 eq(said(NEW), 2, "joined during an incomplete read: said at the next complete one")
+WoW.advance(1)
+PP.Roster.Update()
+sys(ordinary, "Fauve Brume" .. JOINED)                -- the roster and its link first (Codex on #275)
+sys({ name = "ChatFrame3" }, "Fauve Brume" .. JOINED)
+eq(said(NEW), 2, "the roster first: not before the line itself")
+PP.Roster.Update()                                    -- a read that changes nothing
+WoW.advance(0.01)
+eq(said(NEW), 3, "  then said, once for two windows")
+WoW.advance(1)
+sys(ordinary, "Fauve Brume" .. JOINED)
+S.SetChatMains(false)
+WoW.advance(0.01)
+eq(said(NEW), 3, "  switched off in between: nothing")
+S.SetChatMains(true)
 
 S.SetChatMainsPresence(false)
 eq(select(2, sys(ordinary, online)), online, "the presence setting off: unchanged")
