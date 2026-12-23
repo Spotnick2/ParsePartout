@@ -66,6 +66,22 @@ local where = { minimap = 1, whatsNew = 1, showMains = 2, openOnDirectory = 2, a
 for name, i in pairs(where) do
     check(PP.Options._test[name]:GetParent() == pages[i].frame, name .. " is on page " .. i)
 end
+-- A module's options line up, none stepping right of the one above.
+local function left(r, page)
+    local x = 0
+    while r ~= page do
+        local point, rel, relPoint, dx = r:GetPoint()
+        assert(point:find("LEFT") and relPoint:find("LEFT"), point .. " to " .. relPoint)
+        x, r = x + dx, rel
+    end
+    return x
+end
+for i, names in pairs({ [8] = { "raidReadyReport", "raidMyBuffs", "raidLeadPanel" },
+    [11] = { "craftersHideOffline", "craftersNeeds", "craftersAnswer" } }) do
+    for _, name in ipairs(names) do
+        eq(left(PP.Options._test[name], pages[i].frame), left(PP.Options._test[names[1]], pages[i].frame), name .. " lines up")
+    end
+end
 -- Every grey line wraps inside the page: the French runs longer (#67).
 local notes = PP.Options._test.notes
 eq(#notes, 47, "forty-seven grey lines")

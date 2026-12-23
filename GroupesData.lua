@@ -5,11 +5,11 @@
 -- the icon of its zone or of a related instance (icon). ICONS: each
 -- category's icon; OTHER: no instance; GENERIC: nothing known. Pure data.
 -- Sources: Forever's client tables GroupFinderActivity (enUS, frFR), Map,
--- LoadingScreens and ManifestInterfaceData, 1.60.1.71427.
+-- LoadingScreens and ManifestInterfaceData, 1.60.1.71619.
 
 ParsePartout = ParsePartout or {}
 ParsePartout.GroupesData = {
-    BUILD = "1.60.1.71427",
+    BUILD = "1.60.1.71619",
     ICONS = { [2] = 136334, [114] = 136351, [116] = 136349, [118] = 136324, [120] = 134269 },
     OTHER = 134269,
     GENERIC = 134400,

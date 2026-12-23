@@ -123,21 +123,25 @@ chat (the bar's **Buffs** button does the same out of combat, without a ready ch
 
 At each ready check in a raid, a panel above the game's window shows **your own consumables**: what
 is active and for how long, what is waiting in your bags and what is missing (flask, food, elixirs,
-each weapon's oil, stone or poison). The Healthstone can be ticked in the options: it's then checked only when a
-warlock is in the group. At the top, your
-specialization, the raid's biome and your lowest durability; under it, a broken item, an empty slot
-at the level cap or the mount's carrot left on. Only you see it. The list is your specialization's, from Wowhead's
-guides: tick what you want checked in Options > Parse Partout > **Raid preparation**. On by default
-for raiders and the ranks above.
+each weapon's oil, stone or poison). The Healthstone can be ticked in the options: it's then checked
+only when a warlock is in the group. At the top, your specialization, the raid's biome and your
+lowest durability; under it, a broken item, an empty slot at the level cap or the mount's carrot left
+on. Only you see it. The list is your specialization's, from Wowhead's guides: tick what you want
+checked in Options > Parse Partout > **Raid preparation**. On by default for raiders and the ranks
+above.
 
 **Who is missing your buffs?** Priests, druids, mages and paladins can have a second small panel, in
 raids and dungeons: who is missing a buff you can cast, by group, and whose is running out. It
 updates as you buff.
 
+Both panels move with Alt + left-click, and a right-click hides them until the next ready check.
+
 **Who isn't ready, and why?** For the raid leader and assistants, in raids: who is holding the raid
-up (not ready, dead, offline, waiting) beside the missing buffs and food, by player and by buff. The
-result stays up; `/pp check` opens it again. Both are off by default: Options > Parse Partout >
-**Ready check**.
+up (not ready, dead, offline, waiting) beside the missing buffs, food and flasks, by player and by
+buff. You choose what it checks, and hovering a player names the flask they have. The result stays
+up; `/pp check` opens it again.
+
+These last two are off by default: Options > Parse Partout > **Ready check**.
 
 ## No Real left behind
 
@@ -168,10 +172,15 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.13.0
+## New in 1.14.0
 
-**The Tarnished Undermine Real's reminder**, on by default, **who is missing your buffs** and **who
-isn't ready, and why** (see above), the last two to turn on in the new **Ready check** options page.
+**The raid leader's panel shows flasks**, and the leader chooses what it checks: each class buff,
+food, the flask. **The ready check panels move and hide**, with Alt + left-click and a right-click. The
+Healthstone is no longer checked by default. And **the main in chat**, if you turned it on, also
+follows an alt who joins or leaves the guild.
+
+1.13.0 brought **the Tarnished Undermine Real's reminder**, on by default, **who is missing your
+buffs** and **who isn't ready, and why**, the last two to turn on in the **Ready check** options page.
 With the glass look, the ready check panels are now nearly opaque, readable over anything.
 
 1.12.0 brought **your preparation at the ready check**, on by default for raiders and the ranks above,
@@ -362,20 +371,26 @@ options.
 À chaque appel dans un raid, un panneau au-dessus de la fenêtre du jeu montre **vos propres
 consommables** : ce qui est actif et pour combien de temps, ce qui attend dans vos sacs et ce qui
 manque (flacon, nourriture, élixirs, l'huile, la pierre ou le poison de chaque arme). La Pierre de
-soins se coche dans les options : elle n'est alors vérifiée que si un démoniste est dans le groupe. En haut, votre spécialisation, le biome du raid et
-votre durabilité la plus basse ; dessous, un objet cassé, un emplacement vide au niveau maximal ou
-la carotte de la monture restée en place. Vous seul le voyez. La liste est celle de votre spécialisation, d'après les
-guides de Wowhead : cochez ce que vous voulez vérifier dans Options > Parse Partout > **Préparation
-au combat**. Activé d'office pour les raiders et les rangs au-dessus.
+soins se coche dans les options : elle n'est alors vérifiée que si un démoniste est dans le groupe.
+En haut, votre spécialisation, le biome du raid et votre durabilité la plus basse ; dessous, un objet
+cassé, un emplacement vide au niveau maximal ou la carotte de la monture restée en place. Vous seul
+le voyez. La liste est celle de votre spécialisation, d'après les guides de Wowhead : cochez ce que
+vous voulez vérifier dans Options > Parse Partout > **Préparation au combat**. Activé d'office pour
+les raiders et les rangs au-dessus.
 
 **À qui il manque vos buffs ?** Prêtres, druides, mages et paladins peuvent avoir un second petit
 panneau, en raid et en donjon : à qui il manque un buff que vous savez lancer, par groupe, et chez
 qui il se termine bientôt. Il se met à jour pendant que vous buffez.
 
+Les deux panneaux se déplacent avec Alt + clic gauche, et un clic droit les masque jusqu'au prochain
+appel.
+
 **Qui n'est pas prêt, et pourquoi ?** Pour le chef de raid et ses assistants, dans les raids : ceux
-qui retiennent le raid (pas prêts, morts, hors ligne, en attente) à côté des buffs et de la
-nourriture qui manquent, par joueur et par buff. Le résultat reste affiché ; `/pp appel` le rouvre.
-Les deux sont désactivés par défaut : Options > Parse Partout > **Appel**.
+qui retiennent le raid (pas prêts, morts, hors ligne, en attente) à côté des buffs, de la nourriture
+et des flacons qui manquent, par joueur et par buff. Vous choisissez ce qu'il vérifie, et le survol
+d'un joueur nomme le flacon qu'il a. Le résultat reste affiché ; `/pp appel` le rouvre.
+
+Ces deux derniers sont désactivés par défaut : Options > Parse Partout > **Appel**.
 
 ## Aucun Réal oublié
 
@@ -407,10 +422,15 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.13.0
+## Nouveau dans la 1.14.0
 
-**Le rappel du Réal de Terremine terni**, activé par défaut, **à qui il manque vos buffs** et **qui
-n'est pas prêt, et pourquoi** (voir plus haut), ces deux-là à activer dans la nouvelle page d'options
+**Le panneau du chef de raid montre les flacons**, et le chef choisit ce qu'il vérifie : chaque buff
+de classe, la nourriture, le flacon. **Les panneaux de l'appel se déplacent et se masquent**, avec
+Alt + clic gauche et un clic droit. La Pierre de soins n'est plus vérifiée par défaut. Et **le main
+dans la discussion**, si vous l'avez activé, suit aussi un alt qui rejoint ou quitte la guilde.
+
+La 1.13.0 a apporté **le rappel du Réal de Terremine terni**, activé par défaut, **à qui il manque
+vos buffs** et **qui n'est pas prêt, et pourquoi**, ces deux-là à activer dans la page d'options
 **Appel**. Avec l'apparence Verre, les panneaux de l'appel sont maintenant presque opaques, lisibles
 sur n'importe quel décor.
 

@@ -654,7 +654,7 @@ page("OPTIONS_CHECK", function(f, p)
 
     -- Who is missing the player's buffs (#198), off by default; greyed out for
     -- a class that has none.
-    local mine = check(f, reportHint, -4, -8, "raidMyBuffs", "OPTIONS_RAID_MYBUFFS",
+    local mine = check(f, reportHint, -28, -8, "raidMyBuffs", "OPTIONS_RAID_MYBUFFS",
         function() return PP.db.raidMyBuffs == true end, PP.Settings.SetRaidMyBuffs,
         function() return PP.db.raidHelpers ~= false and PP.RaidGate.CanBuff() end)
     local mineHint = hint(f, mine, "OPTIONS_RAID_MYBUFFS_HINT")
@@ -664,7 +664,7 @@ page("OPTIONS_CHECK", function(f, p)
     Options._test.raidMyBuffsHint = mineHint
 
     -- Who isn't ready and why (#205), for the leader and assistants, off by default.
-    local lead = check(f, mineHint, -4, -8, "raidLeadPanel", "OPTIONS_RAID_LEAD",
+    local lead = check(f, mineHint, -28, -8, "raidLeadPanel", "OPTIONS_RAID_LEAD",
         function() return PP.db.raidLeadPanel == true end, PP.Settings.SetRaidLeadPanel, on("raidHelpers"))
     local leadHint = hint(f, lead, "OPTIONS_RAID_LEAD_HINT")
     local module = note(f, "OPTIONS_CHECK_MODULE")
@@ -1035,10 +1035,10 @@ page("OPTIONS_CRAFTERS", function(f, p)
     local offline = check(f, craftersHint, -4, -4, "craftersHideOffline", "OPTIONS_CRAFTERS_HIDE_OFFLINE",
         function() return PP.db.craftersHideOffline == true end, PP.Settings.SetCraftersHideOffline, on("crafters"))
     local offlineHint = hint(f, offline, "OPTIONS_CRAFTERS_HIDE_OFFLINE_HINT")
-    local needs = check(f, offlineHint, -4, -4, "craftersNeeds", "OPTIONS_CRAFTERS_NEEDS", on("craftersNeeds"),
+    local needs = check(f, offlineHint, -28, -4, "craftersNeeds", "OPTIONS_CRAFTERS_NEEDS", on("craftersNeeds"),
         PP.Settings.SetCraftersNeeds, on("crafters"))
     local needsHint = hint(f, needs, "OPTIONS_CRAFTERS_NEEDS_HINT")
-    local answer = check(f, needsHint, -4, -4, "craftersAnswer", "OPTIONS_CRAFTERS_ANSWER", on("craftersAnswer"),
+    local answer = check(f, needsHint, -28, -4, "craftersAnswer", "OPTIONS_CRAFTERS_ANSWER", on("craftersAnswer"),
         PP.Settings.SetCraftersAnswer, on("crafters"))
     hint(f, answer, "OPTIONS_CRAFTERS_ANSWER_HINT")
 end)

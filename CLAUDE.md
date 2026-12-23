@@ -10,7 +10,11 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.13.0** (2026-12-22: the Real left on a dungeon boss, #201, #270, PRs #265, #271; who is
+**Status: v1.14.0** (2026-12-22: the flasks on the leader's ready check panel and the leader's choice
+of what it checks, #282, PR #283; the ready check panels moved and hidden, #276, PR #277; the
+leader's panel waits for the check's real end, #278, PR #279; the Healthstone off by default, #280,
+PR #281; an alt's main as they join or leave the guild, PR #275).
+v1.13.0 (2026-12-22: the Real left on a dungeon boss, #201, #270, PRs #265, #271; who is
 missing the player's buffs at a ready check, #198, PR #266; the leader's ready check panel, #205,
 PR #269; the ready check panels' glass at least 95 % opaque).
 v1.12.0 (2026-12-21: the player's own consumables at the ready check, #197, PRs

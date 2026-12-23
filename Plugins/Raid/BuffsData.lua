@@ -2,13 +2,13 @@
 -- The spell ids the ready check's report looks for (#205, docs/RAID-HELPERS.md
 -- section 9.1): each class buff's, by exact name, and the combat food buffs.
 -- Sources: Forever's client tables SpellName, SpellEffect, Item, ItemEffect and
--- ItemXItemEffect, 1.60.1.71542.
+-- ItemXItemEffect, 1.60.1.71619.
 
 local _, ns = ...
 if not ns.ok then return end
 
 ns.BuffsData = {
-    BUILD = "1.60.1.71542",
+    BUILD = "1.60.1.71619",
     -- In the report's order: the key, the class that casts it, its ids.
     BUFFS = {
         { key = "fortitude", class = "PRIEST", ids = {
