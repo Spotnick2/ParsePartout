@@ -17,7 +17,7 @@ assert(loadfile(DIR .. "RealData.lua"))(PLUGIN, ns)
 assert(loadfile(DIR .. "Real.lua"))(PLUGIN, ns)
 local Real, D = ns.Real, ns.RealData
 
--- What the client showed and GlassPearls' list lacks (2026-12-22).
+-- What the client showed on 2026-12-22, in GlassPearls' list since its #220.
 eq(D.npc[10812], "balnazzar", "Balnazzar's corpse keeps Dathrohan's id")
 eq(D.npc[10813], "balnazzar", "  or his own")
 eq(D.shared.balnazzar, nil, "  one corpse all the same: read without a Real, he's done waiting")
