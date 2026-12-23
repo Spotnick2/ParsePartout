@@ -5,11 +5,11 @@
 -- after the main page, in order. Every value AND every text is re-read on every
 -- show (the language can change).
 --
--- One page ran past the bottom of the Settings panel (#67), so the main page
--- holds what belongs to the whole addon (the window, What's new, the minimap
--- button, the languages) and each feature module has a page of its own, as
--- GlassChat does: Annuaire, Alts, Discussion, Groupes, Invitations de raid, Raid et donjons, Barre
--- d'outils de raid, Préparation au combat, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60. A new module adds its
+-- One page ran past the bottom of the Settings panel (#67): the main page holds
+-- what belongs to the whole addon, and the feature modules have theirs, one or
+-- several to a page (#285, docs/OPTIONS.md): Guilde, Alts, Discussion, Groupes,
+-- Invitations de raid, Raid et donjons, Barre d'outils de raid, Préparation au
+-- combat, Artisans et objets, Banques. A new module adds its panel to one, or a
 -- page to PAGES. Every control of every page is built on the first show of any
 -- of them. The list's names are read in the language at login: a category's
 -- name is Blizzard's field, never written after registration, so a language
@@ -17,8 +17,9 @@
 -- once).
 --
 -- The pages are moving to OptionsKit.lua's panels (#285, docs/OPTIONS.md), which
--- place their own rows; Raid et donjons is the first. The helpers below, which
--- anchor each control to the one above, go with the last page that uses them.
+-- place their own rows. Alts, Discussion, Barre d'outils, Préparation and Banques
+-- still use the helpers below, which anchor each control to the one above and go
+-- with the last of them.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -162,111 +163,99 @@ local function slider(parent, anchor, x, y, name, text, range, get, set, enabled
 end
 
 local function on(key) return function() return PP.db[key] ~= false end end
-local function boardOn() return PP.db.groupBoard ~= false end
-local function levelCap() return API.LevelCap() end
-
--- The pages: the main one first, then each module's, in the list's order.
--- key: the locale key of its name and title (arg() its argument). listed(),
--- when given, says at login whether the page is registered at all.
-local PAGES = {}
-
-local function page(key, build, arg, listed)
-    local frame = key and CreateFrame("Frame") or panel
-    frame:Hide()
-    PAGES[#PAGES + 1] = { frame = frame, key = key, arg = arg, build = build, listed = listed }
+local function ticked(key) return function() return PP.db[key] == true end end
+-- A dropdown's choices: each value, and the locale key it's named by.
+local function choices(values, prefix)
+    local out = {}
+    for i, v in ipairs(values) do out[i] = { v, prefix .. v } end
+    return out
 end
 
-local function pageName(p) return p.arg and L(p.key, p.arg()) or L(p.key) end
+-- The pages: the main one first, then each module's, in the list's order.
+-- key: the locale key of its name and title. listed(), when given, says at login whether the page is registered at all.
+local PAGES = {}
+
+local function page(key, build, listed)
+    local frame = key and CreateFrame("Frame") or panel
+    frame:Hide()
+    PAGES[#PAGES + 1] = { frame = frame, key = key, build = build, listed = listed }
+end
 
 -- A module page's title, in the current language.
 local function title(p)
     local fs = p.frame:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
     fs:SetPoint("TOPLEFT", p.frame, "TOPLEFT", 16, -16)
-    refreshers[#refreshers + 1] = function() fs:SetText(pageName(p)) end
+    refreshers[#refreshers + 1] = function() fs:SetText(L(p.key)) end
     return fs
 end
 
 page(nil, function(f)
-    local head = label(f, "|cffe8b03aParse|r Partout", "GameFontNormalHuge", true)
-    head:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
-    local version = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    version:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -6)
-    refreshers[#refreshers + 1] = function() version:SetText(L("OPTIONS_VERSION", PP.VersionText())) end
+    local S = PP.Settings
+    local body = Kit.Page(f, nil, function() return L("OPTIONS_VERSION", PP.VersionText()) end)
+    Kit.Buttons(body, {
+        { name = "open", text = "OPTIONS_OPEN", click = function() PP.Window.Show() end },
+        { name = "whatsNewOpen", text = "OPTIONS_WHATSNEW_OPEN", click = function() PP.WhatsNew.Open() end } })
 
-    local open = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    open:SetSize(180, 22)
-    open:SetPoint("TOPLEFT", version, "BOTTOMLEFT", 0, -16)
-    open:SetScript("OnClick", function() PP.Window.Show() end)
-    refreshers[#refreshers + 1] = function() open:SetText(L("OPTIONS_OPEN")) end
-    Options._test.open = open
-
-    local news = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    news:SetSize(140, 22)
-    news:SetPoint("LEFT", open, "RIGHT", 8, 0)
-    news:SetScript("OnClick", function() PP.WhatsNew.Open() end)
-    refreshers[#refreshers + 1] = function() news:SetText(L("OPTIONS_WHATSNEW_OPEN")) end
-    Options._test.whatsNewOpen = news
-
-    local minimap = check(f, open, -4, -10, "minimap", "OPTIONS_MINIMAP",
-        function() return PP.MinimapButton.Shown() end, PP.Settings.SetMinimapButton)
-
-    local language = label(f, "OPTIONS_LANGUAGE", "GameFontNormal")
-    language:SetPoint("TOPLEFT", minimap, "BOTTOMLEFT", 4, -12)
-    local choices = {}
-    for _, v in ipairs(PP.Locale.LANGUAGES) do choices[#choices + 1] = { v, "LANGUAGE_" .. v } end
-    local last, group = radios(f, language, choices, function() return PP.db.language end,
-        function(v)
-            PP.Settings.SetLanguage(v)
+    local general = Kit.Panel(body, "OPTIONS_GENERAL")
+    Kit.Check(general, { name = "minimap", text = "OPTIONS_MINIMAP",
+        get = function() return PP.MinimapButton.Shown() end, set = S.SetMinimapButton })
+    Kit.Dropdown(general, { name = "language", text = "OPTIONS_LANGUAGE", choices = choices(PP.Locale.LANGUAGES, "LANGUAGE_"),
+        get = function() return PP.db.language end, set = function(v)
+            S.SetLanguage(v)
             Options.Refresh()   -- the pages themselves change language
-        end)
-    Options._test.languageRadios = group
-
-    -- The look (Theme.lua), beside the language: the page is long enough.
-    local theme = label(f, "OPTIONS_THEME", "GameFontNormal")
-    theme:SetPoint("TOPLEFT", language, "TOPLEFT", 300, 0)
-    local themes = {}
-    for _, v in ipairs(PP.Theme.CHOICES) do themes[#themes + 1] = { v, "THEME_" .. v } end
-    local themeLast, themeGroup = radios(f, theme, themes, function() return PP.db.theme end, PP.Settings.SetTheme)
-    Options._test.themeRadios = themeGroup
-    local themeNow = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    themeNow:SetPoint("TOPLEFT", themeLast, "BOTTOMLEFT", 0, -4)
-    refreshers[#refreshers + 1] = function() themeNow:SetText(PP.Theme.Text()) end
-    Options._test.themeNow = themeNow
-
-    -- The guild's communications (What's new), French by default (#45).
-    local comm = label(f, "OPTIONS_COMM_LANGUAGE", "GameFontNormal")
-    comm:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
-    local commHint = note(f, "OPTIONS_COMM_LANGUAGE_HINT")
-    commHint:SetPoint("TOPLEFT", comm, "BOTTOMLEFT", 0, -2)
-    local commChoices = {}
-    for _, v in ipairs(PP.Locale.COMM_LANGUAGES) do commChoices[#commChoices + 1] = { v, "LANGUAGE_" .. v } end
-    local commGroup
-    last, commGroup = radios(f, commHint, commChoices, function() return PP.Locale.Communications() end,
-        function(v) PP.Settings.SetCommLanguage(v) end)
-    Options._test.commRadios = commGroup
-
+        end })
+    -- The guild's communications (What's new and the rest), French by default (#45).
+    Kit.Dropdown(general, { name = "commLanguage", text = "OPTIONS_COMM_LANGUAGE", note = "OPTIONS_COMM_LANGUAGE_NOTE",
+        tip = "OPTIONS_COMM_LANGUAGE_HINT", choices = choices(PP.Locale.COMM_LANGUAGES, "LANGUAGE_"),
+        get = PP.Locale.Communications, set = S.SetCommLanguage })
+    -- The look (Theme.lua), and the one in use.
+    Kit.Dropdown(general, { name = "theme", text = "OPTIONS_THEME", note = PP.Theme.Text,
+        choices = choices(PP.Theme.CHOICES, "THEME_"), get = function() return PP.db.theme end, set = S.SetTheme })
     -- The What's new window after an update (#45).
-    local newsBox = check(f, last, -4, -12, "whatsNew", "OPTIONS_WHATSNEW", on("whatsNew"), PP.Settings.SetWhatsNew)
-    local newsHint = hint(f, newsBox, "OPTIONS_WHATSNEW_HINT")
+    Kit.Check(general, { name = "whatsNew", text = "OPTIONS_WHATSNEW", tip = "OPTIONS_WHATSNEW_HINT",
+        get = on("whatsNew"), set = S.SetWhatsNew })
 
-    local help = note(f, "OPTIONS_HINT")
-    help:SetPoint("TOPLEFT", newsHint, "BOTTOMLEFT", -24, -16)
+    -- The hello (#3): its switch, then under it the out-of-date notice.
+    local versions = Kit.Panel(body, "OPTIONS_VERSIONS")
+    Kit.Check(versions, { name = "hello", text = "OPTIONS_HELLO", note = "OPTIONS_HELLO_NOTE", tip = "OPTIONS_HELLO_HINT",
+        get = on("hello"), set = S.SetHello })
+    Kit.Check(versions, { name = "updateNotice", text = "OPTIONS_UPDATE_NOTICE", tip = "OPTIONS_UPDATE_NOTICE_HINT",
+        get = on("updateNotice"), set = S.SetUpdateNotice, enabled = on("hello"), indent = Kit.INDENT })
+
+    Kit.Text(body, "OPTIONS_HINT")
 end)
 
-page("OPTIONS_ANNUAIRE", function(f, p)
-    local head = title(p)
-    local mains = check(f, head, -4, -16, "showMains", "FILTER_MAINS", on("showMains"), PP.Settings.SetShowMains)
-    local mainsHint = hint(f, mains, "OPTIONS_MAINS_HINT")
-    local openBox = check(f, mainsHint, -28, -8, "openOnDirectory", "OPTIONS_OPEN_DIRECTORY",
-        function() return PP.db.openOnDirectory == true end, PP.Settings.SetOpenOnDirectory)
-    local openHint = hint(f, openBox, "OPTIONS_OPEN_DIRECTORY_HINT")
-    -- The Armory pack (#36): its switch.
-    local armory = check(f, openHint, -28, -8, "armory", "OPTIONS_ARMORY", on("armory"), PP.Settings.SetArmory)
-    local armoryHint = hint(f, armory, "OPTIONS_ARMORY_HINT")
-    -- ...and under it, the Armory sheet (#134).
-    local sheet = check(f, armoryHint, -4, -4, "armorySheet", "OPTIONS_ARMORY_SHEET", on("armorySheet"),
-        PP.Settings.SetArmorySheet, on("armory"))
-    hint(f, sheet, "OPTIONS_ARMORY_SHEET_HINT")
+-- What shows the guild: the directory, the Armory pack (#36) and its sheet
+-- (#134), the world map (#173), the level cap (#19). Each module's switch is
+-- first in its own panel.
+page("OPTIONS_GUILD", function(f)
+    local S = PP.Settings
+    local body = Kit.Page(f, "OPTIONS_GUILD", "OPTIONS_GUILD_SUB")
+
+    local directory = Kit.Panel(body, "OPTIONS_ANNUAIRE")
+    Kit.Check(directory, { name = "showMains", text = "FILTER_MAINS", tip = "OPTIONS_MAINS_HINT",
+        get = on("showMains"), set = S.SetShowMains })
+    Kit.Check(directory, { name = "openOnDirectory", text = "OPTIONS_OPEN_DIRECTORY", tip = "OPTIONS_OPEN_DIRECTORY_HINT",
+        get = ticked("openOnDirectory"), set = S.SetOpenOnDirectory })
+
+    local armory = Kit.Panel(body, "OPTIONS_ARMORY_HEAD")
+    Kit.Check(armory, { name = "armory", text = "OPTIONS_ARMORY", tip = "OPTIONS_ARMORY_HINT",
+        get = on("armory"), set = S.SetArmory })
+    Kit.Check(armory, { name = "armorySheet", text = "OPTIONS_ARMORY_SHEET", tip = "OPTIONS_ARMORY_SHEET_HINT",
+        get = on("armorySheet"), set = S.SetArmorySheet, enabled = on("armory"), indent = Kit.INDENT })
+
+    local map = Kit.Panel(body, "OPTIONS_MAP")
+    Kit.Check(map, { name = "guildMap", text = "OPTIONS_MAP_ON", tip = "OPTIONS_MAP_HINT",
+        get = on("guildMap"), set = S.SetGuildMap })
+    -- The tick the map's own filter menu shares.
+    Kit.Check(map, { name = "guildMapShown", text = "OPTIONS_MAP_SHOWN", tip = "OPTIONS_MAP_SHOWN_HINT",
+        get = on("guildMapShown"), set = S.SetGuildMapShown, enabled = on("guildMap"), indent = Kit.INDENT })
+
+    local function capped(key) return function() return L(key, API.LevelCap()) end end
+    local levels = Kit.Panel(body, capped("OPTIONS_LEVELS"))
+    Kit.Check(levels, { name = "capChat", text = capped("OPTIONS_CAP_CHAT"), get = on("capChat"), set = S.SetCapChat })
+    Kit.Check(levels, { name = "capSound", text = capped("OPTIONS_CAP_SOUND"), get = on("capSound"), set = S.SetCapSound })
+    Kit.Text(levels, "OPTIONS_CAP_HINT", { shown = function() return API.AddOnLoaded("GuildSpy") end })
 end)
 
 -- The alts (#5, docs/ALTS.md section 5): the switch first, then the player's
@@ -424,71 +413,51 @@ end)
 
 -- The group board (#6): its switch first; its finer settings under it, greyed
 -- out while it is off.
-page("OPTIONS_GROUPS", function(f, p)
-    local head = title(p)
-    local board = check(f, head, -4, -16, "groupBoard", "OPTIONS_GROUP_BOARD", on("groupBoard"), PP.Settings.SetGroupBoard)
-    local boardHint = hint(f, board, "OPTIONS_GROUP_BOARD_HINT")
-    local chat = check(f, boardHint, -4, -4, "groupChat", "OPTIONS_GROUP_CHAT", on("groupChat"),
-        PP.Settings.SetGroupChat, boardOn)
-    local sound = check(f, chat, 0, -4, "groupSound", "OPTIONS_GROUP_SOUND", on("groupSound"),
-        PP.Settings.SetGroupSound, boardOn)
-    local alertsHint = hint(f, sound, "OPTIONS_GROUP_ALERTS_HINT")
+page("OPTIONS_GROUPS", function(f)
+    local S, N = PP.Settings, PP.GroupesNotify
+    local body = Kit.Page(f, "OPTIONS_GROUPS", "OPTIONS_GROUPS_SUB")
+
+    local board = Kit.Panel(body, "OPTIONS_GROUP_HEAD")
+    Kit.Check(board, { name = "groupBoard", text = "OPTIONS_GROUP_BOARD", tip = "OPTIONS_GROUP_BOARD_HINT",
+        get = on("groupBoard"), set = S.SetGroupBoard })
+
+    local boardOn = on("groupBoard")
+    local alerts = Kit.Panel(body, "OPTIONS_GROUP_ALERTS")
+    Kit.Check(alerts, { name = "groupChat", text = "OPTIONS_GROUP_CHAT", tip = "OPTIONS_GROUP_ALERTS_HINT",
+        get = on("groupChat"), set = S.SetGroupChat, enabled = boardOn })
+    Kit.Check(alerts, { name = "groupSound", text = "OPTIONS_GROUP_SOUND", tip = "OPTIONS_GROUP_ALERTS_HINT",
+        get = on("groupSound"), set = S.SetGroupSound, enabled = boardOn })
 
     -- A group listed (#75): a chat line and a toast, opt-in; under them the
     -- combat hold and the ranks, greyed out while both are off.
-    local N = PP.GroupesNotify
     local function listedOn() return boardOn() and N.On() end
-    local listedHead = label(f, "OPTIONS_GROUP_LISTED", "GameFontNormal")
-    listedHead:SetPoint("TOPLEFT", alertsHint, "BOTTOMLEFT", -24, -14)
-    local listedChat = check(f, listedHead, -4, -6, "groupListedChat", "OPTIONS_GROUP_LISTED_CHAT", N.ChatOn,
-        PP.Settings.SetGroupListedChat, boardOn)
-    local listedToast = check(f, listedChat, 0, -4, "groupListedToast", "OPTIONS_GROUP_LISTED_TOAST", N.ToastOn,
-        PP.Settings.SetGroupListedToast, boardOn)
-    local toastHint = hint(f, listedToast, "OPTIONS_GROUP_LISTED_TOAST_HINT")
-    local combat = check(f, toastHint, -28, -4, "groupListedCombat", "OPTIONS_GROUP_LISTED_COMBAT", N.CombatHold,
-        PP.Settings.SetGroupListedCombat, listedOn)
-    local listedHint = hint(f, combat, "OPTIONS_GROUP_LISTED_HINT")
-    local ranksHead = label(f, "OPTIONS_GROUP_LISTED_RANKS", "GameFontHighlight")
-    ranksHead:SetPoint("TOPLEFT", listedHint, "BOTTOMLEFT", -24, -8)
-    local ranksWhy = note(f, "OPTIONS_GROUP_RANKS_WAIT")
-    ranksWhy:SetPoint("TOPLEFT", ranksHead, "BOTTOMLEFT", 0, -4)
-    -- One box per rank, by the client's names, two columns (the game's 10
-    -- ranks at most); relabelled with their keys and states on every refresh.
-    local boxes = {}
+    local listed = Kit.Panel(body, "OPTIONS_GROUP_LISTED")
+    Kit.Text(listed, "OPTIONS_GROUP_LISTED_HINT")
+    Kit.Check(listed, { name = "groupListedChat", text = "OPTIONS_GROUP_LISTED_CHAT",
+        get = N.ChatOn, set = S.SetGroupListedChat, enabled = boardOn })
+    Kit.Check(listed, { name = "groupListedToast", text = "OPTIONS_GROUP_LISTED_TOAST", tip = "OPTIONS_GROUP_LISTED_TOAST_HINT",
+        get = N.ToastOn, set = S.SetGroupListedToast, enabled = boardOn })
+    Kit.Check(listed, { name = "groupListedCombat", text = "OPTIONS_GROUP_LISTED_COMBAT",
+        get = N.CombatHold, set = S.SetGroupListedCombat, enabled = listedOn, indent = Kit.INDENT })
+    -- One tick per rank, by the client's names, in two columns; the ranks read
+    -- once a refresh, before the ticks that show them.
+    local ranks, why
+    refreshers[#refreshers + 1] = function() ranks, why = N.Ranks() end
+    Kit.Text(listed, "OPTIONS_GROUP_LISTED_RANKS", { font = "GameFontHighlight", indent = Kit.INDENT })
+    local specs = {}
     for i = 1, N.RANK_BOXES do
-        local box = API.SafeFrame("CheckButton", f, "UICheckButtonTemplate", "text")
-        box:SetSize(24, 24)
-        box:SetPoint("TOPLEFT", ranksHead, "BOTTOMLEFT", -4 + ((i - 1) % 2) * 220, -2 - math.floor((i - 1) / 2) * 24)
-        if not box.text then
-            box.text = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-            box.text:SetPoint("LEFT", box, "RIGHT", 4, 0)
-        end
-        box:SetScript("OnClick", function(self)
-            if self.rankKey then PP.Settings.SetRankMuted(self.rankKey, self:GetChecked() ~= true) end
-        end)
-        boxes[i] = box
+        local function rank() return ranks and ranks[i] end
+        specs[i] = { text = function() return rank() and PP.Annuaire.Esc(rank().name) end,
+            shown = function() return rank() ~= nil end,
+            get = function() return rank() and not N.RankMuted(rank().key) end,
+            set = function(v) if rank() then S.SetRankMuted(rank().key, not v) end end,
+            enabled = listedOn }
     end
-    Options._test.rankBoxes = boxes
-    local ranksHint = note(f, "OPTIONS_GROUP_LISTED_RANKS_HINT")
-    ranksHint:SetPoint("TOPLEFT", boxes[N.RANK_BOXES - 1], "BOTTOMLEFT", 4, -2)
-    refreshers[#refreshers + 1] = function()
-        local ranks, why = N.Ranks()
-        local enabled = listedOn()
-        for i, box in ipairs(boxes) do
-            local r = ranks and ranks[i]
-            box.rankKey = r and r.key or nil
-            if r then
-                box.text:SetText(PP.Annuaire.Esc(r.name))
-                box:SetChecked(not N.RankMuted(r.key))
-                if enabled then box:Enable() else box:Disable() end
-                box:Show()
-            else
-                box:Hide()
-            end
-        end
-        ranksWhy:SetText(why and L(why) or "")
-        ranksWhy:SetShown(why ~= nil)
-    end
+    local cells = Kit.Grid(listed, specs, { columns = 2, indent = Kit.INDENT, line = false })
+    Options._test.rankBoxes = {}
+    for i, cell in ipairs(cells) do Options._test.rankBoxes[i] = cell.box end
+    Options._test.ranksNote = Kit.Text(listed, function() return L(why or "OPTIONS_GROUP_LISTED_RANKS_HINT") end,
+        { indent = Kit.INDENT, line = false })
 end)
 
 -- The guild's ranks change with the roster, the alts with their claims: the
@@ -508,73 +477,31 @@ PP.AltsLive.OnChange(refreshShown)
 -- off. Only a leadership rank sees them (CoreLeadGate.Mode); anyone else, a
 -- line saying so. Listed only where the plugin may load
 -- (CoreLeadGate.Available).
-page("OPTIONS_CORELEAD", function(f, p)
-    local head = title(p)
-    local general = label(f, "OPTIONS_COREINV_GENERAL", "GameFontNormalLarge")
-    general:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -16)
-    local switch = check(f, general, -4, -8, "coreInvite", "OPTIONS_COREINV_ON", on("coreInvite"),
-        PP.Settings.SetCoreInvite)
-    local switchHint = hint(f, switch, "OPTIONS_COREINV_HINT")
-    local member = note(f, "OPTIONS_COREINV_MEMBER")
-    member:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -12)
-    Options._test.coreInviteMember = member
-    local lead = {}
-    local enabled = on("coreInvite")
+page("OPTIONS_CORELEAD", function(f)
+    local S = PP.Settings
+    local function isLead() return PP.CoreLeadGate.Mode() == "lead" end
+    local function enabled() return PP.db.coreInvite ~= false and isLead() end
+    local body = Kit.Page(f, "OPTIONS_CORELEAD", "OPTIONS_COREINV_SUB")
 
-    local before = label(f, "OPTIONS_COREINV_BEFORE", "GameFontNormalLarge")
-    before:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -20)
-    local beforeHint = note(f, "OPTIONS_COREINV_BEFORE_HINT")
-    beforeHint:SetPoint("TOPLEFT", before, "BOTTOMLEFT", 0, -4)
-    local guild = check(f, beforeHint, -4, -8, "coreInviteGuild", "OPTIONS_COREINV_GUILD", on("coreInviteGuild"),
-        PP.Settings.SetCoreInviteGuild, enabled)
-    local whisper = check(f, guild, 0, -4, "coreInviteWhisper", "OPTIONS_COREINV_WHISPER", on("coreInviteWhisper"),
-        PP.Settings.SetCoreInviteWhisper, enabled)
-    local delay = label(f, "OPTIONS_COREINV_DELAY", "GameFontHighlight")
-    delay:SetPoint("TOPLEFT", whisper, "BOTTOMLEFT", 4, -10)
-    -- The delay: a dropdown (the UX pass), radios where the client has none.
-    local choices = {}
-    for _, v in ipairs(PP.Settings.CORE_INVITE_DELAYS) do choices[#choices + 1] = { v, "OPTIONS_COREINV_DELAY_" .. v } end
-    local tpl = PP.Annuaire.Template("WowStyle1DropdownTemplate", nil)
-    local dd, group, last
-    if tpl then
-        dd = CreateFrame("DropdownButton", nil, f, tpl)
-        dd:SetSize(160, 22)
-        dd:SetPoint("LEFT", delay, "RIGHT", 10, 0)
-        dd:SetupMenu(function(_, root)
-            for _, c in ipairs(choices) do
-                root:CreateRadio(L(c[2]), function() return PP.db.coreInviteDelay == c[1] end,
-                                 function() PP.Settings.SetCoreInviteDelay(c[1]) end)
-            end
-        end)
-        Options._test.coreInviteDelay = dd
-        last = delay
-        lead[#lead + 1] = dd
-        refreshers[#refreshers + 1] = function()
-            dd:SetEnabled(enabled())
-            if dd.GenerateMenu then dd:GenerateMenu() end
-        end
-    else
-        last, group = radios(f, delay, choices, function() return PP.db.coreInviteDelay end,
-            PP.Settings.SetCoreInviteDelay)
-        Options._test.coreInviteDelayRadios = group
-        for _, rb in ipairs(group) do lead[#lead + 1] = rb; lead[#lead + 1] = rb.label end
-        refreshers[#refreshers + 1] = function()
-            for _, rb in ipairs(group) do if enabled() then rb:Enable() else rb:Disable() end end
-        end
-    end
+    local general = Kit.Panel(body, "OPTIONS_GENERAL")
+    Kit.Check(general, { name = "coreInvite", text = "OPTIONS_COREINV_ON", tip = "OPTIONS_COREINV_HINT",
+        get = on("coreInvite"), set = S.SetCoreInvite })
+    Options._test.coreInviteMember = Kit.Text(general, "OPTIONS_COREINV_MEMBER", { shown = function() return not isLead() end })
 
-    local alts = label(f, "OPTIONS_COREINV_ALTS", "GameFontNormalLarge")
-    alts:SetPoint("TOPLEFT", last, "BOTTOMLEFT", -4, -20)
-    local swap = check(f, alts, -4, -8, "coreInviteSwap", "OPTIONS_COREINV_SWAP", on("coreInviteSwap"),
-        PP.Settings.SetCoreInviteSwap, enabled)
-    local swapHint = hint(f, swap, "OPTIONS_COREINV_SWAP_HINT")
-    for _, w in ipairs({ before, beforeHint, guild, whisper, delay, alts, swap, swapHint }) do lead[#lead + 1] = w end
-    refreshers[#refreshers + 1] = function()
-        local isLead = PP.CoreLeadGate.Mode() == "lead"
-        for _, w in ipairs(lead) do w:SetShown(isLead) end
-        member:SetShown(not isLead)
-    end
-end, nil, function() return PP.CoreLeadGate.Available() end)
+    local before = Kit.Panel(body, "OPTIONS_COREINV_BEFORE", { shown = isLead })
+    Kit.Text(before, "OPTIONS_COREINV_BEFORE_HINT")
+    Kit.Check(before, { name = "coreInviteGuild", text = "OPTIONS_COREINV_GUILD",
+        get = on("coreInviteGuild"), set = S.SetCoreInviteGuild, enabled = enabled })
+    Kit.Check(before, { name = "coreInviteWhisper", text = "OPTIONS_COREINV_WHISPER",
+        get = on("coreInviteWhisper"), set = S.SetCoreInviteWhisper, enabled = enabled })
+    Kit.Dropdown(before, { name = "coreInviteDelay", text = "OPTIONS_COREINV_DELAY",
+        choices = choices(S.CORE_INVITE_DELAYS, "OPTIONS_COREINV_DELAY_"),
+        get = function() return PP.db.coreInviteDelay end, set = S.SetCoreInviteDelay, enabled = enabled })
+
+    local alts = Kit.Panel(body, "OPTIONS_COREINV_ALTS", { shown = isLead })
+    Kit.Check(alts, { name = "coreInviteSwap", text = "OPTIONS_COREINV_SWAP", tip = "OPTIONS_COREINV_SWAP_HINT",
+        get = on("coreInviteSwap"), set = S.SetCoreInviteSwap, enabled = enabled })
+end, function() return PP.CoreLeadGate.Available() end)
 
 -- The raid and dungeon helpers (#194, docs/RAID-HELPERS.md section 3.4), on the
 -- kit since #285: the module's switch, then a panel for each moment they serve.
@@ -583,7 +510,6 @@ end, nil, function() return PP.CoreLeadGate.Available() end)
 page("OPTIONS_RAID", function(f)
     local S = PP.Settings
     local raidOn = on("raidHelpers")
-    local function set(key) return function() return PP.db[key] == true end end
     local body = Kit.Page(f, "OPTIONS_RAID", "OPTIONS_RAID_SUB")
 
     local module = Kit.Panel(body, "OPTIONS_RAID_HEAD")
@@ -598,29 +524,27 @@ page("OPTIONS_RAID", function(f)
     local enter = Kit.Panel(body, "OPTIONS_RAID_ENTER")
     Kit.Check(enter, { name = "raidRepair", text = "OPTIONS_RAID_REPAIR", tip = "OPTIONS_RAID_REPAIR_HINT",
         get = on("raidRepair"), set = S.SetRaidRepair, enabled = raidOn })
-    local thresholds = {}
-    for _, t in ipairs(S.RAID_REPAIR_THRESHOLDS) do thresholds[#thresholds + 1] = { t, "OPTIONS_RAID_T" .. t } end
     Kit.Dropdown(enter, { name = "raidThreshold", text = "OPTIONS_RAID_THRESHOLD", tip = "OPTIONS_RAID_REPAIR_HINT",
-        choices = thresholds, get = function() return PP.db.raidRepairThreshold end, set = S.SetRaidRepairThreshold,
+        choices = choices(S.RAID_REPAIR_THRESHOLDS, "OPTIONS_RAID_T"), get = function() return PP.db.raidRepairThreshold end, set = S.SetRaidRepairThreshold,
         enabled = function() return raidOn() and PP.db.raidRepair ~= false end, indent = Kit.INDENT })
 
     local dungeons = Kit.Panel(body, "OPTIONS_RAID_DUNGEONS")
     Kit.Check(dungeons, { name = "raidReal", text = "OPTIONS_RAID_REAL", tip = "OPTIONS_RAID_REAL_HINT",
-        get = set("raidReal"), set = S.SetRaidReal, enabled = raidOn })
+        get = ticked("raidReal"), set = S.SetRaidReal, enabled = raidOn })
 
     local ready = Kit.Panel(body, "OPTIONS_RAID_CHECK")
     Kit.Check(ready, { name = "raidReadyReport", text = "OPTIONS_RAID_REPORT", tip = "OPTIONS_RAID_REPORT_HINT",
-        note = "OPTIONS_RAID_REPORT_NOTE", get = set("raidReadyReport"), set = S.SetRaidReadyReport, enabled = raidOn })
+        note = "OPTIONS_RAID_REPORT_NOTE", get = ticked("raidReadyReport"), set = S.SetRaidReadyReport, enabled = raidOn })
     -- Greyed out for a class with no group buff, and why.
     local canBuff = PP.RaidGate.CanBuff
     Kit.Check(ready, { name = "raidMyBuffs", text = "OPTIONS_RAID_MYBUFFS", tip = "OPTIONS_RAID_MYBUFFS_HINT",
         note = function() return canBuff() and "" or L("OPTIONS_RAID_MYBUFFS_NONE") end,
-        get = set("raidMyBuffs"), set = S.SetRaidMyBuffs,
+        get = ticked("raidMyBuffs"), set = S.SetRaidMyBuffs,
         enabled = function() return raidOn() and canBuff() end })
 
     local lead = Kit.Panel(body, "OPTIONS_RAID_LEAD_HEAD")
     Kit.Check(lead, { name = "raidLeadPanel", text = "OPTIONS_RAID_LEAD", tip = "OPTIONS_RAID_LEAD_HINT",
-        note = "OPTIONS_RAID_LEAD_NOTE", get = set("raidLeadPanel"), set = S.SetRaidLeadPanel, enabled = raidOn })
+        note = "OPTIONS_RAID_LEAD_NOTE", get = ticked("raidLeadPanel"), set = S.SetRaidLeadPanel, enabled = raidOn })
     -- What it shows besides the answers (#282).
     Kit.Text(lead, "OPTIONS_RAID_LEAD_SHOWS", { indent = Kit.INDENT })
     local shows = {}
@@ -976,20 +900,26 @@ end)
 
 -- The guild crafters (#8): their switch, then under it Masquer hors ligne,
 -- the recipes' description and Requiert line (#112), and answering the
--- guild's "!pp craft" (#90).
-page("OPTIONS_CRAFTERS", function(f, p)
-    local head = title(p)
-    local crafters = check(f, head, -4, -16, "crafters", "OPTIONS_CRAFTERS_ON", on("crafters"), PP.Settings.SetCrafters)
-    local craftersHint = hint(f, crafters, "OPTIONS_CRAFTERS_HINT")
-    local offline = check(f, craftersHint, -4, -4, "craftersHideOffline", "OPTIONS_CRAFTERS_HIDE_OFFLINE",
-        function() return PP.db.craftersHideOffline == true end, PP.Settings.SetCraftersHideOffline, on("crafters"))
-    local offlineHint = hint(f, offline, "OPTIONS_CRAFTERS_HIDE_OFFLINE_HINT")
-    local needs = check(f, offlineHint, -28, -4, "craftersNeeds", "OPTIONS_CRAFTERS_NEEDS", on("craftersNeeds"),
-        PP.Settings.SetCraftersNeeds, on("crafters"))
-    local needsHint = hint(f, needs, "OPTIONS_CRAFTERS_NEEDS_HINT")
-    local answer = check(f, needsHint, -28, -4, "craftersAnswer", "OPTIONS_CRAFTERS_ANSWER", on("craftersAnswer"),
-        PP.Settings.SetCraftersAnswer, on("crafters"))
-    hint(f, answer, "OPTIONS_CRAFTERS_ANSWER_HINT")
+-- guild's "!pp craft" (#90). Then the item names (#151), off by default.
+page("OPTIONS_CRAFTERS_ITEMS", function(f)
+    local S = PP.Settings
+    local body = Kit.Page(f, "OPTIONS_CRAFTERS_ITEMS", "OPTIONS_CRAFTERS_ITEMS_SUB")
+    local craftersOn = on("crafters")
+
+    local crafters = Kit.Panel(body, "OPTIONS_CRAFTERS")
+    Kit.Check(crafters, { name = "crafters", text = "OPTIONS_CRAFTERS_ON", tip = "OPTIONS_CRAFTERS_HINT",
+        get = craftersOn, set = S.SetCrafters })
+    Kit.Check(crafters, { name = "craftersHideOffline", text = "OPTIONS_CRAFTERS_HIDE_OFFLINE",
+        tip = "OPTIONS_CRAFTERS_HIDE_OFFLINE_HINT", get = ticked("craftersHideOffline"), set = S.SetCraftersHideOffline,
+        enabled = craftersOn, indent = Kit.INDENT })
+    Kit.Check(crafters, { name = "craftersNeeds", text = "OPTIONS_CRAFTERS_NEEDS", tip = "OPTIONS_CRAFTERS_NEEDS_HINT",
+        get = on("craftersNeeds"), set = S.SetCraftersNeeds, enabled = craftersOn, indent = Kit.INDENT })
+    Kit.Check(crafters, { name = "craftersAnswer", text = "OPTIONS_CRAFTERS_ANSWER", tip = "OPTIONS_CRAFTERS_ANSWER_HINT",
+        get = on("craftersAnswer"), set = S.SetCraftersAnswer, enabled = craftersOn, indent = Kit.INDENT })
+
+    local names = Kit.Panel(body, "OPTIONS_ITEMNAMES")
+    Kit.Check(names, { name = "itemNames", text = "OPTIONS_ITEMNAMES_ON", tip = "OPTIONS_ITEMNAMES_HINT",
+        get = ticked("itemNames"), set = S.SetItemNames })
 end)
 
 -- The banks (#189, docs/CORE-BANK.md section 8), PR B's minimal page: the
@@ -1121,45 +1051,6 @@ page("OPTIONS_BANK", function(f, p)
     end
 end)
 
--- The guild on the world map (#173): its switch, then under it the tick the
--- map's own filter menu shares.
-page("OPTIONS_MAP", function(f, p)
-    local head = title(p)
-    local map = check(f, head, -4, -16, "guildMap", "OPTIONS_MAP_ON", on("guildMap"), PP.Settings.SetGuildMap)
-    local mapHint = hint(f, map, "OPTIONS_MAP_HINT")
-    local shown = check(f, mapHint, -4, -4, "guildMapShown", "OPTIONS_MAP_SHOWN", on("guildMapShown"),
-        PP.Settings.SetGuildMapShown, on("guildMap"))
-    hint(f, shown, "OPTIONS_MAP_SHOWN_HINT")
-end)
-
--- The item names (#151): their switch, off by default.
-page("OPTIONS_ITEMNAMES", function(f, p)
-    local head = title(p)
-    local names = check(f, head, -4, -16, "itemNames", "OPTIONS_ITEMNAMES_ON",
-        function() return PP.db.itemNames == true end, PP.Settings.SetItemNames)
-    hint(f, names, "OPTIONS_ITEMNAMES_HINT")
-end)
-
--- The hello (#3): its switch, then under it the out-of-date notice.
-page("OPTIONS_VERSIONS", function(f, p)
-    local head = title(p)
-    local hello = check(f, head, -4, -16, "hello", "OPTIONS_HELLO", on("hello"), PP.Settings.SetHello)
-    local helloHint = hint(f, hello, "OPTIONS_HELLO_HINT")
-    local notice = check(f, helloHint, -4, -4, "updateNotice", "OPTIONS_UPDATE_NOTICE", on("updateNotice"),
-        PP.Settings.SetUpdateNotice, on("hello"))
-    hint(f, notice, "OPTIONS_UPDATE_NOTICE_HINT")
-end)
-
--- The level cap (#19): the line and the fanfare.
-page("OPTIONS_LEVELS", function(f, p)
-    local head = title(p)
-    local chat = check(f, head, -4, -16, "capChat", "OPTIONS_CAP_CHAT", on("capChat"), PP.Settings.SetCapChat,
-        nil, levelCap)
-    local sound = check(f, chat, 0, -4, "capSound", "OPTIONS_CAP_SOUND", on("capSound"), PP.Settings.SetCapSound,
-        nil, levelCap)
-    hint(f, sound, "OPTIONS_CAP_HINT")
-end, levelCap)
-
 local function buildAll()
     for _, p in ipairs(PAGES) do p.build(p.frame, p) end
     Options.ready = true
@@ -1205,7 +1096,7 @@ function Options.Register()
     for i = 2, #PAGES do
         local p = PAGES[i]
         if not p.listed or p.listed() then
-            p.frame.name = pageName(p)
+            p.frame.name = L(p.key)
             local ok, sub = pcall(Settings.RegisterCanvasLayoutSubcategory, category, p.frame, p.frame.name)
             if ok then p.category = sub else API.Fail("options pages", sub) end
         end

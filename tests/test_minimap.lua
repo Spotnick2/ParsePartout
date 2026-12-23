@@ -136,7 +136,7 @@ check(b:IsShown() and B.Shown(), "  the button shows")
 PP.Options._test.panel:Show()
 local box = PP.Options._test.minimap
 check(box:GetChecked() == true, "the options page's box is ticked while the button shows")
-if type(box.text) == "table" then eq(box.text:GetText(), "Bouton de la minicarte", "  labelled in French") end
+eq(box.label:GetText(), "Bouton de la minicarte", "  labelled in French")
 box:SetChecked(false)
 box:GetScript("OnClick")(box)
 eq(ParsePartoutDB.minimap.hide, true, "  unticking it hides the button")

@@ -380,7 +380,7 @@ mila._scripts.OnClick(mila, "RightButton")
 eq(WoW.menus[5] and WoW.menus[5].data.name, "Mila Sauge", "  her own menu")
 PP.Options._test.panel:Show()
 local mainsBox = PP.Options._test.showMains
-eq(mainsBox.text:GetText(), "Afficher les mains", "the options page: the same setting")
+eq(mainsBox.label:GetText(), "Afficher les mains", "the options page: the same setting")
 check(not mainsBox:GetChecked(), "  unticked there too")
 mainsBox:SetChecked(true)
 click(mainsBox)

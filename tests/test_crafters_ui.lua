@@ -968,7 +968,7 @@ Live.MAX_PENDING = 20
 -- Without the pack: "—", and the drawer says why.
 PP.Settings.SetArmory(false)
 eq(Live.Index(), nil, "the Armory switch off: no index")
-eq(ui.pack:GetText(), "Armurerie : désactivée dans les options (page Annuaire)", "  the page redraws by itself and says why")
+eq(ui.pack:GetText(), "Armurerie : désactivée dans les options (page Guilde)", "  the page redraws by itself and says why")
 _, rowsDrawn = WoW.drawList(ui.list)
 eq(rowsDrawn[1].online:GetText(), "—", "  the counts read —")
 Panel.Select(potion)

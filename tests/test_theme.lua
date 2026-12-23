@@ -94,11 +94,12 @@ eq(redraws, 1, "Glass UI's look changed: drawn again")
 S.SetTheme("glass")
 eq(redraws, 2, "  as when the player chooses")
 PP.Options._test.panel:Show()
-local radios = PP.Options._test.themeRadios
-eq(#radios, 3, "options: three round buttons")
-radios[2]:GetScript("OnClick")(radios[2])
+local dd = PP.Options._test.theme
+dd:OpenMenu()
+eq(#dd._items, 3, "options: three choices")
+WoW.pickMenu(dd, 2)
 eq(PP.db.theme, "forever", "  a click chooses")
-eq(PP.Options._test.themeNow:GetText(), "En ce moment : WoW Forever", "  and the line under them follows")
+eq(dd.note:GetText(), "En ce moment : WoW Forever", "  and the line under them follows")
 ParsePartoutDB.theme = "rose"
 setmetatable(ParsePartoutDB, nil)
 PP._test.ensureDefaults()

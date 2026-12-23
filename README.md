@@ -206,7 +206,7 @@ toujours ses alts.
   quand ils sont pareils).
 
 Il faut le pack du 11 décembre 2026 ou plus récent ; sans lui, un clic replie la ligne comme
-avant. L'option **Fiche de l'Armurerie** (page Annuaire) la désactive.
+avant. L'option **Fiche de l'Armurerie** (page Guilde) la désactive.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/armory-sheet.png" alt="La fiche de l'Armurerie à côté de l'annuaire (un client anglais, noms cachés) : un paladin mort-vivant de niveau 60, raider d'Orange, ses deux spécialisations, et son arbre Vindicte dessiné, chaque talent à son rang" width="780">
@@ -222,7 +222,7 @@ jours, Parse Partout ne l'affiche plus.
 **Sans le pack,** l'annuaire fonctionne comme avant. Parse Partout le charge la première fois que
 l'annuaire s'affiche (à la fin du combat si vous êtes en combat), et `/pp erreurs` dit ce qu'il en
 est (« Armurerie : pack non installé », « pack du 4 déc. chargé »). L'option **Données de
-l'Armurerie** (page Annuaire) le laisse de côté.
+l'Armurerie** (page Guilde) le laisse de côté.
 
 **Ce que publie le pack.** N'importe qui peut télécharger un addon sur CurseForge. Pour chaque
 membre de la guilde de niveau 10 ou plus, le pack contient son numéro sur l'Armurerie, ses métiers
@@ -280,20 +280,20 @@ utilisateur de Parse Partout lui répond, en chuchotement, avec la même ligne q
 avez vous-même l'addon et le pack, la réponse s'affiche dans votre propre discussion. Rien n'est
 jamais écrit dans la discussion de guilde. Personne ne répond depuis un combat, un donjon ou un
 raid, et la même question posée deux fois en une minute n'a qu'une réponse. L'option **Répondre aux !pp artisan de la
-guilde** (page Artisans, cochée) retire votre addon des répondants.
+guilde** (page Artisans et objets, cochée) retire votre addon des répondants.
 
 Avant les composants, le tiroir dit ce que fait la recette (sa description, quand le jeu en a une :
 les enchantements, la fonte) et ce qu'elle **requiert** en plus : le poste (enclume, forge, métier
 à tisser…) et les outils (« Requiert : Enclume, Marteau de forgeron »). Les outils ne comptent pas
 dans les composants : ils ne s'usent pas. L'option **Description et outils des recettes** (page
-Artisans) les retire.
+Artisans et objets) les retire.
 
 Les recettes viennent de l'Armurerie, relue une fois par jour : une recette apprise depuis n'y est
 pas encore, ni un personnage que l'Armurerie ne montre pas. Sans le pack, la liste montre quand
 même les objets et leurs composants, sans les artisans. La liste elle-même compte les recettes
 connues au 10 décembre 2026 (celles ajoutées à Forever comprises) : une recette que le jeu ajoute
 après n'y sera qu'avec une prochaine version. L'option **Artisans de la guilde** (page
-Artisans) retire l'onglet : rien n'est lu.
+Artisans et objets) retire l'onglet : rien n'est lu.
 
 ## Les groupes de la guilde
 
@@ -550,7 +550,7 @@ les juger.
 Quand un membre de la guilde atteint le **niveau 60**, Parse Partout le dit dans votre
 discussion, avec une fanfare : « Nom a atteint le niveau 60, le niveau maximum ! ». Seulement ce
 qui se passe pendant que vous jouez : un niveau pris en votre absence n'est jamais annoncé comme
-une nouvelle. La ligne et le son se coupent chacun sur la page d'options **Niveau 60**. Avec GuildSpy
+une nouvelle. La ligne et le son se coupent chacun sur la page d'options **Guilde**. Avec GuildSpy
 chargé, c'est lui qui l'annonce : Parse Partout se tait, pour ne pas le dire deux fois.
 
 ## La guilde sur la carte du monde
@@ -565,14 +565,14 @@ continent.
   la zone, et l'addon n'envoie rien.
 - Votre personnage n'est pas compté.
 - **Pour masquer les pastilles** : cliquez sur ce coin de la carte, ou décochez **Membres de la guilde**
-  dans le menu de ses filtres. Le coin reste, en gris : un autre clic les ramène. La page d'options
-  **Carte du monde** éteint tout, coin et menu compris.
+  dans le menu de ses filtres. Le coin reste, en gris : un autre clic les ramène. L'option **La
+  guilde sur la carte du monde** (page **Guilde**) éteint tout, coin et menu compris.
 
 ## Les noms d'objets
 
 Le jeu est en français, mais un guide, un site ou un coéquipier parle de « Robe of Winter
-Night » ? Cochez **Nom de l'objet dans l'autre langue** sur la page d'options **Noms
-d'objets**, et l'infobulle d'un objet ajoute une ligne grise : « En anglais : Robe of Winter
+Night » ? Cochez **Nom de l'objet dans l'autre langue** sur la page d'options **Artisans et
+objets**, et l'infobulle d'un objet ajoute une ligne grise : « En anglais : Robe of Winter
 Night ». Sur un jeu en anglais, c'est l'inverse : « In French: Robe de la nuit hivernale ».
 
 - **Décoché par défaut.** Les noms sont un petit addon à part, `ParsePartout_ItemNames`, dans le
@@ -611,14 +611,20 @@ une option pour savoir ce qu'elle fait.
 |---|---|---|
 | Parse Partout | **Ouvrir l'annuaire**, **Nouveautés** | deux boutons : l'annuaire, les nouveautés |
 | | **Bouton de la minicarte** | coché |
-| | **Langue** : Celle du jeu, Français ou English | celle du jeu |
+| | **Langue de l'interface** : Celle du jeu, Français ou English | celle du jeu |
 | | **Apparence** : Automatique (celle du jeu, ou le verre avec Glass UI), WoW Forever ou Verre ; pour le panneau de l'appel | automatique |
-| | **Langue des communications** : Français ou English | Français |
+| | **Langue des communications de la guilde** : Français ou English | Français |
 | | **Afficher les nouveautés après une mise à jour** | coché |
-| Annuaire | **Afficher les mains** (aussi dans l'annuaire) | coché |
+| | **Partager la version de l'addon avec la guilde** | coché |
+| | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
+| Guilde | **Afficher les mains** (aussi dans l'annuaire) | coché |
 | | **Ouvrir la fenêtre de guilde sur l'annuaire** | décoché |
 | | **Données de l'Armurerie** | coché |
 | | **Fiche de l'Armurerie** (sous la précédente) | coché |
+| | **La guilde sur la carte du monde** | coché |
+| | **Afficher les membres de la guilde** (aussi dans le coin de la carte et le menu de ses filtres) | coché |
+| | **Annoncer dans la discussion qui atteint le niveau 60** | coché |
+| | **Jouer un son quand un membre atteint le niveau 60** | coché |
 | Alts | **Partager mes personnages avec la guilde** | coché |
 | | vos personnages : le principal (**Automatique**), **Pas à moi** | automatique |
 | Discussion | **Afficher le main d'un membre qui parle sur un alt** | décoché |
@@ -655,20 +661,14 @@ une option pour savoir ce qu'elle fait.
 | | **Aussi dans les donjons** | décoché |
 | | **Équipement** : un objet cassé, un emplacement vide, un objet qui n'est pas pour le combat ; un bonus de biome inactif | coché ; décoché |
 | | **La liste de chaque spécialisation**, une case par besoin | la liste de Wowhead |
-| Artisans | **Artisans de la guilde** | coché |
+| Artisans et objets | **Artisans de la guilde** | coché |
 | | **Masquer les artisans hors ligne** (aussi dans le tiroir) | décoché |
 | | **Description et outils des recettes** | coché |
 | | **Répondre aux !pp artisan de la guilde** | coché |
+| | **Nom de l'objet dans l'autre langue** | décoché |
 | Banques | **Relever les banques de guilde** | coché |
 | | **Guilde de banque du core** (le meneur d'un core) | le nom du core |
 | | **Vos guildes de banque** : une case par guilde dont vous avez accepté de relever la banque | cochées |
-| Carte du monde | **La guilde sur la carte du monde** | coché |
-| | **Afficher les membres de la guilde** (aussi dans le coin de la carte et le menu de ses filtres) | coché |
-| Noms d'objets | **Nom de l'objet dans l'autre langue** | décoché |
-| Versions | **Partager la version de l'addon avec la guilde** | coché |
-| | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
-| Niveau 60 | **Annoncer dans la discussion qui atteint le niveau 60** | coché |
-| | **Jouer un son quand un membre atteint le niveau 60** | coché |
 
 | Commande | |
 |---|---|
@@ -958,7 +958,7 @@ clicking the same one again closes it; a player's arrow still unfolds their alts
   match).
 
 It needs the pack of December 11, 2026 or newer; without it, a click folds the row as before.
-The **Armory sheet** option (Directory page) turns it off.
+The **Armory sheet** option (Guild page) turns it off.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Spotnick2/ParsePartout/main/docs/screenshots/armory-sheet.png" alt="The Armory sheet beside the directory (an English client, names hidden): a level 60 Undead Paladin, an Orange raider, both specs, and the Retribution tree drawn, each talent at its rank" width="780">
@@ -972,7 +972,7 @@ itself, is out of date. Past 30 days, Parse Partout no longer shows it.
 
 **Without the pack,** the directory works as before. Parse Partout loads it the first time the
 directory shows (when the fight ends, if you're in combat), and `/pp failures` says how that went
-("Armory: pack not installed", "pack of Dec 4 loaded"). The **Armory data** option (Directory
+("Armory: pack not installed", "pack of Dec 4 loaded"). The **Armory data** option (Guild
 page) leaves it out.
 
 **What the pack publishes.** Anyone can download an addon from CurseForge. For each guild member
@@ -1025,18 +1025,18 @@ guild chat followed by an item's link (Shift-click it). One Parse Partout user a
 whisper, with the same line as Share; if you have the addon and the pack yourself, the answer
 shows in your own chat. Nothing is ever written in guild chat. Nobody answers from combat, a
 dungeon or a raid, and the same question asked twice in a minute gets one answer. The **Answer the guild's !pp craft**
-option (Crafters page, ticked) takes your addon out of the answerers.
+option (Crafters and items page, ticked) takes your addon out of the answerers.
 
 Before the materials, the drawer says what the recipe does (its description, when the game has
 one: enchantments, smelting) and what else it **requires**: the station (anvil, forge, loom…) and
 the tools ("Requires: Anvil, Blacksmith Hammer"). The tools don't count among the materials: they
-aren't used up. The **Recipe descriptions and tools** option (Crafters page) removes them.
+aren't used up. The **Recipe descriptions and tools** option (Crafters and items page) removes them.
 
 The recipes come from the Armory, read once a day: a recipe learned since isn't there yet, nor a
 character the Armory doesn't show. Without the pack, the list still shows the items and their
 materials, without the crafters. The list itself holds the recipes known on December 10, 2026
 (Forever's own additions included): a recipe the game adds later only appears with a future
-version. The **Guild crafters** option (Crafters page) removes the tab: nothing is read.
+version. The **Guild crafters** option (Crafters and items page) removes the tab: nothing is read.
 
 ### Guild groups
 
@@ -1227,7 +1227,7 @@ it back. Off by default: the **Raids and dungeons** page.
 **Who isn't ready, and why.** For the raid leader and assistants, in a raid: at each ready check, a
 panel counts the ready and answers two questions. Who is holding the raid up: not ready, dead,
 offline, waiting. And what's missing: class buffs, combat food and a flask, by player then by buff, the names
-on hover. You choose in the options what it shows besides the answers. When all is well, a single line says so. **All players** lists everyone, by group. An answer or buffs that
+on hover. You choose in the options what it checks besides the answers. When all is well, a single line says so. **All players** lists everyone, by group. An answer or buffs that
 can't be read are called unreadable, never missing. When the check ends, the result stays up with its
 time, unchanged, until you close it or a fight starts; `/pp check` opens it again. Drag the panel
 where you like; a right-click closes it. Only you see it, and nothing is sent. Off by default: the **Raids and dungeons** page.
@@ -1274,7 +1274,7 @@ The expected version comes from the **Guild Information** text: add a line `Annu
 
 When a guildmate reaches **level 60**, Parse Partout says so in your chat, with a fanfare: "Name
 reached level 60, the level cap!". Only what happens while you play: a level gained while you
-were away is never announced as news. The line and the sound each turn off on the **Level 60**
+were away is never announced as news. The line and the sound each turn off on the **Guild**
 options page.
 With GuildSpy loaded, GuildSpy announces it and Parse Partout stays silent, so it's never said
 twice.
@@ -1290,14 +1290,14 @@ their names, levels and teams. On the map of Azeroth, one badge per continent.
   and the addon sends nothing.
 - Your own character isn't counted.
 - **To hide the badges**: click that corner of the map, or untick **Guildmates** in its filter menu.
-  The corner stays, in grey: another click brings them back. The **World map** options page turns
-  everything off, the corner and the menu's entry included.
+  The corner stays, in grey: another click brings them back. **The guild on the world map**
+  (**Guild** page) turns everything off, the corner and the menu's entry included.
 
 ### Item names
 
 Your game is in English, but a guide, a site or a guildmate says « Robe de la nuit
-hivernale »? Tick **The item's name in the other language** on the **Item names** options
-page, and an item's tooltip gets a grey line: "In French: Robe de la nuit hivernale". On a
+hivernale »? Tick **The item's name in the other language** on the **Crafters and items**
+options page, and an item's tooltip gets a grey line: "In French: Robe de la nuit hivernale". On a
 French game it's the other way round: « En anglais : Robe of Winter Night ».
 
 - **Unticked by default.** The names are a small addon of their own, `ParsePartout_ItemNames`,
@@ -1321,7 +1321,7 @@ new version, out of combat, and never after a first install. If you skipped seve
 shows them all, newest first. **Don't show this again** stops it; `/pp whatsnew` or the options'
 **What's new** button opens it again.
 
-The line and the window are written in the guild's **Communications language**: French by
+The line and the window are written in the **Guild communications language**: French by
 default, or English, whatever the addon's language.
 
 ### Options and commands
@@ -1334,14 +1334,20 @@ option to learn what it does.
 |---|---|---|
 | Parse Partout | **Open the directory**, **What's new** | two buttons: the directory, What's new |
 | | **Minimap button** | ticked |
-| | **Language**: The game's, Français or English | the game's |
+| | **Interface language**: The game's, Français or English | the game's |
 | | **Look**: Automatic (the game's, or glass with Glass UI), WoW Forever or Glass; for the ready check's panel | automatic |
-| | **Communications language**: Français or English | Français |
+| | **Guild communications language**: Français or English | Français |
 | | **Show what's new after an update** | ticked |
-| Directory | **Show mains** (also in the directory) | ticked |
+| | **Share the addon's version with the guild** | ticked |
+| | **Tell me when a newer version of the addon is out** | ticked |
+| Guild | **Show mains** (also in the directory) | ticked |
 | | **Open the guild window on the directory** | unticked |
 | | **Armory data** | ticked |
 | | **Armory sheet** (under the previous one) | ticked |
+| | **The guild on the world map** | ticked |
+| | **Show guildmates** (also in the map's corner and its filter menu) | ticked |
+| | **Say in chat who reaches level 60** | ticked |
+| | **Play a sound when a guildmate reaches level 60** | ticked |
 | Alts | **Share my characters with the guild** | ticked |
 | | your characters: the main (**Automatic**), **Not mine** | automatic |
 | Chat | **Show a guildmate's main when they speak on an alt** | unticked |
@@ -1378,20 +1384,14 @@ option to learn what it does.
 | | **In dungeons too** | unticked |
 | | **Equipment**: a broken item, an empty slot, an item that isn't for a fight; an inactive biome bonus | ticked; unticked |
 | | **Each specialization's list**, one box per need | Wowhead's list |
-| Crafters | **Guild crafters** | ticked |
+| Crafters and items | **Guild crafters** | ticked |
 | | **Hide offline crafters** (also in the drawer) | unticked |
 | | **Recipe descriptions and tools** | ticked |
 | | **Answer the guild's !pp craft** | ticked |
+| | **The item's name in the other language** | unticked |
 | Banks | **Record the guild banks** | ticked |
 | | **The core's bank guild** (a core's lead) | the core's name |
 | | **Your bank guilds**: one box per guild whose bank you agreed to record | ticked |
-| World map | **The guild on the world map** | ticked |
-| | **Show guildmates** (also in the map's corner and its filter menu) | ticked |
-| Item names | **The item's name in the other language** | unticked |
-| Versions | **Share the addon's version with the guild** | ticked |
-| | **Tell me when a newer version of the addon is out** | ticked |
-| Level 60 | **Say in chat who reaches level 60** | ticked |
-| | **Play a sound when a guildmate reaches level 60** | ticked |
 
 | Command | |
 |---|---|

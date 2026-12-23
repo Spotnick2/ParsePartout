@@ -80,7 +80,7 @@ que dit `/pp erreurs`. English below.*
 ## Le reste
 
 18. **L'anglais.** `/pp langue en` : la fiche ouverte passe en anglais, noms d'arbres compris.
-19. **Les options.** Options > AddOns > Parse Partout > Annuaire : **Fiche de l'Armurerie** sous
+19. **Les options.** Options > AddOns > Parse Partout > Guilde : **Fiche de l'Armurerie** sous
     « Données de l'Armurerie », grisée quand celle-ci est décochée. Décochée : plus de fiche, et
     le clic sur une ligne replie les alts comme avant.
 20. **Sans fiche dans le pack.** Avec le pack quotidien tant que la fiche n'y est pas : le clic
@@ -163,7 +163,7 @@ doesn't work: a [bug report](https://github.com/Spotnick2/ParsePartout/issues) w
 ## The rest
 
 18. **English.** `/pp language en`: the open sheet switches, tree names included.
-19. **Options.** Options > AddOns > Parse Partout > Annuaire: **Armory sheet** under "Armory
+19. **Options.** Options > AddOns > Parse Partout > Guild: **Armory sheet** under "Armory
     data", greyed while that is unticked. Unticked: no sheet, and a row click folds alts as
     before.
 20. **A pack without the sheet.** With the daily pack while it doesn't carry the sheet: a row

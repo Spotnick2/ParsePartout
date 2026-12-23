@@ -176,14 +176,15 @@ check(win.body:GetText():find("Sort the directory", 1, true), "  the open window
 eq(win.dontShowLabel:GetText(), "Don't show this again", "  the whole window")
 
 PP.Options._test.panel:Show()
-local comm = PP.Options._test.commRadios
-eq(#comm, 2, "the options page: two choices")
-check(comm[2]:GetChecked() and not comm[1]:GetChecked(), "  English ticked")
-eq(comm[1].label:GetText(), "Français", "  Français, in the addon's language")
-click(comm[1])
+local comm = PP.Options._test.commLanguage
+comm:OpenMenu()
+eq(#comm._items, 2, "the options page: two choices")
+check(comm._items[2].selected() and not comm._items[1].selected(), "  English marked")
+eq(comm._items[1].text, "Français", "  Français, in the addon's language")
+WoW.pickMenu(comm, 1)
 eq(rawget(ParsePartoutDB, "commLanguage"), nil, "  French again: the default isn't saved")
 check(win.body:GetText():find("Trier l'annuaire", 1, true), "  the window follows")
-check(comm[1]:GetChecked() and not comm[2]:GetChecked(), "  and the radios")
+check(comm._items[1].selected() and not comm._items[2].selected(), "  and the choice")
 ParsePartoutDB.commLanguage = "klingon"
 eq(PP.Locale.Communications(), "fr", "an unknown saved value reads as French")
 eq(PP._test.ensureDefaults().commLanguage, "fr", "  and is dropped at load")
@@ -197,7 +198,7 @@ click(win.dontShow)
 eq(rawget(ParsePartoutDB, "whatsNew"), false, "  ticked: the setting is off")
 PP.Options._test.panel:Show()
 local box = PP.Options._test.whatsNew
-eq(box.text:GetText(), "Afficher les nouveautés après une mise à jour", "the options page's box")
+eq(box.label:GetText(), "Afficher les nouveautés après une mise à jour", "the options page's box")
 check(not box:GetChecked(), "  unticked there")
 box:SetChecked(true)
 click(box)

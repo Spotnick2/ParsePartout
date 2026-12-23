@@ -245,7 +245,7 @@ end
 -- A tick in `parent`, which is its whole click target: the box's own hit area
 -- is stretched over the space it is given, so the label, the note and the box
 -- are one button, with one tooltip.
-local function tick(parent, spec)
+local function tick(parent, spec, inGrid)
     local box = API.SafeFrame("CheckButton", parent, "UICheckButtonTemplate", "text")
     if box.text then box.text:SetText("") end
     box:SetSize(BOX, BOX)
@@ -260,6 +260,15 @@ local function tick(parent, spec)
         box:SetEnabled(on)
         sync(on)
     end)
+    -- In a grid, a cell comes and goes with its spec's shown() (a row's is the
+    -- column's to place).
+    if inGrid and spec.shown then
+        onRefresh(function()
+            local there = spec.shown() == true
+            box:SetShown(there)
+            label:SetShown(there)
+        end)
+    end
     keep(spec, box)
     local t = { box = box }
     function t.Height(w)
@@ -293,26 +302,56 @@ function Kit.Check(col, spec)
     return t.box
 end
 
--- Ticks side by side: opts.columns at most, fewer when a label wouldn't fit.
+-- Ticks side by side: opts.columns at most, fewer when a label wouldn't fit. One
+-- whose shown() is false leaves its place to the next.
 function Kit.Grid(col, specs, opts)
     local holder = CreateFrame("Frame", nil, col.frame)
     local cells = {}
-    for i, spec in ipairs(specs) do cells[i] = tick(holder, spec) end
+    for i, spec in ipairs(specs) do cells[i] = tick(holder, spec, true) end
     col:Add(holder, function(w)
+        local there = {}
+        for _, t in ipairs(cells) do if t.box:IsShown() then there[#there + 1] = t end end
         local widest = 1
-        for _, t in ipairs(cells) do widest = math.max(widest, t.Width() + 8) end
+        for _, t in ipairs(there) do widest = math.max(widest, t.Width() + 8) end
         local columns = math.max(1, math.min(opts.columns, math.floor(w / widest)))
         local cell = math.floor(w / columns)
         local y = 0
-        for first = 1, #cells, columns do
-            local last, h = math.min(first + columns - 1, #cells), 0
-            for i = first, last do h = math.max(h, cells[i].Height(cell)) end
-            for i = first, last do cells[i].Place((i - first) * cell, y, cell, h) end
+        for first = 1, #there, columns do
+            local last, h = math.min(first + columns - 1, #there), 0
+            for i = first, last do h = math.max(h, there[i].Height(cell)) end
+            for i = first, last do there[i].Place((i - first) * cell, y, cell, h) end
             y = y + h
         end
         return y
     end, opts)
     return cells
+end
+
+-- Buttons side by side, each as wide as its text wants; one that doesn't fit goes
+-- to the next line. Specs: name, text, click.
+function Kit.Buttons(col, specs, opts)
+    local holder = CreateFrame("Frame", nil, col.frame)
+    local list = {}
+    for i, spec in ipairs(specs) do
+        local b = CreateFrame("Button", nil, holder, "UIPanelButtonTemplate")
+        b:SetScript("OnClick", spec.click)
+        onRefresh(function() b:SetText(read(spec.text)) end)
+        keep(spec, b)
+        list[i] = b
+    end
+    col:Add(holder, function(w)
+        local x, y = 0, 0
+        for _, b in ipairs(list) do
+            local wide = math.min(w, math.max(120, math.ceil(b:GetTextWidth() or 0) + 32))
+            if x > 0 and x + wide > w then x, y = 0, y + 28 end
+            b:SetSize(wide, 22)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -y)
+            x = x + wide + 8
+        end
+        return y + 22
+    end, opts or { gap = 12 })
+    return list
 end
 
 -- A labelled round button: UIRadioButtonTemplate when the client has it (its
@@ -445,7 +484,8 @@ Kit.LOGO = "Interface\\AddOns\\ParsePartout\\Media\\BankCrest"   -- the emblem, 
 local SIDE, BAR, FOOT = 16, 36, 12
 local WIDTH = 640           -- until the canvas has its size
 
--- Dresses `frame`, a Settings canvas: the emblem, the title and a sentence, then
+-- Dresses `frame`, a Settings canvas: the emblem, the title (nil on the main
+-- page: the addon's name alone) and a sentence, then
 -- a body that scrolls, its bar there only when it runs past the page. Returns
 -- the body's column. frame.Relayout() places everything again: Options calls it
 -- on each show and refresh.
@@ -462,7 +502,7 @@ function Kit.Page(frame, title, sub)
     name:SetPoint("TOPLEFT", frame, "TOPLEFT", 72, -12)
     local line = fontString(frame, "GameFontHighlight")
     onRefresh(function()
-        name:SetText("Parse Partout \226\128\147 " .. read(title))
+        name:SetText(title and "Parse Partout \226\128\147 " .. read(title) or "Parse Partout")
         line:SetText(read(sub))
     end)
 

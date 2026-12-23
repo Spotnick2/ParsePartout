@@ -5,15 +5,19 @@ Release notes are in French first, then English.
 
 ## v1.15.0
 
-- **La page Raid et donjons fait peau neuve :** des encadrés titrés, une option par ligne, et les
-  explications au survol. Elle reprend la page **Appel** : tout ce qui touche l'appel est au même
-  endroit, et le panneau du chef de raid a son propre encadré. Vos réglages ne changent pas.
+- **Les options font peau neuve :** des encadrés titrés, une option par ligne, des menus déroulants,
+  et les explications au survol. Vos réglages ne changent pas.
+- **Moins de pages :** **Guilde** réunit l'annuaire, l'Armurerie, la carte du monde et le niveau 60.
+  **Artisans et objets** réunit les artisans et les noms d'objets. **Raid et donjons** reprend la page
+  **Appel**. Les versions sont sur la page **Parse Partout**.
 
 ---
 
-- **The Raids and dungeons page has a new look:** titled panels, one option a line, and the
-  explanations on hover. It takes in the **Ready check** page: everything about the ready check is in
-  one place, and the raid leader's panel has its own box. Your settings don't change.
+- **The options have a new look:** titled panels, one option a line, dropdown menus, and the
+  explanations on hover. Your settings don't change.
+- **Fewer pages:** **Guild** brings together the directory, the Armory, the world map and level 60.
+  **Crafters and items** brings together the crafters and the item names. **Raids and dungeons** takes
+  in the **Ready check** page. The versions are on the **Parse Partout** page.
 
 ## v1.14.0
 

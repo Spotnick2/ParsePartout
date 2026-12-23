@@ -480,7 +480,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   **`ItemNames.lua`** loads it at PLAYER_LOGIN or when turned on, checks its `FORMAT`/`LANG`,
   installs one `TooltipDataProcessor` Item post-call (once a session: the client can't remove
   one), and `PP.ItemNames.Other(id)` is the reusable lookup (a later search can use it). Its
-  switch `itemNames` is **off by default** (opt-in), its own Options page; off is inert, the
+  switch `itemNames` is **off by default** (opt-in), its own panel on the page « Artisans et objets »; off is inert, the
   loaded table stays (the client can't unload an addon). A refusal is recorded once, never
   retried; `/pp erreurs` says its state. Works outside the guild too: it reads and sends nothing.
 - **`Dock.lua`** (#134): a drawer sliding out of a window's edge, what the crafters' drawer and
@@ -536,18 +536,17 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   its behaviour only, never its code) was the model for the delay and the length.
 - **`OptionsKit.lua`** (#285, `docs/OPTIONS.md`): the settings pages' widgets, adapted from Buffy's
   `Family/Settings.lua` (not its pinned copy): `Kit.Page` (the header, a body that scrolls), `Kit.Panel` (a
-  titled box), and its rows `Check`, `Grid`, `Dropdown`, `Text`, placed from measured heights. A
+  titled box), and its rows `Check`, `Grid`, `Dropdown`, `Buttons`, `Text`, placed from measured heights. A
   setting's explanation is its `tip` (a tooltip, greyed out or not); `note` is a line that stays
   visible: what others see or receive, why something is greyed out. A dropdown's menu is never rebuilt
-  while it is open. The pages move to it over three PRs (Raid et donjons first); a page still on
-  Options.lua's old helpers moves, it isn't extended. Tests: `tests\test_options.lua`.
+  while it is open. A page still on Options.lua's old helpers moves, it isn't extended. Tests: `tests\test_options.lua`.
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
-  languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194; the ready check too, #205, #285), Barre d'outils de raid (#206, its own page since #233), Préparation au combat (#197), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
-  `PAGES`, its kill switch first. The list's names follow the language at login.
-  On the old helpers, choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
-  delay, a `WowStyle1DropdownTemplate` (#107's UX pass, the owner's spec).
+  languages, the look, the versions) and **the feature modules' sub-pages**, one module or several to a
+  page, each in its own panel with its kill switch first (#67, #285): Guilde (the directory, the Armory, the world map #173, level 60), Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194; the ready check too, #205), Barre d'outils de raid (#206), Préparation au combat (#197), Artisans et objets (the crafters, the item names #151), Banques (#189). A new
+  module adds its panel to the page it belongs with, or a page to `PAGES`. The list's names follow the
+  language at login. Alts, Discussion, Barre d'outils, Préparation and Banques are still on the old
+  helpers, where choices are radio groups (`radios`); they move in #285's third PR.
 - **`Minimap.lua`** (#22): the minimap button and the addon compartment's entry, GuildSpy's
   recipe: a LibDataBroker launcher shown by LibDBIcon, its table `ParsePartoutDB.minimap` (made
   once, never replaced), `PP.Settings.SetMinimapButton`, the TOC's `AddonCompartmentFunc*`

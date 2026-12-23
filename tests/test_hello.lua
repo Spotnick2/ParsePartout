@@ -527,7 +527,7 @@ eq(store.reports[carl.guid] and store.reports[carl.guid].v, "1.2.0", "the office
 -- The setting: on the options page, read when the line would print.
 PP.Options._test.panel:Show()
 local box = PP.Options._test.updateNotice
-eq(box.text:GetText(), "Prévenir quand une version plus récente de l'addon est sortie", "the option")
+eq(box.label:GetText(), "Prévenir quand une version plus récente de l'addon est sortie", "the option")
 check(box:GetChecked(), "  on by default")
 box:SetChecked(false)
 box._scripts.OnClick(box, "LeftButton")
@@ -559,7 +559,7 @@ PP.Comm.Hello().Entered()
 WoW.advance(31)                                 -- this session's hello has left
 WoW.addonSent = {}
 local helloBox = PP.Options._test.hello
-eq(helloBox.text:GetText(), "Partager la version de l'addon avec la guilde", "the module's switch")
+eq(helloBox.label:GetText(), "Partager la version de l'addon avec la guilde", "the module's switch")
 check(helloBox:GetChecked(), "  on by default")
 helloBox:SetChecked(false)
 helloBox._scripts.OnClick(helloBox, "LeftButton")

@@ -78,8 +78,8 @@ open.
 Loaded in the main TOC, after `Compat.lua` and `Locale.lua`.
 
 - **The switch:** `ParsePartoutDB.itemNames`, **off by default** (the only switch off by default
-  so far; `PP.Settings`). Its own Options page, « Noms d'objets » / "Item names", with the switch
-  first, as every module's page.
+  so far; `PP.Settings`). Its own panel, « Noms d'objets » / "Item names", on the Options page
+  « Artisans et objets » (#285).
 - **Loading:** at `PLAYER_LOGIN` (after the saved settings are read) when the switch is on, and
   when the player turns it on. No combat deferral: `LoadAddOn` has no combat restriction in the
   API documentation and the plugin only assigns a table (Codex, F3). The probe checks a first load

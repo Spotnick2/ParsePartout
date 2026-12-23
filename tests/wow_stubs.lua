@@ -126,6 +126,8 @@ WoW.templates.WowStyle1DropdownTemplate = unlessMissing(function(w)
         self._onMenuClose = fn
     end)
 end)
+-- A button's text, as wide as its font string would be (6 px a byte).
+function Methods.GetTextWidth(w) return 6 * #(w:GetText() or "") end
 function Methods.IsTruncated(fs) return fs._truncated == true end
 -- A button's hit area past its edges, and its hover kept while disabled.
 function Methods.SetHitRectInsets(w, ...) w._insets = { ... } end

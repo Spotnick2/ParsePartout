@@ -342,7 +342,7 @@ PP.Settings.SetOpenOnDirectory(true)
 PP.Options._test.panel:Show()
 local box = PP.Options._test.openOnDirectory
 check(box:GetChecked() == true, "the options page's box: ticked once on")
-if type(box.text) == "table" then eq(box.text:GetText(), "Ouvrir la fenêtre de guilde sur l'annuaire", "  labelled in French") end
+eq(box.label:GetText(), "Ouvrir la fenêtre de guilde sur l'annuaire", "  labelled in French")
 box:SetChecked(false)
 box:GetScript("OnClick")(box)
 eq(rawget(ParsePartoutDB, "openOnDirectory"), nil, "  unticking it turns it off")

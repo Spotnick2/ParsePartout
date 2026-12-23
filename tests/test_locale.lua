@@ -66,17 +66,19 @@ eq(PP.db.language, "fr", "  and changes nothing")
 SlashCmdList.PARSEPARTOUT("langue auto")
 eq(rawget(ParsePartoutDB, "language"), "auto", "auto set by hand is kept this session")
 
--- The options page's radios: the page itself changes language.
+-- The options page's dropdown: the page itself changes language.
 PP.Options._test.panel:Show()
-local radios = PP.Options._test.languageRadios
-eq(#radios, 3, "three language choices")
-for _, rb in ipairs(radios) do
-    if rb.value == "en" then rb:GetScript("OnClick")(rb) end
-end
-eq(PP.db.language, "en", "the English radio sets English")
-for _, rb in ipairs(radios) do
-    eq(rb:GetChecked(), rb.value == "en", "  only it is checked (" .. rb.value .. ")")
-end
+local dd = PP.Options._test.language
+dd:OpenMenu()
+eq(#dd._items, 3, "three language choices")
+eq(dd._items[1].text, "Celle du jeu", "  named in the page's language")
+WoW.pickMenu(dd, 3)
+eq(PP.db.language, "en", "the third choice sets English")
+WoW.advance(0)
+dd:OpenMenu()
+check(dd._items[3].selected() and not dd._items[1].selected(), "  only it is marked")
+eq(dd._items[1].text, "The game's", "  the choices in English too")
+dd:CloseMenu()
 eq(PP.Options._test.open:GetText(), "Open the directory", "the page turned English")
 eq(w._title, "Guild directory", "  and so did the window")
 
