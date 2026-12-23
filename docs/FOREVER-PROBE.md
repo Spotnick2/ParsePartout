@@ -83,9 +83,7 @@ timeout records a FAIL).
 | **M6b**, the engineer's part: the bot's summon cast on the engineer's own client (22700, 1307385 or 1324661), its spell id plain out of combat in a raid | The repair bot (#196), announced by the engineer's client since M6c (Measured, below). The owner has no bot. | #196's own in-game check, with an engineer |
 | **M13**, what run #844 left open (the rest: Measured, below): a plain member's clicks **out of combat** (run #844's "member" was still assistant: handing the lead keeps it); the bar shown again when invited back and the group converted to a raid (step 53 read it while still a party); `DoReadyCheck` and `DoCountdown` from an assistant **in combat** | The raid tools bar (#206): its tooltips and greying, its re-show, « Appel » and « Pull » in a fight. | the bar's own in-game check (RAID-HELPERS.md 8.6) |
 | **M16b**, what the raid night left open: the report works in the raid (the owner, 2026-12-20) and at a dungeon's ready check (the owner, 2026-12-20); a member in another zone, and the automatic `READY_CHECK` path (a check from the raid frame or `/readycheck`, not « Appel » or « Buffs »), weren't noted | The report's « unknown » rule across a zone, and its automatic post in an instance (#205). | the report's next raid nights |
-| **M2b** `READY_CHECK_FINISHED`'s `preempted`, and the order of the events when a second ready check starts during the first | The leader's panel (#205, RAID-HELPERS.md 13), which guesses which check an end belongs to. | raidsoir, the next raid night |
-| **M10b** (#256) `ENCOUNTER_END`'s sixth argument, `encounterUnitStatus`: there, filled and readable at a raid boss, at a kill and at a wipe? Documented (71542) as the encounter's boss units, each a `creatureID`, a `creatureName` and a `remainingHealthPercent` | A boss's NPC id (every creature GUID read in an instance was secret, M6c) and its health at a wipe. Nothing is designed on it before it's read. | raidsoir, the next raid night |
-| **M8b** A RAID addon message 5 s after a kill and after a wipe: its result, `InChatMessagingLockdown()`, and whether the other client gets it, both still in the raid instance | Sends between pulls: #212 after a wipe, #213 after a kill, #196's announcement. | raidsoir, the next raid night, both clients armed |
+| **M2b**, what the second raid night left open (the rest: Measured, below): `preempted` true, and the order of the events when a second ready check starts during the first | Nothing waits for it: the leader's panel (#205, RAID-HELPERS.md 13) doesn't read `preempted`. | two clients in a group, if a feature needs it |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -602,6 +600,31 @@ line longer than the blank name and "Passive"; 30 s at most), then compares them
 lines in `PartoutProbeDB.fiche.ranks2`.
 
 ## Measured
+
+### The second raid night (#194): raidsoir, M2b M8b M10b (2026-12-22, 71619)
+
+One of the owner's clients, a member without the lead, a 20-player raid, 19:28 to 23:08: eleven
+bosses killed and eight wipes, nineteen ends in all. The other client recorded nothing.
+
+- **M10b (#256), `encounterUnitStatus`: there, and always empty.** All 19 `ENCOUNTER_END`s had six
+  arguments, the sixth a plain table (`issecrettable` false) with no entry and no key, at the 11
+  kills and the 8 wipes alike. So it gives neither a boss's NPC id nor its health at a wipe.
+  The encounter's id stays the only plain key of a boss's fight. The end came in combat at 9 kills of
+  11 and at 5 wipes of 8: the combat state tells neither from the other.
+- **M8b, a RAID addon message between pulls: it goes through.** 5 s after each end, all 19 sends (11
+  kills, 8 wipes) returned **0**, `InChatMessagingLockdown()` false, out of combat, and each one's echo
+  came back within a second, the client still in the raid. The 19 sent 10 s into the fights returned
+  **11**, the lockdown true, with no echo, as on 2026-12-20. **Not measured:** another client's
+  receipt (the echo is the server's, so the message was accepted).
+- **M2b, the ready check's end: `preempted` is plain, and false at a normal end.** 19 checks,
+  `READY_CHECK`'s initiator a plain string and its time 35 each time, one `READY_CHECK_FINISHED` each.
+  **Not seen:** a second check during a first, so never `preempted` true, nor the order of the events
+  then. The leader's panel doesn't read it.
+- **A check's end can come after its time.** The 19 lasted 5.5 to 29.5 s, but for one of **38.5 s**,
+  3.5 s past the 35 it announced. A deadline of one's own has to leave more than that.
+- **As on 2026-12-20:** at the last ten checks one member `ready` and 19 `waiting` at the start, nil for
+  all at the end, every aura read plain; in all 60 boss snapshots kept, the first aura index raised and
+  the alpha path took on every member.
 
 ### The raid night (#194): raidsoir, M2 M3 M5 M8 to M12, and M6c's counts (2026-12-20, 71542)
 
