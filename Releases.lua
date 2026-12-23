@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.15.0",
+        fr = {
+            "• |cffe8b03aLa page Raid et donjons fait peau neuve :|r des encadrés titrés, une option par ligne, et les explications au survol. Elle reprend la page |cffe8b03aAppel|r : tout ce qui touche l'appel est au même endroit, et le panneau du chef de raid a son propre encadré. Vos réglages ne changent pas.",
+        },
+        en = {
+            "• |cffe8b03aThe Raids and dungeons page has a new look:|r titled panels, one option a line, and the explanations on hover. It takes in the |cffe8b03aReady check|r page: everything about the ready check is in one place, and the raid leader's panel has its own box. Your settings don't change.",
+        },
+    },
+    {
         version = "1.14.0",
         fr = {
             "• |cffe8b03aLes panneaux de l'appel se déplacent et se masquent :|r vos consommables et vos buffs. Alt + clic gauche pour les déplacer (leur place est gardée), clic droit pour les masquer jusqu'au prochain appel, Alt + clic droit pour les remettre à leur place. Le panneau du chef de raid se ferme aussi d'un clic droit.",

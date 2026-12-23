@@ -8,15 +8,17 @@
 -- One page ran past the bottom of the Settings panel (#67), so the main page
 -- holds what belongs to the whole addon (the window, What's new, the minimap
 -- button, the languages) and each feature module has a page of its own, as
--- GlassChat does: Annuaire, Alts, Discussion, Groupes, Meneurs, Raid et donjons, Appel, Barre d'outils de raid, Consommables, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60. A new module adds its
+-- GlassChat does: Annuaire, Alts, Discussion, Groupes, Invitations de raid, Raid et donjons, Barre
+-- d'outils de raid, Préparation au combat, Artisans, Banques, Carte du monde, Noms d'objets, Versions, Niveau 60. A new module adds its
 -- page to PAGES. Every control of every page is built on the first show of any
 -- of them. The list's names are read in the language at login: a category's
 -- name is Blizzard's field, never written after registration, so a language
 -- change renames them at the next /reload (the pages' own texts change at
 -- once).
 --
--- Choices are radio groups, not dropdowns (the porting guide's measured
--- recipe; the helpers are GlassMail's).
+-- The pages are moving to OptionsKit.lua's panels (#285, docs/OPTIONS.md), which
+-- place their own rows; Raid et donjons is the first. The helpers below, which
+-- anchor each control to the one above, go with the last page that uses them.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -24,15 +26,14 @@ local API = PP.API
 local L = function(...) return PP.L(...) end
 local Options = {}
 PP.Options = Options
-
-local RADIO_ART = "Interface\\Buttons\\UI-RadioButton"   -- 4 cells: normal, checked, highlight, pushed
+local Kit = PP.OptionsKit
 
 local panel = CreateFrame("Frame")
 panel.name = "Parse Partout"
 panel:Hide()
 
 local category
-local refreshers = {}
+local refreshers = Kit.refreshers
 local notes = {}   -- every grey line, for the tests
 
 -- A grey line's width: it wraps inside the page, whatever the language (the
@@ -51,28 +52,6 @@ local function label(parent, key, font, literal)
     return fs
 end
 
--- A labelled radio button: UIRadioButtonTemplate when the client has it (its
--- own label, rb.text, takes the text), else the client's own radio art and a
--- label of ours. Returns the button and its label.
-local function radioButton(parent)
-    local rb, templated = API.SafeFrame("CheckButton", parent, "UIRadioButtonTemplate", "text")
-    if templated then
-        rb.text:SetFontObject("GameFontHighlight")
-        return rb, rb.text
-    end
-    rb:SetSize(16, 16)
-    rb:SetNormalTexture(RADIO_ART)
-    rb:GetNormalTexture():SetTexCoord(0, 0.25, 0, 1)
-    rb:SetCheckedTexture(RADIO_ART)
-    rb:GetCheckedTexture():SetTexCoord(0.25, 0.5, 0, 1)
-    rb:SetHighlightTexture(RADIO_ART)
-    rb:GetHighlightTexture():SetTexCoord(0.5, 0.75, 0, 1)
-    rb:GetHighlightTexture():SetBlendMode("ADD")   -- as the template's (CheckButtonTemplates.xml:18)
-    local fs = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    fs:SetPoint("LEFT", rb, "RIGHT", 4, 0)
-    return rb, fs
-end
-
 -- Mutually exclusive choices, stacked under `anchor`: { {value, localeKey}, ... }.
 -- Returns the last button, to anchor what follows. The whole group re-syncs
 -- after a click, so a refused choice snaps back.
@@ -87,7 +66,7 @@ local function radios(parent, anchor, options, get, set)
     end
     local prev = anchor
     for _, o in ipairs(options) do
-        local rb, fs = radioButton(parent)
+        local rb, fs = Kit.RadioButton(parent)
         rb.value, rb.key, rb.label = o[1], o[2], fs
         rb:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, prev == anchor and -8 or -4)
         rb:SetScript("OnClick", function() set(o[1]); sync() end)
@@ -329,7 +308,7 @@ page("OPTIONS_ALTS", function(f, p)
         -- The name is the row's own, not the radio's label: an excluded
         -- character's radio hides, its name stays (Codex on #183; the
         -- template's label is a child of the button).
-        r.radio = radioButton(r)
+        r.radio = Kit.RadioButton(r)
         r.radio:SetPoint("LEFT", r, "LEFT", 0, 0)
         r.name = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
         r.name:SetPoint("LEFT", r, "LEFT", 22, 0)
@@ -597,95 +576,62 @@ page("OPTIONS_CORELEAD", function(f, p)
     end
 end, nil, function() return PP.CoreLeadGate.Available() end)
 
--- The guild crafters (#8): their switch, then under it Masquer hors ligne,
--- the recipes' description and Requiert line (#112), and answering the
--- guild's "!pp craft" (#90).
--- The raid and dungeon helpers (#194, docs/RAID-HELPERS.md section 3.4): the
--- module's switch, then each built feature's, where it runs said in its hint,
--- its finer settings under it.
-page("OPTIONS_RAID", function(f, p)
-    local head = title(p)
-    local raid = check(f, head, -4, -16, "raidHelpers", "OPTIONS_RAID_ON", on("raidHelpers"), PP.Settings.SetRaidHelpers)
-    local raidHint = hint(f, raid, "OPTIONS_RAID_HINT")
-    -- The module off in a fight: the bar's secure side waits for its end
-    -- (Codex on #232), said here too, where the switch was used.
-    refreshers[#refreshers + 1] = function()
-        local text = L("OPTIONS_RAID_HINT")
-        if PP.RaidGate.ToolsPending() then
-            text = text .. "\n|cffff8040" .. L("OPTIONS_RAID_PENDING") .. "|r"
-        end
-        raidHint:SetText(text)
+-- The raid and dungeon helpers (#194, docs/RAID-HELPERS.md section 3.4), on the
+-- kit since #285: the module's switch, then a panel for each moment they serve.
+-- What happens at a ready check is here again (#205); the leader's panel has its
+-- own box, so its six ticks can't be read as the public report's.
+page("OPTIONS_RAID", function(f)
+    local S = PP.Settings
+    local raidOn = on("raidHelpers")
+    local function set(key) return function() return PP.db[key] == true end end
+    local body = Kit.Page(f, "OPTIONS_RAID", "OPTIONS_RAID_SUB")
+
+    local module = Kit.Panel(body, "OPTIONS_RAID_HEAD")
+    Kit.Check(module, { name = "raidHelpers", text = "OPTIONS_RAID_ON", tip = "OPTIONS_RAID_HINT",
+        get = raidOn, set = S.SetRaidHelpers,
+        -- The module off in a fight: the bar's secure side waits for its end
+        -- (Codex on #232), said here too, where the switch was used.
+        note = function()
+            return PP.RaidGate.ToolsPending() and "|cffff8040" .. L("OPTIONS_RAID_PENDING") .. "|r" or ""
+        end })
+
+    local enter = Kit.Panel(body, "OPTIONS_RAID_ENTER")
+    Kit.Check(enter, { name = "raidRepair", text = "OPTIONS_RAID_REPAIR", tip = "OPTIONS_RAID_REPAIR_HINT",
+        get = on("raidRepair"), set = S.SetRaidRepair, enabled = raidOn })
+    local thresholds = {}
+    for _, t in ipairs(S.RAID_REPAIR_THRESHOLDS) do thresholds[#thresholds + 1] = { t, "OPTIONS_RAID_T" .. t } end
+    Kit.Dropdown(enter, { name = "raidThreshold", text = "OPTIONS_RAID_THRESHOLD", tip = "OPTIONS_RAID_REPAIR_HINT",
+        choices = thresholds, get = function() return PP.db.raidRepairThreshold end, set = S.SetRaidRepairThreshold,
+        enabled = function() return raidOn() and PP.db.raidRepair ~= false end, indent = Kit.INDENT })
+
+    local dungeons = Kit.Panel(body, "OPTIONS_RAID_DUNGEONS")
+    Kit.Check(dungeons, { name = "raidReal", text = "OPTIONS_RAID_REAL", tip = "OPTIONS_RAID_REAL_HINT",
+        get = set("raidReal"), set = S.SetRaidReal, enabled = raidOn })
+
+    local ready = Kit.Panel(body, "OPTIONS_RAID_CHECK")
+    Kit.Check(ready, { name = "raidReadyReport", text = "OPTIONS_RAID_REPORT", tip = "OPTIONS_RAID_REPORT_HINT",
+        note = "OPTIONS_RAID_REPORT_NOTE", get = set("raidReadyReport"), set = S.SetRaidReadyReport, enabled = raidOn })
+    -- Greyed out for a class with no group buff, and why.
+    local canBuff = PP.RaidGate.CanBuff
+    Kit.Check(ready, { name = "raidMyBuffs", text = "OPTIONS_RAID_MYBUFFS", tip = "OPTIONS_RAID_MYBUFFS_HINT",
+        note = function() return canBuff() and "" or L("OPTIONS_RAID_MYBUFFS_NONE") end,
+        get = set("raidMyBuffs"), set = S.SetRaidMyBuffs,
+        enabled = function() return raidOn() and canBuff() end })
+
+    local lead = Kit.Panel(body, "OPTIONS_RAID_LEAD_HEAD")
+    Kit.Check(lead, { name = "raidLeadPanel", text = "OPTIONS_RAID_LEAD", tip = "OPTIONS_RAID_LEAD_HINT",
+        note = "OPTIONS_RAID_LEAD_NOTE", get = set("raidLeadPanel"), set = S.SetRaidLeadPanel, enabled = raidOn })
+    -- What it shows besides the answers (#282).
+    Kit.Text(lead, "OPTIONS_RAID_LEAD_SHOWS", { indent = Kit.INDENT })
+    local shows = {}
+    for i, s in ipairs(S.RAID_LEAD_SHOWS) do
+        shows[i] = { name = s.setting, text = s.name, get = on(s.setting),
+            set = function(v) S.SetRaidLeadShow(s.setting, v) end,
+            enabled = function() return raidOn() and PP.db.raidLeadPanel == true end }
     end
-    Options._test.raidHint = raidHint
-    local repair = check(f, raidHint, -4, -8, "raidRepair", "OPTIONS_RAID_REPAIR", on("raidRepair"),
-        PP.Settings.SetRaidRepair, on("raidHelpers"))
-    local repairHint = hint(f, repair, "OPTIONS_RAID_REPAIR_HINT")
-    local threshold = label(f, "OPTIONS_RAID_THRESHOLD", "GameFontNormal")
-    threshold:SetPoint("TOPLEFT", repairHint, "BOTTOMLEFT", 0, -12)
-    local choices = {}
-    for _, t in ipairs(PP.Settings.RAID_REPAIR_THRESHOLDS) do choices[#choices + 1] = { t, "OPTIONS_RAID_T" .. t } end
-    local lastThreshold, group = radios(f, threshold, choices, function() return PP.db.raidRepairThreshold end,
-        PP.Settings.SetRaidRepairThreshold)
-    Options._test.raidThreshold = group
+    Kit.Grid(lead, shows, { columns = 3, indent = Kit.INDENT, line = false })
 
-    -- The Real left on a dungeon boss (#201), off by default: lined up with the
-    -- repair warning's switch (the radios sit 24 px in from its hint).
-    local real = check(f, lastThreshold, -52, -12, "raidReal", "OPTIONS_RAID_REAL",
-        function() return PP.db.raidReal == true end, PP.Settings.SetRaidReal, on("raidHelpers"))
-    local realHint = hint(f, real, "OPTIONS_RAID_REAL_HINT")
-
-    -- The ready check (#205) and the raid tools bar (#233) have their own pages, just below.
-    local elsewhere = note(f, "OPTIONS_RAID_TOOLS_ELSEWHERE")
-    elsewhere:SetPoint("TOPLEFT", realHint, "BOTTOMLEFT", 0, -18)
-    refreshers[#refreshers + 1] = function()
-        local live = PP.db.raidHelpers ~= false and PP.db.raidRepair ~= false
-        for _, rb in ipairs(group) do if live then rb:Enable() else rb:Disable() end end
-    end
-end)
-
--- What the raid helpers show and say at a ready check, a page of its own since
--- #205 (the module's was full), under the module's switch.
-page("OPTIONS_CHECK", function(f, p)
-    local head = title(p)
-    -- The missing buffs report (#205), off by default.
-    local report = check(f, head, -4, -16, "raidReadyReport", "OPTIONS_RAID_REPORT",
-        function() return PP.db.raidReadyReport == true end, PP.Settings.SetRaidReadyReport, on("raidHelpers"))
-    local reportHint = hint(f, report, "OPTIONS_RAID_REPORT_HINT")
-
-    -- Who is missing the player's buffs (#198), off by default; greyed out for
-    -- a class that has none.
-    local mine = check(f, reportHint, -28, -8, "raidMyBuffs", "OPTIONS_RAID_MYBUFFS",
-        function() return PP.db.raidMyBuffs == true end, PP.Settings.SetRaidMyBuffs,
-        function() return PP.db.raidHelpers ~= false and PP.RaidGate.CanBuff() end)
-    local mineHint = hint(f, mine, "OPTIONS_RAID_MYBUFFS_HINT")
-    refreshers[#refreshers + 1] = function()
-        mineHint:SetText(L(PP.RaidGate.CanBuff() and "OPTIONS_RAID_MYBUFFS_HINT" or "OPTIONS_RAID_MYBUFFS_NONE"))
-    end
-    Options._test.raidMyBuffsHint = mineHint
-
-    -- Who isn't ready and why (#205), for the leader and assistants, off by default.
-    local lead = check(f, mineHint, -28, -8, "raidLeadPanel", "OPTIONS_RAID_LEAD",
-        function() return PP.db.raidLeadPanel == true end, PP.Settings.SetRaidLeadPanel, on("raidHelpers"))
-    local leadHint = hint(f, lead, "OPTIONS_RAID_LEAD_HINT")
-    local module = note(f, "OPTIONS_CHECK_MODULE")
-    -- What it shows besides the answers (#282): three ticks a line.
-    local shows = label(f, "OPTIONS_RAID_LEAD_SHOWS", "GameFontNormal")
-    shows:SetPoint("TOPLEFT", leadHint, "BOTTOMLEFT", 0, -10)
-    local first, prev
-    for i, s in ipairs(PP.Settings.RAID_LEAD_SHOWS) do
-        local box = check(f, shows, 0, 0, s.setting, s.name, on(s.setting),
-            function(v) PP.Settings.SetRaidLeadShow(s.setting, v) end,
-            function() return PP.db.raidHelpers ~= false and PP.db.raidLeadPanel == true end)
-        box:ClearAllPoints()
-        if i % 3 == 1 then
-            box:SetPoint("TOPLEFT", first or shows, "BOTTOMLEFT", first and 0 or -4, first and -2 or -4)
-            first = box
-        else
-            box:SetPoint("LEFT", prev, "RIGHT", 14, 0)
-        end
-        prev = box.text or box
-    end
-    module:SetPoint("TOPLEFT", first, "BOTTOMLEFT", 4, -14)
+    Kit.Text(body, "OPTIONS_RAID_ELSEWHERE")
 end)
 
 -- The raid tools bar (#206), its own page since #233: its switch first (under
@@ -875,7 +821,7 @@ page("OPTIONS_CONSO", function(f, p)
         t.label:SetPoint("LEFT")
         local prev = t.label
         for n, tank in ipairs({ false, true }) do
-            local rb, fs = radioButton(t)
+            local rb, fs = Kit.RadioButton(t)
             rb:SetPoint("LEFT", prev, "RIGHT", 14, 0)
             rb.tank, rb.label = tank, fs
             rb:SetScript("OnClick", function()
@@ -1028,6 +974,9 @@ page("OPTIONS_CONSO", function(f, p)
     Own.OnItems(function() if f:IsVisible() then Options.Refresh() end end)
 end)
 
+-- The guild crafters (#8): their switch, then under it Masquer hors ligne,
+-- the recipes' description and Requiert line (#112), and answering the
+-- guild's "!pp craft" (#90).
 page("OPTIONS_CRAFTERS", function(f, p)
     local head = title(p)
     local crafters = check(f, head, -4, -16, "crafters", "OPTIONS_CRAFTERS_ON", on("crafters"), PP.Settings.SetCrafters)
@@ -1213,6 +1162,7 @@ end, levelCap)
 
 local function buildAll()
     for _, p in ipairs(PAGES) do p.build(p.frame, p) end
+    Options.ready = true
 end
 
 for _, p in ipairs(PAGES) do
@@ -1222,12 +1172,24 @@ for _, p in ipairs(PAGES) do
             buildAll()
         end
         Options.Refresh()
+        -- Again once the canvas has its size: not yet on its first show (measured
+        -- by Buffy). By then the player may have left the page.
+        if p.frame.Relayout then C_Timer.After(0, function() Options.Relayout(p) end) end
     end)
+    p.frame:SetScript("OnSizeChanged", function() Options.Relayout(p) end)
 end
 
 function Options.Refresh()
     if not Options.built then return end
     for _, refresh in ipairs(refreshers) do refresh() end
+    for _, p in ipairs(PAGES) do Options.Relayout(p) end
+end
+
+-- Places a kit page's rows again, while the player sees it (a page can stay
+-- shown inside a closed Settings window) and once every page is built: a
+-- texture can resize a canvas halfway through (measured by Buffy).
+function Options.Relayout(p)
+    if Options.ready and p.frame.Relayout and p.frame:IsVisible() then p.frame.Relayout() end
 end
 
 -- Called once at PLAYER_LOGIN by ParsePartout.lua: the main page, then the
@@ -1262,3 +1224,4 @@ function Options.Open(key)
 end
 
 Options._test = { panel = panel, refreshers = refreshers, pages = PAGES, notes = notes }
+Kit.controls = Options._test

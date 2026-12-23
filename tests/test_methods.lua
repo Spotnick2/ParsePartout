@@ -306,6 +306,8 @@ local recorded = Kit.checkMethods({ allow = {
     ["Frame:SetTitle"] = "TitledPanelMixin:SetTitle, inherited by PortraitFrameMixin (Blizzard_SharedXML/PortraitFrame.lua:12)",
     ["Button:SetupMenu"] = "DropdownButtonMixin:SetupMenu, a WowStyle1DropdownTemplate's (Blizzard_Menu/DropdownButton.lua:237)",
     ["Button:GenerateMenu"] = "DropdownButtonMixin:GenerateMenu (Blizzard_Menu/DropdownButton.lua:255)",
+    ["Button:IsMenuOpen"] = "DropdownButtonMixin:IsMenuOpen (Blizzard_Menu/DropdownButton.lua:275)",
+    ["Button:CloseMenu"] = "DropdownButtonMixin:CloseMenu (Blizzard_Menu/DropdownButton.lua:133)",
     ["Button:SetDefaultText"] = "DropdownSelectionTextMixin:SetDefaultText, in WowStyle1DropdownMixin (Blizzard_Menu/MenuTemplates.lua:791, :982)",
     ["Button:SetDefaultCallback"] = "WowDropdownFilterBehaviorMixin:SetDefaultCallback, a WowStyle1FilterDropdownTemplate's (Blizzard_Menu/MenuTemplates.lua:929, :970, :1005)",
     ["Button:SetIsDefaultCallback"] = "WowDropdownFilterBehaviorMixin:SetIsDefaultCallback (Blizzard_Menu/MenuTemplates.lua:934)",

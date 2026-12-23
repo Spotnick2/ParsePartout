@@ -660,11 +660,11 @@ eq(rawget(ParsePartoutDB, "raidMyBuffs"), nil, "  back to the default: nothing s
 
 PP.Options.Open("OPTIONS_RAID")
 PP.Options._test.panel:Show()
-local box, line = PP.Options._test.raidMyBuffs, PP.Options._test.raidMyBuffsHint
-check(box:IsEnabled() and line:GetText():find("Buffy", 1, true), "options: a priest may tick it; Buffy and the others named")
+local box = PP.Options._test.raidMyBuffs
+check(box:IsEnabled() and box.tip():find("Buffy", 1, true) and box.note:GetText() == "", "options: a priest may tick it; Buffy and the others named")
 WoW.class = "ROGUE"
 PP.Options.Refresh()
-check(not box:IsEnabled() and line:GetText():find("votre classe", 1, true), "  a rogue can't, and is told why")
+check(not box:IsEnabled() and box.note:GetText():find("votre classe", 1, true), "  a rogue can't, and is told why")
 WoW.class = "PRIEST"
 S.SetRaidHelpers(false)
 check(not box:IsEnabled(), "  nor with the module off")

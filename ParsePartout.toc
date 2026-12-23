@@ -86,6 +86,7 @@ CraftersAsk.lua
 AskLive.lua
 CraftersTab.lua
 CraftersPanel.lua
+OptionsKit.lua
 Options.lua
 Minimap.lua
 ParsePartout.lua

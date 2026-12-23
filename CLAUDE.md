@@ -149,7 +149,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 `Versions.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `BankTabs.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `RaidGate.lua` → `ConsumablesData.lua` → `Consumables.lua` → `ConsumablesOwn.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` → `BankLive.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `BankPanel.lua` → `BankDemo.lua` → `BankGuildTab.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
-`CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
+`CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `OptionsKit.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
   `Print`, `IsSecret`, `ClientBuild`, `RegisterEvents` (reports failures; skips an event the frame already has: the client answers false to a second registration, #82), `Fail(key, err)` (the
@@ -534,12 +534,19 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `Tools\releases.lua`: **run `lua Tools\releases.lua` after every changelog edit**
   (`test_whatsnew` fails while they disagree). AtlasLoot Continued's changelog window (GPL v2:
   its behaviour only, never its code) was the model for the delay and the length.
+- **`OptionsKit.lua`** (#285, `docs/OPTIONS.md`): the settings pages' widgets, adapted from Buffy's
+  `Family/Settings.lua` (not its pinned copy): `Kit.Page` (the header, a body that scrolls), `Kit.Panel` (a
+  titled box), and its rows `Check`, `Grid`, `Dropdown`, `Text`, placed from measured heights. A
+  setting's explanation is its `tip` (a tooltip, greyed out or not); `note` is a line that stays
+  visible: what others see or receive, why something is greyed out. A dropdown's menu is never rebuilt
+  while it is open. The pages move to it over three PRs (Raid et donjons first); a page still on
+  Options.lua's old helpers moves, it isn't extended. Tests: `tests\test_options.lua`.
 - **`Options.lua`**: Esc > Options > AddOns > Parse Partout, built with the porting guide's recipe
   ("An Options page with sub-pages"): a main page (the window, What's new, the minimap button, the
   languages) and **one sub-page per feature module** (#67, GlassChat's layout: one page ran past
-  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194), Appel (#205), Barre d'outils de raid (#206, its own page since #233), Préparation au combat (#197), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
+  the Settings panel): Annuaire, Alts (#5), Discussion (#63), Groupes, Invitations de raid (#107), Raid et donjons (#194; the ready check too, #205, #285), Barre d'outils de raid (#206, its own page since #233), Préparation au combat (#197), Artisans, Banques (#189), Carte du monde (#173), Noms d'objets (#151), Versions, Niveau 60. A new module adds its page to
   `PAGES`, its kill switch first. The list's names follow the language at login.
-  Choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
+  On the old helpers, choices are radio groups (`radios`), not dropdowns; the one exception is the raid invites'
   delay, a `WowStyle1DropdownTemplate` (#107's UX pass, the owner's spec).
 - **`Minimap.lua`** (#22): the minimap button and the addon compartment's entry, GuildSpy's
   recipe: a LibDataBroker launcher shown by LibDBIcon, its table `ParsePartoutDB.minimap` (made
@@ -724,7 +731,7 @@ invented data): `tests\run.ps1` runs them when Python is here, CI always.
 - **Measured beats reasoned.** If a claim about the client can be checked in game, check it.
 - Match the surrounding code's idiom. Keep pure refactors in their own commit.
 - **Every feature module has a kill switch** (the owner, 2026-12-03): one setting in Options, through
-  `PP.Settings`, first on the module's own Options page, that turns the module off so a player can opt out. Off is inert: no entry point,
+  `PP.Settings`, first in the module's own panel on its Options page (a page may hold several modules, #285), that turns the module off so a player can opt out. Off is inert: no entry point,
   nothing sent, received, recorded or alerted; live state is ended first (the board's: GROUPES.md,
   Settings). The module's finer settings sit under it. Planned with the module, not after; the
   Annuaire predates the rule.
