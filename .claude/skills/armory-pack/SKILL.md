@@ -60,6 +60,7 @@ the newest hosted file is 14 days old, or when none is hosted (`deleted` the new
 | `recipes` | under 99 % of the recipe ids map to spells | a new build added recipes: a newer `SkillLineAbility` table, adopted in a PR (`wago-tools`, `docs/ARMORY.md`) |
 | `last pack` | under 90 % of the last pack's characters still have data | as `roster` |
 | `pack loads`, `portrait files` | `Data.lua` doesn't load in Lua 5.1, or the portraits don't match it | a builder bug: never rebaseline it |
+| `raid progress` (a skip, never a failure) | Warcraft Logs couldn't be read (#165, `docs/PROGRESS.md`): the last read serves up to 14 days, else the pack ships without | nothing for a day or two. Then the reason it gives: the points, the key, an answer of another shape |
 | `exclusions` | someone was excluded while the run built, or `exclude.txt` became unreadable (staging is emptied) | fix `exclude.txt` if the log says it's unreadable, then run again |
 
 ## Hosted files: only the newest stays

@@ -598,7 +598,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   character's equipment and talents (`"sheet": true` in its configuration, on since
   2026-12-11; `build --sheet` locally) and the talent trees, **`Pack\Talents.lua`**, generated with
   `Tools\armory_talents.json` by **`Tools\armory_talents.py`** from the client's Trait tables at
-  `talent_build` (never edit them by hand; docs/ARMORY.md, section 7); **the `armory-pack` skill** (`.claude\skills`) is the
+  `talent_build` (never edit them by hand; docs/ARMORY.md, section 7); it also carries the guild's raid progress from Warcraft Logs
+  (#165, `docs/PROGRESS.md`: **`Tools\armory_progress.py`** writes `Progress.lua`; nothing shows it yet); **the `armory-pack` skill** (`.claude\skills`) is the
   routine: status, removals, the files to delete by hand, the first upload. Its work folder,
   `%LOCALAPPDATA%\ParsePartoutArmory`, holds the guild's data: none of it ever goes into the
   repo, an issue, a PR or a fixture. Parse Partout reads it with **`Armory.lua`**: loaded on

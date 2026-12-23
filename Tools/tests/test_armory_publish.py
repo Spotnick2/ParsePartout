@@ -538,7 +538,8 @@ class TestInstall(Publish):
         for name in ("armory_pack.py", "armory_pack.json", "armory.py", "run.ps1",
                      "forever-skilllineability-test.csv", "interface.txt",
                      "Pack/ParsePartout_Armory.toc", "Pack/README.md",
-                     "armory_talents.json", "Pack/Talents.lua"):     # the sheet's (#134)
+                     "armory_talents.json", "Pack/Talents.lua",      # the sheet's (#134)
+                     "armory_progress.py", "wcl.py"):               # the raid progress's (#165)
             self.assertTrue((app / name).is_file(), name)
         self.assertEqual((app / "interface.txt").read_text().strip(), ap.interface())
         self.assertEqual(out["commit"], "c0ffee" * 6)

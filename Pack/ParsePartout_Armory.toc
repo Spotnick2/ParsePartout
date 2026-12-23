@@ -11,3 +11,4 @@
 
 Data.lua
 Talents.lua
+Progress.lua
