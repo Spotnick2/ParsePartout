@@ -160,6 +160,7 @@ RAID_CLASS_COLORS = { ROGUE = { r = 1, g = 0.96, b = 0.41 } }
 WoW.spells[FORT] = { name = "Robustesse", icon = 135987 }
 WoW.spells[17628] = { name = "Pouvoir suprême", icon = 134821 }
 WoW.spells[17626] = { name = "Flacon des Titans", icon = 134842 }
+WoW.items[13510] = { name = "Flacon des Titans" }
 WoW.spells[FOOD] = { name = "Bien nourri", icon = 136000 }
 WoW.guild = { name = "Parse Partout", myRank = 4,
     ranks = { "Guild Master", "Conclave", "Officier", "Core Lead", "Raider", "Member" },
@@ -615,12 +616,29 @@ local function hoverOf(name)
 end
 check(hoverOf("Aline"):find("Flacon : |T134842:16|t Flacon des Titans", 1, true), "  a member's hover: theirs, its own icon and name: " .. tipText())
 check(hoverOf("Bastien"):find("Il manque : Flacon", 1, true) and not tipText():find("|T", 1, true), "    without one: missing, none named")
-WoW.spells[17626].cold = true
-check(hoverOf("Aline"):find("Flacon : |T", 1, true), "    its name not loaded: still a line")
-local spell = WoW.spells[17626]
-WoW.spells[17626] = nil
-check(hoverOf("Aline"):find("|T134400:16|t nom inconnu", 1, true), "    unknown to the client: said so")
-WoW.spells[17626] = spell
+-- The item names it: the client gives 1293743 (Natural Swiftness) and 1293740
+-- the same spell name (Codex on #283).
+local named = 0
+for aura in pairs(PP.ConsumablesData.FLASKS) do
+    local items = 0
+    for _, it in pairs(PP.ConsumablesData.ITEMS) do if it[2] == aura then items = items + 1 end end
+    if items == 1 and ns.LeadPanel.FLASK_ITEM[aura] then named = named + 1 end
+end
+eq(named, 8, "    each flask's aura has its one item")
+WoW.spells[1293740] = { name = "Flacon de précision naturelle", icon = 463902 }
+WoW.spells[1293743] = { name = "Flacon de précision naturelle", icon = 463901 }
+WoW.items[274273] = { name = "Flacon de précision naturelle" }
+WoW.items[274276] = { name = "Flacon de rapidité naturelle", cold = true }
+G.raid1.auras, G.raid3.auras = { FORT, FOOD, INT, 1293740 }, { FORT, FOOD, INT, 1293743 }
+WoW.fire("UNIT_AURA", "raid1")
+WoW.advance(1)
+check(hoverOf("Aline"):find("|T463902:16|t Flacon de précision naturelle", 1, true), "    Natural Accuracy")
+local THIRD
+for _, r in ipairs(fp.data.rows) do if r.m.unit == "raid3" then THIRD = r.m.name end end
+check(hoverOf(THIRD):find("|T463901:16|t nom inconnu", 1, true), "    Natural Swiftness, its name not loaded: never the other's: " .. tipText())
+WoW.answerItems()
+WoW.advance(0.1)
+check(tipText():find("|T463901:16|t Flacon de rapidité naturelle", 1, true), "    loaded: the tooltip still up follows: " .. tipText())
 fp.view:GetScript("OnClick")()
 S.SetRaidLeadShow("raidLeadFortitude", false)
 eq(strip(), "136000×1 134821×1", "choices: Fortitude off")
