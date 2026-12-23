@@ -6,7 +6,7 @@
 -- each READY_CHECK_CONFIRM (no confirm's payload is read), the members' buffs
 -- by one throttled refresh. Its end: READY_CHECK_FINISHED once everyone asked
 -- is known to have answered, or its time is up; else its own deadline. A finish
--- that fits neither is another check's (`preempted` isn't read, unmeasured).
+-- that fits neither is another check's (`preempted` isn't read: true was never seen, M2b).
 -- Then it's a result, frozen, for this instance and this group: a new check, a
 -- group left or joined, the right lost or the feature off drops it.
 
@@ -24,7 +24,8 @@ ns.LeadLive = Live
 
 Live.EVERY = 0.5       -- seconds between two reads of the buffs, at least
 Live.TIME = 35         -- a check's length when the client's can't be read (M6)
-Live.GRACE = 2         -- how far from its time a check's end may come
+Live.GRACE = 2         -- how long before its time a check's end may come
+Live.LATE = 10         -- our own deadline, past its time: an end came 3.5 s late (M2b)
 local CHECK = { "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "UNIT_AURA", "UNIT_CONNECTION", "UNIT_FLAGS",
     "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_LEAVING_WORLD" }
 local KEPT = { "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "GROUP_LEFT", "GROUP_JOINED", "PLAYER_REGEN_DISABLED" }
@@ -134,7 +135,7 @@ local function start(left)
     listen(KEPT, true)
     sweep()
     refresh(mine)
-    C_Timer.After(left + Live.GRACE, function() finish(mine) end)
+    C_Timer.After(left + Live.LATE, function() finish(mine) end)
 end
 
 -- Another unit's news (a target, a nameplate, a pet) changes nothing here.

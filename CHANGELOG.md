@@ -9,6 +9,8 @@ Release notes are in French first, then English.
   gauche pour les déplacer (leur place est gardée), clic droit pour les masquer jusqu'au prochain
   appel, Alt + clic droit pour les remettre à leur place. Le panneau du chef de raid se ferme aussi
   d'un clic droit.
+- **Le panneau du chef de raid :** il attend la vraie fin de l'appel. Une réponse donnée à la toute
+  dernière seconde pouvait s'afficher « sans réponse ».
 - **Le main dans la discussion :** le main d'un alt suit aussi son nom quand il quitte la guilde ou
   en est renvoyé. Et quand un alt arrive, une ligne dit de qui il est l'alt dès que le lien est sûr.
   Pour ceux qui ont coché l'option, dans Options > Parse Partout > **Discussion**.
@@ -18,6 +20,8 @@ Release notes are in French first, then English.
 - **The ready check panels move and hide:** your consumables and your buffs. Alt + left-click to move
   them (their place is kept), right-click to hide them until the next ready check, Alt + right-click
   to put them back. The raid leader's panel closes with a right-click too.
+- **The raid leader's panel:** it waits for the ready check's real end. An answer given at the very
+  last second could show as "no answer".
 - **The main in chat:** an alt's main also follows their name when they leave the guild or are
   removed from it. And when an alt joins, a line says whose alt they are once the link is sure. For
   those who ticked the option, in Options > Parse Partout > **Chat**.
