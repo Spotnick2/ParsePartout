@@ -95,8 +95,9 @@ en-têtes comptent alors les joueurs en ligne.
 bouton **Aperçu** dans la fenêtre de guilde. Un tableau donne, pour chaque classe, le nombre de
 joueurs dans la guilde et dans chaque équipe ; dessous, combien de personnages ont chaque métier.
 Cliquez sur un nombre : l'annuaire montre ces personnages, et **Tout afficher** revient à la liste
-complète. Un joueur compte une fois, par la classe de son main ; dans une équipe, par le personnage
-qui en fait partie. Les alts à relier ne comptent pas parmi les joueurs.
+complète. Un joueur compte par la classe de son main ; dans une équipe, par le personnage qui en
+fait partie. Un alt que rien ne relie à son main compte comme un joueur : le total dépasse donc le
+nombre de mains. Les alts à relier ne comptent pas parmi les joueurs.
 
 **Le bas de la liste** compte la guilde : ses **personnages**, ses **mains** et leurs **alts** (et
 les alts à relier, s'il y en a), et dit quand la liste a été lue. Les mains sont les **comptes**
@@ -860,9 +861,10 @@ players online.
 **The overview.** A second view of the directory: the **Overview** tab under the `/pp` window, or the
 **Overview** button in the guild window. A table gives, for each class, how many players the guild
 and each team have; below it, how many characters have each profession. Click a number: the directory
-shows those characters, and **Show everyone** goes back to the whole list. A player counts once, by
-their main's class; in a team, by the character that is in it. The alts to link don't count among
-the players.
+shows those characters, and **Show everyone** goes back to the whole list. A player counts by their
+main's class; in a team, by the character that is in it. An alt that nothing links to its main counts
+as a player, so the total is higher than the number of mains. The alts to link don't count among the
+players.
 
 **At the bottom**, the directory counts the guild: its **characters**, **mains** and their
 **alts** (and the alts to link, if any), and says when the roster was read. The mains are the

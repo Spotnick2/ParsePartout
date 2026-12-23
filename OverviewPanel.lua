@@ -15,7 +15,7 @@ PP.OverviewPanel = Panel
 
 Panel.PAD = 8
 Panel.SUMMARY_H, Panel.HEAD_H, Panel.PROF_H = 20, 20, 20
-Panel.ROW_MIN, Panel.ROW_MAX = 18, 24
+Panel.ROW_MIN, Panel.ROW_MAX = 18, 30
 Panel.CLASS_W, Panel.COUNT_W, Panel.TEAM_W, Panel.BAR_MIN = 120, 40, 52, 40
 Panel.BAR = "Interface\\TargetingFrame\\UI-StatusBar"
 local GAP = 8                       -- between the three blocks (three of them, 24 in all)
@@ -149,7 +149,7 @@ local function build(host)
 end
 
 -- The sizes for a frame w x h: the table's rows take the spare height (18 to
--- 24), the bar the spare width.
+-- 30), the bar the spare width.
 function Panel.Sizes(w, h)
     local s = { inner = w - 2 * Panel.PAD }
     s.bar = math.max(Panel.BAR_MIN,

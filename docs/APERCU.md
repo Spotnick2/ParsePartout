@@ -42,7 +42,9 @@ From `Roster.Model()`, whatever the list's filters. Pure rules, in `Overview.lua
   character there names a main that can't be found or is ambiguous, so it may be someone already counted. The
   Joueurs header's tooltip says how many are left out, and that the minimap's count and the account count can differ. The
   footer and the minimap don't change.
-- **Classes, the Joueurs column:** each player once, by their main's class.
+- **Classes, the Joueurs column:** each person of the model, by their main's class. An alt that no note and no addon links
+  is a person of its own, so the total is above the account count (seen in game, 2026-12-23: 494 for 384 accounts); the
+  header's tooltip says so.
 - **Missing data:** a complete roster read can still lack a class or a level (`Roster.lua` requires a name, rank and GUID). A player of
   unknown class counts in the totals and in no class row, and the same tooltip says how many. An average uses known positive
   levels only; with none, a dash. A class count never fills in for another.
@@ -110,7 +112,7 @@ Everything fits without scrolling in both hosts, so there is no scroll frame. Th
 - Guild window: `CommunitiesFrame` is 814 x 426, our host 634 x 399, so 634 x 333.
 
 At the least: summary 20, table header 20, nine rows and a total at 18 (180), title and three rows of professions 78, gaps 24:
-**322**, 11 to spare in the guild window. Rows grow up to 24 with the room. Across 610: class 120, bar 130, count 40, six teams at 52 (312). Wider, the bar takes
+**322**, 11 to spare in the guild window. Rows grow up to 30 with the room. Across 610: class 120, bar 130, count 40, six teams at 52 (312). Wider, the bar takes
 the rest. Team names in the header are the short ones (Gris, Orange...), in the team's text colour.
 
 ## 6. Code
