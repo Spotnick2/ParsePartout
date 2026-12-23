@@ -5,12 +5,11 @@ Release notes are in French first, then English.
 
 ## v1.15.0
 
-- **Un addon plus léger :** les **invitations de raid** et les **aides de raid et de donjon** (la
-  vérification des consommables à l'appel, le rappel de réparer, le Réal oublié sur un boss, la barre
-  d'outils…) sont maintenant désactivées par défaut. **Pour les activer :** Options > **Parse
-  Partout**, sous **Modules à activer**. Un module dont vous aviez
-  changé un réglage ou déplacé un panneau reste activé ; les invitations aussi, si vous aviez choisi une
-  équipe ou lancé une invitation de groupe. **Vous invitiez un joueur à la fois ?** Réactivez-les.
+- **Un addon plus léger, avec des modules à activer :** les **invitations de raid** et les **aides de
+  raid et de donjon** (la vérification des consommables à l'appel, le rappel de réparer, le Réal oublié
+  sur un boss, la barre d'outils…) sont maintenant **désactivées pour tout le monde**, même si vous vous
+  en serviez. **Pour les activer :** Options > **Parse Partout**, sous **Modules à activer**. Vos
+  réglages sont gardés.
 - **Les options font peau neuve :** des encadrés titrés, une option par ligne, des menus déroulants,
   et les explications au survol.
 - **L'aperçu de la guilde :** une seconde vue de l'annuaire. Les classes de la guilde et de chaque
@@ -26,11 +25,10 @@ Release notes are in French first, then English.
 
 ---
 
-- **A lighter addon:** the **raid invites** and the **raid and dungeon helpers** (the consumables check
-  at a ready check, the repair reminder, the Real left on a boss, the tools bar…) are now off by
-  default. **To turn them on:** Options > **Parse Partout**, under **Modules to turn on**. A module stays on
-  if you had changed one of its settings or moved one of its panels; the invites too, if you had picked
-  a team or run a group invite. **Did you invite players one at a time?** Turn them back on.
+- **A lighter addon, with modules to turn on:** the **raid invites** and the **raid and dungeon
+  helpers** (the consumables check at a ready check, the repair reminder, the Real left on a boss, the
+  tools bar…) are now **off for everyone**, even if you were using them. **To turn them on:** Options >
+  **Parse Partout**, under **Modules to turn on**. Your settings are kept.
 - **The options have a new look:** titled panels, one option a line, dropdown menus, and the
   explanations on hover.
 - **The guild overview:** a second view of the directory. The classes of the guild and of each team
