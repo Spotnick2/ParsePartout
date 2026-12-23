@@ -236,8 +236,17 @@ eq(hands("ROGUE.combat", "ROGUE", { SEC }), "16unknown", "  a weapon that can't 
 -- No spec: any food and the Healthstone, by level.
 world({ warlock = true, bags = { [13933] = 2 } })
 local none = tiles(nil)
-eq(#none, 2, "no spec: two tiles")
-eq(none[1].key .. none[1].state .. none[2].key, "foodbagshealthstone", "  food in the bags, and the Healthstone")
+eq(#none, 1, "no spec: one tile")
+eq(none[1].key .. none[1].state, "foodbags", "  food in the bags")
+eq(one(nil, "healthstone").state, "none", "  the Healthstone when ticked")
+for list in pairs(D.LISTS) do
+    local on, late = true, false
+    for _, l in ipairs(C.Lines(list)) do
+        if l.key == "healthstone" then on = l.on end
+        if not l.on then late = true elseif late then late = "mixed" break end
+    end
+    check(not on and late == true, list .. ": the Healthstone not ticked by default, the extras last")
+end
 world({ level = 10, bags = { [13933] = 2 } })
 eq(tiles(nil)[1].state, "none", "  a food too high in level doesn't count")
 

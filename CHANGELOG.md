@@ -11,6 +11,9 @@ Release notes are in French first, then English.
   d'un clic droit.
 - **Le panneau du chef de raid :** il attend la vraie fin de l'appel. Une réponse donnée à la toute
   dernière seconde pouvait s'afficher « sans réponse ».
+- **Votre préparation à l'appel :** la Pierre de soins n'est plus vérifiée par défaut, les démonistes
+  les créant une à une. Pour la vérifier, cochez-la dans Options > Parse Partout > **Préparation au
+  combat**.
 - **Le main dans la discussion :** le main d'un alt suit aussi son nom quand il quitte la guilde ou
   en est renvoyé. Et quand un alt arrive, une ligne dit de qui il est l'alt dès que le lien est sûr.
   Pour ceux qui ont coché l'option, dans Options > Parse Partout > **Discussion**.
@@ -22,6 +25,9 @@ Release notes are in French first, then English.
   to put them back. The raid leader's panel closes with a right-click too.
 - **The raid leader's panel:** it waits for the ready check's real end. An answer given at the very
   last second could show as "no answer".
+- **Your preparation at the ready check:** the Healthstone is no longer checked by default, as
+  warlocks make them one at a time. To check it, tick it in Options > Parse Partout > **Raid
+  preparation**.
 - **The main in chat:** an alt's main also follows their name when they leave the guild or are
   removed from it. And when an alt joins, a line says whose alt they are once the link is sure. For
   those who ticked the option, in Options > Parse Partout > **Chat**.

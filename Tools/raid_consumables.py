@@ -46,7 +46,7 @@ NEEDS = [
     ('crit', 'aura', True), ('agility', 'aura', True), ('strength', 'aura', True),
     ('attackpower', 'aura', True), ('mp5', 'aura', True), ('health', 'aura', True),
     ('intellect', 'aura', True), ('spirit', 'aura', True),
-    ('healthstone', 'bags', True),
+    ('healthstone', 'bags', False),
     ('blasted', 'aura', False), ('alcohol', 'aura', False), ('chili', 'aura', False),
     ('enemy', 'aura', False), ('minorforce', 'aura', False), ('hp5', 'aura', False),
     ('armor', 'aura', False), ('potion', 'bags', False), ('rune', 'bags', False),
