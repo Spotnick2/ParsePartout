@@ -68,7 +68,7 @@ local function names()
     for i = 2, #WoW.categories do out[#out + 1] = WoW.categories[i].name end
     return table.concat(out, ", ")
 end
-eq(names(), "Guilde, Alts et discussion, Groupes, Invitations de raid, Raid et donjons, Barre d'outils de raid, Préparation au combat, Artisans et objets, Banques", "a release lists the page (LIVE)")
+eq(names(), "Guilde, Alts et discussion, Groupes, Invitations de raid, Raid et donjons, Préparation au combat, Barre d'outils de raid, Artisans et objets, Banques", "a release lists the page (LIVE)")
 PP.Roster.Update()
 eq(Gate.Mode(), "lead", "  a leader rank is the lead mode")
 eq(loads, 1, "  and a release loads the plugin (CoreLeadGate.LIVE)")

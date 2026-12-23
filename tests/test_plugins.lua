@@ -77,11 +77,11 @@ for name, own in pairs({ moduleRaidHelpers = "raidHelpers", moduleCoreInvite = "
 end
 
 -- The two pages that depend on the raid helpers say why they're greyed out.
-for _, name in ipairs({ "raidToolsHint", "consoHint" }) do
+for _, name in ipairs({ "raidTools", "raidConsumables" }) do
     S.SetRaidHelpers(false)
-    check(T[name]:GetText():find(PP.L("OPTIONS_MODULE_RAID_OFF"), 1, true), name .. ": says the module is off")
+    check(T[name].note:GetText():find(PP.L("OPTIONS_MODULE_RAID_OFF"), 1, true), name .. ": says the module is off")
     S.SetRaidHelpers(true)
-    check(not T[name]:GetText():find(PP.L("OPTIONS_MODULE_RAID_OFF"), 1, true), "  and nothing once it's on")
+    check(not T[name].note:GetText():find(PP.L("OPTIONS_MODULE_RAID_OFF"), 1, true), "  and nothing once it's on")
 end
 
 done("test_plugins")

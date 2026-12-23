@@ -304,6 +304,7 @@ local recorded = Kit.checkMethods({ allow = {
     ["Frame:SetDataProvider"] = "ScrollBoxListMixin:SetDataProvider, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:703, ScrollTemplates.xml:4)",
     ["Frame:SetPortraitToAsset"] = "PortraitFrameMixin:SetPortraitToAsset (Blizzard_SharedXML/PortraitFrame.lua:47)",
     ["Frame:SetTitle"] = "TitledPanelMixin:SetTitle, inherited by PortraitFrameMixin (Blizzard_SharedXML/PortraitFrame.lua:12)",
+    ["Frame:Init"] = "MinimalSliderWithSteppersMixin:Init (Blizzard_SharedXML/Shared/Slider/MinimalSlider.lua)",
     ["Button:SetupMenu"] = "DropdownButtonMixin:SetupMenu, a WowStyle1DropdownTemplate's (Blizzard_Menu/DropdownButton.lua:237)",
     ["Button:GenerateMenu"] = "DropdownButtonMixin:GenerateMenu (Blizzard_Menu/DropdownButton.lua:255)",
     ["Button:IsMenuOpen"] = "DropdownButtonMixin:IsMenuOpen (Blizzard_Menu/DropdownButton.lua:275)",

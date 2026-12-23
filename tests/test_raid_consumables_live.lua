@@ -832,52 +832,65 @@ enter("none")
 for _, p in ipairs(PP.Options._test.pages) do
     if p.key == "OPTIONS_CONSO" then p.frame:Show() end
 end
-local conso = PP.Options._test.conso
+-- Its two spec panels: the rows, titles and choices the player sees.
+local consoPage, OT = nil, PP.Options._test
+for _, p in ipairs(OT.pages) do if p.key == "OPTIONS_CONSO" then consoPage = p.frame end end
+local conso = { }
+for _, p in ipairs(OT.conso) do conso[#conso + 1] = p end
+local function seen(what)
+    local n = 0
+    for _, p in ipairs(conso) do
+        for _, w in ipairs(what == "heads" and { p.title } or p[what]) do if w:IsVisible() then n = n + 1 end end
+    end
+    return n
+end
 local function shown(list)
     local n = 0
     for _, w in ipairs(list) do if w:IsShown() then n = n + 1 end end
     return n
 end
 local function click(b) b:GetScript("OnClick")(b) end
-eq(shown(conso.rows), #C.Lines("MAGE.frost"), "page: a line a need of the spec's list")
-eq(conso.heads[1].name:GetText(), "Givre |cff40d040(active)|r", "  under its client name")
-check(PP.Options._test.consoHint:GetText():find("Aline Dubois", 1, true), "  whose settings they are")
-local r1 = conso.rows[1]
-check(r1.box:GetChecked(), "  the first line ticked")
-r1.box:SetChecked(false)
-click(r1.box)
+eq(seen("rows"), #C.Lines("MAGE.frost"), "page: a line a need of the spec's list")
+eq(conso[1].title:GetText(), "Givre |cff40d040(active)|r", "  under its client name")
+check(OT.raidConsumables.note:GetText():find("Aline Dubois", 1, true), "  whose settings they are")
+local r1 = conso[1].rows[1]
+check(r1:GetChecked(), "  the first line ticked")
+r1:SetChecked(false)
+click(r1)
 eq(Own.Ticked("MAGE.frost", C.Lines("MAGE.frost")[1]), false, "  a click unticks it")
-check(conso.heads[1].reset:IsShown(), "  and offers Wowhead's list back")
-click(conso.heads[1].reset)
-check(r1.box:GetChecked() and not conso.heads[1].reset:IsShown(), "  which ticks it again")
-for _, r in ipairs(conso.rows) do if r:IsShown() then r:GetScript("OnEnter")(r) end end
+check(conso[1].reset:IsShown(), "  and offers Wowhead's list back")
+click(conso[1].reset)
+check(r1:GetChecked() and not conso[1].reset:IsShown(), "  which ticks it again")
+for _, r in ipairs(conso[1].rows) do if r:IsVisible() then r:GetScript("OnEnter")(r) end end
 GROUPS, SPENT[12] = 2, { [1] = 31 }
 PP.Options.Refresh()
-eq(shown(conso.heads) .. " " .. shown(conso.rows), "2 " .. (#C.Lines("MAGE.frost") + #C.Lines("MAGE.arcane")),
+eq(seen("heads") .. " " .. seen("rows"), "2 " .. (#C.Lines("MAGE.frost") + #C.Lines("MAGE.arcane")),
     "page: dual spec, both lists")
 WoW.class, SPENT[11], SPENT[12] = "DRUID", { [2] = 31 }, { [2] = 31 }
 PP.Options.Refresh()
-eq(shown(conso.heads) .. " " .. shown(conso.tanks), "1 2", "page: feral twice: one list, a choice for each group")
-click(conso.tanks[2][2])
-eq(shown(conso.heads), 2, "  the second set to Tank: two lists")
+eq(seen("heads") .. " " .. seen("tanks"), "1 2", "page: feral twice: one list, a choice for each group")
+conso[1].tanks[2]:OpenMenu()
+WoW.pickMenu(conso[1].tanks[2], 2)
+eq(tostring(Own.FeralTank(1)) .. tostring(Own.FeralTank(2)), "falsetrue", "  Tank picked for the second group only")
+eq(seen("heads"), 2, "  the second set to Tank: two lists")
 S.SetRaidConsumablesFeralTank(2, false)
 WoW.class, GROUPS, SPENT[11], SPENT[12] = "MAGE", 1, { [3] = 31 }, {}
 S.SetRaidConsumables(false)
-check(not r1.box:IsEnabled(), "page: off, the lines are greyed")
+check(not r1:IsEnabled(), "page: off, the lines are greyed")
 S.SetRaidConsumables(true)
-check(r1.box:IsEnabled(), "  on, they aren't")
+check(r1:IsEnabled(), "  on, they aren't")
 SPENT[11] = {}
 PP.Options.Refresh()
-eq(shown(conso.rows), 2, "page: no point spent: food and the Healthstone")
+eq(seen("rows"), 2, "page: no point spent: food and the Healthstone")
 SPENT[11] = { [3] = 31 }
 
-eq(#conso.boxes, 4, "page: the four equipment checks")
-local box = conso.boxes[4].box
+eq(#Own.CHECKS, 4, "page: the four equipment checks")
+local box = OT.consoCheck_biome
 S.SetRaidConsumables(false)
 check(not box:IsEnabled(), "  greyed out with the switch off")
 S.SetRaidConsumables(true)
 check(box:IsEnabled(), "  and back")
-eq(tostring(conso.boxes[1].box:GetChecked()) .. tostring(box:GetChecked()), "truefalse", "  on, but the biome's")
+eq(tostring(OT.consoCheck_broken:GetChecked()) .. tostring(box:GetChecked()), "truefalse", "  on, but the biome's")
 box:SetChecked(true)
 box:GetScript("OnClick")(box)
 eq(saved().checks.biome, true, "  a tick is saved for the character")
@@ -917,7 +930,7 @@ for ci, class in ipairs(Demo.CLASSES) do
         end
     end
 end
-eq(shown(conso.rows), #C.Lines("DRUID.restoration"), "demo: the settings page is the invented character's")
+eq(seen("rows"), #C.Lines("DRUID.restoration"), "demo: the settings page is the invented character's")
 local first = C.Lines("DRUID.restoration")[1].key
 local had = #Demo.Tiles()
 S.SetRaidConsumablesTick("DRUID.restoration", first, false)
@@ -1002,7 +1015,7 @@ for _, lang in ipairs({ "fr", "en" }) do
 end
 S.SetLanguage("auto")
 click(win.toggles[4])
-eq(shown(conso.heads), 2, "  dual spec: two lists")
+eq(seen("heads"), 2, "  dual spec: two lists")
 S.SetLanguage("en")
 eq(win.title:GetText(), "Ready check (demo)", "  its texts follow the language")
 S.SetLanguage("auto")
@@ -1021,7 +1034,7 @@ end
 click(win.close)
 check(not Demo.Running() and Own.Demo() == nil, "demo: closed")
 eq(PP.Theme.Now(), "forever", "  its look with it")
-eq(shown(conso.rows), #C.Lines("MAGE.frost"), "  the page is the player's again")
+eq(seen("rows"), #C.Lines("MAGE.frost"), "  the page is the player's again")
 SlashCmdList.PARSEPARTOUT("demo conso")
 check(Demo.Running(), "demo: open again")
 WoW.fire("PLAYER_REGEN_DISABLED")

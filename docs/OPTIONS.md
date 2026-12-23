@@ -2,9 +2,9 @@
 
 Plan, 2026-12-23, approved by the owner the same day. Reviewed with Codex to consensus, twice (the
 second time gpt-6.3-astra). Status: **PR 1 merged** (#288: the kit, Raid et
-donjons), **PR 2 merged** (#289: the plain pages), **PR 3 built in part**: Alts et discussion and Banques. Préparation
-au combat, Barre d'outils de raid, the slider and the final order wait: the owner is reconsidering the
-raid and dungeon helpers as a plugin of their own that a player enables (2026-12-23).
+donjons), **PR 2 merged** (#289: the plain pages), PR 3 in two parts: **merged** (#290: Alts et
+discussion, Banques), then **built** (Préparation au combat, Barre d'outils de raid, the slider, the
+final order), once #291 had settled that the raid helpers stay in this addon, off by default.
 
 Asked by the owner on 2026-12-22: the settings in the style of Buffy's. Today there are 16 pages, each
 a plain column of ticks placed by hand, with 47 grey lines of text under them.
@@ -178,7 +178,8 @@ How they behave:
 - **A tick has one click target,** its row or its grid cell, following the same condition as the box.
   Rows with several actions (the alts, a spec's title, the bank guild) keep a target for each.
 - **A tooltip shows over every part of a row, greyed out or not:** the label, the box, the dropdown, the
-  slider's track and its two arrows each take the mouse, so each is hooked, with the same text. Hooked,
+  slider's track and its two arrows each take the mouse, so each is hooked, with the same text (as built,
+  no slider has an explanation, so none is hooked). Hooked,
   never set, and with hover kept on while disabled (`SetMotionScriptsWhileDisabled`). A dropdown whose
   choice is cut shows it whole in the game's own tooltip, which ours replaces: ours then names the
   whole choice first. No layer over the row, which would take the clicks.
@@ -271,7 +272,7 @@ pages it moves. Nothing half-done ships: `main` isn't tagged in between.
   updates the tests of the pages it moves, the lists of page names included.
 - **In game (the owner):**
   - each PR's pages in French and in English;
-  - tooltips over each part of a row, greyed out or not, the slider's arrows included;
+  - tooltips over each part of a row, greyed out or not;
   - the wheel over a list; a dropdown at the bottom of a page, then the wheel with its menu open: the
     game stops the scroll under a menu only for its newer scroll frames. If the menu comes loose, it
     will close on a scroll; nothing is written for that before it's seen;
@@ -296,7 +297,6 @@ pages it moves. Nothing half-done ships: `main` isn't tagged in between.
 | `ALTS_HINT` | a visible line (`ALTS_NOTE`, section 1), the rest in the tooltip |
 | `ALTS_CHARS_HINT`, `BANK_LEAD_HINT`, `BANK_CONSENTS_NONE`, `BANK_RIGHTS`, the bank guild's state | visible |
 | `CHAT_HINT`, `BANK_HINT`, `BANK_CONSENTS_HINT` | the tooltip; what section 1 lists stays visible |
-| **On hold, with the raid pages** | |
 | `CONSO_SOURCE` | visible |
 | `RAID_TOOLS_HINT`, `CONSO_HINT` | the tooltip; what section 1 lists stays visible |
 

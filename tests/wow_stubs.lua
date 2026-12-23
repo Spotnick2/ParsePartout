@@ -134,6 +134,37 @@ function Methods.SetHitRectInsets(w, ...) w._insets = { ... } end
 function Methods.SetMotionScriptsWhileDisabled(w, on) w._hoverDisabled = on == true end
 -- UIPanelScrollFrameTemplate's bar (SecureScrollTemplates.xml:36).
 WoW.templates.UIPanelScrollFrameTemplate = unlessMissing(function(w) w.ScrollBar = CreateFrame("Slider", nil, w) end)
+-- MinimalSliderWithSteppersTemplate (Blizzard_SharedXML/Shared/Slider/
+-- MinimalSlider.lua and .xml): its slider between two arrows. Init's fourth
+-- argument is the number of steps; any change of value tells the callback, a
+-- SetValue too; an arrow moves one step, never past an end.
+MinimalSliderWithSteppersMixin = { Event = { OnValueChanged = "OnValueChanged" } }
+WoW.templates.MinimalSliderWithSteppersTemplate = unlessMissing(function(w)
+    w.Slider, w.Back, w.Forward = CreateFrame("Slider", nil, w), CreateFrame("Button", nil, w), CreateFrame("Button", nil, w)
+    local step, enabled, changed = nil, true, nil
+    local function set(_, v)
+        local lo, hi = w.Slider:GetMinMaxValues()
+        w.Slider:SetValue(math.max(lo, math.min(hi, v)))
+    end
+    rawset(w, "Init", function(_, v, lo, hi, steps)
+        step = (hi - lo) / steps
+        w.Slider:SetMinMaxValues(lo, hi)
+        set(w, v)
+        w.Slider:SetScript("OnValueChanged", function(_, now) if changed then changed(w, now) end end)
+    end)
+    rawset(w, "SetValue", set)
+    rawset(w, "SetEnabled", function(_, on)
+        enabled = on
+        for _, x in ipairs({ w.Slider, w.Back, w.Forward }) do x:SetEnabled(on) end
+    end)
+    rawset(w, "IsEnabled", function() return enabled end)
+    rawset(w, "RegisterCallback", function(_, event, fn)
+        assert(event == "OnValueChanged", "an event of the slider's")
+        changed = fn
+    end)
+    w.Back:SetScript("OnClick", function() set(w, w.Slider:GetValue() - step) end)
+    w.Forward:SetScript("OnClick", function() set(w, w.Slider:GetValue() + step) end)
+end)
 WoW.templates.UIPanelButtonTemplate = unlessMissing(function(w) w.Text = templateFontString(w, "GameFontNormal") end)
 WoW.templates.RightSideTabTemplate = unlessMissing(function(w) w.Icon = WoW.newWidget("Texture", w) end)
 WoW.templates.PortraitFrameTemplate = unlessMissing(function(w)
