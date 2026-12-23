@@ -24,6 +24,14 @@ eq(read(db), "false false", "an update: both off, even for who used them")
 check(PP.db.raidTools == true and PP.db.raidRepairThreshold == 75 and PP.db.raidToolsPos.x == 1
     and PP.db.raidConsumables.g1.dungeon == true, "  the raid helpers' own settings kept")
 check(PP.db.coreInviteTeam.g1 == "orange" and PP.db.coreInviteWhisper == false, "  the raid invites' too")
+-- A Real waiting as the update turns the helpers off: nobody would see it
+-- looted, so it is forgotten; what was taken today stays (Codex on #295).
+local function reals() return { g1 = { done = { omokk = 5 }, pending = { { key = "gizrul", server = 1 } } } } end
+read({ raidReals = reals() })
+eq(PP.db.raidReals.g1.pending, nil, "a Real waiting: forgotten with the helpers off")
+eq(PP.db.raidReals.g1.done.omokk, 5, "  the one taken today kept")
+read({ raidHelpers = true, raidReals = reals() })
+eq(#PP.db.raidReals.g1.pending, 1, "  with them on, it still waits after a /reload")
 eq(read({ raidHelpers = false, coreInvite = false }), "false false", "turned off before the update: off")
 S.SetRaidHelpers(true)
 S.SetCoreInvite(true)

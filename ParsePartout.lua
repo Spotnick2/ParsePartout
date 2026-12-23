@@ -82,6 +82,15 @@ local DEFAULTS = {
 }
 PP.DEFAULTS = DEFAULTS
 
+-- The Reals waiting on every character, dropped: with the raid helpers off
+-- nobody sees one looted, so turned on again they'd show it as still there.
+-- What was taken today (`done`) stays.
+local function forgetReals(db)
+    for _, s in pairs(rawget(db, "raidReals")) do
+        if type(s) == "table" then s.pending = nil end
+    end
+end
+
 -- Only what the player SET is saved: everything else falls through to
 -- DEFAULTS, so a changed default reaches everyone. Saved keys equal to the
 -- default are dropped. Nothing may REQUIRE a value to have survived
@@ -112,6 +121,7 @@ local function ensureDefaults()
     -- The dungeon bosses whose Real is taken today or waits (#201), per
     -- character: { [GUID] = { done, pending } } (Plugins/Raid/RealLive.lua).
     if type(rawget(db, "raidReals")) ~= "table" then rawset(db, "raidReals", {}) end
+    if db.raidHelpers ~= true then forgetReals(db) end      -- v1.15.0 turns them off without the switch (Codex on #295)
     setmetatable(db, { __index = DEFAULTS })
     return db
 end
@@ -419,15 +429,10 @@ end
 -- The Reals waiting (#201) are forgotten when their switch or the module's goes
 -- off, a ghost's too, kept for its run back in (Codex on #265). What was taken
 -- today stays known.
-local function forgetReals()
-    for _, s in pairs(rawget(PP.db, "raidReals")) do
-        if type(s) == "table" then s.pending = nil end
-    end
-end
 function Settings.SetRaidHelpers(on)
     setOnByDefault("raidHelpers", on)
     PP.RaidGate.Toggled()
-    if not on then forgetReals() end
+    if not on then forgetReals(PP.db) end
     PP.Options.Refresh()
 end
 function Settings.SetRaidRepair(on)
@@ -447,7 +452,7 @@ end
 function Settings.SetRaidReal(on)
     setOnByDefault("raidReal", on)
     PP.RaidGate.Toggled()
-    if not on then forgetReals() end
+    if not on then forgetReals(PP.db) end
     PP.Options.Refresh()
 end
 -- Who is missing a buff the player can cast (#198): its switch, off by default.
