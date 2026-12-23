@@ -120,7 +120,8 @@ that chooses it: the raid tools bar's content is the player's (#229, section 8.3
 here only: the plugin reads it from the gate, so the two can't disagree.
 
 The gate loads the plugin when, all at once:
-1. the module's switch, `raidHelpers` (**on by default**), is on;
+1. the module's switch, `raidHelpers` (**off by default since v1.15.0**, #291: docs/OPTIONS.md
+   section 2, "Modules à activer"), is on;
 2. at least one feature in the catalogue is on **and** runs in the current instance type;
 3. out of combat, read as `InCombatLockdown() or UnitAffectingCombat("player")`: after a `/reload`
    in combat the lockdown still reads false at `PLAYER_ENTERING_WORLD` while

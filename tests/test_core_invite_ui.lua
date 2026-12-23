@@ -62,7 +62,7 @@ end
 
 local social, sx = newSocialUIFrame()
 WoW.addonVersion = "1.5.0"          -- a release: LIVE
-local PP = loadAddon()
+local PP = loadAddon({ plugins = true })
 PP.Roster.Update()
 eq(loads, 1, "a lead in a release: the plugin loaded")
 eq(PP.CoreLead.Mode(), "lead", "  the lead mode")
@@ -728,7 +728,7 @@ eq(rowOf("Paul Ombre").entry.shown.name, "Paul Ombre", "  the page redrawn for t
 PP.db.coreInvite = false
 click(rowOf("Paul Ombre").action)
 eq(#WoW.partyInvites, before, "the switch off, unheard: nothing sent")
-PP.db.coreInvite = nil
+PP.db.coreInvite = true
 -- Tout inviter: no guild line, no whisper, the mains invited at once.
 local guildN, whisperN = #sent("GUILD"), #sent("WHISPER")
 click(primary())

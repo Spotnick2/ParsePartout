@@ -100,7 +100,7 @@ the feature is off or not for this rank.
 ## 3. Settings and the gate
 
 Options gets a sub-page **Meneurs** (Core leads), in `PAGES` after Groupes:
-- `coreInvite` (**the kill switch**, on by default; only leader ranks ever load the plugin). Off
+- `coreInvite` (**the kill switch**, off by default since v1.15.0, #291; only leader ranks ever load the plugin). Off
   is inert: no tab, no page, any run cancelled (section 6, "End"), nothing sent.
 - under it, greyed when off: the delay, `coreInviteDelay`, a radio group 0 / 3 / **5** / 10 s; the
   whisper, `coreInviteWhisper` (on); the guild line, `coreInviteGuild` (on); the swap notice to

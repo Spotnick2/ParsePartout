@@ -394,7 +394,8 @@ bouton dit **Inviter les principaux** : l'alt s'invite par sa propre ligne.
 (dans le groupe de quelqu'un d'autre), meneur ou raider, chaque ligne a **Suggérer** : la
 suggestion va au chef du groupe, une à la fois.
 
-Les réglages d'un meneur (la ligne de guilde, les chuchotements, le délai, le rappel aux alts)
+Le module est désactivé par défaut : activez-le dans Options > **Parse Partout**, sous **Modules à
+activer**. Les réglages d'un meneur (la ligne de guilde, les chuchotements, le délai, le rappel aux alts)
 sont sur la page d'options **Invitations de raid**, avec l'option qui arrête tout : décochée,
 rien n'est chargé ni envoyé.
 
@@ -443,7 +444,8 @@ reçu.
 
 ## Les aides de raid et de donjon
 
-Une extension dans le même zip, `ParsePartout_Raid`, qui ne se charge que là où l'une de ses
+Une extension dans le même zip, `ParsePartout_Raid`, **désactivée par défaut** : activez-la dans
+Options > **Parse Partout**, sous **Modules à activer**. Elle ne se charge que là où l'une de ses
 aides est cochée et doit servir ; ailleurs, rien ne se charge. D'autres aides arriveront une à
 une.
 
@@ -637,12 +639,12 @@ une option pour savoir ce qu'elle fait.
 | | **Quand un groupe est publié** : **Une ligne dans la discussion**, **Une petite fenêtre** | décochées |
 | | **Attendre la fin du combat** | coché |
 | | **Venant des rangs :** une case par rang de la guilde | cochées |
-| Invitations de raid | **Activer les invitations de raid** | coché |
+| Invitations de raid | **Activer les invitations de raid** (aussi sur la page Parse Partout) | décoché |
 | | **Annoncer les invitations dans la discussion de guilde** (un meneur) | coché |
 | | **Chuchoter aux joueurs sélectionnés avant de les inviter** (un meneur) | coché |
 | | **Délai avant les invitations** : 0, 3, 5 ou 10 secondes (un meneur) | 5 secondes |
 | | **Demander à ceux sur un alt de passer sur leur personnage principal** (un meneur) | coché |
-| Raid et donjons | **Activer les aides de raid et de donjon** | coché |
+| Raid et donjons | **Activer les aides de raid et de donjon** (aussi sur la page Parse Partout) | décoché |
 | | **Avertir de réparer** en entrant dans un raid | coché |
 | | **Seuil d'usure** : sous 25 %, 50 % ou 75 % | sous 50 % |
 | | **Me rappeler le Réal laissé sur un boss** | coché |
@@ -1131,7 +1133,8 @@ says **Invite mains**: the alt is invited from its own row.
 (in someone else's group), lead or raider, each row has **Suggest**: the suggestion goes to the
 group's leader, one at a time.
 
-A lead's settings (the guild line, the whispers, the delay, the alts' reminder) are on the
+The module is off by default: turn it on in Options > **Parse Partout**, under **Modules to turn
+on**. A lead's settings (the guild line, the whispers, the delay, the alts' reminder) are on the
 **Raid invitations** options page, with the option that turns it all off: unticked, nothing is
 loaded or sent.
 
@@ -1179,7 +1182,8 @@ Not supported yet: a bank where you see more than one tab. Untick **Record the g
 
 ### The raid and dungeon helpers
 
-An extension in the same zip, `ParsePartout_Raid`, loaded only where one of its helpers is
+An extension in the same zip, `ParsePartout_Raid`, **off by default**: turn it on in Options >
+**Parse Partout**, under **Modules to turn on**. It loads only where one of its helpers is
 ticked and needed; anywhere else, nothing loads. More helpers will come one at a time.
 
 **Repair before the raid.** When you enter a raid and your most worn item is below the threshold
@@ -1360,12 +1364,12 @@ option to learn what it does.
 | | **When a group is listed**: **A line in chat**, **A small window** | unticked |
 | | **Wait until combat ends** | ticked |
 | | **From the ranks:** one box per guild rank | ticked |
-| Raid invitations | **Enable raid invitations** | ticked |
+| Raid invitations | **Enable raid invitations** (also on the Parse Partout page) | unticked |
 | | **Announce the invites in guild chat** (a lead) | ticked |
 | | **Whisper the selected players before inviting them** (a lead) | ticked |
 | | **Delay before the invites**: 0, 3, 5 or 10 seconds (a lead) | 5 seconds |
 | | **Ask players on an alt to switch to their main** (a lead) | ticked |
-| Raids and dungeons | **Turn on the raid and dungeon helpers** | ticked |
+| Raids and dungeons | **Turn on the raid and dungeon helpers** (also on the Parse Partout page) | unticked |
 | | **Warn me to repair** when you enter a raid | ticked |
 | | **Durability threshold**: below 25%, 50% or 75% | below 50% |
 | | **Remind me of a Real left on a boss** | ticked |

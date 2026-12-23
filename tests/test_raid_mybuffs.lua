@@ -195,7 +195,7 @@ WoW.Methods.GetStringWidth = function(fs)
     fs._text = was
     return w
 end
-local PP = loadAddon()
+local PP = loadAddon({ plugins = true })
 local S = PP.Settings
 S.SetRaidRepair(false)
 S.SetRaidConsumables(false)

@@ -6,7 +6,7 @@ dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 ParsePartoutDB = nil
 WoW.class = "PRIEST"
-local PP = loadAddon()
+local PP = loadAddon({ plugins = true })
 local Kit, S, T = PP.OptionsKit, PP.Settings, PP.Options._test
 local pages = {}
 for _, p in ipairs(T.pages) do pages[p.key or "main"] = p end
@@ -106,7 +106,7 @@ local function controls(frame)
 end
 raid:Hide()
 -- What each page shows, so that none is measured half empty.
-local PAGES = { main = { 4, 3, 2 }, OPTIONS_GUILD = { 8, 0, 0 }, OPTIONS_GROUPS = { 16, 0, 0 }, OPTIONS_CORELEAD = { 4, 1, 0 },
+local PAGES = { main = { 7, 3, 2 }, OPTIONS_GUILD = { 8, 0, 0 }, OPTIONS_GROUPS = { 16, 0, 0 }, OPTIONS_CORELEAD = { 4, 1, 0 },
     OPTIONS_RAID = { 12, 1, 0 }, OPTIONS_CRAFTERS_ITEMS = { 5, 0, 0 },
     OPTIONS_ALTS_CHAT = { 6, 2, 2 }, OPTIONS_BANK = { 3, 0, 2 } }
 for key, p in pairs(pages) do
@@ -172,7 +172,7 @@ for key, counts in pairs(PAGES) do
 end
 
 -- The module's switch comes first in its panel.
-for key, names in pairs({ main = { "hello" }, OPTIONS_GUILD = { "armory", "guildMap" }, OPTIONS_GROUPS = { "groupBoard" },
+for key, names in pairs({ main = { "moduleCoreInvite", "hello" }, OPTIONS_GUILD = { "armory", "guildMap" }, OPTIONS_GROUPS = { "groupBoard" },
     OPTIONS_CORELEAD = { "coreInvite" }, OPTIONS_RAID = { "raidHelpers" }, OPTIONS_CRAFTERS_ITEMS = { "crafters", "itemNames" },
     OPTIONS_ALTS_CHAT = { "alts", "chatMains" }, OPTIONS_BANK = { "bank" } }) do
     for _, name in ipairs(names) do

@@ -31,7 +31,7 @@ registry.RegisterCallback = function(self, event, fn, owner, ...)
     if was then return was(self, event, fn, owner, ...) end
 end
 
-local PP = loadAddon()
+local PP = loadAddon({ plugins = true })
 local T, S = PP.Theme, PP.Settings
 local function now() local a, b = T.Now(); return a .. " " .. tostring(b) end
 

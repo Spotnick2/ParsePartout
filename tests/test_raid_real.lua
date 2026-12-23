@@ -304,7 +304,7 @@ local function fight() WoW.combat = true; WoW.fire("PLAYER_REGEN_DISABLED") end
 local function peace() WoW.combat = false; WoW.fire("PLAYER_REGEN_ENABLED") end
 
 WoW.inInstance, WoW.level = false, 60
-local PP = loadAddon()
+local PP = loadAddon({ plugins = true })
 eq(PP.db.raidReal, true, "on by default")
 PP.Settings.SetRaidReal(false)
 eq(rawget(ParsePartoutDB, "raidReal"), false, "  turned off: saved")

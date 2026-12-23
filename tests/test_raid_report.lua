@@ -89,7 +89,7 @@ local function lines(inRaid, lang)
     return R.Lines(result, L, inRaid), result
 end
 -- The two languages' strings, read from Locale.lua.
-loadAddon()
+loadAddon({ plugins = true })
 STRINGS_FR, STRINGS_EN = ParsePartout.Locale.STRINGS.fr, ParsePartout.Locale.STRINGS.en
 
 -- A priest and a warrior, both fed, the warrior without Fortitude.

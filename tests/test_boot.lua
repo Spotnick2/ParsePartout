@@ -53,7 +53,7 @@ check(PP.Options._test.groupBoard and PP.Options._test.minimap and PP.Options._t
     "  its own controls and the others'")
 pages[5].frame:Hide()
 panel:Show()
-local where = { open = 1, whatsNewOpen = 1, minimap = 1, language = 1, commLanguage = 1, theme = 1, whatsNew = 1, hello = 1, updateNotice = 1, showMains = 2, openOnDirectory = 2, armory = 2, armorySheet = 2,
+local where = { open = 1, whatsNewOpen = 1, minimap = 1, language = 1, commLanguage = 1, theme = 1, whatsNew = 1, moduleCoreInvite = 1, moduleRaidHelpers = 1, moduleItemNames = 1, hello = 1, updateNotice = 1, showMains = 2, openOnDirectory = 2, armory = 2, armorySheet = 2,
     alts = 3, chatMains = 3, chatMainsWhere = 3, chatMainsPresence = 3, chatMainsFormat = 3,
     groupBoard = 4, groupChat = 4, groupSound = 4, groupListedChat = 4, groupListedToast = 4, groupListedCombat = 4,
     coreInvite = 5, coreInviteWhisper = 5, coreInviteGuild = 5, coreInviteSwap = 5, coreInviteDelay = 5,

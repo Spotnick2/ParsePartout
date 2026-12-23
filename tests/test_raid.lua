@@ -79,7 +79,7 @@ end
 
 -- ===================== Outside: nothing loads =====================
 WoW.inInstance = false
-local PP = loadAddon()
+local PP = loadAddon({ plugins = true })
 local Gate = PP.RaidGate
 eq(loads, 0, "outside: the plugin isn't loaded")
 eq(Gate.Runs("real", "party"), true, "the Real reminder, on by default, runs in dungeons (#201)")
@@ -99,10 +99,10 @@ enter("raid", 409)
 eq(loads, 0, "the module off: a raid loads nothing")
 eq(Gate.StateText(), PP.L("RAID_STATE_OFF"), "  /pp erreurs says off")
 eq(Gate.Runs("repair", "raid"), false, "  nothing runs")
-eq(rawget(ParsePartoutDB, "raidHelpers"), false, "  saved off")
+eq(rawget(ParsePartoutDB, "raidHelpers"), nil, "  off is the default, not saved (#291)")
 enter("none", nil)
 PP.Settings.SetRaidHelpers(true)
-eq(rawget(ParsePartoutDB, "raidHelpers"), nil, "  back on: the default, not saved")
+eq(rawget(ParsePartoutDB, "raidHelpers"), true, "  back on: saved")
 PP.Settings.SetRaidRepair(false)
 enter("raid", 409)
 eq(loads, 0, "the repair warning off, the only feature: a raid loads nothing")

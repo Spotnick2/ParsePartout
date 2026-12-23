@@ -729,6 +729,9 @@ invented data): `tests\run.ps1` runs them when Python is here, CI always.
 - **Right-size for a single maintainer.** The simplest thing that works; no speculative
   abstraction.
 - **Measured beats reasoned.** If a claim about the client can be checked in game, check it.
+- **The plugins are opt-in** (the owner, 2026-12-23, #291): `coreInvite`, `raidHelpers` and `itemNames` are off by
+  default, turned on in the main options page's « Modules à activer » panel or on their own page. A new
+  plugin follows: off by default, its tick in that panel.
 - Match the surrounding code's idiom. Keep pure refactors in their own commit.
 - **Every feature module has a kill switch** (the owner, 2026-12-03): one setting in Options, through
   `PP.Settings`, first in the module's own panel on its Options page (a page may hold several modules, #285), that turns the module off so a player can opt out. Off is inert: no entry point,

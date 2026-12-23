@@ -483,6 +483,8 @@ end
 -- Load the addon the way the client does: every TOC file with (name, ns), the
 -- library's XML expanded in place, then ADDON_LOADED, PLAYER_LOGIN,
 -- PLAYER_ENTERING_WORLD (initial login).
+-- opts.db: the saved settings. opts.plugins: the raid helpers and the raid
+-- invites turned on, off by default since #291.
 function loadAddon(opts)
     opts = opts or {}
     local ns = {}
@@ -502,6 +504,8 @@ function loadAddon(opts)
     end
     if opts.db then ParsePartoutDB = opts.db end
     WoW.fire("ADDON_LOADED", "ParsePartout")
+    -- Once loaded: a saved table before it would read as an update (What's new).
+    if opts.plugins then ParsePartoutDB.raidHelpers, ParsePartoutDB.coreInvite = true, true end
     WoW.fire("PLAYER_LOGIN")
     WoW.fire("PLAYER_ENTERING_WORLD", opts.initialLogin ~= false, false)
     WoW.tick()

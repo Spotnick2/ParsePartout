@@ -219,7 +219,7 @@ end
 
 -- ===================== Opt-in: off, nothing loads =====================
 WoW.inInstance = false
-local PP = loadAddon()
+local PP = loadAddon({ plugins = true })
 WoW.CONDITIONS.exists = function(_, unit)
     local g = WoW.group
     if unit == "raid1" then return g ~= nil and g.raid == true end
