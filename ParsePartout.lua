@@ -88,22 +88,29 @@ PP.DEFAULTS = DEFAULTS
 -- choices or invites left counts. One saved off stays off. `pluginsOptIn` says
 -- it's done, so that turning a module off later holds. Runs before the values
 -- equal to a default are dropped: a saved false still says "turned off" here.
+local RAID_ON_SWITCHES = { raidRepair = true, raidReal = true }     -- the helpers that are on by default
 local RAID_PLACES = { "raidToolsPos", "raidLeadPos", "raidMyBuffsPos", "raidConsoPos", "raidRealPos" }
 local CORE_INVITE_SETTINGS = { "coreInviteDelay", "coreInviteWhisper", "coreInviteGuild", "coreInviteSwap",
     "coreInviteOffline", "coreInviteOnline" }
 local function usedRaidHelpers(db)
-    -- A helper turned on or a finer setting changed; one turned off isn't a use.
+    -- A helper turned on or a finer setting changed, unticked included; a
+    -- helper turned off isn't a use.
     for key, default in pairs(DEFAULTS) do
         local v = db[key]
-        if key:find("^raid") and v ~= nil and v ~= false and v ~= default then return true end
+        if key:find("^raid") and v ~= nil and v ~= default and not RAID_ON_SWITCHES[key] then return true end
     end
     for _, key in ipairs(RAID_PLACES) do       -- a panel dragged
         if db[key] ~= nil then return true end
     end
-    -- A character's consumables, set by hand (only what differs from the defaults is there).
+    -- A character's consumables, set by hand (only what differs from the
+    -- defaults is there): anything but the panel turned off.
     if type(db.raidConsumables) == "table" then
         for _, own in pairs(db.raidConsumables) do
-            if type(own) == "table" and next(own) ~= nil and own.on ~= false then return true end
+            if type(own) == "table" then
+                for key, v in pairs(own) do
+                    if key ~= "on" or v ~= false then return true end
+                end
+            end
         end
     end
     return false

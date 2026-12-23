@@ -30,10 +30,15 @@ kept({ raidRepairThreshold = 50 }, false, false, "  equal to the default: not a 
 for _, key in ipairs({ "raidToolsPos", "raidLeadPos", "raidMyBuffsPos", "raidConsoPos", "raidRealPos" }) do
     kept({ [key] = { x = 1, y = 2 } }, true, false, key .. ", a panel dragged: kept")
 end
-kept({ raidRepair = false }, false, false, "a helper turned off isn't a use")
+kept({ raidLeadFlasks = false }, true, false, "a finer setting unticked, its helper off: kept (Codex on #292)")
+kept({ raidRepair = false, raidReal = false }, false, false, "a helper turned off isn't a use")
 kept({ raidConsumables = { g1 = { on = true } } }, true, false, "a character's consumables turned on: kept")
 kept({ raidConsumables = { g1 = { ticks = { x = { y = false } } } } }, true, false, "  a list of its own: kept")
-kept({ raidConsumables = { g1 = { on = false, dungeon = true } } }, false, false, "  turned off: not a use")
+kept({ raidConsumables = { g1 = { on = false } } }, false, false, "  only turned off: not a use")
+local _, _, off = update({ raidConsumables = { g1 = { on = false, dungeon = true } } })
+eq(off.raidHelpers, true, "  turned off, its dungeons chosen: the module kept (Codex on #292)")
+eq(off.raidConsumables.g1.on, false, "  and that character's panel still off")
+kept({ raidHelpers = false, raidConsumables = { g1 = { dungeon = true } } }, false, false, "  the module turned off: it stays off")
 kept({ raidConsumables = {}, coreInviteTeam = {}, raidReals = {} }, false, false, "the empty tables every version made: not a use")
 kept({ coreInviteTeam = { g1 = "orange" } }, false, true, "a lead's team picked: the raid invites kept")
 kept({ coreInviteHoldUntil = 5 }, false, true, "invites sent: kept")
