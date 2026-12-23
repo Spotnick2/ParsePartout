@@ -33,9 +33,9 @@ And in chat, if you want it: when a guildmate speaks on an alt, their main follo
 
 ## The guild at a glance
 
-The **Overview** is the directory's second view: every class in the guild and in each raid team, in
-one table, the professions, and how many players are online. Click a number to see who they are, or
-tick **Level 60 only**. It's a tab under the `/pp` window, and a button in the guild window.
+The **Overview** is the directory's second view: how many players are online, every
+class in the guild and in each raid team, in one table, and the professions. Click a number in the table
+or beside a profession to see who they are. **Level 60 only** keeps the table to level 60s. It's a tab under the `/pp` window, and a button in the guild window.
 
 ## Right where you look for it
 
@@ -290,9 +290,10 @@ discussion**.
 
 ## La guilde d'un coup d'œil
 
-L'**aperçu** est la seconde vue de l'annuaire : toutes les classes de la guilde et de chaque équipe de
-raid dans un même tableau, les métiers, et combien de joueurs sont en ligne. Cliquez sur un nombre pour
-voir qui, ou cochez **Niveau 60 uniquement**. C'est un onglet sous la fenêtre de `/pp`, et un bouton
+L'**aperçu** est la seconde vue de l'annuaire : combien de joueurs sont en ligne, toutes
+les classes de la guilde et de chaque équipe de raid dans un même tableau, et les métiers. Cliquez sur un
+nombre du tableau ou d'un métier pour voir qui. **Niveau 60 uniquement** ne garde que les niveaux 60
+dans le tableau. C'est un onglet sous la fenêtre de `/pp`, et un bouton
 dans la fenêtre de guilde.
 
 ## Là où vous le cherchez
