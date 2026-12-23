@@ -172,7 +172,9 @@ sur un alt**. Quand un membre parle sur un alt, son main suit son nom :
 - Seulement les liens sûrs : ceux que l'addon a confirmés, et les notes `Main: Prénom Nom`.
   Jamais un lien deviné, jamais vos propres messages.
 - Partout (guilde, chuchotements, groupe, raid, dire, crier, canaux) ou seulement la guilde et
-  les officiers ; aussi quand un membre se connecte ou se déconnecte.
+  les officiers ; aussi quand un membre se connecte ou se déconnecte, quitte la guilde ou en est
+  renvoyé. Pour un nouveau membre, une ligne dit de qui il est l'alt dès que le lien est sûr (son
+  addon l'a confirmé, ou sa note le dit), jusqu'à 30 minutes après son arrivée.
 - Le nom du main : son prénom, son nom complet, ou les deux prénoms, avec un aperçu.
 
 ## L'Armurerie
@@ -618,7 +620,7 @@ Partout** garde ce qui touche tout l'addon, et chaque fonction a sa page juste d
 | | vos personnages : le principal (**Automatique**), **Pas à moi** | automatique |
 | Discussion | **Afficher le main d'un membre qui parle sur un alt** | décoché |
 | | **Où** : Partout, ou Guilde et officiers seulement | partout |
-| | **Aussi quand un membre se connecte ou se déconnecte** | coché |
+| | **Aussi aux connexions et déconnexions, arrivées et départs** | coché |
 | | **Le nom du main** : son prénom, son nom complet, ou les deux prénoms | son prénom |
 | Groupes | **Tableau des groupes de la guilde** | coché |
 | | **Annoncer chaque nouvelle candidature dans la discussion** | coché |
@@ -920,7 +922,9 @@ alt**. When a guildmate speaks on an alt, their main follows their name:
 - Sure links only: those the addon confirmed, and `Main: First Surname` notes. Never a guessed
   link, never your own messages.
 - Everywhere (guild, whispers, party, raid, say, yell, channels) or guild and officer chat only;
-  also when a guildmate logs in or out.
+  also when a guildmate logs in or out, leaves the guild or is removed from it. For a new member, a
+  line says whose alt they are once the link is sure (their addon confirmed it, or their note says
+  so), up to 30 minutes after they join.
 - The main's name: their first name, their full name, or both first names, with a preview.
 
 ### The Armory
@@ -1335,7 +1339,7 @@ keeps what belongs to the whole addon, and each feature has its own page right u
 | | your characters: the main (**Automatic**), **Not mine** | automatic |
 | Chat | **Show a guildmate's main when they speak on an alt** | unticked |
 | | **Where**: Everywhere, or Guild and officer chat only | everywhere |
-| | **Also when a guildmate logs in or out** | ticked |
+| | **Also when they log in or out, join or leave the guild** | ticked |
 | | **The main's name**: their first name, full name, or both first names | first name |
 | Groups | **Guild group board** | ticked |
 | | **Say each new application in chat** | ticked |

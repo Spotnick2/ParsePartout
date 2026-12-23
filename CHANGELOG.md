@@ -3,6 +3,18 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.14.0
+
+- **Le main dans la discussion :** le main d'un alt suit aussi son nom quand il quitte la guilde ou
+  en est renvoyé. Et quand un alt arrive, une ligne dit de qui il est l'alt dès que le lien est sûr.
+  Pour ceux qui ont coché l'option, dans Options > Parse Partout > **Discussion**.
+
+---
+
+- **The main in chat:** an alt's main also follows their name when they leave the guild or are
+  removed from it. And when an alt joins, a line says whose alt they are once the link is sure. For
+  those who ticked the option, in Options > Parse Partout > **Chat**.
+
 ## v1.13.0
 
 - **Nouveau : n'oubliez plus vos Réals de Terremine ternis.** Dans les donjons dont chaque boss

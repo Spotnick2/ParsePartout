@@ -167,3 +167,18 @@ already does their work (each was found by a mutation test):
 
 The secret-GUID guard stays, although the stub can't exercise it: the stub's secret value isn't
 a string, and on the client a secret string is one.
+
+## 9. Joining and leaving (the owner, 2026-12-22)
+
+Under the presence lines' setting, no setting of their own.
+- **A leave or a kick** (`ERR_GUILD_LEAVE_S`, `ERR_GUILD_REMOVE_SS`, in the client's language): the
+  main goes into the client's own line, after the name of the member gone; a kick's second name is
+  the officer's. The order of the line and the roster's update isn't measured, so both work: a read
+  that drops an alt holds their main for 10 s.
+- **A join** (`ERR_GUILD_JOIN_S`): nobody knows a newcomer's main at that moment, neither the roster
+  nor their addon. Their name is held for 30 min, for the session, and a line of ours says « Nouveau
+  dans la guilde : X est un alt de Y » at the first complete read whose link is sure (section 2's
+  rule: an addon household or an explicit note), or right after the join's line when the roster
+  already has it. A link that only comes after the 30 min is never said. A main joining says nothing.
+- In game: an alt that leaves, one that is kicked, one that joins with the addon, one whose note is
+  written after. The kick and leave lines were only read as strings so far (GuildSpy's probe).

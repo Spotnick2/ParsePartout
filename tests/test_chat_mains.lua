@@ -76,6 +76,19 @@ eq(CM.Presence("You are now AFK.", pats, suffixFor), nil, "any other system line
 eq(CM.Presence("|Hplayer:Ombrelune Vaillefer|h[Ombrelune Vaillefer]|h vient de se connecter.",
    { CM.PresencePattern(FR_SHAPED) }, suffixFor),
    "|Hplayer:Ombrelune Vaillefer|h[Ombrelune Vaillefer]|h (Garance) vient de se connecter.", "a positional format too")
+local KICK = "%s has been kicked out of the guild by %s."
+local kicked = { CM.PresencePattern(KICK, 1) }
+eq(CM.Presence("Ombrelune Vaillefer has been kicked out of the guild by Iris Sable.", kicked, suffixFor),
+   "Ombrelune Vaillefer (Garance) has been kicked out of the guild by Iris Sable.", "a kick: after the one kicked")
+eq(CM.Presence("Iris Sable has been kicked out of the guild by Ombrelune Vaillefer.", kicked, suffixFor), nil, "  never the officer")
+eq(CM.Presence("Iris Sable a renvoyé Ombrelune Vaillefer de la guilde.",
+   { CM.PresencePattern("%2$s a renvoyé %1$s de la guilde.", 1) }, suffixFor),
+   "Iris Sable a renvoyé Ombrelune Vaillefer (Garance) de la guilde.", "  in another order of names")
+eq(CM.Presence("Iris Sable a renvoyé Ombrelune Vaillefer",
+   { CM.PresencePattern("%2$s a renvoyé %1$s", 1) }, suffixFor), "Iris Sable a renvoyé Ombrelune Vaillefer (Garance)", "  at the line's end")
+eq(CM.Presence("|Hplayer:Ombrelune Vaillefer|h[Ombrelune Vaillefer]|h has gone offline.", { CM.PresencePattern(OFFLINE) }, suffixFor),
+   "|Hplayer:Ombrelune Vaillefer|h[Ombrelune Vaillefer]|h (Garance) has gone offline.", "a name given as a link")
+eq(CM.PresencePattern(OFFLINE, 2), nil, "an argument the format hasn't: no pattern")
 eq(CM.PresencePattern("No name here."), nil, "a format with no name: no pattern")
 eq(CM.Presence("50% done (x) has gone offline.", { CM.PresencePattern(OFFLINE) },
    function(nm) return nm == "50% done (x)" and " (M)" or nil end), "50% done (x) (M) has gone offline.",
@@ -87,6 +100,9 @@ eq(CM.Presence("50% done (x) has gone offline.", { CM.PresencePattern(OFFLINE) }
 
 ERR_FRIEND_ONLINE_SS = ONLINE
 ERR_FRIEND_OFFLINE_S = OFFLINE
+ERR_GUILD_JOIN_S = "%s has joined the guild."
+ERR_GUILD_LEAVE_S = "%s has left the guild."
+ERR_GUILD_REMOVE_SS = KICK
 local k = 0
 local function member(name, rank, note, online)
     k = k + 1
@@ -111,6 +127,7 @@ local PP = loadAddon()
 local Live, S = PP.ChatMainsLive, PP.Settings
 PP.Roster.Update()
 
+local function plainText(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local function line(event, name, guid)
     -- arg1 text, arg2 sender, ..., arg12 the GUID
     return WoW.senderName(event, name, "salut", name, "", "", name, "", 0, 0, "", 0, 1, guid, 0, false)
@@ -182,6 +199,88 @@ table.remove(WoW.guild.members)
 PP.Roster.Update()
 eq(line("CHAT_MSG_GUILD", "Ombrelune Vaillefer", G["Ombrelune Vaillefer"]), "Ombrelune Vaillefer (Garance)",
    "  complete again: the main back")
+-- Joining and leaving (section 9).
+local function said(text)
+    local c = 0
+    for _, l in ipairs(WoW.chat) do if plainText(l):find(text, 1, true) then c = c + 1 end end
+    return c
+end
+local function out(name)
+    for i, mb in ipairs(WoW.guild.members) do if mb.name == name then return table.remove(WoW.guild.members, i) end end
+end
+local LEFT, JOINED = " has left the guild.", " has joined the guild."
+eq(select(2, sys(ordinary, "Fauve Brume" .. LEFT)), "Fauve Brume (Éloïse)" .. LEFT, "an alt leaves, the line first: the main")
+eq(select(2, sys(ordinary, "Fauve Brume has been kicked out of the guild by Ombrelune Vaillefer.")),
+   "Fauve Brume (Éloïse) has been kicked out of the guild by Ombrelune Vaillefer.", "  kicked: theirs, not the officer's")
+eq(select(2, sys(ordinary, "Garance Brisefer" .. LEFT)), "Garance Brisefer" .. LEFT, "  a main: unchanged")
+local fauve = out("Fauve Brume")
+PP.Roster.Update()
+local pervenche = out("Pervenche Lin")
+PP.Roster.Update()                                   -- a second change right after: still held
+eq(select(2, sys(ordinary, "Fauve Brume" .. LEFT)), "Fauve Brume (Éloïse)" .. LEFT, "the roster's read first: the main still")
+eq(select(2, sys(ordinary, "Pervenche Lin" .. LEFT)), "Pervenche Lin" .. LEFT, "  a guess: unchanged")
+eq(select(2, sys(ordinary, "Fauve Brume has gone offline.")), "Fauve Brume has gone offline.", "  their logout: no longer a guildmate")
+WoW.advance(11)
+eq(select(2, sys(ordinary, "Fauve Brume" .. LEFT)), "Fauve Brume" .. LEFT, "  not kept past 10 s")
+
+local NEW = "Nouveau dans la guilde : Fauve Brume est un alt de Éloïse Brume."
+eq(select(2, sys(ordinary, "Fauve Brume" .. JOINED)), "Fauve Brume" .. JOINED, "an alt joins: the line unchanged")
+sys({ name = "ChatFrame3" }, "Fauve Brume" .. JOINED)
+fauve.note = ""
+table.insert(WoW.guild.members, fauve)
+PP.Roster.Update()
+eq(said("Nouveau dans la guilde"), 0, "  in the roster, no link yet: nothing")
+fauve.note = "Main: Éloïse Brume"
+PP.Roster.Update()
+eq(said(NEW), 1, "  the link sure: said, once")
+fauve.level = 59
+PP.Roster.Update()
+eq(said(NEW), 1, "  not again")
+sys(ordinary, "Pervenche Lin" .. JOINED)
+table.insert(WoW.guild.members, pervenche)
+PP.Roster.Update()
+eq(said("Pervenche"), 0, "a newcomer on a guess: nothing")
+WoW.advance(1801)
+pervenche.note = "Main: Garance Brisefer"            -- the first change since the join (Codex on #275)
+PP.Roster.Update()
+eq(said("Pervenche"), 0, "  linked past 30 min: nothing")
+sys(ordinary, "Pervenche Lin" .. JOINED)
+S.SetChatMainsPresence(false)
+WoW.advance(0.01)
+fauve.level = 58
+PP.Roster.Update()
+eq(said("Pervenche"), 0, "the setting off: nothing said")
+pervenche.note = "Garance"
+S.SetChatMains(false); S.SetChatMains(true)
+check(next(Live._test.joined()) == nil, "  the switch off: forgotten")
+S.SetChatMainsPresence(true)
+out("Fauve Brume")
+PP.Roster.Update()
+eq(select(2, sys(ordinary, "Fauve Brume" .. LEFT)), "Fauve Brume (Éloïse)" .. LEFT, "an alt gone at the first read after the switch: held")
+-- A join line during an incomplete read is kept; one in another guild never.
+table.insert(WoW.guild.members, ghost)
+PP.Roster.Update()
+sys(ordinary, "Fauve Brume" .. JOINED)
+table.remove(WoW.guild.members)
+fauve.level = 60
+table.insert(WoW.guild.members, fauve)
+PP.Roster.Update()
+eq(said(NEW), 2, "joined during an incomplete read: said at the next complete one")
+WoW.advance(1)
+PP.Roster.Update()
+sys(ordinary, "Fauve Brume" .. JOINED)                -- the roster and its link first (Codex on #275)
+sys({ name = "ChatFrame3" }, "Fauve Brume" .. JOINED)
+eq(said(NEW), 2, "the roster first: not before the line itself")
+PP.Roster.Update()                                    -- a read that changes nothing
+WoW.advance(0.01)
+eq(said(NEW), 3, "  then said, once for two windows")
+WoW.advance(1)
+sys(ordinary, "Fauve Brume" .. JOINED)
+S.SetChatMains(false)
+WoW.advance(0.01)
+eq(said(NEW), 3, "  switched off in between: nothing")
+S.SetChatMains(true)
+
 S.SetChatMainsPresence(false)
 eq(select(2, sys(ordinary, online)), online, "the presence setting off: unchanged")
 S.SetChatMainsPresence(true)
@@ -201,6 +300,8 @@ WoW.fire("PLAYER_GUILD_UPDATE")
 PP.Roster.Update()
 eq(line("CHAT_MSG_GUILD", "Ombrelune Vaillefer", G["Ombrelune Vaillefer"]), "Ombrelune Vaillefer", "another guild: unchanged")
 eq(select(2, sys(ordinary, online)), online, "  presence too")
+sys(ordinary, "Fauve Brume" .. JOINED)
+check(next(Live._test.joined()) == nil, "  nobody who joins it is held")
 WoW.guild.name = "Parse Partout"
 WoW.fire("PLAYER_GUILD_UPDATE")
 PP.Roster.Update()

@@ -61,9 +61,10 @@ function ChatMains.Decorate(name, alt, main, format, colors)
 end
 
 -- A presence format's pattern (section 3): the client's own format string,
--- each name a capture, anchored; after the last name, a position capture
--- where the main goes: after the link's closing "|h" when the name is a
+-- each name a capture, anchored; after the name of argument `arg` (the last
+-- name when nil), a position capture where the main goes: after the link's closing "|h" when the name is a
 -- link's text ("|Hplayer:%s|h[%s]|h ..."), else right after the name.
+-- Returns { text = the pattern, at = that name's capture }.
 local MAGIC = "^[%^%$%(%)%%%.%[%]%*%+%-%?]"
 local function literal(s)
     local out = {}
@@ -73,15 +74,16 @@ local function literal(s)
     end
     return table.concat(out)
 end
-function ChatMains.PresencePattern(fmt)
+function ChatMains.PresencePattern(fmt, arg)
     if type(fmt) ~= "string" then return nil end
-    local pieces, i, last = {}, 1, nil
+    local pieces, i, last, mark, count = {}, 1, nil, nil, 0
     while i <= #fmt do
-        local s, e = fmt:find("^%%%d%$s", i)
+        local s, e, num = fmt:find("^%%(%d)%$s", i)
         if not s then s, e = fmt:find("^%%s", i) end
         if s then
             pieces[#pieces + 1] = false
-            last = #pieces
+            last, count = #pieces, count + 1
+            if (tonumber(num) or count) == arg then mark = last end
             i = e + 1
         else
             local j = fmt:find("%", i + 1, true) or (#fmt + 1)
@@ -89,24 +91,38 @@ function ChatMains.PresencePattern(fmt)
             i = j
         end
     end
-    if not last then return nil end
-    local out = { "^" }
-    for k = 1, last do out[#out + 1] = pieces[k] and literal(pieces[k]) or "(.+)" end
-    local tail = table.concat(pieces, "", last + 1)
-    local skip = tail:match("^%]?|h") or ""
-    out[#out + 1] = literal(skip) .. "()" .. literal(tail:sub(#skip + 1)) .. "$"
-    return table.concat(out)
+    if not arg then mark = last end
+    if not mark then return nil end
+    local out, at, names = { "^" }, nil, 0
+    for k, piece in ipairs(pieces) do
+        if not piece then
+            out[#out + 1] = "(.+)"
+            names = names + 1
+            if k == mark then
+                at = names
+                if not pieces[k + 1] then out[#out + 1] = "()" end
+            end
+        elseif k == mark + 1 then
+            local skip = piece:match("^%]?|h") or ""
+            out[#out + 1] = literal(skip) .. "()" .. literal(piece:sub(#skip + 1))
+        else
+            out[#out + 1] = literal(piece)
+        end
+    end
+    out[#out + 1] = "$"
+    return { text = table.concat(out), at = at }
 end
 
 -- A presence line with the main put in, or nil: `suffixFor(name)` gives the
--- text for the name the line shows (its last name), or nil.
+-- text for the name the pattern marks, or nil. A name given as a player
+-- link counts as its text.
 function ChatMains.Presence(text, patterns, suffixFor)
     if type(text) ~= "string" then return nil end
     for _, pat in ipairs(patterns) do
-        local caps = { text:match(pat) }
+        local caps = { text:match(pat.text) }
         if #caps >= 2 then
-            local name, pos = caps[#caps - 1], caps[#caps]
-            local suffix = suffixFor(name)
+            local name, pos = caps[pat.at], caps[pat.at + 1]
+            local suffix = suffixFor(name:match("^|Hplayer:[^|]*|h%[(.-)%]|h$") or name)
             if not suffix then return nil end
             return text:sub(1, pos - 1) .. suffix .. text:sub(pos)
         end

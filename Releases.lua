@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.14.0",
+        fr = {
+            "• |cffe8b03aLe main dans la discussion :|r le main d'un alt suit aussi son nom quand il quitte la guilde ou en est renvoyé. Et quand un alt arrive, une ligne dit de qui il est l'alt dès que le lien est sûr. Pour ceux qui ont coché l'option, dans Options > Parse Partout > |cffe8b03aDiscussion|r.",
+        },
+        en = {
+            "• |cffe8b03aThe main in chat:|r an alt's main also follows their name when they leave the guild or are removed from it. And when an alt joins, a line says whose alt they are once the link is sure. For those who ticked the option, in Options > Parse Partout > |cffe8b03aChat|r.",
+        },
+    },
+    {
         version = "1.13.0",
         fr = {
             "• |cffe8b03aNouveau : n'oubliez plus vos Réals de Terremine ternis.|r Dans les donjons dont chaque boss en donne un par jour, à partir du niveau 52, l'icône de la monnaie, en grand, brille en haut de l'écran dès la fin du combat, jusqu'à ce que vous preniez le vôtre. Un clic droit la masque, Alt + clic gauche la déplace. Pour ne plus la voir du tout : Options > Parse Partout > |cffe8b03aRaid et donjons|r.",
