@@ -705,11 +705,16 @@ UnitIsConnected = function() return connected end
 WoW.group.units[1] = { guid = "Player-1-0000F00D", name = "Odile Brumefer", class = "WARLOCK" }
 WoW.fire("GROUP_ROSTER_UPDATE")
 WoW.advance(0.01)
-eq(states().healthstone, "Manquant", "live: a warlock joins: the Healthstone's tile")
+eq(states().healthstone, nil, "live: a warlock joins: no Healthstone tile, it isn't ticked")
+S.SetRaidConsumablesTick("MAGE.frost", "healthstone", true)
+WoW.fire("GROUP_ROSTER_UPDATE")
+WoW.advance(0.01)
+eq(states().healthstone, "Manquant", "  ticked: its tile")
 connected = false
 WoW.fire("UNIT_CONNECTION", "raid1", false)
 WoW.advance(0.01)
 eq(states().healthstone, nil, "  offline: gone")
+S.SetRaidConsumablesTick("MAGE.frost", "healthstone", false)
 WoW.fire("READY_CHECK_FINISHED")
 enter("none")
 WoW.fire("READY_CHECK", "x", 35)

@@ -968,9 +968,11 @@ judged on what they can use.
 
 - **Ticked by default:** flask, food, weapon, the elixirs (spell power and its schools, healing,
   crit, agility, strength, attack power, mana per 5, health, intellect, spirit; the guides count
-  Juju with them), and the Healthstone.
+  Juju with them).
 - **Listed, not ticked:** what a guide gives as an extra: Blasted Lands items, drinks, Dragonbreath
   Chili, Gift of Arthas, Elixir of Minor Force, health per 5, armour, and what isn't a buff before the pull: potions, runes, mana gems, Thistle Tea.
+  **The Healthstone too** (the owner, 2026-12-22): a warlock makes them one at a time, so missing one
+  isn't the player's to fix, and it kept « Tout est prêt » from showing.
   A guide's file can also name a need as an extra for its spec alone (`extras`: spell and fire
   power on the arms and protection warriors' lists).
 - **The Healthstone is on every list**, whether the guide names it or not.
@@ -1031,7 +1033,7 @@ name: `armory_talents.py` already has all 27 ids. A tree missing from the points
   Each feral group has its own choice on the page, even while both use the damage list and it shows
   once: setting the inactive group to Tank then brings up the second list.
 - No points spent, no active configuration, or an unreadable tree: no spec, so the row shows food
-  and the Healthstone only,
+  only (and the Healthstone when ticked),
   and the settings page says why. That food tile is met by any combat food buff, and its bag items
   are **`ANY_FOOD`**, a generated set: the food of every list, weaker ones included, less the
   excluded, filtered by level as always. So it says « En sac » too; its icon and name are generic.

@@ -34,7 +34,7 @@ local OFF_HAND = { ROGUE = true, WARRIOR = true, ["SHAMAN.enhancement"] = true }
 -- The lists
 --------------------------------------------------------------------------------
 
--- With no spec: any combat food, and the Healthstone.
+-- With no spec: any combat food, and the Healthstone (not ticked, as everywhere).
 local ANY = { { "food", {}, { "food_any" } }, { "healthstone", {}, { "healthstone" } } }
 
 local lines = {}

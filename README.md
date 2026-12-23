@@ -514,8 +514,8 @@ plus. Rien n'est ramassé à votre place, ni envoyé. Pour l'éteindre : page **
 
 **Votre préparation à l'appel.** Dans un raid, à chaque appel, un panneau au-dessus de la
 fenêtre du jeu vous dit ce qui est actif et pour combien de temps, ce qui attend dans vos sacs, et
-ce qui manque : flacon, nourriture, élixirs, huile, pierre ou poison sur chaque arme, et la Pierre
-de soins quand un démoniste est dans le groupe. Tout est prêt ? Une seule ligne le dit. Vous seul le
+ce qui manque : flacon, nourriture, élixirs, huile, pierre ou poison sur chaque arme. La Pierre
+de soins se coche dans les options : elle n'est alors vérifiée que si un démoniste est dans le groupe. Tout est prêt ? Une seule ligne le dit. Vous seul le
 voyez, et rien n'est dit dans la discussion. Un clic droit le masque jusqu'au prochain appel,
 Alt + clic gauche le déplace, Alt + clic droit le remet à sa place.
 - En haut : votre spécialisation, le biome du raid et votre durabilité la plus basse, le détail au
@@ -1240,8 +1240,8 @@ already reminds you, you only get the icon on top. Nothing is looted for you, no
 
 **Your preparation at the ready check.** In a raid, at each ready check, a panel above the
 game's window tells you what is active and for how long, what is waiting in your bags and what is
-missing: flask, food, elixirs, an oil, stone or poison on each weapon, and the Healthstone when a
-warlock is in the group. Everything ready? One line says so. Only you see it, and nothing is said in
+missing: flask, food, elixirs, an oil, stone or poison on each weapon. The Healthstone can be
+ticked in the options: it's then checked only when a warlock is in the group. Everything ready? One line says so. Only you see it, and nothing is said in
 chat. A right-click hides it until the next ready check, Alt + left-click moves it, Alt + right-click
 puts it back.
 - At the top: your specialization, the raid's biome and your lowest durability, the detail on hover.

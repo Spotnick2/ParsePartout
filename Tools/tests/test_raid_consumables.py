@@ -89,14 +89,14 @@ class Lists(unittest.TestCase):
 
     def test_the_order_and_the_healthstone(self):
         self.set({'rune': [9], 'strength': [1], 'agility': [1], 'weapon': [6], 'food': [4], 'flask': [12]})
-        # Flask, food, weapon; the elixirs as the guide has them; Healthstone; extras.
+        # Flask, food, weapon; the elixirs as the guide has them; then what isn't ticked: Healthstone, extras.
         self.assertEqual([r[0] for r in self.rows()],
                          ['flask', 'food', 'weapon', 'strength', 'agility', 'healthstone', 'rune'])
 
     def test_a_lists_own_extra_goes_last(self):
         self.set({'agility': [1], 'strength': [1]}, extras=['agility'])
         self.assertEqual([(r[0], r[3]) for r in self.rows()],
-                         [('strength', False), ('healthstone', False), ('agility', True)])
+                         [('strength', False), ('agility', True), ('healthstone', False)])
 
     def test_the_weaker_items(self):
         self.set({'agility': [2], 'food': [4], 'weapon': [7], 'flask': [12]})
