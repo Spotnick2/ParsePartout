@@ -204,13 +204,22 @@ function Annuaire.LastTeam() return view.lastTeam end
 
 --------------------------------------------------------------------------------
 -- The two views (#294, docs/APERCU.md): the list and the Aperçu, for the
--- session, never saved. `view.overview`: the Aperçu shows. `view.who`: the
+-- session, never saved. `view.overview[host]`: the Aperçu shows in that
+-- window, each keeping its own (the owner, 2026-12-23). `view.who`: the
 -- list shows only who one of its counts is ({ class, team, prof, level }).
 -- `view.capOnly`: the Aperçu's table counts the level cap only.
 --------------------------------------------------------------------------------
 
 function Annuaire.OverviewOn() return PP.db ~= nil and PP.db.overview ~= false end
-function Annuaire.View() return view.overview and Annuaire.OverviewOn() and "overview" or "list" end
+-- The view of a window ("window" or "guild"), else of the one the panel is in.
+function Annuaire.View(kind)
+    local o = view.overview
+    return o and o[kind or hostKind or "window"] and Annuaire.OverviewOn() and "overview" or "list"
+end
+local function setOverview(on)
+    view.overview = view.overview or {}
+    view.overview[hostKind or "window"] = on or nil
+end
 
 local function clearSearch()
     view.search = ""
@@ -228,14 +237,15 @@ local function endWho()
 end
 
 local function viewChanged()
-    PP.Window.Refresh()         -- its bottom tabs
+    PP.Window.Refresh()         -- the bottom tabs, both windows'
+    PP.GuildTab.Refresh()
     Annuaire.Refresh()
 end
 
 function Annuaire.ShowView(name)
     local overview = name == "overview" and Annuaire.OverviewOn()
     endWho()
-    view.overview = overview or nil
+    setOverview(overview)
     if overview then
         PP.ArmoryDrawer.Hide()
         -- Inside the guild window a drawer takes the view's width; one still
@@ -248,7 +258,8 @@ end
 function Annuaire.ShowWho(what)
     if not Annuaire.OverviewOn() then return end
     endWho()
-    view.overview, view.who = nil, what
+    setOverview(false)
+    view.who = what
     clearSearch()
     viewChanged()
 end
@@ -824,13 +835,6 @@ local function build()
     bank:SetSize(96, 22)
     bank:SetScript("OnClick", function() PP.BankPanel.Toggle() end)
     panel.bank = bank
-    -- The other view (#294), in the guild window; ParsePartout's own has tabs.
-    local overview = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    overview:SetSize(96, 22)
-    overview:SetScript("OnClick", function()
-        Annuaire.ShowView(Annuaire.View() == "overview" and "list" or "overview")
-    end)
-    panel.overviewButton = overview
 
     local search = CreateFrame("EditBox", nil, panel, "SearchBoxTemplate")
     search:SetSize(170, 20)
@@ -908,7 +912,9 @@ end
 -- guild window's tab). `edge` is the frame an outside drawer slides from.
 function Annuaire.Mount(host, level, kind, edge)
     if not panel then build() end
+    if kind ~= hostKind then endWho() end       -- that list belongs to the window it was opened in
     hostKind = kind
+    PP.GuildTab.Refresh()
     panel:SetParent(host)
     panel:ClearAllPoints()
     panel:SetAllPoints(host)
@@ -1052,10 +1058,10 @@ local function layOutControls(model, overview)
 end
 
 -- The title gives way to the buttons: hidden when it doesn't fit beside them
--- (five in the guild window, in French).
+-- (four, in a narrow guild window).
 local function layOutTitle()
     local shown = 0
-    for _, b in ipairs({ panel.versions, panel.teams, panel.groups, panel.bank, panel.overviewButton }) do
+    for _, b in ipairs({ panel.versions, panel.teams, panel.groups, panel.bank }) do
         if b:IsShown() then shown = shown + 1 end
     end
     local w = panel:GetWidth() or 0
@@ -1091,11 +1097,6 @@ function Annuaire.Refresh()
         panel.teams:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -10, -12)
     end
     local overview = Annuaire.View() == "overview"
-    panel.overviewButton:SetText(L(overview and "TAB_LIST" or "TAB_OVERVIEW"))
-    panel.overviewButton:SetShown(hostKind == "guild" and Annuaire.OverviewOn())
-    panel.overviewButton:ClearAllPoints()
-    panel.overviewButton:SetPoint("RIGHT", (panel.bank:IsShown() and panel.bank) or (panel.groups:IsShown() and panel.groups)
-        or panel.teams, "LEFT", -6, 0)
     layOutTitle()
     local open = PP.Drawers.Current()
     if open == "teams" then panel.teams:LockHighlight() else panel.teams:UnlockHighlight() end

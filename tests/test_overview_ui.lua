@@ -52,7 +52,6 @@ local tabs = win.tabs
 eq(A.View(), "list", "each session starts on the list")
 eq(tabs[1]:GetText() .. ", " .. tabs[2]:GetText(), "Annuaire, Aperçu", "two tabs under the window, in French")
 check(tabs[1]:IsShown() and tabs[1]._locked and not tabs[2]._locked, "  the list's selected")
-check(not panel.overviewButton:IsShown(), "  no button beside them")
 check(O._test.frame() == nil, "  nothing built before the first visit")
 local builds, realBuild = 0, PP.Overview.Build
 PP.Overview.Build = function(...) builds = builds + 1; return realBuild(...) end
@@ -192,7 +191,7 @@ WoW.fire("GUILD_ROSTER_UPDATE")
 WoW.advance(2)
 
 --------------------------------------------------------------------------------
--- The guild window: the button; the view follows the panel
+-- The guild window: its own tabs, its own view
 --------------------------------------------------------------------------------
 W.Hide()
 local cf = newCommunitiesFrame()
@@ -200,20 +199,28 @@ WoW.fire("ADDON_LOADED", "Blizzard_Communities")
 cf:UpdateCommunitiesTabs()
 WoW.advance(0)
 PP.GuildTab.Show()
+local host = PP.GuildTab._test.host()
+local gtabs = host.tabs
 eq(A.HostKind(), "guild", "in the guild window")
-eq(A.View(), "overview", "  the same view")
-check(panel.overviewButton:IsShown(), "  a button there")
-eq(panel.overviewButton:GetText(), "Annuaire", "  that names the other view")
+eq(A.View() .. "/" .. A.View("window"), "list/overview", "  its own view: the list, /pp left on the Aperçu")
+check(panel.body:IsShown() and not O._test.frame():IsShown(), "  the list drawn")
+eq(gtabs[1]:GetText() .. ", " .. gtabs[2]:GetText(), "Annuaire, Aperçu", "  the same two tabs")
+check(gtabs[1]._locked and not gtabs[2]._locked, "  the list's selected")
+eq(gtabs[1]:GetParent(), host, "  on our own frame, gone with it")
+eq(gtabs[1]._points[1][2], host, "  and hung from it")
+click(gtabs[2])
+eq(A.View(), "overview", "its second tab: the Aperçu")
+check(gtabs[2]._locked and not gtabs[1]._locked, "  selected")
 D.Open("teams")
 eq(A.View(), "list", "an inside drawer: the list first")
 eq(D.Current(), "teams", "  then the drawer")
-eq(panel.overviewButton:GetText(), "Aperçu", "  the button follows")
+check(gtabs[1]._locked, "  the tab follows")
 D.Close()                                     -- sliding shut
-click(panel.overviewButton)
+click(gtabs[2])
 eq(A.View(), "overview", "back to the Aperçu, a drawer still sliding shut")
 eq(D._test.clip():IsShown() and D._test.clip():GetWidth() > 1, false, "  the drawer gone at once")
 D.Open("teams")
-click(panel.overviewButton)
+click(gtabs[2])
 eq(D.Current(), nil, "  an open one too")
 -- The title gives way to the buttons.
 panel._width = 900
@@ -223,11 +230,22 @@ panel._width = 300
 A.Refresh()
 check(not panel.title:IsShown(), "  gone without")
 panel._width = nil
--- The list there, then the other host: its tab right without another click.
-click(panel.overviewButton)
+-- A list of who opened there ends in the other window; each keeps its view.
+click(cells().total.count)
+check(A.ViewState().who ~= nil and gtabs[1]._locked, "who a count is, in the guild window")
+PP.GuildTab.Hide()
+closed = 0
+W.Show()
+check(A.ViewState().who == nil and closed > 0, "opened in /pp: that list ends, its sheet closed")
+eq(A.View(), "overview", "  /pp's own view, as it was left")
+check(tabs[2]._locked and not tabs[1]._locked, "  its tab right")
+click(tabs[1])
+W.Hide()
+PP.GuildTab.Show()
+click(gtabs[2])
 PP.GuildTab.Hide()
 W.Show()
-check(tabs[1]._locked and not tabs[2]._locked, "the window opened after: the tab of the view left there")
+eq(A.View() .. "/" .. A.View("guild"), "list/overview", "the other way round too")
 
 --------------------------------------------------------------------------------
 -- The languages, the sizes
@@ -241,6 +259,7 @@ end
 for _, lang in ipairs({ "fr", "en" }) do
     PP.Settings.SetLanguage(lang)
     eq(tabs[2]:GetText(), lang == "fr" and "Aperçu" or "Overview", lang .. ": the tab")
+    eq(gtabs[2]:GetText(), tabs[2]:GetText(), "  the hidden guild window's too")
     for _, size in ipairs({ { 626, 333 }, { 626, 468 }, { 866, 608 } }) do
         f._width, f._height = size[1], size[2]
         A.Refresh()
@@ -293,6 +312,8 @@ eq(rawget(ParsePartoutDB, "overview"), false, "the switch off: saved")
 eq(closed, 1, "  the sheet closed")
 W.Show()
 check(not tabs[1]:IsShown() and not tabs[2]:IsShown(), "  no tabs")
+check(not gtabs[1]:IsShown() and not gtabs[2]:IsShown(), "  nor under the guild window")
+eq(A.View("guild"), "list", "  whose view ends too")
 eq(insets, 0, "  nor their room under the window")
 check(A.ViewState().who == nil and panel.online:IsShown() and panel.body:IsShown(), "  the plain list")
 A.ShowView("overview")

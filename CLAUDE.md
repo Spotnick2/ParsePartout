@@ -199,8 +199,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - The Aperçu (#294), `docs/APERCU.md`, the directory's second view: **`Overview.lua`** (pure: players by
   class, each team by class, professions by character; `Who`, the characters a count is, from the same
   loops, so a number and its list can't disagree), **`OverviewPanel.lua`** (the table, sized to fit both
-  hosts without scrolling). `Annuaire.View`/`ShowView`/`ShowWho`: one view for the session, both hosts'
-  controls read from it (the window's bottom tabs, a button in the guild window); the list a click opens
+  hosts without scrolling). `Annuaire.View`/`ShowView`/`ShowWho`: each window's own view for the session,
+  its bottom tabs (`Window.MakeTabs`; the guild window's are our host's children); the list a click opens
   is `Flatten`'s `st.who`, and writes nothing saved. Its switch `overview`, on by default, a display
   option of the Annuaire. Tests: `tests\test_overview.lua`, `tests\test_overview_ui.lua`.
 - The group board (#6), `docs/GROUPES.md`: **`GroupesLive.lua`** (builds the core on the client:

@@ -233,6 +233,10 @@ end
 
 function GuildTab.Refresh()
     if tab then tab.tooltip = PP.L("TAB_TOOLTIP") end
+    -- The two views' tabs (#294), under the window from our panel's left edge:
+    -- our host's children, so they come and go with it. The host ends 4 above
+    -- the window's bottom.
+    if host and host.tabs then PP.Window.PlaceTabs(host.tabs, host, "guild", 8, -34) end
 end
 
 function GuildTab.Attach()
@@ -261,6 +265,8 @@ function GuildTab.Attach()
     host.bg = host:CreateTexture(nil, "BACKGROUND")
     host.bg:SetAllPoints(host)
     host.bg:SetColorTexture(unpack(GuildTab.BG))
+    host.tabs = PP.Window.MakeTabs(host, "ParsePartoutGuild")
+    GuildTab.Refresh()
     host:Hide()
 
     hooksecurefunc(cf, "UpdateCommunitiesTabs", placeSoon)

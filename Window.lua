@@ -70,24 +70,32 @@ function Window.SelectTab(btn, on)
     if on then btn:LockHighlight() else btn:UnlockHighlight() end
 end
 
--- The directory's two views (#294): the tabs follow Annuaire.View, whichever
--- window it was changed in; gone with the Aperçu's switch.
+-- The directory's two views (#294): tabs under `parent`, for this window and
+-- the guild window's (GuildTab.lua), each following its own Annuaire.View;
+-- gone with the overview's switch.
 Window.TABS_H = 32          -- below the frame, kept on screen
 local VIEWS = { { "list", "TAB_LIST" }, { "overview", "TAB_OVERVIEW" } }
-local function placeTabs()
-    local on, x = PP.Annuaire.OverviewOn(), 11
+function Window.MakeTabs(parent, name)
+    local tabs = {}
     for i, v in ipairs(VIEWS) do
-        local tab = frame.tabs[i]
+        tabs[i] = CreateFrame("Button", name .. "Tab" .. i, parent, "PanelTabButtonTemplate")
+        tabs[i]:SetScript("OnClick", function() PP.Annuaire.ShowView(v[1]) end)
+    end
+    return tabs
+end
+function Window.PlaceTabs(tabs, parent, kind, x, y)
+    local on = PP.Annuaire.OverviewOn()
+    for i, v in ipairs(VIEWS) do
+        local tab = tabs[i]
         tab:SetShown(on)
         if on then
             tab:SetText(PP.L(v[2]))
             tab:ClearAllPoints()
-            tab:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, -30)
+            tab:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", x, y)
             x = x + Window.TabWidth(tab) + 1
-            Window.SelectTab(tab, PP.Annuaire.View() == v[1])
+            Window.SelectTab(tab, PP.Annuaire.View(kind) == v[1])
         end
     end
-    frame:SetClampRectInsets(0, 0, 0, on and -Window.TABS_H or 0)
 end
 
 local function build()
@@ -144,12 +152,7 @@ local function build()
     content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
     content:SetFrameLevel(f:GetFrameLevel() + 2)
     f.content = content
-    f.tabs = {}
-    for i, v in ipairs(VIEWS) do
-        local tab = CreateFrame("Button", FRAME_NAME .. "Tab" .. i, f, "PanelTabButtonTemplate")
-        tab:SetScript("OnClick", function() PP.Annuaire.ShowView(v[1]) end)
-        f.tabs[i] = tab
-    end
+    f.tabs = Window.MakeTabs(f, FRAME_NAME)
     -- Every text re-read on every show: the language can change meanwhile.
     f:SetScript("OnShow", Window.Refresh)
     return f
@@ -162,7 +165,8 @@ function Window.Refresh()
     local title = PP.L("ANNUAIRE_TITLE")
     if frame.native and frame.SetTitle then frame:SetTitle(title)
     elseif frame.fallbackTitle then frame.fallbackTitle:SetText(title) end
-    placeTabs()
+    Window.PlaceTabs(frame.tabs, frame, "window", 11, -30)
+    frame:SetClampRectInsets(0, 0, 0, PP.Annuaire.OverviewOn() and -Window.TABS_H or 0)
 end
 
 function Window.Get()
