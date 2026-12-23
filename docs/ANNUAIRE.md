@@ -172,6 +172,8 @@ plan, which Codex reviewed to consensus (2026-12-02).
   reveals itself. An alt match shows its main with that alt open, without changing the saved
   expansion.
 
+The second view, the Aperçu (#294), has its own rules and checklist: `docs/APERCU.md`.
+
 ## Version check
 
 - **The target**: the first `Annuaire=x.y.z` or `ParsePartout=x.y.z` in the Guild Information

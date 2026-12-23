@@ -790,10 +790,13 @@ end
 --   st = { search = "text", online = bool, cap = bool, mains = bool,
 --          expanded = { [sectionKey] = true }, open = { [mainGuid] = true },
 --          sort = { by = a Directory.SORTS key, desc = bool } or nil (the
---          model's order: the Direction by rank, the others by name) }
+--          model's order: the Direction by rank, the others by name),
+--          who = { [GUID] = true } or nil: only these characters (#294, the
+--          Aperçu's click; with mains = false), every section open, its
+--          header passive, the empty ones left out }
 --   levelCap: the client's level cap (the "Niveau 60 uniquement" filter).
 -- Items, in order:
---   { kind = "header", key, online, total, open }
+--   { kind = "header", key, online, total, open, passive (with st.who) }
 --   { kind = "person", person, section, active (an online alt for an offline
 --     main, or nil), alts (how many it folds), open }
 --   { kind = "alt", char, person, section }: the alts the person plays now,
@@ -818,7 +821,8 @@ function Directory.Flatten(model, st, levelCap)
     local search = st.search and key(st.search) or ""
     if search == "" then search = nil end
     local function levelOk(c) return not st.cap or (c.level or 0) >= cap end
-    local function passes(c) return levelOk(c) and (not st.online or c.online) end
+    local who = st.who
+    local function passes(c) return levelOk(c) and (not st.online or c.online) and (not who or who[c.guid] == true) end
     local function hit(c)
         if c.key:find(search, 1, true) then return true end
         for _, k in ipairs(c.profKeys or {}) do if k:find(search, 1, true) then return true end end
@@ -877,9 +881,10 @@ function Directory.Flatten(model, st, levelCap)
                 end
                 table.sort(visible, personOrder)
             end
-            if not search or #visible > 0 then
-                local isOpen = expanded[sk] == true or search ~= nil
-                items[#items + 1] = { kind = "header", key = sk, online = online, total = total, open = isOpen }
+            if #visible > 0 or not (search or who) then
+                local isOpen = expanded[sk] == true or search ~= nil or who ~= nil
+                items[#items + 1] = { kind = "header", key = sk, online = online, total = total, open = isOpen,
+                                      passive = who ~= nil or nil }
                 if isOpen and st.mains == false then
                     local chars = {}
                     for _, v in ipairs(visible) do

@@ -91,6 +91,15 @@ en-têtes comptent alors les joueurs en ligne.
 **Équipes.** Le bouton ouvre un tiroir : choisissez une équipe, et voyez son **Encadrement** et ses
 **Raideurs**.
 
+**L'aperçu.** Une seconde vue de l'annuaire : l'onglet **Aperçu** sous la fenêtre de `/pp`, ou le
+bouton **Aperçu** dans la fenêtre de guilde. Un tableau donne, pour chaque classe, le nombre de
+joueurs dans la guilde et dans chaque équipe ; dessous, combien de personnages ont chaque métier.
+Cliquez sur un nombre : l'annuaire montre ces personnages, et **Tout afficher** revient à la liste
+complète. Un joueur compte par la classe de son main ; dans une équipe, par le personnage qui en
+fait partie. Un alt que rien ne relie à son main compte comme un joueur.
+Les alts à relier ne comptent pas parmi les joueurs.
+Cochez **Niveau 60 uniquement** pour ne compter que les personnages de niveau 60 dans le tableau.
+
 **Le bas de la liste** compte la guilde : ses **personnages**, ses **mains** et leurs **alts** (et
 les alts à relier, s'il y en a), et dit quand la liste a été lue. Les mains sont les **comptes**
 de la guilde, que seul le serveur connaît : l'annuaire lui pose la question de `/guildinfo` chaque
@@ -620,6 +629,7 @@ une option pour savoir ce qu'elle fait.
 | | **Partager la version de l'addon avec la guilde** | coché |
 | | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
 | Guilde | **Afficher les mains** (aussi dans l'annuaire) | coché |
+| | **Afficher l'aperçu de la guilde** | coché |
 | | **Ouvrir la fenêtre de guilde sur l'annuaire** | décoché |
 | | **Données de l'Armurerie** | coché |
 | | **Fiche de l'Armurerie** (sous la précédente) | coché |
@@ -848,6 +858,14 @@ players online.
 **Right-click** a player for the game's own menu (whisper, invite, copy the name...).
 
 **Teams.** The button opens a drawer: pick a team, and see its **Leadership** and its **Raiders**.
+
+**The overview.** A second view of the directory: the **Overview** tab under the `/pp` window, or the
+**Overview** button in the guild window. A table gives, for each class, how many players the guild
+and each team have; below it, how many characters have each profession. Click a number: the directory
+shows those characters, and **Show everyone** goes back to the whole list. A player counts by their
+main's class; in a team, by the character that is in it. An alt that nothing links to its main counts
+as a player. The alts to link don't count among the
+players. Tick **Level 60 only** to count only level 60 characters in the table.
 
 **At the bottom**, the directory counts the guild: its **characters**, **mains** and their
 **alts** (and the alts to link, if any), and says when the roster was read. The mains are the
@@ -1345,6 +1363,7 @@ option to learn what it does.
 | | **Share the addon's version with the guild** | ticked |
 | | **Tell me when a newer version of the addon is out** | ticked |
 | Guild | **Show mains** (also in the directory) | ticked |
+| | **Show the guild overview** | ticked |
 | | **Open the guild window on the directory** | unticked |
 | | **Armory data** | ticked |
 | | **Armory sheet** (under the previous one) | ticked |
