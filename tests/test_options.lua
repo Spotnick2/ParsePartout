@@ -23,6 +23,28 @@ PP.CoreLeadGate.Mode = function() return mode end
 PP.GroupesNotify.Ranks = function() return ranks, why end
 for i = 1, 10 do ranks[i] = { name = "Rang inventé " .. ("x"):rep(i), key = "rang" .. i } end
 WoW.loadedAddOns.GuildSpy = true
+-- The player's characters: this one, a guildmate's name as long as they come,
+-- one excluded; a core lead with two bank guilds.
+local LONG = "Personnageinventé Aunomdefamilletrèslong"
+local mine = { { guid = "g1", name = "Aline Dubois", state = "self" },
+    { guid = "g2", name = LONG, state = "confirmed", src = "via", from = LONG },
+    { guid = "g3", name = "Dora Faure", state = "excluded", src = "bnet" } }
+local mainOf = "-"
+PP.AltsLive.Characters = function() return mine, mainOf end
+local Rec = PP.BankRecord
+local ledCore, home, complete, saves = "orange", true, true, {}
+Rec.LeadTeam = function() return complete and ledCore or nil end
+PP.Roster.Home = function() return home end
+PP.Roster.CompleteRows = function() return complete and {} or nil end
+Rec.Team = function(t) return t == "orange" and { name = "Banque Agrume", by = "g1" } or nil end
+Rec.Choice = function() return nil end
+Rec.SetChoice = function(t, text)
+    if t ~= Rec.LeadTeam() then return false, "notlead" end
+    saves[#saves + 1] = t .. "=" .. text
+    return true
+end
+local consents = { { guild = "Banque Agrume", team = "orange", allowed = true }, { guild = LONG:sub(1, 24), team = "bleu", allowed = false } }
+Rec.Consents = function() return consents end
 
 raid._width, raid._height = 690, 560
 raid:Show()
@@ -63,7 +85,7 @@ local function on(w, frame)
     return w ~= nil
 end
 local function controls(frame)
-    local out, had = { CheckButton = {}, DropdownButton = {}, Button = {}, FontString = {} }, {}
+    local out, had = { CheckButton = {}, DropdownButton = {}, Button = {}, FontString = {}, EditBox = {} }, {}
     local function add(w)
         if had[w] or not on(w, frame) then return end
         had[w] = true
@@ -71,14 +93,20 @@ local function controls(frame)
         if out[kind] then table.insert(out[kind], w) end
     end
     for _, w in pairs(T) do add(w) end
-    for _, w in ipairs(T.rankBoxes) do add(w) end
+    for _, list in ipairs({ T.rankBoxes, T.bankConsents }) do for _, w in ipairs(list) do add(w) end end
+    for _, r in ipairs(T.altsRows) do
+        r.radio._insets = r.radio._insets or { 0, 0, 0, 0 }
+        for _, w in ipairs({ r.radio, r.info, r.button }) do add(w) end
+    end
+    add(T.bankBox)
     for _, fs in ipairs(texts) do if (fs:GetText() or "") ~= "" then add(fs) end end
     return out
 end
 raid:Hide()
 -- What each page shows, so that none is measured half empty.
 local PAGES = { main = { 4, 3, 2 }, OPTIONS_GUILD = { 8, 0, 0 }, OPTIONS_GROUPS = { 16, 0, 0 }, OPTIONS_CORELEAD = { 4, 1, 0 },
-    OPTIONS_RAID = { 12, 1, 0 }, OPTIONS_CRAFTERS_ITEMS = { 5, 0, 0 } }
+    OPTIONS_RAID = { 12, 1, 0 }, OPTIONS_CRAFTERS_ITEMS = { 5, 0, 0 },
+    OPTIONS_ALTS_CHAT = { 6, 2, 2 }, OPTIONS_BANK = { 3, 0, 2 } }
 for key, p in pairs(pages) do
     check((p.frame.body ~= nil) == (PAGES[key] ~= nil), key .. ": on the kit, or on the old helpers (#285)")
 end
@@ -102,7 +130,7 @@ for key, counts in pairs(PAGES) do
             for _, box in ipairs(seen.CheckButton) do
                 local a = { hit(box) }
                 areas[#areas + 1] = a
-                for _, fs in ipairs({ box.label, box.note }) do
+                for _, fs in ipairs({ box.label or box:GetParent().name, box.note }) do
                     if (fs:GetText() or "") ~= "" then
                         local x, y, w, h = rect(fs)
                         own = own and h > 0 and inside(x, y, w, h, a[1], a[2], a[3], a[4])
@@ -114,7 +142,7 @@ for key, counts in pairs(PAGES) do
                 areas[#areas + 1] = { rect(dd.label) }
                 if dd.note:GetText() ~= "" then areas[#areas + 1] = { rect(dd.note) } end
             end
-            for _, kind in ipairs({ "Button", "FontString" }) do
+            for _, kind in ipairs({ "Button", "FontString", "EditBox" }) do
                 for _, w in ipairs(seen[kind]) do areas[#areas + 1] = { rect(w) } end
             end
             check(own, at .. "a label and its note are inside their own click area")
@@ -143,7 +171,8 @@ end
 
 -- The module's switch comes first in its panel.
 for key, names in pairs({ main = { "hello" }, OPTIONS_GUILD = { "armory", "guildMap" }, OPTIONS_GROUPS = { "groupBoard" },
-    OPTIONS_CORELEAD = { "coreInvite" }, OPTIONS_RAID = { "raidHelpers" }, OPTIONS_CRAFTERS_ITEMS = { "crafters", "itemNames" } }) do
+    OPTIONS_CORELEAD = { "coreInvite" }, OPTIONS_RAID = { "raidHelpers" }, OPTIONS_CRAFTERS_ITEMS = { "crafters", "itemNames" },
+    OPTIONS_ALTS_CHAT = { "alts", "chatMains" }, OPTIONS_BANK = { "bank" } }) do
     for _, name in ipairs(names) do
         local _, _, _, _, dy = T[name]:GetParent():GetPoint()
         check(on(T[name], pages[key].frame) or not pages[key].frame:IsShown(), name .. " is on its page")
@@ -226,6 +255,106 @@ WoW.loadedAddOns.GuildSpy = nil
 PP.Options.Refresh()
 check(not spy:IsVisible(), "  without it: no line")
 guild:Hide()
+
+-- The characters: a list that grows, then shrinks while scrolled to its end.
+local altsPage = pages.OPTIONS_ALTS_CHAT.frame
+altsPage:Show()
+content = altsPage.content
+local short = content:GetHeight()
+for i = 4, 40 do mine[i] = { guid = "g" .. i, name = "Alt Inventé" .. i, state = "detected", src = "account" } end
+PP.Options.Refresh()
+check(content:GetHeight() > short + 36 * 28 and altsPage.scroll.ScrollBar:IsShown(), "many characters: the page grows and scrolls")
+eq(select(2, T.altsRows[41].name:GetText():gsub("Alt Inventé40", "")), 1, "  the last one listed")
+altsPage.scroll:SetVerticalScroll(content:GetHeight() - 300)
+for i = 4, 40 do mine[i] = nil end
+PP.Options.Refresh()
+eq(content:GetHeight(), short, "fewer: no hole left")
+check(altsPage.scroll:GetVerticalScroll() < short and not T.altsRows[5]:IsShown(), "  the scroll back within the page")
+check(not T.altsStatus:IsVisible(), "characters found: no status")
+mine = { mine[1] }
+PP.Options.Refresh()
+check(T.altsStatus:IsVisible() and T.altsRows[2]:IsVisible(), "one alone: said so, with the list")
+mine = nil
+PP.Options.Refresh()
+eq(T.altsStatus:GetText(), PP.L("OPTIONS_ALTS_WAITING"), "no roster yet: waiting")
+check(not T.altsRows[1]:IsShown(), "  no list")
+S.SetAlts(false)
+eq(T.altsStatus:GetText(), PP.L("OPTIONS_ALTS_OFF"), "sharing off: said")
+S.SetChatMains(true)
+check(T.chatMainsWhere:IsEnabled() and T.chatMainsFormat:IsEnabled(), "  the mains in chat don't depend on it")
+S.SetChatMains(false)
+check(not T.chatMainsWhere:IsEnabled() and T.chatMainsPreview:IsVisible(), "  off: greyed out, the preview still there")
+S.SetAlts(true)
+check(T.alts.note:GetText():find("autre compte WoW", 1, true), "what unticking does is on the page")
+altsPage:Hide()
+
+-- The bank guild's field: what is being typed belongs to the core it is for.
+local bank = pages.OPTIONS_BANK.frame
+bank:Show()
+local box = T.bankBox
+local function typing(text)           -- the player's keys: the client says so
+    box:SetFocus()
+    box._text = text
+    box:GetScript("OnTextChanged")(box, true)
+end
+eq(box:GetText(), "Banque Agrume", "the field: the core's bank guild")
+typing("Coffre Ag")
+PP.Options.Refresh()
+eq(box:GetText(), "Coffre Ag", "a refresh leaves what is being typed")
+box:ClearFocus()
+PP.Options.Refresh()
+eq(box:GetText(), "Coffre Ag", "  a lost focus too")
+complete = false
+PP.Options.Refresh()
+check(box:IsVisible() and box:GetText() == "Coffre Ag", "an incomplete roster: the field and the text stay")
+T.bankSave:GetScript("OnClick")()
+eq(#saves, 0, "  nothing saved meanwhile")
+eq(T.bankStatus:GetText(), PP.L("BANK_ERR_wait"), "  and why")
+eq(box:GetText(), "Coffre Ag", "  the text kept")
+PP.Options.Refresh()
+eq(T.bankStatus:GetText(), "Actuellement : Banque Agrume", "  the reason goes with the next refresh")
+complete = true
+PP.Options.Refresh()
+box:GetScript("OnEnterPressed")(box)
+eq(table.concat(saves, ","), "orange=Coffre Ag", "complete again: saved for its core")
+typing("Coffre Orange")
+ledCore = "bleu"
+PP.Options.Refresh()
+eq(box:GetText(), PP.Bank.DEFAULT_GUILD.bleu, "another core: the text is dropped, never offered for it")
+check(not box:HasFocus(), "  the focus too")
+ledCore = "orange"
+PP.Options.Refresh()
+typing("Coffre Orange")
+ledCore = "bleu"                         -- the page hasn't heard yet
+T.bankSave:GetScript("OnClick")()
+eq(#saves, 1, "  nor saved for it by a click before the refresh")
+ledCore = "orange"
+PP.Options.Refresh()
+typing("Coffre Orange")
+box:GetScript("OnEscapePressed")(box)
+eq(box:GetText(), "Banque Agrume", "Escape: the saved name back")
+typing("Coffre Orange")
+home, complete = false, false
+PP.Options.Refresh()
+check(not box:IsVisible() and T.bankLead:GetText():find("Seul le meneur", 1, true), "out of the guild: no field, only a lead chooses")
+home, complete = true, true
+PP.Options.Refresh()
+eq(box:GetText(), "Banque Agrume", "  back: the text is gone")
+typing("Coffre Orange")
+box:GetScript("OnHide")(box)
+box:ClearFocus()
+PP.Options.Refresh()
+eq(box:GetText(), "Banque Agrume", "the page left: the text is dropped")
+S.SetBank(false)
+check(T.bankConsents[1]:IsVisible() and not T.bankConsents[1]:IsEnabled(), "the banks off: a consent greyed out")
+S.SetBank(true)
+consents = {}
+PP.Options.Refresh()
+check(not T.bankConsents[1]:IsVisible(), "no consent: no row")
+S.SetBank(false)
+check(not box:IsVisible() and T.bankLead:GetText() == PP.L("OPTIONS_BANK_OFF"), "the banks off: said, no field")
+S.SetBank(true)
+bank:Hide()
 
 -- The main page: the look in use, what the communications' language covers.
 local main = pages.main.frame

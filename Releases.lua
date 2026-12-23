@@ -8,11 +8,13 @@ ParsePartout.RELEASES = {
         version = "1.15.0",
         fr = {
             "• |cffe8b03aLes options font peau neuve :|r des encadrés titrés, une option par ligne, des menus déroulants, et les explications au survol. Vos réglages ne changent pas.",
-            "• |cffe8b03aMoins de pages :|r |cffe8b03aGuilde|r réunit l'annuaire, l'Armurerie, la carte du monde et le niveau 60. |cffe8b03aArtisans et objets|r réunit les artisans et les noms d'objets. |cffe8b03aRaid et donjons|r reprend la page |cffe8b03aAppel|r. Les versions sont sur la page |cffe8b03aParse Partout|r.",
+            "• |cffe8b03aMoins de pages :|r |cffe8b03aGuilde|r réunit l'annuaire, l'Armurerie, la carte du monde et le niveau 60. |cffe8b03aArtisans et objets|r réunit les artisans et les noms d'objets. |cffe8b03aRaid et donjons|r reprend la page |cffe8b03aAppel|r. |cffe8b03aAlts et discussion|r réunit vos personnages et les mains dans la discussion. Les versions sont sur la page |cffe8b03aParse Partout|r.",
+            "• |cffe8b03aLa guilde de banque d'un core :|r si vous cessez de mener un core pendant que vous tapez son nom, le texte est abandonné au lieu d'être enregistré pour votre nouveau core.",
         },
         en = {
             "• |cffe8b03aThe options have a new look:|r titled panels, one option a line, dropdown menus, and the explanations on hover. Your settings don't change.",
-            "• |cffe8b03aFewer pages:|r |cffe8b03aGuild|r brings together the directory, the Armory, the world map and level 60. |cffe8b03aCrafters and items|r brings together the crafters and the item names. |cffe8b03aRaids and dungeons|r takes in the |cffe8b03aReady check|r page. The versions are on the |cffe8b03aParse Partout|r page.",
+            "• |cffe8b03aFewer pages:|r |cffe8b03aGuild|r brings together the directory, the Armory, the world map and level 60. |cffe8b03aCrafters and items|r brings together the crafters and the item names. |cffe8b03aRaids and dungeons|r takes in the |cffe8b03aReady check|r page. |cffe8b03aAlts and chat|r brings together your characters and the mains in chat. The versions are on the |cffe8b03aParse Partout|r page.",
+            "• |cffe8b03aA core's bank guild:|r if you stop leading a core while typing its name, the text is dropped instead of being saved for your new core.",
         },
     },
     {

@@ -7,7 +7,7 @@
 --
 -- One page ran past the bottom of the Settings panel (#67): the main page holds
 -- what belongs to the whole addon, and the feature modules have theirs, one or
--- several to a page (#285, docs/OPTIONS.md): Guilde, Alts, Discussion, Groupes,
+-- several to a page (#285, docs/OPTIONS.md): Guilde, Alts et discussion, Groupes,
 -- Invitations de raid, Raid et donjons, Barre d'outils de raid, Préparation au
 -- combat, Artisans et objets, Banques. A new module adds its panel to one, or a
 -- page to PAGES. Every control of every page is built on the first show of any
@@ -17,9 +17,8 @@
 -- once).
 --
 -- The pages are moving to OptionsKit.lua's panels (#285, docs/OPTIONS.md), which
--- place their own rows. Alts, Discussion, Barre d'outils, Préparation and Banques
--- still use the helpers below, which anchor each control to the one above and go
--- with the last of them.
+-- place their own rows. Barre d'outils de raid and Préparation au combat still use
+-- the helpers below, which anchor each control to the one above and go with them.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -258,155 +257,139 @@ page("OPTIONS_GUILD", function(f)
     Kit.Text(levels, "OPTIONS_CAP_HINT", { shown = function() return API.AddOnLoaded("GuildSpy") end })
 end)
 
--- The alts (#5, docs/ALTS.md section 5): the switch first, then the player's
--- characters in the guild (AltsLive.Characters), each with its source and
--- state, the main's round button and « Pas à moi » (Annuler once excluded);
--- « Automatique » first. In a scroll frame: a player may have many.
-Options.ALTS_ROW = 22
-page("OPTIONS_ALTS", function(f, p)
-    local head = title(p)
-    local switch = check(f, head, -4, -16, "alts", "OPTIONS_ALTS_ON", on("alts"), PP.Settings.SetAlts)
-    local switchHint = hint(f, switch, "OPTIONS_ALTS_HINT")
-    local chars = label(f, "OPTIONS_ALTS_CHARS", "GameFontNormalLarge")
-    chars:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -16)
-    local charsHint = note(f, "OPTIONS_ALTS_CHARS_HINT")
-    charsHint:SetPoint("TOPLEFT", chars, "BOTTOMLEFT", 0, -4)
-    local status = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    status:SetPoint("TOPLEFT", charsHint, "BOTTOMLEFT", 0, -8)
-    status:SetWidth(Options.NOTE_WIDTH)
-    status:SetJustifyH("LEFT")
-    Options._test.altsStatus = status
+-- The alts (#5, docs/ALTS.md section 5) and the mains in chat (#63,
+-- docs/MAINS-IN-CHAT.md), two modules that don't depend on each other: the
+-- sharing's switch; the chat's, opt-in, with a preview of an invented guild
+-- line; then the player's characters in the guild (AltsLive.Characters), each
+-- with its source and state, the main's round button and « Pas à moi »
+-- (Annuler once excluded), « Automatique » first. The list is last: a player
+-- may have many.
+Options.PREVIEW_ALT = { name = "Ombrelune Vaillefer", classToken = "MAGE" }      -- invented
+Options.PREVIEW_MAIN = { name = "Garance Brisefer", classToken = "WARRIOR" }
+page("OPTIONS_ALTS_CHAT", function(f)
+    local S = PP.Settings
+    local body = Kit.Page(f, "OPTIONS_ALTS_CHAT", "OPTIONS_ALTS_CHAT_SUB")
 
-    local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -6)
-    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 10)
-    -- The bar only when the list runs past the page (#185).
-    if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then scroll.ScrollBar:SetHideIfUnscrollable(true) end
-    Options._test.altsScroll = scroll
-    local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(Options.NOTE_WIDTH, 1)
-    scroll:SetScrollChild(content)
+    local share = Kit.Panel(body, "OPTIONS_ALTS")
+    Kit.Check(share, { name = "alts", text = "OPTIONS_ALTS_ON", tip = "OPTIONS_ALTS_HINT", note = "OPTIONS_ALTS_NOTE",
+        get = on("alts"), set = S.SetAlts })
+
+    local chat = Kit.Panel(body, "OPTIONS_CHAT")
+    local chatOn = ticked("chatMains")
+    Kit.Check(chat, { name = "chatMains", text = "OPTIONS_CHAT_ON", tip = "OPTIONS_CHAT_HINT", get = chatOn, set = S.SetChatMains })
+    Kit.Dropdown(chat, { name = "chatMainsWhere", text = "OPTIONS_CHAT_WHERE", tip = "OPTIONS_CHAT_WHERE_HINT",
+        choices = choices({ "all", "guild" }, "OPTIONS_CHAT_WHERE_"), width = 220,
+        get = function() return PP.db.chatMainsWhere end, set = S.SetChatMainsWhere, enabled = chatOn, indent = Kit.INDENT })
+    Kit.Check(chat, { name = "chatMainsPresence", text = "OPTIONS_CHAT_PRESENCE", get = on("chatMainsPresence"),
+        set = S.SetChatMainsPresence, enabled = chatOn, indent = Kit.INDENT })
+    Kit.Dropdown(chat, { name = "chatMainsFormat", text = "OPTIONS_CHAT_FORMAT",
+        choices = choices(PP.ChatMains.FORMATS, "OPTIONS_CHAT_FORMAT_"), width = 220,
+        get = function() return PP.db.chatMainsFormat end, set = S.SetChatMainsFormat, enabled = chatOn, indent = Kit.INDENT })
+    Kit.Text(chat, "OPTIONS_CHAT_PREVIEW", { indent = Kit.INDENT })
+    Options._test.chatMainsPreview = Kit.Text(chat, function()
+        local alt, main = Options.PREVIEW_ALT, Options.PREVIEW_MAIN
+        local colors = rawget(_G, "RAID_CLASS_COLORS")
+        local cc = type(colors) == "table" and colors[alt.classToken]
+        local name = cc and type(cc.colorStr) == "string" and ("|c" .. cc.colorStr .. alt.name .. "|r") or alt.name
+        name = PP.ChatMains.Decorate(name, alt, main, PP.db.chatMainsFormat, colors)
+        return "|cff40ff40" .. L("OPTIONS_CHAT_PREVIEW_LINE", name, L("OPTIONS_CHAT_PREVIEW_TEXT")) .. "|r"
+    end, { font = "ChatFontNormal", indent = Kit.INDENT, line = false })
+
+    local chars = Kit.Panel(body, "OPTIONS_ALTS_CHARS")
+    local list, main
+    refreshers[#refreshers + 1] = function() list, main = PP.AltsLive.Characters() end
+    local function state()
+        if not PP.AltsLive.On() then return "OPTIONS_ALTS_OFF" end
+        if not list then return "OPTIONS_ALTS_WAITING" end
+        return #list <= 1 and "OPTIONS_ALTS_NONE" or nil
+    end
+    Options._test.altsStatus = Kit.Text(chars, function() return state() and L(state()) or "" end,
+        { font = "GameFontHighlight", shown = function() return state() ~= nil end })
+    Kit.Text(chars, "OPTIONS_ALTS_CHARS_HINT", { shown = function() return list ~= nil end })
 
     local rows = {}
     Options._test.altsRows = rows
+    local function text(r, font)
+        local fs = r:CreateFontString(nil, "ARTWORK", font)
+        fs:SetJustifyH("LEFT")
+        return fs
+    end
+    -- Its columns: the round button, the name, the source, « Pas à moi ». Each
+    -- wraps in its own width, and the row takes the taller.
+    local function place(r, w)
+        local buttonWidth = 0
+        if r.button:IsShown() then
+            buttonWidth = math.max(90, math.ceil(r.button:GetTextWidth() or 0) + 24)
+            r.button:SetSize(buttonWidth, 20)
+        end
+        local room = w - 22 - (buttonWidth > 0 and buttonWidth + 10 or 0)
+        local info = (r.info:GetText() or "") ~= ""
+        local nameWidth = info and math.floor((room - 10) * 0.45) or room
+        r.name:SetWidth(nameWidth)
+        r.info:SetWidth(math.max(1, room - nameWidth - 10))
+        local nameHeight = math.ceil(r.name:GetStringHeight() or 0)
+        local infoHeight = info and math.ceil(r.info:GetStringHeight() or 0) or 0
+        local h = math.max(28, math.max(nameHeight, infoHeight) + 8)
+        local function put(region, x, height)
+            region:ClearAllPoints()
+            region:SetPoint("TOPLEFT", r, "TOPLEFT", x, -math.floor((h - height) / 2))
+        end
+        put(r.radio, 0, 16)
+        put(r.name, 22, nameHeight)
+        put(r.info, 22 + nameWidth + 10, infoHeight)
+        put(r.button, w - buttonWidth, 20)
+        local past = -math.floor((h - 16) / 2)
+        r.radio:SetHitRectInsets(0, -(6 + nameWidth), past, past)     -- the name picks it too
+        return h
+    end
     local function row(i)
         if rows[i] then return rows[i] end
-        local r = CreateFrame("Frame", nil, content)
-        r:SetSize(Options.NOTE_WIDTH, Options.ALTS_ROW)
-        r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * Options.ALTS_ROW)
+        local r = CreateFrame("Frame", nil, chars.frame)
         -- The name is the row's own, not the radio's label: an excluded
         -- character's radio hides, its name stays (Codex on #183; the
         -- template's label is a child of the button).
         r.radio = Kit.RadioButton(r)
-        r.radio:SetPoint("LEFT", r, "LEFT", 0, 0)
-        r.name = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        r.name:SetPoint("LEFT", r, "LEFT", 22, 0)
+        r.radio:SetSize(16, 16)
         r.radio:SetScript("OnClick", function(self)
             if self.guid then PP.AltsLive.SetMain(self.guid) end
             Options.Refresh()
         end)
-        r.info = r:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-        r.info:SetPoint("LEFT", r, "LEFT", 230, 0)
+        r.name, r.info = text(r, "GameFontHighlight"), text(r, "GameFontHighlightSmall")
         r.button = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
-        r.button:SetSize(110, 20)
-        r.button:SetPoint("RIGHT", r, "RIGHT", 0, 0)
         r.button:SetScript("OnClick", function(self)
             if self.excluded then PP.AltsLive.Include(self.guid) else PP.AltsLive.Exclude(self.guid) end
             Options.Refresh()
         end)
         rows[i] = r
+        chars:Add(r, function(w) return place(r, w) end, { shown = function() return list ~= nil and i <= #list + 1 end })
         return r
     end
-
     local function source(e)
         if e.state == "self" then return L("ALTS_SRC_SELF") end
         if e.src == "via" then return L("ALTS_SRC_via", e.from or "?") end
         if e.src then return L("ALTS_SRC_" .. e.src) end
         return L("ALTS_SRC_unknown")
     end
-
     refreshers[#refreshers + 1] = function()
-        local live = PP.AltsLive
-        local list, main = live.Characters()
-        local n = 0
-        if not live.On() then status:SetText(L("OPTIONS_ALTS_OFF"))
-        elseif not list then status:SetText(L("OPTIONS_ALTS_WAITING"))
-        elseif #list <= 1 then status:SetText(L("OPTIONS_ALTS_NONE"))
-        else status:SetText("") end
-        if list then
-            n = 1
-            local auto = row(1)
-            auto.radio.guid = "-"
-            auto.radio:SetChecked(main == "-")
-            auto.radio:Show()
-            auto.name:SetText(L("OPTIONS_ALTS_AUTO"))
-            auto.info:SetText("")
-            auto.button:Hide()
-            auto:Show()
-            for _, e in ipairs(list) do
-                n = n + 1
-                local r = row(n)
-                local excluded = e.state == "excluded"
-                r.radio.guid = not excluded and e.guid or nil
-                r.radio:SetShown(not excluded)
-                r.radio:SetChecked(main == e.guid)
-                r.name:SetText(excluded and ("|cff808080" .. PP.Annuaire.Esc(e.name) .. "|r")
-                    or PP.Annuaire.Name(e, true))
-                r.info:SetText(e.state == "self" and source(e) or (source(e) .. " · " .. L("ALTS_STATE_" .. e.state)))
-                r.button.guid, r.button.excluded = e.guid, excluded
-                r.button:SetText(L(excluded and "ALTS_UNDO" or "ALTS_NOT_MINE"))
-                r.button:SetShown(e.state ~= "self")
-                r:Show()
-            end
-        end
-        for i = n + 1, #rows do rows[i]:Hide() end
-        content:SetHeight(math.max(1, n * Options.ALTS_ROW))
-    end
-end)
-
--- Mains in chat (#63, docs/MAINS-IN-CHAT.md): the switch, opt-in, then under
--- it where, the presence lines and the format, greyed out while it is off;
--- under the format, a preview of an invented guild line, redrawn on each
--- choice.
-Options.PREVIEW_ALT = { name = "Ombrelune Vaillefer", classToken = "MAGE" }      -- invented
-Options.PREVIEW_MAIN = { name = "Garance Brisefer", classToken = "WARRIOR" }
-page("OPTIONS_CHAT", function(f, p)
-    local head = title(p)
-    local enabled = function() return PP.db.chatMains == true end
-    local switch = check(f, head, -4, -16, "chatMains", "OPTIONS_CHAT_ON", enabled, PP.Settings.SetChatMains)
-    local switchHint = hint(f, switch, "OPTIONS_CHAT_HINT")
-    local where = label(f, "OPTIONS_CHAT_WHERE", "GameFontNormal")
-    where:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", 0, -12)
-    local lastWhere, whereGroup = radios(f, where,
-        { { "all", "OPTIONS_CHAT_WHERE_all" }, { "guild", "OPTIONS_CHAT_WHERE_guild" } },
-        function() return PP.db.chatMainsWhere end, PP.Settings.SetChatMainsWhere)
-    Options._test.chatMainsWhere = whereGroup
-    local presence = check(f, lastWhere, -4, -8, "chatMainsPresence", "OPTIONS_CHAT_PRESENCE",
-        on("chatMainsPresence"), PP.Settings.SetChatMainsPresence, enabled)
-    local format = label(f, "OPTIONS_CHAT_FORMAT", "GameFontNormal")
-    format:SetPoint("TOPLEFT", presence, "BOTTOMLEFT", 4, -12)
-    local choices = {}
-    for _, v in ipairs(PP.ChatMains.FORMATS) do choices[#choices + 1] = { v, "OPTIONS_CHAT_FORMAT_" .. v } end
-    local lastFormat, formatGroup = radios(f, format, choices, function() return PP.db.chatMainsFormat end,
-        PP.Settings.SetChatMainsFormat)
-    Options._test.chatMainsFormat = formatGroup
-    local previewLabel = label(f, "OPTIONS_CHAT_PREVIEW", "GameFontNormalSmall")
-    previewLabel:SetPoint("TOPLEFT", lastFormat, "BOTTOMLEFT", 0, -12)
-    local preview = f:CreateFontString(nil, "ARTWORK", "ChatFontNormal")
-    preview:SetPoint("TOPLEFT", previewLabel, "BOTTOMLEFT", 0, -4)
-    preview:SetWidth(Options.NOTE_WIDTH)
-    preview:SetJustifyH("LEFT")
-    Options._test.chatMainsPreview = preview
-    refreshers[#refreshers + 1] = function()
-        local alt, main = Options.PREVIEW_ALT, Options.PREVIEW_MAIN
-        local colors = rawget(_G, "RAID_CLASS_COLORS")
-        local cc = type(colors) == "table" and colors[alt.classToken]
-        local name = cc and type(cc.colorStr) == "string" and ("|c" .. cc.colorStr .. alt.name .. "|r") or alt.name
-        name = PP.ChatMains.Decorate(name, alt, main, PP.db.chatMainsFormat, colors)
-        preview:SetText("|cff40ff40" .. L("OPTIONS_CHAT_PREVIEW_LINE", name, L("OPTIONS_CHAT_PREVIEW_TEXT")) .. "|r")
-        local isOn = enabled()
-        for _, group in ipairs({ whereGroup, formatGroup }) do
-            for _, rb in ipairs(group) do if isOn then rb:Enable() else rb:Disable() end end
+        if not list then return end
+        local auto = row(1)
+        auto.radio.guid = "-"
+        auto.radio:SetChecked(main == "-")
+        auto.name:SetText(L("OPTIONS_ALTS_AUTO"))
+        auto.info:SetText("")
+        auto.button:Hide()
+        for i, e in ipairs(list) do
+            local r = row(i + 1)
+            local excluded = e.state == "excluded"
+            r.radio.guid = not excluded and e.guid or nil
+            r.radio:SetShown(not excluded)
+            r.radio:SetChecked(main == e.guid)
+            r.name:SetText(excluded and ("|cff808080" .. PP.Annuaire.Esc(e.name) .. "|r")
+                or PP.Annuaire.Name(e, true))
+            r.info:SetText(e.state == "self" and source(e) or (source(e) .. " · " .. L("ALTS_STATE_" .. e.state)))
+            r.button.guid, r.button.excluded = e.guid, excluded
+            r.button:SetText(L(excluded and "ALTS_UNDO" or "ALTS_NOT_MINE"))
+            r.button:SetShown(e.state ~= "self")
         end
     end
 end)
@@ -922,133 +905,113 @@ page("OPTIONS_CRAFTERS_ITEMS", function(f)
         get = ticked("itemNames"), set = S.SetItemNames })
 end)
 
--- The banks (#189, docs/CORE-BANK.md section 8), PR B's minimal page: the
--- switch; a core lead's bank guild (section 4: filled with the current one,
--- Enter or Enregistrer saves, emptied is « aucune », Nom par défaut puts the
--- core's name back), or a line saying only a lead chooses; the bank alts'
--- consents, one box each; the guild bank's rank rule (section 3).
+-- The banks (#189, docs/CORE-BANK.md section 8): the switch, with who sees the
+-- records and the guild bank's rank rule (section 3); a core lead's bank guild
+-- (section 4: filled with the current one, Enter or Enregistrer saves, emptied
+-- is « aucune », Nom par défaut puts the core's name back), or a line saying
+-- only a lead chooses; the bank alts' consents, one box each.
 Options.BANK_CONSENT_ROWS = 8
-page("OPTIONS_BANK", function(f, p)
+page("OPTIONS_BANK", function(f)
     local Rec, Bank = PP.BankRecord, PP.Bank
-    local head = title(p)
-    local switch = check(f, head, -4, -16, "bank", "OPTIONS_BANK_ON", on("bank"), PP.Settings.SetBank)
-    local switchHint = hint(f, switch, "OPTIONS_BANK_HINT")
+    local body = Kit.Page(f, "OPTIONS_BANK", "OPTIONS_BANK_SUB")
 
-    local leadHead = label(f, "OPTIONS_BANK_LEAD_HEAD", "GameFontNormalLarge")
-    leadHead:SetPoint("TOPLEFT", switchHint, "BOTTOMLEFT", -24, -16)
-    local leadText = label(f, "", "GameFontHighlight", true)
-    leadText:SetPoint("TOPLEFT", leadHead, "BOTTOMLEFT", 0, -8)
-    leadText:SetWidth(Options.NOTE_WIDTH)
-    leadText:SetJustifyH("LEFT")
-    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    local records = Kit.Panel(body, "OPTIONS_BANK_RECORDS")
+    Kit.Check(records, { name = "bank", text = "OPTIONS_BANK_ON", tip = "OPTIONS_BANK_HINT", note = "OPTIONS_BANK_NOTE",
+        get = on("bank"), set = PP.Settings.SetBank })
+    Kit.Text(records, "OPTIONS_BANK_RIGHTS")
+
+    -- `team`: the core whose field is shown. `draft`: what the player is typing,
+    -- { team, text }. It belongs to the core it was typed for (#285): dropped
+    -- once a complete roster says they don't lead it, kept while the roster is
+    -- only incomplete, when the field stays and nothing can be saved.
+    local lead = Kit.Panel(body, "OPTIONS_BANK_LEAD_HEAD")
+    local team, draft, err, list
+    local box = CreateFrame("EditBox", nil, lead.frame, "InputBoxTemplate")
+    local function waiting() return PP.Roster.Home() and PP.Roster.CompleteRows() == nil end
+    refreshers[#refreshers + 1] = function()
+        local onNow = Rec.On()
+        team = onNow and Rec.LeadTeam() or nil
+        if draft and draft.team ~= team then
+            if onNow and waiting() then
+                team = draft.team
+            else
+                draft = nil
+                box:ClearFocus()
+            end
+        end
+        list = Rec.Consents()
+        if not team then return end
+        if draft then
+            if box:GetText() ~= draft.text then box:SetText(draft.text) end
+        elseif not box:HasFocus() then
+            local ch, t = Rec.Choice(team), Rec.Team(team)
+            local name = Bank.DEFAULT_GUILD[team]
+            if ch then name = ch.name or "" elseif t then name = t.name or "" end
+            box:SetText(name)
+        end
+    end
+    local function leads() return team ~= nil end
+
+    Options._test.bankLead = Kit.Text(lead, function()
+        if team then return L("OPTIONS_BANK_LEAD", L("TEAM_" .. team)) end
+        return L(Rec.On() and "OPTIONS_BANK_LEAD_NONE" or "OPTIONS_BANK_OFF")
+    end, { font = "GameFontHighlight" })
     box:SetSize(220, 20)
     box:SetAutoFocus(false)
     box:SetMaxLetters(Bank.NAME_MAX)
-    box:SetPoint("TOPLEFT", leadText, "BOTTOMLEFT", 6, -6)
-    local save = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    save:SetSize(120, 22)
-    save:SetPoint("LEFT", box, "RIGHT", 8, 0)
-    local default = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    default:SetSize(140, 22)
-    default:SetPoint("LEFT", save, "RIGHT", 6, 0)
-    local status = note(f, "")
-    local leadHint = note(f, "OPTIONS_BANK_LEAD_HINT")
-    leadHint:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -4)
-    Options._test.bankBox, Options._test.bankSave, Options._test.bankDefault = box, save, default
-    Options._test.bankLead, Options._test.bankStatus = leadText, status
-
-    local err   -- the last refused save's reason, until the next refresh of a good one
     local function submit(text)
-        local team = Rec.LeadTeam()
-        local ok, why = Rec.SetChoice(team, text)
-        err = not ok and why or nil
-        box:ClearFocus()
+        local core = draft and draft.team or team
+        if waiting() then
+            err = "wait"                     -- the draft is kept
+        else
+            local ok, why = Rec.SetChoice(core, text)
+            err = not ok and why or nil
+            draft = nil
+            box:ClearFocus()
+        end
         Options.Refresh()
+        err = nil                            -- a refusal, until the next refresh
     end
-    box:SetScript("OnEnterPressed", function(self) submit(self:GetText()) end)
-    box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); Options.Refresh() end)
-    save:SetScript("OnClick", function() submit(box:GetText()) end)
-    default:SetScript("OnClick", function()
-        local team = Rec.LeadTeam()
-        if team then submit(Bank.DEFAULT_GUILD[team]) end
+    box:SetScript("OnTextChanged", function(self, typed)
+        if typed and team then draft = { team = team, text = self:GetText() } end
     end)
+    box:SetScript("OnEnterPressed", function(self) submit(self:GetText()) end)
+    box:SetScript("OnEscapePressed", function(self) draft = nil; self:ClearFocus(); Options.Refresh() end)
+    box:SetScript("OnHide", function() draft = nil end)
+    Kit.Buttons(lead, {
+        { name = "bankSave", text = "OPTIONS_BANK_SAVE", click = function() submit(box:GetText()) end },
+        { name = "bankDefault", text = "OPTIONS_BANK_DEFAULT", click = function()
+            if team then submit(Bank.DEFAULT_GUILD[team]) end
+        end },
+    }, { before = box, pad = 6, shown = leads, line = false })
+    Options._test.bankBox = box
+    local status
+    status = Kit.Text(lead, function()
+        if not team then return "" end
+        if err then return L("BANK_ERR_" .. err) end
+        local t = Rec.Team(team)
+        if not t then return "" end
+        if t.refused then return L("OPTIONS_BANK_REFUSED_" .. t.refused, t.name) end
+        if t.name == false then return L("OPTIONS_BANK_CURRENT", L("BANK_NONE")) end
+        return L("OPTIONS_BANK_CURRENT", t.by and t.name or L("BANK_DEFAULT", t.name))
+    end, { line = false, shown = function() return (status:GetText() or "") ~= "" end })
+    Options._test.bankStatus = status
+    Kit.Text(lead, "OPTIONS_BANK_LEAD_HINT", { shown = leads })
 
-    local consentHead = label(f, "OPTIONS_BANK_CONSENTS", "GameFontNormalLarge")
-    consentHead:SetPoint("TOPLEFT", leadHint, "BOTTOMLEFT", 0, -16)
-    local consentHint = note(f, "OPTIONS_BANK_CONSENTS_HINT")
-    consentHint:SetPoint("TOPLEFT", consentHead, "BOTTOMLEFT", 0, -4)
-    local none = note(f, "OPTIONS_BANK_CONSENTS_NONE")
-    none:SetPoint("TOPLEFT", consentHint, "BOTTOMLEFT", 0, -6)
-    local rows, prev = {}, consentHint
+    local consents = Kit.Panel(body, "OPTIONS_BANK_CONSENTS")
+    Kit.Text(consents, "OPTIONS_BANK_CONSENTS_NONE", { shown = function() return #list == 0 end })
+    local rows = {}
     for i = 1, Options.BANK_CONSENT_ROWS do
-        local b = API.SafeFrame("CheckButton", f, "UICheckButtonTemplate", "text")
-        b:SetSize(24, 24)
-        b:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", i == 1 and -4 or 0, i == 1 and -4 or 0)
-        b.label = b.text or label(f, "", "GameFontHighlight", true)
-        if not b.text then b.label:SetPoint("LEFT", b, "RIGHT", 4, 0) end
-        b:SetScript("OnClick", function(self)
-            if self.guild then Rec.SetConsent(self.guild, self.team, self:GetChecked() == true) end
-        end)
-        rows[i], prev = b, b
+        rows[i] = Kit.Check(consents, { tip = "OPTIONS_BANK_CONSENTS_HINT", enabled = Rec.On,
+            text = function()
+                local e = list[i]
+                return e and L("OPTIONS_BANK_CONSENT_ROW", e.guild, L("TEAM_" .. e.team)) or ""
+            end,
+            get = function() return list[i] ~= nil and list[i].allowed end,
+            set = function(v) if list[i] then Rec.SetConsent(list[i].guild, list[i].team, v) end end,
+            shown = function() return list[i] ~= nil end })
     end
     Options._test.bankConsents = rows
-    local rights = note(f, "OPTIONS_BANK_RIGHTS")
-    rights:SetPoint("TOPLEFT", rows[#rows], "BOTTOMLEFT", 4, -12)
-
-    refreshers[#refreshers + 1] = function()
-        local onNow = Rec.On()
-        local team = onNow and Rec.LeadTeam() or nil
-        save:SetText(L("OPTIONS_BANK_SAVE"))
-        default:SetText(L("OPTIONS_BANK_DEFAULT"))
-        box:SetShown(team ~= nil)
-        save:SetShown(team ~= nil)
-        default:SetShown(team ~= nil)
-        leadHint:SetShown(team ~= nil)
-        status:ClearAllPoints()
-        if team then
-            leadText:SetText(L("OPTIONS_BANK_LEAD", L("TEAM_" .. team)))
-            status:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -6, -6)
-            local t = Rec.Team(team)
-            if not box:HasFocus() then
-                local ch = Rec.Choice(team)
-                local name
-                if ch then name = ch.name or "" elseif t then name = t.name or "" else name = Bank.DEFAULT_GUILD[team] end
-                box:SetText(name)
-            end
-            if err then
-                status:SetText(L("BANK_ERR_" .. err))
-            elseif not t then
-                status:SetText("")
-            elseif t.refused then
-                status:SetText(L("OPTIONS_BANK_REFUSED_" .. t.refused, t.name))
-            elseif t.name == false then
-                status:SetText(L("OPTIONS_BANK_CURRENT", L("BANK_NONE")))
-            elseif not t.by then
-                status:SetText(L("OPTIONS_BANK_CURRENT", L("BANK_DEFAULT", t.name)))
-            else
-                status:SetText(L("OPTIONS_BANK_CURRENT", t.name))
-            end
-        else
-            leadText:SetText(L(onNow and "OPTIONS_BANK_LEAD_NONE" or "OPTIONS_BANK_OFF"))
-            status:SetPoint("TOPLEFT", leadText, "BOTTOMLEFT", 0, 0)
-            status:SetText("")
-        end
-        err = nil
-        local list = Rec.Consents()
-        none:SetShown(#list == 0)
-        for i, b in ipairs(rows) do
-            local e = list[i]
-            b.guild, b.team = e and e.guild or nil, e and e.team or nil
-            if e then
-                b.label:SetText(L("OPTIONS_BANK_CONSENT_ROW", e.guild, L("TEAM_" .. e.team)))
-                b:SetChecked(e.allowed)
-                if onNow then b:Enable() else b:Disable() end
-                b:Show()
-            else
-                b:Hide()
-            end
-        end
-    end
 end)
 
 local function buildAll()

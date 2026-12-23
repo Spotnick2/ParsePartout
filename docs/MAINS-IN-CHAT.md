@@ -116,7 +116,8 @@ The owner asked for it on 2026-12-04 (#63), and made it step E of #5 on 2026-12-
   - `chatMainsWhere` (`all` or `guild`);
   - `chatMainsPresence` (on);
   - `chatMainsFormat` (`first`).
-- **Options:** a new page, « Discussion » / "Chat". The switch comes first and its finer
+- **Options:** a new page, « Discussion » / "Chat" (since #285, a panel of « Alts et discussion » /
+  "Alts and chat"). The switch comes first and its finer
   settings sit under it, greyed out while it is off. Under the format's radios, the preview: one
   invented guild line in the guild's chat colour, redrawn on each choice.
 - **Locale:** French first, then English. The preview's names are invented.

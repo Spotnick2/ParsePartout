@@ -147,7 +147,7 @@ récente, ils deviennent une seule personne dès qu'il a reçu la confirmation d
 Un lien ne compte que si chaque personnage le confirme lui-même : personne ne peut s'ajouter à vous.
 
 - Votre personnage principal, et ceux qui ne sont pas à vous : Options > Parse Partout >
-  **Alts**. Le bouton rond choisit le principal (**Automatique** : le rang le plus élevé) ;
+  **Alts et discussion**. Le bouton rond choisit le principal (**Automatique** : le rang le plus élevé) ;
   **Pas à moi** retire un personnage pour de bon, **Annuler** le ramène.
 - Un joueur dans deux équipes (un raideur Bleu et un meneur Orange, par exemple) paraît une seule
   fois dans l'annuaire, et dans ses deux équipes au tiroir **Équipes**. Les invitations de raid
@@ -165,7 +165,7 @@ Un lien ne compte que si chaque personnage le confirme lui-même : personne ne p
 
 ## Le main dans la discussion
 
-Optionnel : Options > Parse Partout > **Discussion**, **Afficher le main d'un membre qui parle
+Optionnel : Options > Parse Partout > **Alts et discussion**, **Afficher le main d'un membre qui parle
 sur un alt**. Quand un membre parle sur un alt, son main suit son nom :
 `[Ombrelune Vaillefer (Garance)] : on part dans 5 ?`
 
@@ -625,12 +625,12 @@ une option pour savoir ce qu'elle fait.
 | | **Afficher les membres de la guilde** (aussi dans le coin de la carte et le menu de ses filtres) | coché |
 | | **Annoncer dans la discussion qui atteint le niveau 60** | coché |
 | | **Jouer un son quand un membre atteint le niveau 60** | coché |
-| Alts | **Partager mes personnages avec la guilde** | coché |
-| | vos personnages : le principal (**Automatique**), **Pas à moi** | automatique |
-| Discussion | **Afficher le main d'un membre qui parle sur un alt** | décoché |
-| | **Où** : Partout, ou Guilde et officiers seulement | partout |
+| Alts et discussion | **Partager mes personnages avec la guilde** | coché |
+| | **Afficher le main d'un membre qui parle sur un alt** | décoché |
+| | **Où** : Partout, ou Guilde et officiers | partout |
 | | **Aussi aux connexions et déconnexions, arrivées et départs** | coché |
 | | **Le nom du main** : son prénom, son nom complet, ou les deux prénoms | son prénom |
+| | vos personnages : le principal (**Automatique**), **Pas à moi** | automatique |
 | Groupes | **Tableau des groupes de la guilde** | coché |
 | | **Annoncer chaque nouvelle candidature dans la discussion** | coché |
 | | **Jouer un son à chaque nouvelle candidature** | coché |
@@ -902,7 +902,7 @@ It shares them with the guild: in the directory of a guildmate with 1.9.0 or new
 person once it has received each one's confirmation, and the tooltip says **"Link confirmed by the addon"**. A link only counts when each
 character confirms it itself: nobody can add themselves to you.
 
-- Your main, and the characters that aren't yours: Options > Parse Partout > **Alts**. The round
+- Your main, and the characters that aren't yours: Options > Parse Partout > **Alts and chat**. The round
   button picks the main (**Automatic**: the highest rank); **Not mine** removes a character for
   good, **Undo** brings it back.
 - A player in two teams (a Bleu raider and an Orange core lead, say) shows once in the directory,
@@ -919,7 +919,7 @@ character confirms it itself: nobody can add themselves to you.
 
 ### The main in chat
 
-Optional: Options > Parse Partout > **Chat**, **Show a guildmate's main when they speak on an
+Optional: Options > Parse Partout > **Alts and chat**, **Show a guildmate's main when they speak on an
 alt**. When a guildmate speaks on an alt, their main follows their name:
 `[Ombrelune Vaillefer (Garance)]: leaving in 5?`
 
@@ -1348,12 +1348,12 @@ option to learn what it does.
 | | **Show guildmates** (also in the map's corner and its filter menu) | ticked |
 | | **Say in chat who reaches level 60** | ticked |
 | | **Play a sound when a guildmate reaches level 60** | ticked |
-| Alts | **Share my characters with the guild** | ticked |
-| | your characters: the main (**Automatic**), **Not mine** | automatic |
-| Chat | **Show a guildmate's main when they speak on an alt** | unticked |
-| | **Where**: Everywhere, or Guild and officer chat only | everywhere |
+| Alts and chat | **Share my characters with the guild** | ticked |
+| | **Show a guildmate's main when they speak on an alt** | unticked |
+| | **Where**: Everywhere, or Guild and officer chat | everywhere |
 | | **Also when they log in or out, join or leave the guild** | ticked |
 | | **The main's name**: their first name, full name, or both first names | first name |
+| | your characters: the main (**Automatic**), **Not mine** | automatic |
 | Groups | **Guild group board** | ticked |
 | | **Say each new application in chat** | ticked |
 | | **Play a sound for each new application** | ticked |
