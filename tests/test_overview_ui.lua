@@ -157,6 +157,40 @@ click(cells().total.count)
 eq(#rows(), 3, "the total: every player")
 click(tabs[2])
 
+-- « Niveau 60 uniquement »: the table, and the lists it opens.
+WoW.guild.members[4].level = 58
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(2)
+local cap = O._test.capBox()
+check(not cap:GetChecked() and cap.text:GetText() == "Niveau 60 uniquement", "the level tick, unticked at first")
+eq(warrior.count.text:GetText(), "2", "  every level")
+cap:SetChecked(true)
+click(cap)
+check(cap:GetChecked(), "ticked")
+eq(warrior.count.text:GetText() .. "/" .. cells().total.count.text:GetText(), "1/2", "  the table counts level 60 only")
+check(not warrior.teams.bleu:IsEnabled(), "  in the teams too")
+eq(cells().profs[1].count:GetText(), "2", "  the professions unchanged")
+click(warrior.count)
+eq(panel.whoText:GetText(), "Guerrier · niveau 60 : 1", "  its list says so")
+eq(#rows(), 1, "  and holds as many")
+click(tabs[2])
+check(cap:GetChecked(), "  still ticked, back in the Aperçu")
+click(cells().head.teams.orange)
+eq(panel.whoText:GetText(), "Parse Orange · niveau 60 : 2", "  a team's too")
+click(tabs[2])
+click(cells().total.count)
+eq(panel.whoText:GetText(), "Joueurs · niveau 60 : 2", "  and the total")
+click(tabs[2])
+click(warrior.teams.orange)
+eq(panel.whoText:GetText(), "Guerrier · Parse Orange · niveau 60 : 1", "  and a cell")
+click(tabs[2])
+cap:SetChecked(false)
+click(cap)
+eq(warrior.count.text:GetText(), "2", "unticked: every level again")
+WoW.guild.members[4].level = 60
+WoW.fire("GUILD_ROSTER_UPDATE")
+WoW.advance(2)
+
 --------------------------------------------------------------------------------
 -- The guild window: the button; the view follows the panel
 --------------------------------------------------------------------------------
@@ -228,6 +262,8 @@ for _, lang in ipairs({ "fr", "en" }) do
         end
         eq(bad, 0, name .. ": every cell inside, none over another")
         eq(bottom, O.Sizes(size[1], size[2]).height - 8, "  as tall as planned, a margin under it")
+        -- The stub counts 7 px a character; this font measured 5.8 in game (2026-12-23), 6.2 for safety.
+        check((O._test.texts().summary:GetUnboundedStringWidth() + cap.text:GetUnboundedStringWidth()) * 6.2 / 7 + 60 <= size[1], name .. ": the tick beside the summary")
         for _, b in ipairs(cells().profs) do
             check(b.text:GetUnboundedStringWidth() + 26 + 40 <= b:GetWidth(), name .. ": " .. b.text:GetText() .. " fits")
         end

@@ -87,6 +87,22 @@ for _, token in ipairs(O.CLASSES) do
 end
 for _, t in ipairs(D.TEAMS) do same(d.teams[t.key].players, { team = t.key }, t.key) end
 for _, id in ipairs(O.PROFS) do same(d.profs[id], { prof = id }, "profession " .. id) end
+-- At the cap only: the table and its lists; the summary and the professions stay.
+local c = O.Build(model, 60, true)
+eq(c.guild.players, 3, "at the cap only: the mains at 60")
+eq(c.guild.players, c.capped, "  as many as the summary says")
+eq(c.guild.classes.WARRIOR .. "/" .. c.max, "1/1", "  Cime Roc, 58, left out; the bars follow")
+eq(c.teams.bleu.players .. "/" .. c.teams.orange.players, "0/3", "  a team by the character in it: Cime Eau, 60, stays in Orange")
+eq(c.guild.classes.ROGUE, 0, "  a level the roster didn't give isn't the cap")
+eq(c.average .. "/" .. c.online .. "/" .. c.profs[171], d.average .. "/" .. d.online .. "/" .. d.profs[171], "  the summary and the professions unchanged")
+same(c.guild.players, { level = 60 }, "every player at the cap")
+for _, token in ipairs(O.CLASSES) do
+    same(c.guild.classes[token], { class = token, level = 60 }, token .. " at the cap")
+    for _, t in ipairs(D.TEAMS) do
+        same(c.teams[t.key].classes[token], { class = token, team = t.key, level = 60 }, token .. " at the cap in " .. t.key)
+    end
+end
+for _, t in ipairs(D.TEAMS) do same(c.teams[t.key].players, { team = t.key, level = 60 }, t.key .. " at the cap") end
 local _, headers = listed({ class = "PRIEST" })
 eq(headers, 1, "no empty section in that list")
 

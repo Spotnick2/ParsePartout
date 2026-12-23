@@ -98,6 +98,7 @@ Cliquez sur un nombre : l'annuaire montre ces personnages, et **Tout afficher** 
 complète. Un joueur compte par la classe de son main ; dans une équipe, par le personnage qui en
 fait partie. Un alt que rien ne relie à son main compte comme un joueur : le total dépasse donc le
 nombre de mains. Les alts à relier ne comptent pas parmi les joueurs.
+Cochez **Niveau 60 uniquement** pour ne compter que les personnages de niveau 60 dans le tableau.
 
 **Le bas de la liste** compte la guilde : ses **personnages**, ses **mains** et leurs **alts** (et
 les alts à relier, s'il y en a), et dit quand la liste a été lue. Les mains sont les **comptes**
@@ -864,7 +865,7 @@ and each team have; below it, how many characters have each profession. Click a 
 shows those characters, and **Show everyone** goes back to the whole list. A player counts by their
 main's class; in a team, by the character that is in it. An alt that nothing links to its main counts
 as a player, so the total is higher than the number of mains. The alts to link don't count among the
-players.
+players. Tick **Level 60 only** to count only level 60 characters in the table.
 
 **At the bottom**, the directory counts the guild: its **characters**, **mains** and their
 **alts** (and the alts to link, if any), and says when the roster was read. The mains are the

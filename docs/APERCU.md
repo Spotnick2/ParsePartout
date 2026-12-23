@@ -53,6 +53,9 @@ From `Roster.Model()`, whatever the list's filters. Pure rules, in `Overview.lua
   characters counts in both. So a row's teams don't add up to its Joueurs number, and aren't meant to.
 - **The summary:** players with a character online (`Directory.Stats`' `online` rule, without the unlinked), players whose main
   is at the level cap, and the average level of the mains, rounded.
+- **« Niveau 60 uniquement »** (the owner, 2026-12-23), at the right of the summary: the table counts only the characters at the level cap
+  (a player's main; in a team, the character in it), and so do the lists its counts open (`what.level`). The summary and the
+  professions don't change. For the session, unticked at first.
 - **Professions:** characters, not players, because an alt's profession counts too. The nine primaries, from the roster's
   `c.profs`, as the list shows them, from every character of the model (`model.charOf`), unlinked ones
   and their alts included. "Connus pour N personnages sur M" says how many characters show at least one profession.

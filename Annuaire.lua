@@ -205,7 +205,8 @@ function Annuaire.LastTeam() return view.lastTeam end
 --------------------------------------------------------------------------------
 -- The two views (#294, docs/APERCU.md): the list and the Aperçu, for the
 -- session, never saved. `view.overview`: the Aperçu shows. `view.who`: the
--- list shows only who one of its counts is ({ class, team, prof }).
+-- list shows only who one of its counts is ({ class, team, prof, level }).
+-- `view.capOnly`: the Aperçu's table counts the level cap only.
 --------------------------------------------------------------------------------
 
 function Annuaire.OverviewOn() return PP.db ~= nil and PP.db.overview ~= false end
@@ -250,6 +251,12 @@ function Annuaire.ShowWho(what)
     view.overview, view.who = nil, what
     clearSearch()
     viewChanged()
+end
+
+-- The Aperçu's « Niveau 60 uniquement ».
+function Annuaire.SetOverviewCap(on)
+    view.capOnly = on == true or nil
+    Annuaire.Refresh()
 end
 
 function Annuaire.EndWho()
@@ -1124,7 +1131,7 @@ function Annuaire.Refresh()
     end
     local notice = not model and why(guild and reason or (reason == "notours" and reason) or "noguild") or nil
     if overview then
-        PP.OverviewPanel.Show(panel, model, levelCap, notice)
+        PP.OverviewPanel.Show(panel, model, levelCap, notice, view.capOnly == true)
     else
         PP.OverviewPanel.Hide()
         layOut()

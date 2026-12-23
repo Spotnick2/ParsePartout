@@ -21,7 +21,7 @@ Panel.BAR = "Interface\\TargetingFrame\\UI-StatusBar"
 local GAP = 8                       -- between the three blocks (three of them, 24 in all)
 local DASH = "|cff606060\226\128\147|r"
 
-local frame, summary, notice, profTitle, profNote
+local frame, summary, capBox, notice, profTitle, profNote
 local head, rows, total, profs      -- cells: see cell()
 
 -- What a selection is called: "Mage · Parse Orange", "Alchimie", "Joueurs".
@@ -38,7 +38,8 @@ function Panel.Label(what, data)
     local parts = {}
     if what.class then parts[#parts + 1] = className(what.class) end
     if what.team then parts[#parts + 1] = L("SECTION_" .. what.team) end
-    if #parts == 0 then return L("OVERVIEW_PLAYERS") end
+    if #parts == 0 then parts[1] = L("OVERVIEW_PLAYERS") end
+    if what.level then parts[#parts + 1] = L("OVERVIEW_AT_CAP", what.level) end
     return table.concat(parts, " · ")
 end
 
@@ -119,8 +120,11 @@ local function build(host)
     frame:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -4, Annuaire.FOOTER_H)
     summary = Annuaire.Font(frame, "GameFontHighlight", "LEFT")
     summary:SetPoint("TOPLEFT", frame, "TOPLEFT", Panel.PAD + 4, -3)
-    summary:SetPoint("RIGHT", frame, "RIGHT", -Panel.PAD, 0)
     summary:SetWordWrap(false)
+    capBox = API.SafeFrame("CheckButton", frame, "UICheckButtonTemplate", "text")
+    capBox:SetSize(22, 22)
+    capBox:SetScript("OnClick", function(self) Annuaire.SetOverviewCap(self:GetChecked() == true) end)
+    summary:SetPoint("RIGHT", capBox, "LEFT", -8, 0)
     notice = Annuaire.Font(frame, "GameFontDisable", "CENTER")
     notice:SetPoint("LEFT", frame, "LEFT", 20, 0)
     notice:SetPoint("RIGHT", frame, "RIGHT", -20, 0)
@@ -215,8 +219,8 @@ local function hideOwnTip()
 end
 
 -- Draws the view over the directory's list, for a model, or `why` there is
--- none (the list's own notice).
-function Panel.Show(host, model, cap, why)
+-- none (the list's own notice). `capOnly`: the table counts the level cap only.
+function Panel.Show(host, model, cap, why, capOnly)
     if not frame then
         build(host)
         frame:SetScript("OnHide", hideOwnTip)
@@ -224,8 +228,9 @@ function Panel.Show(host, model, cap, why)
     hideOwnTip()                                -- a tooltip never keeps an older number
     frame:SetFrameLevel(host:GetFrameLevel() + 2)
     frame:Show()
-    local data = model and Overview.Build(model, cap)
-    local parts = { head.name, head.count, total.name, total.count, total.line, profTitle, profNote, summary }
+    local data = model and Overview.Build(model, cap, capOnly)
+    local level = capOnly and cap or nil         -- in each selection of the table
+    local parts = { head.name, head.count, total.name, total.count, total.line, profTitle, profNote, summary, capBox }
     for _, r in ipairs({ head, total }) do for _, b in pairs(r.teams) do parts[#parts + 1] = b end end
     for _, r in ipairs(rows) do
         parts[#parts + 1], parts[#parts + 2] = r.name, r.count
@@ -242,20 +247,24 @@ function Panel.Show(host, model, cap, why)
     layOut(Panel.Sizes(frame:GetWidth() or 0, frame:GetHeight() or 0), data.max, g)
     local function gold(v) return "|cffffd100" .. tostring(v or "\226\128\147") .. "|r" end
     summary:SetText(L("OVERVIEW_SUMMARY", gold(data.online), cap, gold(data.capped), gold(data.average)))
+    capBox.text:SetText(L("FILTER_CAP", cap))
+    capBox:SetChecked(capOnly == true)
+    capBox:ClearAllPoints()
+    capBox:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Panel.PAD - (capBox.text:GetUnboundedStringWidth() or 0) - 4, 1)
 
     -- The header's names are the columns' own selections, as their totals are.
     head.name.what, head.name.n = nil, nil
     head.name.text:SetText("|cffffd100" .. L("OVERVIEW_CLASS") .. "|r")
     head.name:SetEnabled(false)
-    fill(head.count, {}, g.players, data, "|cffffd100" .. L("OVERVIEW_ALL") .. "|r")
-    fill(total.name, {}, g.players, data, "|cffffd100" .. L("OVERVIEW_TOTAL") .. "|r")
-    fill(total.count, {}, g.players, data)
+    fill(head.count, { level = level }, g.players, data, "|cffffd100" .. L("OVERVIEW_ALL") .. "|r")
+    fill(total.name, { level = level }, g.players, data, "|cffffd100" .. L("OVERVIEW_TOTAL") .. "|r")
+    fill(total.count, { level = level }, g.players, data)
     local tip = { L("OVERVIEW_PLAYERS_TIP") }
     if data.unlinked > 0 then tip[#tip + 1] = L("OVERVIEW_UNLINKED_TIP", data.unlinked) end
     if g.unknown > 0 then tip[#tip + 1] = L("OVERVIEW_UNKNOWN_TIP", g.unknown) end
     head.count.tip, total.name.tip, total.count.tip = tip, tip, tip
     for _, t in ipairs(Directory.TEAMS) do
-        local team, what = data.teams[t.key], { team = t.key }
+        local team, what = data.teams[t.key], { team = t.key, level = level }
         fill(head.teams[t.key], what, team.players, data, Annuaire.TeamText(t.key))
         fill(total.teams[t.key], what, team.players, data)
         if team.unknown > 0 then
@@ -266,12 +275,12 @@ function Panel.Show(host, model, cap, why)
     for _, r in ipairs(rows) do
         local cr, cg, cb, hex = classColor(r.token)
         local n = g.classes[r.token]
-        fill(r.name, { class = r.token }, n, data, "|c" .. hex .. className(r.token) .. "|r")
-        fill(r.count, { class = r.token }, n, data)
+        fill(r.name, { class = r.token, level = level }, n, data, "|c" .. hex .. className(r.token) .. "|r")
+        fill(r.count, { class = r.token, level = level }, n, data)
         Annuaire.ClassIcon(r.icon, r.token)
         r.bar:SetVertexColor(cr, cg, cb)
         for _, t in ipairs(Directory.TEAMS) do
-            fill(r.teams[t.key], { class = r.token, team = t.key }, data.teams[t.key].classes[r.token], data)
+            fill(r.teams[t.key], { class = r.token, team = t.key, level = level }, data.teams[t.key].classes[r.token], data)
         end
     end
     profTitle:SetText(L("COL_PROFS"))
@@ -286,6 +295,7 @@ end
 Panel._test = {
     frame = function() return frame end,
     cells = function() return { head = head, rows = rows, total = total, profs = profs } end,
+    capBox = function() return capBox end,
     texts = function() return { summary = summary, notice = notice, profNote = profNote } end,
     reset = function() frame = nil end,
 }
