@@ -33,7 +33,7 @@ function Methods.SetTexCoord(w, ...) w._texCoord = { ... } end
 function Methods.SetVertexColor(w, r, g, b) w._vertex = { r, g, b } end
 -- A FontString's text width: 7 px a visible character (colour codes take none).
 function Methods.GetUnboundedStringWidth(w)
-    local plain = (w._text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local plain = (w._text or ""):gsub("|T.-|t", "  "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     return #plain * 7
 end
 -- A button lit while its drawer is open.
@@ -66,7 +66,10 @@ function Methods.OpenMenu(w)
     w:GenerateMenu()
     w._items = {}
     w._menu(w, { CreateRadio = function(_, text, isSelected, pick)
-        w._items[#w._items + 1] = { text = text, selected = isSelected, pick = pick }
+        local item = { text = text, selected = isSelected, pick = pick }
+        function item:SetTooltip(fn) self.tooltip = fn end      -- MenuUtil.lua:299: fn(tooltip, description) on hover
+        w._items[#w._items + 1] = item
+        return item
     end })
     w._open = true
 end
@@ -1236,6 +1239,7 @@ end
 -- showed in WoW.popups; WoW.popupAnswer(dialog, yes) clicks Yes or No.
 StaticPopupDialogs = rawget(_G, "StaticPopupDialogs") or {}
 YES, NO = rawget(_G, "YES") or "Oui", rawget(_G, "NO") or "Non"
+CLOSE = rawget(_G, "CLOSE") or "Fermer"
 function StaticPopup_Show(which, a1, a2, data)
     local d = StaticPopupDialogs[which]
     if not d then return nil end

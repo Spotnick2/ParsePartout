@@ -70,21 +70,20 @@ function Window.SelectTab(btn, on)
     if on then btn:LockHighlight() else btn:UnlockHighlight() end
 end
 
--- The directory's two views (#294): this window's tabs, following its own
--- Annuaire.View; gone with the overview's switch.
+-- The directory's views (#294, #165): this window's tabs, following its own
+-- Annuaire.View; none while there is only the list.
 Window.TABS_H = 32          -- below the frame, kept on screen
-local VIEWS = { { "list", "TAB_LIST" }, { "overview", "TAB_OVERVIEW" } }
 local function placeTabs()
-    local on, x = PP.Annuaire.OverviewOn(), 11
-    for i, v in ipairs(VIEWS) do
-        local tab = frame.tabs[i]
-        tab:SetShown(on)
-        if on then
-            tab:SetText(PP.L(v[2]))
+    local on, x = #PP.Annuaire.Views() > 1, 11
+    for i, v in ipairs(PP.Annuaire.VIEWS) do
+        local tab, there = frame.tabs[i], on and v.on()
+        tab:SetShown(there)
+        if there then
+            tab:SetText(v.label())
             tab:ClearAllPoints()
             tab:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, -30)
             x = x + Window.TabWidth(tab) + 1
-            Window.SelectTab(tab, PP.Annuaire.View("window") == v[1])
+            Window.SelectTab(tab, PP.Annuaire.View("window") == v.key)
         end
     end
     frame:SetClampRectInsets(0, 0, 0, on and -Window.TABS_H or 0)
@@ -145,9 +144,17 @@ local function build()
     content:SetFrameLevel(f:GetFrameLevel() + 2)
     f.content = content
     f.tabs = {}
-    for i, v in ipairs(VIEWS) do
+    for i, v in ipairs(PP.Annuaire.VIEWS) do
         local tab = CreateFrame("Button", FRAME_NAME .. "Tab" .. i, f, "PanelTabButtonTemplate")
-        tab:SetScript("OnClick", function() PP.Annuaire.ShowView(v[1]) end)
+        tab:SetScript("OnClick", function() PP.Annuaire.ShowView(v.key) end)
+        if v.tip then
+            tab:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(PP.L(v.tip), 1, 1, 1, 1, true)
+                GameTooltip:Show()
+            end)
+            tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
         f.tabs[i] = tab
     end
     -- Every text re-read on every show: the language can change meanwhile.

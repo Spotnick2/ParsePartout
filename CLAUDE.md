@@ -150,8 +150,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 → `Libs\LibStub\LibStub.lua` → `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua` →
 `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua` → `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua` →
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Theme.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
-`Versions.lua` → `Overview.lua` → `Groupes.lua` → `GroupesData.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `BankTabs.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `RaidGate.lua` → `ConsumablesData.lua` → `Consumables.lua` → `ConsumablesOwn.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` → `BankLive.lua` →
-`GroupesLive.lua` → `Annuaire.lua` → `OverviewPanel.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `BankPanel.lua` → `BankDemo.lua` → `BankGuildTab.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
+`Versions.lua` → `Overview.lua` → `Groupes.lua` → `GroupesData.lua` → `ProgressData.lua` → `Progress.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `BankTabs.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `RaidGate.lua` → `ConsumablesData.lua` → `Consumables.lua` → `ConsumablesOwn.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` → `BankLive.lua` →
+`GroupesLive.lua` → `Annuaire.lua` → `OverviewPanel.lua` → `ProgressPanel.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `BankPanel.lua` → `BankDemo.lua` → `BankGuildTab.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
 `FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `OptionsKit.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
@@ -204,9 +204,17 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   class, each team by class, professions by character; `Who`, the characters a count is, from the same
   loops, so a number and its list can't disagree), **`OverviewPanel.lua`** (the table, sized to fit both
   hosts without scrolling). `Annuaire.View`/`ShowView`/`ShowWho`: each window's own view for the session,
-  switched by bottom tabs in ours and a button in the guild window; the list a click opens
+  switched by bottom tabs in ours and a menu in the guild window (#165); the list a click opens
   is `Flatten`'s `st.who`, and writes nothing saved. Its switch `overview`, on by default, a display
   option of the Annuaire. Tests: `tests\test_overview.lua`, `tests\test_overview_ui.lua`.
+- The raid progress (#165), `docs/PROGRESS-TAB.md`, the directory's third view, from the Armory pack's Warcraft Logs
+  data (`docs/PROGRESS.md`): **`Progress.lua`** (pure: `Check`, the shape, `Build`, the cards and rows),
+  **`ProgressData.lua`** (the bosses' names, both languages, by Warcraft Logs' id), **`ProgressPanel.lua`** (the drawing; the
+  address to copy, in a box of ours, never a `StaticPopup`: its shared pool's taint breaks Quit). `Armory.Progress()` checks its own 30 days. The views are one list,
+  `Annuaire.VIEWS` (`{ key, on, label }`), read by `/pp`'s tabs and the guild window's menu; `syncViews`, first in
+  `Annuaire.Refresh`, drops one that is gone. A new view is one more entry. `Media\WarcraftLogs.tga` is Warcraft Logs'
+  emblem: never tint, crop or recolour it. Its switch `progress`, under `armory`, on by default. Tests: `tests\test_progress.lua`,
+  `tests\test_progress_ui.lua`.
 - The group board (#6), `docs/GROUPES.md`: **`GroupesLive.lua`** (builds the core on the client:
   its dependencies, the board's `Comm.On`, group events, the tick, the kill switch `groupBoard`
   and its drain; `Source()` is what the panel draws, the live board or the demo's; a new

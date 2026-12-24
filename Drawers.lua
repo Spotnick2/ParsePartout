@@ -414,8 +414,8 @@ end
 function Drawers.Open(name)
     if not BUILD[name] or not clip or not hostPanel then return end
     if name == "versions" and not PP.MayCheckVersions() then return end
-    -- Inside, it slides beside the list: the Aperçu gives way (#294).
-    if mode == "inside" and PP.Annuaire.View() == "overview" then PP.Annuaire.ShowView("list") end
+    -- Inside, it slides beside the list: another view gives way (#294).
+    if mode == "inside" and PP.Annuaire.View() ~= "list" then PP.Annuaire.ShowView("list") end
     if PP.ArmoryDrawer then PP.ArmoryDrawer.Hide() end      -- one drawer at a time (#134)
     if not pages[name] then
         BUILD[name]()

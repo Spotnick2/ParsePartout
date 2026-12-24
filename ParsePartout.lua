@@ -16,7 +16,8 @@ local DEFAULTS = {
     capChat = true,      -- a guildmate reaching the level cap: the chat line (Levels.lua)
     capSound = true,     -- ...and the fanfare, its own setting
     showMains = true,    -- the Annuaire groups alts under their main ("Afficher les mains")
-    overview = true,     -- ...and its second view, the Aperçu (OverviewPanel.lua, #294); off, no tab, no button
+    overview = true,     -- ...and its second view, the Aperçu (OverviewPanel.lua, #294); off, no tab, no menu entry
+    progress = true,     -- ...and the raid progress (ProgressPanel.lua, #165), with the Armory pack; off, the same
     openOnDirectory = false,  -- the guild window opens on the Annuaire, its tab second (GuildTab.lua)
     hello = true,        -- the hello module (Hello.lua): its switch; off, nothing sent, received or shown
     updateNotice = true, -- ...and under it, a line when a guildmate runs a newer release
@@ -183,6 +184,14 @@ function Settings.SetOverview(on)
     on = on == true
     if on == DEFAULTS.overview then PP.db.overview = nil else PP.db.overview = on end
     PP.Annuaire.OverviewChanged()
+    PP.Options.Refresh()
+end
+
+-- "Afficher la progression des raids" (#165).
+function Settings.SetProgress(on)
+    on = on == true
+    if on == DEFAULTS.progress then PP.db.progress = nil else PP.db.progress = on end
+    PP.Annuaire.Refresh()
     PP.Options.Refresh()
 end
 

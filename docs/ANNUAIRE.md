@@ -172,7 +172,8 @@ plan, which Codex reviewed to consensus (2026-12-02).
   reveals itself. An alt match shows its main with that alt open, without changing the saved
   expansion.
 
-The second view, the Aperçu (#294), has its own rules and checklist: `docs/APERCU.md`.
+The second view, the Aperçu (#294), has its own rules and checklist: `docs/APERCU.md`. The third, the raid
+progress (#165): `docs/PROGRESS-TAB.md`.
 
 ## Version check
 

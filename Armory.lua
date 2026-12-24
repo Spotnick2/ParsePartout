@@ -154,6 +154,19 @@ function Armory.Definitions(now)
     return d and type(d.talents) == "table" and d.talents or nil
 end
 
+-- The guild's raid progress from Warcraft Logs (its Progress.lua, #165), or
+-- nil: read through the same checks, and its own age, as a pack can carry an
+-- older read (docs/PROGRESS.md). Its shape is checked once a pack.
+local progressOf, progressOk
+function Armory.Progress(now)
+    local d = Armory.Data(now)
+    local p = d and d.progress
+    if not p then return nil end
+    if progressOf ~= p then progressOf, progressOk = p, PP.Progress.Check(p) end
+    if not progressOk or (now or time()) - p.at > Armory.TTL then return nil end
+    return p
+end
+
 -- A character's entry in the pack, by its GUID, or nil.
 function Armory.ForGuid(guid, now)
     local d = Armory.Data(now)

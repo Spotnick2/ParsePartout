@@ -4,7 +4,7 @@ Asked by the owner on 2026-12-16, started on 2026-12-23. The data's plan was rev
 deliveries:
 
 1. **The data, in the Armory pack** (this plan). Nothing shows in game yet.
-2. **The view**, a tab beside Annuaire and Aperçu (#294), once #294 has merged. Planned then.
+2. **The view**, a tab beside Annuaire and Aperçu (#294): `docs/PROGRESS-TAB.md`.
 
 The data ships first, so that every installed pack has it the day the view is released. The owner's
 call (2026-12-16): these are the guild's own public results, credited and linked. Members' own parses
