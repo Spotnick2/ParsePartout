@@ -101,7 +101,8 @@ the tooltip. Cards share the width equally; up to four fit. A fifth raid is a ch
 
 - **`Progress.lua`**, pure: `Progress.Check(p, now)` (the shape), `Progress.Build(p, zone)` → the cards, the rows, their squares.
 - **`ProgressPanel.lua`**: the drawing, OverviewPanel's way: built on the first visit, redrawn by `Annuaire.Refresh`, no
-  event, no timer. The copy box is a `StaticPopup` with an edit box, declared once, its text selected on show.
+  event, no timer. The copy box is a frame of ours, a child of the view, its text
+  selected on show: never a `StaticPopup`, whose shared pool an addon's use taints, breaking Quit (Codex on #299).
 - **`Armory.lua`**: `Armory.Progress`.
 - **The switch:** `progress`, on by default, Options > Guilde, in the Armory's panel (the data is its pack's), greyed out while
   `armory` is off. It alerts nobody, sends nothing, and costs nothing closed.
@@ -116,4 +117,4 @@ One PR, `Closes #165`, in the release after v1.15.0. French first; README, ANNUA
   `armory` switch and the expiry, also while shown and with the window hidden; the overview off and progress on, and the
   reverse; the menu; both languages; everything inside its area at both sizes; the addresses,
   the box closing with the view; a team with no id; the emblem never tinted.
-- **In game:** with the day's pack; the menu in the guild window; the copy box; the French names' lengths; EllesmereUI.
+- **In game:** with the day's pack; the menu in the guild window; the copy box, then Quit and its Cancel still working; the French names' lengths; EllesmereUI.

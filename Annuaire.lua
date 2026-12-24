@@ -873,9 +873,10 @@ local function build()
     if menu then
         views:SetupMenu(function(_, root)
             for _, v in ipairs(Annuaire.Views()) do
-                root:CreateRadio(v.label(), function() return Annuaire.View() == v.key end, function()
+                local item = root:CreateRadio(v.label(), function() return Annuaire.View() == v.key end, function()
                     if v.on() then Annuaire.ShowView(v.key) end
                 end)
+                if v.tip then item:SetTooltip(function(tip) tip:SetText(L(v.tip), 1, 1, 1, 1, true) end) end
             end
         end)
     else

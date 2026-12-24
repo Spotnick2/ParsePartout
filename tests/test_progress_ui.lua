@@ -135,20 +135,34 @@ A.Refresh()
 check(r[2].name.label:find("Gris", 1, true), "  kept through a redraw")
 
 -- The address to copy.
-local function popup() return WoW.popups[#WoW.popups] end
+local marked
+local function copy()
+    local c = parts().copy
+    c.box.HighlightText = function(self) marked = self:GetText() end
+    return c
+end
+eq(parts().copy, nil, "no copy box before the first click")
 click(parts().link)
-eq(popup().which, G.POPUP, "the button: the address to copy")
-eq(popup():GetEditBox()._highlighted, "https://forever.warcraftlogs.com/guild/id/835737", "  the guild's, selected")
+copy()
+click(parts().link)
+check(copy():IsShown() and copy().text:GetText() == PP.L("PROGRESS_COPY"), "the button: the address to copy")
+eq(marked, "https://forever.warcraftlogs.com/guild/id/835737", "  the guild's, selected")
 click(r[2].name)
-eq(popup():GetEditBox()._highlighted, "https://forever.warcraftlogs.com/guild/progress/78?zone=3003", "a team's name: its page on this raid")
-check(WoW.popups[#WoW.popups - 1].hidden, "  the other one closed")
+eq(marked, "https://forever.warcraftlogs.com/guild/progress/78?zone=3003", "a team's name: its page on this raid")
+eq(#WoW.popups, 0, "  never in Blizzard's shared popups: their taint breaks Quit")
 check(r[3].name:IsEnabled() and r[3].none:GetText() == "Aucun log", "a team known by another raid's log: its page too")
 check(not r[4].name:IsEnabled() and not r[1].name:IsEnabled(), "one the pack doesn't know, and the guild's row: not clickable")
-StaticPopupDialogs[G.POPUP].EditBoxOnEscapePressed(popup():GetEditBox())
-check(popup().hidden, "  Escape closes it")
+for _, key in ipairs({ "OnEscapePressed", "OnEnterPressed" }) do
+    copy().box._scripts[key](copy().box)
+    check(not copy():IsShown(), "  " .. key .. " closes it")
+    click(r[2].name)
+    check(copy():IsShown(), "  a click: back")
+end
+click(copy().close)
+check(not copy():IsShown(), "  its button too")
 click(r[2].name)
 click(tabs[1])
-check(popup().hidden and not G._test.frame():IsShown() and panel.body:IsShown(), "the view left: closed with it")
+check(not copy():IsShown() and not G._test.frame():IsShown() and panel.body:IsShown(), "the view left: closed with it")
 click(tabs[3])
 r[2].squares[1]._scripts.OnEnter(r[2].squares[1])
 A.Refresh()
@@ -222,6 +236,9 @@ eq(A.View() .. "/" .. A.View("window"), "list/progress", "its own view")
 menu:OpenMenu()
 eq(#menu._items, 3, "three entries")
 has(menu._items[3].text, "WarcraftLogs:16:16|t Progression", "  the emblem on this one")
+GameTooltip:ClearLines()
+menu._items[3].tooltip(GameTooltip, menu._items[3])
+has(tostring(GameTooltip._lines[1]), PP.L("PROGRESS_TAB_TIP"), "  its source on hover")
 menu._items[3].pick()
 menu:CloseMenu()
 eq(A.View(), "progress", "picked")

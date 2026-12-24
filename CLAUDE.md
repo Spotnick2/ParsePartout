@@ -210,7 +210,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 - The raid progress (#165), `docs/PROGRESS-TAB.md`, the directory's third view, from the Armory pack's Warcraft Logs
   data (`docs/PROGRESS.md`): **`Progress.lua`** (pure: `Check`, the shape, `Build`, the cards and rows),
   **`ProgressData.lua`** (the bosses' names, both languages, by Warcraft Logs' id), **`ProgressPanel.lua`** (the drawing; the
-  address to copy, a `StaticPopup`). `Armory.Progress()` checks its own 30 days. The views are one list,
+  address to copy, in a box of ours, never a `StaticPopup`: its shared pool's taint breaks Quit). `Armory.Progress()` checks its own 30 days. The views are one list,
   `Annuaire.VIEWS` (`{ key, on, label }`), read by `/pp`'s tabs and the guild window's menu; `syncViews`, first in
   `Annuaire.Refresh`, drops one that is gone. A new view is one more entry. `Media\WarcraftLogs.tga` is Warcraft Logs'
   emblem: never tint, crop or recolour it. Its switch `progress`, under `armory`, on by default. Tests: `tests\test_progress.lua`,

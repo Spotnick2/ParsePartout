@@ -18,14 +18,14 @@ Panel.CARD_H, Panel.HEAD_H, Panel.FOOT_H = 74, 18, 22
 Panel.ROW_MIN, Panel.ROW_MAX = 22, 30
 Panel.NAME_W, Panel.SQUARES_W, Panel.COUNT_W = 90, 262, 50
 Panel.SQUARE, Panel.SQUARE_MIN, Panel.SQUARE_GAP = 14, 8, 2
-Panel.POPUP = "PARSEPARTOUT_WARCRAFTLOGS"
+Panel.COPY_W, Panel.COPY_H = 400, 124
 -- Warcraft Logs' emblem, unedited as its owner asks: never tinted nor cropped.
 Panel.LOGO = "Interface\\AddOns\\ParsePartout\\Media\\WarcraftLogs"
 local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
 local GAP = 8
 local GUILD_COLOR = { 0.91, 0.72, 0.23 }        -- the key's gold
 
-local frame, cards, head, rows, source, link
+local frame, cards, head, rows, source, link, copy
 local picked                    -- the raid clicked, by its Warcraft Logs id, for the session
 
 function Panel.On()
@@ -49,29 +49,52 @@ end
 -- The address to copy: an addon can't open a browser
 --------------------------------------------------------------------------------
 
+-- A box of our own, never a StaticPopup: an addon's use of that shared pool
+-- taints it, and the player's Quit then fails at ForceQuit() (measured on
+-- 1.60.1.70205; Codex on #299). A child of the view: it goes with it.
 local function closeCopy()
-    local hide = rawget(_G, "StaticPopup_Hide")
-    if type(hide) == "function" then hide(Panel.POPUP) end
+    if copy then copy:Hide() end
+end
+
+local function buildCopy()
+    copy = CreateFrame("Frame", nil, frame)
+    copy:Hide()
+    copy:SetFrameStrata("DIALOG")
+    copy:SetSize(Panel.COPY_W, Panel.COPY_H)
+    copy:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    copy:EnableMouse(true)              -- nothing under it is clicked through it
+    local edge = copy:CreateTexture(nil, "BACKGROUND", nil, 0)
+    edge:SetAllPoints(copy)
+    edge:SetColorTexture(unpack(GUILD_COLOR))
+    local bg = copy:CreateTexture(nil, "BACKGROUND", nil, 1)
+    bg:SetPoint("TOPLEFT", copy, "TOPLEFT", 1, -1)
+    bg:SetPoint("BOTTOMRIGHT", copy, "BOTTOMRIGHT", -1, 1)
+    bg:SetColorTexture(0.07, 0.07, 0.08, 1)
+    copy.text = Annuaire.Font(copy, "GameFontHighlight", "CENTER")
+    copy.text:SetWordWrap(true)
+    copy.text:SetPoint("TOPLEFT", copy, "TOPLEFT", 16, -14)
+    copy.text:SetPoint("TOPRIGHT", copy, "TOPRIGHT", -16, -14)
+    copy.box = CreateFrame("EditBox", nil, copy, "InputBoxTemplate")
+    copy.box:SetAutoFocus(false)
+    copy.box:SetHeight(20)
+    copy.box:SetPoint("BOTTOMLEFT", copy, "BOTTOMLEFT", 22, 44)
+    copy.box:SetPoint("BOTTOMRIGHT", copy, "BOTTOMRIGHT", -16, 44)
+    copy.box:SetScript("OnEnterPressed", closeCopy)
+    copy.box:SetScript("OnEscapePressed", closeCopy)
+    copy.close = CreateFrame("Button", nil, copy, "UIPanelButtonTemplate")
+    copy.close:SetSize(110, 22)
+    copy.close:SetPoint("BOTTOM", copy, "BOTTOM", 0, 12)
+    copy.close:SetScript("OnClick", closeCopy)
 end
 
 function Panel.Copy(url)
-    local dialogs, show = rawget(_G, "StaticPopupDialogs"), rawget(_G, "StaticPopup_Show")
-    if type(dialogs) ~= "table" or type(show) ~= "function" then return end
-    local function close(box) box:GetParent():Hide() end
-    dialogs[Panel.POPUP] = dialogs[Panel.POPUP] or {
-        text = "%s", button1 = CLOSE or "OK",
-        hasEditBox = true, editBoxWidth = 330,
-        OnShow = function(dialog, data)
-            local box = dialog:GetEditBox()
-            box:SetText(data)
-            box:SetFocus()
-            box:HighlightText()
-        end,
-        EditBoxOnEnterPressed = close, EditBoxOnEscapePressed = close,
-        timeout = 0, whileDead = true, hideOnEscape = true,
-    }
-    closeCopy()                 -- one open for another page: shown anew, with its own address
-    show(Panel.POPUP, L("PROGRESS_COPY"), nil, url)
+    if not copy then buildCopy() end
+    copy.text:SetText(L("PROGRESS_COPY"))
+    copy.close:SetText(CLOSE or "OK")
+    copy:Show()
+    copy.box:SetText(url)
+    copy.box:SetFocus()
+    copy.box:HighlightText()
 end
 
 --------------------------------------------------------------------------------
@@ -340,6 +363,6 @@ end
 
 Panel._test = {
     frame = function() return frame end,
-    parts = function() return { cards = cards, head = head, rows = rows, source = source, link = link } end,
-    reset = function() frame, picked = nil, nil end,
+    parts = function() return { cards = cards, head = head, rows = rows, source = source, link = link, copy = copy } end,
+    reset = function() frame, copy, picked = nil, nil, nil end,
 }

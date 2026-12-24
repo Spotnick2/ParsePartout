@@ -66,7 +66,10 @@ function Methods.OpenMenu(w)
     w:GenerateMenu()
     w._items = {}
     w._menu(w, { CreateRadio = function(_, text, isSelected, pick)
-        w._items[#w._items + 1] = { text = text, selected = isSelected, pick = pick }
+        local item = { text = text, selected = isSelected, pick = pick }
+        function item:SetTooltip(fn) self.tooltip = fn end      -- MenuUtil.lua:299: fn(tooltip, description) on hover
+        w._items[#w._items + 1] = item
+        return item
     end })
     w._open = true
 end
@@ -1242,14 +1245,6 @@ function StaticPopup_Show(which, a1, a2, data)
     if not d then return nil end
     local dialog = { which = which, text = d.text:format(a1 or "", a2 or ""), data = data }
     WoW.popups[#WoW.popups + 1] = dialog
-    if d.hasEditBox then            -- GameDialogMixin:GetEditBox (Blizzard_StaticPopup_Game/GameDialog.lua:574)
-        local box = CreateFrame("EditBox")
-        box.HighlightText = function(self) self._highlighted = self:GetText() end
-        dialog.GetEditBox = function() return box end
-        dialog.Hide = function() dialog.hidden = true end
-        box.GetParent = function() return dialog end
-    end
-    if d.OnShow then d.OnShow(dialog, data) end
     return dialog
 end
 function WoW.popupAnswer(dialog, yes)
