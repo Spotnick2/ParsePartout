@@ -12,6 +12,7 @@ Release notes are in French first, then English.
 - **Une équipe compte les logs envoyés sous son nom :** choisissez votre équipe en envoyant un log à Warcraft
   Logs, sinon il ne compte que pour la guilde.
 - **Dans la fenêtre de guilde,** le bouton **Aperçu** devient un menu : **Annuaire**, **Aperçu**, **Progression**.
+- **Corrigé :** après la question sur le partage de la banque d'un core, **Quitter le jeu** pouvait être bloqué.
 
 ---
 
@@ -22,6 +23,7 @@ Release notes are in French first, then English.
 - **A team counts the logs uploaded under its name:** pick your team when you upload a log to Warcraft Logs,
   or it counts only for the guild.
 - **In the guild window,** the **Overview** button is now a menu: **Directory**, **Overview**, **Progress**.
+- **Fixed:** after the question about sharing a core's bank, **Exit Game** could be blocked.
 
 ## v1.15.0
 

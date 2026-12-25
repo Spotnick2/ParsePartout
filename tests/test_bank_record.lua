@@ -313,15 +313,27 @@ local function bankAlt(guildName)
 end
 bankAlt("Banque Agrume")
 eq(sources()["Banque Agrume"] and sources()["Banque Agrume"].team, "orange", "the bank alt reads the saved table")
+-- The question (a frame of ours, #302): shown or not, its answers.
+local function box() return rawget(_G, Rec.FRAME) end
+local function asked() local q = box(); return q ~= nil and q:IsShown() end
+local function click(yes) local b = yes and box().yes or box().no; b._scripts.OnClick(b, "LeftButton") end
+local function dismiss() if box() then box():Hide() end end
+eq(box(), nil, "no question built before it is needed")
 WoW.guildBank = { tabs = { { viewable = true, slots = { [3] = { 13444, 12 } } } }, money = 900, loaded = {} }
 WoW.openBank()
 WoW.advance(2)
 eq(banks()["core:orange"], nil, "first visit: nothing recorded before consent")
-eq(#WoW.popups, 1, "  the consent popup shows")
-local popup = WoW.popups[1]
-check(popup and popup.text:find("Banque Agrume", 1, true) and popup.text:find("Orange", 1, true),
-      "  naming the guild and the core")
-WoW.popupAnswer(popup, true)
+check(asked(), "  the question shows")
+eq(box().text:GetText(), "Partager la banque de Banque Agrume avec le core Orange ?", "  naming the guild and the core")
+eq(box().yes:GetText() .. "/" .. box().no:GetText(), YES .. "/" .. NO, "  Oui, Non")
+local function listed()
+    local n = 0
+    for _, name in ipairs(UISpecialFrames) do if name == Rec.FRAME then n = n + 1 end end
+    return n
+end
+eq(listed(), 1, "  Escape closes it (UISpecialFrames)")
+click(true)
+check(not asked(), "  answered: closed")
 WoW.advance(1.5)
 s = banks()["core:orange"]
 check(s ~= nil, "Oui: recorded at once")
@@ -330,10 +342,10 @@ eq(s and s.by, BANKALT, "  by the bank alt")
 eq(s and s.items["13444"], 12, "  its items")
 WoW.closeBank()
 eq(ParsePartoutDB.bankConsent["Banque Agrume"].team, "orange", "the consent saved, bound to Orange")
-WoW.popups = {}
+dismiss()
 WoW.openBank()
 WoW.advance(1.5)
-eq(#WoW.popups, 0, "  asked once: no popup again")
+check(not asked(), "  asked once: no question again")
 check(banks()["core:orange"].at >= s.at, "  recorded again")
 WoW.closeBank()
 eq(banks()["core:orange"].byName, "Basile Coffre", "the recorder's name kept with it (#217)")
@@ -366,20 +378,21 @@ held["core:bleu"] = nil
 -- The guild moved to another core (F13): asked again, nothing recorded meanwhile.
 setSource("Banque Agrume", "bleu", T)
 before = banks()["core:orange"]
-WoW.popups = {}
+dismiss()
 WoW.openBank()
 WoW.advance(2)
 eq(banks()["core:bleu"], nil, "a guild now Bleu's: nothing recorded on Orange's consent")
-eq(#WoW.popups, 1, "  asked again, for Bleu")
-WoW.popupAnswer(WoW.popups[1], false)
+check(asked(), "  asked again, for Bleu")
+eq(listed(), 1, "  the same box")
+click(false)
 WoW.advance(2)
 eq(banks()["core:bleu"], nil, "Non: nothing recorded")
 WoW.closeBank()
 eq(ParsePartoutDB.bankConsent["Banque Agrume"].allowed, false, "  the refusal saved")
-WoW.popups = {}
+dismiss()
 WoW.openBank()
 WoW.advance(2)
-eq(#WoW.popups, 0, "  and not asked again")
+check(not asked(), "  and not asked again")
 eq(banks()["core:bleu"], nil, "  nor recorded")
 WoW.closeBank()
 eq(banks()["core:orange"], before, "Orange's snapshot untouched")
@@ -401,22 +414,22 @@ WoW.closeBank()
 
 -- A guild no core names: nothing, no question.
 bankAlt("Guilde Sans Core")
-WoW.popups = {}
+dismiss()
 WoW.openBank()
 WoW.advance(2)
-eq(#WoW.popups, 0, "a guild bankSources doesn't name: no popup")
+check(not asked(), "a guild bankSources doesn't name: no question")
 local count = 0
 for _ in pairs(banks()) do count = count + 1 end
 eq(count, 3, "  nothing recorded (still guild#2, core:orange and core:bleu)")
 WoW.closeBank()
 
--- The popup answered after the vault closed: the consent saved, nothing read.
+-- The question answered after the vault closed: the consent saved, nothing read.
 bankAlt("Coffre Tardif")
 setSource("Coffre Tardif", "mauve", T)
-WoW.popups = {}
+dismiss()
 WoW.openBank()
 WoW.closeBank()
-WoW.popupAnswer(WoW.popups[1], true)
+click(true)
 WoW.advance(2)
 eq(banks()["core:mauve"], nil, "Oui after the vault closed: nothing read")
 eq(Rec.Consent("Coffre Tardif", "mauve"), true, "  the consent saved")
@@ -424,45 +437,45 @@ eq(Rec.Consent("Coffre Tardif", "mauve"), true, "  the consent saved")
 -- The switch off: no question at a bank guild's vault.
 bankAlt("Coffre Muet")
 setSource("Coffre Muet", "gris", T)
-WoW.popups = {}
+dismiss()
 WoW.openBank()
 WoW.closeBank()
-local pending = WoW.popups[1]
+check(asked(), "asked")
 PP.Settings.SetBank(false)
-check(pending and pending.hidden, "the switch off: the popup still open is hidden (Codex on #192)")
-WoW.popupAnswer(pending, true)
+check(not asked(), "the switch off: the question still open is hidden (Codex on #192)")
+click(true)
 eq(Rec.Consent("Coffre Muet", "gris"), nil, "  a Oui landing anyway saves nothing")
-WoW.popupAnswer(pending, false)
+click(false)
 eq(Rec.Consent("Coffre Muet", "gris"), nil, "  nor a Non")
-WoW.popups = {}
+dismiss()
 WoW.openBank()
 WoW.advance(2)
-eq(#WoW.popups, 0, "the switch off: no question at a bank guild's vault")
+check(not asked(), "the switch off: no question at a bank guild's vault")
 WoW.closeBank()
 PP.Settings.SetBank(true)
 WoW.openBank()
-eq(#WoW.popups, 1, "  on again: asked, as nothing was saved")
+check(asked(), "  on again: asked, as nothing was saved")
 WoW.closeBank()
 
--- Escape closes the question without an answer (Codex on #192, 71427's
--- StaticPopup_CallEscapeHandler): asked again at the next open.
-WoW.popupEscape(WoW.popups[1])
+-- Escape closes the question without an answer (Codex on #192: UISpecialFrames
+-- hides it): asked again at the next open.
+dismiss()
 eq(Rec.Consent("Coffre Muet", "gris"), nil, "Escape: no refusal saved")
-WoW.popups = {}
+dismiss()
 WoW.openBank()
-eq(#WoW.popups, 1, "  asked again at the next open")
+check(asked(), "  asked again at the next open")
 WoW.closeBank()
 ParsePartoutDB.bankSources[Bank.NameKey("Coffre Tardif")], ParsePartoutDB.bankSources[Bank.NameKey("Coffre Muet")] = nil, nil
 
 -- A guild a lead wrote in another case (Codex on #192): Bruno's "coffre
 -- azur" is the client's "Coffre Azur".
 bankAlt("Coffre Azur")
-WoW.popups = {}
+dismiss()
 WoW.openBank()
 WoW.advance(2)
-eq(#WoW.popups, 1, "Bruno's « coffre azur »: the vault of « Coffre Azur » asks")
-check(WoW.popups[1] and WoW.popups[1].text:find("Bleu", 1, true), "  for Bleu")
-WoW.popupAnswer(WoW.popups[1], true)
+check(asked(), "Bruno's « coffre azur »: the vault of « Coffre Azur » asks")
+check(box().text:GetText():find("Bleu", 1, true), "  for Bleu")
+click(true)
 WoW.advance(1.5)
 eq(banks()["core:bleu"] and banks()["core:bleu"].src, "Coffre Azur", "  recorded, under the client's name")
 WoW.closeBank()

@@ -1238,39 +1238,15 @@ function WoW.closeBank()
     WoW.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.GuildBanker)
 end
 
--- StaticPopup (#189, the banks' consent): StaticPopup_Show keeps what it
--- showed in WoW.popups; WoW.popupAnswer(dialog, yes) clicks Yes or No.
+-- StaticPopup: never ours. An addon's use taints the shared pool and breaks
+-- the player's Quit (#302), so a call fails the test that makes it.
 StaticPopupDialogs = rawget(_G, "StaticPopupDialogs") or {}
 YES, NO = rawget(_G, "YES") or "Oui", rawget(_G, "NO") or "Non"
 CLOSE = rawget(_G, "CLOSE") or "Fermer"
-function StaticPopup_Show(which, a1, a2, data)
-    local d = StaticPopupDialogs[which]
-    if not d then return nil end
-    local dialog = { which = which, text = d.text:format(a1 or "", a2 or ""), data = data }
-    WoW.popups[#WoW.popups + 1] = dialog
-    return dialog
-end
-function WoW.popupAnswer(dialog, yes)
-    local d = StaticPopupDialogs[dialog.which]
-    dialog.hidden = true
-    if yes then d.OnAccept(dialog, dialog.data) else d.OnCancel(dialog, dialog.data, "clicked") end
-end
--- Escape, as StaticPopup_CallEscapeHandler does it on 71427: OnEscape, else
--- OnCancel with "clicked" unless noCancelOnEscape.
-function WoW.popupEscape(dialog)
-    local d = StaticPopupDialogs[dialog.which]
-    dialog.hidden = true
-    if d.OnEscape then d.OnEscape(dialog, dialog.data, "clicked")
-    elseif d.OnCancel and not d.noCancelOnEscape then d.OnCancel(dialog, dialog.data, "clicked") end
-end
-function StaticPopup_Hide(which)
-    for _, dialog in ipairs(WoW.popups) do
-        if dialog.which == which then dialog.hidden = true end
-    end
-end
+function StaticPopup_Show(which) error("StaticPopup_Show(" .. tostring(which) .. "): use a frame of ours (#302)", 2) end
 
 local function resetBank()
-    WoW.guildBank, WoW.guildBankQueries, WoW.popups = nil, {}, {}
+    WoW.guildBank, WoW.guildBankQueries = nil, {}
 end
 table.insert(WoW.onReset, resetBank)
 resetBank()
