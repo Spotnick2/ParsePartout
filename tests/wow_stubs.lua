@@ -55,6 +55,9 @@ function Methods.SetupMenu(w, fn) w._menu = fn end
 -- A description put on an open menu replaces it under the player's click
 -- (DropdownButton.lua, RegisterMenu): counted in _replaced.
 function Methods.GenerateMenu(w)
+    -- Blizzard's field, the open menu (DropdownButton.lua:200): a value of ours there
+    -- raises on every refresh (Bugsy, 2026-12-25).
+    if w.menu then w.menu:SetMenuDescription() end
     w._generated = (w._generated or 0) + 1
     if w._open then w._replaced = (w._replaced or 0) + 1 end
 end

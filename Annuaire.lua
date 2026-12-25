@@ -888,7 +888,7 @@ local function build()
             end
         end)
     end
-    views.menu = menu ~= nil
+    views.native = menu ~= nil          -- never `menu`: the template keeps its open menu there
     panel.viewsButton = views
 
     local search = CreateFrame("EditBox", nil, panel, "SearchBoxTemplate")
@@ -1136,7 +1136,7 @@ local function drawViewsButton(shown)
     local sig = table.concat(labels, "/") .. "=" .. now
     if not b:IsShown() or sig == b.sig then return end
     b.sig = sig
-    if b.menu then b:GenerateMenu() else b:SetText(now) end
+    if b.native then b:GenerateMenu() else b:SetText(now) end
 end
 
 -- Redraws every text and the list. Cheap enough to run on each roster read
