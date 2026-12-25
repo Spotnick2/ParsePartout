@@ -331,7 +331,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   teams name refused; `ItemKey`, `StoreKey`, `Replaces`), **`BankRecord.lua`** (the `BG` topic
   on the shared records with Share's `ask` flag, a member who leads nothing still asks; the
   resolution saved account-wide as `bankSources`, at home with a complete directory, the only
-  thing a bank alt in another guild reads; the consent popup, once per account, bound to the
+  thing a bank alt in another guild reads; the consent question (`Annuaire.Box`, never a `StaticPopup`: #302), once per account, bound to the
   guild and its core, `bankConsent`; the recorder at the vault, out of combat: one viewable tab
   only (more records nothing until the two-tab probe run, FOREVER-PROBE.md B2), read once the
   window's own updates settle, an incomplete read tried again, an empty read never over one with
@@ -363,7 +363,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   `Live.Banks()` (the window's and the text's one list), `Live.Want(key)` (the bank shown,
   pulled at once unless a pull runs or started in the last `WANT_GAP` s), `Live.OnChange`;
   `/pp banque` opens it, the Annuaire's « Banque » button too. Tests: `tests\test_bank.lua`,
-  `tests\test_bank_record.lua` (the guild bank and StaticPopup stubs in `wow_stubs.lua`),
+  `tests\test_bank_record.lua` (the guild bank stubs in `wow_stubs.lua`),
   `tests\test_bank_live.lua`, `tests\test_bank_tabs.lua`, `tests\test_bank_panel.lua`,
   `tests\test_bank_guildtab.lua`.
 - **`Levels.lua`** (#19): a guildmate reaching the level cap, in the player's chat with GuildSpy's
