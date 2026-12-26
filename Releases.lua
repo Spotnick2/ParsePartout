@@ -10,11 +10,13 @@ ParsePartout.RELEASES = {
             "• |cffe8b03aLa progression de la guilde en raid :|r une nouvelle vue de l'annuaire. Les boss tués par la guilde dans chaque raid, ses rangs (monde, région, serveur), et où en est chaque équipe, d'après |cffe8b03aWarcraft Logs|r. C'est l'onglet |cffe8b03aProgression|r sous la fenêtre de |cffa8d8f0/pp|r. Elle demande l'addon |cffe8b03aParse Partout Armurerie|r, mis à jour chaque jour. Pour la masquer : Options > Parse Partout > |cffe8b03aGuilde|r.",
             "• |cffe8b03aUne équipe compte les logs envoyés sous son nom :|r choisissez votre équipe en envoyant un log à Warcraft Logs, sinon il ne compte que pour la guilde.",
             "• |cffe8b03aDans la fenêtre de guilde,|r le bouton |cffe8b03aAperçu|r devient un menu : |cffe8b03aAnnuaire|r, |cffe8b03aAperçu|r, |cffe8b03aProgression|r.",
+            "• |cffe8b03aCorrigé :|r après la question sur le partage de la banque d'un core, |cffe8b03aQuitter le jeu|r pouvait être bloqué.",
         },
         en = {
             "• |cffe8b03aThe guild's raid progress:|r a new view of the directory. The bosses the guild has killed in each raid, its ranks (world, region, server), and where each team stands, from |cffe8b03aWarcraft Logs|r. It's the |cffe8b03aProgress|r tab under the |cffa8d8f0/pp|r window. It needs the |cffe8b03aParse Partout Armurerie|r addon, updated every day. To hide it: Options > Parse Partout > |cffe8b03aGuild|r.",
             "• |cffe8b03aA team counts the logs uploaded under its name:|r pick your team when you upload a log to Warcraft Logs, or it counts only for the guild.",
             "• |cffe8b03aIn the guild window,|r the |cffe8b03aOverview|r button is now a menu: |cffe8b03aDirectory|r, |cffe8b03aOverview|r, |cffe8b03aProgress|r.",
+            "• |cffe8b03aFixed:|r after the question about sharing a core's bank, |cffe8b03aExit Game|r could be blocked.",
         },
     },
     {

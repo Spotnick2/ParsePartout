@@ -365,6 +365,30 @@ function Annuaire.Template(name, fallback)
     return name
 end
 
+-- A small box of our own over everything, hidden, its text at the top: the
+-- address to copy (ProgressPanel) and the banks' question (BankRecord). Never
+-- a StaticPopup: an addon's use of that shared pool taints it, and the
+-- player's Quit then fails at ForceQuit() (measured on 1.60.1.70205; #302).
+function Annuaire.Box(name, parent, w, h)
+    local b = CreateFrame("Frame", name, parent)
+    b:Hide()
+    b:SetFrameStrata("DIALOG")
+    b:SetSize(w, h)
+    b:EnableMouse(true)                 -- nothing under it is clicked through it
+    local edge = b:CreateTexture(nil, "BACKGROUND", nil, 0)
+    edge:SetAllPoints(b)
+    edge:SetColorTexture(0.91, 0.72, 0.23)      -- the key's gold
+    local bg = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+    bg:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    bg:SetColorTexture(0.07, 0.07, 0.08, 1)
+    b.text = font(b, "GameFontHighlight", "CENTER")
+    b.text:SetWordWrap(true)
+    b.text:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -14)
+    b.text:SetPoint("TOPRIGHT", b, "TOPRIGHT", -16, -14)
+    return b
+end
+
 --------------------------------------------------------------------------------
 -- Rows
 --------------------------------------------------------------------------------

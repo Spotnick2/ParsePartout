@@ -6,7 +6,7 @@
 --     account-wide as ParsePartoutDB.bankSources, the only thing a bank alt
 --     in another guild reads (F1);
 --   - the consent (F2, F13): the first time a bank alt opens a vault in a
---     guild bankSources names, a popup asks once per account, bound to the
+--     guild bankSources names, a box of ours asks once per account, bound to the
 --     guild and the core it was asked for (bankConsent);
 --   - the recorder (section 5): at Parse Partout's vault, or a consented bank
 --     guild's, out of combat, the switch on. One viewable tab only: a bank
@@ -29,7 +29,7 @@ Rec.SETTLE = 1.0          -- s after the window's last slots update before a rea
 Rec.RETRY = 1.5           -- s before an incomplete read is tried again
 Rec.TRIES = 5             -- reads of one open, at most, while incomplete
 Rec.COALESCE = 1          -- s: a burst of BG records or roster reads is one resolution
-Rec.POPUP = "PARSEPARTOUT_BANK_CONSENT"
+Rec.FRAME = "ParsePartoutBankConsent"
 
 local handle              -- the BG topic's handle
 local opens, open = 0, false
@@ -246,36 +246,41 @@ local function begin(gen, guild, bank)
     if slotsSeen > 0 then schedule(Rec.SETTLE) end
 end
 
-local function popupText(guild, team)
-    return PP.L("BANK_CONSENT", guild, PP.L("TEAM_" .. team))
+-- The question, in a box of ours (Annuaire.Box). An answer counts only while
+-- the switch is on (Codex on #192): turning it off hides the question, and a
+-- click that still lands saves nothing. Only Non saves a refusal: closed
+-- another way (Escape), it is asked again at the next open.
+local question
+
+local function answer(allowed)
+    local q = question.data
+    question:Hide()
+    if not Rec.On() then return end
+    Rec.SetConsent(q.guild, q.team, allowed)
+    if allowed and API.GuildKey() == q.guild then begin(q.gen, q.guild, Bank.CoreBank(q.team)) end
+end
+
+local function buildQuestion()
+    question = PP.Annuaire.Box(Rec.FRAME, UIParent, 380, 96)
+    question:SetPoint("TOP", UIParent, "TOP", 0, -135)      -- where the game asks its own
+    table.insert(UISpecialFrames, Rec.FRAME)                -- Escape
+    local function button(text, x, allowed)
+        local b = CreateFrame("Button", nil, question, "UIPanelButtonTemplate")
+        b:SetSize(110, 22)
+        b:SetPoint("BOTTOM", question, "BOTTOM", x, 12)
+        b:SetText(text)
+        b:SetScript("OnClick", function() answer(allowed) end)
+        return b
+    end
+    question.yes = button(YES or "Oui", -60, true)
+    question.no = button(NO or "Non", 60, false)
 end
 
 local function ask(gen, guild, team)
-    local dialogs = rawget(_G, "StaticPopupDialogs")
-    if type(dialogs) ~= "table" or type(rawget(_G, "StaticPopup_Show")) ~= "function" then return end
-    dialogs[Rec.POPUP] = dialogs[Rec.POPUP] or {
-        text = "%s",
-        button1 = YES or "Oui", button2 = NO or "Non",
-        -- An answer counts only while the switch is on (Codex on #192): the
-        -- switch turned off hides the popup, and a click that still lands
-        -- saves nothing.
-        OnAccept = function(_, data)
-            if type(data) ~= "table" or not Rec.On() then return end
-            Rec.SetConsent(data.guild, data.team, true)
-            if Rec.On() and API.GuildKey() == data.guild then begin(data.gen, data.guild, Bank.CoreBank(data.team)) end
-        end,
-        -- Only the No button saves a refusal: a popup that couldn't show, or
-        -- was closed another way, asks again at the next open. Escape calls
-        -- OnCancel with "clicked" too unless noCancelOnEscape is set
-        -- (StaticPopup_CallEscapeHandler, 71427; Codex on #192).
-        OnCancel = function(dialog, data, reason)
-            if dialog and reason == "clicked" and type(data) == "table" and Rec.On() then
-                Rec.SetConsent(data.guild, data.team, false)
-            end
-        end,
-        timeout = 0, whileDead = true, hideOnEscape = true, noCancelOnEscape = true,
-    }
-    StaticPopup_Show(Rec.POPUP, popupText(guild, team), nil, { gen = gen, guild = guild, team = team })
+    if not question then buildQuestion() end
+    question.data = { gen = gen, guild = guild, team = team }
+    question.text:SetText(PP.L("BANK_CONSENT", guild, PP.L("TEAM_" .. team)))
+    question:Show()
 end
 
 -- The vault opened: which bank, and whether it may be recorded.
@@ -440,7 +445,7 @@ end)
 -- The switch (Settings.SetBank): off drops a read in progress; on resolves.
 function Rec.Toggled()
     R = nil
-    if not Rec.On() and type(rawget(_G, "StaticPopup_Hide")) == "function" then StaticPopup_Hide(Rec.POPUP) end
+    if question and not Rec.On() then question:Hide() end
     handle.Toggled()
     if Rec.On() then resolveSoon() end
 end
