@@ -6,25 +6,52 @@
 -- Every name and id is invented.
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
+local function has(text, part, what) check(text:find(part, 1, true) ~= nil, what .. ": " .. text) end
 
 --------------------------------------------------------------------------------
 -- The key: the first complete link
 --------------------------------------------------------------------------------
 
-local CA = loadPure("CraftersAsk.lua").CraftersAsk
+local pure = loadPure("Directory.lua", "CraftersAsk.lua", "CraftersNames.lua")
+local CA = pure.CraftersAsk
 local ITEM = "|cffffffff|Hitem:7001::::::::60:::::|h[Potion de vigueur]|h|r"
 eq(CA.Key(ITEM), "i7001", "an item link: its id")
 eq(CA.Key("|cff71d5ff|Hspell:5003:0|h[Enchantement]|h|r"), "e5003", "a spell link: an enchantment's key")
 eq(CA.Key("|cffffd000|Henchant:20023|h[Enchanter des bottes]|h|r"), "e20023", "an enchant link (a profession's)")
 eq(CA.Key("pour mon alt " .. ITEM .. " merci"), "i7001", "text around the link")
 eq(CA.Key("|Hquest:123:60|h[Une quête]|h puis " .. ITEM), "i7001", "a link of another kind skipped")
-eq(CA.Key("Potion de vigueur"), nil, "a name without its link: nothing")
+eq(CA.Key("Potion de vigueur"), nil, "a name without its link: no link")
 eq(CA.Key(""), nil, "nothing after the word")
 eq(CA.Key(nil), nil, "  nor nil")
 eq(CA.Key("||Hitem:7001|h[Faux]|h"), nil, "a typed | (doubled): not a link")
 eq(CA.Key("|||Hitem:7001|h[Vrai]|h"), "i7001", "  a typed | then a real link")
 eq(CA.Key("|Hitem:7001|h[Pas fermé]"), nil, "a link without its closing |h: nothing")
 eq(CA.Key("|Hitem:007001:0|h[Zéros]|h"), "i7001", "the id normalized")
+
+-- A typed name (section 4.3).
+eq(CA.Typed("Ironwood blade"), "nironwood blade", "a typed name, folded")
+eq(CA.Typed("  [IRONWOOD   Blade] "), "nironwood blade", "  capitals, brackets and spaces aside")
+eq(CA.Typed("Épée d’Éloïse"), "nepee d eloise", "  accents and the curly apostrophe")
+eq(CA.Typed("Épée d'Éloïse"), CA.Typed("epee d eloise"), "  as the plain one")
+eq(CA.Typed("Ench. de bottes (Esprit)"), CA.Typed("enchantement de bottes esprit"), "the client's short « Ench. » and the whole word")
+eq(CA.Typed(""), nil, "nothing typed")
+eq(CA.Typed(" ?! "), nil, "  nor only signs")
+eq(CA.Typed(nil), nil, "  nor nil")
+eq(CA.Typed("|Hquest:1|h[Une quête]|h"), nil, "a link we don't read: not a name")
+eq(CA.Typed(("a"):rep(CA.MAX_NAME)), "n" .. ("a"):rep(CA.MAX_NAME), "up to 80 bytes")
+eq(CA.Typed(("a"):rep(CA.MAX_NAME + 1)), nil, "  longer: a sentence")
+local ix = CA.Index({ i1 = "Radiant Gloves|Gants", i2 = "Radiant gloves|Autres gants", e1 = "Same" })
+eq(ix["radiant gloves"], false, "a name two items share")
+eq(tostring(ix.gants) .. tostring(ix["autres gants"]) .. tostring(ix.same), "i1i2e1", "  their other names, and a single one")
+eq(CA.Index({ i1 = "Same", i2 = "Same", i3 = "same" }).same, false, "  or three")
+eq(CA.Index({ i1 = "Épée|Epee" }).epee, "i1", "one item's two names alike: its own")
+ix = CA.Index(pure.CraftersNames)
+eq(ix["ironwood blade"], "i279259", "the shipped names: English")
+eq(ix["lame en bois de fer"], "i279259", "  French")
+eq(ix[CA.Fold("Enchant Boots - Speed")], "e1328948", "  an enchantment")
+local long = 0
+for name in pairs(ix) do if #name > CA.MAX_NAME then long = long + 1 end end
+eq(long, 0, "  none too long to be asked")
 
 --------------------------------------------------------------------------------
 -- On the client
@@ -128,6 +155,38 @@ WoW.advance(10)
 w = whispers()
 eq(w[#w].text, "|cffffffff|Hitem:7002|h[Bâton tordu]|h|r ne figure pas dans le catalogue des recettes. (Parse Partout)",
    "not in the catalogue: said so")
+
+-- A typed name, in either language: the same answer as the link's.
+PP.CraftersNames = { i7001 = "Potion of Vigor|Potion de vigueur", i7002 = "Twin|Jumeau", i7004 = "Twin|Autre" }
+local before0, claims0 = #whispers(), claims()
+WoW.advance(Ask.SETTLED)
+local loaded = {}
+local realName = PP.CraftersLive.Name
+PP.CraftersLive.Name = function(r, ...) loaded[#loaded + 1] = r.key; return realName(r, ...) end
+guildSays("!pp craft potion OF vigor")
+eq(loaded[1], "i7001", "a typed name: its item loaded at once, before the answer")
+PP.CraftersLive.Name = realName
+guildSays("!pp craft Potion of Vigor")
+WoW.advance(10)
+eq(#whispers(), before0 + 1, "a typed name, twice with other capitals: one whisper")
+eq(claims(), claims0 + 1, "  one claim")
+has(WoW.addonSent[#WoW.addonSent].message, ":craft:npotion of vigor", "  the name asked, not the item found")
+w = whispers()
+has(w[#w].text, "Hitem:7001|h[Potion de vigueur]|h|r : 2 en ligne", "  the item's link and who can make it")
+guildSays("!pp artisan POTION DE VIGUEUR")
+WoW.advance(10)
+w = whispers()
+has(w[#w].text, "Hitem:7001|h[Potion de vigueur]|h|r : 2 en ligne", "  in French too")
+guildSays("!pp craft Potion")
+WoW.advance(10)
+w = whispers()
+eq(w[#w].text, "Je ne trouve aucune recette à ce nom. Écrivez le nom complet, en français ou en anglais, ou mettez le lien de l'objet. (Parse Partout)",
+   "a name nobody makes, or a part of one: said so")
+guildSays("!pp craft twin")
+WoW.advance(10)
+w = whispers()
+eq(w[#w].text, "Plusieurs objets portent ce nom. Mettez plutôt le lien de l'objet voulu. (Parse Partout)", "one two items share: the link asked for")
+WoW.advance(Ask.SETTLED)
 
 -- An item the client doesn't have yet, a spell of the same id: never the
 -- spell's link (Codex on #157).

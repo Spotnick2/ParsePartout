@@ -293,7 +293,8 @@ Rien n'est envoyé : vous choisissez le canal et appuyez sur Entrée. **Maj-clic
 dans la cabine d'essayage, comme partout dans le jeu.
 
 **Sans l'addon aussi : `!pp artisan`.** N'importe quel membre peut écrire dans la discussion de
-guilde `!pp artisan` (ou `!pp craft`) suivi du lien d'un objet (Maj-clic dessus). Un seul
+guilde `!pp artisan` (ou `!pp craft`) suivi du lien d'un objet (Maj-clic dessus), ou de son nom
+complet, en français ou en anglais, sans se soucier des majuscules ni des accents. Un seul
 utilisateur de Parse Partout lui répond, en chuchotement, avec la même ligne que Partager ; si vous
 avez vous-même l'addon et le pack, la réponse s'affiche dans votre propre discussion. Rien n'est
 jamais écrit dans la discussion de guilde. Personne ne répond depuis un combat, un donjon ou un
@@ -1061,7 +1062,8 @@ you pick the channel and press Enter. **Shift-click** an item (in the list or th
 to link it in chat, **Ctrl-click** to try it on in the dressing room, as anywhere in the game.
 
 **Without the addon too: `!pp craft`.** Any guildmate can type `!pp craft` (or `!pp artisan`) in
-guild chat followed by an item's link (Shift-click it). One Parse Partout user answers, by a
+guild chat followed by an item's link (Shift-click it), or its full name, in French or English,
+capitals and accents aside. One Parse Partout user answers, by a
 whisper, with the same line as Share; if you have the addon and the pack yourself, the answer
 shows in your own chat. Nothing is ever written in guild chat. Nobody answers from combat, a
 dungeon or a raid, and the same question asked twice in a minute gets one answer. The **Answer the guild's !pp craft**

@@ -391,6 +391,16 @@ for spell, slot in pairs(SLOTS) do
 end
 eq(table.concat(stray, ","), "", "  every slotted spell is one of its enchantments, on a known slot")
 
+-- CraftersNames.lua (Tools/crafters_names.py) names every entry of the
+-- catalogue and nothing else: a library with a new one goes red here until
+-- the file is generated again.
+do
+    local names, cat, off = ParsePartout.CraftersNames, ParsePartout.Crafters.Catalogue(lib:Recipes()), {}
+    for key in pairs(cat.byKey) do if type(names[key]) ~= "string" then off[#off + 1] = key end end
+    for key in pairs(names) do if not cat.byKey[key] then off[#off + 1] = "stray " .. key end end
+    eq(table.concat(off, ","), "", "every catalogue entry has its typed names, and no other")
+end
+
 -- CraftersNeeds.lua (Tools/crafters_needs.py, #112) names every station and
 -- tool the library's recipes need, in both languages: a library with a new
 -- one goes red here until the file is generated again. Each of its ids is one
