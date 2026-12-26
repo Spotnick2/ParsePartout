@@ -127,7 +127,7 @@ end
 raid:Hide()
 -- What each page shows, so that none is measured half empty.
 local PAGES = { main = { 7, 3, 2 }, OPTIONS_GUILD = { 10, 0, 0 }, OPTIONS_GROUPS = { 16, 0, 0 }, OPTIONS_CORELEAD = { 4, 1, 0 },
-    OPTIONS_RAID = { 12, 1, 0 }, OPTIONS_CRAFTERS_ITEMS = { 5, 0, 0 },
+    OPTIONS_RAID = { 13, 1, 0 }, OPTIONS_CRAFTERS_ITEMS = { 5, 0, 0 },
     OPTIONS_ALTS_CHAT = { 6, 2, 2 }, OPTIONS_BANK = { 3, 0, 2 },
     OPTIONS_CONSO = { consoTicks, 2, 2 }, OPTIONS_RAID_TOOLS = { 11, 4, 0 } }
 for key, p in pairs(pages) do
@@ -574,7 +574,7 @@ GameTooltip.AddLine = function(_, t) lines[#lines + 1] = t end
 local function hover(w) lines = nil; w:GetScript("OnEnter")(w); w:GetScript("OnLeave")(w); return lines end
 for _, lang in ipairs({ "fr", "en" }) do
     S.SetLanguage(lang)
-    for _, name in ipairs({ "raidHelpers", "raidRepair", "raidThreshold", "raidReal", "raidReadyReport", "raidMyBuffs", "raidLeadPanel" }) do
+    for _, name in ipairs({ "raidHelpers", "raidRepair", "raidThreshold", "raidReal", "raidLoot", "raidReadyReport", "raidMyBuffs", "raidLeadPanel" }) do
         local l = hover(T[name])
         check(l and l[1] == T[name].label:GetText() and #l == 2 and #l[2] > 20, lang .. ": " .. name .. " is explained")
     end

@@ -50,7 +50,14 @@ Gate.FEATURES = {
     -- Who isn't ready and why, for the leader and assistants (#205): raids only
     -- (the owner, 2026-12-22), its demo aside.
     { key = "lead", setting = "raidLeadPanel", where = { raid = true } },
+    -- What a boss dropped, shared with the group (#213): raids; dungeons in the
+    -- session's test mode (dev builds, `/pp butin partout`).
+    { key = "loot", setting = "raidLoot", where = { raid = true, party = function() return Gate.LootAnywhere() end } },
 }
+
+local lootAnywhere = false
+function Gate.LootAnywhere() return lootAnywhere and PP.IsDev() == true end
+function Gate.SetLootAnywhere(on) lootAnywhere = on == true end
 
 -- The classes with a group buff in BuffsData.lua (test_raid_mybuffs compares them).
 Gate.BUFFERS = { PRIEST = true, DRUID = true, MAGE = true, PALADIN = true }
@@ -180,7 +187,8 @@ local function demo(name, refused)
     local toggle = type(Raid) == "table" and Raid[name]
     if type(toggle) ~= "function" or not toggle() then API.Print(PP.L(refused)) end
 end
--- /pp demo conso (#197), real (#201), buffs (#198) and appel (#205).
+-- /pp demo conso (#197), real (#201), buffs (#198), appel (#205) and butin (#213).
+function Gate.LootDemo() demo("LootDemo", "LOOT_DEMO_REFUSED") end
 function Gate.ConsumablesDemo() demo("ConsumablesDemo", "CONSO_DEMO_REFUSED") end
 function Gate.RealDemo() demo("RealDemo", "RAID_REAL_DEMO_REFUSED") end
 function Gate.MyBuffsDemo() demo("MyBuffsDemo", "MYBUFFS_DEMO_REFUSED") end
@@ -191,6 +199,13 @@ function Gate.LeadToggle()
     local Raid = rawget(PP, "Raid")
     local toggle = type(Raid) == "table" and Raid.LeadToggle
     if type(toggle) ~= "function" or not toggle() then API.Print(PP.L("LEAD_NOTHING")) end
+end
+
+-- /pp butin (#213): the newest boss's loot, shown again or hidden. Loads nothing.
+function Gate.LootToggle()
+    local Raid = rawget(PP, "Raid")
+    local toggle = type(Raid) == "table" and Raid.LootToggle
+    if type(toggle) ~= "function" or not toggle() then API.Print(PP.L("LOOT_NOTHING")) end
 end
 
 -- A feature's finer setting or the language changed: a loaded plugin's

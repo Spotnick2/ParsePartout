@@ -178,6 +178,7 @@ end
 local PP = loadAddon({ plugins = true })
 local S = PP.Settings
 S.SetRaidRepair(false)
+S.SetRaidLoot(false)
 S.SetRaidConsumables(false)
 S.SetRaidLeadShow("raidLeadFlasks", false)      -- its own part, below
 

@@ -30,7 +30,7 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
   est active. Le rappel de réparer en entrant dans un raid ; la **barre d'outils de raid**
   (marques, marqueurs au sol, appel, pull, signaux) ; les **buffs manquants**, annoncés à
   l'appel ; **vos buffs**, et à qui ils manquent ; **qui n'est pas prêt**, pour le chef de raid ; **vos consommables**, vérifiés à l'appel ; le **Réal de Terremine terni** laissé sur
-  un boss de donjon.
+  un boss de donjon ; le **butin des boss** de raid, montré à tous.
 - **Versions**, pour la direction : qui a quelle version de l'addon, et qui relancer.
 - **Le niveau 60** : quand un membre l'atteint, une ligne dans votre discussion et une fanfare.
 - **La guilde sur la carte du monde** : combien de membres sont en ligne dans chaque zone, et qui.
@@ -533,6 +533,13 @@ preniez. Après 8 secondes, une ligne dans la discussion et un son. Elle s'effac
 suivants ; un clic droit la masque, Alt + clic gauche la déplace. Si GlassPearls vous le rappelle déjà, vous n'avez que l'icône en
 plus. Rien n'est ramassé à votre place, ni envoyé. Pour l'éteindre : page **Raid et donjons**.
 
+**Le butin du boss.** Dans un raid, dès qu'un membre qui a cette aide ouvre le butin d'un boss, une petite fenêtre montre à tous
+ceux qui l'ont ce qui est tombé, de qualité rare ou mieux : l'icône, le nom, et combien. Survolez un objet
+pour le voir ; Maj + clic le lie, Ctrl + clic l'essaie. La liste se complète quand d'autres corps sont ouverts : c'est ce qui a été
+**vu jusqu'ici**. **Publier dans le raid** l'écrit dans la discussion, une fois pour tout le monde ; rien n'y est
+écrit sans ce clic. La fenêtre se ferme au boss suivant ou d'un clic droit ; Alt + clic gauche la déplace, et `/pp butin` la rouvre.
+Elle ne ramasse rien et ne change rien aux jets ni à l'attribution. Pour l'éteindre : page **Raid et donjons**.
+
 **Votre préparation à l'appel.** Dans un raid, à chaque appel, un panneau au-dessus de la
 fenêtre du jeu vous dit ce qui est actif et pour combien de temps, ce qui attend dans vos sacs, et
 ce qui manque : flacon, nourriture, élixirs, huile, pierre ou poison sur chaque arme. La Pierre
@@ -669,6 +676,7 @@ une option pour savoir ce qu'elle fait.
 | | **Avertir de réparer** en entrant dans un raid | coché |
 | | **Seuil d'usure** : sous 25 %, 50 % ou 75 % | sous 50 % |
 | | **Me rappeler le Réal laissé sur un boss** | coché |
+| | **Montrer le butin du boss**, dans un raid | coché |
 | | **Annoncer les buffs manquants au groupe**, à l'appel | décoché |
 | | **Me montrer à qui il manque mes buffs**, à l'appel | décoché |
 | | **Me montrer qui n'est pas prêt, et pourquoi** : le panneau du chef de raid et des assistants | décoché |
@@ -701,6 +709,7 @@ une option pour savoir ce qu'elle fait.
 | `/pp groupes` | ouvrir les groupes de la guilde, dans la recherche de groupe |
 | `/pp meneur` | ouvrir les invitations de raid, dans la fenêtre Social |
 | `/pp appel` | revoir le dernier appel, ou fermer son panneau (chef de raid et assistants) |
+| `/pp butin` | revoir le butin du dernier boss de raid, ou fermer sa fenêtre |
 | `/pp banque` | ouvrir ou fermer la fenêtre des banques |
 | `/pp banque texte` | les mêmes banques, en texte |
 | `/pp nouveautes` | rouvrir la fenêtre des nouveautés |
@@ -818,7 +827,7 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
   The reminder to repair when you enter a raid; the **raid tools bar** (marks, ground markers,
   ready check, pull, pings); the **missing buffs**, announced at the ready check; **your
   buffs**, and who is missing them; **who isn't ready**, for the raid leader; **your consumables**, checked at the ready check; the **Tarnished Undermine Real** left on a dungeon
-  boss.
+  boss; the **loot** of raid bosses, shown to everyone.
 - **Versions**, for the leadership: who has which version of the addon, and who to follow up.
 - **Level 60**: when a guildmate reaches it, a line in your chat and a fanfare.
 - **The guild on the world map**: how many guildmates are online in each zone, and who.
@@ -1284,6 +1293,13 @@ chat line and a sound. It leaves during the next fights; a right click hides it,
 already reminds you, you only get the icon on top. Nothing is looted for you, nor sent. To turn it off: the
 **Raids and dungeons** page.
 
+**The boss's loot.** In a raid, as soon as a member with this helper opens a boss's loot, a small window shows everyone who has it
+what dropped, rare or better: the icon, the name, and how many. Hover an item to see it;
+Shift-click links it, Ctrl-click tries it on. The list fills in as other corpses are opened: it's what was **seen so
+far**. **Post to raid** writes it in chat, once for everyone; nothing is written there without that click. The window
+closes at the next boss or with a right click; Alt + left-click moves it, and `/pp loot` opens it again. It loots nothing and
+changes nothing about rolls or who gets what. To turn it off: the **Raids and dungeons** page.
+
 **Your preparation at the ready check.** In a raid, at each ready check, a panel above the
 game's window tells you what is active and for how long, what is waiting in your bags and what is
 missing: flask, food, elixirs, an oil, stone or poison on each weapon. The Healthstone can be
@@ -1415,6 +1431,7 @@ option to learn what it does.
 | | **Warn me to repair** when you enter a raid | ticked |
 | | **Durability threshold**: below 25%, 50% or 75% | below 50% |
 | | **Remind me of a Real left on a boss** | ticked |
+| | **Show the boss's loot**, in a raid | ticked |
 | | **Announce missing buffs to the group**, at the ready check | unticked |
 | | **Show me who is missing my buffs**, at the ready check | unticked |
 | | **Show me who isn't ready, and why**: the raid leader's and assistants' panel | unticked |
@@ -1447,6 +1464,7 @@ option to learn what it does.
 | `/pp groups` | open guild groups, in the group finder |
 | `/pp lead` | open raid invites, in the Social window |
 | `/pp check` | see the last ready check again, or close its panel (raid leader and assistants) |
+| `/pp loot` | see the last raid boss's loot again, or close its window |
 | `/pp bank` | open or close the bank window |
 | `/pp bank text` | the same banks, as text |
 | `/pp whatsnew` | open the What's new window again |

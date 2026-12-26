@@ -616,8 +616,8 @@ function Row.PlaceMoved(f)
 end
 
 -- `key`: where its place is saved; `placed`: puts it at its place, after a drop;
--- `dismiss`: the right click.
-function Row.Handle(f, key, placed, dismiss)
+-- `dismiss`: the right click, `hides` what it says (the ready check's by default).
+function Row.Handle(f, key, placed, dismiss, hides)
     f.place = key
     f:SetMovable(true)
     f:SetClampedToScreen(true)
@@ -652,7 +652,7 @@ function Row.Handle(f, key, placed, dismiss)
         if self.moving then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(L("PANEL_MOVE"), 1, 1, 1)
-        GameTooltip:AddLine(L("PANEL_HIDE"), 1, 1, 1)
+        GameTooltip:AddLine(L(hides or "PANEL_HIDE"), 1, 1, 1)
         if Row.Moved(self) then GameTooltip:AddLine(L("PANEL_BACK"), 1, 1, 1) end
         GameTooltip:Show()
     end)

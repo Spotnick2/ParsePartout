@@ -14,6 +14,9 @@ Release notes are in French first, then English.
 - **Dans la fenêtre de guilde,** le bouton **Aperçu** devient un menu : **Annuaire**, **Aperçu**, **Progression**.
 - **Demander un artisan sans lien :** après `!pp artisan`, le nom complet de l'objet suffit, en français ou en
   anglais, avec ou sans majuscules et accents. Un nom inconnu reçoit une réponse qui le dit.
+- **Le butin des boss de raid :** dès qu'un membre du raid ouvre le butin d'un boss, une petite fenêtre montre ce
+  qui est tombé à tous ceux qui ont activé les **aides de raid et de donjon**. Un bouton le publie dans la discussion du raid,
+  jamais de lui-même. La commande `/pp butin` la rouvre. Pour la masquer : Options > Parse Partout > **Raid et donjons**.
 - **Corrigé :** après la question sur le partage de la banque d'un core, **Quitter le jeu** pouvait être bloqué.
 
 ---
@@ -27,6 +30,9 @@ Release notes are in French first, then English.
 - **In the guild window,** the **Overview** button is now a menu: **Directory**, **Overview**, **Progress**.
 - **Ask for a crafter without a link:** after `!pp craft`, the item's full name is enough, in
   French or English, with or without capitals and accents. A name it doesn't know gets an answer saying so.
+- **Raid bosses' loot:** as soon as a raid member opens a boss's loot, a small window shows what dropped to
+  everyone who turned on the **raid and dungeon helpers**. A button posts it in raid chat, never by itself. The command `/pp loot` opens it
+  again. To hide it: Options > Parse Partout > **Raids and dungeons**.
 - **Fixed:** after the question about sharing a core's bank, **Exit Game** could be blocked.
 
 ## v1.15.0

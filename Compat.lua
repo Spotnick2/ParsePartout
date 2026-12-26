@@ -486,6 +486,16 @@ function API.ChatLockdown()
     return not (ok and not API.IsSecret(v) and v == false)
 end
 
+-- Whether the player is in a group of that kind now: "RAID", or "PARTY" for a
+-- party that isn't a raid (#213). Unreadable: no.
+function API.InGroupOf(channel)
+    local okR, raid = pcall(IsInRaid)
+    if not okR or API.IsSecret(raid) then return false end
+    if channel == "RAID" then return raid == true end
+    local okG, group = pcall(IsInGroup)
+    return channel == "PARTY" and raid ~= true and okG and not API.IsSecret(group) and group == true
+end
+
 -- One line to the player's group (#205, the ready check's report): RAID or
 -- PARTY only, never GUILD, a channel or a whisper. The lockdown read first.
 -- True, or false and why: "channel", "lockdown", "raised" (recorded).

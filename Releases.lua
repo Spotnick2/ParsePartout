@@ -11,6 +11,7 @@ ParsePartout.RELEASES = {
             "• |cffe8b03aUne équipe compte les logs envoyés sous son nom :|r choisissez votre équipe en envoyant un log à Warcraft Logs, sinon il ne compte que pour la guilde.",
             "• |cffe8b03aDans la fenêtre de guilde,|r le bouton |cffe8b03aAperçu|r devient un menu : |cffe8b03aAnnuaire|r, |cffe8b03aAperçu|r, |cffe8b03aProgression|r.",
             "• |cffe8b03aDemander un artisan sans lien :|r après |cffa8d8f0!pp artisan|r, le nom complet de l'objet suffit, en français ou en anglais, avec ou sans majuscules et accents. Un nom inconnu reçoit une réponse qui le dit.",
+            "• |cffe8b03aLe butin des boss de raid :|r dès qu'un membre du raid ouvre le butin d'un boss, une petite fenêtre montre ce qui est tombé à tous ceux qui ont activé les |cffe8b03aaides de raid et de donjon|r. Un bouton le publie dans la discussion du raid, jamais de lui-même. La commande |cffa8d8f0/pp butin|r la rouvre. Pour la masquer : Options > Parse Partout > |cffe8b03aRaid et donjons|r.",
             "• |cffe8b03aCorrigé :|r après la question sur le partage de la banque d'un core, |cffe8b03aQuitter le jeu|r pouvait être bloqué.",
         },
         en = {
@@ -18,6 +19,7 @@ ParsePartout.RELEASES = {
             "• |cffe8b03aA team counts the logs uploaded under its name:|r pick your team when you upload a log to Warcraft Logs, or it counts only for the guild.",
             "• |cffe8b03aIn the guild window,|r the |cffe8b03aOverview|r button is now a menu: |cffe8b03aDirectory|r, |cffe8b03aOverview|r, |cffe8b03aProgress|r.",
             "• |cffe8b03aAsk for a crafter without a link:|r after |cffa8d8f0!pp craft|r, the item's full name is enough, in French or English, with or without capitals and accents. A name it doesn't know gets an answer saying so.",
+            "• |cffe8b03aRaid bosses' loot:|r as soon as a raid member opens a boss's loot, a small window shows what dropped to everyone who turned on the |cffe8b03araid and dungeon helpers|r. A button posts it in raid chat, never by itself. The command |cffa8d8f0/pp loot|r opens it again. To hide it: Options > Parse Partout > |cffe8b03aRaids and dungeons|r.",
             "• |cffe8b03aFixed:|r after the question about sharing a core's bank, |cffe8b03aExit Game|r could be blocked.",
         },
     },
