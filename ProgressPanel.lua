@@ -49,31 +49,14 @@ end
 -- The address to copy: an addon can't open a browser
 --------------------------------------------------------------------------------
 
--- A box of our own, never a StaticPopup: an addon's use of that shared pool
--- taints it, and the player's Quit then fails at ForceQuit() (measured on
--- 1.60.1.70205; Codex on #299). A child of the view: it goes with it.
+-- A child of the view: it goes with it.
 local function closeCopy()
     if copy then copy:Hide() end
 end
 
 local function buildCopy()
-    copy = CreateFrame("Frame", nil, frame)
-    copy:Hide()
-    copy:SetFrameStrata("DIALOG")
-    copy:SetSize(Panel.COPY_W, Panel.COPY_H)
+    copy = Annuaire.Box(nil, frame, Panel.COPY_W, Panel.COPY_H)
     copy:SetPoint("CENTER", frame, "CENTER", 0, 0)
-    copy:EnableMouse(true)              -- nothing under it is clicked through it
-    local edge = copy:CreateTexture(nil, "BACKGROUND", nil, 0)
-    edge:SetAllPoints(copy)
-    edge:SetColorTexture(unpack(GUILD_COLOR))
-    local bg = copy:CreateTexture(nil, "BACKGROUND", nil, 1)
-    bg:SetPoint("TOPLEFT", copy, "TOPLEFT", 1, -1)
-    bg:SetPoint("BOTTOMRIGHT", copy, "BOTTOMRIGHT", -1, 1)
-    bg:SetColorTexture(0.07, 0.07, 0.08, 1)
-    copy.text = Annuaire.Font(copy, "GameFontHighlight", "CENTER")
-    copy.text:SetWordWrap(true)
-    copy.text:SetPoint("TOPLEFT", copy, "TOPLEFT", 16, -14)
-    copy.text:SetPoint("TOPRIGHT", copy, "TOPRIGHT", -16, -14)
     copy.box = CreateFrame("EditBox", nil, copy, "InputBoxTemplate")
     copy.box:SetAutoFocus(false)
     copy.box:SetHeight(20)

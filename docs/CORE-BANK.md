@@ -155,18 +155,19 @@ client's guild name folded the same way (Codex on #192: a lead may type « coffr
 - Back home, a snapshot is announced only if its guild is still its team's resolved assignment.
 
 **Consent on the bank alt (F2, F13).** Neither a default nor a lead's free text alone exports a
-guild's bank. The first time a bank alt opens a vault in a guild `bankSources` names, a native
-popup asks once per account: « Partager la banque de Parse Orange avec le core Orange ? Oui /
+guild's bank. The first time a bank alt opens a vault in a guild `bankSources` names, a box of
+ours asks once per account: « Partager la banque de Parse Orange avec le core Orange ? Oui /
 Non ».
 - The answer is saved as `ParsePartoutDB.bankConsent[guild name] = { team, allowed }`, bound to
   **the guild and the core it was asked for**, and changed on the Options page.
-- Only Oui and Non answer it. Escape closes it unanswered (`noCancelOnEscape`: on 71427,
-  `StaticPopup_CallEscapeHandler` calls `OnCancel` with "clicked" otherwise), and so does turning
+- Only Oui and Non answer it. Escape closes it unanswered (`UISpecialFrames`), and so does turning
   the switch off, which hides it; a click that lands while the switch is off saves nothing
   (Codex on #192).
 - Recording, and the first announcement of a snapshot recorded here, both need the saved team to
   be the guild's resolved team. A guild moved to another core asks again. A lead change within
   the same core doesn't.
+- The question is a frame of ours (`Annuaire.Box`), never a `StaticPopup`: an addon's use of that
+  shared pool breaks the player's Quit (#302).
 - Parse Partout's own bank needs no consent: it is the guild's.
 
 ## 5. Recording a bank (`BankRecord.lua`, in the main addon)
@@ -745,7 +746,7 @@ only between the owner's own characters, never on GUILD or a channel.
   - at Parse Partout's vault (one viewable tab): `/reload`, then `ParsePartoutDB.banks` holds
     `guild#<rank>` with the right items and gold, and nothing shows in Bugsy;
   - a lead names its core's bank guild on « Banques »; another client's `bankSources` follows;
-  - the bank alt at that guild's vault: the popup once, Oui, the snapshot `core:<team>`;
+  - the bank alt at that guild's vault: the question once, Oui, the snapshot `core:<team>`; then Quit and its Cancel still working;
   - a vault with two viewable tabs records nothing, and `/pp erreurs` says so;
   - **once a guild has two tabs**, the banque procedure at rev 2 or later (section 9) before the
     multi-tab gate is lifted, in its own change.

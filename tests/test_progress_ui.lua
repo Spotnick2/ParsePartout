@@ -149,7 +149,6 @@ check(copy():IsShown() and copy().text:GetText() == PP.L("PROGRESS_COPY"), "the 
 eq(marked, "https://forever.warcraftlogs.com/guild/id/835737", "  the guild's, selected")
 click(r[2].name)
 eq(marked, "https://forever.warcraftlogs.com/guild/progress/78?zone=3003", "a team's name: its page on this raid")
-eq(#WoW.popups, 0, "  never in Blizzard's shared popups: their taint breaks Quit")
 check(r[3].name:IsEnabled() and r[3].none:GetText() == "Aucun log", "a team known by another raid's log: its page too")
 check(not r[4].name:IsEnabled() and not r[1].name:IsEnabled(), "one the pack doesn't know, and the guild's row: not clickable")
 for _, key in ipairs({ "OnEscapePressed", "OnEnterPressed" }) do

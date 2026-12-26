@@ -12,8 +12,9 @@ Release notes are in French first, then English.
 - **Une équipe compte les logs envoyés sous son nom :** choisissez votre équipe en envoyant un log à Warcraft
   Logs, sinon il ne compte que pour la guilde.
 - **Dans la fenêtre de guilde,** le bouton **Aperçu** devient un menu : **Annuaire**, **Aperçu**, **Progression**.
-- **`!pp artisan` comprend un nom écrit :** plus besoin du lien de l'objet. Son nom complet suffit, en français ou en
+- **Demander un artisan sans lien :** après `!pp artisan`, le nom complet de l'objet suffit, en français ou en
   anglais, avec ou sans majuscules et accents. Un nom inconnu reçoit une réponse qui le dit.
+- **Corrigé :** après la question sur le partage de la banque d'un core, **Quitter le jeu** pouvait être bloqué.
 
 ---
 
@@ -24,8 +25,9 @@ Release notes are in French first, then English.
 - **A team counts the logs uploaded under its name:** pick your team when you upload a log to Warcraft Logs,
   or it counts only for the guild.
 - **In the guild window,** the **Overview** button is now a menu: **Directory**, **Overview**, **Progress**.
-- **`!pp craft` understands a typed name:** no need for the item's link any more. Its full name is enough, in
+- **Ask for a crafter without a link:** after `!pp craft`, the item's full name is enough, in
   French or English, with or without capitals and accents. A name it doesn't know gets an answer saying so.
+- **Fixed:** after the question about sharing a core's bank, **Exit Game** could be blocked.
 
 ## v1.15.0
 
