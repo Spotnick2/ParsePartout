@@ -43,6 +43,7 @@ BankTabs.lua
 CraftersData.lua
 CraftersSlots.lua
 CraftersNeeds.lua
+CraftersNames.lua
 Crafters.lua
 Roster.lua
 Armory.lua
