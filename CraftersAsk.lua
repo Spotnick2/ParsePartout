@@ -34,11 +34,12 @@ function CA.Key(rest)
     end
 end
 
--- A typed name as it is compared: no case, no accents, anything but letters
--- and digits a space; the client shortens some French enchantments' first word.
+-- A typed name as it is compared: its letters and digits alone, no case, no
+-- accents, no signs, no spaces, so "d'agilité", "d agilite" and "dagilite" are
+-- one (Codex on #305); the client shortens some French enchantments' first word.
 function CA.Fold(s)
-    s = PP.Directory.Fold(s):gsub("[^a-z0-9]+", " "):gsub("^ ", ""):gsub(" $", "")
-    return (s:gsub("^ench ", "enchantement "))
+    s = PP.Directory.Fold(s):gsub("[^a-z0-9]+", " "):gsub("^ ", "")
+    return (s:gsub("^ench ", "enchantement"):gsub(" ", ""))
 end
 
 -- A question without a link: "n" and the folded name, or nil for none, a
