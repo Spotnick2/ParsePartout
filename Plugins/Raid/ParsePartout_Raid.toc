@@ -34,3 +34,8 @@ LeadDemo.lua
 RealData.lua
 Real.lua
 RealLive.lua
+BossData.lua
+Loot.lua
+LootPanel.lua
+LootLive.lua
+LootDemo.lua

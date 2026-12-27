@@ -397,6 +397,10 @@ page("OPTIONS_RAID", function(f)
     Kit.Check(dungeons, { name = "raidReal", text = "OPTIONS_RAID_REAL", tip = "OPTIONS_RAID_REAL_HINT",
         get = ticked("raidReal"), set = S.SetRaidReal, enabled = raidOn })
 
+    local boss = Kit.Panel(body, "OPTIONS_RAID_BOSS")
+    Kit.Check(boss, { name = "raidLoot", text = "OPTIONS_RAID_LOOT", tip = "OPTIONS_RAID_LOOT_HINT",
+        note = "OPTIONS_RAID_LOOT_NOTE", get = on("raidLoot"), set = S.SetRaidLoot, enabled = raidOn })
+
     local ready = Kit.Panel(body, "OPTIONS_RAID_CHECK")
     Kit.Check(ready, { name = "raidReadyReport", text = "OPTIONS_RAID_REPORT", tip = "OPTIONS_RAID_REPORT_HINT",
         note = "OPTIONS_RAID_REPORT_NOTE", get = ticked("raidReadyReport"), set = S.SetRaidReadyReport, enabled = raidOn })

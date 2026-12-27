@@ -74,7 +74,17 @@ local function guardable(ctl, prio)
     return type(p) == "table" and type(p.ByName) == "table" and type(p.Ring) == "table"
 end
 
-local function guardQueued(ctl, prio, text, target, guild, still, held)
+-- Who a channel may send for, now: the guild's key on GUILD and WHISPER, only
+-- Parse Partout's; on RAID and PARTY the group itself, guests of another guild
+-- included (docs/RAID-HELPERS.md 3.5, #213). nil: not now. A message leaves only
+-- while this answers what it did when it was handed over.
+local function standing(channel)
+    if channel == "RAID" or channel == "PARTY" then return API.InGroupOf(channel) and channel or nil end
+    local guild = API.GuildKey()
+    return guild == PP.Directory.GUILD_NAME and guild or nil
+end
+
+local function guardQueued(ctl, prio, text, channel, target, who, still, held)
     local p = type(ctl.Prio) == "table" and ctl.Prio[prio]
     local pipe = type(p) == "table" and type(p.ByName) == "table" and p.ByName[Comm.QUEUE]
     local msg = type(pipe) == "table" and pipe[#pipe]
@@ -82,7 +92,7 @@ local function guardQueued(ctl, prio, text, target, guild, still, held)
     local send = msg.f
     msg.f = function(...)
         if held.over then return false end
-        if guild == nil or API.GuildKey() ~= guild then return false end
+        if standing(channel) ~= who then return false end
         if still and not still() then held.stale = true; return false end
         return send(...)
     end
@@ -94,8 +104,8 @@ local function pace()
     local m = table.remove(paced, 1)
     if not m then pacing = false return end
     if not m.held.over then
-        if m.guild == nil or API.GuildKey() ~= m.guild then
-            m.finish(false, "guild")
+        if standing(m.channel) ~= m.who then
+            m.finish(false, m.who == m.channel and "group" or "guild")
         elseif m.still and not m.still() then
             m.finish(false, "stale")
         else
@@ -126,14 +136,15 @@ function Comm.Send(text, channel, target, done, still, prio)
     -- Only from inside Parse Partout, read live: the roster the protocol
     -- checks is a read behind a guild change for up to a second (Codex, #21).
     -- Both send paths; a queued message is checked again when it leaves.
-    local guild = API.GuildKey()
-    if guild == nil or guild ~= PP.Directory.GUILD_NAME then return finish(false, "guild") end
+    -- On RAID and PARTY, only in such a group (standing, above).
+    local who = standing(channel)
+    if not who then return finish(false, (channel == "RAID" or channel == "PARTY") and "group" or "guild") end
     if still and not still() then return finish(false, "stale") end
     local ctl = rawget(_G, "ChatThrottleLib")
     if type(ctl) == "table" and type(ctl.SendAddonMessage) == "function" then
         if not guardable(ctl, prio) then
             paced[#paced + 1] = { text = text, channel = channel, target = target, finish = finish, still = still,
-                                  guild = guild, held = held }
+                                  who = who, held = held }
             if done then C_Timer.After(Comm.SEND_TIMEOUT, function() finish(false, "timeout") end) end
             if not pacing then pacing = true; pace() end
             return
@@ -141,7 +152,7 @@ function Comm.Send(text, channel, target, done, still, prio)
         local ok = pcall(ctl.SendAddonMessage, ctl, prio, Wire.PREFIX, text, channel, target, Comm.QUEUE,
             function(_, didSend, result) finish(didSend == true, held.stale and "stale" or result) end)
         if not ok then return finish(false, "error") end
-        if not called then guardQueued(ctl, prio, text, target, guild, still, held) end
+        if not called then guardQueued(ctl, prio, text, channel, target, who, still, held) end
         if done then C_Timer.After(Comm.SEND_TIMEOUT, function() finish(false, "timeout") end) end
         return
     end

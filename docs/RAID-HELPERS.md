@@ -64,7 +64,7 @@ it, because they're used in town.
 | 5. Dungeon and gear | #201, #200 | Independent and local; #201 follows GlassPearls' measured behaviour (section 11), #200 needs its generator. Either can move forward whenever a raid step waits for a measurement. |
 | 6. Cooldowns and recovery | #199, then #212, #202 | M8 closed the caster's announcement (M7) **during a boss** (2026-12-20), so #199 needs another design. #202 can stay local: each client sees a member come back to life by its own poll (M9) and sends nothing. #212 opens after the wipe (M10): it sends once the Chat restriction clears, and **delivery then is unmeasured** (M8), its first in-game check. |
 | 7. Healer mana | #204 | Display only (section 1): bars, and a colour or alpha curve for the threshold. M5 (2026-12-20): the assigned role is plain on `raidN`, and the alpha path takes on every member. |
-| 8. Plans and loot | #209, #210, #211, #213 | The largest: saved plans, revisions over the wire, timed prompts, one loot announcer. M10, M3 and M12 are measured (2026-12-20) and hold: plans go out before the pull, #213's list after the kill, once the Chat restriction clears. **Delivery at both moments is unmeasured** (M8 sent nothing between pulls): each one's first in-game check. |
+| 8. Plans and loot | #209, #210, #211, #213 | The largest: saved plans, revisions over the wire, timed prompts, one loot announcer. M10, M3 and M12 are measured (2026-12-20) and hold: plans go out before the pull, #213's list after the kill, once the Chat restriction clears. **Sends are accepted 5 s after a kill** (M8b, 19 of 19, 2026-12-20); another client's receipt is each one's first in-game check. #213 needs no announcer: section 14. |
 | 9. Judgement of Wisdom | #203 | **Not possible** (M11, 2026-12-20): the target's debuffs can't be read at a boss, and the paladin's own client can't announce its cast on RAID there either (M8). Closed as not planned. |
 
 ### Track 2: outside the plugin
@@ -1590,3 +1590,97 @@ and 40 members, the result never refreshed, off inert. Mutation-tested. The repo
    the timeout; nothing in a dungeon.
 3. A second check started while the first runs: the panel starts again and ends with the second.
 4. A raid night: ten or twenty members, an assistant, a check at a boss.
+
+## 14. Step 8a: the boss's loot, shown to the raid (#213)
+
+The owner's decisions (2026-12-26): on by default inside the module (itself opt-in, #291); nothing posted by
+itself, a button for the raid chat; the next raid is the first real test, so everything else is testable before it.
+
+### 14.1 What it shows
+
+« Butin du boss »: the boss's name, then a line per item, its icon, its link in its quality's colour and « ×2 »
+for identical copies. A hover shows the item, Shift and Ctrl link it or try it on. The panel is dressed, moved and hidden
+as the ready check's (`Row.Handle`: Alt and a drag, a right click, Alt and a right click). « Publier dans le raid »
+at its foot. `/pp butin` (`/pp loot`) shows the session's newest list again, or hides it.
+
+- **Items only**, of quality rare or better (`Loot.QUALITY`): no money, no currency, no ordinary trash.
+- **It opens** when a kill's first item is known, outside combat (else at its end), and fills in as other corpses
+  are opened. Hidden by the player, more items of the same kill don't bring it back. It closes on the next pull.
+- **« Vu jusqu'ici »**, under the title, always: nobody can tell what was taken before the first look, or that
+  every corpse was opened (Codex F3), so no list ever says it's complete.
+
+### 14.2 Whose loot it is
+
+Measured on two raid nights (M12): the windows opened 3 to 50 s after a kill; one kill (3485) had **three corpses
+with an item each**. Creature GUIDs are plain in the loot window, though secret on units (M6c).
+
+- **A kill** is the encounter's id and the GUID's zone UID (its fifth field: the instance's own copy), so a kill in
+  another raid group's instance, or next week's, is another list. A list holds its **sources**, by GUID. That field
+  is an assumption until the raid (14.6).
+- **After `ENCOUNTER_END` with success 1**, and until the next `ENCOUNTER_START` or `Loot.OPEN` (5 min), a source is
+  this kill's when it's a chest (a `GameObject`), or an NPC seen in that encounter's fights (`BossData.lua`, bosses and adds).
+- **Otherwise** (the kill missed, or looted later) only an encounter's *boss* counts. Four of Hyjal's council (3347) also
+  fight in 3337: such a one is the encounter's this client saw killed, if it saw only one of them, else nobody's.
+- **Accepted (Codex F2):** a chest left behind, opened within 5 min of the *next* boss's kill, is listed under that one: nothing
+  says whose a chest is. A wrong name on a real drop, against no list at all from a boss whose loot is in a chest. An add's
+  corpse counts for the same reason: which corpse holds a fight's loot isn't known for every boss (3342 is healed, not killed).
+- **Two clients can disagree** (Codex on #306): one opened the chest after its own kill, the other first opened it after the next.
+  So each claim carries its kill's server time (0 for a boss of one encounter only), and **the earliest kill's holds**, then the
+  lowest encounter id: the same answer everywhere, in any order. A source whose claim changes moves to the other list with its copies and
+  what was posted of it. Who hears a later claim says the earlier one again, or the other would never learn:
+  who opened it at once, who only heard of it (the opener may have left) 1 to 5 s later, unless another said it first.
+- **`BossData.lua`** is generated by `Tools/boss_npcs.py` from public logs through the shared `wcl.py`: NPC ids alone, no player,
+  no report code. An add counts when most kills had it.
+
+### 14.3 Shared, with no election
+
+The issue proposed one claimed announcer. The window doesn't need one: a list is a **merge**, so two senders do no harm.
+
+- Whoever reads a source sends what they saw of it on the group's channel, `RAID` or `PARTY`, unless messages already
+  said all of it. So a second opener, or the same one again, sends nothing.
+- **The merge** is per source and item: the larger of the two counts. Two copies in one corpse stay two; the same
+  corpse read twice stays one. Any order, any repeat, any loss gives the same list or a shorter one.
+- **Wire:** `BL <protocol> <encounter>[@<kill time>] <source GUID> <item>*<count> ...`. A long list is several messages, each complete in
+  itself, packed against `Wire.Encode`'s real 255 bytes. An item is the banks' key (`Bank.ItemKey`: its id, `:` and its suffix), never its text: each client names it in its
+  own language. A row with several sources gives each its own count.
+- **A link not there yet** is asked again at the client's second `LOOT_READY`, at `LOOT_OPENED` and once 0.5 s later.
+  GlassPearls' faster loot is read before it takes a row (`RealLive.lua`'s hook).
+- **Sent once the chat lockdown is off** (looked at each second, 30 s at most), and tried again twice when refused. `still()` asks again as
+  a message leaves: the activation, the group number, the pull, the lockdown. **A pull drops what wasn't sent**, what the throttle holds included.
+- `Comm.Send` learns the group channels, as section 3.5 has it, with a group number in `still()`.
+- **Received** only on RAID or PARTY, from a member of the group by name, the GUID's and items' shapes and the counts checked
+  and bounded before anything changes. After a pull it still merges, for `/pp butin`, and opens nothing.
+- **Leaving or joining a group, leaving the raid, the switch off:** every list forgotten.
+
+### 14.4 The raid chat
+
+Only a click on the button posts, by any member, in the guild's language (`PP.LComm`): the boss, then the links,
+split between two links at 255 bytes. Then `BP`, written as `BL` is, a message a source, tells the others what is
+in the chat: for each item in the lines that left, every copy known of it on that source (Codex F5, F8), merged like the rest, in any order. The button is live while a copy known isn't
+posted, and posts those alone; else it's greyed, « Publié ». Any member may post, not only the first opener (the owner's button). Two
+clicks in the same instant can post twice: accepted. Nothing is ever posted by itself.
+
+**What another addon posted counts too** (the owner, 2026-12-26). A master looter's Gargul writes each epic's link in the raid's chat,
+one line a copy, as they open the corpse. So every client reads the group's chat (`RAID`, its leader and warnings; `PARTY` only in a
+party) from the kill on, and each item linked there is a copy posted, « x2 » after it two: the button posts what's left (the rares), or is greyed. By the link,
+never the addon's name, so any addon or a link by hand counts. A line often comes before the list: the kill keeps its links. The larger of
+the chat's count and the `BP` counts' sum holds, as our own lines are read there too.
+- **Accepted:** « need [item]? » counts as posted, and a copy linked twice hides a second one. A line stays with the kill it was read after, even if the chest it names moves to an earlier one's list. A post before the master looter's look is
+  repeated by Gargul. After a `/reload`, the links before the list are lost.
+- The chat's text is secret under the chat lockdown (a boss fight), and skipped. Read in a raid after a kill: unmeasured.
+
+### 14.5 In the plugin
+
+**`BossData.lua`** (generated), **`Loot.lua`** (pure, every client call injected), **`LootPanel.lua`** (the drawing),
+**`LootLive.lua`** (events, transport, the chat), **`LootDemo.lua`** (`/pp demo butin`, dev builds, invented). Raids only;
+`/pp butin partout` (dev builds, the session only) adds dungeons, whose bosses are RealData's, for the owner's two clients. Its
+switch `raidLoot`, on by default. Off: no event, no message handled or sent, no window. Nothing is saved: a `/reload` forgets.
+
+### 14.6 In game (its PR)
+
+Before a raid: 1. `/pp demo butin`: the look, both languages, the move and the hide. 2. Both clients, `/pp butin partout`,
+a dungeon boss under group loot: each opens the corpse, one list, no doubled item, on both. 3. The button there: one post, the
+other client's greyed. 4. The switch off: nothing.
+At a raid: 5. A member's window beside the master looter's: the same items (**unmeasured**: every read so far is one
+client's). 6. A kill with a chest, and one with several corpses. 7. The button in a raid instance. 8. A master looter with Gargul: once it
+has posted, the button offers only what it left out.

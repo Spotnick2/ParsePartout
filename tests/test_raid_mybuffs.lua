@@ -198,6 +198,7 @@ end
 local PP = loadAddon({ plugins = true })
 local S = PP.Settings
 S.SetRaidRepair(false)
+S.SetRaidLoot(false)
 S.SetRaidConsumables(false)
 
 local LONG = 10000

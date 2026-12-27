@@ -57,7 +57,7 @@ local where = { open = 1, whatsNewOpen = 1, minimap = 1, language = 1, commLangu
     alts = 3, chatMains = 3, chatMainsWhere = 3, chatMainsPresence = 3, chatMainsFormat = 3,
     groupBoard = 4, groupChat = 4, groupSound = 4, groupListedChat = 4, groupListedToast = 4, groupListedCombat = 4,
     coreInvite = 5, coreInviteWhisper = 5, coreInviteGuild = 5, coreInviteSwap = 5, coreInviteDelay = 5,
-    raidHelpers = 6, raidRepair = 6, raidThreshold = 6, raidReal = 6, raidReadyReport = 6, raidMyBuffs = 6, raidLeadPanel = 6,
+    raidHelpers = 6, raidRepair = 6, raidThreshold = 6, raidReal = 6, raidLoot = 6, raidReadyReport = 6, raidMyBuffs = 6, raidLeadPanel = 6,
     raidLeadFortitude = 6, raidLeadWild = 6, raidLeadIntellect = 6, raidLeadBlessing = 6, raidLeadFood = 6, raidLeadFlasks = 6,
     raidTools = 8, raidToolsMarks = 8, raidToolsPull = 8, raidToolsPings = 8, raidToolsKeybinds = 8, raidToolsPingInvert = 8, raidToolsLock = 8, raidToolsRaid = 8, raidToolsRows = 8,
     raidToolsIconSize = 8, raidToolsIconPadding = 8,

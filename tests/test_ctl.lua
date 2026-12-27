@@ -61,6 +61,36 @@ eq(#sent, 0, "out of the guild by then: the queued GUILD query never leaves")
 eq(got and got[1], false, "  reported unsent")
 WoW.guild.name = WoW.guild.wasName
 
+-- RAID and PARTY answer to the group, not the guild (#213): a guest of another
+-- guild sends there, and a message queued leaves only while the group is that one.
+local BL = Wire.Encode("BL", "1", "1", "x", "5*1")
+local function group(raid) WoW.group = raid ~= nil and { raid = raid, units = { { guid = "Player-1-00000002", name = "B" } } } or nil end
+local function direct1(channel)
+    local r
+    Comm.Send(BL, channel, nil, function(ok, code) r = tostring(ok) .. "/" .. tostring(code) end)
+    return r
+end
+group(nil)
+eq(direct1("RAID"), "false/group", "alone: nothing on RAID")
+eq(direct1("PARTY"), "false/group", "  nor on PARTY")
+group(false)
+eq(direct1("RAID"), "false/group", "a party: nothing on RAID")
+group(true)
+eq(direct1("PARTY"), "false/group", "a raid: nothing on PARTY")
+WoW.guild.wasName, WoW.guild.name = WoW.guild.name, "Autre Guilde"
+sent, got = queued(BL, "RAID")
+eq(#sent, 1, "a guest of another guild, in a raid: it leaves")
+eq(sent[1] and sent[1].chatType, "RAID", "  on RAID")
+eq(direct1("GUILD"), "false/guild", "  never on GUILD")
+WoW.guild.name = WoW.guild.wasName
+sent, got = queued(BL, "RAID", nil, function() group(nil) end)
+eq(#sent, 0, "the raid left by then: the queued message never leaves")
+eq(got and got[1], false, "  reported unsent")
+group(true)
+sent = queued(BL, "RAID", nil, function() group(false) end)
+eq(#sent, 0, "  a party by then: nor")
+group(nil)
+
 -- The sender's own still() is asked again as the message leaves (#3: a hello
 -- must not leave in combat or after a loading screen).
 local allowed = true
@@ -161,6 +191,16 @@ WoW.guild.name = WoW.guild.wasName
 check(reports[5] and reports[5][1] == false and reports[5][2] == "guild", "  one whose guild changed before it left: never sent")
 WoW.advance(Comm.PACE)
 check(reports[6] and reports[6][1] == true, "  the next one, back home, leaves")
+do  -- the pacer checks the group too (#213)
+    local r = {}
+    group(true)
+    for i = 1, 3 do Comm.Send(BL, "RAID", nil, function(ok, code) r[i] = tostring(ok) .. "/" .. tostring(code) end) end
+    WoW.advance(Comm.PACE)
+    group(nil)
+    WoW.advance(Comm.PACE * 3)
+    eq(tostring(r[1]):sub(1, 4), "true", "the pacer, on RAID: sent")
+    eq(r[3], "false/group", "  the group left before it goes: never sent")
+end
 -- Outer tables like v32's, another version or no Enqueue of its own: not
 -- verified, so the pacer sends (Codex on #180).
 for _, fake in ipairs({
