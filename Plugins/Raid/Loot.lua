@@ -8,9 +8,12 @@
 -- to be elected to announce it, and any order, repeat or loss is harmless.
 -- Nobody can tell that a list is complete, so nothing here says so.
 --
--- Wire: BL <protocol> <encounter> <source GUID> <item>*<count> ...
---       BP <protocol> <encounter> <zone UID> <item>*<total> ...   (posted in chat, the list's
---       cumulative total, so a second copy posted later says 2)
+-- Clients can disagree on whose a source is (a chest opened after the next
+-- kill). Each says since when it has its claim, the kill's server time, and the
+-- earliest kill's holds everywhere (section 14.2).
+--
+-- Wire: BL <protocol> <encounter>[@<kill time>] <source GUID> <item>*<count> ...
+--       BP, the same: these copies are posted in chat.
 
 local _, ns = ...
 if not ns.ok then return end
@@ -38,15 +41,15 @@ function Loot.Source(guid)
 end
 
 -- d: bosses (ns.BossData), dungeonBoss(npc) (a dungeon's, for the test mode),
---   isSecret(v), now(), itemKey(link) (Bank.ItemKey), encode(kind, ...) (Wire.Encode),
+--   isSecret(v), now(), time() (the server's), itemKey(link) (Bank.ItemKey), encode(kind, ...) (Wire.Encode),
 --   changed(list, fresh) (fresh: its first items, a reason to open the window),
 --   loot = { count(), type(slot), link(slot), info(slot), sources(slot) }.
 function Loot.New(d)
     local C = {}
     local lists, order = {}, {}       -- [key] = list; the keys, oldest first
-    local names, killed = {}, {}      -- [encounter]: its name as the client gave it; seen killed
-    local owner = {}                  -- [source GUID]: the encounter it was first listed under
-    local current                     -- the last kill, until the next pull: { enc, at, chat }
+    local names, killed = {}, {}      -- [encounter]: its name as the client gave it; its kill { enc, at, time, chat }
+    local owner = {}                  -- [source GUID]: whose it is, { enc, time }
+    local current                     -- the last kill, until the next pull
     local pulled = false              -- a boss pulled since, and not killed
 
     -- The encounters each boss NPC fights in.
@@ -72,30 +75,32 @@ function Loot.New(d)
         for _, list in pairs(lists) do
             for _, s in pairs(list.sources) do
                 for item, n in pairs(s.mine) do s.heard[item] = math.max(s.heard[item] or 0, n) end
+                s.again = nil
             end
         end
     end
     function C.Kill(enc, name, success)
         enc, success = plain(enc, "number"), plain(success, "number")
         if not enc or success ~= 1 then return end
-        current, pulled = { enc = enc, at = d.now(), chat = {} }, false
-        killed[enc], names[enc] = true, plain(name, "string")
+        current, pulled = { enc = enc, at = d.now(), time = d.time(), chat = {} }, false
+        killed[enc], names[enc] = current, plain(name, "string")
     end
     function C.Clear()
         lists, order, killed, owner, current, pulled = {}, {}, {}, {}, nil, false
     end
 
-    -- Whose loot a source is: its encounter, or nil (section 14.2).
+    -- Whose loot a source is: its encounter and since when, or nil (section
+    -- 14.2). A time of 0, the strongest: a boss of that encounter alone.
     function C.Encounter(guid)
         local kind, _, id = Loot.Source(guid)
         if not kind then return nil end
-        if owner[guid] then return owner[guid] end
+        if owner[guid] then return owner[guid].enc, owner[guid].time end
         if current and d.now() - current.at <= Loot.OPEN then
             local npcs = d.bosses[current.enc]
-            if kind == "GameObject" or npcs and npcs[id] ~= nil or d.dungeonBoss(id) then return current.enc end
+            if kind == "GameObject" or npcs and npcs[id] ~= nil or d.dungeonBoss(id) then return current.enc, current.time end
         end
         if kind == "GameObject" or not homes[id] then return nil end
-        if #homes[id] == 1 then return homes[id][1] end
+        if #homes[id] == 1 then return homes[id][1], 0 end
         local one
         for _, enc in ipairs(homes[id]) do
             if killed[enc] then
@@ -103,15 +108,15 @@ function Loot.New(d)
                 one = enc
             end
         end
-        return one
+        return one, one and killed[one].time
     end
 
-    local function listOf(enc, zone, make)
+    local function listOf(enc, zone)
         local key = enc .. ":" .. zone
         local list = lists[key]
-        if not list and make then
-            list = { key = key, enc = enc, zone = zone, sources = {}, size = 0, items = {}, posted = {},
-                chat = current and current.enc == enc and current.chat or {} }
+        if not list then
+            list = { key = key, enc = enc, zone = zone, sources = {}, size = 0, items = {},
+                chat = killed[enc] and killed[enc].chat or {} }
             lists[key] = list
             order[#order + 1] = key
             if #order > Loot.LISTS then lists[table.remove(order, 1)] = nil end
@@ -127,27 +132,55 @@ function Loot.New(d)
     end
     C.Total = total
 
-    -- Merges counts into one side of a source ("mine" or "heard"). True when
-    -- the list shows something new.
-    local function merge(enc, guid, side, items)
+    -- A source in its list, made or moved there: the earliest kill's claim holds,
+    -- then the lowest encounter, whatever order the clients learn them in. Also
+    -- the list it left, if any, and whether its list was empty. Nil when the list is full.
+    local function place(enc, time, guid)
         local _, zone = Loot.Source(guid)
-        enc = owner[guid] or enc               -- one source, one list, whoever says otherwise
-        local list = listOf(enc, zone, true)
-        local s = list.sources[guid]
+        local own = owner[guid]
+        if own and (own.time < time or own.time == time and own.enc < enc) then enc, time = own.enc, own.time end
+        local list = listOf(enc, zone)
+        local s, old, fresh = list.sources[guid], nil, #list.items == 0
         if not s then
-            if list.size >= Loot.SOURCES then return false end
-            s = { mine = {}, heard = {} }
-            list.sources[guid], list.size, owner[guid] = s, list.size + 1, enc
+            if list.size >= Loot.SOURCES then return nil end
+            old = own and lists[own.enc .. ":" .. zone]
+            s = old and old.sources[guid]
+            if s then
+                local was, now = old.items, {}
+                old.sources[guid], old.size = nil, old.size - 1
+                for _, item in ipairs(was) do
+                    if total(old, item) > 0 then now[#now + 1] = item end
+                    if (s.mine[item] or s.heard[item]) and total(list, item) == 0 then list.items[#list.items + 1] = item end
+                end
+                old.items = now
+            else
+                s, old = { mine = {}, heard = {}, posted = {} }, nil
+            end
+            list.sources[guid], list.size = s, list.size + 1
         end
-        local fresh, changed = #list.items == 0, false
+        owner[guid] = { enc = enc, time = time }
+        return list, s, old, fresh
+    end
+
+    -- Merges counts into one side of a source: "mine", "heard", or "posted",
+    -- heard too. True when a list shows something new.
+    local function merge(enc, time, guid, side, items)
+        local list, s, old, fresh = place(enc, time, guid)
+        if not list then return false end
+        local changed = old ~= nil
+        local loot = side == "posted" and "heard" or side
         for _, it in ipairs(items) do
-            if it.count > (s[side][it.item] or 0) then
+            if it.count > (s[loot][it.item] or 0) then
                 local before = total(list, it.item)
-                s[side][it.item] = it.count
+                s[loot][it.item] = it.count
                 if before == 0 then list.items[#list.items + 1] = it.item end
                 if total(list, it.item) > before then changed = true end
             end
+            if side == "posted" and it.count > (s.posted[it.item] or 0) then
+                s.posted[it.item], changed = it.count, true
+            end
         end
+        if old then d.changed(old, false) end
         if changed then d.changed(list, fresh and (side == "mine" or not pulled)) end
         return changed
     end
@@ -187,17 +220,21 @@ function Loot.New(d)
                 end
             end
         end
-        for _, guid in ipairs(guids) do merge(C.Encounter(guid), guid, "mine", found[guid]) end
+        for _, guid in ipairs(guids) do
+            local enc, time = C.Encounter(guid)
+            merge(enc, time, guid, "mine", found[guid])
+        end
         return waiting
     end
 
     -- Messages of `kind` for `items`, as many as fit in each: { text, items }.
-    local function pack(kind, enc, where, items)
+    local function pack(kind, guid, items)
         local out, held = {}, {}
+        local claim = owner[guid].enc .. (owner[guid].time > 0 and "@" .. owner[guid].time or "")
         local function text(list)
             local fields = {}
             for i, it in ipairs(list) do fields[i] = it.item .. "*" .. it.count end
-            return d.encode(kind, Loot.PROTOCOL, enc, where, unpack(fields))
+            return d.encode(kind, Loot.PROTOCOL, claim, guid, unpack(fields))
         end
         for _, it in ipairs(items) do
             held[#held + 1] = it
@@ -211,59 +248,92 @@ function Loot.New(d)
         return out
     end
 
-    -- What this client saw and no message said: { text, sent() }, sent() once it left.
+    -- What this client saw and no message said, and what it must say again to one
+    -- who had a source elsewhere: { text, sent() }, sent() once it left.
     function C.Outgoing()
         local out = {}
+        local function add(kind, guid, s, items)
+            for _, m in ipairs(pack(kind, guid, items)) do
+                out[#out + 1] = { text = m.text, sent = function()
+                    for _, it in ipairs(m.items) do
+                        if kind == "BL" then s.heard[it.item] = math.max(s.heard[it.item] or 0, it.count) end
+                        if s.again then s.again[kind][it.item] = nil end
+                    end
+                end }
+            end
+        end
         for _, key in ipairs(order) do
             local list = lists[key]
             for guid, s in pairs(list.sources) do
-                local items = {}
+                local loot, posted = {}, {}
                 for _, item in ipairs(list.items) do
-                    if (s.mine[item] or 0) > (s.heard[item] or 0) then
-                        items[#items + 1] = { item = item, count = s.mine[item] }
+                    local mine, heard = s.mine[item] or 0, s.heard[item] or 0
+                    if mine > heard or s.again and s.again.BL[item] then
+                        loot[#loot + 1] = { item = item, count = math.max(mine, heard) }
                     end
+                    if s.again and s.again.BP[item] then posted[#posted + 1] = { item = item, count = s.posted[item] } end
                 end
-                for _, m in ipairs(pack("BL", list.enc, guid, items)) do
-                    out[#out + 1] = { text = m.text, sent = function()
-                        for _, it in ipairs(m.items) do s.heard[it.item] = math.max(s.heard[it.item] or 0, it.count) end
-                    end }
-                end
+                add("BL", guid, s, loot)
+                add("BP", guid, s, posted)
             end
         end
         return out
     end
 
     -- A message's items, or nil when one isn't what we write.
-    local function parse(fields, most)
+    local function parse(fields)
         local items = {}
         if #fields < 4 or #fields - 3 > Loot.ITEMS then return nil end
         for i = 4, #fields do
-            local item, count = fields[i]:match("^(%d[%d:%-]*)%*(%d%d?%d?)$")
+            local item, count = fields[i]:match("^(%d[%d:%-]*)%*(%d%d?)$")
             count = tonumber(count)
             if not item or #item > 40 or not (item:match("^%d+$") or item:match("^%d+:%-?%d+$"))
-                or count < 1 or count > most then return nil end
+                or count < 1 then return nil end
             items[#items + 1] = { item = item, count = count }
         end
         return items
     end
 
-    -- BL and BP, from a member of the group (LootLive checks who).
+    -- BL and BP, from a member of the group (LootLive checks who). True when the
+    -- sender has the source elsewhere, wrongly, and this client opened it: it
+    -- says so again (Outgoing), or the sender would never learn.
     function C.Receive(kind, fields)
         if fields[1] ~= Loot.PROTOCOL then return end
-        local enc, items = tostring(fields[2]):match("^%d%d?%d?%d?%d?%d?$"), parse(fields, kind == "BL" and Loot.COUNT or Loot.TOTAL)
-        if not enc or not items then return end
+        local claim, guid, items = tostring(fields[2]), fields[3], parse(fields)
+        local enc, time = claim:match("^(%d+)@(%d+)$")
+        enc, time = enc or claim:match("^%d+$"), time or "0"
+        if not enc or #enc > 6 or #time > 10 or not items or not Loot.Source(guid) then return end
         enc = tonumber(enc)
-        if kind == "BL" then
-            if Loot.Source(fields[3]) then merge(enc, fields[3], "heard", items) end
-        elseif fields[3]:match("^%d+$") and #fields[3] <= 12 then
-            C.Posted(listOf(enc, fields[3], true), items)
+        merge(enc, tonumber(time), guid, kind == "BP" and "posted" or "heard", items)
+        local own = owner[guid]
+        if not own or own.enc == enc then return end
+        local s = lists[own.enc .. ":" .. select(2, Loot.Source(guid))].sources[guid]
+        if not s or not next(s.mine) then return end
+        s.again = { BL = {}, BP = {} }
+        for _, side in ipairs({ s.mine, s.heard }) do
+            for item in pairs(side) do s.again.BL[item] = true end
         end
+        for item in pairs(s.posted) do s.again.BP[item] = true end
+        return true
     end
 
-    -- Posted in the raid's chat: the counts there, the larger one kept.
-    function C.Posted(list, items)
-        for _, it in ipairs(items) do list.posted[it.item] = math.max(list.posted[it.item] or 0, it.count) end
-        if #list.items > 0 then d.changed(list, false) end
+    -- `items` ({ item }) of a list were posted, every copy known of each: kept by
+    -- source, so it follows one that changes list. The messages that say so.
+    function C.Post(list, items)
+        local out = {}
+        for guid, s in pairs(list.sources) do
+            local all = {}
+            for _, it in ipairs(items) do
+                local n = math.max(s.mine[it.item] or 0, s.heard[it.item] or 0)
+                if n > 0 then
+                    s.posted[it.item] = n
+                    all[#all + 1] = { item = it.item, count = n }
+                end
+            end
+            for _, m in ipairs(pack("BP", guid, all)) do out[#out + 1] = m.text end
+        end
+        d.changed(list, false)
+        return out
     end
     -- A line of the group's chat, whoever wrote it, another addon included: each
     -- item it links is a copy the group was shown (« x2 » after it: two). Counted
@@ -283,25 +353,18 @@ function Loot.New(d)
         end
         if any and newest and newest.chat == chat then d.changed(newest, false) end
     end
-    -- What isn't posted yet: { item, count (still to post), total }.
+    -- What isn't posted yet: { item, count (still to post) }.
     function C.Unposted(list)
         local out = {}
         for _, item in ipairs(list.items) do
             local n = total(list, item)
-            local left = n - math.max(list.posted[item] or 0, list.chat[item] or 0)
-            if left > 0 then out[#out + 1] = { item = item, count = left, total = n } end
+            local posted = 0
+            for _, s in pairs(list.sources) do posted = posted + (s.posted[item] or 0) end
+            local left = n - math.max(posted, list.chat[item] or 0)
+            if left > 0 then out[#out + 1] = { item = item, count = left } end
         end
         return out
     end
-    -- The messages that tell the group so, `items` with their totals.
-    function C.PostedMessages(list, items)
-        local all = {}
-        for i, it in ipairs(items) do all[i] = { item = it.item, count = it.total } end
-        local out = {}
-        for i, m in ipairs(pack("BP", list.enc, list.zone, all)) do out[i] = m.text end
-        return out, all
-    end
-
     -- The newest list with something in it, or nil.
     function C.Newest()
         for i = #order, 1, -1 do
@@ -315,7 +378,7 @@ function Loot.New(d)
 end
 
 -- The chat's lines: `head`, then the links, split between two of them. `items`:
--- { item, count, total, link }. Each line: { text, items }.
+-- { item, count, link }. Each line: { text, items }.
 function Loot.Lines(head, items, most)
     local out, line = {}, nil
     for _, it in ipairs(items) do

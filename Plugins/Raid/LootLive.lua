@@ -35,6 +35,7 @@ local core, panel
 local shown            -- the list the window is on
 local waiting          -- a list to open at the end of the fight
 local group = 0        -- raised at each group left or joined (section 3.5)
+local pulls = 0        -- ...and at each pull, which drops the loot not told yet
 local flushing = false
 local flight = {}      -- [text] = true, handed to Comm and not answered yet
 
@@ -113,7 +114,9 @@ end
 
 -- A list changed: one just begun opens the window, the one it's on is drawn again.
 local function changed(list, fresh)
-    if fresh then open(list) elseif shown == list then draw() end
+    if #list.items == 0 then                     -- its last corpse was another boss's
+        if shown == list or waiting == list then hide() end
+    elseif fresh then open(list) elseif shown == list then draw() end
 end
 
 PP.ConsumablesOwn.OnItems(function() draw() end)
@@ -125,7 +128,10 @@ PP.ConsumablesOwn.OnItems(function() draw() end)
 local function send(text, act, mine, tries, sent)
     local on = channel()
     if not on or flight[text] then return end
-    local function still() return ns.Current(KEY, act) and group == mine and not API.ChatLockdown() end
+    local pull = pulls
+    local function still()
+        return ns.Current(KEY, act) and group == mine and (not sent or pulls == pull) and not API.ChatLockdown()
+    end
     flight[text] = true
     PP.Comm.Send(text, on, nil, function(ok)
         flight[text] = nil
@@ -171,7 +177,7 @@ end
 
 PP.Comm.On({ "BL", "BP" }, function(kind, fields, on, sender)
     if not ns.Current(KEY, ns.Activation(KEY)) or on ~= channel() or not member(sender) then return end
-    core.Receive(kind, fields)
+    if core.Receive(kind, fields) then Live.Flush() end
 end)
 
 --------------------------------------------------------------------------------
@@ -195,9 +201,7 @@ function Live.Publish()
         for _, it in ipairs(line.items) do gone[#gone + 1] = it end
     end
     if #gone == 0 then return end
-    local texts, all = core.PostedMessages(list, gone)
-    core.Posted(list, all)
-    for _, text in ipairs(texts) do send(text, ns.Activation(KEY), group, 1) end
+    for _, text in ipairs(core.Post(list, gone)) do send(text, ns.Activation(KEY), group, 1) end
 end
 
 --------------------------------------------------------------------------------
@@ -209,6 +213,7 @@ core = Loot.New({
     dungeonBoss = function(npc) return Gate.LootAnywhere() and ns.RealData.npc[npc] ~= nil end,
     isSecret = API.IsSecret,
     now = function() return GetTime() end,
+    time = function() return GetServerTime() end,
     itemKey = PP.Bank.ItemKey,
     encode = PP.Wire.Encode,
     changed = changed,
@@ -257,6 +262,7 @@ end
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "ENCOUNTER_START" then
+        pulls = pulls + 1
         core.Pull()
         hide()
     elseif event == "ENCOUNTER_END" then
