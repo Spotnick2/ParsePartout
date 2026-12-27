@@ -12,8 +12,9 @@ local L = function(...) return PP.L(...) end
 local Demo = {}
 ns.LootDemo = Demo
 
--- A weapon, a cloak, two of one ring, a robe: any epic or rare will do.
-Demo.ITEMS = { { "17075", 1 }, { "17102", 1 }, { "17063", 2 }, { "14152", 1 } }
+-- A weapon, a cloak, two of one ring, a robe: any epic or rare will do, if
+-- Forever has it (one it lacks says « Chargement… » for ever).
+Demo.ITEMS = { { "17075", 1 }, { "18510", 1 }, { "18821", 2 }, { "14152", 1 } }
 
 local panel
 local on, posted = false, false

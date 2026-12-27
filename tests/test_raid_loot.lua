@@ -847,6 +847,14 @@ end
 SlashCmdList.PARSEPARTOUT("demo butin")
 local demo = plugin.LootDemo._test.panel()
 check(demo and demo:IsShown(), "the demo shows")
+for _, lang in ipairs({ "en", "fr" }) do
+    local file = assert(io.open("Plugins/ItemNames/" .. lang .. ".lua", "rb"))
+    local names = file:read("*a")
+    file:close()
+    for _, it in ipairs(plugin.LootDemo.ITEMS) do
+        check(names:find("[" .. it[1] .. "]=", 1, true), "  Forever has its item " .. it[1] .. ", " .. lang)
+    end
+end
 local before, chat = #WoW.addonSent, #WoW.sentChat
 demo.button:GetScript("OnClick")(demo.button)
 check(#WoW.addonSent == before and #WoW.sentChat == chat, "  its button sends nothing")
