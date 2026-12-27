@@ -10,7 +10,10 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.15.0** (2026-12-23: the raid helpers and raid invites off for everyone, turned on in the
+**Status: v1.16.0** (2026-12-27: the guild's raid progress from Warcraft Logs, the directory's third view, #165, PRs
+#298, #299, #301; what a raid boss dropped, shown to the raid, #213, PRs #306, #308; `!pp craft` with a typed name, #304,
+PR #305; the bank question in a box of ours, #302, PR #303).
+v1.15.0 (2026-12-23: the raid helpers and raid invites off for everyone, turned on in the
 « Modules à activer » panel, #291, PRs #292, #295; the Aperçu, the guild and each team at a glance,
 #294, PR #296; the settings on the new kit, sixteen pages to ten, #285, PRs #288, #289, #290, #293;
 the Real's bosses from GlassPearls' list alone, #286, PR #287).
@@ -617,7 +620,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   2026-12-11; `build --sheet` locally) and the talent trees, **`Pack\Talents.lua`**, generated with
   `Tools\armory_talents.json` by **`Tools\armory_talents.py`** from the client's Trait tables at
   `talent_build` (never edit them by hand; docs/ARMORY.md, section 7); it also carries the guild's raid progress from Warcraft Logs
-  (#165, `docs/PROGRESS.md`: **`Tools\armory_progress.py`** writes `Progress.lua`; nothing shows it yet); **the `armory-pack` skill** (`.claude\skills`) is the
+  (#165, `docs/PROGRESS.md`: **`Tools\armory_progress.py`** writes `Progress.lua`; `ProgressPanel.lua` shows it); **the `armory-pack` skill** (`.claude\skills`) is the
   routine: status, removals, the files to delete by hand, the first upload. Its work folder,
   `%LOCALAPPDATA%\ParsePartoutArmory`, holds the guild's data: none of it ever goes into the
   repo, an issue, a PR or a fixture. Parse Partout reads it with **`Armory.lua`**: loaded on

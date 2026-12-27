@@ -35,7 +35,14 @@ And in chat, if you want it: when a guildmate speaks on an alt, their main follo
 
 The **Overview** is the directory's second view: how many players are online, every
 class in the guild and in each raid team, in one table, and the professions. Click a number in the table
-or beside a profession to see who they are. **Level 60 only** keeps the table to level 60s. It's a tab under the `/pp` window, and a button in the guild window.
+or beside a profession to see who they are. **Level 60 only** keeps the table to level 60s. It's a tab under the `/pp` window, and in the menu of views in the guild window.
+
+## How far is the guild in raids?
+
+The **Progress** view, beside the overview: for each raid, the bosses the guild has killed and its ranks
+(world, region, server). Click a raid to see where each team stands, boss by boss, and the last one it
+tried without killing it. It comes from **Warcraft Logs**, once a day, through the **Parse Partout Armurerie** pack (below).
+A team counts only the public logs uploaded under its name: pick yours when you upload a log.
 
 ## Right where you look for it
 
@@ -67,6 +74,7 @@ button. Your own characters come first, so you know when you can make it yoursel
 what the recipe does and what it requires besides its materials: the anvil, the forge, the tools.
 Hover an online crafter to see their zone. **Share** puts who can make it into your chat, for the
 channel you choose. And a guildmate without the addon can ask too: `!pp craft` and an item's link
+(or its full name, in French or English)
 in guild chat, and one Parse Partout user with the pack whispers them the answer (or, when your
 own addon answers, it shows in your chat), with nothing written in guild chat. The crafters come from the Parse Partout Armurerie pack.
 
@@ -114,7 +122,7 @@ tabs: the previous record stays). Read only, never in combat.
 ## Repair before the raid
 
 Enter a raid with your gear below 50% (or 25%, or 75%) and a large message, a chat line naming the
-item and a sound remind you. This and the next three sections are the **raid and
+item and a sound remind you. This and the next four sections are the **raid and
 dungeon helpers**, off by default: turn them on in Options > **Parse Partout**, under **Modules to turn
 on**. They load only where one of them is needed.
 
@@ -158,6 +166,13 @@ In the dungeons whose bosses each give one **Tarnished Undermine Real** a day, f
 currency's icon glows on your screen as soon as the fight ends, until you loot yours. A right click
 hides it, Alt + left-click moves it. It comes with the raid and dungeon helpers.
 
+## What did the boss drop?
+
+In a raid, as soon as someone with the helpers opens a boss's loot, a small window shows what dropped,
+rare or better, to everyone who has them on. It fills in as other corpses are opened. **Post to raid**
+writes the list in chat, only on your click, and leaves out what Gargul or a player already linked there. It
+changes nothing about rolls or who gets what. `/pp loot` opens it again.
+
 ## Ding! Level 60
 
 When a guildmate reaches level 60, the fanfare plays and your chat says who. Already running
@@ -181,12 +196,17 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.15.0
+## New in 1.16.0
 
-**Modules to turn on.** The raid invitations and the raid and dungeon helpers are now **off for
-everyone**, even if you were using them. Turn them back on in Options > **Parse Partout**, under
-**Modules to turn on**: your settings are kept. **The guild overview** is the directory's new second
-view (see above). And **the options** have a new look, on fewer pages, with the explanations on hover.
+**The guild's raid progress**, from Warcraft Logs: the directory's new view (see above). It needs an up-to-date Parse
+Partout Armurerie pack. **The raid bosses' loot**, shown to everyone who turned on the raid and dungeon
+helpers. **`!pp craft` without a link:** the item's full name is enough, in French or English. And after the question about sharing a
+core's bank, Exit Game is no longer blocked.
+
+1.15.0 brought **modules to turn on**: the raid invitations and the raid and dungeon helpers are **off for
+everyone** since then. Turn them on in Options > **Parse Partout**, under **Modules to turn on**: your
+settings are kept. It also brought **the guild overview**, and **the options**' new look, on fewer pages,
+with the explanations on hover.
 
 1.14.0 brought these. **The raid leader's panel shows flasks**, and the leader chooses what it checks: each class buff,
 food, the flask. **The ready check panels move and hide**, with Alt + left-click and a right-click. The
@@ -293,8 +313,16 @@ discussion**.
 L'**aperçu** est la seconde vue de l'annuaire : combien de joueurs sont en ligne, toutes
 les classes de la guilde et de chaque équipe de raid dans un même tableau, et les métiers. Cliquez sur un
 nombre du tableau ou d'un métier pour voir qui. **Niveau 60 uniquement** ne garde que les niveaux 60
-dans le tableau. C'est un onglet sous la fenêtre de `/pp`, et un bouton
-dans la fenêtre de guilde.
+dans le tableau. C'est un onglet sous la fenêtre de `/pp`, et dans
+le menu des vues de la fenêtre de guilde.
+
+## Où en est la guilde en raid ?
+
+La vue **Progression**, à côté de l'aperçu : pour chaque raid, les boss tués par la guilde et ses rangs
+(monde, région, serveur). Cliquez sur un raid pour voir où en est chaque équipe, boss par boss, et le dernier
+qu'elle a tenté sans le tuer. Elle vient de **Warcraft Logs**, une fois par jour, par le pack **Parse Partout
+Armurerie** (plus bas). Une équipe compte seulement les logs publics envoyés sous son nom : choisissez la
+vôtre en envoyant un log.
 
 ## Là où vous le cherchez
 
@@ -327,7 +355,7 @@ personnages viennent en tête : vous savez quand vous pouvez le fabriquer vous-m
 que fait la recette et ce qu'elle requiert en plus des composants : l'enclume, la forge, les
 outils. Au survol d'un artisan en ligne, sa zone. **Partager** met qui peut le fabriquer dans
 votre discussion, sur le canal de votre choix. Et un membre sans l'addon peut demander aussi :
-`!pp artisan` et le lien d'un objet dans la discussion de guilde, et un seul utilisateur de Parse
+`!pp artisan` et le lien d'un objet (ou son nom complet, en français ou en anglais) dans la discussion de guilde, et un seul utilisateur de Parse
 Partout qui a le pack lui répond en chuchotement (ou, si c'est votre propre addon qui répond, dans
 votre discussion), sans rien écrire dans la discussion de guilde. Les artisans
 viennent du pack Parse Partout Armurerie.
@@ -376,7 +404,7 @@ seule, jamais en combat.
 ## Réparez avant le raid
 
 Entrez dans un raid avec votre équipement sous 50 % (ou 25 %, ou 75 %), et un grand message, une
-ligne dans la discussion qui nomme l'objet et un son vous le rappellent. Cette section et les trois suivantes
+ligne dans la discussion qui nomme l'objet et un son vous le rappellent. Cette section et les quatre suivantes
 sont les **aides de raid et de donjon**, désactivées par défaut : activez-les dans Options > **Parse
 Partout**, sous **Modules à activer**. Elles ne se chargent que là où l'une d'elles doit servir.
 
@@ -424,6 +452,13 @@ Dans les donjons dont chaque boss donne un **Réal de Terremine terni** par jour
 vôtre. Un clic droit la masque, Alt + clic gauche la déplace. Il fait partie des aides de raid et
 de donjon.
 
+## Qu'est-ce que le boss a laissé ?
+
+Dans un raid, dès que quelqu'un qui a ces aides ouvre le butin d'un boss, une petite fenêtre montre ce qui est
+tombé, de qualité rare ou mieux, à tous ceux qui les ont activées. Elle se complète quand d'autres corps sont ouverts.
+**Publier dans le raid** écrit la liste dans la discussion, seulement si vous cliquez, sans ce que Gargul ou
+un joueur y a déjà lié. Rien ne change aux jets ni à l'attribution. `/pp butin` la rouvre.
+
 ## Ding ! Niveau 60
 
 Quand un membre atteint le niveau 60, la fanfare joue et votre discussion dit qui. GuildSpy est
@@ -448,13 +483,17 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.15.0
+## Nouveau dans la 1.16.0
 
-**Des modules à activer.** Les invitations de raid et les aides de raid et de donjon sont maintenant
-**désactivées pour tout le monde**, même si vous vous en serviez. Réactivez-les dans Options > **Parse
-Partout**, sous **Modules à activer** : vos réglages sont gardés. **L'aperçu de la guilde** est la
-nouvelle seconde vue de l'annuaire (voir plus haut). Et **les options** font peau neuve, sur moins de
-pages, avec les explications au survol.
+**La progression de la guilde en raid**, d'après Warcraft Logs : la nouvelle vue de l'annuaire (voir plus haut). Elle demande
+un pack Parse Partout Armurerie à jour. **Le butin des boss de raid**, montré à tous ceux qui ont activé les aides de
+raid et de donjon. **`!pp artisan` sans lien :** le nom complet de l'objet suffit, en français ou en anglais. Et après la
+question sur le partage de la banque d'un core, Quitter le jeu n'est plus bloqué.
+
+La 1.15.0 a apporté **des modules à activer** : les invitations de raid et les aides de raid et de donjon sont
+**désactivées pour tout le monde** depuis. Activez-les dans Options > **Parse Partout**, sous **Modules à
+activer** : vos réglages sont gardés. Elle a aussi apporté **l'aperçu de la guilde**, et la nouvelle allure
+des **options**, sur moins de pages, avec les explications au survol.
 
 La 1.14.0 a apporté ce qui suit. **Le panneau du chef de raid montre les flacons**, et le chef choisit ce qu'il vérifie : chaque buff
 de classe, la nourriture, le flacon. **Les panneaux de l'appel se déplacent et se masquent**, avec
