@@ -294,9 +294,10 @@ function Loot.New(d)
         return items
     end
 
-    -- BL and BP, from a member of the group (LootLive checks who). True when the
-    -- sender has the source elsewhere, wrongly, and this client opened it: it
-    -- says so again (Outgoing), or the sender would never learn.
+    -- BL and BP, from a member of the group (LootLive checks who). When the sender
+    -- has the source elsewhere, wrongly, Outgoing says it again, or the sender
+    -- would never learn: "now" from who opened it, "later" from who only heard
+    -- of it, unless another says it first.
     function C.Receive(kind, fields)
         if fields[1] ~= Loot.PROTOCOL then return end
         local claim, guid, items = tostring(fields[2]), fields[3], parse(fields)
@@ -306,15 +307,22 @@ function Loot.New(d)
         enc = tonumber(enc)
         merge(enc, tonumber(time), guid, kind == "BP" and "posted" or "heard", items)
         local own = owner[guid]
-        if not own or own.enc == enc then return end
-        local s = lists[own.enc .. ":" .. select(2, Loot.Source(guid))].sources[guid]
-        if not s or not next(s.mine) then return end
+        local list = own and lists[own.enc .. ":" .. select(2, Loot.Source(guid))]
+        local s = list and list.sources[guid]
+        if not s then return end
+        if own.enc == enc then
+            for _, it in ipairs(s.again and items or {}) do
+                if it.count >= math.max(s.mine[it.item] or 0, s.heard[it.item] or 0) then s.again.BL[it.item] = nil end
+                if kind == "BP" and it.count >= (s.posted[it.item] or 0) then s.again.BP[it.item] = nil end
+            end
+            return
+        end
         s.again = { BL = {}, BP = {} }
         for _, side in ipairs({ s.mine, s.heard }) do
             for item in pairs(side) do s.again.BL[item] = true end
         end
         for item in pairs(s.posted) do s.again.BP[item] = true end
-        return true
+        return next(s.mine) and "now" or "later"
     end
 
     -- `items` ({ item }) of a list were posted, every copy known of each: kept by

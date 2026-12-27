@@ -25,6 +25,7 @@ Live.AGAIN = 0.5       -- s before a link that wasn't there is asked again
 Live.WAIT = 30         -- s the chat lockdown is waited for, at most, looked at each second
 Live.RETRY = 2         -- s before a refused message goes again,
 Live.TRIES = 3         -- ...and how many times it goes at most
+Live.RELAY = 5         -- s: who only heard whose a corpse is says it again 1 s to this much later
 Live.MAX_BYTES = 255   -- a chat line
 
 -- The chat the whole group reads: in a raid, not a subgroup's.
@@ -37,6 +38,7 @@ local waiting          -- a list to open at the end of the fight
 local group = 0        -- raised at each group left or joined (section 3.5)
 local pulls = 0        -- ...and at each pull, which drops the loot not told yet
 local flushing = false
+local relaying = false
 local flight = {}      -- [text] = true, handed to Comm and not answered yet
 
 -- The group's channel, or nil alone.
@@ -177,7 +179,17 @@ end
 
 PP.Comm.On({ "BL", "BP" }, function(kind, fields, on, sender)
     if not ns.Current(KEY, ns.Activation(KEY)) or on ~= channel() or not member(sender) then return end
-    if core.Receive(kind, fields) then Live.Flush() end
+    local again = core.Receive(kind, fields)
+    if again == "now" then
+        Live.Flush()
+    elseif again and not relaying then
+        relaying = true
+        local act, mine = ns.Activation(KEY), group
+        C_Timer.After(1 + math.random() * (Live.RELAY - 1), function()
+            relaying = false
+            if ns.Current(KEY, act) and group == mine then Live.Flush() end
+        end)
+    end
 end)
 
 --------------------------------------------------------------------------------

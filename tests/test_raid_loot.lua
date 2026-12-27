@@ -232,7 +232,7 @@ do  -- one chest, two kills: the same list everywhere, in any order
             local wrong = b.core.Outgoing()
             if early then b.core.Receive(Wire.Decode(first[1].text)) end
             eq(#a.core.Outgoing(), 0, "  the first opener: nothing to say")
-            check(a.core.Receive(Wire.Decode(wrong[1].text)), "  it hears the wrong boss: it says so again")
+            eq(a.core.Receive(Wire.Decode(wrong[1].text)), "now", "  it hears the wrong boss: it says so again")
             eq(z.core.Receive(Wire.Decode(wrong[1].text)), nil, "  who opened nothing doesn't")
             eq(show(z), k[2] .. "/7 100x1 101x1", "    and believes it, for now")
             n = #b.changes
@@ -272,6 +272,42 @@ do  -- one chest, two kills: the same list everywhere, in any order
     a.core.Receive(Wire.Decode(Wire.Encode("BL", "1", ENC2 .. "@9999999", CHEST, "100*1")))
     a.core.Pull()
     eq(#a.core.Outgoing(), 0, "a pull: nothing said again")
+    -- the first opener gone: who heard of it from them tells the newcomer
+    local gone, c, e, new = client(), client(), client(), client()
+    for _, k in ipairs({ gone, c, e }) do k.core.Kill(ENC, "A", 1) end
+    gone.loot = { row(100, { CHEST, 1 }), row(101, { CHEST, 1 }) }
+    gone.core.Read(); hand(gone, c, e)
+    for _, t in ipairs(gone.core.Post(gone.core.Newest(), { { item = "101" } })) do
+        c.core.Receive(Wire.Decode(t)); e.core.Receive(Wire.Decode(t))
+    end
+    clock = clock + 60
+    for _, k in ipairs({ c, e, new }) do k.core.Pull(); k.core.Kill(ENC2, "B", 1) end
+    new.loot = { row(100, { CHEST, 1 }) }
+    new.core.Read()
+    local claim = new.core.Outgoing()[1].text
+    eq(c.core.Receive(Wire.Decode(claim)), "later", "the opener gone: one who heard of it will say so")
+    eq(e.core.Receive(Wire.Decode(claim)), "later", "  and another")
+    local texts = c.core.Outgoing()
+    eq(#texts, 2, "  the loot and what was posted")
+    eq(#e.core.Outgoing(), 2, "  the other as well,")
+    for _, m in ipairs(texts) do
+        new.core.Receive(Wire.Decode(m.text)); e.core.Receive(Wire.Decode(m.text))
+        m.sent()
+    end
+    eq(#e.core.Outgoing(), 0, "    till it hears it said")
+    eq(#c.core.Outgoing(), 0, "  said once")
+    eq(show(new), show(c), "  the newcomer has the same list")
+    eq(show(new), ENC .. "/7 100x1 101x1", "    the first kill's")
+    eq(left(new), "100x1", "    and what's posted")
+    c.core.Receive(Wire.Decode(claim))
+    c.core.Receive("BL", { "1", ENC .. "@1", CHEST, "100*1" })
+    eq(#c.core.Outgoing(), 2, "a part said by another: the rest still to say")
+    c.core.Receive("BL", { "1", ENC .. "@1", CHEST, "101*1" })
+    eq(#c.core.Outgoing(), 1, "  the loot said: the post still to say")
+    c.core.Receive(Wire.Decode(claim))
+    c.core.Receive("BL", { "1", ENC .. "@1", CHEST, "100*1" })
+    c.core.Receive("BP", { "1", ENC .. "@1", CHEST, "101*1" })
+    eq(#c.core.Outgoing(), 0, "  a post says the loot too")
     -- a kill seen a second apart is the same claim
     a, b = client(), client()
     b.skew = 1
@@ -289,7 +325,7 @@ do  -- one chest, two kills: the same list everywhere, in any order
     b.core.Receive(Wire.Decode(two)); b.core.Receive(Wire.Decode(one))
     eq((a.core.Encounter(CHEST)), low, "two claims of one time: the lowest encounter")
     eq((b.core.Encounter(CHEST)), low, "  in the other order too")
-    eq(a.core.Receive(Wire.Decode(two)), nil, "  who only heard of it says nothing")
+    eq(a.core.Receive(Wire.Decode(two)), "later", "  who only heard of it says it too, later")
     -- moved to a list that has that item already
     a = client()
     a.core.Receive("BL", { "1", tostring(ENC), guid(BOSS), "100*1" })
@@ -702,6 +738,28 @@ do  -- a chest this client had first, told as the next boss's
     check(up(), "another chest")
     receive(bl(ENC2 .. "@1", CHEST, "110*1"), "RAID", "Bastien Roy")
     check(not up(), "  moved to a list seen already: its own window closes")
+    -- heard from a member, then claimed for the next boss by another
+    CHEST = guid(5, "C4", 7, "GameObject")
+    local right, wrong = bl(ENC2 .. "@1", CHEST, "104*1"), bl(ENC .. "@9999999999", CHEST, "104*1")
+    receive(right, "RAID", "Bastien Roy")
+    n = #sent("BL")
+    receive(wrong, "RAID", "Bastien Roy"); receive(wrong, "RAID", "Bastien Roy")
+    eq(#sent("BL"), n, "only heard of: not said at once")
+    WoW.advance(0.9)
+    eq(#sent("BL"), n, "  nor in the first second")
+    WoW.advance(Live.RELAY)
+    eq(#sent("BL"), n + 1, "  then once")
+    receive(wrong, "RAID", "Bastien Roy"); receive(right, "RAID", "Bastien Roy")
+    WoW.advance(Live.RELAY + 1)
+    eq(#sent("BL"), n + 1, "  not when another said it first")
+    receive(wrong, "RAID", "Bastien Roy")
+    WoW.advance(Live.RELAY + 1)
+    eq(#sent("BL"), n + 2, "  claimed once more: said once more")
+    receive(wrong, "RAID", "Bastien Roy")
+    WoW.fire("ENCOUNTER_START", ENC, "Un", 1, 20)
+    WoW.fire("ENCOUNTER_END", ENC, "Un", 1, 20, 1)
+    WoW.advance(Live.RELAY + 1)
+    eq(#sent("BL"), n + 2, "  nor after a pull")
 end
 do  -- held in the throttle while the group changes
     WoW.advance(5)
