@@ -260,6 +260,59 @@ do  -- posted
     eq(left(a), "", "the second copy posted (a total of 2), said before the loot itself: nothing left")
     eq(show(a), ENC .. "/7 100x2 101x1", "  though it has both")
 end
+do  -- links another addon, or anyone, wrote in the group's chat
+    local c = client()
+    local function left()
+        local t = {}
+        for _, it in ipairs(c.core.Unposted(c.core.Newest())) do t[#t + 1] = it.item .. "x" .. it.count .. "/" .. it.total end
+        return table.concat(t, " ")
+    end
+    c.core.Chat(link(100))
+    c.core.Kill(ENC, "B", 1)
+    c.core.Chat(SECRET); c.core.Chat("rien ici"); c.core.Chat("|Hspell:5|h[Sort]|h")
+    c.core.Chat("{rt3} Gargul : " .. link(100))
+    c.core.Chat(link(102, 7))
+    eq(#c.changes, 0, "a link before the list: remembered, nothing drawn")
+    c.loot = { row(100, { guid(BOSS), 1 }), row(100, { guid(ADD), 1 }), row(101, { guid(BOSS), 1 }), row(102, { guid(BOSS), 1 }),
+        row(102, { guid(BOSS), 1 }, 4, link(102, 7)) }
+    c.core.Read()
+    eq(left(), "100x1/2 101x1/1 102x1/1", "  then posted: one copy, its suffix alone; not what was said before the kill")
+    local n = #c.changes
+    c.core.Chat("bravo")
+    eq(#c.changes, n, "  a line with no link: nothing drawn")
+    c.core.Chat("Reste " .. link(101) .. " " .. link(100) .. " et " .. link(102))
+    eq(left(), "", "three links in a line: all posted")
+    eq(#c.changes, n + 1, "  drawn once")
+    eq(c.changes[#c.changes].fresh, false, "  and it opens nothing")
+    c.loot = { row(103, { guid(BOSS, "CC"), 1 }), row(103, { guid(BOSS, "CD"), 1 }) }
+    c.core.Read()
+    c.core.Chat("Butin (B) : " .. link(103) .. " x2")
+    eq(left(), "", "« x2 » after a link: two copies")
+    c.core.Posted(c.core.Newest(), { { item = "103", count = 2 } })
+    c.loot = { row(103, { guid(BOSS, "CE"), 1 }) }
+    c.core.Read()
+    eq(left(), "103x1/3", "the same post, read in chat and told by the addon: counted once")
+    c.core.Kill(ENC2, "C", 1)
+    c.loot = { row(103, { guid(BOSS2), 1 }) }
+    c.core.Read()
+    eq(left(), "103x1/1", "the next kill: its links start over")
+    c.core.Kill(ENC, "B", 1)
+    n = #c.changes
+    c.core.Chat(link(103))
+    eq(left(), "103x1/1", "  a new kill's links aren't the list before's")
+    eq(#c.changes, n, "    nor redraw it")
+    c.loot = { row(103, { guid(BOSS2, "AB", 9), 1 }) }
+    c.core.Read()
+    eq(left(), "103x1/1", "  nor another boss's, its corpse opened late")
+
+    c = client()                         -- a /reload after the kill: no kill seen
+    c.core.Chat(link(100))
+    c.loot = { row(100, { guid(BOSS), 1 }) }
+    c.core.Read()
+    eq(left(), "100x1/1", "no kill seen, no list: a link says nothing")
+    c.core.Chat(link(100))
+    eq(left(), "", "  with a list: the newest one's")
+end
 do  -- the chat's lines
     local items = {}
     for i = 1, 6 do items[i] = { item = tostring(i), count = i == 2 and 3 or 1, link = link(200000 + i) } end
@@ -424,6 +477,37 @@ press()
 eq(#WoW.sentChat, posts + 1, "  one line")
 check(not WoW.sentChat[#WoW.sentChat].text:find(" x", 1, true), "  that copy alone")
 check(sent("BP")[2].message:find("100*3", 1, true), "  the others told the total")
+
+-- another addon's lines, in the group's chat
+do
+    local n = 0
+    local function found()
+        n = n + 1
+        receive(bl(ENC, guid(ADD, "E" .. n), "100*1"), "RAID", "Bastien Roy")
+        check(panel().button:IsEnabled(), "one more copy: to post")
+    end
+    local function say(event, text) WoW.fire(event, text, "Bastien Roy") end
+    for _ = 1, 3 do say("CHAT_MSG_RAID", link(100)) end          -- the three posted above
+    for _, event in ipairs({ "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING" }) do
+        found()
+        for _, other in ipairs({ "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER" }) do say(other, link(100)) end
+        check(panel().button:IsEnabled(), "  a subgroup's chat isn't the raid's")
+        say(event, "{rt3} Gargul : " .. link(100))
+        check(not panel().button:IsEnabled(), "  linked by another addon: greyed, " .. event)
+        eq(panel().button:GetText(), PP.L("LOOT_PUBLISHED"), "    « Publié »")
+    end
+    party(false)
+    for _, event in ipairs({ "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER" }) do
+        n = n + 1
+        receive(bl(ENC, guid(ADD, "E" .. n), "100*1"), "PARTY", "Bastien Roy")
+        check(panel().button:IsEnabled(), "in a party, one more copy")
+        say("CHAT_MSG_RAID", link(100))
+        check(panel().button:IsEnabled(), "  no raid: its chat says nothing")
+        say(event, link(100))
+        check(not panel().button:IsEnabled(), "  linked: greyed, " .. event)
+    end
+    party(true)
+end
 
 -- the next pull
 WoW.combat = true

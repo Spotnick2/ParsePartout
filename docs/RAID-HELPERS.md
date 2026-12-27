@@ -1654,7 +1654,16 @@ split between two links at 255 bytes. Then `BP <protocol> <encounter> <zone UID>
 in the chat: for each item in the lines that left, the **kill's cumulative total posted** (a second copy posted later says `*2`; Codex F5, F8), packed
 as `BL` is and merged like the rest, in any order. The button is live while a copy known isn't
 posted, and posts those alone; else it's greyed, « Publié ». Any member may post, not only the first opener (the owner's button). Two
-clicks in the same instant can post twice: accepted. Nothing is ever posted by itself, so nothing repeats Gargul's.
+clicks in the same instant can post twice: accepted. Nothing is ever posted by itself.
+
+**What another addon posted counts too** (the owner, 2026-12-26). A master looter's Gargul writes each epic's link in the raid's chat,
+one line a copy, as they open the corpse. So every client reads the group's chat (`RAID`, its leader and warnings; `PARTY` only in a
+party) from the kill on, and each item linked there is a copy posted, « x2 » after it two: the button posts what's left (the rares), or is greyed. By the link,
+never the addon's name, so any addon or a link by hand counts. A line often comes before the list: the kill keeps its links. The larger of
+the chat's count and the `BP` total holds, as our own lines are read there too.
+- **Accepted:** « need [item]? » counts as posted, and a copy linked twice hides a second one. A post before the master looter's look is
+  repeated by Gargul. After a `/reload`, the links before the list are lost.
+- The chat's text is secret under the chat lockdown (a boss fight), and skipped. Read in a raid after a kill: unmeasured.
 
 ### 14.5 In the plugin
 
@@ -1669,4 +1678,5 @@ Before a raid: 1. `/pp demo butin`: the look, both languages, the move and the h
 a dungeon boss under group loot: each opens the corpse, one list, no doubled item, on both. 3. The button there: one post, the
 other client's greyed. 4. The switch off: nothing.
 At a raid: 5. A member's window beside the master looter's: the same items (**unmeasured**: every read so far is one
-client's). 6. A kill with a chest, and one with several corpses. 7. The button in a raid instance.
+client's). 6. A kill with a chest, and one with several corpses. 7. The button in a raid instance. 8. A master looter with Gargul: once it
+has posted, the button offers only what it left out.

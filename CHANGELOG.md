@@ -16,7 +16,7 @@ Release notes are in French first, then English.
   anglais, avec ou sans majuscules et accents. Un nom inconnu reçoit une réponse qui le dit.
 - **Le butin des boss de raid :** dès qu'un membre du raid ouvre le butin d'un boss, une petite fenêtre montre ce
   qui est tombé à tous ceux qui ont activé les **aides de raid et de donjon**. Un bouton le publie dans la discussion du raid,
-  jamais de lui-même. La commande `/pp butin` la rouvre. Pour la masquer : Options > Parse Partout > **Raid et donjons**.
+  jamais de lui-même, et sans répéter ce que Gargul y a déjà annoncé. La commande `/pp butin` la rouvre. Pour la masquer : Options > Parse Partout > **Raid et donjons**.
 - **Corrigé :** après la question sur le partage de la banque d'un core, **Quitter le jeu** pouvait être bloqué.
 
 ---
@@ -31,7 +31,7 @@ Release notes are in French first, then English.
 - **Ask for a crafter without a link:** after `!pp craft`, the item's full name is enough, in
   French or English, with or without capitals and accents. A name it doesn't know gets an answer saying so.
 - **Raid bosses' loot:** as soon as a raid member opens a boss's loot, a small window shows what dropped to
-  everyone who turned on the **raid and dungeon helpers**. A button posts it in raid chat, never by itself. The command `/pp loot` opens it
+  everyone who turned on the **raid and dungeon helpers**. A button posts it in raid chat, never by itself, and without repeating what Gargul already announced. The command `/pp loot` opens it
   again. To hide it: Options > Parse Partout > **Raids and dungeons**.
 - **Fixed:** after the question about sharing a core's bank, **Exit Game** could be blocked.
 

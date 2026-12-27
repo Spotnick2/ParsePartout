@@ -537,7 +537,7 @@ plus. Rien n'est ramassé à votre place, ni envoyé. Pour l'éteindre : page **
 ceux qui l'ont ce qui est tombé, de qualité rare ou mieux : l'icône, le nom, et combien. Survolez un objet
 pour le voir ; Maj + clic le lie, Ctrl + clic l'essaie. La liste se complète quand d'autres corps sont ouverts : c'est ce qui a été
 **vu jusqu'ici**. **Publier dans le raid** l'écrit dans la discussion, une fois pour tout le monde ; rien n'y est
-écrit sans ce clic. La fenêtre se ferme au boss suivant ou d'un clic droit ; Alt + clic gauche la déplace, et `/pp butin` la rouvre.
+écrit sans ce clic. Ce qu'un autre addon, comme Gargul, ou un joueur y a déjà lié n'est pas répété. La fenêtre se ferme au boss suivant ou d'un clic droit ; Alt + clic gauche la déplace, et `/pp butin` la rouvre.
 Elle ne ramasse rien et ne change rien aux jets ni à l'attribution. Pour l'éteindre : page **Raid et donjons**.
 
 **Votre préparation à l'appel.** Dans un raid, à chaque appel, un panneau au-dessus de la
@@ -1296,7 +1296,8 @@ already reminds you, you only get the icon on top. Nothing is looted for you, no
 **The boss's loot.** In a raid, as soon as a member with this helper opens a boss's loot, a small window shows everyone who has it
 what dropped, rare or better: the icon, the name, and how many. Hover an item to see it;
 Shift-click links it, Ctrl-click tries it on. The list fills in as other corpses are opened: it's what was **seen so
-far**. **Post to raid** writes it in chat, once for everyone; nothing is written there without that click. The window
+far**. **Post to raid** writes it in chat, once for everyone; nothing is written there without that click. What another addon, such as
+Gargul, or a player already linked there isn't repeated. The window
 closes at the next boss or with a right click; Alt + left-click moves it, and `/pp loot` opens it again. It loots nothing and
 changes nothing about rolls or who gets what. To turn it off: the **Raids and dungeons** page.
 

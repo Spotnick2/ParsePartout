@@ -46,7 +46,7 @@ function Loot.New(d)
     local lists, order = {}, {}       -- [key] = list; the keys, oldest first
     local names, killed = {}, {}      -- [encounter]: its name as the client gave it; seen killed
     local owner = {}                  -- [source GUID]: the encounter it was first listed under
-    local current                     -- the last kill, until the next pull: { enc, at }
+    local current                     -- the last kill, until the next pull: { enc, at, chat }
     local pulled = false              -- a boss pulled since, and not killed
 
     -- The encounters each boss NPC fights in.
@@ -78,7 +78,7 @@ function Loot.New(d)
     function C.Kill(enc, name, success)
         enc, success = plain(enc, "number"), plain(success, "number")
         if not enc or success ~= 1 then return end
-        current, pulled = { enc = enc, at = d.now() }, false
+        current, pulled = { enc = enc, at = d.now(), chat = {} }, false
         killed[enc], names[enc] = true, plain(name, "string")
     end
     function C.Clear()
@@ -110,7 +110,8 @@ function Loot.New(d)
         local key = enc .. ":" .. zone
         local list = lists[key]
         if not list and make then
-            list = { key = key, enc = enc, zone = zone, sources = {}, size = 0, items = {}, posted = {} }
+            list = { key = key, enc = enc, zone = zone, sources = {}, size = 0, items = {}, posted = {},
+                chat = current and current.enc == enc and current.chat or {} }
             lists[key] = list
             order[#order + 1] = key
             if #order > Loot.LISTS then lists[table.remove(order, 1)] = nil end
@@ -264,12 +265,30 @@ function Loot.New(d)
         for _, it in ipairs(items) do list.posted[it.item] = math.max(list.posted[it.item] or 0, it.count) end
         if #list.items > 0 then d.changed(list, false) end
     end
+    -- A line of the group's chat, whoever wrote it, another addon included: each
+    -- item it links is a copy the group was shown (« x2 » after it: two). Counted
+    -- from the kill on, as a line can come before the loot's list (section 14.4).
+    function C.Chat(text)
+        text = plain(text, "string")
+        local newest = C.Newest()
+        local chat = current and current.chat or newest and newest.chat
+        if not text or not chat then return end
+        local any = false
+        for link, after in text:gmatch("(|Hitem:[^|]+|h).-|h|?r?()") do
+            local item = d.itemKey(link)
+            if item then
+                local n = tonumber(text:match("^ x(%d+)", after)) or 1
+                chat[item], any = math.min((chat[item] or 0) + n, Loot.TOTAL), true
+            end
+        end
+        if any and newest and newest.chat == chat then d.changed(newest, false) end
+    end
     -- What isn't posted yet: { item, count (still to post), total }.
     function C.Unposted(list)
         local out = {}
         for _, item in ipairs(list.items) do
             local n = total(list, item)
-            local left = n - (list.posted[item] or 0)
+            local left = n - math.max(list.posted[item] or 0, list.chat[item] or 0)
             if left > 0 then out[#out + 1] = { item = item, count = left, total = n } end
         end
         return out

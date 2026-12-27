@@ -19,12 +19,17 @@ local Live = {}
 ns.LootLive = Live
 
 Live.EVENTS = { "ENCOUNTER_START", "ENCOUNTER_END", "LOOT_READY", "LOOT_OPENED", "GROUP_LEFT", "GROUP_JOINED",
-    "PLAYER_REGEN_ENABLED" }
+    "PLAYER_REGEN_ENABLED", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_PARTY",
+    "CHAT_MSG_PARTY_LEADER" }
 Live.AGAIN = 0.5       -- s before a link that wasn't there is asked again
 Live.WAIT = 30         -- s the chat lockdown is waited for, at most, looked at each second
 Live.RETRY = 2         -- s before a refused message goes again,
 Live.TRIES = 3         -- ...and how many times it goes at most
 Live.MAX_BYTES = 255   -- a chat line
+
+-- The chat the whole group reads: in a raid, not a subgroup's.
+local CHAT = { CHAT_MSG_RAID = "RAID", CHAT_MSG_RAID_LEADER = "RAID", CHAT_MSG_RAID_WARNING = "RAID",
+    CHAT_MSG_PARTY = "PARTY", CHAT_MSG_PARTY_LEADER = "PARTY" }
 
 local core, panel
 local shown            -- the list the window is on
@@ -261,6 +266,8 @@ events:SetScript("OnEvent", function(_, event, ...)
         read()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if waiting then open(waiting) end
+    elseif CHAT[event] then
+        if CHAT[event] == channel() then core.Chat((...)) end
     else                                         -- another group, or none
         forget()
     end
