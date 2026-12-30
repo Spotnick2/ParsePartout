@@ -158,6 +158,17 @@ function Annuaire.SortBy(by)
     Annuaire.Refresh()
 end
 
+-- "Mon niveau" (#170): the levels it keeps, NEAR either way of the character
+-- played, up to the cap; nil when the client doesn't say its level.
+-- view.level: the level just gained, which UnitLevel may not say yet.
+Annuaire.NEAR = 5
+function Annuaire.NearRange()
+    local level = UnitLevel("player")
+    if API.IsSecret(level) or type(level) ~= "number" or level < 1 then return nil end
+    level = math.max(level, view.level or 0)
+    return { math.max(1, level - Annuaire.NEAR), math.min(API.LevelCap(), level + Annuaire.NEAR) }
+end
+
 -- The state Directory.Flatten reads. Showing who an Aperçu's count is (#294),
 -- only those characters, one row each, whatever the saved filters.
 function Annuaire.ViewState(model)
@@ -168,6 +179,7 @@ function Annuaire.ViewState(model)
                  expanded = {}, open = s.people, sort = Annuaire.Sort() }
     end
     return { search = view.search, online = s.online == true, cap = s.cap == true, mains = Annuaire.ShowMains(),
+             near = s.near == true and Annuaire.NearRange() or nil,
              expanded = Annuaire.Expanded(model or PP.Roster.Model()), open = s.people, sort = Annuaire.Sort() }
 end
 
@@ -713,7 +725,7 @@ local rowsMade = setmetatable({}, { __mode = "k" })
 -- A section header's count: the online persons over all; under the online
 -- filter, "N joueurs en ligne", nothing when nobody is.
 local function count(el)
-    if not (panel and panel.st and panel.st.online) then return L("COUNT_ONLINE", el.online, el.total) end
+    if not (panel and panel.st and (panel.st.online or panel.st.near)) then return L("COUNT_ONLINE", el.online, el.total) end
     if el.online == 0 then return "" end
     return el.online == 1 and L("COUNT_PLAYERS_ONE") or L("COUNT_PLAYERS", el.online)
 end
@@ -938,6 +950,18 @@ local function build()
     local cap = checkbox(panel)
     cap:SetScript("OnClick", function(self) Annuaire.SetFilter("cap", self:GetChecked()) end)
     panel.cap = cap
+    local near = checkbox(panel)
+    near:SetScript("OnClick", function(self) Annuaire.SetFilter("near", self:GetChecked()) end)
+    near:SetScript("OnEnter", function(self)
+        local r = Annuaire.NearRange()
+        if not r then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L("FILTER_NEAR", Annuaire.NEAR))
+        GameTooltip:AddLine(L("FILTER_NEAR_TIP", r[1], r[2]), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    near:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    panel.near = near
     -- In their place while the list shows who a count is (#294).
     local all = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     all:SetSize(120, 22)
@@ -1107,28 +1131,40 @@ function Annuaire.Reflow()
 end
 
 -- The filters' row: each checkbox after the previous one's label; the search
--- box gives up width when the labels need it (French is longer).
+-- box gives up width when the labels need it (French is longer), then the
+-- level filter its last word (#170: four of them).
+Annuaire.SEARCH_MIN = 90
 local function layOutFilters()
     local function labelW(cb)
         local fs = cb.text
         local w = fs and fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
         return (type(w) == "number" and w > 0) and w or 100
     end
-    local w1, w2, w3 = labelW(panel.online), labelW(panel.mains), labelW(panel.cap)
     local pw = panel:GetWidth() or 0
-    local free = pw - 16 - 12 - (24 + w1 + 10) - (24 + w2 + 10) - (24 + w3) - 10
-    panel.search:SetWidth(pw > 0 and math.max(90, math.min(170, free)) or 170)
+    local w1, w2, w3, w4
+    local function room()
+        w1, w2, w3, w4 = labelW(panel.online), labelW(panel.mains), labelW(panel.cap), labelW(panel.near)
+        return pw - 16 - 12 - (24 + w1 + 10) - (24 + w2 + 10) - (24 + w3 + 10) - (24 + w4) - 10
+    end
+    local free = room()
+    if pw > 0 and free < Annuaire.SEARCH_MIN then
+        panel.cap.text:SetText(L("FILTER_CAP_SHORT", API.LevelCap()))
+        free = room()
+    end
+    panel.search:SetWidth(pw > 0 and math.max(Annuaire.SEARCH_MIN, math.min(170, free)) or 170)
     panel.mains:ClearAllPoints()
     panel.mains:SetPoint("LEFT", panel.online, "RIGHT", w1 + 10, 0)
     panel.cap:ClearAllPoints()
     panel.cap:SetPoint("LEFT", panel.mains, "RIGHT", w2 + 10, 0)
+    panel.near:ClearAllPoints()
+    panel.near:SetPoint("LEFT", panel.cap, "RIGHT", w3 + 10, 0)
 end
 
 -- The row above the list: the search with the filters, or with who is shown
 -- (#294); nothing in another view.
 local function layOutControls(model, other)
     local who = view.who
-    for _, cb in ipairs({ panel.online, panel.mains, panel.cap }) do cb:SetShown(not other and not who) end
+    for _, cb in ipairs({ panel.online, panel.mains, panel.cap, panel.near }) do cb:SetShown(not other and not who) end
     panel.search:SetShown(not other)
     panel.whoAll:SetShown(who ~= nil)
     panel.whoText:SetShown(who ~= nil)
@@ -1223,6 +1259,8 @@ function Annuaire.Refresh()
     panel.mains:SetChecked(st.mains)
     panel.cap.text:SetText(L("FILTER_CAP", levelCap))
     panel.cap:SetChecked(st.cap)
+    panel.near.text:SetText(L("FILTER_NEAR", Annuaire.NEAR))
+    panel.near:SetChecked(saved().near == true)
     layOutControls(model, other)
     -- Its character no longer one of those shown (#294): the sheet closes.
     local sheet = PP.ArmoryDrawer.Selected()
@@ -1280,6 +1318,14 @@ PP.Roster.OnChange(function(what)
     if what == "guild" then endWho() end        -- another guild's: nobody clicked there (#294)
     Annuaire.Refresh()
 end)
+
+-- A level gained: the "Mon niveau" filter follows it.
+local levels = CreateFrame("Frame")
+levels:SetScript("OnEvent", function(_, _, level)
+    if not API.IsSecret(level) and type(level) == "number" then view.level = level end
+    if saved().near then Annuaire.Refresh() end
+end)
+API.RegisterEvents(levels, { "PLAYER_LEVEL_UP" })
 
 Annuaire._test = {
     panel = function() return panel end,

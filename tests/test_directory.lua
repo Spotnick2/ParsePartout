@@ -504,6 +504,23 @@ eq(kinds(D.Flatten(b, { cap = true, search = "lev main", expanded = {} }, 60)), 
     "a search finds a 59 main shown through its 60 alt (its row is listed)")
 eq(kinds(D.Flatten(model, { cap = true, search = "lys" }, 60)), "", "a filtered-out alt never reveals itself")
 
+-- "Mon niveau" (#170): the character online now, not its person's others.
+local n1 = lvlModel(60, false, 30, true)                           -- offline 60 main, online 30 alt
+local function near(m, lo, hi, extra)
+    local st = { near = { lo, hi }, expanded = { gris = true } }
+    for k, v in pairs(extra or {}) do st[k] = v end
+    return D.Flatten(m, st, 60)
+end
+eq(kinds(near(n1, 26, 36)):match("#gris|([^#]*)#"), "Lev Main|  Lev Alt|", "near 31: a 60 main whose 30 alt is online")
+eq(kinds(near(n1, 26, 36, { mains = false })):match("#gris|([^#]*)#"), "=Lev Alt|", "  one row per character: the alt alone")
+eq(kinds(near(n1, 30, 30)):match("#gris|([^#]*)#"), "Lev Main|  Lev Alt|", "  both ends count")
+eq(kinds(near(n1, 31, 41)):match("#gris|([^#]*)#"), "", "  a level under: nobody")
+eq(kinds(near(n1, 19, 29)):match("#gris|([^#]*)#"), "", "  a level over: nobody")
+eq(kinds(near(n1, 55, 60)):match("#gris|([^#]*)#"), "", "near 60: the 60 main is offline, nobody")
+eq(kinds(near(n1, 26, 36, { cap = true })):match("#gris|([^#]*)#"), "", "with level 60 only: nobody is both")
+local nh = header(near(n1, 26, 36), "gris")
+eq(nh.online .. "/" .. nh.total, "1/1", "  the header counts who is in the range")
+
 -- "Afficher les mains" unticked: one row per character, by name, in its
 -- person's section; the filters and the search pick characters, not persons.
 local flat = D.Flatten(model, { mains = false, expanded = { orange = true } })
