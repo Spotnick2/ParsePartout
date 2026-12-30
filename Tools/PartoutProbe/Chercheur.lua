@@ -160,12 +160,24 @@ local function clubShares()
     return tostring(info.socialQueueingEnabled)
 end
 
+-- Is this guildmate also a friend, Battle.net's or the character's? true,
+-- false, or nil when either read can't say. Quick Join lists both, so only a
+-- guildmate who is no friend shows that the guild alone is enough.
+local function isFriend(guid)
+    local account, w1 = plainRead("C_BattleNet", "GetAccountInfoByGUID", guid)
+    local friend, w2 = plainRead("C_FriendList", "IsFriend", guid)
+    if (not w1 and account ~= nil) or (not w2 and friend == true) then return true end
+    if w1 or w2 then return nil end
+    return false
+end
+
 local function readQueue(label)
     local q = { label = label, t = GetTime(), combat = InCombatLockdown() and true or false, updates = updates,
                 supported = word(plainRead("C_SocialQueue", "IsSystemSupported")),
                 enabled = word(plainRead("C_SocialQueue", "IsSystemEnabled")),
                 rule = rule(), club = clubShares(), groups = 0, joinable = 0, withQueue = 0, members = 0, mates = 0,
-                fromClub = 0, mateGroups = 0, secrets = 0, types = {} }
+                fromClub = 0, mateGroups = 0, secrets = 0, types = {},
+                friends = 0, guildOnly = 0, unsure = 0, guildOnlyGroups = 0, info = 0, noInfo = 0, activity = 0 }
     local cfg, cfgWhy = plainRead("C_SocialQueue", "GetConfig")
     q.config = cfgWhy or type(cfg)
     local shown, shownWhy = plainRead("C_SocialQueue", "GetAllGroups")
@@ -185,11 +197,19 @@ local function readQueue(label)
                 local kind = type(one) == "table" and type(one.queueData) == "table" and one.queueData.queueType
                 kind = secret(kind) and "secret" or tostring(kind)
                 q.types[kind] = (q.types[kind] or 0) + 1
+                -- Its listing, readable without a search?
+                local id = kind == "lfglist" and one.queueData.lfgListID
+                if id and not secret(id) then
+                    if plainRead("C_LFGList", "HasSearchResultInfo", id) == true then q.info = q.info + 1
+                    else q.noInfo = q.noInfo + 1 end
+                end
+                local act = kind == "lfglist" and one.queueData.activityID
+                if act and not secret(act) then q.activity = q.activity + 1 end
             end
         end
         local members, mBad = plainRead("C_SocialQueue", "GetGroupMembers", g)
         if mBad == "secret" then q.secrets = q.secrets + 1 end
-        local any = false
+        local any, alone = false, false
         for _, m in ipairs(type(members) == "table" and members or {}) do
             q.members = q.members + 1
             if secret(m.guid) or secret(m.clubId) then q.secrets = q.secrets + 1
@@ -198,10 +218,15 @@ local function readQueue(label)
                 if Roster and type(m.guid) == "string" and Roster.ByGuid(m.guid) then
                     q.mates = q.mates + 1
                     any = true
+                    local f = isFriend(m.guid)
+                    if f == nil then q.unsure = q.unsure + 1
+                    elseif f then q.friends = q.friends + 1
+                    else q.guildOnly, alone = q.guildOnly + 1, true end
                 end
             end
         end
         if any then q.mateGroups = q.mateGroups + 1 end
+        if alone then q.guildOnlyGroups = q.guildOnlyGroups + 1 end
     end
     local d = db()
     d.queues = d.queues or {}
@@ -216,10 +241,12 @@ local function queueText(q)
     table.sort(kinds)
     return string.format("quick join, %s: supported %s, enabled %s, DisableQuickJoin %s, the guild's box %s, config %s, "
         .. "updates %d; groups listed %s, all %d%s (joinable %d, with a queue %d: %s); members %d (in the guild %d, "
-        .. "from a club %d), groups with a guildmate %d, secrets %d, combat %s",
+        .. "from a club %d), groups with a guildmate %d, secrets %d, combat %s; guildmates who are friends %d, not friends %d "
+        .. "(in %d groups), unsure %d; listings readable %d, not %d, with an activity %d",
         q.label, q.supported, q.enabled, q.rule, q.club, q.config, q.updates, tostring(q.listed), q.groups,
         q.why and (" (" .. q.why .. ")") or "", q.joinable, q.withQueue, #kinds > 0 and table.concat(kinds, ", ") or "none",
-        q.members, q.mates, q.fromClub, q.mateGroups, q.secrets, tostring(q.combat))
+        q.members, q.mates, q.fromClub, q.mateGroups, q.secrets, tostring(q.combat),
+        q.friends, q.guildOnly, q.guildOnlyGroups, q.unsure, q.info, q.noInfo, q.activity)
 end
 local function queueReading(label)
     local q = readQueue(label)

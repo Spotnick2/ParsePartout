@@ -609,6 +609,23 @@ chercheur` reads both now. Its tests: `tests/test_probe_chercheur.lua`.
 
 ## Measured
 
+### A guildmate in the group finder, and Quick Join (#171): chercheur, M17 (2026-12-30, 71619)
+
+Run #1370, one client, the owner's other character listed alone in the finder. Counts only.
+
+- **Quick Join works though it says it is off.** `IsSystemSupported` and `IsSystemEnabled` false, the rule
+  `DisableQuickJoin` active, the guild club's box (`socialQueueingEnabled`) false; yet `GetAllGroups()` gave 1 group
+  before that character listed itself and 2 after, with no search from this client, and `GetAllGroups(true, true)` 5
+  groups, 7 members, every one in the roster. `SOCIAL_QUEUE_UPDATE` fires. Nothing was secret, out of combat.
+  A switched-off system may stop any day.
+- **Not known yet: the guild, or friends?** Quick Join also lists friends, and that run didn't tell them apart. A
+  member's `clubId` was always nil, which says nothing: Blizzard's own code knows a guildmate by `IsGuildMember`.
+  `/fp partout chercheur` now counts the guildmates who are no friend, and the listings readable without a search.
+- **The finder's results name guildmates.** `numGuildMates` filled and never secret: 1 on the guildmate's listing (so
+  it counts the leader), 0 on 24 others, the same as the names matched with the roster on all 25. Every leader (25)
+  and member (28) had a readable name.
+- Not measured: a guildmate who isn't the leader, combat.
+
 ### The second raid night (#194): raidsoir, M2b M8b M10b (2026-12-22, 71619)
 
 One of the owner's clients, a member without the lead, a 20-player raid, 19:28 to 23:08: eleven

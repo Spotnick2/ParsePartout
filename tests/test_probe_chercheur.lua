@@ -31,6 +31,12 @@ C_LFGList = {
     GetSearchResultPlayerInfo = function(id, i) return R[id].players[i] end,
     Search = never("Search"), ApplyToGroup = never("ApplyToGroup"),
 }
+local friends, bnet = {}, {}
+C_FriendList = rawget(_G, "C_FriendList") or {}
+C_FriendList.IsFriend = function(g) return friends[g] == true end
+C_BattleNet = rawget(_G, "C_BattleNet") or {}
+C_BattleNet.GetAccountInfoByGUID = function(g) return bnet[g] end
+C_LFGList.HasSearchResultInfo = function(id) return R[id] ~= nil end
 local G = {}         -- Quick Join's groups: guid -> { canJoin, queues, members }
 C_SocialQueue = {
     IsSystemSupported = function() return true end,
@@ -69,7 +75,7 @@ eq(s.memberNamed .. "/" .. s.memberGuild .. "/" .. s.memberUnnamed .. "/" .. s.m
 eq(s.agree .. "/" .. s.fieldLess .. "/" .. s.fieldMore, "1/1/0", "the field against the names: one agrees, one misses a member")
 
 -- Quick Join.
-G["Party-1"] = { canJoin = true, queues = { { queueData = { queueType = "lfglist" } } },
+G["Party-1"] = { canJoin = true, queues = { { queueData = { queueType = "lfglist", lfgListID = 1, activityID = 9 } } },
                  members = { { guid = guidOf(910002), clubId = 7 } } }
 G["Party-2"] = { canJoin = false, queues = {}, members = { { guid = guidOf(5) }, { guid = WoW.Secret(guidOf(910002)) } } }
 WoW.fire("SOCIAL_QUEUE_UPDATE", "Party-1", 1)
@@ -80,6 +86,16 @@ eq(q.types.lfglist, 1, "  the queue's type")
 eq(q.members .. "/" .. q.mates .. "/" .. q.fromClub .. "/" .. q.mateGroups .. "/" .. q.secrets, "3/1/1/1/1",
     "  members, guildmates by GUID, from a club, groups with one, secrets")
 eq(q.updates, 1, "  its event counted")
+local function rel() local x = C.readQueue("r"); return x.friends .. "/" .. x.guildOnly .. "/" .. x.guildOnlyGroups .. "/" .. x.unsure end
+eq(rel(), "0/1/1/0", "  a guildmate who is no friend")
+friends[guidOf(910002)] = true
+eq(rel(), "1/0/0/0", "  a character friend")
+friends[guidOf(910002)], bnet[guidOf(910002)] = nil, { accountName = "x" }
+eq(rel(), "1/0/0/0", "  a Battle.net friend")
+bnet[guidOf(910002)] = WoW.Secret({})
+eq(rel(), "0/0/0/1", "  a secret answer: unsure, not a non-friend")
+bnet[guidOf(910002)] = nil
+eq(q.info .. "/" .. q.noInfo .. "/" .. q.activity, "1/0/1", "  its listing readable, with an activity")
 
 -- Nothing that names anyone is saved or said.
 local function holds(v, what)
