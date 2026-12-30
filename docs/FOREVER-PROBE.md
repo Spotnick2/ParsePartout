@@ -84,6 +84,7 @@ timeout records a FAIL).
 | **M13**, what run #844 left open (the rest: Measured, below): a plain member's clicks **out of combat** (run #844's "member" was still assistant: handing the lead keeps it); the bar shown again when invited back and the group converted to a raid (step 53 read it while still a party); `DoReadyCheck` and `DoCountdown` from an assistant **in combat** | The raid tools bar (#206): its tooltips and greying, its re-show, « Appel » and « Pull » in a fight. | the bar's own in-game check (RAID-HELPERS.md 8.6) |
 | **M16b**, what the raid night left open: the report works in the raid (the owner, 2026-12-20) and at a dungeon's ready check (the owner, 2026-12-20); a member in another zone, and the automatic `READY_CHECK` path (a check from the raid frame or `/readycheck`, not « Appel » or « Buffs »), weren't noted | The report's « unknown » rule across a zone, and its automatic post in an instance (#205). | the report's next raid nights |
 | **M2b**, what the second raid night left open (the rest: Measured, below): `preempted` true, and the order of the events when a second ready check starts during the first | Nothing waits for it: the leader's panel (#205, RAID-HELPERS.md 13) doesn't read `preempted`. | two clients in a group, if a feature needs it |
+| **M17** A guildmate in the game's own group finder. In a search's results: is `numGuildMates` filled, does it count the leader, do the leader's and members' names match the roster, is any of it secret. Through Quick Join (`C_SocialQueue`): is the system on, is its tab ruled out (`DisableQuickJoin`), and does it list a guildmate's group without a search. Names of non-leaders are readable in results (GlassPearls' LFGWhoProbe, 71139). | #171: mark Blizzard's rows, or rebuild Quick Join's list for the guild. Neither: closed. | chercheur procedure |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -598,6 +599,13 @@ as its step is left. Its tests, `tests/test_probe_fiche.lua`.
 (`C_Spell.RequestLoadSpellData`), waits until each rank 1 and last rank have a description (a
 line longer than the blank name and "Passive"; 30 s at most), then compares them and saves the
 lines in `PartoutProbeDB.fiche.ranks2`.
+
+**chercheur** (#171, M17, 9 steps; the owner's other account's character listed in the finder, then a
+guildmate who isn't a group's leader if one can be had). The owner searches, the probe only reads:
+`C_LFGList`'s results on hand, and `C_SocialQueue`'s groups before any search, after the other
+character lists itself (polled for a minute) and in combat. Counts only: never a name, a GUID, a title
+or a comment. It never searches, applies, asks to join, invites or writes in chat. `/fp partout
+chercheur` reads both now. Its tests: `tests/test_probe_chercheur.lua`.
 
 ## Measured
 
