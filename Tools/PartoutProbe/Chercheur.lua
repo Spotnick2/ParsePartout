@@ -6,6 +6,9 @@
 --                                 a leader, then as a plain member of a group:
 --                                 the owner searches, the probe reads the
 --                                 results
+--   /fp steps partout rejoindre   our own "Request to Join" (M18): the two
+--                                 calls that could carry it, sent only to the
+--                                 player's OWN other character, one per click
 --   /fp partout chercheur         reads the results on hand now, and reports
 --
 -- For each result: whether numGuildMates is filled, and how many of the names
@@ -13,8 +16,8 @@
 -- roster. And the other route, the owner's idea (2026-12-30): Retail's Quick
 -- Join, C_SocialQueue, whose groups of friends and guildmates need no search.
 -- Forever ships it; its tab can be hidden by a game rule (DisableQuickJoin).
--- Is the system on, and does it list a guildmate's group? It reads only: it never searches, applies, asks to join, invites or
--- writes in chat. Never saved or logged: a name, a GUID, a comment or a title.
+-- Is the system on, and does it list a guildmate's group? It reads only: it never searches, applies, invites or writes in
+-- chat, and asks to join only in rejoindre. Never saved or logged: a name, a GUID, a comment or a title.
 
 local ADDON, NS = ...
 local Probe = ForeverProbe:Module("PartoutProbe", { api = 1, cmd = "partout" })
@@ -306,6 +309,103 @@ Probe:Steps("chercheur", {
     { text = "Done. /reload to save.", reload = true },
 })
 
+--------------------------------------------------------------------------------
+-- rejoindre (M18): Retail's button. Blizzard's own opens LFGListApplicationDialog,
+-- which Forever doesn't ship, so ours needs another way in.
+--------------------------------------------------------------------------------
+
+-- The group listed by the player's other character: its GUID, the leader's, the
+-- finder's listing. Every member readable and the player's own, or nil: a
+-- guildmate must never get a request from a test.
+local function ownGroup()
+    local PP = ParsePartout
+    local Live = PP and PP.CraftersLive
+    if not (Live and Live.MineChar and PP.Roster) then return nil, "Parse Partout isn't loaded" end
+    local model = PP.Roster.Model()
+    local me = UnitGUID("player")
+    local groups, why = plainRead("C_SocialQueue", "GetAllGroups", true, true)
+    for _, g in ipairs(type(groups) == "table" and groups or {}) do
+        local members = plainRead("C_SocialQueue", "GetGroupMembers", g)
+        local own = type(members) == "table" and #members > 0
+        for _, m in ipairs(own and members or {}) do
+            if secret(m.guid) or type(m.guid) ~= "string" or m.guid == me or not Live.MineChar(m.guid, model) then own = false end
+        end
+        local info = { plainRead("C_SocialQueue", "GetGroupInfo", g) }   -- canJoin, why, numQueues, tank, healer, damage, solo, quest, leader
+        local leader = info[9]
+        if own and type(leader) == "string" and leader ~= me and Live.MineChar(leader, model) then
+            local queues = plainRead("C_SocialQueue", "GetGroupQueues", g)
+            local data = type(queues) == "table" and queues[1] and queues[1].queueData
+            if type(data) == "table" and not secret(data.queueType) and data.queueType == "lfglist" then
+                return { guid = g, leader = leader, data = data, canJoin = info[1] }
+            end
+        end
+    end
+    return nil, why or "no listing of your other character's"
+end
+
+local function grouped() return IsInGroup() and true or false end
+
+-- What the client knows of the listing without a search.
+local function listing()
+    local g, why = ownGroup()
+    if not g then return false, why end
+    local id, act = g.data.lfgListID, g.data.activityID
+    local has, info
+    if id and not secret(id) then
+        has = plainRead("C_LFGList", "HasSearchResultInfo", id)
+        info = plainRead("C_LFGList", "GetSearchResultInfo", id)
+    end
+    local acts = type(info) == "table" and info.activityIDs
+    acts = not secret(acts) and type(acts) == "table" and acts or nil
+    local one = acts and acts[1] or (not secret(act) and act) or nil
+    local name, nameWhy
+    if one and not secret(one) then name, nameWhy = plainRead("C_LFGList", "GetActivityFullName", one) end
+    local named = type(name) == "string" and name ~= ""
+    return named, string.format("can join %s; listing id %s, result info %s, activities %s, activity in the queue %s, its name %s",
+        tostring(g.canJoin), Probe.Show(id and true or false), tostring(has), acts and #acts or "none",
+        tostring(act ~= nil), named and "read" or nameWhy or "none")
+end
+
+local function send(how)
+    return function()
+        if grouped() then return "not sent: this character is in a group" end
+        if InCombatLockdown() then return "not sent: in combat" end
+        local g, why = ownGroup()
+        if not g then return "not sent: " .. tostring(why) end
+        if how == "RequestToJoin" then
+            local ok, bad = plainRead("C_SocialQueue", "RequestToJoin", g.guid, false, false, true)
+            return "RequestToJoin: " .. word(ok, bad)
+        end
+        local row = ParsePartout.Roster.ByGuid(g.leader)
+        if not row then return "not sent: that character isn't in the roster" end
+        local _, bad = plainRead("C_PartyInfo", "RequestInviteFromUnit", row.name, false, false, true)
+        return "RequestInviteFromUnit: " .. (bad or "called")
+    end
+end
+
+local LISTED = "On your other account, with a guild character: alone, in no group, listed in the group finder for any dungeon."
+Probe:Steps("rejoindre", {
+    title = "Request to join (#171)",
+    rev = 1,
+    { text = LISTED .. "\nHere: be in no group, and DON'T search in the finder since your last /reload.\nThen press Next.",
+      check = function() return not grouped(), grouped() and "in a group" or "alone" end },
+    { text = "Waiting for that listing to appear by itself (up to a minute). Only your own character counts; no request goes to anyone else.",
+      wait = function()
+          local g, why = ownGroup()
+          return g ~= nil, why
+      end, timeout = 60 },
+    { text = "Reading that listing without a search.", auto = true, run = listing,
+      check = function() return listing() end },
+    { text = "Press the button: it asks to join your other character's group, the way Quick Join does.", button = "Request 1", run = send("RequestToJoin") },
+    { text = "On the OTHER client: did a request or an invitation window appear? In the Note box: what it says, without the names.", ask = true },
+    { text = "On the other client, DECLINE it if there is one. Stay listed. Then press Next." },
+    { text = "Press the button: the second way, a request for an invitation.", button = "Request 2", run = send("RequestInviteFromUnit") },
+    { text = "On the OTHER client: did a request appear this time? In the Note box: what it says, without the names.", ask = true },
+    { text = "On the other client, ACCEPT it if there is one, and accept here if this client asks. Then press Next (Skip if nothing came).",
+      check = function() return grouped(), grouped() and "joined" or "not in a group" end },
+    { text = "Leave the group. Done: /reload to save.", reload = true },
+})
+
 Probe:Command("chercheur", function()
     reading("now")
     queueReading("now")
@@ -313,4 +413,4 @@ Probe:Command("chercheur", function()
 end, "a guildmate in the group finder's results and in Quick Join (#171): reads them, counts only")
 
 NS._test = NS._test or {}
-NS._test.chercheur = { read = read, text = text, db = db, readQueue = readQueue, queueText = queueText }
+NS._test.chercheur = { read = read, text = text, db = db, readQueue = readQueue, queueText = queueText, ownGroup = ownGroup, listing = listing, send = send }

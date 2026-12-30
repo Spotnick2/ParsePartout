@@ -85,6 +85,7 @@ timeout records a FAIL).
 | **M16b**, what the raid night left open: the report works in the raid (the owner, 2026-12-20) and at a dungeon's ready check (the owner, 2026-12-20); a member in another zone, and the automatic `READY_CHECK` path (a check from the raid frame or `/readycheck`, not « Appel » or « Buffs »), weren't noted | The report's « unknown » rule across a zone, and its automatic post in an instance (#205). | the report's next raid nights |
 | **M2b**, what the second raid night left open (the rest: Measured, below): `preempted` true, and the order of the events when a second ready check starts during the first | Nothing waits for it: the leader's panel (#205, RAID-HELPERS.md 13) doesn't read `preempted`. | two clients in a group, if a feature needs it |
 | **M17** A guildmate in the game's own group finder. In a search's results: is `numGuildMates` filled, does it count the leader, do the leader's and members' names match the roster, is any of it secret. Through Quick Join (`C_SocialQueue`): is the system on, is its tab ruled out (`DisableQuickJoin`), and does it list a guildmate's group without a search. Names of non-leaders are readable in results (GlassPearls' LFGWhoProbe, 71139). | #171: mark Blizzard's rows, or rebuild Quick Join's list for the guild. Neither: closed. | chercheur procedure |
+| **M18** Our own "Request to Join" for a finder listing. Blizzard's Quick Join opens `LFGListApplicationDialog`, whose addon Forever leaves out (`ExcludeLoadGameType: camelot`). Do `C_SocialQueue.RequestToJoin` or `C_PartyInfo.RequestInviteFromUnit` reach the group's leader, and is the listing's dungeon readable without a search? | #171: Retail's Quick Join, friends and guildmates both (the owner, 2026-12-30). | rejoindre procedure |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -606,6 +607,11 @@ guildmate who isn't a group's leader if one can be had). The owner searches, the
 character lists itself (polled for a minute) and in combat. Counts only: never a name, a GUID, a title
 or a comment. It never searches, applies, asks to join, invites or writes in chat. `/fp partout
 chercheur` reads both now. Its tests: `tests/test_probe_chercheur.lua`.
+
+**rejoindre** (#171, M18, 10 steps; the owner's other character alone and listed). It reads that listing
+without a search, then sends the two candidate requests, one per click, and asks what the other client
+showed. **A request only ever goes to a group whose every member and leader is the player's own
+character** (`CraftersLive.MineChar`), checked again at the click; never while grouped or in combat.
 
 ## Measured
 

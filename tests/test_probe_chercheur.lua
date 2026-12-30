@@ -148,4 +148,51 @@ d:Press("Skip")
 eq(d:At(), 9, "the combat step skipped: the reload")
 eq(#forbidden, 0, "never a search, an application, a request to join")
 
+-- rejoindre: a request only ever to the player's own other character.
+d:Press("Skip")
+local sent, mine, inGroup = {}, {}, false
+ParsePartout.CraftersLive.MineChar = function(g) return mine[g] == true end
+IsInGroup = function() return inGroup end
+C_SocialQueue.GetGroupInfo = function(g) return G[g].canJoin, #G[g].queues, false, false, true, true, false, G[g].leader end
+C_SocialQueue.RequestToJoin = function(g) sent[#sent + 1] = "join " .. g; return true end
+C_PartyInfo = rawget(_G, "C_PartyInfo") or {}
+C_PartyInfo.RequestInviteFromUnit = function(name) sent[#sent + 1] = "invite " .. name end
+C_LFGList.GetActivityFullName = function(id) return id == 9 and "Donjon" or nil end
+G["Party-1"].leader = guidOf(910002)
+G["Party-1"].members = { { guid = guidOf(910002) } }
+local join, invite = C.send("RequestToJoin"), C.send("RequestInviteFromUnit")
+check(C.ownGroup() == nil, "a guildmate's group isn't ours")
+join(); invite()
+eq(#sent, 0, "  nothing is sent to a guildmate")
+mine[guidOf(910002)] = true
+G["Party-1"].members[2] = { guid = guidOf(5) }
+join(); invite()
+eq(#sent, 0, "  nor to our character's group with someone else in it")
+G["Party-1"].members[2] = { guid = WoW.Secret(guidOf(910002)) }
+join(); invite()
+eq(#sent, 0, "  nor with a member the client hides")
+G["Party-1"].members[2] = nil
+G["Party-1"].leader = guidOf(5)
+join(); invite()
+eq(#sent, 0, "  nor led by someone else")
+G["Party-1"].leader = guidOf(910002)
+inGroup = true
+join(); invite()
+eq(#sent, 0, "  nor while grouped")
+inGroup = false
+R[1].info.activityIDs = { 9 }
+d:Start(P, "rejoindre")
+d:Press("Next")
+d:Advance(2)
+eq(d:Result(3).check, "PASS", "its dungeon's name read without a search")
+eq(#sent, 0, "  nothing sent before the click")
+d:Press("Request 1")
+eq(table.concat(sent, "|"), "join Party-1", "the first way, one request a click")
+d:Press("Yes"); d:Press("Next")
+d:Press("Request 2")
+eq(table.concat(sent, "|"), "join Party-1|invite Fabien Roux", "  the second")
+for _, what in ipairs({ "Fabien", "Donjon", "Player-", "Party-" }) do
+    check(not holds(PartoutProbeDB, what) and not holds(ForeverProbeDB, what), "  saved nowhere: " .. what)
+end
+
 done("test_probe_chercheur")
