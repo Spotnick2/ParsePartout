@@ -615,6 +615,20 @@ character** (`CraftersLive.MineChar`), checked again at the click; never while g
 
 ## Measured
 
+### Our own "Request to Join" (#171): rejoindre, M18 (2026-12-30, 71619)
+
+Run #1373, the owner's two clients, the other character alone and listed. **Both ways reach the leader.**
+
+- **The listing reads without a search:** `HasSearchResultInfo` true for the queue's `lfgListID`,
+  `GetSearchResultInfo` gives its one activity, and `GetActivityFullName` its name. The queue's own `activityID` is nil.
+- **`C_SocialQueue.RequestToJoin(group, tank, healer, damage)`** returned true, from an addon's click. The leader's
+  client showed that the asker "has requested to join your group through Quick Join", under the asker's
+  **Battle.net name** (the two accounts are Battle.net friends). Left alone, it timed out.
+- **`C_PartyInfo.RequestInviteFromUnit(name, tank, healer, damage)`**: the leader saw "has requested to join your group"
+  under the asker's **character name**. Accepted, the asker was in the group.
+- Not measured: the first way accepted, the name a guildmate who is no Battle.net friend sees through it, a listed
+  group of several, a leader who isn't the listed player's own character, `autoAcceptQuickJoinRequests`.
+
 ### A guildmate in the group finder, and Quick Join (#171): chercheur, M17 (2026-12-30, 71619)
 
 Run #1370, one client, the owner's other character listed alone in the finder. Counts only.
