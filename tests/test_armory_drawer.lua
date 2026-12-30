@@ -140,6 +140,9 @@ check(not rowOf("Oscar Pin").select:IsShown(), "  no other")
 local dock = T.dock()
 local p = dock.panel
 check(p.name:GetText():find("Lune Verger", 1, true), "the header: the name")
+WoW.menus = {}
+click(p.head, "RightButton")
+eq(WoW.menus[1] and WoW.menus[1].data.name, A.Target(lune.el).name, "  right-click it: the menu the row opens")
 eq(p.title:GetText(), "Armurerie", "the title bar: Armurerie")
 eq(p.info:GetText(), "Niveau 60 Troll Prêtre", "  its level, race and class")
 eq(p.guild:GetText(), "|cffa0a0a0Raider|r · " .. A.TeamText("orange"), "  then its rank, muted, and team")
@@ -714,6 +717,8 @@ p = dock.panel
 check(p.name:GetText():find("Ysolde Démo", 1, true), "  named")
 eq(p.info:GetText(), "Niveau 60 Éolide de l'Ordre suprême Prêtre", "  her race and class")
 eq(p.info:GetStringHeight(), 28, "  on two lines")
+check(p.head:GetHeight() > 48 and p.head:GetHeight() == 2 + p.name:GetStringHeight() + 3 + 28 + 2 + p.guild:GetStringHeight(),
+    "  the right-click's area as tall as the header")
 eq(p.guild:GetText(), "|cffa0a0a0Raider|r · " .. A.TeamText("orange"), "  and team")
 eq(p.date:GetText(), "Mis à jour il y a 14 h", "  both snapshots the same age")
 eq(T.trees()[1].points:GetText(), "10", "  on the pack's trees")
@@ -731,6 +736,9 @@ PP.Settings.SetArmorySheet(false)
 check(Dr.IsShown(), "the demo stays with the switch off")
 Demo.Start("1")
 check(Dr.IsShown(), "  and opens: it needs no pack")
+WoW.menus = {}
+click(p.head, "RightButton")
+eq(#WoW.menus, 0, "  an invented character: no menu")
 PP.Settings.SetArmorySheet(true)
 PP.Window.Hide()
 check(not Dr.IsShown(), "closed with the window")

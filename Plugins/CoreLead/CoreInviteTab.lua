@@ -437,7 +437,12 @@ local function row(i)
     r.box:SetSize(22, 22)
     r.box:SetPoint("LEFT", r, "LEFT", 2, 0)
     r.box:SetScript("OnClick", function(self) if r.entry then Tab.Toggle(r.entry, self:GetChecked() and true) end end)
-    r:SetScript("OnClick", function()
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r:SetScript("OnClick", function(self, mouse)
+        if mouse == "RightButton" then              -- the game's player menu, on the character shown
+            if r.entry then PP.Annuaire.Menu(r.entry.shown, self) end
+            return
+        end
         if r.entry and r.box:IsShown() then Tab.Toggle(r.entry, not r.box:GetChecked()) end
     end)
     r:SetScript("OnEnter", function(self)

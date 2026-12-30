@@ -158,6 +158,17 @@ local function build()
     p.guild:SetPoint("TOPLEFT", p.info, "BOTTOMLEFT", 0, -2)
     p.guild:SetWidth(textW)
     p.guild:SetWordWrap(false)
+    -- A right-click on the header: the game's player menu, on whom the row's
+    -- would act (a main playing an alt: that alt). Never on the demo's.
+    p.head = CreateFrame("Button", nil, p)
+    p.head:SetPoint("TOPLEFT", p.portrait, "TOPLEFT", 0, 0)
+    p.head:SetSize(Drawer.WIDTH - 14 - 12, 48)     -- its height: Drawer.Layout
+    p.head:RegisterForClicks("RightButtonUp")
+    p.head:SetScript("OnClick", function(self, button)
+        if button ~= "RightButton" or not selected or selected.demo then return end
+        local el = selected.el
+        PP.Annuaire.Menu(el.kind == "person" and PP.Directory.ActiveAlt(el.person) or selected.char, self)
+    end)
     -- The talent groups ("1 · Givre", "2 · Feu"), the one shown edged in
     -- gold, the active one checked; then the three trees.
     p.groups = {}
@@ -557,7 +568,9 @@ Drawer.TOP = 30
 function Drawer.Layout(p)
     local lines = p.name:GetStringHeight() + 3 + p.info:GetStringHeight()
     if (p.guild:GetText() or "") ~= "" then lines = lines + 2 + p.guild:GetStringHeight() end
-    local y = Drawer.TOP + math.max(48, 2 + lines) + 8
+    local head = math.max(48, 2 + lines)
+    p.head:SetHeight(head)
+    local y = Drawer.TOP + head + 8
     if p.groups[1]:IsShown() then
         local w = p.groups[1]:GetWidth()
         for i, b in ipairs(p.groups) do

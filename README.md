@@ -86,7 +86,9 @@ personnage a sa propre ligne.
 Les filtres : **Joueurs en ligne**, **Afficher les mains** et **Niveau 60 uniquement** ; les
 en-têtes comptent alors les joueurs en ligne.
 
-**Le clic droit** sur un joueur ouvre le menu du jeu (chuchoter, inviter, copier le nom...).
+**Le clic droit** sur un joueur ouvre le menu du jeu (chuchoter, inviter, copier le nom...). Il marche
+aussi dans les tiroirs **Équipes** et **Versions**, en haut de la fiche de l'Armurerie, sur les artisans
+et dans les **Invitations de raid**.
 
 **Équipes.** Le bouton ouvre un tiroir : choisissez une équipe, et voyez son **Encadrement** et ses
 **Raideurs**.
@@ -876,7 +878,8 @@ its own row.
 filters: **Online players**, **Show mains** and **Level 60 only**; the headers then count the
 players online.
 
-**Right-click** a player for the game's own menu (whisper, invite, copy the name...).
+**Right-click** a player for the game's own menu (whisper, invite, copy the name...). It also works in
+the **Teams** and **Versions** drawers, at the top of the Armory sheet, on crafters and in **Raid invites**.
 
 **Teams.** The button opens a drawer: pick a team, and see its **Leadership** and its **Raiders**.
 

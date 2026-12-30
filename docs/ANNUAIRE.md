@@ -162,7 +162,9 @@ plan, which Codex reviewed to consensus (2026-12-02).
 - **Right-click** opens Blizzard's own member menu, as the roster does (`COMMUNITIES_GUILD_MEMBER`
   with the guild club's data, `CommunitiesMemberList.lua:723-756`; the chat name's `FRIEND` menu
   when the club can't be read), on the row's character; for a main shown online through its
-  alt, that alt's.
+  alt, that alt's. `Annuaire.Menu` opens it wherever else a guildmate is listed: the Équipes and
+  Versions drawers, the Armory sheet's header, the crafters' drawer, the raid invites. The raid
+  panels keep their right-click to hide.
 - **Filters**: a character passes when it meets every ticked filter (online; level = the client's
   cap). A person shows when one of its characters passes. Header counts are online persons over
   all persons, after the level filter but not the online one. Search is literal, on names (main

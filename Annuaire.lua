@@ -426,6 +426,14 @@ function Annuaire.Target(el)
     return el.active or el.person.main
 end
 
+-- The game's player menu on a character shown anywhere in the addon (`c`: its
+-- name, guid and online), from a right-click on `owner`.
+function Annuaire.Menu(c, owner)
+    if not c then return false end
+    Annuaire.HideTip()
+    return API.MemberMenu(c.name, c.guid, c.online, owner)
+end
+
 -- A person's or a character's tooltip: rank, level, race and class, zone, the
 -- public note (every guild member can read it in the roster), the alts or
 -- the main. The level line holds only the client's names, in its order
@@ -584,9 +592,7 @@ local function buildRow(row)
         if not el then return end
         if button == "RightButton" then
             if el.kind ~= "header" then
-                hideTip()
-                local c = Annuaire.Target(el)
-                API.MemberMenu(c.name, c.guid, c.online, self)
+                Annuaire.Menu(Annuaire.Target(el), self)
             end
             return
         end

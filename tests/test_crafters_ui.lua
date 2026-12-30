@@ -411,6 +411,16 @@ eq(els[7].whisper:GetText(), "Chuchoter", "  its text")
 check(els[8].sub:GetText():find("En ligne sur Gaspard Roux", 1, true), "one on an alt: the alt named")
 els[8].whisper:GetScript("OnClick")(els[8].whisper)
 eq(WoW.tells[#WoW.tells], "Gaspard Roux", "  Chuchoter opens a whisper to the alt playing")
+-- A right-click: the game's menu, on the one Chuchoter reaches.
+WoW.menus = {}
+els[7]:GetScript("OnMouseUp")(els[7], "LeftButton", true)
+eq(#WoW.menus, 0, "  a left click on a crafter: no menu")
+els[7]:GetScript("OnMouseUp")(els[7], "RightButton", false)
+eq(#WoW.menus, 0, "  a right-click released off the row: no menu")
+els[7]:GetScript("OnMouseUp")(els[7], "RightButton", true)
+els[8]:GetScript("OnMouseUp")(els[8], "RightButton", true)
+eq(WoW.menus[1] and WoW.menus[1].data.name, "Élodie Marchand", "  a right-click: her menu")
+eq(WoW.menus[2] and WoW.menus[2].data.name, "Gaspard Roux", "  on an alt: the alt's")
 -- Where the one Chuchoter reaches is (#154): the zone, before the whisper line.
 local function tipHas(text)
     for _, l in ipairs(GameTooltip._lines) do if l == text then return true end end
@@ -541,6 +551,9 @@ eq(drawn_()[6].skill:GetText(), "290", "  her skill in the same column")
 drawn_()[6]:GetScript("OnEnter")(drawn_()[6])
 eq(GameTooltip._lines[2], "Compétence : 290", "  her tooltip: her skill")
 eq(#GameTooltip._lines, 2, "  and no whisper line: she can't be reached, nor a zone")
+WoW.menus = {}
+drawn_()[6]:GetScript("OnMouseUp")(drawn_()[6], "RightButton", true)
+eq(WoW.menus[1] and WoW.menus[1].data.name, "Hélène Brun", "  a right-click: her menu, offline too")
 drawn_()[4].box:SetChecked(true)
 drawn_()[4].box:GetScript("OnClick")(drawn_()[4].box)
 check(PP.db.craftersHideOffline, "Masquer hors ligne is saved")
