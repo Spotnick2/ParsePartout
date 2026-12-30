@@ -21,6 +21,7 @@ local DEFAULTS = {
     openOnDirectory = false,  -- the guild window opens on the Annuaire, its tab second (GuildTab.lua)
     hello = true,        -- the hello module (Hello.lua): its switch; off, nothing sent, received or shown
     updateNotice = true, -- ...and under it, a line when a guildmate runs a newer release
+    infoAnswer = true,   -- answering the guild's "!pp info" with the addon's pages, by a whisper (#168, AskLive.lua)
     whatsNew = true,     -- the What's new window after an update (WhatsNew.lua)
     armory = true,       -- the Armory pack (Armory.lua, #36): its switch; off, never loaded or read
     armorySheet = true,  -- ...and under it, the Armory sheet (ArmoryDrawer.lua, #134): its switch; off, no drawer
@@ -288,6 +289,14 @@ function Settings.SetCraftersHideOffline(on)
     on = on == true
     if on == DEFAULTS.craftersHideOffline then PP.db.craftersHideOffline = nil else PP.db.craftersHideOffline = on end
     PP.CraftersLive.Changed("setting")
+    PP.Options.Refresh()
+end
+
+-- Answering the guild's "!pp info" (#168).
+function Settings.SetInfoAnswer(on)
+    on = on == true
+    if on == DEFAULTS.infoAnswer then PP.db.infoAnswer = nil else PP.db.infoAnswer = on end
+    PP.AskLive.Toggled()
     PP.Options.Refresh()
 end
 

@@ -184,6 +184,25 @@ eq(outputs[1].text, "réponse potion (Parse Partout)", "  the command's answer, 
 eq(a.claims + b.claims + c3.claims, 1, "  one claim: the others heard it before their own delay")
 eq(a.max, 255 - #" (Parse Partout)", "  the answer's budget leaves room for the suffix")
 
+-- Everyone able, as for "!pp info" (#168): 40 clients, the real hashed delays,
+-- a claim taking 0.4 s to arrive. Several may claim; one answers.
+reset()
+for i = 1, 40 do
+    local k = "N" .. i
+    GUID[k], NAME[k] = string.format("Player-1-%08X", 4096 + i * 7919), "Membre Numero" .. i
+    roster[NAME[k]] = { guid = GUID[k], name = NAME[k] }
+    transit[k] = setmetatable({}, { __index = function() return 0.4 end })
+    client(k)
+end
+ready()
+for i = 1, 20 do
+    outputs = {}
+    say("!pp craft potion" .. i)
+    advance(12)
+    eq(#outputs, 1, "40 clients able, question " .. i .. ": one answer")
+end
+for i = 1, 40 do GUID["N" .. i], NAME["N" .. i] = nil, nil end
+
 -- Two claims in flight: both cross, the lowest GUID answers, whatever the order.
 reset()
 a, b = client("A"), client("B")
