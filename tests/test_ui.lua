@@ -45,7 +45,7 @@ function GSUI.ShowProfessions() gsCalls[#gsCalls + 1] = "ShowProfessions" end
 WoW.addonVersion = "0.2.0"     -- a packaged build: no dev tools
 local PP = loadAddon()
 local A, D, T = PP.Annuaire, PP.Drawers, PP.GuildTab
-local function click(w) w._scripts.OnClick(w, "LeftButton") end
+local function click(w, button) w._scripts.OnClick(w, button or "LeftButton") end
 
 --------------------------------------------------------------------------------
 -- The guild window's tab
@@ -487,6 +487,15 @@ for _, r in ipairs(trows) do drawn[#drawn + 1] = r.el.title or r.text:GetText() 
 local listed = table.concat(drawn, " | ")
 check(listed:find("Encadrement", 1, true) and listed:find("Emma Sapin", 1, true), "Encadrement: the Conclave on Parse Orange")
 check(listed:find("Raideurs · 2", 1, true), "  Raideurs · 2")
+for _, r in ipairs(trows) do
+    if r.el.char and r.el.char.name == "Kira Orage" then
+        WoW.menus = {}
+        click(r)
+        eq(#WoW.menus, 0, "  a left click: no menu")
+        click(r, "RightButton")
+        eq(WoW.menus[1] and WoW.menus[1].data.name, "Kira Orage", "  a right-click on a raider: the game's menu")
+    end
+end
 check(listed:find("Kira Orage", 1, true) and listed:find("Mila Sauge", 1, true), "  the two raiders")
 -- Opening another team in the list switches the drawer.
 click(headerRow("bleu"))
@@ -509,6 +518,16 @@ local _, hrows = WoW.drawList(teams.box, teams)
 for _, r in ipairs(hrows) do hdrawn[#hdrawn + 1] = (r.el.title or r.text:GetText()) .. "~" .. tostring(r.el.right) end
 local hlisted = table.concat(hdrawn, " | "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 check(hlisted:find("Max Tilleul~En ligne sur Emma Sapin", 1, true), "a household in Bleu: its Bleu raider, online on Emma")
+-- The right-click menu in the drawer: the one online, else the row's own.
+local function menuOf(rows, name)
+    WoW.menus = {}
+    for _, r in ipairs(rows) do
+        if (r.el.title or r.text:GetText()):find(name, 1, true) then click(r, "RightButton") end
+    end
+    return WoW.menus[1] and WoW.menus[1].data.name
+end
+eq(menuOf(hrows, "Max Tilleul"), "Emma Sapin", "  right-click Max: Emma's menu")
+eq(menuOf(hrows, "Encadrement"), nil, "  a title: no menu")
 -- Emma offline, only an alt by note online: the drawer names it, as the raid
 -- invites do (Codex on #182).
 local emmaRow
@@ -591,6 +610,9 @@ for _, r in ipairs(vrows) do
     if r.text:GetText():find("Aline Dubois", 1, true) then own = r end
 end
 check(own, "the asker's own version is listed")
+WoW.menus = {}
+click(own, "RightButton")
+eq(WoW.menus[1] and WoW.menus[1].data.name, "Aline Dubois", "  right-click: the game's menu")
 -- The deadline, then the throttled redraw (the kit's clock jumps to the end
 -- of an advance first, so a redraw scheduled inside it lands after it).
 WoW.advance(16)

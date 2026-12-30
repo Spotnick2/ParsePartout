@@ -201,7 +201,15 @@ check(has(table.concat(GameTooltip._lines, "|"),
           "Iris Seconde recevra un chuchotement lui demandant de se connecter sur Iris Caron et de vous chuchoter « inv »."),
       "  its tooltip says what the start does")
 iris:GetScript("OnLeave")(iris)
+-- A right-click: the game's player menu on the character shown, no box touched.
+WoW.menus = {}
+iris._scripts.OnClick(iris, "RightButton")
+eq(WoW.menus[1] and WoW.menus[1].data.name, "Iris Seconde", "  a right-click: the menu of the alt playing")
+check(not iris.box:GetChecked(), "  her box left as it was")
 local dino = rowOf("Dino Pré")
+WoW.menus = {}
+dino._scripts.OnClick(dino, "RightButton")
+eq(WoW.menus[1] and WoW.menus[1].data.name, "Dino Pré", "  offline: a right-click opens his menu too")
 check(not dino.box:IsShown() and not dino.state:IsShown() and not dino.action:IsShown(), "offline: nothing but the name")
 check(has(dino.name:GetText(), "|cff808080"), "  greyed")
 eq(dino:GetHeight(), Tab.ROW_OFF, "  a compact row")

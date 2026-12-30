@@ -191,6 +191,12 @@ local function initRow(row, el)
             if self.el and self.el.char then PP.Annuaire.Tooltip(self, self.el.char, self.el.person) end
         end)
         row:SetScript("OnLeave", PP.Annuaire.HideTip)
+        -- The game's player menu, as in the directory: for someone shown
+        -- online on an alt, that alt's.
+        row:RegisterForClicks("RightButtonUp")
+        row:SetScript("OnClick", function(self, button)
+            if button == "RightButton" and self.el then PP.Annuaire.Menu(self.el.active or self.el.char, self) end
+        end)
     end
     row.el = el
     local isTitle = el.title ~= nil
@@ -251,7 +257,7 @@ local function personItem(p, teamKey)
     local right
     if active then right = PP.L("ON_ALT", PP.Annuaire.Name(active))
     elseif c.zone ~= "" then right = c.online and PP.Annuaire.Esc(c.zone) or ("|cff808080" .. PP.Annuaire.Esc(c.zone) .. "|r") end
-    return { char = c, person = p, text = PP.Annuaire.Name(c), right = right }
+    return { char = c, person = p, active = active, text = PP.Annuaire.Name(c), right = right }
 end
 
 local function refreshTeams()

@@ -769,6 +769,10 @@ function BUILD.summary(f)
     f.boxLabel:ClearAllPoints()
     f.boxLabel:SetPoint("LEFT", box, "RIGHT", 2, 0)
 end
+-- A right-click on a guildmate's row: the game's player menu.
+local function personClick(f, button)
+    if button == "RightButton" then Panel.PersonMenu(f) end
+end
 local function person(f)
     f.dot = f:CreateTexture(nil, "ARTWORK")
     f.dot:SetSize(12, 12)
@@ -790,6 +794,7 @@ local function person(f)
     f:EnableMouse(true)
     f:SetScript("OnEnter", function(self) Panel.PersonTip(self) end)
     f:SetScript("OnLeave", hideTip)
+    f:SetScript("OnMouseUp", personClick)
 end
 BUILD.person, BUILD.alt = person, person
 -- One of the player's own crafter characters, on one highlighted line (the
@@ -831,6 +836,7 @@ function BUILD.offline(f)
     f:EnableMouse(true)
     f:SetScript("OnEnter", function(self) Panel.PersonTip(self) end)
     f:SetScript("OnLeave", hideTip)
+    f:SetScript("OnMouseUp", personClick)
 end
 function BUILD.note(f)
     f.text = font(f, "GameFontDisableSmall", "LEFT")
@@ -1189,6 +1195,16 @@ local function shownChar(e)
         end
     end
     return e.chars[1]
+end
+
+-- The game's player menu on a crafter's row: on the one Chuchoter reaches,
+-- else the character the row shows.
+function Panel.PersonMenu(f)
+    local e = f.el and f.el.e
+    if not e then return end
+    local to = whisperTarget(e, f.el.me)
+    local c = to or shownChar(e)
+    PP.Annuaire.Menu({ name = c.name, guid = c.guid, online = to ~= nil }, f)
 end
 
 -- A crafter's tooltip: each of the person's crafter characters with its

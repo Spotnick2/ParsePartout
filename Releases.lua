@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.17.0",
+        fr = {
+            "• |cffe8b03aLe clic droit sur un joueur, partout :|r le menu du jeu (chuchoter, inviter, copier le nom...) s'ouvre aussi dans le panneau |cffe8b03aÉquipes|r, sur la fiche de l'|cffe8b03aArmurerie|r, sur les |cffe8b03aartisans|r d'un objet et dans les |cffe8b03aInvitations de raid|r. Si le joueur est sur un alt, le menu vise cet alt.",
+        },
+        en = {
+            "• |cffe8b03aRight-click a player, everywhere:|r the game's menu (whisper, invite, copy the name...) now also opens in the |cffe8b03aTeams|r panel, on the |cffe8b03aArmory|r sheet, on an item's |cffe8b03acrafters|r and in |cffe8b03aRaid invites|r. If the player is on an alt, the menu acts on that alt.",
+        },
+    },
+    {
         version = "1.16.0",
         fr = {
             "• |cffe8b03aLa progression de la guilde en raid :|r une nouvelle vue de l'annuaire. Les boss tués par la guilde dans chaque raid, ses rangs (monde, région, serveur), et où en est chaque équipe, d'après |cffe8b03aWarcraft Logs|r. C'est l'onglet |cffe8b03aProgression|r sous la fenêtre de |cffa8d8f0/pp|r. Elle demande l'addon |cffe8b03aParse Partout Armurerie|r, mis à jour chaque jour. Pour la masquer : Options > Parse Partout > |cffe8b03aGuilde|r.",

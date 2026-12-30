@@ -3,6 +3,18 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.17.0
+
+- **Le clic droit sur un joueur, partout :** le menu du jeu (chuchoter, inviter, copier le nom...) s'ouvre aussi
+  dans le panneau **Équipes**, sur la fiche de l'**Armurerie**, sur les **artisans** d'un objet et dans les
+  **Invitations de raid**. Si le joueur est sur un alt, le menu vise cet alt.
+
+---
+
+- **Right-click a player, everywhere:** the game's menu (whisper, invite, copy the name...) now also opens in the
+  **Teams** panel, on the **Armory** sheet, on an item's **crafters** and in **Raid invites**. If the player is on
+  an alt, the menu acts on that alt.
+
 ## v1.16.0
 
 - **La progression de la guilde en raid :** une nouvelle vue de l'annuaire. Les boss tués par la guilde dans chaque
