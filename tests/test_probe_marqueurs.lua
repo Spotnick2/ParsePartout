@@ -8,19 +8,6 @@
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
--- WowTestKit #157: the global override-binding functions, into the
--- WoW.overrideBindings WoW.pressKey clicks; protected in combat.
-function SetOverrideBindingClick(owner, priority, key, name, button)
-    if WoW.combat then table.insert(WoW.blocked, "SetOverrideBindingClick") return end
-    WoW.overrideBindings[key] = { owner = owner, name = name, button = button, priority = priority }
-end
-function ClearOverrideBindings(owner)
-    if WoW.combat then table.insert(WoW.blocked, "ClearOverrideBindings") return end
-    for key, b in pairs(WoW.overrideBindings) do
-        if b.owner == owner then WoW.overrideBindings[key] = nil end
-    end
-end
-
 local G = { mouseover = false, target = false }
 UnitExists = function(unit)
     if unit == "mouseover" then return G.mouseover end

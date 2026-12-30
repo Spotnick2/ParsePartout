@@ -303,8 +303,7 @@ actions on two buttons.
 It asks: the skull on, then off, the targeting circle and the marker where clicked, the
 removal, Esc cancelling, Shift + key, « Effacer »'s clicks, and all of it in combat.
 
-Its tests: `tests/test_probe_marqueurs.lua`. The kit has no global override-binding functions
-yet (WowTestKit #157): the test file stubs them.
+Its tests: `tests/test_probe_marqueurs.lua`.
 
 **appel** (#205, M16, 14 steps; the owner's two clients in a party, this one the leader, out of
 an instance and of combat) measures what the ready check's report in raid chat needs. The
