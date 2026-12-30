@@ -717,6 +717,8 @@ p = dock.panel
 check(p.name:GetText():find("Ysolde Démo", 1, true), "  named")
 eq(p.info:GetText(), "Niveau 60 Éolide de l'Ordre suprême Prêtre", "  her race and class")
 eq(p.info:GetStringHeight(), 28, "  on two lines")
+check(p.head:GetHeight() > 48 and p.head:GetHeight() == 2 + p.name:GetStringHeight() + 3 + 28 + 2 + p.guild:GetStringHeight(),
+    "  the right-click's area as tall as the header")
 eq(p.guild:GetText(), "|cffa0a0a0Raider|r · " .. A.TeamText("orange"), "  and team")
 eq(p.date:GetText(), "Mis à jour il y a 14 h", "  both snapshots the same age")
 eq(T.trees()[1].points:GetText(), "10", "  on the pack's trees")

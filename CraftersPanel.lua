@@ -769,9 +769,10 @@ function BUILD.summary(f)
     f.boxLabel:ClearAllPoints()
     f.boxLabel:SetPoint("LEFT", box, "RIGHT", 2, 0)
 end
--- A right-click on a guildmate's row: the game's player menu.
-local function personClick(f, button)
-    if button == "RightButton" then Panel.PersonMenu(f) end
+-- A right-click on a guildmate's row: the game's player menu. Released off the
+-- row, nothing (Codex on #312).
+local function personClick(f, button, upInside)
+    if button == "RightButton" and upInside then Panel.PersonMenu(f) end
 end
 local function person(f)
     f.dot = f:CreateTexture(nil, "ARTWORK")

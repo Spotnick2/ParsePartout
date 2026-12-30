@@ -162,7 +162,7 @@ local function build()
     -- would act (a main playing an alt: that alt). Never on the demo's.
     p.head = CreateFrame("Button", nil, p)
     p.head:SetPoint("TOPLEFT", p.portrait, "TOPLEFT", 0, 0)
-    p.head:SetSize(Drawer.WIDTH - 14 - 12, 48)
+    p.head:SetSize(Drawer.WIDTH - 14 - 12, 48)     -- its height: Drawer.Layout
     p.head:RegisterForClicks("RightButtonUp")
     p.head:SetScript("OnClick", function(self, button)
         if button ~= "RightButton" or not selected or selected.demo then return end
@@ -568,7 +568,9 @@ Drawer.TOP = 30
 function Drawer.Layout(p)
     local lines = p.name:GetStringHeight() + 3 + p.info:GetStringHeight()
     if (p.guild:GetText() or "") ~= "" then lines = lines + 2 + p.guild:GetStringHeight() end
-    local y = Drawer.TOP + math.max(48, 2 + lines) + 8
+    local head = math.max(48, 2 + lines)
+    p.head:SetHeight(head)
+    local y = Drawer.TOP + head + 8
     if p.groups[1]:IsShown() then
         local w = p.groups[1]:GetWidth()
         for i, b in ipairs(p.groups) do
