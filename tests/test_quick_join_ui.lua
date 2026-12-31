@@ -248,7 +248,7 @@ eq(row(1).more:GetText(), "", "  one activity: nothing after it")
 row(1)._scripts.OnEnter(row(1))
 local _, times = table.concat(GameTooltip._lines, "|"):gsub("Bo Tilleul", "")
 eq(times, 2, "  someone listed as leader and member isn't named a third time")
-check(not has(table.concat(GameTooltip._lines, "|"), "Lieu"), "  nobody's place told: no such part")
+check(not has(table.concat(GameTooltip._lines, "|"), "—"), "  nobody's place told: no dashes")
 row(1)._scripts.OnLeave(row(1))
 local info = C_LFGList.HasSearchResultInfo
 C_LFGList.HasSearchResultInfo = function() return false end
@@ -539,7 +539,22 @@ eq(tostring(zones["Bo Tilleul"]) .. "/" .. tostring(zones["Paul Ombre"]), "Strat
 row(1).row = Live.Model().rows[1]
 row(1)._scripts.OnEnter(row(1))
 tip = table.concat(GameTooltip._lines, "|")
-check(has(tip, "Lieu") and has(tip, "Stratholme"), "  in the tooltip, under the members")
+check(has(tip, "Stratholme|r   Niv. 60"), "  in the tooltip, on the member's line")
+local infoOf = C_LFGList.GetSearchResultPlayerInfo
+C_LFGList.GetSearchResultPlayerInfo = function(_, i)
+    return { name = i == 1 and "Bo Tilleul" or "Inconnue Brume", classFilename = "WARRIOR", level = 58, assignedRole = "TANK" }
+end
+row(1)._scripts.OnEnter(row(1))
+check(has(table.concat(GameTooltip._lines, "|"), "—|r   Niv. 58"), "  a dash for one whose place isn't told")
+C_LFGList.GetSearchResultPlayerInfo = infoOf
+zoned.size = 28
+Live.Read()
+row(1).row = Live.Model().rows[1]
+row(1)._scripts.OnEnter(row(1))
+tip = table.concat(GameTooltip._lines, "|")
+check(has(tip, "niveau 60") and has(tip, "Stratholme") and has(tip, "Orgrimmar"), "  a raid: beside the leader and whom we know")
+zoned.size = nil
+Live.Read()
 row(1)._scripts.OnLeave(row(1))
 boRow.online = false
 eq(Live.Details(Live.Model().rows[1]).zones["Bo Tilleul"], nil, "  not where someone offline was")

@@ -100,11 +100,16 @@ local function tooltip(r)
     if d.leader then
         GameTooltip:AddLine(" ")
         local who = PP.Annuaire.Name(d.leader, true)
-        GameTooltip:AddLine(d.leader.level and #d.members == 0 and L("QUICKJOIN_LEADER_LEVEL", who, d.leader.level) or L("QUICKJOIN_LEADER", who), 1, 1, 1)
+        if #d.members > 0 then          -- their level and place are on their line below
+            GameTooltip:AddLine(L("QUICKJOIN_LEADER", who), 1, 1, 1)
+        else
+            GameTooltip:AddDoubleLine(d.leader.level and L("QUICKJOIN_LEADER_LEVEL", who, d.leader.level) or L("QUICKJOIN_LEADER", who),
+                                      grey(esc(d.zones[d.leader.name] or " ")), 1, 1, 1)
+        end
     end
     -- Whom we know, whole: a row cuts a long name and counts those past the third.
     for _, p in ipairs(row.known) do
-        if not named[p.name] then GameTooltip:AddDoubleLine(personText(p), esc(d.zones[p.name] or " "), 1, 1, 1, 0.8, 0.8, 0.8) end
+        if not named[p.name] then GameTooltip:AddDoubleLine(personText(p), grey(esc(d.zones[p.name] or " ")), 1, 1, 1) end
     end
     if d.comment then GameTooltip:AddLine(d.comment, 0.75, 0.75, 0.75, true) end
     if agoText(row) then GameTooltip:AddLine(L("QUICKJOIN_LISTED", agoText(row)), 0.6, 0.6, 0.6) end
@@ -114,27 +119,20 @@ local function tooltip(r)
         GameTooltip:AddLine(max and L("QUICKJOIN_SIZE_OF", row.size, max) or Panel.Size(row), 1, 0.82, 0)
     end
     if #d.members > 0 then
+        -- Name, place, level, role: a place not told is a dash, unless none is.
+        local placed = false
+        for _, m in ipairs(d.members) do placed = placed or d.zones[m.name] ~= nil end
         for _, m in ipairs(d.members) do
             local role = Panel.ROLES[m.role or ""]
-            GameTooltip:AddDoubleLine(PP.Annuaire.Name(m, true), role and roleText(role, m.level) or m.level and L("QUICKJOIN_LEVEL", m.level) or " ", 1, 1, 1, 0.8, 0.8, 0.8)
+            local right = role and roleText(role, m.level) or m.level and L("QUICKJOIN_LEVEL", m.level) or " "
+            if placed then right = grey(esc(d.zones[m.name] or "—")) .. "   " .. right end
+            GameTooltip:AddDoubleLine(PP.Annuaire.Name(m, true), right, 1, 1, 1, 0.8, 0.8, 0.8)
         end
     elseif d.counts then
         for _, k in ipairs({ "t", "h", "d" }) do
             if type(d.counts[k]) == "number" then
                 GameTooltip:AddDoubleLine(roleText(k), tostring(d.counts[k]), 1, 1, 1, 0.8, 0.8, 0.8)
             end
-        end
-    end
-    -- Where those above are, the ones told.
-    local there = {}
-    for _, m in ipairs(#d.members > 0 and d.members or { d.leader }) do
-        if d.zones[m.name] then there[#there + 1] = m end
-    end
-    if #there > 0 then
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(L("QUICKJOIN_PLACE"), 1, 0.82, 0)
-        for _, m in ipairs(there) do
-            GameTooltip:AddDoubleLine(PP.Annuaire.Name(m, true), esc(d.zones[m.name]), 1, 1, 1, 0.8, 0.8, 0.8)
         end
     end
     local why = Live.Blocked(row)
