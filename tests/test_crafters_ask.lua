@@ -248,6 +248,9 @@ eq(#whispers(), before, "our own question: no whisper")
 check(chatHas("Potion de vigueur%]|h|r : 2 en ligne"), "  the line in our own chat")
 
 -- The switch off: guild chat isn't even read.
+-- "!pp info" (#168) listens too: off for these, so the craft switch alone counts.
+PP.Settings.SetInfoAnswer(false)
+eq(rawget(PP.db, "infoAnswer"), false, "!pp info's switch off is saved")
 PP.Settings.SetCraftersAnswer(false)
 eq(rawget(PP.db, "craftersAnswer"), false, "the switch off is saved")
 check(not PP.AskLive._frame:IsEventRegistered("CHAT_MSG_GUILD"), "  guild chat no longer read")
@@ -264,6 +267,34 @@ WoW.advance(10)
 eq(claims(), sent, "  but holding off 62 s: its claims heard so far are missing")
 PP.Settings.SetCrafters(false)
 check(not PP.AskLive._frame:IsEventRegistered("CHAT_MSG_GUILD"), "the crafters off: guild chat not read either")
+PP.Settings.SetCrafters(true)
+
+-- "!pp info" (#168): the addon's pages in one whisper, without the crafters.
+PP.Settings.SetCrafters(false)
+PP.Settings.SetInfoAnswer(true)
+eq(rawget(PP.db, "infoAnswer"), nil, "!pp info on again: the default, nothing saved")
+check(PP.AskLive._frame:IsEventRegistered("CHAT_MSG_GUILD"), "  guild chat read for it alone")
+WoW.advance(Ask.HOLDOFF + 1)
+for _, lang in ipairs({ "fr", "en" }) do
+    PP.Settings.SetCommLanguage(lang)
+    local n = #whispers()
+    guildSays("!pp info s'il vous plaît")
+    guildSays("!pp Infos")
+    guildSays("!pp Infos", "Fabien Roux", guidOf(910002))
+    WoW.advance(10)
+    eq(#whispers(), n + 2, "!pp info (" .. lang .. "): one whisper an asker, both spellings one question")
+    local w = whispers()[n + 1]
+    local text = w and (w.text or w.msg or w[1]) or ""
+    check(text:find("https://www.curseforge.com/wow/addons/parse-partout ", 1, true), "  the addon's page")
+    check(text:find("https://www.curseforge.com/wow/addons/parse-partout-armurerie ", 1, true), "  the Armory pack's")
+    check(#text <= 255, "  in one chat line: " .. #text)
+    WoW.advance(Ask.SETTLED)
+end
+PP.Settings.SetCommLanguage("fr")
+local quiet = claims()
+guildSays("!pp craft " .. ITEM)
+WoW.advance(10)
+eq(claims(), quiet, "  the crafters off: !pp craft still unanswered")
 PP.Settings.SetCrafters(true)
 
 -- The transport: our own PA echo reaches its handler; HI's is still dropped.

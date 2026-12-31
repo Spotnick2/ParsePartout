@@ -304,6 +304,10 @@ jamais écrit dans la discussion de guilde. Personne ne répond depuis un combat
 raid, et la même question posée deux fois en une minute n'a qu'une réponse. L'option **Répondre aux !pp artisan de la
 guilde** (page Artisans et objets, cochée) retire votre addon des répondants.
 
+**Les liens de l'addon : `!pp info`.** De la même façon, un membre qui écrit `!pp info` dans la discussion de guilde
+reçoit en chuchotement les pages de Parse Partout et de Parse Partout Armurerie. L'option **Répondre aux !pp
+info de la guilde** (page Parse Partout, cochée) retire votre addon des répondants.
+
 Avant les composants, le tiroir dit ce que fait la recette (sa description, quand le jeu en a une :
 les enchantements, la fonte) et ce qu'elle **requiert** en plus : le poste (enclume, forge, métier
 à tisser…) et les outils (« Requiert : Enclume, Marteau de forgeron »). Les outils ne comptent pas
@@ -648,6 +652,7 @@ une option pour savoir ce qu'elle fait.
 | | **Afficher les nouveautés après une mise à jour** | coché |
 | | **Partager la version de l'addon avec la guilde** | coché |
 | | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
+| | **Répondre aux !pp info de la guilde** | coché |
 | Guilde | **Afficher les mains** (aussi dans l'annuaire) | coché |
 | | **Afficher l'aperçu de la guilde** | coché |
 | | **Ouvrir la fenêtre de guilde sur l'annuaire** | décoché |
@@ -1083,6 +1088,10 @@ shows in your own chat. Nothing is ever written in guild chat. Nobody answers fr
 dungeon or a raid, and the same question asked twice in a minute gets one answer. The **Answer the guild's !pp craft**
 option (Crafters and items page, ticked) takes your addon out of the answerers.
 
+**The addon's links: `!pp info`.** In the same way, a guildmate who types `!pp info` in guild chat is whispered the
+pages of Parse Partout and Parse Partout Armurerie. The **Answer the guild's !pp info** option (Parse Partout
+page, ticked) takes your addon out of the answerers.
+
 Before the materials, the drawer says what the recipe does (its description, when the game has
 one: enchantments, smelting) and what else it **requires**: the station (anvil, forge, loom…) and
 the tools ("Requires: Anvil, Blacksmith Hammer"). The tools don't count among the materials: they
@@ -1406,6 +1415,7 @@ option to learn what it does.
 | | **Show what's new after an update** | ticked |
 | | **Share the addon's version with the guild** | ticked |
 | | **Tell me when a newer version of the addon is out** | ticked |
+| | **Answer the guild's !pp info** | ticked |
 | Guild | **Show mains** (also in the directory) | ticked |
 | | **Show the guild overview** | ticked |
 | | **Open the guild window on the directory** | unticked |

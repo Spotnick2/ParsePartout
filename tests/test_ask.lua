@@ -184,6 +184,25 @@ eq(outputs[1].text, "réponse potion (Parse Partout)", "  the command's answer, 
 eq(a.claims + b.claims + c3.claims, 1, "  one claim: the others heard it before their own delay")
 eq(a.max, 255 - #" (Parse Partout)", "  the answer's budget leaves room for the suffix")
 
+-- Everyone able, as for "!pp info" (#168): 40 clients, the real hashed delays,
+-- a claim taking 0.4 s to arrive. Several may claim; one answers.
+reset()
+for i = 1, 40 do
+    local k = "N" .. i
+    GUID[k], NAME[k] = string.format("Player-1-%08X", 4096 + i * 7919), "Membre Numero" .. i
+    roster[NAME[k]] = { guid = GUID[k], name = NAME[k] }
+    transit[k] = setmetatable({}, { __index = function() return 0.4 end })
+    client(k)
+end
+ready()
+for i = 1, 20 do
+    outputs = {}
+    say("!pp craft potion" .. i)
+    advance(12)
+    eq(#outputs, 1, "40 clients able, question " .. i .. ": one answer")
+end
+for i = 1, 40 do GUID["N" .. i], NAME["N" .. i] = nil, nil end
+
 -- Two claims in flight: both cross, the lowest GUID answers, whatever the order.
 reset()
 a, b = client("A"), client("B")
@@ -522,6 +541,34 @@ advance(1)
 a.busy = true
 advance(10)
 eq(#outputs, 0, "busy when the window closes: no answer")
+
+-- Two commands (#168): turning one off never ends the other's answer, whose
+-- claim the other clients have heard (Codex on #314).
+reset()
+a = client("A")
+local infoOn = true
+local info = { id = "info", words = { "info" }, listening = function() return infoOn end, enabled = function() return true end,
+               key = function() return "1" end, answer = function() return "liens" end }
+a.core.Add(info)
+ready()
+say("!pp craft potion")
+say("!pp info")
+advance(3.2)
+infoOn = false
+a.core.Toggled()
+advance(12)
+eq(#outputs, 1, "info turned off while both answers wait: one leaves")
+eq(outputs[1] and outputs[1].text, "réponse potion (Parse Partout)", "  the craft's")
+infoOn = true
+a.core.Toggled()
+advance(Ask.HOLDOFF + 1)
+outputs = {}
+say("!pp info")
+advance(3.2)
+a.listening = false
+a.core.Toggled()
+advance(12)
+eq(outputs[1] and outputs[1].text, "liens (Parse Partout)", "  and the reverse: craft off, info's answer leaves")
 
 -- Every command off: the shell stops listening.
 reset()

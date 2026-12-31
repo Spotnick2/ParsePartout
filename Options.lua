@@ -98,6 +98,9 @@ page(nil, function(f)
         get = on("hello"), set = S.SetHello })
     Kit.Check(versions, { name = "updateNotice", text = "OPTIONS_UPDATE_NOTICE", tip = "OPTIONS_UPDATE_NOTICE_HINT",
         get = on("updateNotice"), set = S.SetUpdateNotice, enabled = on("hello"), indent = Kit.INDENT })
+    -- "!pp info" (#168): its own switch, apart from the crafters'.
+    Kit.Check(versions, { name = "infoAnswer", text = "OPTIONS_INFO_ANSWER", tip = "OPTIONS_INFO_ANSWER_HINT",
+        get = on("infoAnswer"), set = S.SetInfoAnswer })
 
     Kit.Text(body, "OPTIONS_HINT")
 end)

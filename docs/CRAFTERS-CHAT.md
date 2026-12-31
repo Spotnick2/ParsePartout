@@ -197,6 +197,17 @@ Guildmates type the name (`!pp craft Ironwood blade`) and got silence. A questio
 - A client from before this ignores typed names, and answers links as ever.
 - A new library revision goes red in `test_crafters.lua` until the file is generated again.
 
+### 4.4 The second command: `!pp info` (#168)
+
+The addon's two pages, Parse Partout's and the Armory pack's, in one whisper, in the communications' language.
+In `AskLive.lua` (`InfoCommand`), on the same core and the same rules.
+- **The words:** `info` and `infos`; what follows them is ignored, so the key is always `1`.
+- **`enabled()`:** always. Every client can answer, so more of them race than for `!pp craft`; the hashed delays and
+  the first claim heard keep it to one answer (`test_ask` runs 40 clients).
+- **Its switch:** `infoAnswer`, on by default, on the options' main page, apart from the crafters'. Guild chat stops
+  being read only once both commands are off.
+- A client from before it ignores the word and its claims.
+
 ## 5. One answer (PR B, the heart of it)
 
 ### 5.1 What is guaranteed, honestly
@@ -323,7 +334,7 @@ claimants and picks the same winner. Relative timers only; clocks never need to 
 - Every string is in `Locale.lua`, French first. The line's keys are read with `PP.LComm`.
 - The README (both languages) and `docs/CRAFTERS.md` gain a section; the CHANGELOG too.
 - `/pp erreurs` gains no line. The answering's state shows only as a tooltip in the options.
-- A later command (`!pp info`) brings its own switch, on its own module's page.
+- `!pp info` has its own switch, `infoAnswer`, on the main page (section 4.4).
 
 ## 7. Tests (PR B)
 

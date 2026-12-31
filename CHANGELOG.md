@@ -10,6 +10,8 @@ Release notes are in French first, then English.
 - **Le clic droit sur un joueur, partout :** le menu du jeu (chuchoter, inviter, copier le nom...) s'ouvre aussi
   dans le panneau **Équipes**, sur la fiche de l'**Armurerie**, sur les **artisans** d'un objet et dans les
   **Invitations de raid**. Si le joueur est sur un alt, le menu vise cet alt.
+- **`!pp info` :** écrivez-le dans la discussion de guilde, et un utilisateur de Parse Partout vous chuchote les liens de
+  l'addon et de l'Armurerie. Pratique pour qui ne l'a pas encore. Pour ne pas répondre : Options > **Parse Partout**.
 
 ---
 
@@ -18,6 +20,8 @@ Release notes are in French first, then English.
 - **Right-click a player, everywhere:** the game's menu (whisper, invite, copy the name...) now also opens in the
   **Teams** panel, on the **Armory** sheet, on an item's **crafters** and in **Raid invites**. If the player is on
   an alt, the menu acts on that alt.
+- **`!pp info`:** type it in guild chat, and one Parse Partout user whispers you the links to the addon and the
+  Armory pack. Handy for anyone who doesn't have it yet. Not to answer: Options > **Parse Partout**.
 
 ## v1.16.0
 
