@@ -75,11 +75,11 @@ end
 --   loot = { count(), type(slot), link(slot), info(slot), sources(slot) }.
 function Loot.New(d)
     local C = {}
-    local lists, order = {}, {}       -- [key] = list; the keys, oldest first
-    local names, killed = {}, {}      -- [encounter]: its name as the client gave it; its kill { enc, n, at, time, chat, got, wait, list }
+    local lists = {}                  -- the oldest first; one dropped is `gone`
+    local home = {}                   -- [encounter]: homeOf
+    local names, killed = {}, {}      -- [encounter]: its name as the client gave it; its kill { enc, at, time, wait, home }
     local owner = {}                  -- [source GUID]: whose it is, { enc, time, list }
     local current                     -- the last kill, until the next pull
-    local kills = 0
     local pulled = false              -- a boss pulled since, and not killed
 
     -- The encounters each boss NPC fights in.
@@ -98,11 +98,20 @@ function Loot.New(d)
         return v
     end
 
+    -- Where what's new of an encounter goes: made at its kill, or before it by a
+    -- member's message. The next pull of that boss ends it.
+    local function homeOf(enc)
+        home[enc] = home[enc] or { enc = enc, chat = {}, got = {} }
+        return home[enc]
+    end
+
     -- A pull: the kill before it is over, what wasn't sent of it never will be,
     -- and what others still say of it opens nothing (section 14.3).
-    function C.Pull()
+    function C.Pull(enc)
         current, pulled = nil, true
-        for _, list in pairs(lists) do
+        enc = plain(enc, "number")
+        if enc then home[enc] = nil end
+        for _, list in ipairs(lists) do
             for _, s in pairs(list.sources) do
                 for item, n in pairs(s.mine) do s.heard[item] = math.max(s.heard[item] or 0, n) end
                 s.again = nil
@@ -112,12 +121,15 @@ function Loot.New(d)
     function C.Kill(enc, name, success)
         enc, success = plain(enc, "number"), plain(success, "number")
         if not enc or success ~= 1 then return end
-        kills = kills + 1
-        current, pulled = { enc = enc, n = kills, at = d.now(), time = d.time(), chat = {}, got = {}, wait = {} }, false
+        if home[enc] and home[enc].killed then home[enc] = nil end
+        local h = homeOf(enc)
+        h.killed = true
+        current, pulled = { enc = enc, at = d.now(), time = d.time(), wait = {}, home = h }, false
         killed[enc], names[enc] = current, plain(name, "string")
+        if h.list and #h.list.items > 0 then d.changed(h.list, true) end          -- a member told of it first
     end
     function C.Clear()
-        lists, order, killed, owner, current, pulled = {}, {}, {}, {}, nil, false
+        lists, home, killed, owner, current, pulled = {}, {}, {}, {}, nil, false
     end
 
     -- Whose loot a source is: its encounter and since when, or nil (section
@@ -142,40 +154,25 @@ function Loot.New(d)
         return one, one and killed[one].time
     end
 
-    local function rename(list, key)
-        lists[list.key], lists[key] = nil, list
-        for i, k in ipairs(order) do
-            if k == list.key then order[i] = key end
+    -- A home's list; from a corpse, the one of its `zone`. A list begun by the
+    -- chat has no zone until its first corpse. Another zone is another
+    -- instance's copy: a list apart, without what was received here.
+    local function listOf(h, zone)
+        if h.list and h.list.gone then h.list, h.chat, h.got = nil, {}, {} end          -- forgotten: what it knew too
+        local list = h.list
+        if list and (not zone or not list.zone or list.zone == zone) then
+            list.zone = list.zone or zone
+            return list
         end
-        list.key = key
-    end
-
-    -- The list of an encounter's last kill, or another's in another zone. "?":
-    -- its instance isn't known yet, a line of chat began it; its first corpse says.
-    local function listOf(enc, zone)
-        local kill, key = killed[enc], enc .. ":" .. zone
-        local last = kill and kill.list
-        if last and zone == "?" then return last end
-        local list = lists[key]
-        if list and kill and list.kill and list.kill ~= kill and (not last or last.zone == "?") then
-            rename(list, key .. "#" .. list.kill.n)          -- the same boss's kill before, in the same instance
-            list = nil
-        elseif list and kill and not last then               -- heard of before this client saw the kill
-            kill.list, list.kill, list.got = list, kill, kill.got
+        local apart = list ~= nil
+        for i = apart and #lists or 0, 1, -1 do
+            if lists[i].enc == h.enc and lists[i].zone == zone then return lists[i] end
         end
-        if last and last.zone == "?" then
-            rename(last, key)
-            last.zone = zone
-            return last
-        end
-        if not list then
-            list = { key = key, enc = enc, zone = zone, sources = {}, size = 0, items = {}, said = {}, kill = kill,
-                chat = kill and kill.chat or {}, got = not last and kill and kill.got or {} }
-            if kill and not last then kill.list = list end
-            lists[key] = list
-            order[#order + 1] = key
-            if #order > Loot.LISTS then lists[table.remove(order, 1)] = nil end
-        end
+        list = { enc = h.enc, zone = zone, sources = {}, size = 0, items = {}, said = {},
+            chat = apart and {} or h.chat, got = apart and {} or h.got }
+        if not apart then h.list = list end
+        lists[#lists + 1] = list
+        if #lists > Loot.LISTS then table.remove(lists, 1).gone = true end
         return list
     end
 
@@ -195,8 +192,8 @@ function Loot.New(d)
         local _, zone = Loot.Source(guid)
         local own = owner[guid]
         if own and (own.time < time or own.time == time and own.enc < enc) then enc, time = own.enc, own.time end
-        local from = own and lists[own.list.key] == own.list and own.list or nil
-        local list = from and own.enc == enc and from or listOf(enc, zone)
+        local from = own and not own.list.gone and own.list or nil
+        local list = from and own.enc == enc and from or listOf(homeOf(enc), zone)
         local s, old, fresh = list.sources[guid], nil, #list.items == 0
         if not s then
             if list.size >= Loot.SOURCES then return nil end
@@ -296,11 +293,11 @@ function Loot.New(d)
                 kill.wait[#kill.wait + 1] = it
             elseif quality >= Loot.QUALITY then
                 if not list then
-                    list = listOf(kill.enc, "?")
+                    list = listOf(kill.home)
                     fresh = #list.items == 0
                 end
                 if total(list, it.item) == 0 then list.items[#list.items + 1] = it.item end
-                kill.got[it.item] = math.min((kill.got[it.item] or 0) + it.count, Loot.TOTAL)
+                list.got[it.item] = math.min((list.got[it.item] or 0) + it.count, Loot.TOTAL)
             end
         end
         if list then d.changed(list, fresh) end
@@ -353,8 +350,7 @@ function Loot.New(d)
                 end }
             end
         end
-        for _, key in ipairs(order) do
-            local list = lists[key]
+        for _, list in ipairs(lists) do
             for guid, s in pairs(list.sources) do
                 local loot, posted = {}, {}
                 for _, item in ipairs(list.items) do
@@ -441,8 +437,9 @@ function Loot.New(d)
     -- from the kill on, as a line can come before the loot's list (section 14.4).
     function C.Chat(text)
         text = plain(text, "string")
-        local newest = C.Newest()
-        local chat = current and current.chat or newest and newest.chat
+        local list = C.Newest()
+        local chat = current and current.home.chat or list and list.chat
+        if current then list = current.home.list end          -- not always the newest: a member can tell of another since
         if not text or not chat then return end
         local any = false
         for link, after in text:gmatch("(|Hitem:[^|]+|h).-|h|?r?()") do
@@ -452,7 +449,7 @@ function Loot.New(d)
                 chat[item], any = math.min((chat[item] or 0) + n, Loot.TOTAL), true
             end
         end
-        if any and newest and newest.chat == chat then d.changed(newest, false) end
+        if any and list and list.chat == chat then d.changed(list, false) end
     end
     -- What isn't posted yet: { item, count (still to post) }.
     function C.Unposted(list)
@@ -468,8 +465,8 @@ function Loot.New(d)
     end
     -- The newest list with something in it, or nil.
     function C.Newest()
-        for i = #order, 1, -1 do
-            if #lists[order[i]].items > 0 then return lists[order[i]] end
+        for i = #lists, 1, -1 do
+            if #lists[i].items > 0 then return lists[i] end
         end
         return nil
     end

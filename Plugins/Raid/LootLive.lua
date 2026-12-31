@@ -284,7 +284,7 @@ local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "ENCOUNTER_START" then
         pulls = pulls + 1
-        core.Pull()
+        core.Pull((...))
         hide()
     elseif event == "ENCOUNTER_END" then
         local id, name, _, _, success = ...
