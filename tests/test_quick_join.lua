@@ -253,8 +253,9 @@ eq(told(W, m, 1015), "c b", "several: the newest first, not one that takes nobod
 
 -- Someone joins a group already listed.
 local function joins(w, mm, now)
-    local rows, who = QJ.Ready(w, mm, now)
-    return rows[1] and (rows[1].guid .. " " .. tostring(who[rows[1].guid])) or ""
+    local rows, what = QJ.Ready(w, mm, now)
+    local of = rows[1] and what[rows[1].guid]
+    return of and (rows[1].guid .. " " .. of.kind .. " " .. tostring(of.who)) or ""
 end
 local function with(members, o)
     o = o or {}
@@ -265,7 +266,7 @@ W = QJ.NewWatch(true)
 step(W, with({ "p1" }), 1000)
 m = step(W, with({ "p1", "p2" }), 1100)
 eq(QJ.NextDue(W), 1105, "a friend joins a listed group: due")
-eq(joins(W, m, 1105), "a p2", "  told, by their name")
+eq(joins(W, m, 1105), "a joined p2", "  told, by their name")
 m = step(W, with({ "p1", "p2", "p3" }), 1200)
 eq(joins(W, m, 1300), "", "another soon after: one toast a group in 10 minutes")
 step(W, with({ "p1", "p3" }), 1800)
@@ -280,11 +281,11 @@ eq(joins(W, m, 1305), "", "a friend, but it is full now: nothing")
 W = QJ.NewWatch(true)
 step(W, with({ "p1" }), 1000)
 m = step(W, with({ "p1", "p2" }, { size = 5, acts = { 1, 2 } }), 1100)
-eq(joins(W, m, 1105), "a p2", "  the largest of its activities decides")
+eq(joins(W, m, 1105), "a joined p2", "  the largest of its activities decides")
 W = QJ.NewWatch(true)
 step(W, with({ "p1" }), 1000)
 m = step(W, with({ "p1", "p2" }, { size = 5, acts = { 3 } }), 1100)
-eq(joins(W, m, 1105), "a p2", "  a size the client doesn't give: no limit")
+eq(joins(W, m, 1105), "a joined p2", "  a size the client doesn't give: no limit")
 W = QJ.NewWatch(true)
 step(W, with({ "p1" }), 1000)
 step(W, with({ "p1", "p2" }), 1100)
@@ -310,9 +311,47 @@ eq(joins(W, m, 1200), "", "joined while we were in a group ourselves: nothing af
 -- They join a group of strangers: we only see it now.
 W = listening()
 m = step(W, with({ "p1" }), 1100, 1000)
-eq(joins(W, m, 1105), "a p1", "an old listing discovered: someone we know just joined it")
+eq(joins(W, m, 1105), "a in p1", "an old listing discovered: someone we know is in it, not « joined »")
 W = listening()
 m = step(W, with({ "p1" }), 1059, 1000)
 eq(joins(W, m, 1105), "", "  not in the first minute of listening: the client catching up")
+
+W = QJ.NewWatch()
+step(W, with({ "p1" }), 1010, 1000)
+m = step(W, with({ "p1", "p2" }), 1011, 1000)
+eq(joins(W, m, 1100), "", "  nor a member read then: nobody was seen joining")
+
+-- The same group lists something else.
+W = QJ.NewWatch(true)
+step(W, { a = group(1, { age = 300 }) }, 1000)
+m = step(W, { a = group(2, { age = 400 }) }, 1100)
+eq(tostring(QJ.NextDue(W)), "nil", "another id, the same age: an edit, no news")
+m = step(W, { a = group(2, { age = 3 }) }, 1200)
+eq(tostring(QJ.NextDue(W)), "nil", "  the same id, a new age: nor that")
+m = step(W, { a = group(3, { age = 3 }) }, 1300)
+eq(joins(W, m, 1305), "a listed nil", "a new listing by a group already seen: told")
+m = step(W, { a = group(4, { age = 3 }) }, 1400)
+eq(joins(W, m, 1405), "", "  one more within 10 minutes: not told")
+m = step(W, { a = group(5, { age = 3 }) }, 2000)
+eq(QJ.NextDue(W), 2005, "  after: due again")
+lost = group(5)
+lost.info = nil
+step(W, { a = lost }, 2002)
+eq(tostring(QJ.NextDue(W)), "nil", "  its details gone: nothing due")
+m = step(W, { a = group(5, { age = 8 }) }, 2005)
+eq(joins(W, m, 2010), "a listed nil", "  back: told")
+
+W = QJ.NewWatch(true)
+step(W, {}, 1000)
+step(W, { a = group(1, { age = 3 }) }, 1100, 0, true)
+m = step(W, { a = group(2, { age = 23 }) }, 1120)
+eq(joins(W, m, 1125), "", "a young listing we weren't told of, edited: another id, still no news")
+
+-- Whose name.
+local function face(o) return QJ.Face(build({ a = group(1, o) }).rows[1]).name end
+people.p1.rank, people.p2.rank, people.p3.rank = 3, 2, 1
+eq(face({ members = { "p1", "p2" } }), "Abel Corbeau", "a friend before the guildmate who leads")
+eq(face({ members = { "p1", "p2", "p3" } }), "Cléo", "  a Battle.net friend before both")
+eq(QJ.Through(build({ a = group(1, { members = { "p1", "p2" } }) }).rows[1]).name, "Bo Lune", "  the request still goes to the leader")
 
 done("test_quick_join")

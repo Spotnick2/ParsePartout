@@ -10,7 +10,7 @@ PP.QuickJoinDemo = Demo
 local function group(n, minutes, names, known, details)
     local people = {}
     for i, k in ipairs(known) do
-        people[i] = { guid = "demo-" .. n .. "-" .. i, name = k[1], classToken = k[2], tie = k[3] or "guild", full = true }
+        people[i] = { guid = "demo-" .. n .. "-" .. i, name = k[1], classToken = k[2], tie = k[3] or "guild", rank = k[3] and 2 or 3, full = true }
     end
     return { guid = "demo-" .. n, id = n, canJoin = true, listed = details ~= nil, leaderGuid = people[1].guid, known = people,
              size = details and #details.members > 0 and #details.members or #people, names = names,

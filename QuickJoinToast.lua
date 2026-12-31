@@ -40,10 +40,18 @@ function Toast.Sound()
     if type(play) == "function" then pcall(play, Toast.SOUND, "SFX") end
 end
 
-local function place()
-    local f, bnet, alerts = frame, rawget(_G, "BNToastFrame"), rawget(_G, "ChatAlertFrame")
-    local social = rawget(_G, "QuickJoinToastButton")
+-- Blizzard's social button when it shows, and Battle.net's toast when it does.
+local function around()
+    local social, bnet = rawget(_G, "QuickJoinToastButton"), rawget(_G, "BNToastFrame")
     if not (type(social) == "table" and social:IsVisible() and social:GetLeft()) then social = nil end
+    if social or not (type(bnet) == "table" and bnet:IsShown()) then bnet = nil end
+    return social, bnet
+end
+
+local function place()
+    local f, alerts = frame, rawget(_G, "ChatAlertFrame")
+    local social, bnet = around()
+    f.social, f.bnet = social, bnet
     local right = social ~= nil and social.isOnRight == true       -- the chat's buttons on its right: mirrored
     local side, way = right and "RIGHT" or "LEFT", right and -1 or 1
     f.button:SetSize(social and Toast.COVER or Toast.BUTTON, social and Toast.COVER or Toast.BUTTON)
@@ -59,7 +67,7 @@ local function place()
     f:ClearAllPoints()
     if social then
         f:SetPoint(side, social, "CENTER", -Toast.BUTTON / 2 * way, 0)
-    elseif type(bnet) == "table" and bnet:IsShown() then
+    elseif bnet then
         f:SetPoint("BOTTOMLEFT", bnet, "TOPLEFT", 0, 4)
     elseif type(alerts) == "table" and alerts:GetLeft() then
         f:SetPoint("BOTTOMLEFT", alerts, "BOTTOMLEFT", 0, 0)
@@ -125,6 +133,10 @@ local function build()
     f:SetScript("OnEnter", function(self) P.Tooltip(self) end)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f:SetScript("OnUpdate", function(self, dt)
+        local social, bnet = around()
+        if social ~= self.social or bnet ~= self.bnet then place() end
+        local binding = rawget(_G, "KeybindFrames_InQuickKeybindMode")      -- the social button takes its key by the pointer
+        self:EnableMouse(not (type(binding) == "function" and binding()))
         self.age = self.age + dt
         if self:IsMouseOver() then self.age = math.min(self.age, Toast.SHOWN - Toast.OUT) end
         if self.age >= Toast.SHOWN then return Toast.Hide() end
@@ -134,15 +146,20 @@ local function build()
     return f
 end
 
+local KEYS = { listed = "QUICKJOIN_TOAST", joined = "QUICKJOIN_TOAST_JOINED", ["in"] = "QUICKJOIN_TOAST_IN" }
+
 -- A group's row, and how many more were waiting with it. The button's number
--- is every group on the page, as Retail's. `join`: the GUID of who joined it;
--- without, it was just listed.
-function Toast.Show(row, others, join)
+-- is every group on the page, as Retail's. `what`: QJ.Ready's, nil for a group
+-- just listed. Only its leader lists it: anyone else named « is in » it.
+function Toast.Show(row, others, what)
     local f, P = build(), PP.QuickJoinPanel
     shown, f.row, f.age = row.guid, row, 0
-    local who = P.Person(join and QJ.Person(row, join) or QJ.Through(row) or row.known[1])     -- the others we know: the tooltip
+    local kind = what and what.kind or "listed"
+    local p = kind == "joined" and QJ.Person(row, what.who) or QJ.Face(row)     -- the others we know: the tooltip
+    if kind == "listed" and p.guid ~= row.leaderGuid then kind = "in" end
+    local who = P.Person(p)
     local tail = others == 1 and P.Grey(L("GROUPS_TOAST_MORE1")) or others > 1 and P.Grey(L("GROUPS_TOAST_MORE", others)) or P.More(row)
-    local key = join and "QUICKJOIN_TOAST_JOINED" or "QUICKJOIN_TOAST"
+    local key = KEYS[kind]
     local text = row.names[1] and L(key, who, "|cffffffff" .. P.Activity(row) .. "|r") or L(key .. "_BARE", who)
     f.text:SetText(tail ~= "" and text .. " " .. tail or text)
     f.count:SetText(tostring(Live.Count()))
@@ -191,10 +208,10 @@ local function consider(m)
     if Live.Loading() or PP.API.InCombat() then return end      -- the end of either reads again
     local wait = lastShown and lastShown + Toast.GAP - now or 0
     if wait <= 0 then
-        local rows, joins = QJ.Ready(watch, m, now)
+        local rows, what = QJ.Ready(watch, m, now)
         if rows[1] then
             lastShown, wait = now, Toast.GAP
-            Toast.Show(rows[1], #rows - 1, joins[rows[1].guid])
+            Toast.Show(rows[1], #rows - 1, what[rows[1].guid])
             if PP.db.quickJoinSound then Toast.Sound() end
         end
     end

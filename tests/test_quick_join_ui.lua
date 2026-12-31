@@ -393,6 +393,30 @@ pt, rel, rp, dx = again()
 check(pt == "RIGHT" and rp == "CENTER" and dx == 16 and f.bar:GetPoint(1) == "RIGHT" and select(3, f.button:GetPoint(1)) == "RIGHT", "  mirrored with the chat's buttons on the right")
 QuickJoinToastButton:Hide()
 eq(select(2, again()), ChatAlertFrame, "  hidden: as without it")
+local function tick() f._scripts.OnUpdate(f, 0) return select(2, f:GetPoint(1)) end
+BNToastFrame:Show()
+eq(tick(), BNToastFrame, "Battle.net's toast comes while it shows: it moves above")
+BNToastFrame:Hide()
+eq(tick(), ChatAlertFrame, "  and back down after")
+QuickJoinToastButton:Show()
+eq(tick(), QuickJoinToastButton, "  the social button back: over it")
+local binding = true
+KeybindFrames_InQuickKeybindMode = function() return binding end
+tick()
+check(not f:IsMouseEnabled(), "binding keys: the pointer goes to the button under it")
+binding = false
+tick()
+check(f:IsMouseEnabled(), "  ours again after")
+KeybindFrames_InQuickKeybindMode = nil
+QuickJoinToastButton:Hide()
+local r1 = Live.Model().rows[1]
+local lead = r1.leaderGuid
+r1.leaderGuid = "someone"
+Toast.Show(r1, 0)
+check(has(text("text"), "est dans un groupe pour « "), "who we name isn't the leader: « is in », not « lists »")
+r1.leaderGuid = lead
+Toast.Show(r1, 0, { kind = "in", who = r1.known[1].guid })
+check(has(text("text"), "est dans un groupe pour « "), "  so is an old listing we discover")
 Toast.Show(Live.Model().rows[1], 2)
 check(has(text("text"), PP.L("GROUPS_TOAST_MORE", 2)) and not has(text("text"), "activités"), "several at once: the other groups, not the other activities")
 local names1 = Live.Model().rows[1].names
@@ -483,6 +507,16 @@ list(G.paul)
 WoW.inInstance = nil
 WoW.advance(10)
 check(not Toast.Shown(), "in an instance: not told, nor after")
+-- A guildmate who is a friend too is named first.
+local isFriend, isBnet = C_FriendList.IsFriend
+C_FriendList.IsFriend = function(guid) return guid == G.bo end
+groups = { { guid = "both", id = 900, members = { G.ana, G.bo }, age = 300 } }
+Live.Read()
+eq(QJ.Face(Live.Model().rows[1]).guid, G.bo, "a guildmate who is a friend: before the other guildmates")
+C_BattleNet.GetGameAccountInfoByGUID, isBnet = function(guid) return guid == G.ana and { characterName = "Ana", playerGuid = guid } or nil end, C_BattleNet.GetGameAccountInfoByGUID
+Live.Read()
+eq(QJ.Face(Live.Model().rows[1]).guid, G.ana, "  a Battle.net friend before them")
+C_BattleNet.GetGameAccountInfoByGUID, C_FriendList.IsFriend = isBnet, isFriend
 -- Someone joins one already listed.
 WoW.advance(61)
 groups = {}
@@ -594,7 +628,7 @@ eq(#asked, was, "  nothing asked")
 check(chatHas("rien n'est envoyé"), "  and says so")
 check(ask:IsShown(), "  the question, though it is answered")
 click(ask.yes)
-check(not ask:IsShown() and Toast.Shown() and has(text("text"), "Armel Corbeau") and not has(text("text"), "+3"), "  « Activer » shows a toast, one name on it")
+check(not ask:IsShown() and Toast.Shown() and has(text("text"), "Bastien Lune") and not has(text("text"), "+3"), "  « Activer » shows a toast, one name on it")
 eq(rawget(ParsePartoutDB, "quickJoinToast"), false, "  and saves nothing")
 HideUIPanel(social)
 check(not Live.IsDemo(), "the window shut: the demo over")
