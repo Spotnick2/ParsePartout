@@ -472,6 +472,18 @@ check(has(tip, "4/5 joueurs") and has(tip, "Niv. 60 |A:UI-LFG-RoleIcon-Tank-Micr
 check(not has(tip, "niveau 60"), "  the leader's level not twice")
 C_Texture.GetAtlasInfo = atlasInfo
 f._scripts.OnLeave(f)
+Live._test.sent()[f.row.guid] = GetTime() - 57
+f._scripts.OnEnter(f)
+local function toastTip() return table.concat(GameTooltip._lines, "|") end
+check(has(toastTip(), "dans 3 s"), "asked from the page meanwhile: the toast's tooltip counts too")
+WoW.advance(1)
+f._scripts.OnUpdate(f, 1)
+check(has(toastTip(), "dans 2 s"), "  down")
+WoW.advance(3)
+f._scripts.OnUpdate(f, 1)
+check(not has(toastTip(), "refaire une demande"), "  and no wait left once it is over")
+f._scripts.OnLeave(f)
+f.age = 0
 local over = false
 f.IsMouseOver = function() return over end
 f._scripts.OnUpdate(f, 1)

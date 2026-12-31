@@ -145,6 +145,7 @@ local function tooltip(r)
         end
     end
     local why = Live.Blocked(row)
+    r.counting, r.since = why == "held", 0
     if why then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(reason(why, row), 1, 0.6, 0.2, true)
@@ -156,7 +157,15 @@ local function tooltip(r)
     GameTooltip:Show()
 end
 
-Panel.Tooltip = tooltip
+-- A card's or the toast's OnUpdate: the seconds left before asking again, counted
+-- down under the pointer, and gone once they are over.
+local function tick(r, dt)
+    if not (r.counting and GameTooltip:IsShown() and GameTooltip:GetOwner() == r) then return end
+    r.since = r.since + dt
+    if r.since >= 1 then tooltip(r) end
+end
+
+Panel.Tooltip, Panel.Tick = tooltip, tick
 
 -- « Chuchoter » only, as Retail's: the game's whole player menu has its own
 -- request to join, a way past the 60 s.
@@ -239,18 +248,9 @@ local function rowFrame(i)
     r.sub:SetPoint("RIGHT", r, "RIGHT", -8, 0)
     r:SetScript("OnEnter", function(self)
         self.hover:SetShown(self.row ~= nil and not Live.Blocked(self.row) and not self.picked:IsShown())
-        self.since = 0
         tooltip(self)
     end)
-    -- The seconds left before asking again, counted down under the pointer.
-    r:SetScript("OnUpdate", function(self, dt)
-        if not (self.row and GameTooltip:IsShown() and GameTooltip:GetOwner() == self and Live.Held(self.row)) then return end
-        self.since = (self.since or 0) + dt
-        if self.since >= 1 then
-            self.since = 0
-            tooltip(self)
-        end
-    end)
+    r:SetScript("OnUpdate", tick)
     r:SetScript("OnLeave", function(self)
         self.hover:Hide()
         GameTooltip:Hide()

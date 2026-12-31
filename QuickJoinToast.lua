@@ -139,6 +139,7 @@ local function build()
         if social ~= self.social or bnet ~= self.bnet then place() end
         local binding = rawget(_G, "KeybindFrames_InQuickKeybindMode")      -- the social button takes its key by the pointer
         self:EnableMouse(not (type(binding) == "function" and binding()))
+        P.Tick(self, dt)
         self.age = self.age + dt
         if self:IsMouseOver() then self.age = math.min(self.age, Toast.SHOWN - Toast.OUT) end
         if self.age >= Toast.SHOWN then return Toast.Hide() end
