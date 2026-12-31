@@ -22,7 +22,7 @@ From the source (`wow-ui-source`, forever 71619; Retail's `Blizzard_QuickJoin` i
 - Blizzard's panel can't be shown as it is: for a finder listing its button calls `LFGListApplicationDialog_Show`, and
   its tooltip `LFGListUtil_SetSearchEntryTooltip`. Both are in `Blizzard_GroupFinder`, which Forever leaves out
   (`ExcludeLoadGameType: camelot`).
-- The tab wears the game's eye, its `-inactive` atlas when not selected, and its count centred under it; the rows are the
+- The tab wears the game's eye, its `-inactive` atlas when not selected, and its count centred under it (2 px higher than Blizzard's, off the selected border); the rows are the
   game's cards (`friends-card-quickJoin`), as `QuickJoinSocialView.xml`. Size and age on a row are ours.
 - Its row art is there: atlases `friends-card-quickJoin`, `friends-card-quickJoin-selected`, `socialqueuing-icon-group`,
   `friends-icon-tab-quickjoin`.
@@ -105,8 +105,7 @@ during the chat lockdown (a raid boss), and no queue event says it is over: a re
 events (`SOCIAL_QUEUE_UPDATE`, `LFG_LIST_SEARCH_RESULT_UPDATED`, `GROUP_ROSTER_UPDATE`), registered only while the Social
 window is shown, or always when the toast is on. They mark the data dirty; one read runs `SETTLE` =
 0.5 s later. Nothing polls, except the page's « il y a N min », redrawn each 30 s while shown.
-With `SOCIAL_QUEUE_UPDATE` refused (`IsEventRegistered` after `API.RegisterEvents`), there is no toast; the page still
-reads at each show and click.
+With `SOCIAL_QUEUE_UPDATE` refused, the toast has only the other events to learn from; the page still reads at each show and click.
 
 ## 5. The request
 
@@ -162,9 +161,13 @@ The toast's rules:
 - **When:** `DELAY` = 5 s after it is first seen, if a fresh read still has it. Held in combat and loading screens, then
   checked again. Dropped, and marked seen, in a group or an instance.
 - **How often:** at most one a minute; several waiting are one toast, « et 2 autres ».
-- **The look:** the board's glass toast, one slot above it, so the two never cover each other. Only the frame's building
-  and place are shared; the board's rules, portrait and tokens stay its own. A click opens the page on that row; in combat, with the window
-  closed, it says so and stays.
+- **The look:** Retail's own toast over the chat box (the owner, 2026-12-30, instead of the board's glass): the group button
+  and its bar, `quickjoin-*` atlases, the light and the sound of `QuickJoinToast.xml`. Rebuilt in a frame of ours: Blizzard's
+  `QuickJoinToastButton` is switched off with its system. It hangs where Blizzard's chat alerts do (`ChatAlertFrame`), above
+  Battle.net's toast while that one shows. One line: who, what, « +1 autre groupe »; the button's number is the groups on the
+  page. Hovering it gives the row's tooltip. It fades after 10 s, never under the pointer. A click opens the page with that group picked;
+  in combat, with the window closed, it says so and stays.
+- **Not while the page is open:** what appears then is seen, and never told.
 - It is not the board's toast (#75): that one is for what guildmates post on our board.
 
 ## 7. Settings
@@ -203,7 +206,7 @@ its row and « Chuchoter ».
 
 1. **PR A** (built 2026-12-30), `SocialTab.lua` and the three `PLUGIN_API` numbers: a pure refactor; the raid invites tab behaves as before.
 2. **PR B** (built 2026-12-30): the core, the live side, the page, the request, the settings, the demo.
-3. **PR C**: the toast and its question, together: the question never ships before what it turns on.
+3. **PR C** (built 2026-12-30): the toast and its question, together: the question never ships before what it turns on.
 
 Each with its tests (the core's in `tests/test_quick_join.lua`, the client's in `tests/test_quick_join_ui.lua`), mutated;
 README, CHANGELOG, both languages. PR C's include: a new group whose details arrive on a later read toasts once; the same

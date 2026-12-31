@@ -1,6 +1,6 @@
 -- QuickJoinLive.lua: Quick Join on the client (#171, docs/QUICK-JOIN.md
 -- sections 4, 5 and 7): the core's reads, the events while the Social window
--- shows, the request from a click, the kill switch. Nothing is sent to the
+-- shows or the toast is on (QuickJoinToast.lua), the request from a click, the kill switch. Nothing is sent to the
 -- guild, and nothing is saved but the setting. The game's own Quick Join is
 -- switched off on Forever while its data still answers (docs/FOREVER-PROBE.md,
 -- M17); if Blizzard turns it on, ours steps aside (Native).
@@ -14,18 +14,23 @@ PP.QuickJoinLive = Live
 
 Live.SETTLE = 0.5       -- s after an event, one read for all that came with it
 Live.EVENTS = { "SOCIAL_QUEUE_UPDATE", "LFG_LIST_SEARCH_RESULT_UPDATED", "GROUP_ROSTER_UPDATE", "FRIENDLIST_UPDATE",
-                "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" }
+                "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED",
+                "PLAYER_LEAVING_WORLD", "PLAYER_ENTERING_WORLD", "SOCIAL_UI_SOCIAL_QUEUE_SYSTEM_STATUS_UPDATED" }
 
-local model = { rows = {}, secret = 0 }     -- the newest read
+local model = { rows = {}, here = {}, secret = 0 }     -- the newest read
 local sent = {}                             -- requests: group GUID -> GetTime()
 local gen = 0                               -- moved by a stop: an older timer does nothing
 local watching, pending = false, false
+local opened = false                        -- the Social window, at the last look
+local loading, entered = false, 0           -- a loading screen; when the last one ended
+local wakeAt                                -- the toast's next read
 local demo                                  -- /pp demo rejoindre: its model, nothing real asked
 local stats = { reads = 0, asked = 0 }      -- for /pp erreurs
-local listeners = {}
+local listeners, readers = {}, {}
 local frame
 
 function Live.OnChange(fn) listeners[#listeners + 1] = fn end
+function Live.OnRead(fn) readers[#readers + 1] = fn end      -- fn(model): after each real read
 local function changed() for _, fn in ipairs(listeners) do fn() end end
 
 local function fnOf(space, name)
@@ -44,6 +49,11 @@ function Live.Native()
     return plain(fnOf("C_SocialQueue", "IsSystemSupported")) == true and plain(fnOf("C_SocialQueue", "IsSystemEnabled")) == true
 end
 function Live.On() return PP.db ~= nil and PP.db.quickJoin ~= false and not Live.Native() end
+
+-- The toast: only once the player said yes (nil: not asked yet).
+function Live.ToastOn() return Live.On() and PP.db.quickJoinToast == true end
+function Live.Loading() return loading end
+function Live.Entered() return entered end
 
 local function windowOpen()
     local f = rawget(_G, "SocialUIFrame")
@@ -101,9 +111,11 @@ function Live.Read()
     if grouped() then sent = {} end             -- joined someone: what was asked is over
     model = QJ.Build(deps())
     stats.reads = stats.reads + 1
+    if not demo then for _, fn in ipairs(readers) do fn(model) end end
     return model
 end
 
+function Live.Grouped() return grouped() end
 function Live.Model() return demo or model end
 function Live.IsDemo() return demo ~= nil end
 function Live.Count() return #Live.Model().rows end
@@ -128,26 +140,52 @@ local function soon()
     end)
 end
 
+-- One more read in `delay` s, for the toast.
+function Live.Wake(delay)
+    local at, mine = GetTime() + delay, gen
+    if wakeAt and wakeAt <= at then return end
+    wakeAt = at
+    C_Timer.After(delay, function()
+        if mine ~= gen or wakeAt ~= at then return end
+        wakeAt = nil
+        Live.Read()
+        changed()
+    end)
+end
+
 local function stop()
     gen = gen + 1
-    watching, pending, demo = false, false, nil
+    watching, pending, demo, loading, wakeAt = false, false, nil, false, nil
     if frame then frame:UnregisterAllEvents() end
 end
 
--- Follow the Social window: read and listen while it shows and the module is
--- on, nothing at all otherwise. SocialTab calls it at every placement and hide.
+-- Read and listen while the module is on and the Social window shows, or the
+-- toast is on; nothing at all otherwise. SocialTab calls it at every placement
+-- and hide.
 function Live.Follow()
-    local want = Live.On() and windowOpen()
-    if not want then
-        if watching then stop() end
+    local isOpen = windowOpen()
+    local newly = isOpen and not opened
+    opened = isOpen
+    if not isOpen then demo = nil end
+    if not (Live.On() and (isOpen or Live.ToastOn())) then
+        if watching then
+            stop()
+            changed()
+        end
         return
     end
-    if watching then return end
+    if watching then
+        if newly then Live.Read() end
+        return changed()
+    end
     watching = true
     if not frame then
         frame = CreateFrame("Frame")
         frame:SetScript("OnEvent", function(_, event)
+            if not Live.On() then return Live.Follow() end      -- Blizzard's own came on
             if event == "PLAYER_REGEN_DISABLED" then return changed() end      -- the button only
+            if event == "PLAYER_LEAVING_WORLD" then loading = true return end
+            if event == "PLAYER_ENTERING_WORLD" then loading, entered = false, GetTime() end
             soon()
         end)
     end
@@ -193,10 +231,25 @@ end
 function Live.Toggled()
     if not Live.On() then
         stop()
-        model, sent = { rows = {}, secret = 0 }, {}
+        model, sent = { rows = {}, here = {}, secret = 0 }, {}
     end
     PP.SocialTab.Place()
     Live.Follow()
+    changed()
+end
+
+-- The login: the toast listens from here, behind the loading screen.
+function Live.Start()
+    if not Live.ToastOn() then return end
+    Live.Follow()
+    loading = true
+end
+
+-- The toast's setting changed: on, what is listed now is no news.
+function Live.ToastToggled()
+    local was = watching
+    Live.Follow()
+    if was and Live.ToastOn() then Live.Read() end
     changed()
 end
 

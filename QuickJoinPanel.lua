@@ -31,7 +31,8 @@ Panel.REASONS = { held = "QUICKJOIN_WHY_HELD", closed = "QUICKJOIN_WHY_CLOSED", 
 
 local page, entry
 local rows = {}
-local view = { picked = nil, message = nil }    -- the group picked, as it was drawn; the last refusal
+local view = {}        -- picked (the group, as it was drawn), message (the last refusal), focus (a group to pick and
+                       -- bring in sight, from the toast), answered (the demo's question)
 
 local font = PP.Annuaire.Font
 local function esc(s) return PP.Annuaire.Esc(s) end
@@ -51,6 +52,16 @@ local function atlas(tex, name)
     return false
 end
 
+Panel.Person, Panel.Grey, Panel.SetAtlas = personText, grey, atlas      -- the toast's too
+
+function Panel.Activity(row) return row.names[1] and esc(row.names[1]) or L("QUICKJOIN_FINDER") end
+-- « +2 activités » after the first one, or "".
+function Panel.More(row)
+    local n = #row.names - 1
+    return n > 0 and grey(L(n == 1 and "QUICKJOIN_MORE_ONE" or "QUICKJOIN_MORE", n)) or ""
+end
+function Panel.Size(row) return L(row.size == 1 and "QUICKJOIN_ONE" or "QUICKJOIN_SIZE", row.size) end
+
 function Panel.IsShown() return page ~= nil and page:IsVisible() end
 
 -- The activity's name gives way to « +2 activités » after it, never the other way.
@@ -62,6 +73,7 @@ local function fit(r)
 end
 local function agoText(row) return row.at and PP.Annuaire.Ago(row.at, GetTime()) or nil end
 
+-- `r`: a frame with its `row` (a card, or the toast).
 local function tooltip(r)
     local row = r.row
     if not row then return end
@@ -101,6 +113,8 @@ local function tooltip(r)
     GameTooltip:Show()
 end
 
+Panel.Tooltip = tooltip
+
 -- « Chuchoter » only, as Retail's: the game's whole player menu has its own
 -- request to join, a way past the 60 s.
 local function menu(r)
@@ -121,9 +135,11 @@ local function menu(r)
     if not ok then API.Fail("quick join menu", err) end
 end
 
+local function pick(row) return { guid = row.guid, id = row.id, person = QJ.Through(row).guid } end
+
 function Panel.Pick(row)
     if Live.Blocked(row) then return end
-    view.picked = { guid = row.guid, id = row.id, person = QJ.Through(row).guid }
+    view.picked = pick(row)
     view.message = nil
     Panel.Redraw()
 end
@@ -200,19 +216,43 @@ local function drawRow(r, row)
         lines[#lines + 1] = personText(p)
     end
     for n, fs in ipairs(r.names) do fs:SetText(lines[n] or "") end
-    r.activity:SetText(row.names[1] and esc(row.names[1]) or L("QUICKJOIN_FINDER"))
-    local n = #row.names - 1
-    r.more:SetText(n > 0 and grey(L(n == 1 and "QUICKJOIN_MORE_ONE" or "QUICKJOIN_MORE", n)) or "")
+    r.activity:SetText(Panel.Activity(row))
+    r.more:SetText(Panel.More(row))
     fit(r)
     local held = Live.Held(row)
-    -- Without the details, the size is only the people we know: not said.
-    local bits = { row.listed and L(row.size == 1 and "QUICKJOIN_ONE" or "QUICKJOIN_SIZE", row.size) or L("QUICKJOIN_WAITING") }
+    -- Without the details, the size is only the people we know: not said. Lighter, as the whole row is dimmed.
+    local bits = { row.listed and Panel.Size(row) or "|cffd9d9d9" .. L("QUICKJOIN_WAITING") .. "|r" }
     if agoText(row) then bits[#bits + 1] = agoText(row) end
     r.sub:SetText(held and ("|cff20ff20" .. L("QUICKJOIN_ASKED") .. "|r") or grey(table.concat(bits, " · ")))
     r:SetAlpha((Live.Blocked(row) and not held) and 0.6 or 1)
     r.picked:SetShown(view.picked ~= nil and view.picked.guid == row.guid)
     if r.picked:IsShown() then r.hover:Hide() end
     return math.max(#lines, 2) * Panel.LINE + 10
+end
+
+-- The question, once per account (docs/QUICK-JOIN.md section 6): a band above
+-- the list, until it is answered here or in the options. Returns its height.
+local function drawAsk()
+    local ask = page.ask
+    local open
+    if Live.IsDemo() then open = not view.answered else open = PP.db.quickJoinToast == nil end
+    ask:SetShown(open)
+    if not open then return 0 end
+    ask.text:SetText(L("QUICKJOIN_ASK"))
+    ask.small:SetText(L("QUICKJOIN_ASK_LATER"))
+    ask.yes:SetText(L("QUICKJOIN_ASK_YES"))
+    ask.no:SetText(L("QUICKJOIN_ASK_NO"))
+    local h = 10 + math.ceil(ask.text:GetStringHeight() or 0) + 4 + math.ceil(ask.small:GetStringHeight() or 0) + 8 + 22 + 10
+    ask:SetHeight(h)
+    return h + 6
+end
+
+-- The demo saves nothing: its « Oui » shows the toast on its second group.
+function Panel.Answer(yes)
+    if not Live.IsDemo() then return PP.Settings.SetQuickJoinToast(yes) end
+    view.answered = true
+    Panel.Redraw()
+    if yes then PP.QuickJoinToast.Show(Live.Model().rows[2], 0) end
 end
 
 function Panel.Redraw()
@@ -223,6 +263,13 @@ function Panel.Redraw()
     if not (page and page:IsShown()) then return end
     if not Live.On() then return PP.SocialTab.Hide() end
     local m = Live.Model()
+    local focus = view.focus
+    view.focus = nil
+    local target = focus and QJ.Find(m, focus)
+    if target then
+        view.message = nil
+        if not Live.Blocked(target) then view.picked = pick(target) end
+    end
     -- The pick lives as long as what the player saw: the same listing, still
     -- open, and the person the request goes through still in it.
     local through
@@ -235,7 +282,11 @@ function Panel.Redraw()
     end
     page.title:SetText(L("QUICKJOIN_TITLE"))
     page.sub:SetText(L("QUICKJOIN_SUB"))
-    local y = 0
+    local band = drawAsk()
+    page.scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -58 - band)
+    page.empty:SetPoint("TOPLEFT", page, "TOPLEFT", 30, -110 - band)
+    page.empty:SetPoint("TOPRIGHT", page, "TOPRIGHT", -30, -110 - band)
+    local y, at = 0, nil
     for i, row in ipairs(m.rows) do
         local r = rowFrame(i)
         local h = drawRow(r, row)
@@ -244,6 +295,7 @@ function Panel.Redraw()
         r:SetPoint("RIGHT", page.content, "RIGHT", 0, 0)
         r:SetHeight(h)
         r:Show()
+        if row == target then at = y end
         if GameTooltip:IsShown() and GameTooltip:GetOwner() == r then tooltip(r) end      -- the pointer on it: this row may be another group now
         y = y + h + Panel.GAP
     end
@@ -257,6 +309,7 @@ function Panel.Redraw()
     page.empty:SetShown(#m.rows == 0)
     local fits = y <= (page.scroll:GetHeight() or 0)
     page.scroll:SetPoint("BOTTOMRIGHT", page.foot, "TOPRIGHT", fits and -10 or -30, 4)
+    if at then page.scroll:SetVerticalScroll(math.max(0, math.min(at, y - (page.scroll:GetHeight() or 0)))) end
 
     local bar = Live.Barred()
     page.join:SetText(L("QUICKJOIN_JOIN"))
@@ -296,6 +349,30 @@ local function build(p)
     foot.text:SetPoint("LEFT", foot, "LEFT", 14, 0)
     foot.text:SetPoint("RIGHT", page.join, "LEFT", -10, 0)
 
+    local ask = CreateFrame("Frame", nil, page)
+    ask:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -58)
+    ask:SetPoint("RIGHT", page, "RIGHT", -10, 0)
+    ask.bg = ask:CreateTexture(nil, "BACKGROUND")
+    ask.bg:SetAllPoints(ask)
+    ask.bg:SetColorTexture(1, 0.82, 0, 0.08)
+    ask.text = font(ask, "GameFontNormal", "LEFT")
+    ask.text:SetPoint("TOPLEFT", ask, "TOPLEFT", 12, -10)
+    ask.text:SetPoint("RIGHT", ask, "RIGHT", -12, 0)
+    ask.text:SetWordWrap(true)
+    ask.small = font(ask, "GameFontHighlightSmall", "LEFT")
+    ask.small:SetPoint("TOPLEFT", ask.text, "BOTTOMLEFT", 0, -4)
+    ask.small:SetPoint("RIGHT", ask, "RIGHT", -12, 0)
+    ask.small:SetWordWrap(true)
+    ask.yes = CreateFrame("Button", nil, ask, "UIPanelButtonTemplate")
+    ask.yes:SetSize(130, 22)
+    ask.yes:SetPoint("BOTTOMLEFT", ask, "BOTTOMLEFT", 12, 10)
+    ask.yes:SetScript("OnClick", function() Panel.Answer(true) end)
+    ask.no = CreateFrame("Button", nil, ask, "UIPanelButtonTemplate")
+    ask.no:SetSize(110, 22)
+    ask.no:SetPoint("LEFT", ask.yes, "RIGHT", 8, 0)
+    ask.no:SetScript("OnClick", function() Panel.Answer(false) end)
+    page.ask = ask
+
     page.scroll = CreateFrame("ScrollFrame", nil, page, "ScrollFrameTemplate")
     page.scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -58)
     page.scroll:SetPoint("BOTTOMRIGHT", foot, "TOPRIGHT", -30, 4)
@@ -323,13 +400,17 @@ local function build(p)
         elapsed = 0
         Panel.Redraw()
     end)
-    page:HookScript("OnHide", function() view.picked, view.message = nil, nil end)
+    page:HookScript("OnHide", function() view.picked, view.message, view.focus, view.answered = nil, nil, nil, nil end)
 end
 
-function Panel.Open()
+-- guid: a group to pick and bring in sight.
+function Panel.Open(guid)
     if Live.Native() then return API.Print(L("QUICKJOIN_NATIVE")) end
     if not Live.On() then return API.Print(L("QUICKJOIN_IS_OFF")) end
-    return PP.SocialTab.Open(entry)
+    view.focus = guid
+    local ok = PP.SocialTab.Open(entry)
+    if not ok then view.focus = nil end
+    return ok
 end
 
 entry = PP.SocialTab.Add({ key = "quickjoin", order = 1, icon = Panel.ICON, atlas = Panel.ATLAS, counted = true,

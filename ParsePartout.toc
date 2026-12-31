@@ -86,6 +86,7 @@ SocialTab.lua
 QuickJoin.lua
 QuickJoinLive.lua
 QuickJoinPanel.lua
+QuickJoinToast.lua
 QuickJoinDemo.lua
 GroupesPanel.lua
 GroupesForm.lua
