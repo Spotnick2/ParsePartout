@@ -432,6 +432,8 @@ check(not panel.online:GetChecked(), "  'Joueurs en ligne' isn't ticked by it")
 WoW.fire("PLAYER_LEVEL_UP", 54)
 check(personRow("Mila Sauge"), "  54 gained, before UnitLevel says so: Nox joins, under Mila")
 eq(headerRow("orange").hCount:GetText(), "1 joueur en ligne", "  a header counts who is online in the range (Kira, 60, is not)")
+eq(A.Target({ kind = "person", person = { main = "main" }, active = "alt", target = "match" }), "match",
+    "  a row's menu: the character the filter listed it for")
 panel.near._scripts.OnEnter(panel.near)
 check(table.concat(GameTooltip._lines, "|"):find("du niveau 49 au niveau 59", 1, true), "  its tooltip says the range")
 panel.near._scripts.OnLeave(panel.near)

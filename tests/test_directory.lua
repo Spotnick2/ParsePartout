@@ -518,6 +518,19 @@ eq(kinds(near(n1, 31, 41)):match("#gris|([^#]*)#"), "", "  a level under: nobody
 eq(kinds(near(n1, 19, 29)):match("#gris|([^#]*)#"), "", "  a level over: nobody")
 eq(kinds(near(n1, 55, 60)):match("#gris|([^#]*)#"), "", "near 60: the 60 main is offline, nobody")
 eq(kinds(near(n1, 26, 36, { cap = true })):match("#gris|([^#]*)#"), "", "with level 60 only: nobody is both")
+-- Who the row's menu acts on: a character the filter let through (Codex on #313).
+local function targetOf(m, lo, hi)
+    for _, it in ipairs(near(m, lo, hi)) do if it.kind == "person" then return it.target and it.target.name end end
+end
+eq(targetOf(n1, 26, 36), "Lev Alt", "  the menu's target: the alt, its main offline")
+eq(targetOf(lvlModel(60, true, 30, true), 26, 36), "Lev Alt", "  the main online too, out of range: still the alt")
+eq(targetOf(lvlModel(32, true, 30, true), 26, 36), "Lev Main", "  both in range: the main")
+local two = D.Build({ row("Lev Main", 4, "Parse Gris", false, 60), row("Abe Haut", 5, "Main: Lev Main", true, 58),
+                      row("Zed Bas", 5, "Main: Lev Main", true, 30) })
+eq(targetOf(two, 26, 36), "Zed Bas", "  two alts online: the one in range, not the first by name")
+for _, it in ipairs(D.Flatten(n1, { online = true, expanded = { gris = true } }, 60)) do
+    if it.kind == "person" then check(it.target == nil and it.active ~= nil, "  another filter: the active alt, no target of its own") end
+end
 local nh = header(near(n1, 26, 36), "gris")
 eq(nh.online .. "/" .. nh.total, "1/1", "  the header counts who is in the range")
 

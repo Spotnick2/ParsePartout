@@ -932,6 +932,9 @@ function Directory.Flatten(model, st, levelCap)
                         end
                         items[#items + 1] = { kind = "person", person = p, section = sk,
                                               active = Directory.ActiveAlt(p), alts = folded,
+                                              -- "Mon niveau": who the row is listed for, all
+                                              -- online; the main first when it is one (Codex on #313).
+                                              target = near and v.passing[1] or nil,
                                               open = userOpen or #shown > 0 }
                         for _, c in ipairs(playing) do
                             items[#items + 1] = { kind = "alt", char = c, person = p, section = sk }

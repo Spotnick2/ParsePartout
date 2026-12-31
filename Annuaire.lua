@@ -432,10 +432,11 @@ function Annuaire.TeamText(key)
 end
 
 -- Who a row's right-click menu acts on: the row's character; for a main
--- shown online through its alt, that alt (the one to whisper or invite).
+-- shown online through its alt, that alt (the one to whisper or invite);
+-- under "Mon niveau", the character whose level matches.
 function Annuaire.Target(el)
     if el.kind ~= "person" then return el.char end
-    return el.active or el.person.main
+    return el.target or el.active or el.person.main
 end
 
 -- The game's player menu on a character shown anywhere in the addon (`c`: its
