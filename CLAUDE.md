@@ -248,7 +248,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   Social window shows; « S'inscrire » is `RequestInviteFromUnit` on a name bound to its GUID, once a minute per group; steps
   aside if Blizzard turns its own on), **`QuickJoinPanel.lua`** (the page), **`QuickJoinDemo.lua`** (`/pp demo rejoindre`, dev
   builds). `/pp rejoindre`; its switch `quickJoin`, on by default, on the page « Groupes »; its state in `/pp erreurs`. **`QuickJoinToast.lua`** (someone
-  just got listed: Retail's toast, sliding out of the game's social button (`QuickJoinToastButton`) over the chat; `QJ.Step` says what is new; with it on, the events are followed all the time):
+  just got listed: Retail's toast, laid over the game's social button (`QuickJoinToastButton`) above the chat while it shows; `QJ.Step` says what is new; with it on, the events are followed all the time):
   `quickJoinToast` has **no default**, nil is « not asked yet » and the page's band asks once; `quickJoinSound`. Tests: `tests\test_quick_join.lua`, `tests\test_quick_join_ui.lua`.
 - The guild crafters (#8), `docs/CRAFTERS.md`: **`Crafters.lua`** (the core, pure, every client
   dependency injected: the index, flat lists spell → Armory id, skill; the catalogue, one row per

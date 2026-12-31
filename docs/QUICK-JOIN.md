@@ -164,12 +164,14 @@ The toast's rules:
 - **When:** `DELAY` = 5 s after it is first seen, if a fresh read still has it. Held in combat and loading screens, then
   checked again. Dropped, and marked seen, in a group or an instance.
 - **How often:** at most one a minute; several waiting are one toast, « et 2 autres ».
-- **The look:** Retail's own toast over the chat box (the owner, 2026-12-30, instead of the board's glass): a bar
-  sliding out of the social button, the `quickjoin-*` atlases, the light and the sound of `QuickJoinToast.xml`. That button,
-  Blizzard's `QuickJoinToastButton`, is there on Forever (the owner's screenshot, GlassChat dressing it); only its toast is
-  silent. The bar is a frame of ours anchored to it, one level under. Where the button is hidden, ours comes with the bar, on
-  Blizzard's chat alerts (`ChatAlertFrame`). One line: one name, the activity, « +1 autre groupe »; the others we know are in the tooltip. Hovering it gives the row's tooltip. It fades after 10 s, never under the pointer. A click opens the page with that group picked;
-  in combat, with the window closed, it says so and stays.
+- **The look:** Retail's own toast over the chat box (the owner, 2026-12-30, instead of the board's glass): the social button
+  becomes a group button with the number of groups, a bar beside it, then it is the social button again (0.4 s fades), with the
+  `quickjoin-*` atlases, the light and the sound of `QuickJoinToast.xml`. Blizzard's `QuickJoinToastButton` is there on
+  Forever (the owner's screenshot, GlassChat dressing it), only its toast is silent. Ours is one frame laid over it, never
+  a change to it or its skin; where it is hidden, on Blizzard's chat alerts (`ChatAlertFrame`).
+  One line: « Armel Corbeau propose « Stratholme » +2 activités », or « +1 autre groupe » when several came together. Never
+  « a rejoint » (Retail's "joined"): what we tell is a new listing. The others we know are in the row's tooltip, on hover. It fades after 10 s, never
+  under the pointer. A click opens the page with that group picked; in combat, with the window closed, it says so and stays.
 - **Not while the page is open:** what appears then is seen, and never told.
 - It is not the board's toast (#75): that one is for what guildmates post on our board.
 

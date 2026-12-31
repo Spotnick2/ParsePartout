@@ -372,11 +372,10 @@ local g = list(G.ana, 2, { acts = { 1, 2, 3 }, size = 4 })
 check(not Toast.Shown(), "a guildmate listed: not at once")
 WoW.advance(5.5)
 check(Toast.Shown() and has(text("text"), "Ana Vallon"), "  5 s later, their toast")
-check(has(text("text"), "Scholomance") and has(text("text"), "+2 activités") and text("count") == "1", "  the activity, the others, how many groups")
+check(has(text("text"), "propose « ") and has(text("text"), "Scholomance") and has(text("text"), "+2 activités") and text("count") == "1", "  the activity, the others, how many groups")
 eq(sounds, 0, "  silent")
 local f = Toast._test.frame()
 eq(select(2, f:GetPoint(1)), ChatAlertFrame, "  over the chat box, where Blizzard's alerts go")
-check(f.button:IsShown(), "  with a button of ours, Blizzard's not there")
 local function again() Toast.Show(Live.Model().rows[1], 0) return f:GetPoint(1) end
 BNToastFrame:Show()
 eq(select(2, again()), BNToastFrame, "  above Battle.net's toast when that one shows")
@@ -386,14 +385,21 @@ QuickJoinToastButton.GetLeft = function() return 10 end
 QuickJoinToastButton:SetFrameStrata("LOW")
 QuickJoinToastButton:SetFrameLevel(4)
 local pt, rel, rp, dx = again()
-check(pt == "LEFT" and rel == QuickJoinToastButton and rp == "RIGHT" and dx == -13, "Blizzard's social button there: the bar slides out of it")
-check(not f.button:IsShown() and f:GetFrameStrata() == "LOW" and f:GetFrameLevel() == 3, "  no second button, its end under that one")
+check(pt == "LEFT" and rel == QuickJoinToastButton and rp == "CENTER" and dx == -16, "Blizzard's social button there: ours laid right over it")
+check(f:GetFrameStrata() == "LOW" and f:GetFrameLevel() > 4 and f.button:GetWidth() > 32, "  above it, and covering it")
+check(QuickJoinToastButton:IsShown() and QuickJoinToastButton:GetAlpha() == 1, "  which is left as it is")
 QuickJoinToastButton.isOnRight = true
 pt, rel, rp, dx = again()
-check(pt == "RIGHT" and rp == "LEFT" and dx == 13 and f.bar:GetPoint(1) == "RIGHT", "  mirrored with the chat's buttons on the right")
+check(pt == "RIGHT" and rp == "CENTER" and dx == 16 and f.bar:GetPoint(1) == "RIGHT" and select(3, f.button:GetPoint(1)) == "RIGHT", "  mirrored with the chat's buttons on the right")
 QuickJoinToastButton:Hide()
 eq(select(2, again()), ChatAlertFrame, "  hidden: as without it")
-check(f.button:IsShown(), "  our button back")
+Toast.Show(Live.Model().rows[1], 2)
+check(has(text("text"), PP.L("GROUPS_TOAST_MORE", 2)) and not has(text("text"), "activités"), "several at once: the other groups, not the other activities")
+local names1 = Live.Model().rows[1].names
+Live.Model().rows[1].names = {}
+Toast.Show(Live.Model().rows[1], 0)
+check(has(text("text"), "cherche un groupe"), "an activity without a name")
+Live.Model().rows[1].names = names1
 QuickJoinToastButton = nil
 f._scripts.OnEnter(f)
 check(GameTooltip:IsShown() and has(table.concat(GameTooltip._lines, "|"), "Chef : "), "the pointer on it: the group's tooltip")
