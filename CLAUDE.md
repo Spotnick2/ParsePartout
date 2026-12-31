@@ -10,7 +10,9 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.17.0** (2026-12-30: the game's player menu on right-click wherever a guildmate is listed,
+**Status: v1.18.0** (2026-12-31: Quick Join, the friends and guildmates in the game's group finder, its sign-up and its
+toast, #171, PRs #318, #319, #320, #321; a real sign-up not tried before the release).
+v1.17.0 (2026-12-30: the game's player menu on right-click wherever a guildmate is listed,
 `Annuaire.Menu`, #311, PR #312; the directory's « Mon niveau ±5 » filter, #170, PR #313; `!pp info`, #168, PR #314).
 v1.16.0 (2026-12-27: the guild's raid progress from Warcraft Logs, the directory's third view, #165, PRs
 #298, #299, #301; what a raid boss dropped, shown to the raid, #213, PRs #306, #308; `!pp craft` with a typed name, #304,

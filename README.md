@@ -22,6 +22,8 @@ L'addon de la guilde **Parse Partout**, pour **World of Warcraft: Forever**.
   guilde, sait fabriquer un objet, et lui chuchoter.
 - **Les groupes de la guilde** : un onglet dans la recherche de groupe du jeu, pour monter un
   groupe entre membres de la guilde avant d'aller chercher ailleurs.
+- **Rejoindre un ami ou un membre de la guilde** : un onglet dans la fenêtre Social montre ceux qui
+  sont inscrits dans la recherche de groupe du jeu, pour demander à les rejoindre.
 - **Les invitations de raid** : un onglet dans la fenêtre Social, pour qu'un meneur avertisse puis
   invite son core, et qu'un raider invite les siens d'un clic.
 - **Les banques** : la banque de la guilde et celle de votre core, de n'importe où, dans le décor
@@ -848,6 +850,8 @@ The **Parse Partout** guild's addon, for **World of Warcraft: Forever**.
   and whisper them.
 - **Guild groups**: a tab in the game's group finder, to fill a group within the guild before
   looking anywhere else.
+- **Joining a friend or a guildmate**: a tab in the Social window shows who is listed in the
+  game's group finder, to ask to join them.
 - **Raid invites**: a tab in the Social window, for a core lead to warn then invite their core,
   and for a raider to invite theirs in one click.
 - **The banks**: the guild's bank and your core's, from anywhere, dressed as the game's guild

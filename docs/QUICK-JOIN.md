@@ -3,7 +3,7 @@
 The guildmates and friends listed in the game's group finder right now, without a search, and a button to ask to
 join them. **Just like Retail** (the owner, 2026-12-30), friends and guildmates both, with a toast the player is asked about.
 
-Status: plan, reviewed with Codex (gpt-6.3-astra) to consensus in three rounds, 2026-12-30. For the release after v1.17.0.
+Status: plan, reviewed with Codex (gpt-6.3-astra) to consensus in three rounds, 2026-12-30. Shipped in v1.18.0.
 
 ## 1. What is measured, and what Blizzard ships
 
