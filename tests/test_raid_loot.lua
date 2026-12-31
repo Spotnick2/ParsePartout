@@ -4,6 +4,7 @@
 -- button, the group's messages, the demo. Off, nothing loads or listens.
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
+LOOT_ITEM, LOOT_ITEM_SELF = "%s reçoit le butin : %s.", "Vous recevez le butin : %s"        -- the frFR client's, 71542
 
 local PLUGIN, DIR = "ParsePartout_Raid", "Plugins/Raid/"
 local SECRET = 77777
@@ -34,12 +35,13 @@ end
 
 local clock = 1000
 local function client()
-    local c = { loot = {}, changes = {}, dungeon = {} }
+    local c = { loot = {}, changes = {}, dungeon = {}, quality = {}, known = 4 }
     local function at(slot) return c.loot[slot] end
     c.core = Loot.New({
         bosses = pure.BossData, dungeonBoss = function(npc) return c.dungeon[npc] == true end,
         isSecret = function(v) return v == SECRET end, now = function() return clock end, time = function() return 5000 + clock + (c.skew or 0) end,
         itemKey = Bank.ItemKey, encode = Wire.Encode,
+        quality = function(l) return c.quality[tonumber(l:match("item:(%d+)"))] or c.known end, markers = Loot.Markers(LOOT_ITEM, LOOT_ITEM_SELF),
         changed = function(list, fresh) c.changes[#c.changes + 1] = { list = list, fresh = fresh } end,
         loot = {
             count = function() return #c.loot end,
@@ -446,6 +448,93 @@ do  -- links another addon, or anyone, wrote in the group's chat
     c.core.Chat(link(100))
     eq(left(), "", "  with a list: the newest one's")
 end
+do  -- what someone received, in the client's own words (#324)
+    local en = Loot.Markers("%s receives loot: %s.", "You receive loot: %s")
+    local function got(text, m)
+        local l, n = Loot.Received(text, m or en)
+        return l and Bank.ItemKey(l) .. "x" .. n or ""
+    end
+    eq(got("Bastien Roy receives loot: " .. link(100) .. "."), "100x1", "someone's loot")
+    eq(got("Bastien Roy receives loot: " .. link(100) .. "x3."), "100x3", "  three")
+    eq(got("You receive loot: " .. link(100, 7) .. "x2"), "100:7x2", "one's own, its suffix kept")
+    eq(got("Bastien Roy receives loot: |TIcon:13|t|cnIQ4:|Hitem:100::::::::20:257::::::|h[A]|h|r"), "100x1", "  an icon before it, a named colour")
+    eq(got("Bastien Roy receives item: " .. link(100) .. "."), "", "an item given: not loot")
+    eq(got("You create: " .. link(100) .. "."), "", "  nor one made")
+    eq(got(link(100) .. " receives loot: rien"), "", "  nor a link before the words")
+    local fr = Loot.Markers(LOOT_ITEM, LOOT_ITEM_SELF)
+    eq(got("Bastien Roy reçoit le butin : " .. link(100) .. ".", fr) .. got("Vous recevez le butin : " .. link(101) .. " x2", fr),
+        "100x1101x2", "in French")
+    eq(got("Bastien Roy reçoit l’objet : " .. link(100) .. ".", fr), "", "  an item given")
+    eq(#Loot.Markers(nil, "%s"), 0, "formats that say nothing: no marker, not one that is everywhere")
+
+    local function took(c, id, n) c.core.Received("Bastien Roy reçoit le butin : " .. link(id) .. (n and "x" .. n or "") .. ".") end
+    local function left(c)
+        local t = {}
+        for _, it in ipairs(c.core.Unposted(c.core.Newest())) do t[#t + 1] = it.item .. "x" .. it.count end
+        return table.concat(t, " ")
+    end
+    local c = client()
+    took(c, 100)
+    eq(show(c), "", "before a kill: nothing")
+    c.core.Kill(ENC, "B", 1)
+    c.core.Received(SECRET)
+    c.quality[102] = 2
+    took(c, 102)
+    eq(#c.changes, 0, "a common item, a secret text: nothing")
+    took(c, 100)
+    eq(show(c), ENC .. "/? 100x1", "taken before anyone looked: listed")
+    eq(#c.changes, 1, "  drawn once")
+    eq(c.changes[1].fresh, true, "  and it opens the window")
+    eq(#c.core.Outgoing(), 0, "  nothing to say of a corpse nobody saw")
+    c.loot = { row(100, { guid(BOSS), 1 }), row(101, { guid(BOSS), 1 }) }
+    c.core.Read()
+    eq(show(c), ENC .. "/7 100x1 101x1", "then the corpse: one list, the item once")
+    eq(c.changes[#c.changes].fresh, false, "  which opens nothing more")
+    took(c, 101)
+    eq(show(c), ENC .. "/7 100x1 101x1", "seen, then received: once")
+    took(c, 101)
+    eq(show(c), ENC .. "/7 100x1 101x2", "  received twice: two copies")
+    eq(left(c), "100x1 101x2", "  to post, both")
+    c.core.Post(c.core.Newest(), { { item = "101" } })
+    eq(left(c), "100x1", "  posted, those no corpse showed too")
+    took(c, 101)
+    eq(left(c), "100x1 101x1", "    a third: that one alone")
+    c.core.Chat(link(100))
+    eq(left(c), "101x1", "  linked by another addon: posted")
+
+    c.known = nil                        -- the client hasn't the item yet
+    took(c, 104)
+    check(not show(c):find("104", 1, true), "its quality unknown: waits")
+    c.quality[104] = 3
+    c.core.Settle()
+    check(show(c):find("104x1", 1, true), "  known: listed")
+    c.core.Settle()
+    check(show(c):find("104x1", 1, true), "  once")
+    took(c, 105)
+    c.core.Pull()
+    c.known = 4
+    c.core.Settle()
+    took(c, 106)
+    check(not show(c):find("105", 1, true) and not show(c):find("106", 1, true), "the next pull: over")
+    c.core.Kill(ENC2, "C", 1)
+    took(c, 107)
+    eq(show(c), ENC2 .. "/? 107x1", "the next kill: its own list")
+    clock = clock + Loot.OPEN + 1
+    took(c, 108)
+    eq(show(c), ENC2 .. "/? 107x1", "too long after: not its loot")
+    clock = clock - Loot.OPEN - 1
+
+    c.core.Kill(ENC2, "C", 1)
+    took(c, 109)
+    eq(show(c), ENC2 .. "/? 109x1", "the same boss again, its first corpse never seen: a new list")
+    c.core.Receive("BL", { "1", tostring(ENC2), guid(BOSS2, "AA", 8), "110*1" })
+    eq(show(c), ENC2 .. "/8 109x1 110x1", "  which its corpse joins")
+
+    c = client()
+    for i = 1, Loot.LISTS + 2 do c.core.Kill(100000 + i, "X", 1); took(c, 100) end
+    c.core.Receive("BL", { "1", tostring(100000 + Loot.LISTS + 2), guid(BOSS), "101*1" })
+    eq(show(c), (100000 + Loot.LISTS + 2) .. "/7 100x1 101x1", "many kills: the last one's corpse joins its list")
+end
 do  -- the chat's lines
     local items = {}
     for i = 1, 6 do items[i] = { item = tostring(i), count = i == 2 and 3 or 1, link = link(200000 + i) } end
@@ -814,6 +903,32 @@ receive(bl(ENC, guid(BOSS), "100*1"), "RAID", "Bastien Roy")
 eq(PP.Raid.LootToggle(), false, "  a member's message: ignored")
 S.SetRaidLoot(true)
 
+-- received, the corpse never seen (#324)
+do
+    WoW.fire("ENCOUNTER_START", ENC, "Un", 1, 20)
+    WoW.fire("ENCOUNTER_END", ENC, "Un", 1, 20, 1)
+    WoW.advance(5)
+    WoW.items[111] = { name = "Commun", icon = 1, quality = 2 }
+    WoW.items[112] = { name = "Tardif", icon = 1, quality = 4, cold = true }
+    WoW.fire("CHAT_MSG_LOOT", "Bastien Roy reçoit le butin : " .. link(111) .. ".", "Bastien Roy")
+    check(not up(), "a common item received: nothing")
+    WoW.fire("CHAT_MSG_LOOT", "Bastien Roy reçoit le butin : " .. link(103) .. ".", "Bastien Roy")
+    check(up(), "a rare one: opened")
+    eq(rows(), "|cffffffff|Hitem:103|hObjet 103|h|r", "  its line")
+    WoW.fire("CHAT_MSG_LOOT", "Vous recevez le butin : " .. link(112), "Aline Dubois")
+    check(not rows():find("Tardif", 1, true), "one the client hasn't loaded: waits")
+    WoW.answerItems()
+    WoW.advance(0.1)
+    check(rows():find("Tardif", 1, true), "  then there")
+    local n, bp = #WoW.sentChat, #sent("BP")
+    press()
+    eq(#WoW.sentChat, n + 1, "posted")
+    check(WoW.sentChat[n + 1].text:find("item:103", 1, true) and WoW.sentChat[n + 1].text:find("item:112", 1, true), "  both")
+    eq(#sent("BP"), bp, "  no corpse to tell of: the others read the chat")
+    check(not panel().button:IsEnabled(), "  greyed")
+    WoW.fire("CHAT_MSG_LOOT", "Bastien Roy reçoit le butin : |cnIQ4:" .. link(999):sub(11) .. ".", "Bastien Roy")
+    check(rows():find(PP.L("LOOT_LOADING"), 1, true), "  a link in its quality's named colour: listed before the client has it")
+end
 
 -- dungeons, the test mode
 enter("none")

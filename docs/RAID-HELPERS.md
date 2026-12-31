@@ -1652,6 +1652,17 @@ The issue proposed one claimed announcer. The window doesn't need one: a list is
   and bounded before anything changes. After a pull it still merges, for `/pp butin`, and opens nothing.
 - **Leaving or joining a group, leaving the raid, the switch off:** every list forgotten.
 
+**What someone received counts too** (#324, the first real raid, 2026-12-30). A master looter who empties the corpse before anyone with the
+plugin opens it leaves nothing to read. So from the kill until the next pull, `Loot.OPEN` at most, each client also reads the game's « X reçoit
+le butin : [objet] » (`CHAT_MSG_LOOT`, `LOOT_ITEM` and `LOOT_ITEM_SELF` up to the link: never an item made or given), rare or better.
+- **By item, for the whole kill:** the line names no corpse. The larger of that count and the corpses' sum holds, so an item seen, then received, is one.
+- **Not sent:** each client reads its own chat. Posted copies no corpse showed are told by the chat line alone, which the others read (14.4).
+- **A list begun this way** has no zone UID yet (`?`); the first corpse of that kill gives it.
+- **Accepted:** a rare from trash looted in that time is listed under the boss.
+- **`/loot` (`C_LootHistory`) isn't used:** MRT, which saves it and `ENCOUNTER_LOOT_RECEIVED`, has nothing from three master-loot raid
+  nights (2026-12-20, 12-22, 12-30), and group loot's drops in dungeons.
+- **Unmeasured:** that every member gets those lines, how far away, and that they are plain after a kill.
+
 ### 14.4 The raid chat
 
 Only a click on the button posts, by any member, in the guild's language (`PP.LComm`): the boss, then the links,
@@ -1683,4 +1694,5 @@ a dungeon boss under group loot: each opens the corpse, one list, no doubled ite
 other client's greyed. 4. The switch off: nothing.
 At a raid: 5. A member's window beside the master looter's: the same items (**unmeasured**: every read so far is one
 client's). 6. A kill with a chest, and one with several corpses. 7. The button in a raid instance. 8. A master looter with Gargul: once it
-has posted, the button offers only what it left out.
+has posted, the button offers only what it left out. 9. (#324) Under master loot, one client empties the corpse, the other never opens it (first a dungeon, `/pp butin partout` on both): the
+other's window lists every rare or better, once.

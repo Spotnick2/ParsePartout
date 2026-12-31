@@ -3,6 +3,16 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.18.1
+
+- **Le butin des boss :** ce que le maître du butin ramasse avant que quelqu'un d'autre ouvre le corps est maintenant dans la
+  liste, et dans ce que **Publier dans le raid** écrit.
+
+---
+
+- **Boss loot:** what the master looter picks up before anyone else opens the corpse is now in the list, and in what
+  **Post to raid** writes.
+
 ## v1.18.0
 
 - **Rejoindre un ami ou un membre de la guilde :** un nouvel onglet dans la fenêtre **Social** montre ceux qui sont

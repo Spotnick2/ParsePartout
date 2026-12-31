@@ -18,8 +18,8 @@ local KEY = "loot"
 local Live = {}
 ns.LootLive = Live
 
-Live.EVENTS = { "ENCOUNTER_START", "ENCOUNTER_END", "LOOT_READY", "LOOT_OPENED", "GROUP_LEFT", "GROUP_JOINED",
-    "PLAYER_REGEN_ENABLED", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_PARTY",
+Live.EVENTS = { "ENCOUNTER_START", "ENCOUNTER_END", "LOOT_READY", "LOOT_OPENED", "CHAT_MSG_LOOT", "GROUP_LEFT",
+    "GROUP_JOINED", "PLAYER_REGEN_ENABLED", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_PARTY",
     "CHAT_MSG_PARTY_LEADER" }
 Live.AGAIN = 0.5       -- s before a link that wasn't there is asked again
 Live.WAIT = 30         -- s the chat lockdown is waited for, at most, looked at each second
@@ -121,7 +121,10 @@ local function changed(list, fresh)
     elseif fresh then open(list) elseif shown == list then draw() end
 end
 
-PP.ConsumablesOwn.OnItems(function() draw() end)
+PP.ConsumablesOwn.OnItems(function()
+    core.Settle()
+    draw()
+end)
 
 --------------------------------------------------------------------------------
 -- The group's messages
@@ -229,6 +232,12 @@ core = Loot.New({
     itemKey = PP.Bank.ItemKey,
     encode = PP.Wire.Encode,
     changed = changed,
+    -- In the link's colour, or as the client has the item (asked for once).
+    quality = function(link)
+        local _, _, quality = PP.ConsumablesOwn.Item(tonumber(link:match("|Hitem:(%d+)")))
+        return tonumber(link:match("^|cnIQ(%d)")) or quality
+    end,
+    markers = Loot.Markers(rawget(_G, "LOOT_ITEM"), rawget(_G, "LOOT_ITEM_SELF")),
     loot = {
         count = function() return GetNumLootItems() end,
         type = function(slot) return GetLootSlotType(slot) end,
@@ -282,6 +291,8 @@ events:SetScript("OnEvent", function(_, event, ...)
         core.Kill(id, name, success)
     elseif event == "LOOT_READY" or event == "LOOT_OPENED" then
         read()
+    elseif event == "CHAT_MSG_LOOT" then
+        core.Received((...))
     elseif event == "PLAYER_REGEN_ENABLED" then
         if waiting then open(waiting) end
     elseif CHAT[event] then
