@@ -542,6 +542,34 @@ a.busy = true
 advance(10)
 eq(#outputs, 0, "busy when the window closes: no answer")
 
+-- Two commands (#168): turning one off never ends the other's answer, whose
+-- claim the other clients have heard (Codex on #314).
+reset()
+a = client("A")
+local infoOn = true
+local info = { id = "info", words = { "info" }, listening = function() return infoOn end, enabled = function() return true end,
+               key = function() return "1" end, answer = function() return "liens" end }
+a.core.Add(info)
+ready()
+say("!pp craft potion")
+say("!pp info")
+advance(3.2)
+infoOn = false
+a.core.Toggled()
+advance(12)
+eq(#outputs, 1, "info turned off while both answers wait: one leaves")
+eq(outputs[1] and outputs[1].text, "réponse potion (Parse Partout)", "  the craft's")
+infoOn = true
+a.core.Toggled()
+advance(Ask.HOLDOFF + 1)
+outputs = {}
+say("!pp info")
+advance(3.2)
+a.listening = false
+a.core.Toggled()
+advance(12)
+eq(outputs[1] and outputs[1].text, "liens (Parse Partout)", "  and the reverse: craft off, info's answer leaves")
+
 -- Every command off: the shell stops listening.
 reset()
 a = client("A")
