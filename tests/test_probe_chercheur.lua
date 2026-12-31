@@ -63,7 +63,7 @@ newChat()
 -- The finder's results.
 R[1] = { info = { numMembers = 1, numGuildMates = 1 }, players = { { name = "Fabien Roux", isLeader = true } } }
 R[2] = { info = { numMembers = 3, numGuildMates = 0 },
-         players = { { name = "Inconnu Total", isLeader = true }, { name = "Fabien Roux" }, {} } }
+         players = { { name = "Inconnu Total", isLeader = true }, { name = "Fabien Roux", isLeader = false }, {} } }
 R[3] = { info = { numMembers = 1, numGuildMates = WoW.Secret(4) }, players = { { name = WoW.Secret("Fabien Roux") } } }
 R[4] = { info = { numMembers = 1, numGuildMates = 1, hasSelf = true }, players = { { name = "Élodie Marchand" } } }
 local s = C.read("t")
@@ -73,6 +73,12 @@ eq(s.leaderNamed .. "/" .. s.leaderGuild .. "/" .. s.leaderSecret, "2/1/1", "lea
 eq(s.memberNamed .. "/" .. s.memberGuild .. "/" .. s.memberUnnamed .. "/" .. s.memberSecret, "3/2/1/1",
     "members: named, in the guild, unnamed, secret")
 eq(s.agree .. "/" .. s.fieldLess .. "/" .. s.fieldMore, "1/1/0", "the field against the names: one agrees, one misses a member")
+
+eq(s.mixed .. "/" .. tostring(s.mixedField[1]), "1/0", "a guildmate in a group led from outside: its own field")
+local kept2 = R[2]
+R[2] = nil
+eq(C.read("solo").mixed, 0, "  a guildmate listed alone isn't one")
+R[2] = kept2
 
 -- Quick Join.
 G["Party-1"] = { canJoin = true, queues = { { queueData = { queueType = "lfglist", lfgListID = 1, activityID = 9 } } },
@@ -88,6 +94,9 @@ eq(q.members .. "/" .. q.mates .. "/" .. q.fromClub .. "/" .. q.mateGroups .. "/
 eq(q.updates, 1, "  its event counted")
 local function rel() local x = C.readQueue("r"); return x.friends .. "/" .. x.guildOnly .. "/" .. x.guildOnlyGroups .. "/" .. x.unsure end
 eq(rel(), "0/1/1/0", "  a guildmate who is no friend")
+G["Party-1"].members[2] = { guid = guidOf(6) }
+eq(rel(), "0/1/0/0", "  with someone else in the group: not a group of only them")
+G["Party-1"].members[2] = nil
 friends[guidOf(910002)] = true
 eq(rel(), "1/0/0/0", "  a character friend")
 friends[guidOf(910002)], bnet[guidOf(910002)] = nil, { accountName = "x" }
@@ -151,7 +160,7 @@ eq(#forbidden, 0, "never a search, an application, a request to join")
 -- rejoindre: a request only ever to the player's own other character.
 d:Press("Skip")
 local sent, mine, inGroup = {}, {}, false
-ParsePartout.CraftersLive.MineChar = function(g) return mine[g] == true end
+ParsePartout.CraftersLive.Own = function(g) return mine[g] == true end
 IsInGroup = function() return inGroup end
 C_SocialQueue.GetGroupInfo = function(g) return G[g].canJoin, #G[g].queues, false, false, true, true, false, G[g].leader end
 C_SocialQueue.RequestToJoin = function(g) sent[#sent + 1] = "join " .. g; return true end
@@ -164,7 +173,20 @@ local join, invite = C.send("RequestToJoin"), C.send("RequestInviteFromUnit")
 check(C.ownGroup() == nil, "a guildmate's group isn't ours")
 join(); invite()
 eq(#sent, 0, "  nothing is sent to a guildmate")
-mine[guidOf(910002)] = true
+-- A guild note's link isn't proof, though the addon groups the two for display.
+ParsePartout.CraftersLive.MineChar = function() return true end
+join(); invite()
+eq(#sent, 0, "  nor to one only linked by a guild note")
+local A = ParsePartout.AltsLive.Mine()
+local g2 = guidOf(910002)
+A.chars[g2] = { src = "via", from = guidOf(910001) }
+check(C.ownGroup() == nil, "  nor by another character's claim")
+A.chars[g2] = { src = "bnet" }
+check(C.ownGroup() ~= nil, "Battle.net's proof: ours")
+A.excluded[g2] = 1
+mine[g2] = true
+check(C.ownGroup() == nil, "  « Pas à moi »: never")
+A.excluded[g2], A.chars[g2] = nil, nil
 G["Party-1"].members[2] = { guid = guidOf(5) }
 join(); invite()
 eq(#sent, 0, "  nor to our character's group with someone else in it")

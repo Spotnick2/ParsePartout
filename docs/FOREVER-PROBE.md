@@ -611,7 +611,7 @@ chercheur` reads both now. Its tests: `tests/test_probe_chercheur.lua`.
 **rejoindre** (#171, M18, 10 steps; the owner's other character alone and listed). It reads that listing
 without a search, then sends the two candidate requests, one per click, and asks what the other client
 showed. **A request only ever goes to a group whose every member and leader is the player's own
-character** (`CraftersLive.MineChar`), checked again at the click; never while grouped or in combat.
+character**, by this account's records or the addon's own evidence, never a guild note's link; checked again at the click; never while grouped or in combat.
 
 ## Measured
 

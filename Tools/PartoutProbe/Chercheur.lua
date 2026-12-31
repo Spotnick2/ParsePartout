@@ -57,6 +57,7 @@ local function read(label)
                 results = 0, solo = 0, groups = 0, own = 0,
                 fieldFilled = 0, fieldZero = 0, fieldSecret = 0, fieldOther = 0,
                 leaderNamed = 0, leaderUnnamed = 0, leaderSecret = 0, leaderGuild = 0,
+                mixed = 0, mixedField = {},
                 memberNamed = 0, memberUnnamed = 0, memberSecret = 0, memberGuild = 0,
                 agree = 0, fieldLess = 0, fieldMore = 0, blocked = 0 }
     local total, why, list = ask("GetFilteredSearchResults")
@@ -86,17 +87,26 @@ local function read(label)
                 if inGuild(lname) then s.leaderGuild = s.leaderGuild + 1 end
             else s.leaderUnnamed = s.leaderUnnamed + 1 end
             -- The members, the leader among them.
-            local mates = 0
+            local mates, others = 0, 0
             for i = 1, math.min(n, MAX_MEMBERS) do
                 local m, mWhy = ask("GetSearchResultPlayerInfo", id, i)
                 local name = type(m) == "table" and m.name
                 if mWhy == "secret" or secret(name) then s.memberSecret = s.memberSecret + 1
                 elseif type(name) == "string" and name ~= "" then
                     s.memberNamed = s.memberNamed + 1
-                    if inGuild(name) then mates = mates + 1 end
+                    if inGuild(name) then
+                        mates = mates + 1
+                        if not secret(m.isLeader) and m.isLeader == false then others = others + 1 end
+                    end
                 else s.memberUnnamed = s.memberUnnamed + 1 end
             end
             s.memberGuild = s.memberGuild + mates
+            -- Led from outside the guild, a guildmate among the members: what
+            -- the field says there.
+            if others > 0 and not secret(lname) and inGuild(lname) == false then
+                s.mixed = s.mixed + 1
+                s.mixedField[#s.mixedField + 1] = field or "unread"
+            end
             if field then
                 if field == mates then s.agree = s.agree + 1
                 elseif field < mates then s.fieldLess = s.fieldLess + 1
@@ -114,10 +124,11 @@ end
 local function text(s)
     return string.format("%s: %d results (%d solo, %d groups), own %d, unreadable %d%s, combat %s; "
         .. "numGuildMates >0 on %d, 0 on %d, secret %d, other %d; leaders named %d (in the guild %d), unnamed %d, secret %d; "
-        .. "members named %d (in the guild %d), unnamed %d, secret %d; the field against the names: same %d, fewer %d, more %d",
+        .. "members named %d (in the guild %d), unnamed %d, secret %d; the field against the names: same %d, fewer %d, more %d; led from outside with a guildmate in it %d (the field: %s)",
         s.label, s.results, s.solo, s.groups, s.own, s.blocked, s.why and (" (" .. s.why .. ")") or "", tostring(s.combat),
         s.fieldFilled, s.fieldZero, s.fieldSecret, s.fieldOther, s.leaderNamed, s.leaderGuild, s.leaderUnnamed,
-        s.leaderSecret, s.memberNamed, s.memberGuild, s.memberUnnamed, s.memberSecret, s.agree, s.fieldLess, s.fieldMore)
+        s.leaderSecret, s.memberNamed, s.memberGuild, s.memberUnnamed, s.memberSecret, s.agree, s.fieldLess, s.fieldMore,
+        s.mixed, #s.mixedField > 0 and table.concat(s.mixedField, ", ") or "none")
 end
 
 local function reading(label)
@@ -212,9 +223,11 @@ local function readQueue(label)
         end
         local members, mBad = plainRead("C_SocialQueue", "GetGroupMembers", g)
         if mBad == "secret" then q.secrets = q.secrets + 1 end
-        local any, alone = false, false
+        local any = false
+        local size, plainMates = 0, 0        -- its members, those surely in the guild and no friend
         for _, m in ipairs(type(members) == "table" and members or {}) do
             q.members = q.members + 1
+            size = size + 1
             if secret(m.guid) or secret(m.clubId) then q.secrets = q.secrets + 1
             else
                 if m.clubId ~= nil then q.fromClub = q.fromClub + 1 end
@@ -224,12 +237,13 @@ local function readQueue(label)
                     local f = isFriend(m.guid)
                     if f == nil then q.unsure = q.unsure + 1
                     elseif f then q.friends = q.friends + 1
-                    else q.guildOnly, alone = q.guildOnly + 1, true end
+                    else q.guildOnly, plainMates = q.guildOnly + 1, plainMates + 1 end
                 end
             end
         end
         if any then q.mateGroups = q.mateGroups + 1 end
-        if alone then q.guildOnlyGroups = q.guildOnlyGroups + 1 end
+        -- Only a group whose every member is one shows the guild alone lists it.
+        if size > 0 and plainMates == size then q.guildOnlyGroups = q.guildOnlyGroups + 1 end
     end
     local d = db()
     d.queues = d.queues or {}
@@ -245,7 +259,7 @@ local function queueText(q)
     return string.format("quick join, %s: supported %s, enabled %s, DisableQuickJoin %s, the guild's box %s, config %s, "
         .. "updates %d; groups listed %s, all %d%s (joinable %d, with a queue %d: %s); members %d (in the guild %d, "
         .. "from a club %d), groups with a guildmate %d, secrets %d, combat %s; guildmates who are friends %d, not friends %d "
-        .. "(in %d groups), unsure %d; listings readable %d, not %d, with an activity %d",
+        .. "(%d groups of only them), unsure %d; listings readable %d, not %d, with an activity %d",
         q.label, q.supported, q.enabled, q.rule, q.club, q.config, q.updates, tostring(q.listed), q.groups,
         q.why and (" (" .. q.why .. ")") or "", q.joinable, q.withQueue, #kinds > 0 and table.concat(kinds, ", ") or "none",
         q.members, q.mates, q.fromClub, q.mateGroups, q.secrets, tostring(q.combat),
@@ -295,7 +309,10 @@ Probe:Steps("chercheur", {
     { text = "Here: open the group finder's Browse page, pick that dungeon and search, until you SEE that character in the list. Then press Next.",
       check = found("guildmate alone", "leaderGuild") },
     { text = "Now a guildmate who is NOT the leader: a listed group led by someone outside the guild, with a guildmate in it. If you can't get one, press Skip.\nSearch again until you see that group, then press Next.",
-      check = found("guildmate as a member", "memberGuild") },
+      check = function()
+          local s = reading("guildmate as a member")
+          return s.mixed > 0, text(s)
+      end },
     { text = "Clear the filter or pick a busy category, search again with a long list, then press Next. It shows how the reads go for groups without guildmates.",
       check = function()
           local s = reading("a long list")
@@ -314,25 +331,36 @@ Probe:Steps("chercheur", {
 -- which Forever doesn't ship, so ours needs another way in.
 --------------------------------------------------------------------------------
 
+-- A character proven to be the player's: this account's own records, or the
+-- addon's evidence from the account or Battle.net. Never a guild note's link
+-- (MineChar takes one), nor another client's claim (Codex on #316).
+local function proven(PP, guid)
+    local alts, core = rawget(PP, "AltsLive"), rawget(PP, "Alts")
+    local mine = alts and core and alts.Mine()
+    if mine and (mine.excluded[guid] ~= nil or mine.revoked[guid] ~= nil) then return false end
+    if PP.CraftersLive.Own(guid) then return true end
+    local src = mine and core.Counts(mine, guid) and core.SourceOf(mine, guid)
+    return src ~= nil and src ~= false and src ~= "via"
+end
+
 -- The group listed by the player's other character: its GUID, the leader's, the
 -- finder's listing. Every member readable and the player's own, or nil: a
 -- guildmate must never get a request from a test.
 local function ownGroup()
     local PP = ParsePartout
     local Live = PP and PP.CraftersLive
-    if not (Live and Live.MineChar and PP.Roster) then return nil, "Parse Partout isn't loaded" end
-    local model = PP.Roster.Model()
+    if not (Live and Live.Own and PP.Roster) then return nil, "Parse Partout isn't loaded" end
     local me = UnitGUID("player")
     local groups, why = plainRead("C_SocialQueue", "GetAllGroups", true, true)
     for _, g in ipairs(type(groups) == "table" and groups or {}) do
         local members = plainRead("C_SocialQueue", "GetGroupMembers", g)
         local own = type(members) == "table" and #members > 0
         for _, m in ipairs(own and members or {}) do
-            if secret(m.guid) or type(m.guid) ~= "string" or m.guid == me or not Live.MineChar(m.guid, model) then own = false end
+            if secret(m.guid) or type(m.guid) ~= "string" or m.guid == me or not proven(PP, m.guid) then own = false end
         end
         local info = { plainRead("C_SocialQueue", "GetGroupInfo", g) }   -- canJoin, why, numQueues, tank, healer, damage, solo, quest, leader
         local leader = info[9]
-        if own and type(leader) == "string" and leader ~= me and Live.MineChar(leader, model) then
+        if own and type(leader) == "string" and leader ~= me and proven(PP, leader) then
             local queues = plainRead("C_SocialQueue", "GetGroupQueues", g)
             local data = type(queues) == "table" and queues[1] and queues[1].queueData
             if type(data) == "table" and not secret(data.queueType) and data.queueType == "lfglist" then
