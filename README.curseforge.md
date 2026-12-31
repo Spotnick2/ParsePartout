@@ -97,6 +97,17 @@ hour. A number on the tab and on the minimap button shows what's new, a line in 
 when someone applies, and nothing ever shows in the public group finder. Want to hear when a
 guildmate posts a group you can join? Turn on a chat line or a small window.
 
+## A friend is looking for a group? Join them
+
+A tab in the **Social** window shows your friends and guildmates listed in the game's group finder right
+now, without a search, and they don't need the addon. Each group shows who you know in it, the activity,
+its size and how long it has been listed; hover it for the leader, the comment and the members. Pick one, then
+**Sign Up**: the game asks to join it, and the leader decides. `/pp join` opens it too.
+
+Want to be told? The first time you open the tab, it asks whether you want a banner over the chat when one of
+them gets listed, or joins a listed group that still has room. Never in combat, in a group or in an instance, and you can
+change your mind at any time in Options > Parse Partout > **Groups**.
+
 ## Get the raid together
 
 ![Raid invites in the Social window (an English client, names hidden): the Parse Orange core picked from the menu, 13 members, 3 selected; Online, with the boxes, the class icons and an alt to be notified only; Offline; at the bottom, the settings and Start invites](https://media.forgecdn.net/attachments/2364/42/raid-invites-png.png)
@@ -196,9 +207,15 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.17.0
+## New in 1.18.0
 
-**Right-click a player, everywhere.** The game's own menu (whisper, invite, copy the name) now also opens in
+**Join a friend or a guildmate.** A new tab in the **Social** window shows who is listed in the game's group
+finder right now, with **Sign Up** to ask to join them, and a banner over the chat if you want to be told (see above).
+
+**Clearer tabs.** The addon's tabs no longer look selected before your first click, only one tab at a time does in
+the Social window, and the raid invites' has its own icon, a gold bag.
+
+1.17.0 brought these. **Right-click a player, everywhere.** The game's own menu (whisper, invite, copy the name) now also opens in
 the **Teams** panel, on the Armory sheet, on an item's crafters and in the raid invitations. If the player
 is on an alt, the menu acts on that alt.
 
@@ -389,6 +406,18 @@ montre ce qui est nouveau, une ligne dans la discussion vous dit quand quelqu'un
 n'apparaît dans la recherche de groupe publique. Vous voulez savoir quand un membre publie un
 groupe que vous pouvez rejoindre ? Activez une ligne dans la discussion ou une petite fenêtre.
 
+## Un ami cherche un groupe ? Rejoignez-le
+
+Un onglet de la fenêtre **Social** montre vos amis et les membres de la guilde inscrits en ce moment dans la
+recherche de groupe du jeu, sans que vous ayez à chercher, et eux n'ont pas besoin de l'addon. Chaque groupe montre qui vous y
+connaissez, l'activité, sa taille et depuis quand il est inscrit ; au survol, le chef, le commentaire et les
+membres. Choisissez-en un, puis **S'inscrire** : le jeu demande à le rejoindre, et le chef décide.
+`/pp rejoindre` l'ouvre aussi.
+
+Vous voulez être averti ? À la première ouverture, l'onglet vous demande si vous voulez une bannière au-dessus de la
+discussion quand l'un d'eux s'inscrit, ou rejoint un groupe inscrit qui a encore de la place. Jamais en combat, en
+groupe ou dans une instance, et le choix se change en tout temps dans Options > Parse Partout > **Groupes**.
+
 ## Le raid, rassemblé
 
 Un onglet **Invitations de raid** dans la fenêtre Social, pour les meneurs de core et leurs
@@ -493,9 +522,16 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.17.0
+## Nouveau dans la 1.18.0
 
-**Le clic droit sur un joueur, partout.** Le menu du jeu (chuchoter, inviter, copier le nom) s'ouvre aussi dans
+**Rejoindre un ami ou un membre de la guilde.** Un nouvel onglet de la fenêtre **Social** montre qui est inscrit en
+ce moment dans la recherche de groupe du jeu, avec **S'inscrire** pour demander à le rejoindre, et une bannière
+au-dessus de la discussion si vous voulez être averti (voir plus haut).
+
+**Des onglets plus clairs.** Ceux de l'addon ne paraissent plus sélectionnés avant votre premier clic, un seul à la
+fois l'est dans la fenêtre Social, et celui des invitations de raid a sa propre icône, un sac doré.
+
+La 1.17.0 a apporté ce qui suit. **Le clic droit sur un joueur, partout.** Le menu du jeu (chuchoter, inviter, copier le nom) s'ouvre aussi dans
 le panneau **Équipes**, sur la fiche de l'Armurerie, sur les artisans d'un objet et dans les invitations de
 raid. Si le joueur est sur un alt, le menu vise cet alt.
 
