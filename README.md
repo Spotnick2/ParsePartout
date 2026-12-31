@@ -83,8 +83,9 @@ autres. Le main s'affiche alors en ligne, et son clic droit vise cet alt. Décoc
 personnage a sa propre ligne.
 
 **Chercher et filtrer.** La recherche trouve un personnage, un alt ou un métier (« alchimie »).
-Les filtres : **Joueurs en ligne**, **Afficher les mains** et **Niveau 60 uniquement** ; les
-en-têtes comptent alors les joueurs en ligne.
+Les filtres : **Joueurs en ligne**, **Afficher les mains**, **Niveau 60 uniquement** (« Niveau 60 » quand la
+place manque) et **Mon niveau ±5** : ceux qui jouent en ce moment un personnage à cinq niveaux du vôtre
+ou moins, alts compris. Les en-têtes comptent alors les joueurs en ligne.
 
 **Le clic droit** sur un joueur ouvre le menu du jeu (chuchoter, inviter, copier le nom...). Il marche
 aussi dans les tiroirs **Équipes** et **Versions**, en haut de la fiche de l'Armurerie, sur les artisans
@@ -875,8 +876,9 @@ The main then shows online, and right-click on it acts on that alt. Unticked, ev
 its own row.
 
 **Search and filters.** The search finds a character, an alt or a profession ("alchemy"). The
-filters: **Online players**, **Show mains** and **Level 60 only**; the headers then count the
-players online.
+filters: **Online players**, **Show mains**, **Level 60 only** ("Level 60" when room is short) and
+**My level ±5**: whoever is playing a character within five levels of yours right now, alts included.
+The headers then count the players online.
 
 **Right-click** a player for the game's own menu (whisper, invite, copy the name...). It also works in
 the **Teams** and **Versions** drawers, at the top of the Armory sheet, on crafters and in **Raid invites**.

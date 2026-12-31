@@ -81,6 +81,9 @@ local STRINGS = {
         FILTER_ONLINE = "Joueurs en ligne",
         FILTER_MAINS = "Afficher les mains",
         FILTER_CAP = "Niveau %d uniquement",
+        FILTER_CAP_SHORT = "Niveau %d",
+        FILTER_NEAR = "Mon niveau ±%d",
+        FILTER_NEAR_TIP = "Les personnages en ligne en ce moment, du niveau %d au niveau %d. L'alt joué compte, pas son main.",
         -- The Aperçu (#294).
         TAB_LIST = "Annuaire",
         TAB_OVERVIEW = "Aperçu",
@@ -1501,6 +1504,9 @@ local STRINGS = {
         FILTER_ONLINE = "Online players",
         FILTER_MAINS = "Show mains",
         FILTER_CAP = "Level %d only",
+        FILTER_CAP_SHORT = "Level %d",
+        FILTER_NEAR = "My level ±%d",
+        FILTER_NEAR_TIP = "Characters online right now, from level %d to level %d. The alt being played counts, not its main.",
         -- The Aperçu (#294).
         TAB_LIST = "Directory",
         TAB_OVERVIEW = "Overview",

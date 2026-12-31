@@ -419,6 +419,42 @@ click(panel.online)
 panel.cap:SetChecked(false)
 click(panel.cap)
 eq(ParsePartoutDB.annuaire.online, nil, "an unticked filter isn't saved")
+-- "Mon niveau" (#170): saved, its own range, and it follows a level gained.
+local realLevel = WoW.level
+WoW.level = 53
+eq(panel.near.text:GetText(), "Mon niveau ±5", "the filter around my level")
+eq(panel.near._points[1][2], panel.cap, "  after the level filter")
+panel.near:SetChecked(true)
+click(panel.near)
+eq(ParsePartoutDB.annuaire.near, true, "  saved")
+check(personRow("Mila Sauge") == nil, "  at 53: Nox (59) is out of reach")
+check(not panel.online:GetChecked(), "  'Joueurs en ligne' isn't ticked by it")
+WoW.fire("PLAYER_LEVEL_UP", 54)
+check(personRow("Mila Sauge"), "  54 gained, before UnitLevel says so: Nox joins, under Mila")
+eq(headerRow("orange").hCount:GetText(), "1 joueur en ligne", "  a header counts who is online in the range (Kira, 60, is not)")
+eq(A.Target({ kind = "person", person = { main = "main" }, active = "alt", target = "match" }), "match",
+    "  a row's menu: the character the filter listed it for")
+panel.near._scripts.OnEnter(panel.near)
+check(table.concat(GameTooltip._lines, "|"):find("du niveau 49 au niveau 59", 1, true), "  its tooltip says the range")
+panel.near._scripts.OnLeave(panel.near)
+A._test.view().level = nil
+WoW.level = 60
+local top = A.NearRange()
+eq(top[1] .. "-" .. top[2], "55-60", "  at 60: up to the cap")
+panel.near:SetChecked(false)
+click(panel.near)
+eq(ParsePartoutDB.annuaire.near, nil, "  unticked: not saved")
+WoW.level = realLevel
+-- Four boxes: short of room, the level filter's label gives up its last word.
+local wasW = panel._width
+panel._width = 300
+A.Refresh()
+eq(panel.cap.text:GetText(), "Niveau 60", "a narrow row: the short label")
+panel._width = 2000
+A.Refresh()
+eq(panel.cap.text:GetText(), "Niveau 60 uniquement", "  a wide one: the whole label")
+panel._width = wasW
+A.Refresh()
 
 -- A narrow list: no rank column, one line per row.
 panel.body._width = 300

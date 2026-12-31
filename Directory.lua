@@ -791,6 +791,8 @@ end
 --          expanded = { [sectionKey] = true }, open = { [mainGuid] = true },
 --          sort = { by = a Directory.SORTS key, desc = bool } or nil (the
 --          model's order: the Direction by rank, the others by name),
+--          near = { lo, hi } or nil (#170, "Mon niveau"): only characters online
+--          now with a level in that range, whatever their person's others,
 --          who = { [GUID] = true } or nil: only these characters (#294, the
 --          Aperçu's click; with mains = false), every section open, its
 --          header passive, the empty ones left out }
@@ -820,9 +822,14 @@ function Directory.Flatten(model, st, levelCap)
     local cap = levelCap or 60
     local search = st.search and key(st.search) or ""
     if search == "" then search = nil end
-    local function levelOk(c) return not st.cap or (c.level or 0) >= cap end
+    local near = st.near
+    local function levelOk(c)
+        local l = c.level or 0
+        return (not st.cap or l >= cap) and (not near or (l >= near[1] and l <= near[2]))
+    end
     local who = st.who
-    local function passes(c) return levelOk(c) and (not st.online or c.online) and (not who or who[c.guid] == true) end
+    local onlineOnly = st.online or near ~= nil
+    local function passes(c) return levelOk(c) and (not onlineOnly or c.online) and (not who or who[c.guid] == true) end
     local function hit(c)
         if c.key:find(search, 1, true) then return true end
         for _, k in ipairs(c.profKeys or {}) do if k:find(search, 1, true) then return true end end
@@ -925,6 +932,9 @@ function Directory.Flatten(model, st, levelCap)
                         end
                         items[#items + 1] = { kind = "person", person = p, section = sk,
                                               active = Directory.ActiveAlt(p), alts = folded,
+                                              -- "Mon niveau": who the row is listed for, all
+                                              -- online; the main first when it is one (Codex on #313).
+                                              target = near and v.passing[1] or nil,
                                               open = userOpen or #shown > 0 }
                         for _, c in ipairs(playing) do
                             items[#items + 1] = { kind = "alt", char = c, person = p, section = sk }

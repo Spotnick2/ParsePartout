@@ -5,12 +5,16 @@ Release notes are in French first, then English.
 
 ## v1.17.0
 
+- **Des joueurs de votre niveau :** dans l'annuaire, cochez **Mon niveau ±5** pour voir qui joue en ce moment un
+  personnage proche du vôtre, alts compris. Pratique pour une quête ou un donjon en montant de niveau.
 - **Le clic droit sur un joueur, partout :** le menu du jeu (chuchoter, inviter, copier le nom...) s'ouvre aussi
   dans le panneau **Équipes**, sur la fiche de l'**Armurerie**, sur les **artisans** d'un objet et dans les
   **Invitations de raid**. Si le joueur est sur un alt, le menu vise cet alt.
 
 ---
 
+- **Players around your level:** in the directory, tick **My level ±5** to see who is playing a character
+  close to yours right now, alts included. Handy for a quest or a dungeon while levelling.
 - **Right-click a player, everywhere:** the game's menu (whisper, invite, copy the name...) now also opens in the
   **Teams** panel, on the **Armory** sheet, on an item's **crafters** and in **Raid invites**. If the player is on
   an alt, the menu acts on that alt.
