@@ -1,12 +1,16 @@
 -- The host of our side tabs on the Social window (SocialTab.lua, #171,
 -- docs/QUICK-JOIN.md section 3): two tabs in the slots under Blizzard's, one
--- page of ours at a time, a tab added late, inert until one is added. The raid
+-- page of ours at a time, a tab added late. The raid
 -- invites' own tab through it: test_core_invite_ui.
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
 local social, sx = newSocialUIFrame()
+local callbacks = 0
+local register = social.RegisterCallback
+rawset(social, "RegisterCallback", function(...) callbacks = callbacks + 1; return register(...) end)
 local PP = loadAddon()
+PP.Settings.SetQuickJoin(false)         -- Quick Join's own tab: test_quick_join_ui
 local Social = PP.SocialTab
 
 local function y(w) return select(5, w:GetPoint(1)) end
@@ -17,24 +21,18 @@ local function spec(key, order)
              draw = function() drawn[#drawn + 1] = key end }
 end
 
--- Nothing of ours until a feature adds a tab.
-local callbacks = 0
-local register = social.RegisterCallback
-rawset(social, "RegisterCallback", function(...) callbacks = callbacks + 1; return register(...) end)
 ShowUIPanel(social)
 WoW.advance(0)
-Social.Place()
-eq(callbacks, 0, "no tab added: nothing registered on the window")
+eq(callbacks, 3, "the window's three callbacks, once")
 
 -- The second tab first (the raid invites' plugin can load before): placed at
 -- once in the open window, in the first slot; then the other takes that slot.
 local b = Social.Add(spec("b", 2))
-eq(callbacks, 3, "the first tab: the window's three callbacks, once")
 check(b.tab:IsShown(), "added with the window open: placed at once")
 eq(b.page.built, "b", "  its page built by the feature")
 eq(y(b.tab), Social.SlotY(4, 55), "  alone: the slot under Blizzard's 4")
 local a = Social.Add(spec("a", 1))
-eq(callbacks, 3, "a second tab: no second registration")
+eq(callbacks, 3, "more tabs: no second registration")
 eq(y(a.tab), Social.SlotY(4, 55), "a lower order: the first slot")
 eq(y(b.tab), Social.SlotY(5, 55), "  the other one moved a slot down")
 sx.setCount(6)
@@ -80,6 +78,24 @@ newChat()
 check(not Social.Open(a) and not social:IsShown(), "Open in combat: the window stays shut")
 check(chatHas("Pas pendant un combat"), "  and says why")
 WoW.combat = false
+
+-- What a feature may ask for: the client's atlas, a count, the window's life.
+WoW.atlases["pp-test-atlas"] = { width = 30, height = 30 }
+local lives = 0
+local e = spec("e", 4)
+e.atlas, e.counted, e.window, e.tip = "pp-test-atlas", true, function() lives = lives + 1 end, function() return "écrit" end
+want.e = true
+ShowUIPanel(social)
+WoW.advance(0)
+Social.Add(e)
+eq(e.tab.Icon._atlas, "pp-test-atlas", "an atlas the client has: the tab's icon")
+check(e.count ~= nil and not e.count:IsShown(), "  a count, hidden until set")
+e.tab._scripts.OnEnter(e.tab)
+eq(GameTooltip._lines[1], "écrit", "  its tooltip from a function")
+check(lives > 0, "  told at a placement")
+lives = 0
+HideUIPanel(social)
+eq(lives, 1, "  and when the window hides")
 
 -- A client without the tab template: recorded once, never offered, the other
 -- tabs unaffected.

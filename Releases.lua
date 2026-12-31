@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.18.0",
+        fr = {
+            "• |cffe8b03aRejoindre un ami ou un membre de la guilde :|r un nouvel onglet dans la fenêtre |cffe8b03aSocial|r montre ceux qui sont inscrits en ce moment dans la recherche de groupe du jeu, qu'ils aient l'addon ou non. Choisissez un groupe, puis |cffe8b03aS'inscrire|r pour demander à le rejoindre. Aussi avec |cffa8d8f0/pp rejoindre|r. Pour le retirer : Options > |cffe8b03aGroupes|r.",
+        },
+        en = {
+            "• |cffe8b03aJoin a friend or a guildmate:|r a new tab in the |cffe8b03aSocial|r window shows who is listed in the game's group finder right now, whether they have the addon or not. Pick a group, then |cffe8b03aSign Up|r to ask to join it. Also with |cffa8d8f0/pp join|r. To remove it: Options > |cffe8b03aGroups|r.",
+        },
+    },
+    {
         version = "1.17.0",
         fr = {
             "• |cffe8b03aDes joueurs de votre niveau :|r dans l'annuaire, cochez |cffe8b03aMon niveau ±5|r pour voir qui joue en ce moment un personnage proche du vôtre, alts compris. Pratique pour une quête ou un donjon en montant de niveau.",

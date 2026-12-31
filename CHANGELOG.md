@@ -3,6 +3,18 @@
 Les notes de version sont en français d'abord, puis en anglais.
 Release notes are in French first, then English.
 
+## v1.18.0
+
+- **Rejoindre un ami ou un membre de la guilde :** un nouvel onglet dans la fenêtre **Social** montre ceux qui sont
+  inscrits en ce moment dans la recherche de groupe du jeu, qu'ils aient l'addon ou non. Choisissez un groupe, puis
+  **S'inscrire** pour demander à le rejoindre. Aussi avec `/pp rejoindre`. Pour le retirer : Options > **Groupes**.
+
+---
+
+- **Join a friend or a guildmate:** a new tab in the **Social** window shows who is listed in the game's group finder
+  right now, whether they have the addon or not. Pick a group, then **Sign Up** to ask to join it. Also with
+  `/pp join`. To remove it: Options > **Groups**.
+
 ## v1.17.0
 
 - **Des joueurs de votre niveau :** dans l'annuaire, cochez **Mon niveau ±5** pour voir qui joue en ce moment un

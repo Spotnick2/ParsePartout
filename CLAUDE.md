@@ -157,7 +157,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Theme.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
 `Versions.lua` → `Overview.lua` → `Groupes.lua` → `GroupesData.lua` → `ProgressData.lua` → `Progress.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `BankTabs.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `CraftersNames.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `RaidGate.lua` → `ConsumablesData.lua` → `Consumables.lua` → `ConsumablesOwn.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` → `BankLive.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `OverviewPanel.lua` → `ProgressPanel.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `BankPanel.lua` → `BankDemo.lua` → `BankGuildTab.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
-`FinderTab.lua` → `SocialTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
+`FinderTab.lua` → `SocialTab.lua` → `QuickJoin.lua` → `QuickJoinLive.lua` → `QuickJoinPanel.lua` → `QuickJoinDemo.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `OptionsKit.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
@@ -240,8 +240,15 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   LibGlass's Pearl tinted by team, the Armory portrait or the emblem; a click opens the row, a
   click elsewhere closes it, `GLOBAL_MOUSE_DOWN` with `GetMouseFoci`).
 - **`SocialTab.lua`** (#171, `docs/QUICK-JOIN.md` section 3): the host of our side tabs on `SocialUIFrame`, under Blizzard's
-  pooled ones: `SocialTab.Add{ key, order, icon, tip, build, shown, draw }`, one page of ours at a time, FinderTab's rule. Inert
-  until a tab is added. The raid invites' is order 2; Quick Join's, planned, order 1. Tests: `tests\test_social_tab.lua`.
+  pooled ones: `SocialTab.Add{ key, order, icon, tip, build, shown, draw }`, one page of ours at a time, FinderTab's rule.
+  Quick Join's is order 1, the raid invites' 2. Tests: `tests\test_social_tab.lua`.
+- **Quick Join (#171), `docs/QUICK-JOIN.md`:** the friends and guildmates listed in the game's group finder, from the client's
+  own data (`C_SocialQueue`), no search and no message of ours, as Retail's. **`QuickJoin.lua`** (pure: the rows, what a secret
+  does, whom a request goes through, the checks at a click), **`QuickJoinLive.lua`** (the reads and events, only while the
+  Social window shows; « S'inscrire » is `RequestInviteFromUnit` on a name bound to its GUID, once a minute per group; steps
+  aside if Blizzard turns its own on), **`QuickJoinPanel.lua`** (the page), **`QuickJoinDemo.lua`** (`/pp demo rejoindre`, dev
+  builds). `/pp rejoindre`; its switch `quickJoin`, on by default, on the page « Groupes »; its state in `/pp erreurs`. The toast
+  is a later PR. Tests: `tests\test_quick_join.lua`, `tests\test_quick_join_ui.lua`.
 - The guild crafters (#8), `docs/CRAFTERS.md`: **`Crafters.lua`** (the core, pure, every client
   dependency injected: the index, flat lists spell → Armory id, skill; the catalogue, one row per
   item a recipe makes and one per enchantment; an item's crafters as people, with their presence:

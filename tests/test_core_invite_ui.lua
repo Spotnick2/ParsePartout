@@ -63,6 +63,7 @@ end
 local social, sx = newSocialUIFrame()
 WoW.addonVersion = "1.5.0"          -- a release: LIVE
 local PP = loadAddon({ plugins = true })
+PP.Settings.SetQuickJoin(false)         -- its tab would take the first slot (test_social_tab has both)
 PP.Roster.Update()
 eq(loads, 1, "a lead in a release: the plugin loaded")
 eq(PP.CoreLead.Mode(), "lead", "  the lead mode")

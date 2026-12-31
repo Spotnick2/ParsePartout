@@ -21,8 +21,7 @@
 --     under ours.
 -- Never a field of Blizzard's frames, never a hook on their methods:
 -- HookScript, the window's callback registry (RegisterCallback, as
--- EventRegistry) and our own frames. Until a feature adds a tab, nothing is
--- hooked, registered or built.
+-- EventRegistry) and our own frames.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -39,6 +38,7 @@ Social.CONTENT = { "FriendsList", "RecentAlliesList", "QuickJoinFrame", "FriendR
 Social.MAX_LEVEL = 9000
 Social.WALK_DEPTH = 8
 Social.BG = { 0.06, 0.05, 0.04, 1 }
+Social.COUNT_FONT = "NumberFontNormal"   -- a tab's count, as FinderTab's
 
 local entries = {}          -- what Add was given, by order; each gets its `tab` and `page` when built
 local attached = false
@@ -78,6 +78,11 @@ local function close(e)
     if e.tab then e.tab:SetChecked(false) end
 end
 
+-- The window shown, rebuilt or gone: the features that listen while it shows.
+local function tell()
+    for _, e in ipairs(entries) do if e.window then e.window() end end
+end
+
 -- Whichever page of ours is open.
 function Social.Hide()
     for _, e in ipairs(entries) do close(e) end
@@ -102,15 +107,25 @@ local function build(e, f)
         API.Fail(e.key .. " tab", API.Text("COREINV_TAB_TEMPLATE"))
         return
     end
-    t.Icon:SetTexture(e.icon)
+    local ct = e.atlas and rawget(_G, "C_Texture")
+    if type(ct) == "table" and ct.GetAtlasInfo and ct.GetAtlasInfo(e.atlas) then
+        t.Icon:SetAtlas(e.atlas)
+    else
+        t.Icon:SetTexture(e.icon)
+        t.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
+    end
     t.Icon:SetSize(30, 30)
-    t.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
+    if e.counted then
+        e.count = t:CreateFontString(nil, "OVERLAY", rawget(_G, Social.COUNT_FONT) and Social.COUNT_FONT or "GameFontHighlight")
+        e.count:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -3, 4)
+        e.count:Hide()
+    end
     t:SetCustomOnMouseUpHandler(function(_, b, upInside)
         if b == "LeftButton" and upInside then Social.Show(e) end
     end)
     t:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(L(e.tip))
+        GameTooltip:SetText(type(e.tip) == "function" and e.tip() or L(e.tip))
         GameTooltip:Show()
     end)
     t:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -135,14 +150,17 @@ end
 
 local function placeSoon() C_Timer.After(0, Social.Place) end
 
--- The window's hooks once, when there is a tab to place; false without it.
+-- The window's hooks once, then each tab not built yet; false without a window.
 local function attach()
     local f = window()
-    if not f or #entries == 0 then return false end
+    if not f then return false end
     if not attached then
         attached = true
         f:HookScript("OnShow", placeSoon)
-        f:HookScript("OnHide", Social.Hide)
+        f:HookScript("OnHide", function()
+            Social.Hide()
+            tell()
+        end)
         local ev = type(f.Event) == "table" and f.Event or {}
         local function on(name, fn)
             local ok, err = pcall(f.RegisterCallback, f, ev[name] or name, fn, Social)
@@ -178,6 +196,7 @@ function Social.Place()
             close(e)
         end
     end
+    tell()
 end
 
 -- An entry's page, over Blizzard's content and instead of our other one;
@@ -214,8 +233,11 @@ function Social.Open(e)
 end
 
 -- A feature's tab: { key (its failures' name), order (from the top), icon,
--- tip (a Locale key), build(page), shown(), draw() }. Placed at once when the
--- window is there. Returns the entry: its `tab` and `page` once built.
+-- tip (a Locale key, or a function giving the text), build(page), shown(),
+-- draw() }, and if it wants them: atlas (the client's icon, else `icon`),
+-- counted (a font string on the tab, `count`), window() (called at every
+-- placement and when the window hides). Placed at once when the window is
+-- there. Returns the entry: its `tab` and `page` once built.
 function Social.Add(e)
     entries[#entries + 1] = e
     table.sort(entries, function(a, b) return a.order < b.order end)
