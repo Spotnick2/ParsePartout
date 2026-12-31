@@ -438,7 +438,7 @@ C_Texture = C_Texture or {}
 C_Texture.GetAtlasInfo = function() return {} end
 f._scripts.OnEnter(f)
 tip = table.concat(GameTooltip._lines, "|")
-check(has(tip, "4/5 joueurs") and has(tip, "|A:UI-LFG-RoleIcon-Tank-Micro-GroupFinder:14:14|a Tank"), "  of how many, and the roles' icons")
+check(has(tip, "4/5 joueurs") and has(tip, "Tank |A:UI-LFG-RoleIcon-Tank-Micro-GroupFinder:14:14|a"), "  of how many, and the roles' icons, in line at the right")
 C_Texture.GetAtlasInfo = atlasInfo
 f._scripts.OnLeave(f)
 local over = false

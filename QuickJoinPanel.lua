@@ -73,13 +73,16 @@ local function fit(r)
 end
 local function agoText(row) return row.at and PP.Annuaire.Ago(row.at, GetTime()) or nil end
 
--- The group finder's own small icon of a role ("t", "h", "d") before its name.
+-- A role ("t", "h", "d") with the group finder's own small icon: before its name,
+-- or after (`last`) in a tooltip's right column, so that the icons line up.
 local ICONS = { t = "UI-LFG-RoleIcon-Tank-Micro-GroupFinder", h = "UI-LFG-RoleIcon-Healer-Micro-GroupFinder",
                 d = "UI-LFG-RoleIcon-DPS-Micro-GroupFinder" }
-local function roleText(k)
+local function roleText(k, last)
     local ct = rawget(_G, "C_Texture")
     local there = type(ct) == "table" and ct.GetAtlasInfo and ct.GetAtlasInfo(ICONS[k])
-    return (there and "|A:" .. ICONS[k] .. ":14:14|a " or "") .. L("GROUPS_ROLE_" .. k)
+    local name, icon = L("GROUPS_ROLE_" .. k), "|A:" .. ICONS[k] .. ":14:14|a"
+    if not there then return name end
+    return last and name .. " " .. icon or icon .. " " .. name
 end
 
 -- `r`: a frame with its `row` (a card, or the toast), and `hint`, what a click does.
@@ -112,7 +115,7 @@ local function tooltip(r)
     if #d.members > 0 then
         for _, m in ipairs(d.members) do
             local role = Panel.ROLES[m.role or ""]
-            GameTooltip:AddDoubleLine(PP.Annuaire.Name(m, true), role and roleText(role) or " ", 1, 1, 1, 0.8, 0.8, 0.8)
+            GameTooltip:AddDoubleLine(PP.Annuaire.Name(m, true), role and roleText(role, true) or " ", 1, 1, 1, 0.8, 0.8, 0.8)
         end
     elseif d.counts then
         for _, k in ipairs({ "t", "h", "d" }) do
