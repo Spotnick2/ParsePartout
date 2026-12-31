@@ -1654,10 +1654,11 @@ The issue proposed one claimed announcer. The window doesn't need one: a list is
 
 **What someone received counts too** (#324, the first real raid, 2026-12-30). A master looter who empties the corpse before anyone with the
 plugin opens it leaves nothing to read. So from the kill until the next pull, `Loot.OPEN` at most, each client also reads the game's « X reçoit
-le butin : [objet] » (`CHAT_MSG_LOOT`, `LOOT_ITEM` and `LOOT_ITEM_SELF` up to the link: never an item made or given), rare or better.
+le butin : [objet] » (`CHAT_MSG_LOOT`, `LOOT_ITEM` and `LOOT_ITEM_SELF` up to the link, a stack's words too in English and French: never an item made or given), rare or better.
 - **By item, for the whole kill:** the line names no corpse. The larger of that count and the corpses' sum holds, so an item seen, then received, is one.
 - **Not sent:** each client reads its own chat. Posted copies no corpse showed are told by the chat line alone, which the others read (14.4).
-- **A list begun this way** has no zone UID yet (`?`); the first corpse of that kill gives it.
+- **A list begun this way** has no zone UID yet (`?`); the first corpse of that kill gives it. A list is
+  a kill's: the same boss killed again in the same instance begins another, and an old corpse stays with its own.
 - **Accepted:** a rare from trash looted in that time is listed under the boss.
 - **`/loot` (`C_LootHistory`) isn't used:** MRT, which saves it and `ENCOUNTER_LOOT_RECEIVED`, has nothing from three master-loot raid
   nights (2026-12-20, 12-22, 12-30), and group loot's drops in dungeons.

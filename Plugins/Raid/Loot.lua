@@ -46,6 +46,7 @@ end
 
 -- What the client writes before a looted item's link, from its own formats
 -- ("%s receives loot: %s."; "You receive loot: %s"): never an item made or given.
+-- A stack's are the same words in English and French, the addon's languages.
 function Loot.Markers(other, own)
     local out = {}
     out[1] = type(other) == "string" and other:match("^%%s(.-)%%s") or nil
@@ -76,7 +77,7 @@ function Loot.New(d)
     local C = {}
     local lists, order = {}, {}       -- [key] = list; the keys, oldest first
     local names, killed = {}, {}      -- [encounter]: its name as the client gave it; its kill { enc, n, at, time, chat, got, wait, list }
-    local owner = {}                  -- [source GUID]: whose it is, { enc, time }
+    local owner = {}                  -- [source GUID]: whose it is, { enc, time, list }
     local current                     -- the last kill, until the next pull
     local kills = 0
     local pulled = false              -- a boss pulled since, and not killed
@@ -141,22 +142,36 @@ function Loot.New(d)
         return one, one and killed[one].time
     end
 
+    local function rename(list, key)
+        lists[list.key], lists[key] = nil, list
+        for i, k in ipairs(order) do
+            if k == list.key then order[i] = key end
+        end
+        list.key = key
+    end
+
+    -- The list of an encounter's last kill, or another's in another zone. "?":
+    -- its instance isn't known yet, a line of chat began it; its first corpse says.
     local function listOf(enc, zone)
-        local kill = killed[enc]
-        local key = enc .. ":" .. zone .. (zone == "?" and kill.n or "")          -- unknown yet: one a kill
+        local kill, key = killed[enc], enc .. ":" .. zone
+        local last = kill and kill.list
+        if last and zone == "?" then return last end
         local list = lists[key]
-        if not list and kill and kill.list and kill.list.zone == "?" then
-            list = kill.list                     -- begun by a line of chat: its instance is known now
-            lists[list.key] = nil
-            for i, k in ipairs(order) do
-                if k == list.key then order[i] = key end
-            end
-            list.key, list.zone, lists[key] = key, zone, list
+        if list and kill and list.kill and list.kill ~= kill and (not last or last.zone == "?") then
+            rename(list, key .. "#" .. list.kill.n)          -- the same boss's kill before, in the same instance
+            list = nil
+        elseif list and kill and not last then               -- heard of before this client saw the kill
+            kill.list, list.kill, list.got = list, kill, kill.got
+        end
+        if last and last.zone == "?" then
+            rename(last, key)
+            last.zone = zone
+            return last
         end
         if not list then
-            list = { key = key, enc = enc, zone = zone, sources = {}, size = 0, items = {}, said = {},
-                chat = kill and kill.chat or {}, got = kill and kill.got or {} }
-            if kill then kill.list = list end
+            list = { key = key, enc = enc, zone = zone, sources = {}, size = 0, items = {}, said = {}, kill = kill,
+                chat = kill and kill.chat or {}, got = not last and kill and kill.got or {} }
+            if kill and not last then kill.list = list end
             lists[key] = list
             order[#order + 1] = key
             if #order > Loot.LISTS then lists[table.remove(order, 1)] = nil end
@@ -180,11 +195,12 @@ function Loot.New(d)
         local _, zone = Loot.Source(guid)
         local own = owner[guid]
         if own and (own.time < time or own.time == time and own.enc < enc) then enc, time = own.enc, own.time end
-        local list = listOf(enc, zone)
+        local from = own and lists[own.list.key] == own.list and own.list or nil
+        local list = from and own.enc == enc and from or listOf(enc, zone)
         local s, old, fresh = list.sources[guid], nil, #list.items == 0
         if not s then
             if list.size >= Loot.SOURCES then return nil end
-            old = own and lists[own.enc .. ":" .. zone]
+            old = from
             s = old and old.sources[guid]
             if s then
                 local was, now = old.items, {}
@@ -199,7 +215,7 @@ function Loot.New(d)
             end
             list.sources[guid], list.size = s, list.size + 1
         end
-        owner[guid] = { enc = enc, time = time }
+        owner[guid] = { enc = enc, time = time, list = list }
         return list, s, old, fresh
     end
 
@@ -280,7 +296,7 @@ function Loot.New(d)
                 kill.wait[#kill.wait + 1] = it
             elseif quality >= Loot.QUALITY then
                 if not list then
-                    list = kill.list or listOf(kill.enc, "?")
+                    list = listOf(kill.enc, "?")
                     fresh = #list.items == 0
                 end
                 if total(list, it.item) == 0 then list.items[#list.items + 1] = it.item end
@@ -382,7 +398,7 @@ function Loot.New(d)
         enc = tonumber(enc)
         merge(enc, tonumber(time), guid, kind == "BP" and "posted" or "heard", items)
         local own = owner[guid]
-        local list = own and lists[own.enc .. ":" .. select(2, Loot.Source(guid))]
+        local list = own and own.list
         local s = list and list.sources[guid]
         if not s then return end
         if own.enc == enc then
