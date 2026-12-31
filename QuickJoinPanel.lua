@@ -91,7 +91,9 @@ local function tooltip(r)
     local row = r.row
     if not row then return end
     local d = Live.Details(row)
-    GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
+    -- A card's opens past the window's side tabs, clear of them and of the close button.
+    local tabs, own = not r.hint and entry.tab and entry.tab:GetRight(), r:GetRight()
+    GameTooltip:SetOwner(r, "ANCHOR_RIGHT", tabs and own and math.max(0, tabs - own) or 0, 0)
     GameTooltip:SetText(row.names[1] and esc(row.names[1]) or L("QUICKJOIN_FINDER"), 1, 0.82, 0)
     for i = 2, #row.names do GameTooltip:AddLine(esc(row.names[i]), 1, 0.82, 0) end
     local named = {}

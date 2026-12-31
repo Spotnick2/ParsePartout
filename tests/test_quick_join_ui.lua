@@ -105,6 +105,11 @@ eq(row(1).activity:GetText(), "Scholomance", "  its activity")
 check(has(row(2).sub:GetText(), "1 joueur") and has(row(2).sub:GetText(), "il y a 2 min"), "  its size and age")
 row(1)._scripts.OnEnter(row(1))
 local tip = table.concat(GameTooltip._lines, "|")
+local setOwner, offset = GameTooltip.SetOwner, nil
+GameTooltip.SetOwner = function(self, owner, anchor, x, y) offset = x; return setOwner(self, owner, anchor, x, y) end
+row(1).GetRight, tab.GetRight = function() return 360 end, function() return 420 end
+row(1)._scripts.OnEnter(row(1))
+eq(offset, 60, "a card's tooltip opens past the side tabs")
 check(has(tip, "Scholomance") and has(tip, "Chef : ") and has(tip, "Vite"), "the tooltip: activity, leader, comment")
 check(has(tip, "3 joueurs") and not has(tip, "/") and not has(tip, "Cliquez"), "  how many, the most unknown; no hint on a card")
 row(1)._scripts.OnLeave(row(1))
@@ -434,6 +439,9 @@ QuickJoinToastButton = nil
 f._scripts.OnEnter(f)
 check(GameTooltip:IsShown() and has(table.concat(GameTooltip._lines, "|"), "Chef : "), "the pointer on it: the group's tooltip")
 check(has(table.concat(GameTooltip._lines, "|"), "Cliquez pour voir le groupe"), "  and what a click does")
+f.GetRight = function() return 300 end
+f._scripts.OnEnter(f)
+eq(offset, 0, "  right beside it")
 f.row.max = 5
 local atlasInfo = C_Texture and C_Texture.GetAtlasInfo
 C_Texture = C_Texture or {}
