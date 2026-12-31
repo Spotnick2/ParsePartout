@@ -8,13 +8,15 @@ local Demo = {}
 PP.QuickJoinDemo = Demo
 
 local function group(n, minutes, names, known, details)
+    details = details or { members = {} }
+    details.zones = details.zones or {}
     local people = {}
     for i, k in ipairs(known) do
         people[i] = { guid = "demo-" .. n .. "-" .. i, name = k[1], classToken = k[2], tie = k[3] or "guild", rank = k[3] and 2 or 3, full = true }
     end
-    return { guid = "demo-" .. n, id = n, canJoin = true, listed = details ~= nil, leaderGuid = people[1].guid, known = people,
-             size = details and #details.members > 0 and #details.members or #people, names = names,
-             at = details and GetTime() - minutes * 60 or nil, details = details or { members = {} } }
+    return { guid = "demo-" .. n, id = n, canJoin = true, listed = minutes ~= nil, leaderGuid = people[1].guid, known = people,
+             size = #details.members > 0 and #details.members or #people, names = names,
+             at = minutes and GetTime() - minutes * 60 or nil, details = details }
 end
 
 function Demo.Start()
@@ -26,10 +28,12 @@ function Demo.Start()
         group(2, 6, { "Stratholme", "Scholomance", "Pic Rochenoire" },
             { { "Armel Corbeau", "WARRIOR" }, { "Bastien Lune", "MAGE", "friend" }, { "Coline Orage", "PRIEST" }, { "Doriane Sable", "ROGUE" } },
             { leader = who("Armel Corbeau", "WARRIOR"), members = { who("Armel Corbeau", "WARRIOR", "TANK"), who("Bastien Lune", "MAGE", "DAMAGER"),
-                who("Coline Orage", "PRIEST", "HEALER"), who("Doriane Sable", "ROGUE", "DAMAGER") } }),
+                who("Coline Orage", "PRIEST", "HEALER"), who("Doriane Sable", "ROGUE", "DAMAGER", 58) },
+              zones = { ["Armel Corbeau"] = "Stratholme", ["Bastien Lune"] = "Orgrimmar", ["Coline Orage"] = "Maleterres de l'est" } }),
         group(3, 75, { "Cœur du Magma" }, { { "Églantine des Hauts-Plateaux", "PALADIN" } },
-            { leader = who("Hector Brumaire", "WARLOCK"), members = {}, counts = { t = 3, h = 7, d = 18 } }),
-        group(4, 0, {}, { { "Isaure Ronce", nil, "friend" } }, nil),
+            { leader = who("Hector Brumaire", "WARLOCK"), members = {}, counts = { t = 3, h = 7, d = 18 },
+              zones = { ["Hector Brumaire"] = "Mont Rochenoire", ["Églantine des Hauts-Plateaux"] = "Steppes ardentes" } }),
+        group(4, nil, {}, { { "Isaure Ronce", nil, "friend" } }, nil),
     }
     rows[1].max, rows[2].max, rows[3].max, rows[3].size = 5, 5, 40, 28
     if PP.QuickJoinPanel.Open() then

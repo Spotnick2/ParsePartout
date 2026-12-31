@@ -139,6 +139,14 @@ eq(det.leader.name .. det.leader.level, "Zoé Brume58", "details: the leader")
 eq(det.comment, "Cherche tank", "  the comment as given")
 eq(#det.members, 1, "  a member with a secret name left out")
 w.a.result.comment = ""
+w.a.leaderInfo.areaName = "Winterspring"
+people.p1.zone = "Ashenvale"
+det = QJ.Details(deps(), m.rows[1])
+eq(tostring(det.zones["Zoé Brume"]) .. "/" .. tostring(det.zones["Bo Lune"]), "Winterspring/Ashenvale", "  where the leader and whom we know are")
+w.a.leaderInfo.areaName = SECRET
+det = QJ.Details(deps(), m.rows[1])
+check(det.leader and det.zones["Zoé Brume"] == nil, "  a hidden place: no place, the leader still there")
+people.p1.zone = nil
 eq(QJ.Details(deps(), m.rows[1]).comment, nil, "  no comment: no line")
 w = { a = group(1, { size = 11 }) }
 w.a.counts = { TANK = 2, HEALER = 3, DAMAGER = 6 }

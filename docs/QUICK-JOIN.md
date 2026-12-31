@@ -186,8 +186,9 @@ The toast's rules:
   by then. Not measured: how fast the client tells of a member's joining.
 - **Kept from Retail or not** (its code read by GPT and checked in `wow-ui-source`, `live` 71586): Retail ranks groups by a score
   and shows them one after the other, with no fixed gap; ours are merged, one a minute, and held in combat (the owner).
-- **On hover:** the page's own tooltip (activities, leader, age, « 4/5 joueurs » when the activity's size is known, each member with the
-  group finder's role icon), then in green « Cliquez pour voir le groupe. »: the click never asks for anything.
+- **On hover:** the page's own tooltip (activities, leader, age, « 4/5 joueurs » when the activity's size is known, each member's
+  level and role icon as in the group finder's own; **where they are**, for the people we know, from the roster and the friends lists, and the
+  leader, from the listing: the client tells no other member's place, and we never send a /who), then in green « Cliquez pour voir le groupe. »: the click never asks for anything.
 - **It never gets in the way:** it moves when Battle.net's toast or the social button comes or goes, and lets the pointer
   through in quick keybind mode, where the social button takes its key by the hover.
 - **Not while the page is open:** what appears then is seen, and never told.

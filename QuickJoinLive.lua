@@ -74,24 +74,26 @@ end
 -- Who a member is to the player: a guildmate, a Battle.net friend's character
 -- or a character friend; nil for anyone else (their name can't be had whole).
 -- `rank`, whose name goes first: 1 a Battle.net friend, 2 a friend, 3 a guildmate.
+-- `zone`, where they are, nil when it isn't told.
 local function person(guid)
     local a = plain(fnOf("C_BattleNet", "GetGameAccountInfoByGUID"), guid)
     local bnet = type(a) == "table" and not API.IsSecret(a.playerGuid) and a.playerGuid == guid
     local friend = plain(fnOf("C_FriendList", "IsFriend"), guid) == true
     local row = PP.Roster.ByGuid(guid)
     if row and row.name then
-        return { name = row.name, classToken = row.classToken, tie = "guild", rank = bnet and 1 or friend and 2 or 3 }
+        return { name = row.name, classToken = row.classToken, tie = "guild", rank = bnet and 1 or friend and 2 or 3,
+                 zone = row.online and named(row.zone) or nil }
     end
     if bnet then
         local name = named(a.characterName)
-        if name then return { name = name, tie = "friend", rank = 1, full = whole(name) } end
+        if name then return { name = name, tie = "friend", rank = 1, full = whole(name), zone = named(a.areaName) } end
     end
     if friend then
         for i = 1, plain(fnOf("C_FriendList", "GetNumFriends")) or 0 do
             local f = plain(fnOf("C_FriendList", "GetFriendInfoByIndex"), i)
             if type(f) == "table" and not API.IsSecret(f.guid) and f.guid == guid then
                 local name = named(f.name)
-                if name then return { name = name, tie = "friend", rank = 2, full = whole(name) } end
+                if name then return { name = name, tie = "friend", rank = 2, full = whole(name), zone = named(f.area) } end
             end
         end
     end

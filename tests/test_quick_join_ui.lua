@@ -214,7 +214,7 @@ C_FriendList = rawget(_G, "C_FriendList") or {}
 C_FriendList.IsFriend = function(guid) return guid == G.out end
 C_FriendList.GetNumFriends = function() return 2 end
 C_FriendList.GetFriendInfoByIndex = function(i)
-    return ({ { name = "Quelqu'un Autre", guid = "Player-1-0000EEEE" }, { name = "Odile Rive", guid = G.out } })[i]
+    return ({ { name = "Quelqu'un Autre", guid = "Player-1-0000EEEE" }, { name = "Odile Rive", guid = G.out, area = "Tanaris" } })[i]
 end
 groups = { { guid = "g4", id = 4, members = { G.out } } }
 WoW.fire("SOCIAL_QUEUE_UPDATE", "g4", 1)
@@ -239,6 +239,7 @@ T.page().scroll._scripts.OnSizeChanged(T.page().scroll, 340)
 eq(row(1).activity:GetWidth(), 340 - Panel.ACTIVITY_X - 8 - 66, "  also when the list narrows for its scroll bar")
 row(1)._scripts.OnEnter(row(1))
 check(has(table.concat(GameTooltip._lines, "|"), "Odile Rive"), "the tooltip names whom we know in full, no members listed")
+check(has(table.concat(GameTooltip._lines, "|"), "Tanaris"), "  and where they are")
 row(1)._scripts.OnLeave(row(1))
 relist({ guid = "g5", id = 5, members = { G.out }, acts = { 1, 2 } })
 check(has(row(1).more:GetText(), "+1 activité") and not has(row(1).more:GetText(), "activités"), "  one other: singular")
@@ -247,6 +248,7 @@ eq(row(1).more:GetText(), "", "  one activity: nothing after it")
 row(1)._scripts.OnEnter(row(1))
 local _, times = table.concat(GameTooltip._lines, "|"):gsub("Bo Tilleul", "")
 eq(times, 2, "  someone listed as leader and member isn't named a third time")
+check(not has(table.concat(GameTooltip._lines, "|"), "Lieu"), "  nobody's place told: no such part")
 row(1)._scripts.OnLeave(row(1))
 local info = C_LFGList.HasSearchResultInfo
 C_LFGList.HasSearchResultInfo = function() return false end
@@ -438,7 +440,8 @@ C_Texture = C_Texture or {}
 C_Texture.GetAtlasInfo = function() return {} end
 f._scripts.OnEnter(f)
 tip = table.concat(GameTooltip._lines, "|")
-check(has(tip, "4/5 joueurs") and has(tip, "Tank |A:UI-LFG-RoleIcon-Tank-Micro-GroupFinder:14:14|a"), "  of how many, and the roles' icons, in line at the right")
+check(has(tip, "4/5 joueurs") and has(tip, "Niv. 60 |A:UI-LFG-RoleIcon-Tank-Micro-GroupFinder:14:14|a"), "  of how many, and each one's level and role icon")
+check(not has(tip, "niveau 60"), "  the leader's level not twice")
 C_Texture.GetAtlasInfo = atlasInfo
 f._scripts.OnLeave(f)
 local over = false
@@ -520,6 +523,28 @@ list(G.paul)
 WoW.inInstance = nil
 WoW.advance(10)
 check(not Toast.Shown(), "in an instance: not told, nor after")
+-- Where people are: the roster's zone, only of someone online; Battle.net's.
+local zoned = { guid = "z", id = 901, members = { G.bo, G.paul } }
+local bnetInfo = C_BattleNet.GetGameAccountInfoByGUID
+C_BattleNet.GetGameAccountInfoByGUID = function(guid)
+    return guid == G.paul and { characterName = "Paul Ombre", playerGuid = guid, areaName = "Orgrimmar" } or nil
+end
+groups = { zoned }
+local boRow = PP.Roster.ByGuid(G.bo)
+local wasZone, wasOn = boRow.zone, boRow.online
+boRow.zone, boRow.online = "Stratholme", true
+Live.Read()
+local zones = Live.Details(Live.Model().rows[1]).zones
+eq(tostring(zones["Bo Tilleul"]) .. "/" .. tostring(zones["Paul Ombre"]), "Stratholme/Orgrimmar", "where a guildmate and a friend are")
+row(1).row = Live.Model().rows[1]
+row(1)._scripts.OnEnter(row(1))
+tip = table.concat(GameTooltip._lines, "|")
+check(has(tip, "Lieu") and has(tip, "Stratholme"), "  in the tooltip, under the members")
+row(1)._scripts.OnLeave(row(1))
+boRow.online = false
+eq(Live.Details(Live.Model().rows[1]).zones["Bo Tilleul"], nil, "  not where someone offline was")
+boRow.zone, boRow.online = wasZone, wasOn
+C_BattleNet.GetGameAccountInfoByGUID = bnetInfo
 -- A guildmate who is a friend too is named first.
 local isFriend, isBnet = C_FriendList.IsFriend
 C_FriendList.IsFriend = function(guid) return guid == G.bo end

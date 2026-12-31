@@ -210,9 +210,15 @@ function QJ.Check(m, pick, sent, now, state)
 end
 
 -- The tooltip's part that is read on hover: the leader, the comment (given as
--- it is, for a font string only), the members or the role counts.
+-- it is, for a font string only), the members or the role counts, and `zones`,
+-- name -> where they are: the people we know, and the leader, the only one
+-- whose place a listing tells (measured by GlassPearls, 71139).
 function QJ.Details(d, row)
-    local out = { members = {} }
+    local out = { members = {}, zones = {} }
+    for _, k in ipairs(row.known) do
+        local p = d.person(k.guid)
+        if p then out.zones[k.name] = p.zone end
+    end
     if not row.listed then return out end
     local read = reader(d)
     local r = read(d.result, row.id)
@@ -227,6 +233,8 @@ function QJ.Details(d, row)
         local role, c = field(d, p, "assignedRole")
         local level, e = field(d, p, "level")
         if a or b or c or e or type(name) ~= "string" or name == "" then return nil end
+        local area = field(d, p, "areaName")
+        if type(area) == "string" and area ~= "" then out.zones[name] = out.zones[name] or area end
         return { name = name, classToken = class, role = role, level = type(level) == "number" and level > 0 and level or nil }
     end
     out.leader = player(read(d.leader, row.id))
