@@ -147,8 +147,14 @@ The toast's rules:
   that is unavailable or met a secret changes nothing in the set.
 - **Posted while we listen:** a new group is told only if its listing's `age` is under 120 s **and** no greater than the time
   since the login, the last loading screen or the option's turning on. So a listing older than a `/reload` stays silent
-  however late the client learns of it. Without an age, silent. The seen set is filled from the group GUIDs, before any
-  name or listing is looked up. The age's precision is measured with M19.
+  however late the client learns of it.
+  The age's precision is measured with M19.
+- **Details that come late:** the client can give a group's GUID before its listing or its members' names (section 4). Such
+  a group is **pending**, not seen: each later read (`LFG_LIST_SEARCH_RESULT_UPDATED` asks for one) tries again, and it is
+  judged by the rule above once its age and a person we know can both be read. Told or refused, it is then seen. Still
+  without them 120 s after its first sighting, or gone from the data, it is dropped in silence.
+- **When the toast is turned on** (« Oui » or the option), every group GUID already in the data is seen at once, details or
+  not: nothing that was there toasts later. A login or a loading screen needs no such step, the age rule covers it.
 - **When:** `DELAY` = 5 s after it is first seen, if a fresh read still has it. Held in combat and loading screens, then
   checked again. Dropped, and marked seen, in a group or an instance.
 - **How often:** at most one a minute; several waiting are one toast, « et 2 autres ».
@@ -193,7 +199,8 @@ whose leader we don't know keeps its row, without the button**, and « Chuchoter
 3. **PR C**: the toast and its question, together: the question never ships before what it turns on.
 
 Each with its tests (the core's in `tests/test_quick_join.lua`, the client's in `tests/test_quick_join_ui.lua`), mutated;
-README, CHANGELOG, both languages.
+README, CHANGELOG, both languages. PR C's include: a new group whose details arrive on a later read toasts once; the same
+group already there at the « Oui », its details arriving after, never does; details past 120 s, silent.
 
 **In game before the release:** two clients, the other character listed: the row, the tooltip, « S'inscrire » accepted,
 then declined; a listed group of two; in combat with the window open; both our tabs together; the toast once, not
