@@ -238,16 +238,18 @@ local function drawAsk()
     if Live.IsDemo() then open = not view.answered else open = PP.db.quickJoinToast == nil end
     ask:SetShown(open)
     if not open then return 0 end
+    ask.title:SetText(L("QUICKJOIN_ASK_TITLE"))
     ask.text:SetText(L("QUICKJOIN_ASK"))
     ask.small:SetText(L("QUICKJOIN_ASK_LATER"))
     ask.yes:SetText(L("QUICKJOIN_ASK_YES"))
     ask.no:SetText(L("QUICKJOIN_ASK_NO"))
-    local h = 10 + math.ceil(ask.text:GetStringHeight() or 0) + 4 + math.ceil(ask.small:GetStringHeight() or 0) + 8 + 22 + 10
+    local h = 10 + 4 + 4 + 8 + 22 + 10
+    for _, k in ipairs({ "title", "text", "small" }) do h = h + math.ceil(ask[k]:GetStringHeight() or 0) end
     ask:SetHeight(h)
     return h + 6
 end
 
--- The demo saves nothing: its « Oui » shows the toast on its second group.
+-- The demo saves nothing: its « Activer » shows the toast on its second group.
 function Panel.Answer(yes)
     if not Live.IsDemo() then return PP.Settings.SetQuickJoinToast(yes) end
     view.answered = true
@@ -355,16 +357,18 @@ local function build(p)
     ask.bg = ask:CreateTexture(nil, "BACKGROUND")
     ask.bg:SetAllPoints(ask)
     ask.bg:SetColorTexture(1, 0.82, 0, 0.08)
-    ask.text = font(ask, "GameFontNormal", "LEFT")
-    ask.text:SetPoint("TOPLEFT", ask, "TOPLEFT", 12, -10)
+    ask.title = font(ask, "GameFontNormal", "LEFT")
+    ask.title:SetPoint("TOPLEFT", ask, "TOPLEFT", 12, -10)
+    ask.text = font(ask, "GameFontHighlightSmall", "LEFT")
+    ask.text:SetPoint("TOPLEFT", ask.title, "BOTTOMLEFT", 0, -4)
     ask.text:SetPoint("RIGHT", ask, "RIGHT", -12, 0)
     ask.text:SetWordWrap(true)
-    ask.small = font(ask, "GameFontHighlightSmall", "LEFT")
+    ask.small = font(ask, "GameFontDisableSmall", "LEFT")
     ask.small:SetPoint("TOPLEFT", ask.text, "BOTTOMLEFT", 0, -4)
     ask.small:SetPoint("RIGHT", ask, "RIGHT", -12, 0)
     ask.small:SetWordWrap(true)
     ask.yes = CreateFrame("Button", nil, ask, "UIPanelButtonTemplate")
-    ask.yes:SetSize(130, 22)
+    ask.yes:SetSize(150, 22)
     ask.yes:SetPoint("BOTTOMLEFT", ask, "BOTTOMLEFT", 12, 10)
     ask.yes:SetScript("OnClick", function() Panel.Answer(true) end)
     ask.no = CreateFrame("Button", nil, ask, "UIPanelButtonTemplate")

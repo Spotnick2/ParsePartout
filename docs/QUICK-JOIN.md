@@ -136,14 +136,15 @@ invitation that comes back is the game's own window.
 **The question** (the owner, 2026-12-30: ask at the first use rather than ship it off and unseen). The first time the page
 opens, a band at its top, above the list, which stays usable:
 
-> **Voulez-vous être averti quand un ami ou un membre de la guilde cherche un groupe ?**
-> Vous pouvez changer d'avis en tout temps dans Options > Parse Partout > Groupes.
-> [ Oui, m'avertir ]  [ Non merci ]
+> **Notifications de groupe**
+> Recevez une notification lorsqu'un ami ou un membre de la guilde cherche un groupe.
+> Modifiable dans Options > Parse Partout > Groupes.
+> [ Activer ]  [ Non merci ]
 
-- No toast before a « Oui ». Either answer closes the band for good, for the account.
+- No toast before a « Activer ». Either answer closes the band for good, for the account.
 - Closing the window is not an answer: the band is there at the next opening. No popup, no sound, no reminder in chat.
 - The option set on its own page first is an answer too: the band never shows, and leaves if it is showing.
-- « Oui » starts the toast there and then; the listings already on the page don't toast.
+- « Activer » starts the toast there and then; the listings already on the page don't toast.
 
 The toast's rules:
 - **What is new:** a **group that becomes listed**: its GUID not in the session's seen set. Not its listing id, which an
@@ -156,16 +157,16 @@ The toast's rules:
   a group is **pending**, not seen: each later read (`LFG_LIST_SEARCH_RESULT_UPDATED` asks for one) tries again, and it is
   judged by the rule above once its age and a person we know can both be read. Told or refused, it is then seen. Still
   without them 120 s after its first sighting, or gone from the data, it is dropped in silence.
-- **When the toast is turned on** (« Oui » or the option), every group GUID already in the data is seen at once, details or
+- **When the toast is turned on** (« Activer » or the option), every group GUID already in the data is seen at once, details or
   not: nothing that was there toasts later. A login or a loading screen needs no such step, the age rule covers it.
 - **When:** `DELAY` = 5 s after it is first seen, if a fresh read still has it. Held in combat and loading screens, then
   checked again. Dropped, and marked seen, in a group or an instance.
 - **How often:** at most one a minute; several waiting are one toast, « et 2 autres ».
-- **The look:** Retail's own toast over the chat box (the owner, 2026-12-30, instead of the board's glass): the group button
-  and its bar, `quickjoin-*` atlases, the light and the sound of `QuickJoinToast.xml`. Rebuilt in a frame of ours: Blizzard's
-  `QuickJoinToastButton` is switched off with its system. It hangs where Blizzard's chat alerts do (`ChatAlertFrame`), above
-  Battle.net's toast while that one shows. One line: who, what, « +1 autre groupe »; the button's number is the groups on the
-  page. Hovering it gives the row's tooltip. It fades after 10 s, never under the pointer. A click opens the page with that group picked;
+- **The look:** Retail's own toast over the chat box (the owner, 2026-12-30, instead of the board's glass): a bar
+  sliding out of the social button, the `quickjoin-*` atlases, the light and the sound of `QuickJoinToast.xml`. That button,
+  Blizzard's `QuickJoinToastButton`, is there on Forever (the owner's screenshot, GlassChat dressing it); only its toast is
+  silent. The bar is a frame of ours anchored to it, one level under. Where the button is hidden, ours comes with the bar, on
+  Blizzard's chat alerts (`ChatAlertFrame`). One line: one name, the activity, « +1 autre groupe »; the others we know are in the tooltip. Hovering it gives the row's tooltip. It fades after 10 s, never under the pointer. A click opens the page with that group picked;
   in combat, with the window closed, it says so and stays.
 - **Not while the page is open:** what appears then is seen, and never told.
 - It is not the board's toast (#75): that one is for what guildmates post on our board.
@@ -176,7 +177,7 @@ On the page « Groupes », its own panel « Rejoindre »:
 - `quickJoin`, « Voir les amis et les membres en recherche de groupe », **on** by default: the kill switch.
 - `quickJoinToast`: **unset until answered**, which counts as off. `true` or `false` once the player answers or ticks the
   option, and a `false` is saved. So it has no entry in `DEFAULTS`: saved values equal to the default are dropped at the
-  login, a « Non » among them, and the question would come back.
+  login, a « Non merci » among them, and the question would come back.
 - `quickJoinSound`, **off**.
 
 **Off is inert.** One check, `Live.On()` (the setting, and not native), guards every entry: the tab, `/pp rejoindre`, a
@@ -210,8 +211,8 @@ its row and « Chuchoter ».
 
 Each with its tests (the core's in `tests/test_quick_join.lua`, the client's in `tests/test_quick_join_ui.lua`), mutated;
 README, CHANGELOG, both languages. PR C's include: a new group whose details arrive on a later read toasts once; the same
-group already there at the « Oui », its details arriving after, never does; details past 120 s, silent.
+group already there at the « Activer », its details arriving after, never does; details past 120 s, silent.
 
 **In game before the release:** two clients, the other character listed: the row, the tooltip, « S'inscrire » accepted,
 then declined; a listed group of two; in combat with the window open; both our tabs together; the toast once, not
-again after a `/reload`; the question answered « Non », then a full exit of the game: it doesn't come back.
+again after a `/reload`; the question answered « Non merci », then a full exit of the game: it doesn't come back.
