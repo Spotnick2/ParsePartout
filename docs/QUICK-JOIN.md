@@ -1,7 +1,7 @@
 # Quick Join (Rejoindre), #171
 
 The guildmates and friends listed in the game's group finder right now, without a search, and a button to ask to
-join them. **Just like Retail** (the owner, 2026-12-30), friends and guildmates both, with an optional toast.
+join them. **Just like Retail** (the owner, 2026-12-30), friends and guildmates both, with a toast the player is asked about.
 
 Status: plan, reviewed with Codex (gpt-6.3-astra) to consensus in three rounds, 2026-12-30. For the release after v1.17.0.
 
@@ -42,7 +42,7 @@ isn't the leader** (section 9); whether the leader sees the roles sent.
   request to join, a second way in past the 60 s below.
 - **Select a row, then « S'inscrire »** (Retail's flow), which asks to join through a player we know in the group
   (section 5). Then « Demandé » on the row for `HOLD` = 60 s. Disabled with the reason beside it when the player is in a group.
-- **The toast**, off by default (section 6).
+- **The toast**, if they say yes: the page asks once, the first time it opens (section 6).
 
 ## 3. Files
 
@@ -127,8 +127,21 @@ invitation that comes back is the game's own window.
 
 ## 6. The toast
 
-« M'avertir quand un ami ou un membre de la guilde se met en recherche de groupe », off by default, with
-« Avec un son » under it (off).
+« M'avertir quand un ami ou un membre de la guilde se met en recherche de groupe », with « Avec un son » under it (off).
+
+**The question** (the owner, 2026-12-30: ask at the first use rather than ship it off and unseen). The first time the page
+opens, a band at its top, above the list, which stays usable:
+
+> **Voulez-vous être averti quand un ami ou un membre de la guilde cherche un groupe ?**
+> Vous pouvez changer d'avis en tout temps dans Options > Parse Partout > Groupes.
+> [ Oui, m'avertir ]  [ Non merci ]
+
+- No toast before a « Oui ». Either answer closes the band for good, for the account.
+- Closing the window is not an answer: the band is there at the next opening. No popup, no sound, no reminder in chat.
+- The option set on its own page first is an answer too: the band never shows, and leaves if it is showing.
+- « Oui » starts the toast there and then; the listings already on the page don't toast.
+
+The toast's rules:
 - **What is new:** a **group that becomes listed**: its GUID not in the session's seen set. Not its listing id, which an
   edit or a relist may change. A seen group stays seen until it is absent from complete reads for 10 min. A read
   that is unavailable or met a secret changes nothing in the set.
@@ -148,7 +161,10 @@ invitation that comes back is the game's own window.
 
 On the page « Groupes », its own panel « Rejoindre »:
 - `quickJoin`, « Voir les amis et les membres en recherche de groupe », **on** by default: the kill switch.
-- `quickJoinToast` and `quickJoinSound`, both **off**.
+- `quickJoinToast`: **unset until answered**, which counts as off. `true` or `false` once the player answers or ticks the
+  option, and a `false` is saved. So it has no entry in `DEFAULTS`: saved values equal to the default are dropped at the
+  login, a « Non » among them, and the question would come back.
+- `quickJoinSound`, **off**.
 
 **Off is inert.** One check, `Live.On()` (the setting, and not native), guards every entry: the tab, `/pp rejoindre`, a
 click, the toast's click, a deferred open. Turning it off, or native coming on, closes the page and the toast,
@@ -174,11 +190,11 @@ whose leader we don't know keeps its row, without the button**, and « Chuchoter
 
 1. **PR A**, `SocialTab.lua` and the three `PLUGIN_API` numbers: a pure refactor; the raid invites tab behaves as before.
 2. **PR B**: the core, the live side, the page, the request, the settings, the demo.
-3. **PR C**: the toast.
+3. **PR C**: the toast and its question, together: the question never ships before what it turns on.
 
 Each with its tests (the core's in `tests/test_quick_join.lua`, the client's in `tests/test_quick_join_ui.lua`), mutated;
 README, CHANGELOG, both languages.
 
 **In game before the release:** two clients, the other character listed: the row, the tooltip, « S'inscrire » accepted,
 then declined; a listed group of two; in combat with the window open; both our tabs together; the toast once, not
-again after a `/reload`.
+again after a `/reload`; the question answered « Non », then a full exit of the game: it doesn't come back.
