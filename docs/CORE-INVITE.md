@@ -85,7 +85,7 @@ calls on it, when loaded, is one table, `PP.CoreLead`:
 - `PP.CoreLead.Refresh()`: the switch, the rank or the roster changed. The plugin re-reads the
   gate itself (section 3) and ends a run when it no longer holds.
 
-Parse Partout publishes `PP.PLUGIN_API` (2 since #197). The plugin's first file checks it before anything
+Parse Partout publishes `PP.PLUGIN_API` (3 since #171: the plugin needs `SocialTab.lua`). The plugin's first file checks it before anything
 else and sets `ns.ok` in the plugin's private addon table (`local _, ns = ...`) only when it
 matches; **every** plugin file starts `if not ns.ok then return end` (Codex F10: a `return` ends
 only its own file, the TOC still runs the others). A mismatch records one `/pp erreurs` reason and
@@ -143,6 +143,10 @@ run never reads the roster after its start; only authority depends on it.
   line saying so.
 
 ## 5. The tab and the page
+
+*Since #171 the side tab, the page's place and level, and what closes it are **`SocialTab.lua`**, in the main addon, shared
+with Quick Join's tab (docs/QUICK-JOIN.md section 3). The rules below are unchanged; `CoreInviteTab.lua` keeps the page's
+content.*
 
 On Blizzard's Social window, **`SocialUIFrame`** (`Blizzard_SocialUI`), where Raid is. Our tab
 and page follow the repo's rule (GuildTab, FinderTab, CraftersTab): **no field of Blizzard's

@@ -96,7 +96,7 @@ docs/CORE-INVITE.md section 2):
   (`## Dependencies: ParsePartout`, `## LoadOnDemand: 1`, `Notes` and `Notes-frFR`); the deploy
   copies it as one more folder, and CI's package check lists its files and its TOC's version.
 - **The contract**: its first file, `Contract.lua`, checks `PP.PLUGIN_API`, the one integer both
-  plugins share (2 since #197, defined once in Parse Partout, bumped only for an incompatible change of the
+  plugins share (3 since #171, defined once in Parse Partout, bumped only for an incompatible change of the
   shared contract), and sets its own `ns.ok` only when it matches; every other file starts `if not ns.ok then return end`.
   A mismatch records one `/pp erreurs` reason and installs nothing.
 - **Its settings and strings are Parse Partout's**: `PP.Settings`, `Locale.lua` (French first),

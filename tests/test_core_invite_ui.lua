@@ -103,7 +103,7 @@ for count = 0, 6 do
     sx.setCount(count)
     sx.feature()
     WoW.advance(0)
-    eq(y(tab), Tab.SlotY(count, count > 0 and 55 or tab:GetHeight()), "a rebuild with " .. count .. " pooled tabs: our slot")
+    eq(y(tab), PP.SocialTab.SlotY(count, count > 0 and 55 or tab:GetHeight()), "a rebuild with " .. count .. " pooled tabs: our slot")
 end
 sx.setCount(5)
 sx.status()

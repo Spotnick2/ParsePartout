@@ -6,7 +6,7 @@
 -- installs nothing: no hook, no event, no PP.CoreLead.
 
 local _, ns = ...
-ns.API_VERSION = 2
+ns.API_VERSION = 3
 
 local PP = rawget(_G, "ParsePartout")
 ns.ok = type(PP) == "table" and PP.PLUGIN_API == ns.API_VERSION

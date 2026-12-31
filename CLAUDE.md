@@ -157,7 +157,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
 `Libs\LibForeverRecipes-1.0\LibForeverRecipes-1.0.xml` → `Compat.lua` → `Locale.lua` → `Glass.lua` → `Theme.lua` → `Wire.lua` → `Version.lua` → `Directory.lua` →
 `Versions.lua` → `Overview.lua` → `Groupes.lua` → `GroupesData.lua` → `ProgressData.lua` → `Progress.lua` → `Hello.lua` → `Ask.lua` → `Share.lua` → `Alts.lua` → `ChatMains.lua` → `Bank.lua` → `BankTabs.lua` → `CraftersData.lua` → `CraftersSlots.lua` → `CraftersNeeds.lua` → `CraftersNames.lua` → `Crafters.lua` → `Roster.lua` → `Armory.lua` → `ArmorySheet.lua` → `Levels.lua` → `CoreLeadGate.lua` → `RaidGate.lua` → `ConsumablesData.lua` → `Consumables.lua` → `ConsumablesOwn.lua` → `ItemNames.lua` → `Accounts.lua` → `Comm.lua` → `ShareLive.lua` → `AltsLive.lua` → `ChatMainsLive.lua` → `BankRecord.lua` → `BankLive.lua` →
 `GroupesLive.lua` → `Annuaire.lua` → `OverviewPanel.lua` → `ProgressPanel.lua` → `GuildMapData.lua` → `GuildMap.lua` → `GuildMapLive.lua` → `Drawers.lua` → `Dock.lua` → `ArmoryTalentTree.lua` → `ArmoryDrawer.lua` → `ArmoryDemo.lua` → `Window.lua` → `BankPanel.lua` → `BankDemo.lua` → `BankGuildTab.lua` → `Releases.lua` → `WhatsNew.lua` → `GuildTab.lua` →
-`FinderTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
+`FinderTab.lua` → `SocialTab.lua` → `GroupesPanel.lua` → `GroupesForm.lua` → `GroupesDemo.lua` → `GroupesNotify.lua` → `GroupesToast.lua` →
 `CraftersLive.lua` → `CraftersAsk.lua` → `AskLive.lua` → `CraftersTab.lua` → `CraftersPanel.lua` → `OptionsKit.lua` → `Options.lua` → `Minimap.lua` → `ParsePartout.lua`.
 
 - **`Compat.lua`**: `ParsePartout.API`, the only route to client APIs that moved or may be absent:
@@ -239,6 +239,9 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   one a minute merged, held in combat and loading screens), **`GroupesToast.lua`** (its toast:
   LibGlass's Pearl tinted by team, the Armory portrait or the emblem; a click opens the row, a
   click elsewhere closes it, `GLOBAL_MOUSE_DOWN` with `GetMouseFoci`).
+- **`SocialTab.lua`** (#171, `docs/QUICK-JOIN.md` section 3): the host of our side tabs on `SocialUIFrame`, under Blizzard's
+  pooled ones: `SocialTab.Add{ key, order, icon, tip, build, shown, draw }`, one page of ours at a time, FinderTab's rule. Inert
+  until a tab is added. The raid invites' is order 2; Quick Join's, planned, order 1. Tests: `tests\test_social_tab.lua`.
 - The guild crafters (#8), `docs/CRAFTERS.md`: **`Crafters.lua`** (the core, pure, every client
   dependency injected: the index, flat lists spell → Armory id, skill; the catalogue, one row per
   item a recipe makes and one per enchantment; an item's crafters as people, with their presence:
@@ -382,8 +385,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   also with both announcements off, to keep the levels current; not with GuildSpy loaded.
 - **The core leads' plugin (#107), `docs/CORE-INVITE.md`:** a load-on-demand addon,
   `ParsePartout_CoreLead`, from **`Plugins\CoreLead\`** (`Contract.lua`, `CoreInvite.lua` the
-  core, `CoreInviteLive.lua` the client's side, `CoreInviteTab.lua` the tab and page on
-  `SocialUIFrame`, FinderTab's rule, `CoreLead.lua`; its own TOC; `.pkgmeta`'s
+  core, `CoreInviteLive.lua` the client's side, `CoreInviteTab.lua` the page on
+  `SocialUIFrame`, its tab through `SocialTab.lua`, `CoreLead.lua`; its own TOC; `.pkgmeta`'s
   `move-folders` makes it a second folder in the same zip, the deploy copies it as one, and CI's
   package check lists its files and both TOCs' versions). Its settings and strings are Parse
   Partout's. **`CoreLeadGate.lua`** loads it: `PP.PLUGIN_API`, the start gate (`coreInvite` on,
