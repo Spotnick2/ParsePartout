@@ -20,6 +20,7 @@ Panel.GAP = 3               -- between two cards
 Panel.NAMES = 3             -- people named on a row; the others as "+2"
 Panel.LINE = 16             -- a line's height
 Panel.NAME_W = 150
+Panel.ACTIVITY_X = 8 + Panel.NAME_W + 4 + 20 + 6     -- after the names and the icon
 Panel.TICK = 30             -- s between two redraws of the listings' age
 Panel.FRIEND = "ff82c5ff"   -- a friend's name, the game's own Battle.net blue
 Panel.ROLES = { TANK = "t", HEALER = "h", DAMAGER = "d" }
@@ -52,10 +53,12 @@ end
 
 function Panel.IsShown() return page ~= nil and page:IsVisible() end
 
-local function activityText(row)
-    if #row.names == 0 then return L("QUICKJOIN_FINDER") end
-    if #row.names == 1 then return esc(row.names[1]) end
-    return L("QUICKJOIN_MORE", esc(row.names[1]), #row.names - 1)
+-- The activity's name gives way to « +2 activités » after it, never the other way.
+local function fit(r)
+    local more = r.more:GetText() or ""
+    local room = page.content:GetWidth() - Panel.ACTIVITY_X - 8
+    if more ~= "" then room = room - math.ceil(r.more:GetUnboundedStringWidth() or 0) - 6 end
+    r.activity:SetWidth(math.max(1, math.min(room, math.ceil(r.activity:GetUnboundedStringWidth() or 0) + 1)))
 end
 local function agoText(row) return row.at and PP.Annuaire.Ago(row.at, GetTime()) or nil end
 
@@ -66,9 +69,16 @@ local function tooltip(r)
     GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
     GameTooltip:SetText(row.names[1] and esc(row.names[1]) or L("QUICKJOIN_FINDER"), 1, 0.82, 0)
     for i = 2, #row.names do GameTooltip:AddLine(esc(row.names[i]), 1, 0.82, 0) end
+    local named = {}
+    if d.leader then named[d.leader.name] = true end
+    for _, m in ipairs(d.members) do named[m.name] = true end
     if d.leader then
         local who = PP.Annuaire.Name(d.leader, true)
         GameTooltip:AddLine(d.leader.level and L("QUICKJOIN_LEADER_LEVEL", who, d.leader.level) or L("QUICKJOIN_LEADER", who), 1, 1, 1)
+    end
+    -- Whom we know, whole: a row cuts a long name and counts those past the third.
+    for _, p in ipairs(row.known) do
+        if not named[p.name] then GameTooltip:AddLine(personText(p), 1, 1, 1) end
     end
     if d.comment then GameTooltip:AddLine(d.comment, 0.75, 0.75, 0.75, true) end
     if agoText(row) then GameTooltip:AddLine(L("QUICKJOIN_LISTED", agoText(row)), 0.6, 0.6, 0.6) end
@@ -157,8 +167,9 @@ local function rowFrame(i)
     r.icon:SetShown(atlas(r.icon, Panel.GROUP))
     r.activity = font(r, "GameFontHighlight", "LEFT")
     r.activity:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 0)
-    r.activity:SetPoint("RIGHT", r, "RIGHT", -8, 0)
     r.activity:SetWordWrap(false)
+    r.more = font(r, "GameFontHighlightSmall", "LEFT")
+    r.more:SetPoint("BOTTOMLEFT", r.activity, "BOTTOMRIGHT", 6, 0)
     r.sub = font(r, "GameFontHighlightSmall", "LEFT")
     r.sub:SetPoint("TOPLEFT", r.activity, "BOTTOMLEFT", 0, -4)
     r.sub:SetPoint("RIGHT", r, "RIGHT", -8, 0)
@@ -189,15 +200,19 @@ local function drawRow(r, row)
         lines[#lines + 1] = personText(p)
     end
     for n, fs in ipairs(r.names) do fs:SetText(lines[n] or "") end
-    r.activity:SetText(activityText(row))
+    r.activity:SetText(row.names[1] and esc(row.names[1]) or L("QUICKJOIN_FINDER"))
+    local n = #row.names - 1
+    r.more:SetText(n > 0 and grey(L(n == 1 and "QUICKJOIN_MORE_ONE" or "QUICKJOIN_MORE", n)) or "")
+    fit(r)
     local held = Live.Held(row)
-    local bits = { L(row.size == 1 and "QUICKJOIN_ONE" or "QUICKJOIN_SIZE", row.size) }
+    -- Without the details, the size is only the people we know: not said.
+    local bits = { row.listed and L(row.size == 1 and "QUICKJOIN_ONE" or "QUICKJOIN_SIZE", row.size) or L("QUICKJOIN_WAITING") }
     if agoText(row) then bits[#bits + 1] = agoText(row) end
     r.sub:SetText(held and ("|cff20ff20" .. L("QUICKJOIN_ASKED") .. "|r") or grey(table.concat(bits, " · ")))
     r:SetAlpha((Live.Blocked(row) and not held) and 0.6 or 1)
     r.picked:SetShown(view.picked ~= nil and view.picked.guid == row.guid)
     if r.picked:IsShown() then r.hover:Hide() end
-    return math.max(#lines, 2) * Panel.LINE + 14
+    return math.max(#lines, 2) * Panel.LINE + 10
 end
 
 function Panel.Redraw()
@@ -288,7 +303,11 @@ local function build(p)
     page.content:SetSize(360, 1)
     page.scroll:SetScrollChild(page.content)
     page.scroll:HookScript("OnSizeChanged", function(_, w)
-        if type(w) == "number" and w > 0 then page.content:SetWidth(w) end
+        if type(w) ~= "number" or w <= 0 then return end
+        page.content:SetWidth(w)
+        for _, r in ipairs(rows) do
+            if r.row then fit(r) end
+        end
     end)
     local sb = page.scroll.ScrollBar
     if type(sb) == "table" and sb.SetHideIfUnscrollable then sb:SetHideIfUnscrollable(true) end

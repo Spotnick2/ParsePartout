@@ -39,7 +39,7 @@ C_SocialQueue = {
 C_LFGList.HasSearchResultInfo = function(id) return of(id) ~= nil end
 C_LFGList.GetSearchResultInfo = function(id)
     local g = of(id)
-    return { activityIDs = { 1 }, numMembers = #g.members, age = g.age or 0, isDelisted = false, hasSelf = false, comment = "Vite" }
+    return { activityIDs = g.acts or { 1 }, numMembers = g.size or #g.members, age = g.age or 0, isDelisted = false, hasSelf = false, comment = "Vite" }
 end
 C_LFGList.GetActivityFullName = function() return "Scholomance" end
 C_LFGList.GetSearchResultLeaderInfo = function() return { name = "Bo Tilleul", classFilename = "WARRIOR", level = 60, assignedRole = "TANK" } end
@@ -219,6 +219,39 @@ groups = { { guid = "g4", id = 4, members = { G.out } } }
 WoW.fire("SOCIAL_QUEUE_UPDATE", "g4", 1)
 WoW.advance(0.6)
 check(has(row(1).names[1]:GetText(), "Odile Rive"), "a character friend: named from the friends list")
+-- Several activities, a name too long for the row in a group too big for its members' list.
+C_LFGList.GetActivityFullName = function(a) return ({ "Scholomance", "Stratholme", "Pic Rochenoire" })[a] end
+local function relist(g)
+    groups = { g }
+    WoW.fire("SOCIAL_QUEUE_UPDATE", g.guid, 1)
+    WoW.advance(0.6)
+end
+relist({ guid = "g5", id = 5, members = { G.out }, acts = { 1, 2, 3 }, size = 28 })
+eq(row(1).activity:GetText(), "Scholomance", "several activities: the first one's name alone")
+check(has(row(1).more:GetText(), "+2 activités"), "  the others counted after it")
+row(1).activity.GetUnboundedStringWidth = function() return 500 end
+row(1).more.GetUnboundedStringWidth = function() return 60 end
+T.page().content:SetWidth(360)
+Panel.Redraw()
+eq(row(1).activity:GetWidth(), 360 - Panel.ACTIVITY_X - 8 - 66, "  a long name leaves them their room")
+T.page().scroll._scripts.OnSizeChanged(T.page().scroll, 340)
+eq(row(1).activity:GetWidth(), 340 - Panel.ACTIVITY_X - 8 - 66, "  also when the list narrows for its scroll bar")
+row(1)._scripts.OnEnter(row(1))
+check(has(table.concat(GameTooltip._lines, "|"), "Odile Rive"), "the tooltip names whom we know in full, no members listed")
+row(1)._scripts.OnLeave(row(1))
+relist({ guid = "g5", id = 5, members = { G.out }, acts = { 1, 2 } })
+check(has(row(1).more:GetText(), "+1 activité") and not has(row(1).more:GetText(), "activités"), "  one other: singular")
+relist({ guid = "g1", id = 1, members = { G.bo } })
+eq(row(1).more:GetText(), "", "  one activity: nothing after it")
+row(1)._scripts.OnEnter(row(1))
+local _, times = table.concat(GameTooltip._lines, "|"):gsub("Bo Tilleul", "")
+eq(times, 2, "  someone listed as leader and member isn't named a third time")
+row(1)._scripts.OnLeave(row(1))
+local info = C_LFGList.HasSearchResultInfo
+C_LFGList.HasSearchResultInfo = function() return false end
+relist({ guid = "g1", id = 1, members = { G.bo } })
+check(has(row(1).sub:GetText(), "En attente des détails") and not has(row(1).sub:GetText(), "joueur"), "no details yet: said, not a size we don't know")
+C_LFGList.HasSearchResultInfo = info
 -- Secret, then empty.
 groups = SECRET
 WoW.fire("SOCIAL_QUEUE_UPDATE", "g3", 1)
