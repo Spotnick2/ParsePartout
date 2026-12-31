@@ -290,13 +290,15 @@ function Social.Add(e)
     if not frame then
         frame = CreateFrame("Frame")
         frame:SetScript("OnEvent", function(_, event, name)
-            if event == "SOCIAL_UI_SYSTEM_STATUS_UPDATED" then
+            if event ~= "ADDON_LOADED" then
                 placeSoon()
             elseif name == Social.ADDON then
                 Social.Place()
             end
         end)
-        API.RegisterEvents(frame, { "SOCIAL_UI_SYSTEM_STATUS_UPDATED", "ADDON_LOADED" })
+        -- The second is Blizzard's Quick Join turned on or off: its own view
+        -- passes it on, but isn't there while the client says unsupported (M17).
+        API.RegisterEvents(frame, { "SOCIAL_UI_SYSTEM_STATUS_UPDATED", "SOCIAL_UI_SOCIAL_QUEUE_SYSTEM_STATUS_UPDATED", "ADDON_LOADED" })
     end
     Social.Place()
     return e

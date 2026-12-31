@@ -61,6 +61,11 @@ function QJ.Through(row)
     return first
 end
 
+-- The person with that GUID in a row, nil when they aren't in it any more.
+function QJ.Person(row, guid)
+    for _, p in ipairs(row.known) do if p.guid == guid then return p end end
+end
+
 -- One group: its row, or nil and why ("secret", or false: not ours to show).
 local function rowOf(d, read, g)
     local info, why = read(d.info, g)           -- { canJoin, leaderGUID }
@@ -177,13 +182,10 @@ function QJ.Check(m, pick, sent, now, state)
     local no = QJ.Blocked(row, sent, now)
     if no then return nil, no end
     if row.id ~= pick.id then return nil, "changed" end
-    for _, p in ipairs(row.known) do
-        if p.guid == pick.person then
-            if not p.full then return nil, "name" end
-            return p
-        end
-    end
-    return nil, "changed"
+    local p = QJ.Person(row, pick.person)
+    if not p then return nil, "changed" end
+    if not p.full then return nil, "name" end
+    return p
 end
 
 -- The tooltip's part that is read on hover: the leader, the comment (given as

@@ -208,10 +208,15 @@ function Panel.Redraw()
     if not (page and page:IsShown()) then return end
     if not Live.On() then return PP.SocialTab.Hide() end
     local m = Live.Model()
-    -- The pick lives as long as what the player saw: the same listing, still open.
-    local picked = view.picked and QJ.Find(m, view.picked.guid)
-    if view.picked and not (picked and picked.id == view.picked.id and not Live.Blocked(picked)) then
-        view.picked, picked = nil, nil
+    -- The pick lives as long as what the player saw: the same listing, still
+    -- open, and the person the request goes through still in it.
+    local through
+    if view.picked then
+        local row = QJ.Find(m, view.picked.guid)
+        if row and row.id == view.picked.id and not Live.Blocked(row) then
+            through = QJ.Person(row, view.picked.person)
+        end
+        if not (through and through.full) then view.picked, through = nil, nil end
     end
     page.title:SetText(L("QUICKJOIN_TITLE"))
     page.sub:SetText(L("QUICKJOIN_SUB"))
@@ -224,9 +229,11 @@ function Panel.Redraw()
         r:SetPoint("RIGHT", page.content, "RIGHT", 0, 0)
         r:SetHeight(h)
         r:Show()
+        if GameTooltip:IsShown() and GameTooltip:GetOwner() == r then tooltip(r) end      -- the pointer on it: this row may be another group now
         y = y + h + Panel.GAP
     end
     for i = #m.rows + 1, #rows do
+        if GameTooltip:GetOwner() == rows[i] then GameTooltip:Hide() end
         rows[i]:Hide()
         rows[i].row = nil
     end
@@ -241,8 +248,8 @@ function Panel.Redraw()
     page.join:SetEnabled(view.picked ~= nil and bar == nil)
     local say = ""
     if #m.rows > 0 then
-        say = L(bar and Panel.REASONS[bar] or view.message or (picked and "QUICKJOIN_THROUGH" or "QUICKJOIN_PICK"),
-            picked and not bar and not view.message and personText(QJ.Through(picked)) or nil)
+        say = L(bar and Panel.REASONS[bar] or view.message or (through and "QUICKJOIN_THROUGH" or "QUICKJOIN_PICK"),
+            through and not bar and not view.message and personText(through) or nil)
     elseif view.message then say = L(view.message) end
     page.foot.text:SetText(say)
 end

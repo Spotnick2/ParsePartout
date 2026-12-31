@@ -140,6 +140,39 @@ groups[1].id = 7
 click(join)
 eq(#asked, 1, "relisted since the pick: nothing asked")
 check(has(foot(), "a changé"), "  and says why")
+-- The person picked stays the one asked, whoever joins or leads.
+local was = groups[1]
+WoW.fire("SOCIAL_QUEUE_UPDATE", "g1", 1)
+WoW.advance(0.6)
+click(row(2))
+was.members, was.leader = { G.bo, G.paul }, G.paul
+WoW.fire("SOCIAL_QUEUE_UPDATE", "g1", 1)
+WoW.advance(0.6)
+check(join:IsEnabled() and has(foot(), "Bo Tilleul"), "another leader we know: still through the person picked")
+was.members = { G.paul }
+WoW.fire("SOCIAL_QUEUE_UPDATE", "g1", 1)
+WoW.advance(0.6)
+check(not join:IsEnabled() and not has(foot(), "Paul Ombre"), "that person gone: the pick is over, nobody in their place")
+was.members, was.leader = { G.bo }, nil
+-- The pointer on a row that becomes another group.
+row(1)._scripts.OnEnter(row(1))
+local names = C_LFGList.GetActivityFullName
+C_LFGList.GetActivityFullName = function() return "Stratholme" end
+local gone = table.remove(groups, 2)
+WoW.fire("SOCIAL_QUEUE_UPDATE", "g2", 1)
+WoW.advance(0.6)
+eq(GameTooltip._lines[1], "Stratholme", "the row under the pointer is another group: its tooltip")
+row(1)._scripts.OnLeave(row(1))
+C_LFGList.GetActivityFullName = names
+table.insert(groups, gone)
+WoW.fire("SOCIAL_QUEUE_UPDATE", "g2", 1)
+WoW.advance(0.6)
+row(2)._scripts.OnEnter(row(2))
+table.remove(groups, 2)
+WoW.fire("SOCIAL_QUEUE_UPDATE", "g2", 1)
+WoW.advance(0.6)
+check(not GameTooltip:IsShown(), "  the row gone: no tooltip left")
+table.insert(groups, gone)
 -- Combat and a group of our own.
 WoW.fire("SOCIAL_QUEUE_UPDATE", "g1", 1)
 WoW.advance(0.6)
@@ -233,7 +266,7 @@ eq(rawget(ParsePartoutDB, "quickJoin"), nil, "  the default: nothing saved")
 -- Blizzard turns its own on.
 Panel.Open()
 native = true
-sx.status()
+WoW.fire("SOCIAL_UI_SOCIAL_QUEUE_SYSTEM_STATUS_UPDATED")       -- alone, as with no view of Blizzard's to pass it on
 WoW.advance(0)
 check(not tab:IsShown() and not Panel.IsShown() and not Live._test.watching(), "Blizzard's own on: ours steps aside")
 native = false
