@@ -102,14 +102,15 @@ local function rowOf(d, read, g)
 
     local members, mWhy = read(d.members, g)
     if type(members) ~= "table" then return nil, mWhy == "secret" and mWhy end
-    local guids = {}
+    local guids, own = {}, false
     for _, m in ipairs(members) do
         if d.secret(m) then return nil, "secret" end
         local guid, s = field(d, m, "guid")
         if s then return nil, "secret" end
-        if guid == d.me then return nil, false, "mine" end      -- the player's own group
+        own = own or guid == d.me
         if type(guid) == "string" then guids[#guids + 1] = guid end
     end
+    if own then return nil, false, "mine", guids end        -- the player's own group
     local known = peopleOf(d, guids)
     if #known == 0 then return nil, false, nil, guids end
 
@@ -128,7 +129,7 @@ local function rowOf(d, read, g)
     local gone, a4 = field(d, r, "isDelisted")
     local mine, a5 = field(d, r, "hasSelf")
     if a1 or a2 or a3 or a4 or a5 then return nil, "secret" end
-    if gone == true or mine == true then return nil, false, mine == true and "mine" or "other" end
+    if gone == true or mine == true then return nil, false, mine == true and "mine" or "other", guids end
     row.listed = true
     if type(size) == "number" and size > 0 then row.size = size end
     if type(age) == "number" and age >= 0 then row.at, row.age = d.now - age, age end
@@ -254,11 +255,21 @@ end
 -- join one that has room ("joined"), an older listing we only discover ("in":
 -- someone we know is in it, since when we can't tell). By the group's GUID:
 -- `seen` (true, or since when it is away), `wait` (its details not there yet:
--- since when), `due` ({ at, kind, who: their GUID, from: since when }),
--- `listing` (the last one read: { id, made }), `members` (every GUID once seen
--- in it), `told` (when). `fresh` (the player just turned it on): its first step takes
+-- since when), `due` ({ at, listed }), `listing` (the last one read: { id, made }),
+-- `found` (since when we see it), `members` (every GUID once seen in it), `came`
+-- (who arrived and isn't told yet, GUID -> { at, kind }), `told` (when). `fresh` (the player just turned it on): its first step takes
 -- everything already there as seen. At a login the listings' age alone judges.
-function QJ.NewWatch(fresh) return { seen = {}, wait = {}, due = {}, listing = {}, members = {}, told = {}, fresh = fresh } end
+function QJ.NewWatch(fresh) return { seen = {}, wait = {}, due = {}, listing = {}, found = {}, members = {}, came = {}, told = {}, fresh = fresh } end
+
+-- The first to arrive among those still there whom we know, nil without one.
+local function arrival(w, row, now)
+    local who, first
+    for _, p in ipairs(row.known) do
+        local c = (w.came[row.guid] or {})[p.guid]
+        if c and now - c.at < QJ.FRESH and not (first and first.at <= c.at) then who, first = p.guid, c end
+    end
+    return who, first
+end
 
 function QJ.Full(row) return row.max ~= nil and row.size >= row.max end
 
@@ -267,7 +278,9 @@ function QJ.Full(row) return row.max ~= nil and row.size >= row.max end
 -- in a group already seen has another id and was made after the last (an edit
 -- keeps its age). A member or an older listing only counts once we have
 -- listened for SETTLED: before, the client may still be filling them in.
--- `away`: the player wouldn't be told now, nor later.
+-- Whoever arrives stays in `came` until told, or FRESH old, whatever the client
+-- can say of the listing meanwhile; who is named is chosen at the telling,
+-- among those still there. `away`: the player wouldn't be told now, nor later.
 function QJ.Step(w, m, now, since, away)
     local function present(g) return m.here[g] ~= nil and m.here[g] ~= "other" end
     for g, at in pairs(w.seen) do
@@ -279,29 +292,31 @@ function QJ.Step(w, m, now, since, away)
             w.seen[g] = nil
         end
     end
-    for _, t in ipairs({ w.wait, w.due }) do
+    for _, t in ipairs({ w.wait, w.due, w.found, w.came }) do
         for g in pairs(t) do if not present(g) then t[g] = nil end end
     end
     for g, what in pairs(m.here) do
         if what ~= "other" then
             local row = what == "row" and QJ.Find(m, g)
             local known = row and row.listed and row.age
-            -- Who we know that wasn't in it before.
-            local before, joiner = w.members[g], nil
-            local all = before or {}
-            for _, guid in ipairs(m.members[g] or {}) do
-                if not all[guid] then
-                    all[guid] = true
-                    joiner = joiner or row and QJ.Person(row, guid)
-                end
-            end
-            if m.members[g] then w.members[g] = all end
             local rested = now - (w.told[g] or -QJ.FORGET) >= QJ.FORGET
             local new = known and row.age < QJ.FRESH and row.age <= now - since
-            local function people(kind)
-                if joiner and rested and not w.due[g] and now - since >= QJ.SETTLED then
-                    w.due[g] = { at = now + QJ.DELAY, kind = kind, who = joiner.guid, from = now }
+            w.found[g] = w.found[g] or now
+            if m.members[g] then
+                local all, came = w.members[g] or {}, w.came[g] or {}
+                for _, guid in ipairs(m.members[g]) do
+                    if not all[guid] then
+                        all[guid] = true
+                        -- Just found, the group's own members may still be coming in: nobody joined.
+                        if rested and now - since >= QJ.SETTLED then
+                            came[guid] = { at = now, kind = now - w.found[g] >= QJ.DELAY and "joined" or "in" }
+                        end
+                    end
                 end
+                w.members[g], w.came[g] = all, came
+            end
+            local function people()
+                if known and not w.due[g] and arrival(w, row, now) then w.due[g] = { at = now + QJ.DELAY } end
             end
             local last = w.listing[g]
             if known then w.listing[g] = { id = row.id, made = now - row.age } end
@@ -313,12 +328,12 @@ function QJ.Step(w, m, now, since, away)
                 if not w.seen[g] then w.wait[g] = now end
             end
             if w.fresh or away or what == "mine" then
-                w.seen[g], w.wait[g], w.due[g] = true, nil, nil
+                w.seen[g], w.wait[g], w.due[g], w.came[g] = true, nil, nil, nil
             elseif w.seen[g] then
                 if again and new and rested then
-                    w.due[g] = { at = now + QJ.DELAY, kind = "listed", last = last }
-                elseif known and before then
-                    people("joined")
+                    w.due[g] = { at = now + QJ.DELAY, listed = true, last = last }
+                else
+                    people()
                 end
             elseif not w.due[g] then
                 local first = w.wait[g] or now
@@ -327,10 +342,10 @@ function QJ.Step(w, m, now, since, away)
                 elseif known then
                     w.wait[g] = nil
                     if new then
-                        w.due[g] = { at = now + QJ.DELAY, kind = "listed" }
+                        w.due[g] = { at = now + QJ.DELAY, listed = true }
                     else
                         w.seen[g] = true
-                        people("in")
+                        people()
                     end
                 else
                     w.wait[g] = first
@@ -341,9 +356,9 @@ function QJ.Step(w, m, now, since, away)
     w.fresh = false
 end
 
--- The rows to tell now, newest first, and what of each ({ [group] = its `due` }).
--- One held past FRESH (a long fight) is no news any more,
--- nor a group that filled up or that they left.
+-- The rows to tell now, newest first, and what of each ({ [group] = { kind, who } }).
+-- One held past FRESH (a long fight) is no news any more, nor a group that
+-- filled up or that they left.
 function QJ.Ready(w, m, now)
     local out, what = {}, {}
     for _, row in ipairs(m.rows) do
@@ -352,9 +367,15 @@ function QJ.Ready(w, m, now)
         if due and now >= due.at then
             w.due[g], w.seen[g] = nil, true
             local news
-            if due.who then news = now - due.from < QJ.FRESH and QJ.Person(row, due.who) else news = row.age < QJ.FRESH end
+            if due.listed then
+                news = row.age < QJ.FRESH and { kind = "listed" }
+            else
+                local who, c = arrival(w, row, now)
+                news = who and { kind = c.kind, who = who }
+            end
+            if news then w.came[g] = nil end
             if news and row.canJoin and not QJ.Full(row) then
-                out[#out + 1], what[g], w.told[g] = row, due, now
+                out[#out + 1], what[g], w.told[g] = row, news, now
             end
         end
     end

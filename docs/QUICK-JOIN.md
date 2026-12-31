@@ -177,7 +177,9 @@ The toast's rules:
   under the pointer. A click opens the page with that group picked; in combat, with the window closed, it says so and stays.
 - **Someone joining** (the owner, 2026-12-30; Retail doesn't): a friend or a guildmate who appears in a group we already saw, with
   room, is told: « Armel Corbeau a rejoint « Stratholme » ». Each group's member GUIDs are kept for the session, so nobody
-  is told twice, nor a leave and a return. An **older listing we only discover** is told as « Bastien Lune · Stratholme »: they
+  is told twice, nor a leave and a return. Who arrived is kept until told or 120 s old, also while the listing's details
+  can't be read; at the telling, the first to come among those still there is named. In a group found less than 5 s ago nobody
+  « a rejoint »: its members may still be coming in. An **older listing we only discover** is told as « Bastien Lune · Stratholme »: they
   may have joined it a while ago. Both only after 60 s of listening (login, loading screen, turning on): before, the client may
   still be filling in what was there. **One toast per group in 10 min**, whatever it says: a raid filling up with guildmates is
   one toast. Not when it is full (`GetActivityInfoTable().maxNumPlayers`, the largest of its activities) or they have left
