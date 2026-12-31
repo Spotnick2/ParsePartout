@@ -3,7 +3,7 @@
 The guildmates and friends listed in the game's group finder right now, without a search, and a button to ask to
 join them. **Just like Retail** (the owner, 2026-12-30), friends and guildmates both, with an optional toast.
 
-Status: plan. For the release after v1.17.0.
+Status: plan, reviewed with Codex (gpt-6.3-astra) to consensus in three rounds, 2026-12-30. For the release after v1.17.0.
 
 ## 1. What is measured, and what Blizzard ships
 
@@ -96,8 +96,9 @@ le moment » and the count hides: never an old list with a live button. The find
 during the chat lockdown (a raid boss), and no queue event says it is over: a read that met a secret owes one more, at
 `PLAYER_REGEN_ENABLED` or a restriction's `Inactive` (`Roster.lua`'s `liftsSecret`).
 
-**When:** a read at activation (toast on), at each show of the Social window, and before each request. Then the events (`SOCIAL_QUEUE_UPDATE`, `LFG_LIST_SEARCH_RESULT_UPDATED`, `GROUP_ROSTER_UPDATE`) , registered only
-while the Social window is shown, or always when the toast is on. They mark the data dirty; one read runs `SETTLE` =
+**When:** a read at activation (toast on), at each show of the Social window, and before each request. Then the
+events (`SOCIAL_QUEUE_UPDATE`, `LFG_LIST_SEARCH_RESULT_UPDATED`, `GROUP_ROSTER_UPDATE`), registered only while the Social
+window is shown, or always when the toast is on. They mark the data dirty; one read runs `SETTLE` =
 0.5 s later. Nothing polls, except the page's « il y a N min », redrawn each 30 s while shown.
 With `SOCIAL_QUEUE_UPDATE` refused (`IsEventRegistered` after `API.RegisterEvents`), there is no toast; the page still
 reads at each show and click.
@@ -168,7 +169,7 @@ It works outside Parse Partout too, for friends. Nothing is saved but the settin
 ## 9. Delivery
 
 Before PR B, one more probe run on the owner's two clients (M19): a request sent through a member who isn't the leader,
-in a listed group of two; and whether relisting keeps the group's GUID and resets `age`. **If the first fails, a group
+in a listed group of two (three characters, so a third player's help: the asker, the member, the leader); and whether relisting keeps the group's GUID and resets `age`. **If the first fails, a group
 whose leader we don't know keeps its row, without the button**, and « Chuchoter » stays.
 
 1. **PR A**, `SocialTab.lua` and the three `PLUGIN_API` numbers: a pure refactor; the raid invites tab behaves as before.
