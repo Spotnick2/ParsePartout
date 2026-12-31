@@ -31,7 +31,7 @@ function Demo.Start()
             { leader = who("Hector Brumaire", "WARLOCK"), members = {}, counts = { t = 3, h = 7, d = 18 } }),
         group(4, 0, {}, { { "Isaure Ronce", nil, "friend" } }, nil),
     }
-    rows[3].size = 28
+    rows[1].max, rows[2].max, rows[3].max, rows[3].size = 5, 5, 40, 28
     if PP.QuickJoinPanel.Open() then
         -- After the window's own first read and the page's opening, a frame later.
         C_Timer.After(0, function() PP.QuickJoinLive.SetDemo({ rows = rows, secret = 0 }) end)

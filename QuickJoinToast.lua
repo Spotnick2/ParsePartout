@@ -24,6 +24,7 @@ PP.QuickJoinToast = Toast
 Toast.GAP = 60              -- s between two toasts
 Toast.SHOWN, Toast.IN, Toast.OUT = 10, 0.4, 0.4      -- s: on screen, of which fading in and out
 Toast.BUTTON, Toast.W, Toast.H, Toast.TUCK = 32, 301, 32, 13      -- Blizzard's sizes; the bar's end is under the button
+Toast.TEXT = 272
 Toast.COVER = 34            -- the button over Blizzard's: a hair larger, so a skin's edge doesn't show
 Toast.ABOVE = 20            -- levels over it, a skin's own frames included
 Toast.X, Toast.Y = 32, 250  -- from UIParent's bottom left, without Blizzard's chat alerts
@@ -104,12 +105,13 @@ local function build()
     local f = CreateFrame("Button", "ParsePartoutQuickJoinToast", UIParent)
     f:SetSize(Toast.BUTTON + Toast.W - Toast.TUCK, Toast.H)
     f:SetClampedToScreen(true)
+    f.hint = "QUICKJOIN_CLICK"
     f:Hide()
     f.bar = f:CreateTexture(nil, "BACKGROUND")
     f.bar:SetSize(Toast.W, Toast.H)
     if not P.SetAtlas(f.bar, "quickjoin-toast-background") then f.bar:SetColorTexture(0, 0, 0, 0.7) end
     f.text = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall2")
-    f.text:SetSize(272, 14)
+    f.text:SetSize(Toast.TEXT, 14)
     f.text:SetJustifyH("LEFT")
     f.text:SetWordWrap(false)
     f.text:SetTextColor(0.8, 0.8, 0.8)
@@ -162,6 +164,7 @@ function Toast.Show(row, others, what)
     local key = KEYS[kind]
     local text = row.names[1] and L(key, who, "|cffffffff" .. P.Activity(row) .. "|r") or L(key .. "_BARE", who)
     f.text:SetText(tail ~= "" and text .. " " .. tail or text)
+    if (f.text:GetUnboundedStringWidth() or 0) > Toast.TEXT then f.text:SetText(text) end     -- no room: the name and the activity first
     f.count:SetText(tostring(Live.Count()))
     place()
     f:SetAlpha(0)

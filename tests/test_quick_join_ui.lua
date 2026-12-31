@@ -106,6 +106,7 @@ check(has(row(2).sub:GetText(), "1 joueur") and has(row(2).sub:GetText(), "il y 
 row(1)._scripts.OnEnter(row(1))
 local tip = table.concat(GameTooltip._lines, "|")
 check(has(tip, "Scholomance") and has(tip, "Chef : ") and has(tip, "Vite"), "the tooltip: activity, leader, comment")
+check(has(tip, "3 joueurs") and not has(tip, "/") and not has(tip, "Cliquez"), "  how many, the most unknown; no hint on a card")
 row(1)._scripts.OnLeave(row(1))
 click(row(1), "RightButton")
 eq(#menuItems, 2, "right-click: whisper, one per person known")
@@ -335,7 +336,7 @@ groups = { { guid = "g1", id = 1, members = { G.bo } } }
 Panel.Open()
 WoW.advance(0)
 local ask = T.page().ask
-check(ask:IsShown() and has(ask.title:GetText(), "Notifications") and has(ask.text:GetText(), "un membre de la guilde cherche un groupe"), "the page asks, above the list")
+check(ask:IsShown() and has(ask.title:GetText(), "Notifications") and has(ask.text:GetText(), "un membre propose ou rejoint un groupe"), "the page asks, above the list")
 check(row(1):IsShown(), "  the list still there")
 local top = select(5, T.page().scroll:GetPoint(1))
 HideUIPanel(social)
@@ -372,9 +373,12 @@ local g = list(G.ana, 2, { acts = { 1, 2, 3 }, size = 4 })
 check(not Toast.Shown(), "a guildmate listed: not at once")
 WoW.advance(5.5)
 check(Toast.Shown() and has(text("text"), "Ana Vallon"), "  5 s later, their toast")
-check(has(text("text"), "propose « ") and has(text("text"), "Scholomance") and has(text("text"), "+2 activités") and text("count") == "1", "  the activity, the others, how many groups")
+check(has(text("text"), "propose « ") and has(text("text"), "Scholomance") and not has(text("text"), "activité") and text("count") == "1", "  the activity, how many groups; no room for the other activities")
 eq(sounds, 0, "  silent")
 local f = Toast._test.frame()
+f.text.GetUnboundedStringWidth = function() return Toast.TEXT end
+Toast.Show(Live.Model().rows[1], 0)
+check(has(text("text"), "+2 activités"), "  named when there is room")
 eq(select(2, f:GetPoint(1)), ChatAlertFrame, "  over the chat box, where Blizzard's alerts go")
 local function again() Toast.Show(Live.Model().rows[1], 0) return f:GetPoint(1) end
 BNToastFrame:Show()
@@ -413,10 +417,10 @@ local r1 = Live.Model().rows[1]
 local lead = r1.leaderGuid
 r1.leaderGuid = "someone"
 Toast.Show(r1, 0)
-check(has(text("text"), "est dans un groupe pour « "), "who we name isn't the leader: « is in », not « lists »")
+check(has(text("text"), " · ") and not has(text("text"), "propose"), "who we name isn't the leader: no « lists »")
 r1.leaderGuid = lead
 Toast.Show(r1, 0, { kind = "in", who = r1.known[1].guid })
-check(has(text("text"), "est dans un groupe pour « "), "  so is an old listing we discover")
+check(has(text("text"), " · ") and not has(text("text"), "propose"), "  so is an old listing we discover")
 Toast.Show(Live.Model().rows[1], 2)
 check(has(text("text"), PP.L("GROUPS_TOAST_MORE", 2)) and not has(text("text"), "activités"), "several at once: the other groups, not the other activities")
 local names1 = Live.Model().rows[1].names
@@ -427,6 +431,15 @@ Live.Model().rows[1].names = names1
 QuickJoinToastButton = nil
 f._scripts.OnEnter(f)
 check(GameTooltip:IsShown() and has(table.concat(GameTooltip._lines, "|"), "Chef : "), "the pointer on it: the group's tooltip")
+check(has(table.concat(GameTooltip._lines, "|"), "Cliquez pour voir le groupe"), "  and what a click does")
+f.row.max = 5
+local atlasInfo = C_Texture and C_Texture.GetAtlasInfo
+C_Texture = C_Texture or {}
+C_Texture.GetAtlasInfo = function() return {} end
+f._scripts.OnEnter(f)
+tip = table.concat(GameTooltip._lines, "|")
+check(has(tip, "4/5 joueurs") and has(tip, "|A:UI-LFG-RoleIcon-Tank-Micro-GroupFinder:14:14|a Tank"), "  of how many, and the roles' icons")
+C_Texture.GetAtlasInfo = atlasInfo
 f._scripts.OnLeave(f)
 local over = false
 f.IsMouseOver = function() return over end

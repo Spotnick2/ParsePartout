@@ -137,7 +137,7 @@ invitation that comes back is the game's own window.
 opens, a band at its top, above the list, which stays usable:
 
 > **Notifications de groupe**
-> Recevez une notification lorsqu'un ami ou un membre de la guilde cherche un groupe ou en rejoint un.
+> Une alerte quand un ami ou un membre propose ou rejoint un groupe.
 > Modifiable dans Options > Parse Partout > Groupes.
 > [ Activer ]  [ Non merci ]
 
@@ -173,17 +173,19 @@ The toast's rules:
   One line: « Armel Corbeau propose « Stratholme » +2 activités », or « +1 autre groupe » when several came together.
   **Whose name:** Retail's order, a Battle.net friend, a friend, a guildmate, then alphabetical; the request still goes through
   the leader when we know them (section 5). **What it says:** « propose » only of the leader, on a new listing; « a rejoint » only of someone
-  we saw join; else « est dans un groupe pour ». The others we know are in the row's tooltip, on hover (no Retail "+3", the owner). It fades after 10 s, never
+  we saw join; else just « Bastien Lune · Stratholme ». Too long for the bar, it loses « +2 activités » first. The others we know are in the row's tooltip, on hover (no Retail "+3", the owner). It fades after 10 s, never
   under the pointer. A click opens the page with that group picked; in combat, with the window closed, it says so and stays.
 - **Someone joining** (the owner, 2026-12-30; Retail doesn't): a friend or a guildmate who appears in a group we already saw, with
   room, is told: « Armel Corbeau a rejoint « Stratholme » ». Each group's member GUIDs are kept for the session, so nobody
-  is told twice, nor a leave and a return. An **older listing we only discover** is told as « est dans un groupe pour »: they
+  is told twice, nor a leave and a return. An **older listing we only discover** is told as « Bastien Lune · Stratholme »: they
   may have joined it a while ago. Both only after 60 s of listening (login, loading screen, turning on): before, the client may
   still be filling in what was there. **One toast per group in 10 min**, whatever it says: a raid filling up with guildmates is
   one toast. Not when it is full (`GetActivityInfoTable().maxNumPlayers`, the largest of its activities) or they have left
   by then. Not measured: how fast the client tells of a member's joining.
 - **Kept from Retail or not** (its code read by GPT and checked in `wow-ui-source`, `live` 71586): Retail ranks groups by a score
   and shows them one after the other, with no fixed gap; ours are merged, one a minute, and held in combat (the owner).
+- **On hover:** the page's own tooltip (activities, leader, age, « 4/5 joueurs » when the activity's size is known, each member with the
+  group finder's role icon), then in green « Cliquez pour voir le groupe. »: the click never asks for anything.
 - **It never gets in the way:** it moves when Battle.net's toast or the social button comes or goes, and lets the pointer
   through in quick keybind mode, where the social button takes its key by the hover.
 - **Not while the page is open:** what appears then is seen, and never told.

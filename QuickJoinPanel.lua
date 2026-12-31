@@ -73,7 +73,16 @@ local function fit(r)
 end
 local function agoText(row) return row.at and PP.Annuaire.Ago(row.at, GetTime()) or nil end
 
--- `r`: a frame with its `row` (a card, or the toast).
+-- The group finder's own small icon of a role ("t", "h", "d") before its name.
+local ICONS = { t = "UI-LFG-RoleIcon-Tank-Micro-GroupFinder", h = "UI-LFG-RoleIcon-Healer-Micro-GroupFinder",
+                d = "UI-LFG-RoleIcon-DPS-Micro-GroupFinder" }
+local function roleText(k)
+    local ct = rawget(_G, "C_Texture")
+    local there = type(ct) == "table" and ct.GetAtlasInfo and ct.GetAtlasInfo(ICONS[k])
+    return (there and "|A:" .. ICONS[k] .. ":14:14|a " or "") .. L("GROUPS_ROLE_" .. k)
+end
+
+-- `r`: a frame with its `row` (a card, or the toast), and `hint`, what a click does.
 local function tooltip(r)
     local row = r.row
     if not row then return end
@@ -85,6 +94,7 @@ local function tooltip(r)
     if d.leader then named[d.leader.name] = true end
     for _, m in ipairs(d.members) do named[m.name] = true end
     if d.leader then
+        GameTooltip:AddLine(" ")
         local who = PP.Annuaire.Name(d.leader, true)
         GameTooltip:AddLine(d.leader.level and L("QUICKJOIN_LEADER_LEVEL", who, d.leader.level) or L("QUICKJOIN_LEADER", who), 1, 1, 1)
     end
@@ -94,22 +104,29 @@ local function tooltip(r)
     end
     if d.comment then GameTooltip:AddLine(d.comment, 0.75, 0.75, 0.75, true) end
     if agoText(row) then GameTooltip:AddLine(L("QUICKJOIN_LISTED", agoText(row)), 0.6, 0.6, 0.6) end
-    if #d.members > 0 then
+    if row.listed then
+        local max = row.max and row.max < math.huge and row.max
         GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(max and L("QUICKJOIN_SIZE_OF", row.size, max) or Panel.Size(row), 1, 0.82, 0)
+    end
+    if #d.members > 0 then
         for _, m in ipairs(d.members) do
             local role = Panel.ROLES[m.role or ""]
-            GameTooltip:AddDoubleLine(PP.Annuaire.Name(m, true), role and L("GROUPS_ROLE_" .. role) or " ", 1, 1, 1, 0.8, 0.8, 0.8)
+            GameTooltip:AddDoubleLine(PP.Annuaire.Name(m, true), role and roleText(role) or " ", 1, 1, 1, 0.8, 0.8, 0.8)
         end
     elseif d.counts then
-        GameTooltip:AddLine(" ")
         for _, k in ipairs({ "t", "h", "d" }) do
             if type(d.counts[k]) == "number" then
-                GameTooltip:AddDoubleLine(L("GROUPS_ROLE_" .. k), tostring(d.counts[k]), 1, 1, 1, 0.8, 0.8, 0.8)
+                GameTooltip:AddDoubleLine(roleText(k), tostring(d.counts[k]), 1, 1, 1, 0.8, 0.8, 0.8)
             end
         end
     end
     local why = Live.Blocked(row)
     if why then GameTooltip:AddLine(L(Panel.REASONS[why]), 1, 0.6, 0.2, true) end
+    if r.hint then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(L(r.hint), 0.1, 1, 0.1)
+    end
     GameTooltip:Show()
 end
 
