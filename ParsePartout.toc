@@ -83,6 +83,10 @@ WhatsNew.lua
 GuildTab.lua
 FinderTab.lua
 SocialTab.lua
+QuickJoin.lua
+QuickJoinLive.lua
+QuickJoinPanel.lua
+QuickJoinDemo.lua
 GroupesPanel.lua
 GroupesForm.lua
 GroupesDemo.lua

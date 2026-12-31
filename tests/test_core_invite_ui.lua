@@ -63,6 +63,7 @@ end
 local social, sx = newSocialUIFrame()
 WoW.addonVersion = "1.5.0"          -- a release: LIVE
 local PP = loadAddon({ plugins = true })
+PP.Settings.SetQuickJoin(false)         -- its tab would take the first slot (test_social_tab has both)
 PP.Roster.Update()
 eq(loads, 1, "a lead in a release: the plugin loaded")
 eq(PP.CoreLead.Mode(), "lead", "  the lead mode")
@@ -96,7 +97,7 @@ ShowUIPanel(social)
 WoW.advance(0)
 local tab = Tab.Button()
 check(tab:IsShown(), "the window shown: our tab")
-check(tostring(tab.Icon:GetTexture()):find("Logo", 1, true) ~= nil, "  the emblem on it")
+check(tostring(tab.Icon:GetTexture()):find("TabRaid", 1, true) ~= nil, "  the gold bag on it")
 eq(y(tab), -354, "  under 4 pooled tabs 55 high: -354, as measured (M5)")
 eq(select(2, tab:GetPoint(1)), social, "  hung from the window")
 for count = 0, 6 do

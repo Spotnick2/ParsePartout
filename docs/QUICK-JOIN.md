@@ -22,6 +22,8 @@ From the source (`wow-ui-source`, forever 71619; Retail's `Blizzard_QuickJoin` i
 - Blizzard's panel can't be shown as it is: for a finder listing its button calls `LFGListApplicationDialog_Show`, and
   its tooltip `LFGListUtil_SetSearchEntryTooltip`. Both are in `Blizzard_GroupFinder`, which Forever leaves out
   (`ExcludeLoadGameType: camelot`).
+- The tab wears the game's eye, its `-inactive` atlas when not selected, and its count centred under it; the rows are the
+  game's cards (`friends-card-quickJoin`), as `QuickJoinSocialView.xml`. Size and age on a row are ours.
 - Its row art is there: atlases `friends-card-quickJoin`, `friends-card-quickJoin-selected`, `socialqueuing-icon-group`,
   `friends-icon-tab-quickjoin`.
 
@@ -38,7 +40,7 @@ isn't the leader** (section 9); whether the leader sees the roles sent.
   « Aucun ami ni membre de la guilde n'est dans la recherche de groupe. »
 - **Hover:** the activity, the leader and their level, the comment, how long it has been listed, the members (class and
   role) up to 10, else the role counts.
-- **Right-click:** a menu with « Chuchoter » only, as Retail's. The game's full player menu would offer its own
+- **Right-click:** a menu with « Chuchoter à … » only, one per person known, as Retail's. The game's full player menu would offer its own
   request to join, a second way in past the 60 s below.
 - **Select a row, then « S'inscrire »** (Retail's flow), which asks to join through a player we know in the group
   (section 5). Then « Demandé » on the row for `HOLD` = 60 s. Disabled with the reason beside it when the player is in a group.
@@ -79,7 +81,7 @@ test), ours steps aside: `Live.Native()`, read at activation, at each window sho
 3. The player's own group is left out: any member with the player's GUID, or `hasSelf`.
 4. The listing: `HasSearchResultInfo(id)`, then `GetSearchResultInfo(id)`: activities, `numMembers`, `age`, `comment`,
    `isDelisted` (dropped). `GetSearchResultLeaderInfo(id)`: the leader's name, class, level. The comment is a protected
-   string (`kstring`): only handed to a font string, never compared, joined, measured or saved.
+   string (`kstring`): only compared with "" (Blizzard's own test) and handed to a font string, never joined, measured or saved.
 5. Without the listing's info, the row stays with the names and « Recherche de groupe », and no button.
 
 **The people we know** (`known`: GUID, full character name, tie), each name bound to the member's GUID:
@@ -87,6 +89,9 @@ test), ours steps aside: `Live.Native()`, read at activation, at each window sho
 - a Battle.net friend: `C_BattleNet.GetGameAccountInfoByGUID(guid)`, its `characterName`, only when its `playerGuid` is
   that GUID. **Never the Battle.net account name**;
 - a character friend: the friends list's entry with that GUID.
+
+Whether those two give the surname isn't measured: a name without one is shown, but never asked through or whispered
+(« first names aren't unique », below), and the row says why.
 
 Nothing else: `GetPlayerInfoByGUID` gives the first name only on Forever (the porting guide), and first names aren't
 unique. A group where nobody is known is left out of the rows until a read knows someone.
@@ -178,7 +183,8 @@ timer carries (the settling read, `DELAY`, the pacing, `HOLD`'s redraw, the rest
 does nothing, even after off then on. The tab host stays for the raid invites.
 
 It works outside Parse Partout too, for friends. Nothing is saved but the settings, and nothing is sent to the guild.
-`/pp rejoindre` (`/pp join`) opens the page.
+`/pp rejoindre` (`/pp join`) opens the page. `/pp erreurs` says what the reads gave (reads, groups, hidden ones, requests,
+the last refusal), for the live testing of section 9.
 
 ## 8. Risks
 
@@ -196,7 +202,7 @@ how precise `age` is. If the first turns out not to work, a group whose leader w
 its row and « Chuchoter ».
 
 1. **PR A** (built 2026-12-30), `SocialTab.lua` and the three `PLUGIN_API` numbers: a pure refactor; the raid invites tab behaves as before.
-2. **PR B**: the core, the live side, the page, the request, the settings, the demo.
+2. **PR B** (built 2026-12-30): the core, the live side, the page, the request, the settings, the demo.
 3. **PR C**: the toast and its question, together: the question never ships before what it turns on.
 
 Each with its tests (the core's in `tests/test_quick_join.lua`, the client's in `tests/test_quick_join_ui.lua`), mutated;

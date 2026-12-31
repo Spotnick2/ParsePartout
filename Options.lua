@@ -285,6 +285,11 @@ page("OPTIONS_GROUPS", function(f)
     local S, N = PP.Settings, PP.GroupesNotify
     local body = Kit.Page(f, "OPTIONS_GROUPS", "OPTIONS_GROUPS_SUB")
 
+    -- Quick Join (#171): the game's own finder, apart from the guild's board.
+    local join = Kit.Panel(body, "QUICKJOIN_TITLE")
+    Kit.Check(join, { name = "quickJoin", text = "OPTIONS_QUICKJOIN", tip = "OPTIONS_QUICKJOIN_HINT",
+        get = on("quickJoin"), set = S.SetQuickJoin })
+
     local board = Kit.Panel(body, "OPTIONS_GROUP_HEAD")
     Kit.Check(board, { name = "groupBoard", text = "OPTIONS_GROUP_BOARD", tip = "OPTIONS_GROUP_BOARD_HINT",
         get = on("groupBoard"), set = S.SetGroupBoard })

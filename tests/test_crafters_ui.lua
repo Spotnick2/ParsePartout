@@ -134,6 +134,7 @@ check(not page:IsShown(), "  the page hidden")
 fx.open(171)
 WoW.advance(0)
 check(tab:IsShown(), "the tab shows with the window")
+check(not tab.SelectedTexture:IsShown(), "  not selected before its first click")
 local p, rel, rp, x, y = tab:GetPoint(1)
 check(p == "TOPLEFT" and rel == fx.tabs[4] and rp == "BOTTOMLEFT" and x == 0 and y == -2,
     "  2 px under the lowest profession tab")

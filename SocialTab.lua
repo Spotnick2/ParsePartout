@@ -21,8 +21,7 @@
 --     under ours.
 -- Never a field of Blizzard's frames, never a hook on their methods:
 -- HookScript, the window's callback registry (RegisterCallback, as
--- EventRegistry) and our own frames. Until a feature adds a tab, nothing is
--- hooked, registered or built.
+-- EventRegistry) and our own frames.
 
 ParsePartout = ParsePartout or {}
 local PP = ParsePartout
@@ -39,6 +38,9 @@ Social.CONTENT = { "FriendsList", "RecentAlliesList", "QuickJoinFrame", "FriendR
 Social.MAX_LEVEL = 9000
 Social.WALK_DEPTH = 8
 Social.BG = { 0.06, 0.05, 0.04, 1 }
+-- A tab's count, as SocialUITabMixin's: centred under the icon, which it lifts.
+Social.COUNT_FONT, Social.COUNT_Y, Social.LIFT = "GameFontHighlightSmall", 6, 5
+Social.DIM = 0.6            -- our own icon on a tab not selected (Blizzard's have a second, duller atlas)
 
 local entries = {}          -- what Add was given, by order; each gets its `tab` and `page` when built
 local attached = false
@@ -73,14 +75,56 @@ local function topLevel(f)
     return best
 end
 
+-- A tab of ours selected or not, its icon with it.
+local function check(e, on)
+    e.tab:SetChecked(on)
+    if not e.tab.activeAtlas then
+        local v = on and 1 or Social.DIM
+        e.tab.Icon:SetVertexColor(v, v, v)
+    end
+end
+
+-- Blizzard's own tabs: none looks selected under a page of ours; the window's
+-- selected one again without it, as its RefreshTabStates does. SetChecked
+-- writes no field.
+local function natives(restore)
+    local f = window()
+    if not f then return end
+    for _, t in ipairs(pooled(f)) do
+        local data = t.tabData
+        if t.SetChecked then
+            t:SetChecked(restore and type(data) == "table" and data.tabType ~= nil and data.tabType == f.selectedTab or false)
+        end
+    end
+end
+
+-- Whether a page was open.
 local function close(e)
-    if e.page and e.page:IsShown() then e.page:Hide() end
-    if e.tab then e.tab:SetChecked(false) end
+    local was = e.page ~= nil and e.page:IsShown()
+    if was then e.page:Hide() end
+    if e.tab then check(e, false) end
+    return was
+end
+
+-- An entry's count on its tab, none at 0.
+function Social.Count(e, n)
+    if not e.count then return end
+    e.count:SetText(n > 99 and "99+" or tostring(n))
+    e.count:SetShown(n > 0)
+    local x, y = e.tab:GetFinalIconAnchorOffsets()
+    e.tab.Icon:SetPoint("CENTER", x, y)
+end
+
+-- The window shown, rebuilt or gone: the features that listen while it shows.
+local function tell()
+    for _, e in ipairs(entries) do if e.window then e.window() end end
 end
 
 -- Whichever page of ours is open.
 function Social.Hide()
-    for _, e in ipairs(entries) do close(e) end
+    local was = false
+    for _, e in ipairs(entries) do was = close(e) or was end
+    if was then natives(true) end
 end
 
 local function hookPooled(list)
@@ -102,15 +146,28 @@ local function build(e, f)
         API.Fail(e.key .. " tab", API.Text("COREINV_TAB_TEMPLATE"))
         return
     end
-    t.Icon:SetTexture(e.icon)
-    t.Icon:SetSize(30, 30)
-    t.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
+    local ct = e.atlas and rawget(_G, "C_Texture")
+    if type(ct) == "table" and ct.GetAtlasInfo and ct.GetAtlasInfo(e.atlas) then
+        -- The template's SetChecked swaps them.
+        t.activeAtlas = e.atlas
+        t.inactiveAtlas = ct.GetAtlasInfo(e.atlas .. "-inactive") and e.atlas .. "-inactive" or e.atlas
+    else
+        t.Icon:SetTexture(e.icon)
+        t.Icon:SetSize(33, 33)
+    end
+    if e.counted then
+        local x, y = t:GetIconAnchorOffsetsForTabArt()
+        e.count = t:CreateFontString(nil, "OVERLAY", Social.COUNT_FONT)
+        e.count:SetPoint("BOTTOM", x, Social.COUNT_Y)
+        e.count:Hide()
+        t.GetFinalIconAnchorOffsets = function() return x, y + (e.count:IsShown() and Social.LIFT or 0) end
+    end
     t:SetCustomOnMouseUpHandler(function(_, b, upInside)
         if b == "LeftButton" and upInside then Social.Show(e) end
     end)
     t:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(L(e.tip))
+        GameTooltip:SetText(type(e.tip) == "function" and e.tip() or L(e.tip))
         GameTooltip:Show()
     end)
     t:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -130,19 +187,23 @@ local function build(e, f)
     page.bg:SetAllPoints(page)
     page.bg:SetColorTexture(unpack(Social.BG))
     e.tab, e.page = t, page
+    check(e, false)         -- the template starts selected
     e.build(page)
 end
 
 local function placeSoon() C_Timer.After(0, Social.Place) end
 
--- The window's hooks once, when there is a tab to place; false without it.
+-- The window's hooks once, then each tab not built yet; false without a window.
 local function attach()
     local f = window()
-    if not f or #entries == 0 then return false end
+    if not f then return false end
     if not attached then
         attached = true
         f:HookScript("OnShow", placeSoon)
-        f:HookScript("OnHide", Social.Hide)
+        f:HookScript("OnHide", function()
+            Social.Hide()
+            tell()
+        end)
         local ev = type(f.Event) == "table" and f.Event or {}
         local function on(name, fn)
             local ok, err = pcall(f.RegisterCallback, f, ev[name] or name, fn, Social)
@@ -165,7 +226,7 @@ function Social.Place()
     local f = window()
     local list = pooled(f)
     hookPooled(list)
-    local slot = #list
+    local slot, closed, open = #list, false, false
     for _, e in ipairs(entries) do
         if e.tab and e.shown() then
             local h = (list[1] and list[1]:GetHeight()) or e.tab:GetHeight() or 0
@@ -173,11 +234,14 @@ function Social.Place()
             e.tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, Social.SlotY(slot, h))
             e.tab:Show()
             slot = slot + 1
+            open = open or e.page:IsShown()
         elseif e.tab then
             e.tab:Hide()
-            close(e)
+            closed = close(e) or closed
         end
     end
+    if open or closed then natives(not open) end       -- a rebuild selected Blizzard's again
+    tell()
 end
 
 -- An entry's page, over Blizzard's content and instead of our other one;
@@ -189,7 +253,8 @@ function Social.Show(e)
     local ok, top = pcall(topLevel, f)
     e.page:SetFrameLevel(math.min((ok and top or 500) + 1, Social.MAX_LEVEL))
     e.page:Show()
-    e.tab:SetChecked(true)
+    natives(false)
+    check(e, true)
     e.draw()
     return true
 end
@@ -214,21 +279,26 @@ function Social.Open(e)
 end
 
 -- A feature's tab: { key (its failures' name), order (from the top), icon,
--- tip (a Locale key), build(page), shown(), draw() }. Placed at once when the
--- window is there. Returns the entry: its `tab` and `page` once built.
+-- tip (a Locale key, or a function giving the text), build(page), shown(),
+-- draw() }, and if it wants them: atlas (the client's icon, its "-inactive"
+-- one when not selected, else `icon`), counted (Social.Count), window() (called at every
+-- placement and when the window hides). Placed at once when the window is
+-- there. Returns the entry: its `tab` and `page` once built.
 function Social.Add(e)
     entries[#entries + 1] = e
     table.sort(entries, function(a, b) return a.order < b.order end)
     if not frame then
         frame = CreateFrame("Frame")
         frame:SetScript("OnEvent", function(_, event, name)
-            if event == "SOCIAL_UI_SYSTEM_STATUS_UPDATED" then
+            if event ~= "ADDON_LOADED" then
                 placeSoon()
             elseif name == Social.ADDON then
                 Social.Place()
             end
         end)
-        API.RegisterEvents(frame, { "SOCIAL_UI_SYSTEM_STATUS_UPDATED", "ADDON_LOADED" })
+        -- The second is Blizzard's Quick Join turned on or off: its own view
+        -- passes it on, but isn't there while the client says unsupported (M17).
+        API.RegisterEvents(frame, { "SOCIAL_UI_SYSTEM_STATUS_UPDATED", "SOCIAL_UI_SOCIAL_QUEUE_SYSTEM_STATUS_UPDATED", "ADDON_LOADED" })
     end
     Social.Place()
     return e

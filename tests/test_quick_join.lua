@@ -1,0 +1,148 @@
+-- Quick Join's core (QuickJoin.lua, #171, docs/QUICK-JOIN.md sections 4 and 5):
+-- the rows from the client's reads, what a secret or a missing value does, whom
+-- a request goes through, the checks at a click. Every name is invented.
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+ParsePartout = {}
+dofile("QuickJoin.lua")
+local QJ = ParsePartout.QuickJoin
+
+local SECRET = {}
+local world, people
+local function group(id, o)
+    o = o or {}
+    local g = { info = { canJoin = o.canJoin ~= false, leaderGUID = o.leader or "p1" }, members = {},
+                queues = { { queueData = { queueType = o.kind or "lfglist", lfgListID = id } } },
+                result = { activityIDs = o.acts or { 1 }, numMembers = o.size or 1, age = o.age or 60, isDelisted = false,
+                           hasSelf = false, comment = o.comment or "" } }
+    for i, m in ipairs(o.members or { "p1" }) do g.members[i] = { guid = m } end
+    return g
+end
+local order
+local function deps()
+    local byId = {}
+    for _, g in pairs(world) do
+        local q = g.queues ~= SECRET and g.queues[1]
+        if q and q ~= SECRET and q.queueData ~= SECRET then byId[q.queueData.lfgListID] = g end
+    end
+    return { secret = function(v) return v == SECRET end, now = 1000, me = "me", person = function(g) return people[g] end,
+             groups = function() return order end,
+             info = function(g) return world[g].info end, members = function(g) return world[g].members end,
+             queues = function(g) return world[g].queues end,
+             has = function(id) local h = byId[id].has; if h == nil then return true end; return h end,
+             result = function(id) return byId[id].result end,
+             activity = function(a) return ({ "Scholomance", "Stratholme" })[a] end,
+             leader = function(id) return byId[id].leaderInfo end,
+             member = function(id, i) return byId[id].roster and byId[id].roster[i] end,
+             counts = function(id) return byId[id].counts end }
+end
+local function build(t, o)
+    world, order = t, o or {}
+    if not o then for k in pairs(t) do order[#order + 1] = k end table.sort(order) end
+    return QJ.Build(deps())
+end
+local function keys(m) local out = {} for _, r in ipairs(m.rows) do out[#out + 1] = r.guid end return table.concat(out, " ") end
+people = { p1 = { name = "Bo Lune", tie = "guild" }, p2 = { name = "Abel Corbeau", tie = "friend" },
+           p3 = { name = "Cléo", tie = "friend", full = false } }
+
+-- The rows.
+local m = build({ a = group(1, { age = 300, acts = { 1, 2 }, size = 3, members = { "p1", "x", "p2" } }), b = group(2, { age = 10 }) })
+eq(keys(m), "b a", "the newest listing first")
+eq(m.why, nil, "  available")
+local a = m.rows[2]
+eq(#a.known .. a.known[1].name, "2Abel Corbeau", "a row: the people we know, by name, not the stranger")
+eq(table.concat(a.names, "/"), "Scholomance/Stratholme", "  its activities named")
+eq(a.size, 3, "  its size from the listing")
+eq(a.at, 700, "  when it was listed")
+check(a.canJoin and a.listed, "  joinable, its listing read")
+
+-- What isn't shown.
+eq(keys(build({ a = group(1, { members = { "x" } }) })), "", "a group where we know nobody: no row")
+eq(keys(build({ a = group(1, { members = { "p1", "me" } }) })), "", "the player's own group: no row")
+eq(keys(build({ a = group(1, { kind = "pvp" }) })), "", "another queue: no row")
+local w = { a = group(1), b = group(2) }
+w.a.result.isDelisted, w.b.result.hasSelf = true, true
+eq(keys(build(w)), "", "delisted, or ours by the listing's word: no row")
+m = build({ a = group(1, { members = { "x" } }) })
+eq(m.why, nil, "  nobody we know isn't « unavailable »")
+
+-- No listing yet: a row, without a request.
+w = { a = group(1) }
+w.a.has = false
+m = build(w)
+check(m.rows[1] and not m.rows[1].listed and #m.rows[1].names == 0, "no listing yet: the row stays, unnamed")
+eq(QJ.Blocked(m.rows[1], {}, 1000), "details", "  not askable")
+m = build({ a = group(1, { age = 5 }), b = w.a })
+eq(keys(m), "a b", "  and sorted last")
+
+-- Secrets: the group goes, never guessed; everything secret is « unavailable ».
+for _, case in ipairs({
+    { "its leader", function(g) g.info.leaderGUID = SECRET end }, { "its queues", function(g) g.queues = SECRET end },
+    { "a queue", function(g) g.queues[1] = SECRET end },
+    { "its listing's id", function(g) g.queues[1].queueData.lfgListID = SECRET end },
+    { "its members", function(g) g.members = SECRET end }, { "a member", function(g) g.members[1].guid = SECRET end },
+    { "whether it has a listing", function(g) g.has = SECRET end }, { "the listing", function(g) g.result = SECRET end },
+    { "the listing's age", function(g) g.result.age = SECRET end },
+    { "the listing's size", function(g) g.result.numMembers = SECRET end },
+}) do
+    local bad = group(1)
+    case[2](bad)
+    m = build({ a = bad, b = group(2) }, { "a", "b" })
+    eq(keys(m) .. "/" .. m.secret .. "/" .. tostring(m.why), "b/1/nil", "secret, " .. case[1] .. ": that group only")
+end
+w = group(1)
+w.members = SECRET
+eq(build({ a = w }).why, "secret", "nothing left but secrets: unavailable")
+world, order = {}, SECRET
+eq(QJ.Build(deps()).why, "secret", "the whole list secret: unavailable")
+local d = deps()
+d.groups = nil
+eq(QJ.Build(d).why, "none", "no such function: unavailable")
+d.groups = function() error("refused") end
+eq(QJ.Build(d).why, "none", "  one that raises: the same")
+
+-- Whom a request goes through.
+local function through(o) return QJ.Through(build({ a = group(1, o) }).rows[1]) end
+eq(through({ leader = "p1", members = { "p2", "p1" } }).guid, "p1", "the leader when we know them")
+eq(through({ leader = "x", members = { "p1", "x", "p2" } }).guid, "p2", "  else the first by name")
+eq(through({ leader = "p3", members = { "p3", "p1" } }).guid, "p1", "  never someone without their whole name")
+eq(through({ leader = "p3", members = { "p3" } }), nil, "  nobody then")
+eq(QJ.Blocked(build({ a = group(1, { leader = "p3", members = { "p3" } }) }).rows[1], {}, 0), "name", "  and the row says why")
+
+-- The click.
+local pick = { guid = "a", id = 1, person = "p1" }
+local function asked(o, sent, state, now)
+    local p, why = QJ.Check(build({ a = group(o and o.id or 1, o) }), pick, sent or {}, now or 1000, state or {})
+    return p and p.name or why
+end
+eq(asked(), "Bo Lune", "a click on what is still there: through the person shown")
+eq(asked(nil, nil, { combat = true }), "combat", "  in combat: no")
+eq(asked(nil, nil, { grouped = true }), "grouped", "  in a group: no")
+eq(asked({ canJoin = false }), "closed", "  closed since: no")
+eq(asked({ id = 9 }), "changed", "  relisted since: no")
+eq(asked({ members = { "p2" } }), "changed", "  the person gone: no, never another in their place")
+eq(asked({ members = { "p2", "p1" }, leader = "p2" }), "Bo Lune", "  another leader now: the same person still")
+eq(asked(nil, { a = 941 }), "held", "asked 59 s ago: no")
+eq(asked(nil, { a = 940 }), "Bo Lune", "  60 s ago: again")
+eq(asked({ id = 1 }, { b = 999 }), "Bo Lune", "  another group's request: nothing to do with it")
+eq(select(2, QJ.Check(build({}), pick, {}, 1000, {})), "gone", "the group gone: no")
+eq(select(2, QJ.Check({ rows = {}, secret = 1, why = "secret" }, pick, {}, 1000, {})), "unavailable", "unreadable now: no")
+
+-- The tooltip's reads.
+w = { a = group(1, { size = 2, comment = "Cherche tank" }) }
+w.a.leaderInfo = { name = "Zoé Brume", classFilename = "MAGE", level = 58, assignedRole = "DAMAGER" }
+w.a.roster = { w.a.leaderInfo, { name = SECRET, classFilename = "MAGE", assignedRole = "TANK" } }
+m = build(w)
+local det = QJ.Details(deps(), m.rows[1])
+eq(det.leader.name .. det.leader.level, "Zoé Brume58", "details: the leader")
+eq(det.comment, "Cherche tank", "  the comment as given")
+eq(#det.members, 1, "  a member with a secret name left out")
+w.a.result.comment = ""
+eq(QJ.Details(deps(), m.rows[1]).comment, nil, "  no comment: no line")
+w = { a = group(1, { size = 11 }) }
+w.a.counts = { TANK = 2, HEALER = 3, DAMAGER = 6 }
+m = build(w)
+det = QJ.Details(deps(), m.rows[1])
+eq(#det.members .. "/" .. det.counts.t .. det.counts.h .. det.counts.d, "0/236", "more than ten: the role counts")
+
+done("test_quick_join")

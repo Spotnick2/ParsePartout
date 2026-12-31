@@ -1,12 +1,16 @@
 -- The host of our side tabs on the Social window (SocialTab.lua, #171,
 -- docs/QUICK-JOIN.md section 3): two tabs in the slots under Blizzard's, one
--- page of ours at a time, a tab added late, inert until one is added. The raid
+-- page of ours at a time, a tab added late. The raid
 -- invites' own tab through it: test_core_invite_ui.
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
 local social, sx = newSocialUIFrame()
+local callbacks = 0
+local register = social.RegisterCallback
+rawset(social, "RegisterCallback", function(...) callbacks = callbacks + 1; return register(...) end)
 local PP = loadAddon()
+PP.Settings.SetQuickJoin(false)         -- Quick Join's own tab: test_quick_join_ui
 local Social = PP.SocialTab
 
 local function y(w) return select(5, w:GetPoint(1)) end
@@ -17,24 +21,18 @@ local function spec(key, order)
              draw = function() drawn[#drawn + 1] = key end }
 end
 
--- Nothing of ours until a feature adds a tab.
-local callbacks = 0
-local register = social.RegisterCallback
-rawset(social, "RegisterCallback", function(...) callbacks = callbacks + 1; return register(...) end)
 ShowUIPanel(social)
 WoW.advance(0)
-Social.Place()
-eq(callbacks, 0, "no tab added: nothing registered on the window")
+eq(callbacks, 3, "the window's three callbacks, once")
 
 -- The second tab first (the raid invites' plugin can load before): placed at
 -- once in the open window, in the first slot; then the other takes that slot.
 local b = Social.Add(spec("b", 2))
-eq(callbacks, 3, "the first tab: the window's three callbacks, once")
 check(b.tab:IsShown(), "added with the window open: placed at once")
 eq(b.page.built, "b", "  its page built by the feature")
 eq(y(b.tab), Social.SlotY(4, 55), "  alone: the slot under Blizzard's 4")
 local a = Social.Add(spec("a", 1))
-eq(callbacks, 3, "a second tab: no second registration")
+eq(callbacks, 3, "more tabs: no second registration")
 eq(y(a.tab), Social.SlotY(4, 55), "a lower order: the first slot")
 eq(y(b.tab), Social.SlotY(5, 55), "  the other one moved a slot down")
 sx.setCount(6)
@@ -80,6 +78,63 @@ newChat()
 check(not Social.Open(a) and not social:IsShown(), "Open in combat: the window stays shut")
 check(chatHas("Pas pendant un combat"), "  and says why")
 WoW.combat = false
+
+-- What a feature may ask for: the client's atlas, a count, the window's life.
+WoW.atlases["pp-test-atlas"] = { width = 30, height = 30 }
+local lives = 0
+local e = spec("e", 4)
+e.atlas, e.counted, e.window, e.tip = "pp-test-atlas", true, function() lives = lives + 1 end, function() return "écrit" end
+want.e = true
+ShowUIPanel(social)
+WoW.advance(0)
+Social.Add(e)
+eq(e.tab.activeAtlas, "pp-test-atlas", "an atlas the client has: the tab's icon")
+check(e.count ~= nil and not e.count:IsShown(), "  a count, hidden until set")
+e.tab._scripts.OnEnter(e.tab)
+eq(GameTooltip._lines[1], "écrit", "  its tooltip from a function")
+check(lives > 0, "  told at a placement")
+lives = 0
+HideUIPanel(social)
+eq(lives, 1, "  and when the window hides")
+
+-- One tab looks selected at a time, Blizzard's or ours.
+local function lit()
+    local n = 0
+    for t in social:EnumerateTabs() do if t.SelectedTexture:IsShown() then n = n + 1 end end
+    local ours = 0
+    for _, o in ipairs({ e }) do if o.tab.SelectedTexture:IsShown() then ours = ours + 1 end end
+    return n .. "/" .. ours
+end
+WoW.atlases["pp-test-atlas-inactive"] = { width = 33, height = 33 }
+local g = spec("g", 5)
+g.atlas, g.counted = "pp-test-atlas", true
+want.g = true
+ShowUIPanel(social)
+WoW.advance(0)
+Social.Add(g)
+e = g
+eq(lit(), "1/0", "a tab just built: only Blizzard's is selected")
+eq(g.tab.Icon._atlas, "pp-test-atlas-inactive", "  ours with its inactive icon")
+Social.Show(g)
+eq(lit(), "0/1", "our page open: only ours")
+eq(g.tab.Icon._atlas, "pp-test-atlas", "  with its active icon")
+sx.feature()
+WoW.advance(0)
+eq(lit(), "0/1", "  still so after a rebuild")
+Social.Hide()
+eq(lit(), "1/0", "our page closed: Blizzard's selected one again")
+Social.Show(g)
+want.g = false
+Social.Place()
+eq(lit(), "1/0", "  also when its feature no longer wants its tab")
+want.g = true
+Social.Place()
+Social.Count(g, 3)
+check(g.count:IsShown() and g.count:GetText() == "3", "a count")
+eq(select(2, g.tab:GetFinalIconAnchorOffsets()), Social.LIFT, "  lifts the icon over it")
+Social.Count(g, 0)
+check(not g.count:IsShown() and select(2, g.tab:GetFinalIconAnchorOffsets()) == 0, "  none at 0, the icon back")
+HideUIPanel(social)
 
 -- A client without the tab template: recorded once, never offered, the other
 -- tabs unaffected.

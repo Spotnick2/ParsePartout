@@ -31,6 +31,7 @@ local DEFAULTS = {
     groupListedChat = false,   -- ...a group listed (GroupesNotify.lua, #75): a chat line, opt-in
     groupListedToast = false,  -- ...and a toast (GroupesToast.lua), opt-in, its own setting
     groupListedCombat = true,  -- ...both held until combat ends
+    quickJoin = true,    -- Quick Join (QuickJoinLive.lua, #171): its switch; off, no tab, nothing read, nothing asked
     crafters = true,     -- the guild crafters (CraftersLive.lua, #8): its switch; off, no tab, nothing computed
     craftersHideOffline = false,  -- ...and under it, the drawer's "Masquer hors ligne"
     craftersNeeds = true,         -- ...and the drawer's description and Requiert line (#112)
@@ -233,6 +234,15 @@ function Settings.SetGroupBoard(on)
     if on == DEFAULTS.groupBoard then PP.db.groupBoard = nil else PP.db.groupBoard = on end
     PP.GroupesLive.Toggled()
     PP.Annuaire.Refresh()
+    PP.Options.Refresh()
+end
+
+-- "Voir les amis et les membres en recherche de groupe" (#171): Quick Join's
+-- switch. Off closes its page and ends everything it does.
+function Settings.SetQuickJoin(on)
+    on = on == true
+    if on == DEFAULTS.quickJoin then PP.db.quickJoin = nil else PP.db.quickJoin = on end
+    PP.QuickJoinLive.Toggled()
     PP.Options.Refresh()
 end
 
@@ -774,6 +784,8 @@ local function failures()
     say(L("BANK_STATE", PP.BankRecord.StateText()))
     local share = PP.BankLive.StateText()
     if share then say(L("BANK_SHARE", share)) end
+    -- Quick Join (#171): off, idle, or what its reads and requests gave.
+    say(L("QUICKJOIN_STATE", PP.QuickJoinLive.StateText()))
 end
 
 -- The command list: /partout aide (or help) prints it.
@@ -786,6 +798,7 @@ local function helpLines()
         L("HELP_VERSION"),
         L("HELP_WHATSNEW"),
         L("HELP_GROUPS"),
+        L("HELP_QUICKJOIN"),
         L("HELP_BANK"),
         L("HELP_BANK_TEXT"),
     }
@@ -806,6 +819,7 @@ local COMMANDS = {
     version = "version",
     nouveautes = "whatsnew", ["nouveautés"] = "whatsnew", whatsnew = "whatsnew",
     groupes = "groups", groups = "groups",
+    rejoindre = "join", join = "join",
     ["démo"] = "demo", demo = "demo",
     meneur = "lead", lead = "lead",
     appel = "check", check = "check",
@@ -832,6 +846,8 @@ local function slash(msg)
         PP.WhatsNew.Open()
     elseif cmd == "groups" then
         PP.FinderTab.Open()
+    elseif cmd == "join" then
+        PP.QuickJoinPanel.Open()
     elseif cmd == "bank" then
         if arg == "texte" or arg == "text" then
             for _, line in ipairs(PP.BankLive.Lines()) do say(line) end
@@ -843,6 +859,7 @@ local function slash(msg)
         if which == "armurerie" or which == "armory" then PP.ArmoryDemo.Start(rest)
         elseif which == "banque" or which == "bank" then PP.BankDemo.Start()
         elseif which == "conso" or which == "consommables" or which == "consumables" then PP.RaidGate.ConsumablesDemo()
+        elseif which == "rejoindre" or which == "join" then PP.QuickJoinDemo.Start()
         elseif which == "real" then PP.RaidGate.RealDemo()
         elseif which == "buffs" then PP.RaidGate.MyBuffsDemo()
         elseif which == "appel" or which == "check" then PP.RaidGate.LeadDemo()

@@ -376,6 +376,19 @@ Tout reste dans la guilde : rien n'apparaît dans la recherche de groupe publiqu
 membres qui ont l'addon voient le tableau. L'option **Tableau des groupes de la guilde** arrête
 tout : rien n'est envoyé ni reçu.
 
+## Rejoindre un ami ou un membre de la guilde
+
+Un onglet de la fenêtre **Social**, sous ceux de Blizzard, montre vos amis et les membres de la guilde qui sont **inscrits en
+ce moment dans la recherche de groupe du jeu**, sans que vous ayez à chercher. Eux n'ont pas besoin de l'addon. Un nombre
+sur l'onglet dit combien de groupes il y a ; `/pp rejoindre` l'ouvre aussi.
+
+Chaque ligne montre les gens que vous connaissez dans le groupe, l'activité, la taille du groupe et depuis quand il est
+inscrit. Passez la souris dessus pour voir le chef, son commentaire et les membres. Choisissez un groupe, puis
+**S'inscrire** : le jeu demande à le rejoindre, et le chef décide. Une demande par minute au même groupe. Un clic droit
+permet de chuchoter à ceux que vous connaissez.
+
+Rien n'est envoyé avant votre clic. L'option **Voir les amis et les membres en recherche de groupe** retire l'onglet.
+
 ## Les invitations de raid
 
 <p align="center">
@@ -669,7 +682,8 @@ une option pour savoir ce qu'elle fait.
 | | **Aussi aux connexions et déconnexions, arrivées et départs** | coché |
 | | **Le nom du main** : son prénom, son nom complet, ou les deux prénoms | son prénom |
 | | vos personnages : le principal (**Automatique**), **Pas à moi** | automatique |
-| Groupes | **Tableau des groupes de la guilde** | coché |
+| Groupes | **Voir les amis et les membres en recherche de groupe** | coché |
+| | **Tableau des groupes de la guilde** | coché |
 | | **Annoncer chaque nouvelle candidature dans la discussion** | coché |
 | | **Jouer un son à chaque nouvelle candidature** | coché |
 | | **Quand un groupe est publié** : **Une ligne dans la discussion**, **Une petite fenêtre** | décochées |
@@ -715,6 +729,7 @@ une option pour savoir ce qu'elle fait.
 | `/pp langue auto/fr/en` | la langue de l'addon (`auto` : celle du jeu) |
 | `/pp options` | ouvrir la page d'options |
 | `/pp groupes` | ouvrir les groupes de la guilde, dans la recherche de groupe |
+| `/pp rejoindre` | les amis et les membres en recherche de groupe, dans la fenêtre Social |
 | `/pp meneur` | ouvrir les invitations de raid, dans la fenêtre Social |
 | `/pp appel` | revoir le dernier appel, ou fermer son panneau (chef de raid et assistants) |
 | `/pp butin` | revoir le butin du dernier boss de raid, ou fermer sa fenêtre |
@@ -725,7 +740,7 @@ une option pour savoir ce qu'elle fait.
 | `/pp erreurs` | ce qui n'a pas pu se construire ou s'enregistrer, et l'état de l'Armurerie (utile dans un rapport de bogue) |
 | `/pp aide` | toutes les commandes |
 
-Chaque commande a aussi son nom anglais (`help`, `language`, `groups`, `lead`, `bank`, `text`, `whatsnew`, `failures`).
+Chaque commande a aussi son nom anglais (`help`, `language`, `groups`, `join`, `lead`, `bank`, `text`, `whatsnew`, `failures`).
 
 Le **bouton de la minicarte** (aussi dans la liste des addons de la minicarte) : clic gauche ouvre
 ou ferme l'annuaire, ou, quand un nombre s'y affiche, ce qu'il annonce dans les groupes de la
@@ -1155,6 +1170,18 @@ Everything stays in the guild: nothing shows in the public group finder, and onl
 the addon see the board. The option **Guild group board** turns it all off: nothing is sent or
 received.
 
+### Joining a friend or a guildmate
+
+A tab in the **Social** window, under Blizzard's own, shows your friends and guildmates who are **listed in the game's group
+finder right now**, without a search. They don't need the addon. A number on the tab says how many groups there are;
+`/pp join` opens it too.
+
+Each row shows the people you know in the group, the activity, the group's size and how long it has been listed. Hover it
+for the leader, their comment and the members. Pick a group, then **Sign Up**: the game asks to join it, and the leader
+decides. One request a minute to the same group. A right-click lets you whisper the people you know.
+
+Nothing is sent before your click. The option **Show friends and guildmates looking for a group** removes the tab.
+
 ### Raid invites
 
 <p align="center">
@@ -1432,7 +1459,8 @@ option to learn what it does.
 | | **Also when they log in or out, join or leave the guild** | ticked |
 | | **The main's name**: their first name, full name, or both first names | first name |
 | | your characters: the main (**Automatic**), **Not mine** | automatic |
-| Groups | **Guild group board** | ticked |
+| Groups | **Show friends and guildmates looking for a group** | ticked |
+| | **Guild group board** | ticked |
 | | **Say each new application in chat** | ticked |
 | | **Play a sound for each new application** | ticked |
 | | **When a group is listed**: **A line in chat**, **A small window** | unticked |
@@ -1478,6 +1506,7 @@ option to learn what it does.
 | `/pp language auto/fr/en` | the addon's language (`auto`: the game's) |
 | `/pp options` | open the options page |
 | `/pp groups` | open guild groups, in the group finder |
+| `/pp join` | the friends and guildmates looking for a group, in the Social window |
 | `/pp lead` | open raid invites, in the Social window |
 | `/pp check` | see the last ready check again, or close its panel (raid leader and assistants) |
 | `/pp loot` | see the last raid boss's loot again, or close its window |
