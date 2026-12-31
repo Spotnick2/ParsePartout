@@ -157,6 +157,8 @@ The toast's rules:
   a group is **pending**, not seen: each later read (`LFG_LIST_SEARCH_RESULT_UPDATED` asks for one) tries again, and it is
   judged by the rule above once its age and a person we know can both be read. Told or refused, it is then seen. Still
   without them 120 s after its first sighting, or gone from the data, it is dropped in silence.
+- **Told late:** the 120 s hold at the telling too, so a listing held through a long fight is dropped. One whose details vanish while it
+  waits is pending again.
 - **When the toast is turned on** (« Activer » or the option), every group GUID already in the data is seen at once, details or
   not: nothing that was there toasts later. A login or a loading screen needs no such step, the age rule covers it.
 - **When:** `DELAY` = 5 s after it is first seen, if a fresh read still has it. Held in combat and loading screens, then

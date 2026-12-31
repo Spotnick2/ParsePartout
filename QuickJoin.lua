@@ -238,8 +238,9 @@ end
 
 -- A group is told once, by its GUID: `seen` (true, or since when it is away),
 -- `wait` (its details not there yet: since when), `due` (when it may be told).
--- Its first step takes everything already there as seen.
-function QJ.NewWatch() return { seen = {}, wait = {}, due = {}, fresh = true } end
+-- `fresh` (the player just turned it on): its first step takes everything
+-- already there as seen. At a login the listings' age alone judges.
+function QJ.NewWatch(fresh) return { seen = {}, wait = {}, due = {}, fresh = fresh } end
 
 -- One complete read `m`. New: a listing made since `since` (the toast turned
 -- on, the last loading screen) and under FRESH old. `away`: the player
@@ -261,15 +262,17 @@ function QJ.Step(w, m, now, since, away)
     for g, what in pairs(m.here) do
         if what ~= "other" and not w.seen[g] then
             local row = what == "row" and QJ.Find(m, g)
+            local known = row and row.listed and row.age
+            if w.due[g] and not known then w.due[g], w.wait[g] = nil, now end       -- its details gone: waiting again
             if w.fresh or away or what == "mine" then
                 w.seen[g], w.wait[g], w.due[g] = true, nil, nil
             elseif not w.due[g] then
                 local first = w.wait[g] or now
-                if row and row.listed and row.age then
+                if now - first >= QJ.FRESH then
+                    w.seen[g], w.wait[g] = true, nil
+                elseif known then
                     w.wait[g] = nil
                     if row.age < QJ.FRESH and row.age <= now - since then w.due[g] = now + QJ.DELAY else w.seen[g] = true end
-                elseif now - first >= QJ.FRESH then
-                    w.seen[g], w.wait[g] = true, nil
                 else
                     w.wait[g] = first
                 end
@@ -279,14 +282,15 @@ function QJ.Step(w, m, now, since, away)
     w.fresh = false
 end
 
--- The rows to tell now, newest first; each is then seen.
+-- The rows to tell now, newest first; each is then seen. One held past FRESH
+-- (a long fight) is no news any more.
 function QJ.Ready(w, m, now)
     local out = {}
     for _, row in ipairs(m.rows) do
         local at = w.due[row.guid]
         if at and now >= at then
             w.due[row.guid], w.seen[row.guid] = nil, true
-            if row.listed and row.canJoin then out[#out + 1] = row end
+            if row.canJoin and row.age < QJ.FRESH then out[#out + 1] = row end
         end
     end
     return out

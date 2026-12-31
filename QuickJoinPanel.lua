@@ -412,6 +412,10 @@ function Panel.Open(guid)
     if Live.Native() then return API.Print(L("QUICKJOIN_NATIVE")) end
     if not Live.On() then return API.Print(L("QUICKJOIN_IS_OFF")) end
     view.focus = guid
+    if Panel.IsShown() then         -- opening it again would hide it first, and the focus with it
+        Panel.Redraw()
+        return true
+    end
     local ok = PP.SocialTab.Open(entry)
     if not ok then view.focus = nil end
     return ok

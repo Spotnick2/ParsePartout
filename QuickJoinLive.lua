@@ -23,6 +23,7 @@ local gen = 0                               -- moved by a stop: an older timer d
 local watching, pending = false, false
 local opened = false                        -- the Social window, at the last look
 local loading, entered = false, 0           -- a loading screen; when the last one ended
+local login = false                         -- listening since the login, not since the player turned it on
 local wakeAt                                -- the toast's next read
 local demo                                  -- /pp demo rejoindre: its model, nothing real asked
 local stats = { reads = 0, asked = 0 }      -- for /pp erreurs
@@ -54,6 +55,7 @@ function Live.On() return PP.db ~= nil and PP.db.quickJoin ~= false and not Live
 function Live.ToastOn() return Live.On() and PP.db.quickJoinToast == true end
 function Live.Loading() return loading end
 function Live.Entered() return entered end
+function Live.FromLogin() return login end
 
 local function windowOpen()
     local f = rawget(_G, "SocialUIFrame")
@@ -155,7 +157,7 @@ end
 
 local function stop()
     gen = gen + 1
-    watching, pending, demo, loading, wakeAt = false, false, nil, false, nil
+    watching, pending, demo, loading, login, wakeAt = false, false, nil, false, false, nil
     if frame then frame:UnregisterAllEvents() end
 end
 
@@ -241,6 +243,7 @@ end
 -- The login: the toast listens from here, behind the loading screen.
 function Live.Start()
     if not Live.ToastOn() then return end
+    login = true
     Live.Follow()
     loading = true
 end

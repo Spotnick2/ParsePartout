@@ -182,7 +182,7 @@ end
 local function consider(m)
     if not Live.ToastOn() then return end
     local now = GetTime()
-    if not watch then watch, since = QJ.NewWatch(), now end
+    if not watch then watch, since = QJ.NewWatch(not Live.FromLogin()), now end
     if m.why or m.secret > 0 then return end
     QJ.Step(watch, m, now, math.max(since, Live.Entered()), away())
     if Live.Loading() or PP.API.InCombat() then return end      -- the end of either reads again
