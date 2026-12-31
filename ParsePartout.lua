@@ -32,6 +32,9 @@ local DEFAULTS = {
     groupListedToast = false,  -- ...and a toast (GroupesToast.lua), opt-in, its own setting
     groupListedCombat = true,  -- ...both held until combat ends
     quickJoin = true,    -- Quick Join (QuickJoinLive.lua, #171): its switch; off, no tab, nothing read, nothing asked
+    -- ...and under it, quickJoinToast (a friend or a guildmate listed: a toast) has no default: nil is not answered yet,
+    -- so a saved "no" must stay saved (ensureDefaults drops what equals a default)
+    quickJoinSound = false,    -- ...and its sound
     crafters = true,     -- the guild crafters (CraftersLive.lua, #8): its switch; off, no tab, nothing computed
     craftersHideOffline = false,  -- ...and under it, the drawer's "Masquer hors ligne"
     craftersNeeds = true,         -- ...and the drawer's description and Requiert line (#112)
@@ -243,6 +246,22 @@ function Settings.SetQuickJoin(on)
     on = on == true
     if on == DEFAULTS.quickJoin then PP.db.quickJoin = nil else PP.db.quickJoin = on end
     PP.QuickJoinLive.Toggled()
+    PP.Options.Refresh()
+end
+
+-- "M'avertir quand...": Quick Join's toast (QuickJoinToast.lua). Both answers
+-- are saved: until there is one, its page asks.
+function Settings.SetQuickJoinToast(on)
+    PP.db.quickJoinToast = on == true
+    PP.QuickJoinLive.ToastToggled()
+    PP.Options.Refresh()
+end
+
+-- ...its sound; ticking it plays it.
+function Settings.SetQuickJoinSound(on)
+    on = on == true
+    if on == DEFAULTS.quickJoinSound then PP.db.quickJoinSound = nil else PP.db.quickJoinSound = on end
+    if on then PP.QuickJoinToast.Sound() end
     PP.Options.Refresh()
 end
 
@@ -916,6 +935,7 @@ boot:SetScript("OnEvent", function(_, event, arg1)
         start("itemnames", PP.ItemNames.Start)
         start("guildmap", PP.GuildMapLive.Start)
         start("ask", PP.AskLive.Start)
+        start("quickjoin", PP.QuickJoinLive.Start)
         start("raidkeys", PP.RaidGate.BindingNames)
     end
 end)

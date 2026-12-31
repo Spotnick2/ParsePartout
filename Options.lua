@@ -289,6 +289,10 @@ page("OPTIONS_GROUPS", function(f)
     local join = Kit.Panel(body, "QUICKJOIN_TITLE")
     Kit.Check(join, { name = "quickJoin", text = "OPTIONS_QUICKJOIN", tip = "OPTIONS_QUICKJOIN_HINT",
         get = on("quickJoin"), set = S.SetQuickJoin })
+    Kit.Check(join, { name = "quickJoinToast", text = "OPTIONS_QUICKJOIN_TOAST", tip = "OPTIONS_QUICKJOIN_TOAST_HINT",
+        get = function() return PP.db.quickJoinToast == true end, set = S.SetQuickJoinToast, enabled = on("quickJoin") })
+    Kit.Check(join, { name = "quickJoinSound", text = "OPTIONS_QUICKJOIN_SOUND",
+        get = on("quickJoinSound"), set = S.SetQuickJoinSound, enabled = PP.QuickJoinLive.ToastOn, indent = Kit.INDENT })
 
     local board = Kit.Panel(body, "OPTIONS_GROUP_HEAD")
     Kit.Check(board, { name = "groupBoard", text = "OPTIONS_GROUP_BOARD", tip = "OPTIONS_GROUP_BOARD_HINT",

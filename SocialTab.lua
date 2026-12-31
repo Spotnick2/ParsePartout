@@ -38,8 +38,8 @@ Social.CONTENT = { "FriendsList", "RecentAlliesList", "QuickJoinFrame", "FriendR
 Social.MAX_LEVEL = 9000
 Social.WALK_DEPTH = 8
 Social.BG = { 0.06, 0.05, 0.04, 1 }
--- A tab's count, as SocialUITabMixin's: centred under the icon, which it lifts.
-Social.COUNT_FONT, Social.COUNT_Y, Social.LIFT = "GameFontHighlightSmall", 6, 5
+-- A tab's count, as SocialUITabMixin's: centred under the icon, which it lifts; 2 px higher, off the selected tab's border.
+Social.COUNT_FONT, Social.COUNT_Y, Social.LIFT = "GameFontHighlightSmall", 8, 5
 Social.DIM = 0.6            -- our own icon on a tab not selected (Blizzard's have a second, duller atlas)
 
 local entries = {}          -- what Add was given, by order; each gets its `tab` and `page` when built

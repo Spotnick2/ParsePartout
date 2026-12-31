@@ -22,7 +22,7 @@ From the source (`wow-ui-source`, forever 71619; Retail's `Blizzard_QuickJoin` i
 - Blizzard's panel can't be shown as it is: for a finder listing its button calls `LFGListApplicationDialog_Show`, and
   its tooltip `LFGListUtil_SetSearchEntryTooltip`. Both are in `Blizzard_GroupFinder`, which Forever leaves out
   (`ExcludeLoadGameType: camelot`).
-- The tab wears the game's eye, its `-inactive` atlas when not selected, and its count centred under it; the rows are the
+- The tab wears the game's eye, its `-inactive` atlas when not selected, and its count centred under it (2 px higher than Blizzard's, off the selected border); the rows are the
   game's cards (`friends-card-quickJoin`), as `QuickJoinSocialView.xml`. Size and age on a row are ours.
 - Its row art is there: atlases `friends-card-quickJoin`, `friends-card-quickJoin-selected`, `socialqueuing-icon-group`,
   `friends-icon-tab-quickjoin`.
@@ -105,8 +105,7 @@ during the chat lockdown (a raid boss), and no queue event says it is over: a re
 events (`SOCIAL_QUEUE_UPDATE`, `LFG_LIST_SEARCH_RESULT_UPDATED`, `GROUP_ROSTER_UPDATE`), registered only while the Social
 window is shown, or always when the toast is on. They mark the data dirty; one read runs `SETTLE` =
 0.5 s later. Nothing polls, except the page's « il y a N min », redrawn each 30 s while shown.
-With `SOCIAL_QUEUE_UPDATE` refused (`IsEventRegistered` after `API.RegisterEvents`), there is no toast; the page still
-reads at each show and click.
+With `SOCIAL_QUEUE_UPDATE` refused, the toast has only the other events to learn from; the page still reads at each show and click.
 
 ## 5. The request
 
@@ -126,7 +125,8 @@ confirmation, it asks itself.
 unknown, none is passed. Retail asks in a dialog;
 Forever has none, and nobody has seen whether the leader is shown them.
 
-The call returns nothing, so the row only says « Demandé ». The client has no event for a refusal: after `HOLD`, a timer
+The call returns nothing, so the row only says « 4 joueurs · Demandé », the footer « Invitation demandée via Armel
+Corbeau. » and the tooltip counts the seconds down (« Vous pourrez refaire une demande dans 38 s. »). The client has no event for a refusal: after `HOLD`, a timer
 redraws and the row is selectable again. `HOLD` outlives a redraw or a closed page. Joining any group clears it all. The
 invitation that comes back is the game's own window.
 
@@ -137,19 +137,21 @@ invitation that comes back is the game's own window.
 **The question** (the owner, 2026-12-30: ask at the first use rather than ship it off and unseen). The first time the page
 opens, a band at its top, above the list, which stays usable:
 
-> **Voulez-vous être averti quand un ami ou un membre de la guilde cherche un groupe ?**
-> Vous pouvez changer d'avis en tout temps dans Options > Parse Partout > Groupes.
-> [ Oui, m'avertir ]  [ Non merci ]
+> **Notifications de groupe**
+> Une alerte quand un ami ou un membre propose ou rejoint un groupe.
+> Modifiable dans Options > Parse Partout > Groupes.
+> [ Activer ]  [ Non merci ]
 
-- No toast before a « Oui ». Either answer closes the band for good, for the account.
+- No toast before a « Activer ». Either answer closes the band for good, for the account.
 - Closing the window is not an answer: the band is there at the next opening. No popup, no sound, no reminder in chat.
 - The option set on its own page first is an answer too: the band never shows, and leaves if it is showing.
-- « Oui » starts the toast there and then; the listings already on the page don't toast.
+- « Activer » starts the toast there and then; the listings already on the page don't toast.
 
 The toast's rules:
-- **What is new:** a **group that becomes listed**: its GUID not in the session's seen set. Not its listing id, which an
-  edit or a relist may change. A seen group stays seen until it is absent from complete reads for 10 min. A read
-  that is unavailable or met a secret changes nothing in the set.
+- **What is new:** a **listing just made**: a group's GUID not in the session's seen set, or a seen group whose listing has
+  another id **and** was made after the last one (Retail tells each new queue id; whether an edit changes the id on Forever
+  isn't measured, but it keeps the age). A seen group stays seen until it is absent from complete reads for 10 min. A read
+  that is unavailable or met a secret changes nothing.
 - **Posted while we listen:** a new group is told only if its listing's `age` is under 120 s **and** no greater than the time
   since the login, the last loading screen or the option's turning on. So a listing older than a `/reload` stays silent
   however late the client learns of it.
@@ -157,14 +159,41 @@ The toast's rules:
   a group is **pending**, not seen: each later read (`LFG_LIST_SEARCH_RESULT_UPDATED` asks for one) tries again, and it is
   judged by the rule above once its age and a person we know can both be read. Told or refused, it is then seen. Still
   without them 120 s after its first sighting, or gone from the data, it is dropped in silence.
-- **When the toast is turned on** (« Oui » or the option), every group GUID already in the data is seen at once, details or
+- **Told late:** the 120 s hold at the telling too, so a listing held through a long fight is dropped. One whose details vanish while it
+  waits is pending again.
+- **When the toast is turned on** (« Activer » or the option), every group GUID already in the data is seen at once, details or
   not: nothing that was there toasts later. A login or a loading screen needs no such step, the age rule covers it.
 - **When:** `DELAY` = 5 s after it is first seen, if a fresh read still has it. Held in combat and loading screens, then
   checked again. Dropped, and marked seen, in a group or an instance.
 - **How often:** at most one a minute; several waiting are one toast, « et 2 autres ».
-- **The look:** the board's glass toast, one slot above it, so the two never cover each other. Only the frame's building
-  and place are shared; the board's rules, portrait and tokens stay its own. A click opens the page on that row; in combat, with the window
-  closed, it says so and stays.
+- **The look:** Retail's own toast over the chat box (the owner, 2026-12-30, instead of the board's glass): the social button
+  becomes a group button with the number of groups, a bar beside it, then it is the social button again (0.4 s fades), with the
+  `quickjoin-*` atlases, the light and the sound of `QuickJoinToast.xml`. Blizzard's `QuickJoinToastButton` is there on
+  Forever (the owner's screenshot, GlassChat dressing it), only its toast is silent. Ours is one frame laid over it, never
+  a change to it or its skin; where it is hidden, on Blizzard's chat alerts (`ChatAlertFrame`).
+  One line: « Armel Corbeau propose « Stratholme » +2 activités », or « +1 autre groupe » when several came together.
+  **Whose name:** Retail's order, a Battle.net friend, a friend, a guildmate, then alphabetical; the request still goes through
+  the leader when we know them (section 5). **What it says:** « propose » only of the leader, on a new listing; « a rejoint » only of someone
+  we saw join; else just « Bastien Lune · Stratholme ». Too long for the bar, it loses « +2 activités » first. The others we know are in the row's tooltip, on hover (no Retail "+3", the owner). It fades after 10 s, never
+  under the pointer. A click opens the page with that group picked; in combat, with the window closed, it says so and stays.
+- **Someone joining** (the owner, 2026-12-30; Retail doesn't): a friend or a guildmate who appears in a group we already saw, with
+  room, is told: « Armel Corbeau a rejoint « Stratholme » ». Each group's member GUIDs are kept for the session, so nobody
+  is told twice, nor a leave and a return. Who arrived is kept until told or 120 s old, also while the listing's details
+  can't be read; at the telling, the first to come among those still there is named. In a group found less than 5 s ago nobody
+  « a rejoint »: its members may still be coming in. An **older listing we only discover** is told as « Bastien Lune · Stratholme »: they
+  may have joined it a while ago. Both only after 60 s of listening (login, loading screen, turning on): before, the client may
+  still be filling in what was there. **One toast per group in 10 min**, whatever it says: a raid filling up with guildmates is
+  one toast. Not when it is full (`GetActivityInfoTable().maxNumPlayers`, the largest of its activities) or they have left
+  by then. Not measured: how fast the client tells of a member's joining.
+- **Kept from Retail or not** (its code read by GPT and checked in `wow-ui-source`, `live` 71586): Retail ranks groups by a score
+  and shows them one after the other, with no fixed gap; ours are merged, one a minute, and held in combat (the owner).
+- **On hover:** the page's own tooltip (activities, leader, age, « 4/5 joueurs » when the activity's size is known, each member's
+  level and role icon as in the group finder's own; **where they are**, for the people we know, from the roster and the friends lists, and the
+  leader, from the listing: the client tells no other member's place, and we never send a /who. One line each, as « Bastien Lune · Orgrimmar · Niv. 60 »
+  and the icon, a dash for a place not told; in a raid, beside the leader and the people we know), then in green « Cliquez pour voir le groupe. »: the click never asks for anything.
+- **It never gets in the way:** it moves when Battle.net's toast or the social button comes or goes, and lets the pointer
+  through in quick keybind mode, where the social button takes its key by the hover.
+- **Not while the page is open:** what appears then is seen, and never told.
 - It is not the board's toast (#75): that one is for what guildmates post on our board.
 
 ## 7. Settings
@@ -173,7 +202,7 @@ On the page « Groupes », its own panel « Rejoindre »:
 - `quickJoin`, « Voir les amis et les membres en recherche de groupe », **on** by default: the kill switch.
 - `quickJoinToast`: **unset until answered**, which counts as off. `true` or `false` once the player answers or ticks the
   option, and a `false` is saved. So it has no entry in `DEFAULTS`: saved values equal to the default are dropped at the
-  login, a « Non » among them, and the question would come back.
+  login, a « Non merci » among them, and the question would come back.
 - `quickJoinSound`, **off**.
 
 **Off is inert.** One check, `Live.On()` (the setting, and not native), guards every entry: the tab, `/pp rejoindre`, a
@@ -203,12 +232,12 @@ its row and « Chuchoter ».
 
 1. **PR A** (built 2026-12-30), `SocialTab.lua` and the three `PLUGIN_API` numbers: a pure refactor; the raid invites tab behaves as before.
 2. **PR B** (built 2026-12-30): the core, the live side, the page, the request, the settings, the demo.
-3. **PR C**: the toast and its question, together: the question never ships before what it turns on.
+3. **PR C** (built 2026-12-30): the toast and its question, together: the question never ships before what it turns on.
 
 Each with its tests (the core's in `tests/test_quick_join.lua`, the client's in `tests/test_quick_join_ui.lua`), mutated;
 README, CHANGELOG, both languages. PR C's include: a new group whose details arrive on a later read toasts once; the same
-group already there at the « Oui », its details arriving after, never does; details past 120 s, silent.
+group already there at the « Activer », its details arriving after, never does; details past 120 s, silent.
 
 **In game before the release:** two clients, the other character listed: the row, the tooltip, « S'inscrire » accepted,
 then declined; a listed group of two; in combat with the window open; both our tabs together; the toast once, not
-again after a `/reload`; the question answered « Non », then a full exit of the game: it doesn't come back.
+again after a `/reload`; the question answered « Non merci », then a full exit of the game: it doesn't come back.
