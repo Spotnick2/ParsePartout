@@ -95,12 +95,13 @@ local function tooltip(r)
     GameTooltip:SetText(row.names[1] and esc(row.names[1]) or L("QUICKJOIN_FINDER"), 1, 0.82, 0)
     for i = 2, #row.names do GameTooltip:AddLine(esc(row.names[i]), 1, 0.82, 0) end
     local named = {}
-    if d.leader then named[d.leader.name] = true end
     for _, m in ipairs(d.members) do named[m.name] = true end
+    local below = d.leader and named[d.leader.name]         -- the client may give the members without them
+    if d.leader then named[d.leader.name] = true end
     if d.leader then
         GameTooltip:AddLine(" ")
         local who = PP.Annuaire.Name(d.leader, true)
-        if #d.members > 0 then          -- their level and place are on their line below
+        if below then          -- their level and place are on their line below
             GameTooltip:AddLine(L("QUICKJOIN_LEADER", who), 1, 1, 1)
         else
             GameTooltip:AddDoubleLine(d.leader.level and L("QUICKJOIN_LEADER_LEVEL", who, d.leader.level) or L("QUICKJOIN_LEADER", who),

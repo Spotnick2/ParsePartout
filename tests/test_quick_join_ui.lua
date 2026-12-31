@@ -546,6 +546,12 @@ C_LFGList.GetSearchResultPlayerInfo = function(_, i)
 end
 row(1)._scripts.OnEnter(row(1))
 check(has(table.concat(GameTooltip._lines, "|"), "—|r   Niv. 58"), "  a dash for one whose place isn't told")
+C_LFGList.GetSearchResultPlayerInfo = function(_, i)
+    return i == 2 and { name = "Inconnue Brume", classFilename = "WARRIOR", level = 58, assignedRole = "TANK" } or nil
+end
+row(1)._scripts.OnEnter(row(1))
+tip = table.concat(GameTooltip._lines, "|")
+check(has(tip, "niveau 60") and has(tip, "Stratholme") and has(tip, "Inconnue Brume"), "  the leader missing from the members: their level and place stay at the top")
 C_LFGList.GetSearchResultPlayerInfo = infoOf
 zoned.size = 28
 Live.Read()
