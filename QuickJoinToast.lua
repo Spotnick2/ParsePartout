@@ -1,5 +1,5 @@
 -- QuickJoinToast.lua: a friend or a guildmate just got listed in the game's
--- group finder (#171, docs/QUICK-JOIN.md section 6): a toast, only after the
+-- group finder, or joined a group listed there that has room (#171, docs/QUICK-JOIN.md section 6): a toast, only after the
 -- player's « Activer » (the page asks once) or the option. What is new, and what
 -- stays silent, is the core's (QJ.Step); here, when it may show: 5 s after it
 -- was first seen, held in combat and loading screens, one a minute, never in
@@ -135,13 +135,15 @@ local function build()
 end
 
 -- A group's row, and how many more were waiting with it. The button's number
--- is every group on the page, as Retail's.
-function Toast.Show(row, others)
+-- is every group on the page, as Retail's. `join`: the GUID of who joined it;
+-- without, it was just listed.
+function Toast.Show(row, others, join)
     local f, P = build(), PP.QuickJoinPanel
     shown, f.row, f.age = row.guid, row, 0
-    local who = P.Person(QJ.Through(row) or row.known[1])       -- the others we know: the tooltip
+    local who = P.Person(join and QJ.Person(row, join) or QJ.Through(row) or row.known[1])     -- the others we know: the tooltip
     local tail = others == 1 and P.Grey(L("GROUPS_TOAST_MORE1")) or others > 1 and P.Grey(L("GROUPS_TOAST_MORE", others)) or P.More(row)
-    local text = row.names[1] and L("QUICKJOIN_TOAST", who, "|cffffffff" .. P.Activity(row) .. "|r") or L("QUICKJOIN_TOAST_BARE", who)
+    local key = join and "QUICKJOIN_TOAST_JOINED" or "QUICKJOIN_TOAST"
+    local text = row.names[1] and L(key, who, "|cffffffff" .. P.Activity(row) .. "|r") or L(key .. "_BARE", who)
     f.text:SetText(tail ~= "" and text .. " " .. tail or text)
     f.count:SetText(tostring(Live.Count()))
     place()
@@ -189,10 +191,10 @@ local function consider(m)
     if Live.Loading() or PP.API.InCombat() then return end      -- the end of either reads again
     local wait = lastShown and lastShown + Toast.GAP - now or 0
     if wait <= 0 then
-        local rows = QJ.Ready(watch, m, now)
+        local rows, joins = QJ.Ready(watch, m, now)
         if rows[1] then
             lastShown, wait = now, Toast.GAP
-            Toast.Show(rows[1], #rows - 1)
+            Toast.Show(rows[1], #rows - 1, joins[rows[1].guid])
             if PP.db.quickJoinSound then Toast.Sound() end
         end
     end

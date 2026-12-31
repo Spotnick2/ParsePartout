@@ -9,7 +9,7 @@ Release notes are in French first, then English.
   inscrits en ce moment dans la recherche de groupe du jeu, qu'ils aient l'addon ou non. Choisissez un groupe, puis
   **S'inscrire** pour demander à le rejoindre. Aussi avec `/pp rejoindre`. Pour le retirer : Options > **Groupes**.
 - **Soyez averti :** à la première ouverture de cet onglet, on vous demande si vous voulez une bannière au-dessus de la discussion
-  quand un ami ou un membre de la guilde cherche un groupe. Vous pouvez changer d'avis en tout temps dans Options > **Groupes**.
+  quand un ami ou un membre de la guilde cherche un groupe, ou en rejoint un qui a encore de la place. Vous pouvez changer d'avis en tout temps dans Options > **Groupes**.
 - **Les onglets de l'addon** ne paraissent plus sélectionnés avant votre premier clic, et un seul onglet à la fois l'est dans la
   fenêtre Social. Celui des invitations de raid a sa propre icône, un sac doré.
 
@@ -19,7 +19,7 @@ Release notes are in French first, then English.
   right now, whether they have the addon or not. Pick a group, then **Sign Up** to ask to join it. Also with
   `/pp join`. To remove it: Options > **Groups**.
 - **Be told:** the first time you open that tab, it asks whether you want a banner over the chat when a friend or a
-  guildmate looks for a group. You can change your mind at any time in Options > **Groups**.
+  guildmate looks for a group, or joins one that still has room. You can change your mind at any time in Options > **Groups**.
 - **The addon's tabs** no longer look selected before your first click, and only one tab at a time does in the Social window.
   The raid invites' has its own icon, a gold bag.
 

@@ -483,6 +483,26 @@ list(G.paul)
 WoW.inInstance = nil
 WoW.advance(10)
 check(not Toast.Shown(), "in an instance: not told, nor after")
+-- Someone joins one already listed.
+WoW.advance(61)
+groups = {}
+local joinedGroup = list(G.bo)
+WoW.advance(5.5)
+Toast.Hide()
+WoW.advance(601)
+table.insert(joinedGroup.members, G.ana)
+C_LFGList.GetActivityInfoTable = function() return { maxNumPlayers = 5 } end
+WoW.fire("SOCIAL_QUEUE_UPDATE", joinedGroup.guid, 1)
+WoW.advance(6.5)
+check(Toast.Shown() and has(text("text"), "Ana Vallon") and has(text("text"), "a rejoint « "), "a guildmate joins a listed group: told so")
+Toast.Hide()
+WoW.advance(601)
+table.insert(joinedGroup.members, G.paul)
+joinedGroup.size = 5
+WoW.fire("SOCIAL_QUEUE_UPDATE", joinedGroup.guid, 1)
+WoW.advance(6.5)
+check(not Toast.Shown(), "  not when that fills it")
+groups = {}
 -- Off.
 list(G.bo)
 WoW.advance(5.5)

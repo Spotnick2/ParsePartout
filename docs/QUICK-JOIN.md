@@ -137,7 +137,7 @@ invitation that comes back is the game's own window.
 opens, a band at its top, above the list, which stays usable:
 
 > **Notifications de groupe**
-> Recevez une notification lorsqu'un ami ou un membre de la guilde cherche un groupe.
+> Recevez une notification lorsqu'un ami ou un membre de la guilde cherche un groupe ou en rejoint un.
 > Modifiable dans Options > Parse Partout > Groupes.
 > [ Activer ]  [ Non merci ]
 
@@ -172,6 +172,13 @@ The toast's rules:
   One line: « Armel Corbeau propose « Stratholme » +2 activités », or « +1 autre groupe » when several came together. Never
   « a rejoint » (Retail's "joined"): what we tell is a new listing. The others we know are in the row's tooltip, on hover. It fades after 10 s, never
   under the pointer. A click opens the page with that group picked; in combat, with the window closed, it says so and stays.
+- **Someone joining** (the owner, 2026-12-30): a friend or a guildmate who appears in a group already listed, with room, is told too:
+  « Armel Corbeau a rejoint « Stratholme » ». Each group's member GUIDs are kept for the session, so nobody is told twice, nor
+  a leave and a return. The client shows us only the groups of people we know, so an old listing we discover means one of
+  them just joined it: told only after 60 s of listening (login, loading screen, turning on), as before that it is only the
+  client catching up. **One toast per group in 10 min**, listing or joining: a raid filling up with guildmates is one toast.
+  Not when it is full (`GetActivityInfoTable().maxNumPlayers`, the largest of its activities) or they have left by then.
+  Not measured: how fast the client tells of a member's joining.
 - **Not while the page is open:** what appears then is seen, and never told.
 - It is not the board's toast (#75): that one is for what guildmates post on our board.
 

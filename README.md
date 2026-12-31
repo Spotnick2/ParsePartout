@@ -388,7 +388,8 @@ inscrit. Passez la souris dessus pour voir le chef, son commentaire et les membr
 permet de chuchoter à ceux que vous connaissez.
 
 **Être averti.** À la première ouverture, l'onglet vous demande si vous voulez une bannière au-dessus de la boîte de
-discussion quand quelqu'un s'inscrit. Au plus une par minute, jamais en combat, en groupe ou dans une instance ; elle
+discussion quand quelqu'un s'inscrit, ou rejoint un groupe inscrit qui a encore de la place. Au plus une par minute, et une par
+dix minutes pour le même groupe ; jamais en combat, en groupe ou dans une instance ; elle
 s'efface après dix secondes, et un clic dessus ouvre l'onglet sur ce groupe. Le choix se change en tout temps dans
 Options > Parse Partout > **Groupes**, où un son peut l'accompagner.
 
@@ -1186,7 +1187,7 @@ for the leader, their comment and the members. Pick a group, then **Sign Up**: t
 decides. One request a minute to the same group. A right-click lets you whisper the people you know.
 
 **Being told.** The first time you open it, the tab asks whether you want a banner over the chat box when someone gets
-listed. At most one a minute, never in combat, in a group or in an instance; it fades after ten seconds, and a click on it
+listed, or joins a listed group that still has room. At most one a minute, and one every ten minutes for the same group; never in combat, in a group or in an instance; it fades after ten seconds, and a click on it
 opens the tab on that group. Change your mind at any time in Options > Parse Partout > **Groups**, where it can also
 play a sound.
 

@@ -17,7 +17,7 @@ Live.EVENTS = { "SOCIAL_QUEUE_UPDATE", "LFG_LIST_SEARCH_RESULT_UPDATED", "GROUP_
                 "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED",
                 "PLAYER_LEAVING_WORLD", "PLAYER_ENTERING_WORLD", "SOCIAL_UI_SOCIAL_QUEUE_SYSTEM_STATUS_UPDATED" }
 
-local model = { rows = {}, here = {}, secret = 0 }     -- the newest read
+local model = { rows = {}, here = {}, members = {}, secret = 0 }     -- the newest read
 local sent = {}                             -- requests: group GUID -> GetTime()
 local gen = 0                               -- moved by a stop: an older timer does nothing
 local watching, pending = false, false
@@ -102,7 +102,8 @@ local function deps()
         end,
         members = fnOf("C_SocialQueue", "GetGroupMembers"), queues = fnOf("C_SocialQueue", "GetGroupQueues"),
         has = fnOf("C_LFGList", "HasSearchResultInfo"), result = fnOf("C_LFGList", "GetSearchResultInfo"),
-        activity = fnOf("C_LFGList", "GetActivityFullName"), leader = fnOf("C_LFGList", "GetSearchResultLeaderInfo"),
+        activity = fnOf("C_LFGList", "GetActivityFullName"),
+        max = function(act) return C_LFGList.GetActivityInfoTable(act).maxNumPlayers end, leader = fnOf("C_LFGList", "GetSearchResultLeaderInfo"),
         member = fnOf("C_LFGList", "GetSearchResultPlayerInfo"), counts = fnOf("C_LFGList", "GetSearchResultMemberCounts"),
     }
 end
@@ -233,7 +234,7 @@ end
 function Live.Toggled()
     if not Live.On() then
         stop()
-        model, sent = { rows = {}, here = {}, secret = 0 }, {}
+        model, sent = { rows = {}, here = {}, members = {}, secret = 0 }, {}
     end
     PP.SocialTab.Place()
     Live.Follow()

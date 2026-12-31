@@ -32,6 +32,7 @@ local function deps()
              has = function(id) local h = byId[id].has; if h == nil then return true end; return h end,
              result = function(id) return byId[id].result end,
              activity = function(a) return ({ "Scholomance", "Stratholme" })[a] end,
+             max = function(a) return ({ 5, 10 })[a] end,
              leader = function(id) return byId[id].leaderInfo end,
              member = function(id, i) return byId[id].roster and byId[id].roster[i] end,
              counts = function(id) return byId[id].counts end }
@@ -168,7 +169,7 @@ m = step(W, { b = group(2, { age = 0 }) }, 1020)
 eq(told(W, m, 1100), "", "  once, even relisted")
 -- What is too old, or older than our listening.
 W = listening()
-m = step(W, { a = group(1, { age = 121 }) }, 2000)
+m = step(W, { a = group(1, { age = 121 }) }, 2000, 1950)
 eq(told(W, m, 3000), "", "a listing over 2 minutes old: silent")
 W = listening()
 m = step(W, { a = group(1, { age = 60 }) }, 1030, 1000)
@@ -249,5 +250,69 @@ eq(told(W, m, 1205), "a", "another queue first, then the finder: new when it is 
 W = listening()
 m = step(W, { a = group(1, { age = 1, canJoin = false }), b = group(2, { age = 2 }), c = group(3, { age = 1 }) }, 1010)
 eq(told(W, m, 1015), "c b", "several: the newest first, not one that takes nobody")
+
+-- Someone joins a group already listed.
+local function joins(w, mm, now)
+    local rows, who = QJ.Ready(w, mm, now)
+    return rows[1] and (rows[1].guid .. " " .. tostring(who[rows[1].guid])) or ""
+end
+local function with(members, o)
+    o = o or {}
+    o.members, o.age, o.size = members, o.age or 300, o.size or #members
+    return { a = group(1, o) }
+end
+W = QJ.NewWatch(true)
+step(W, with({ "p1" }), 1000)
+m = step(W, with({ "p1", "p2" }), 1100)
+eq(QJ.NextDue(W), 1105, "a friend joins a listed group: due")
+eq(joins(W, m, 1105), "a p2", "  told, by their name")
+m = step(W, with({ "p1", "p2", "p3" }), 1200)
+eq(joins(W, m, 1300), "", "another soon after: one toast a group in 10 minutes")
+step(W, with({ "p1", "p3" }), 1800)
+m = step(W, with({ "p1", "p2", "p3" }), 1900)
+eq(joins(W, m, 1950), "", "back after leaving: nothing new")
+W = QJ.NewWatch(true)
+step(W, with({ "p1" }), 1000)
+m = step(W, with({ "p1", "x" }), 1100)
+eq(joins(W, m, 1200), "", "a stranger joins: nothing")
+m = step(W, with({ "p1", "x", "p2" }, { size = 5 }), 1300)
+eq(joins(W, m, 1305), "", "a friend, but it is full now: nothing")
+W = QJ.NewWatch(true)
+step(W, with({ "p1" }), 1000)
+m = step(W, with({ "p1", "p2" }, { size = 5, acts = { 1, 2 } }), 1100)
+eq(joins(W, m, 1105), "a p2", "  the largest of its activities decides")
+W = QJ.NewWatch(true)
+step(W, with({ "p1" }), 1000)
+m = step(W, with({ "p1", "p2" }, { size = 5, acts = { 3 } }), 1100)
+eq(joins(W, m, 1105), "a p2", "  a size the client doesn't give: no limit")
+W = QJ.NewWatch(true)
+step(W, with({ "p1" }), 1000)
+step(W, with({ "p1", "p2" }), 1100)
+m = step(W, with({ "p1" }), 1104)
+eq(joins(W, m, 1105), "", "gone again before it is told: nothing")
+W = QJ.NewWatch(true)
+step(W, with({ "p1" }), 1000)
+step(W, with({ "p1", "p2" }), 1100)
+m = step(W, with({ "p1", "p2" }), 1220)
+eq(joins(W, m, 1220), "", "held over 2 minutes: nothing")
+W = QJ.NewWatch(true)
+step(W, with({ "p1" }), 1000)
+step(W, with({ "p1", "p2" }), 1100)
+lost = group(1)
+lost.info = nil
+m = step(W, { a = lost }, 1106)
+eq(tostring(QJ.NextDue(W)), "nil", "its details gone meanwhile: nothing left due")
+W = QJ.NewWatch(true)
+step(W, with({ "p1" }), 1000)
+step(W, with({ "p1", "p2" }), 1100, 0, true)
+m = step(W, with({ "p1", "p2" }), 1110)
+eq(joins(W, m, 1200), "", "joined while we were in a group ourselves: nothing after")
+-- They join a group of strangers: we only see it now.
+W = listening()
+m = step(W, with({ "p1" }), 1100, 1000)
+eq(joins(W, m, 1105), "a p1", "an old listing discovered: someone we know just joined it")
+W = listening()
+m = step(W, with({ "p1" }), 1059, 1000)
+eq(joins(W, m, 1105), "", "  not in the first minute of listening: the client catching up")
 
 done("test_quick_join")
