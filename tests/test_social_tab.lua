@@ -88,7 +88,7 @@ want.e = true
 ShowUIPanel(social)
 WoW.advance(0)
 Social.Add(e)
-eq(e.tab.Icon._atlas, "pp-test-atlas", "an atlas the client has: the tab's icon")
+eq(e.tab.activeAtlas, "pp-test-atlas", "an atlas the client has: the tab's icon")
 check(e.count ~= nil and not e.count:IsShown(), "  a count, hidden until set")
 e.tab._scripts.OnEnter(e.tab)
 eq(GameTooltip._lines[1], "écrit", "  its tooltip from a function")
@@ -96,6 +96,45 @@ check(lives > 0, "  told at a placement")
 lives = 0
 HideUIPanel(social)
 eq(lives, 1, "  and when the window hides")
+
+-- One tab looks selected at a time, Blizzard's or ours.
+local function lit()
+    local n = 0
+    for t in social:EnumerateTabs() do if t.SelectedTexture:IsShown() then n = n + 1 end end
+    local ours = 0
+    for _, o in ipairs({ e }) do if o.tab.SelectedTexture:IsShown() then ours = ours + 1 end end
+    return n .. "/" .. ours
+end
+WoW.atlases["pp-test-atlas-inactive"] = { width = 33, height = 33 }
+local g = spec("g", 5)
+g.atlas, g.counted = "pp-test-atlas", true
+want.g = true
+ShowUIPanel(social)
+WoW.advance(0)
+Social.Add(g)
+e = g
+eq(lit(), "1/0", "a tab just built: only Blizzard's is selected")
+eq(g.tab.Icon._atlas, "pp-test-atlas-inactive", "  ours with its inactive icon")
+Social.Show(g)
+eq(lit(), "0/1", "our page open: only ours")
+eq(g.tab.Icon._atlas, "pp-test-atlas", "  with its active icon")
+sx.feature()
+WoW.advance(0)
+eq(lit(), "0/1", "  still so after a rebuild")
+Social.Hide()
+eq(lit(), "1/0", "our page closed: Blizzard's selected one again")
+Social.Show(g)
+want.g = false
+Social.Place()
+eq(lit(), "1/0", "  also when its feature no longer wants its tab")
+want.g = true
+Social.Place()
+Social.Count(g, 3)
+check(g.count:IsShown() and g.count:GetText() == "3", "a count")
+eq(select(2, g.tab:GetFinalIconAnchorOffsets()), Social.LIFT, "  lifts the icon over it")
+Social.Count(g, 0)
+check(not g.count:IsShown() and select(2, g.tab:GetFinalIconAnchorOffsets()) == 0, "  none at 0, the icon back")
+HideUIPanel(social)
 
 -- A client without the tab template: recorded once, never offered, the other
 -- tabs unaffected.

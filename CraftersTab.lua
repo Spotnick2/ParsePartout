@@ -502,6 +502,7 @@ local function build(f)
     tab:SetCustomOnMouseUpHandler(function(_, button, upInside)
         if button == "LeftButton" and upInside then CraftersTab.Show() end
     end)
+    tab:SetChecked(false)       -- the template starts selected
     tab:Hide()
 
     page = CreateFrame("Frame", nil, f)

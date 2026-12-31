@@ -613,6 +613,8 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   opaque square), re-encoded with `magick <it> -alpha set -type TrueColorAlpha -compress none`.
 - **`Media\Biome_<key>.tga`, `Media\Durability.tga`** (#197): the ready check panel's biome icons (the compass for none)
   and its anvil, 64×64, Astra's set, unmodified.
+- **`Media\TabRaid.tga`**: the raid invites' tab on the Social window: the emblem as a flat gold bag, 64×64 with
+  transparency, GPT's drawing for the owner (2026-12-30), its black background removed.
 - **`Media\Bar_Frame_64.tga`, `Bar_RimLight_64.tga`, `Bar_Divider_8x64.tga`** (#231): the raid
   tools bar's icon frame, rim light and divider, unmodified from 123 (the owner's addon, MIT;
   LICENSE names them).

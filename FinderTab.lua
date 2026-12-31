@@ -313,6 +313,7 @@ local function build(f)
     tab.count = tab:CreateFontString(nil, "OVERLAY", rawget(_G, FinderTab.COUNT_FONT) and FinderTab.COUNT_FONT or "GameFontHighlight")
     tab.count:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -3, 4)
     tab.count:Hide()
+    tab:SetChecked(false)       -- the template starts selected
     tab:Hide()
 
     page = CreateFrame("Frame", nil, f)

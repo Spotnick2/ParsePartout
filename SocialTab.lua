@@ -38,7 +38,9 @@ Social.CONTENT = { "FriendsList", "RecentAlliesList", "QuickJoinFrame", "FriendR
 Social.MAX_LEVEL = 9000
 Social.WALK_DEPTH = 8
 Social.BG = { 0.06, 0.05, 0.04, 1 }
-Social.COUNT_FONT = "NumberFontNormal"   -- a tab's count, as FinderTab's
+-- A tab's count, as SocialUITabMixin's: centred under the icon, which it lifts.
+Social.COUNT_FONT, Social.COUNT_Y, Social.LIFT = "GameFontHighlightSmall", 6, 5
+Social.DIM = 0.6            -- our own icon on a tab not selected (Blizzard's have a second, duller atlas)
 
 local entries = {}          -- what Add was given, by order; each gets its `tab` and `page` when built
 local attached = false
@@ -73,9 +75,44 @@ local function topLevel(f)
     return best
 end
 
+-- A tab of ours selected or not, its icon with it.
+local function check(e, on)
+    e.tab:SetChecked(on)
+    if not e.tab.activeAtlas then
+        local v = on and 1 or Social.DIM
+        e.tab.Icon:SetVertexColor(v, v, v)
+    end
+end
+
+-- Blizzard's own tabs: none looks selected under a page of ours; the window's
+-- selected one again without it, as its RefreshTabStates does. SetChecked
+-- writes no field.
+local function natives(restore)
+    local f = window()
+    if not f then return end
+    for _, t in ipairs(pooled(f)) do
+        local data = t.tabData
+        if t.SetChecked then
+            t:SetChecked(restore and type(data) == "table" and data.tabType ~= nil and data.tabType == f.selectedTab or false)
+        end
+    end
+end
+
+-- Whether a page was open.
 local function close(e)
-    if e.page and e.page:IsShown() then e.page:Hide() end
-    if e.tab then e.tab:SetChecked(false) end
+    local was = e.page ~= nil and e.page:IsShown()
+    if was then e.page:Hide() end
+    if e.tab then check(e, false) end
+    return was
+end
+
+-- An entry's count on its tab, none at 0.
+function Social.Count(e, n)
+    if not e.count then return end
+    e.count:SetText(n > 99 and "99+" or tostring(n))
+    e.count:SetShown(n > 0)
+    local x, y = e.tab:GetFinalIconAnchorOffsets()
+    e.tab.Icon:SetPoint("CENTER", x, y)
 end
 
 -- The window shown, rebuilt or gone: the features that listen while it shows.
@@ -85,7 +122,9 @@ end
 
 -- Whichever page of ours is open.
 function Social.Hide()
-    for _, e in ipairs(entries) do close(e) end
+    local was = false
+    for _, e in ipairs(entries) do was = close(e) or was end
+    if was then natives(true) end
 end
 
 local function hookPooled(list)
@@ -109,16 +148,19 @@ local function build(e, f)
     end
     local ct = e.atlas and rawget(_G, "C_Texture")
     if type(ct) == "table" and ct.GetAtlasInfo and ct.GetAtlasInfo(e.atlas) then
-        t.Icon:SetAtlas(e.atlas)
+        -- The template's SetChecked swaps them.
+        t.activeAtlas = e.atlas
+        t.inactiveAtlas = ct.GetAtlasInfo(e.atlas .. "-inactive") and e.atlas .. "-inactive" or e.atlas
     else
         t.Icon:SetTexture(e.icon)
-        t.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
+        t.Icon:SetSize(33, 33)
     end
-    t.Icon:SetSize(30, 30)
     if e.counted then
-        e.count = t:CreateFontString(nil, "OVERLAY", rawget(_G, Social.COUNT_FONT) and Social.COUNT_FONT or "GameFontHighlight")
-        e.count:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -3, 4)
+        local x, y = t:GetIconAnchorOffsetsForTabArt()
+        e.count = t:CreateFontString(nil, "OVERLAY", Social.COUNT_FONT)
+        e.count:SetPoint("BOTTOM", x, Social.COUNT_Y)
         e.count:Hide()
+        t.GetFinalIconAnchorOffsets = function() return x, y + (e.count:IsShown() and Social.LIFT or 0) end
     end
     t:SetCustomOnMouseUpHandler(function(_, b, upInside)
         if b == "LeftButton" and upInside then Social.Show(e) end
@@ -145,6 +187,7 @@ local function build(e, f)
     page.bg:SetAllPoints(page)
     page.bg:SetColorTexture(unpack(Social.BG))
     e.tab, e.page = t, page
+    check(e, false)         -- the template starts selected
     e.build(page)
 end
 
@@ -183,7 +226,7 @@ function Social.Place()
     local f = window()
     local list = pooled(f)
     hookPooled(list)
-    local slot = #list
+    local slot, closed, open = #list, false, false
     for _, e in ipairs(entries) do
         if e.tab and e.shown() then
             local h = (list[1] and list[1]:GetHeight()) or e.tab:GetHeight() or 0
@@ -191,11 +234,13 @@ function Social.Place()
             e.tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, Social.SlotY(slot, h))
             e.tab:Show()
             slot = slot + 1
+            open = open or e.page:IsShown()
         elseif e.tab then
             e.tab:Hide()
-            close(e)
+            closed = close(e) or closed
         end
     end
+    if open or closed then natives(not open) end       -- a rebuild selected Blizzard's again
     tell()
 end
 
@@ -208,7 +253,8 @@ function Social.Show(e)
     local ok, top = pcall(topLevel, f)
     e.page:SetFrameLevel(math.min((ok and top or 500) + 1, Social.MAX_LEVEL))
     e.page:Show()
-    e.tab:SetChecked(true)
+    natives(false)
+    check(e, true)
     e.draw()
     return true
 end
@@ -234,8 +280,8 @@ end
 
 -- A feature's tab: { key (its failures' name), order (from the top), icon,
 -- tip (a Locale key, or a function giving the text), build(page), shown(),
--- draw() }, and if it wants them: atlas (the client's icon, else `icon`),
--- counted (a font string on the tab, `count`), window() (called at every
+-- draw() }, and if it wants them: atlas (the client's icon, its "-inactive"
+-- one when not selected, else `icon`), counted (Social.Count), window() (called at every
 -- placement and when the window hides). Placed at once when the window is
 -- there. Returns the entry: its `tab` and `page` once built.
 function Social.Add(e)

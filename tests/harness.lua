@@ -302,6 +302,10 @@ function newSocialUIFrame(opts)
             return active[i]
         end
     end
+    -- RefreshTabStates: the selected tab alone is checked.
+    local function states()
+        for _, t in ipairs(active) do t:SetChecked(t.tabData.tabType == f.selectedTab) end
+    end
     local function reset()
         for _, t in ipairs(active) do
             t:Hide()
@@ -313,17 +317,20 @@ function newSocialUIFrame(opts)
             if not t then
                 t = CreateFrame("Button", nil, f, "LargeSideTabButtonTemplate")
                 t:SetSize(43, 55)
-                t:SetScript("OnClick", function(self) B.selectedTab = self._index end)
+                t:SetScript("OnClick", function(self) rawset(f, "selectedTab", self._index); states() end)
                 made[#made + 1] = t
                 guard(t, "SocialUIFrame tab " .. #made)
             end
             t._index = i
+            rawset(t, "tabData", { tabType = i })
             t:ClearAllPoints()
             if i == 1 then t:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -122) else t:SetPoint("TOPLEFT", active[i - 1], "BOTTOMLEFT", 0, -3) end
             t:Show()
             active[i] = t
         end
+        states()
     end
+    f.selectedTab = 1
     f:SetScript("OnShow", function() reset() end)
     f:Hide()
     WoW.loadedAddOns["Blizzard_SocialUI"] = true

@@ -875,8 +875,14 @@ function GetFileIDFromPath(path) return WoW.fileIds[path] end
 WoW.templates.LargeSideTabButtonTemplate = unlessMissing(function(w)
     w.Icon = WoW.newWidget("Texture", w)
     w.SelectedTexture = WoW.newWidget("Texture", w)
-    w.SelectedTexture:Hide()
-    function w:SetChecked(on) self.SelectedTexture:SetShown(on == true) end
+    -- Shown until SetChecked(false), as the template has it.
+    function w:SetChecked(on)
+        local a = on and self.activeAtlas or not on and self.inactiveAtlas
+        if a then self.Icon:SetAtlas(a) end
+        self.SelectedTexture:SetShown(on == true)
+    end
+    function w:GetIconAnchorOffsetsForTabArt() return -3, 0 end
+    function w:GetFinalIconAnchorOffsets() return self:GetIconAnchorOffsetsForTabArt() end
     function w:SetCustomOnMouseUpHandler(fn) self.customMouseUpHandler = fn end
 end)
 function WoW.tabUp(tab, button, upInside)

@@ -13,7 +13,7 @@ local L = function(...) return PP.L(...) end
 local Tab = {}
 PP.CoreInviteTab = Tab
 
-Tab.ICON = "Interface\\AddOns\\ParsePartout\\Media\\Logo"
+Tab.ICON = "Interface\\AddOns\\ParsePartout\\Media\\TabRaid"
 Tab.ROW_H = 24              -- an online row (the UX pass, section 3)
 Tab.ROW_TWO = 38            -- ...with a second line (an alt's main, a result)
 Tab.ROW_OFF = 20            -- an offline row

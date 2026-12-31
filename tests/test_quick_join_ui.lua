@@ -118,7 +118,10 @@ eq(WoW.tells[#WoW.tells], "Paul Ombre", "  the whisper box on them")
 
 local join = T.page().join
 check(not join:IsEnabled(), "nothing picked: no request")
+row(2)._scripts.OnEnter(row(2))
+check(row(2).hover:IsShown(), "the pointer on a row lights its card")
 click(row(2))
+check(not row(2).hover:IsShown(), "  not on top of the pick's own light")
 check(row(2).picked:IsShown() and join:IsEnabled(), "a click picks the row")
 check(has(foot(), "Bo Tilleul"), "  and says whom it goes through")
 eq(#asked, 0, "  nothing asked yet")

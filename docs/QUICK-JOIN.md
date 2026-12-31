@@ -22,6 +22,8 @@ From the source (`wow-ui-source`, forever 71619; Retail's `Blizzard_QuickJoin` i
 - Blizzard's panel can't be shown as it is: for a finder listing its button calls `LFGListApplicationDialog_Show`, and
   its tooltip `LFGListUtil_SetSearchEntryTooltip`. Both are in `Blizzard_GroupFinder`, which Forever leaves out
   (`ExcludeLoadGameType: camelot`).
+- The tab wears the game's eye, its `-inactive` atlas when not selected, and its count centred under it; the rows are the
+  game's cards (`friends-card-quickJoin`), as `QuickJoinSocialView.xml`. Size and age on a row are ours.
 - Its row art is there: atlases `friends-card-quickJoin`, `friends-card-quickJoin-selected`, `socialqueuing-icon-group`,
   `friends-icon-tab-quickjoin`.
 

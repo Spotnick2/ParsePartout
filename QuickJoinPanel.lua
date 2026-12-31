@@ -14,7 +14,9 @@ PP.QuickJoinPanel = Panel
 
 Panel.ATLAS = "friends-icon-tab-quickjoin"      -- the game's own tab icon for it
 Panel.ICON = "Interface\\AddOns\\ParsePartout\\Media\\Logo"
-Panel.GROUP, Panel.HOVER, Panel.PICKED = "socialqueuing-icon-group", "socialqueuing-row-highlight", "socialqueuing-row-select"
+-- The cards of the game's own page (QuickJoinSocialView.xml) and its icon for a listed group (QuickJoin.lua).
+Panel.CARD, Panel.CARD_LIT, Panel.GROUP = "friends-card-quickJoin", "friends-card-quickJoin-selected", "socialqueuing-icon-group"
+Panel.GAP = 3               -- between two cards
 Panel.NAMES = 3             -- people named on a row; the others as "+2"
 Panel.LINE = 16             -- a line's height
 Panel.NAME_W = 150
@@ -129,18 +131,15 @@ local function rowFrame(i)
     if r then return r end
     r = CreateFrame("Button", nil, page.content)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    r.line = r:CreateTexture(nil, "BACKGROUND")
-    r.line:SetColorTexture(1, 0.82, 0, 0.12)
-    r.line:SetHeight(1)
-    r.line:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 4, 0)
-    r.line:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -4, 0)
+    r.card = r:CreateTexture(nil, "BACKGROUND")
+    r.card:SetAllPoints(r)
+    if not atlas(r.card, Panel.CARD) then r.card:SetColorTexture(1, 1, 1, 0.05) end
     for _, k in ipairs({ "hover", "picked" }) do
         local t = r:CreateTexture(nil, "BORDER")
-        t:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -1)
-        t:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 1)
-        if not atlas(t, k == "hover" and Panel.HOVER or Panel.PICKED) then t:SetColorTexture(1, 0.82, 0) end
+        t:SetAllPoints(r)
+        if not atlas(t, Panel.CARD_LIT) then t:SetColorTexture(1, 0.82, 0, 0.3) end
         t:SetBlendMode("ADD")
-        t:SetAlpha(k == "hover" and 0.35 or 0.45)
+        t:SetAlpha(k == "hover" and 0.5 or 1)
         t:Hide()
         r[k] = t
     end
@@ -153,7 +152,7 @@ local function rowFrame(i)
         r.names[n] = fs
     end
     r.icon = r:CreateTexture(nil, "ARTWORK")
-    r.icon:SetSize(18, 16)
+    r.icon:SetSize(20, 18)
     r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 8 + Panel.NAME_W + 4, -7)
     r.icon:SetShown(atlas(r.icon, Panel.GROUP))
     r.activity = font(r, "GameFontHighlight", "LEFT")
@@ -164,7 +163,7 @@ local function rowFrame(i)
     r.sub:SetPoint("TOPLEFT", r.activity, "BOTTOMLEFT", 0, -4)
     r.sub:SetPoint("RIGHT", r, "RIGHT", -8, 0)
     r:SetScript("OnEnter", function(self)
-        self.hover:SetShown(self.row ~= nil and not Live.Blocked(self.row))
+        self.hover:SetShown(self.row ~= nil and not Live.Blocked(self.row) and not self.picked:IsShown())
         tooltip(self)
     end)
     r:SetScript("OnLeave", function(self)
@@ -197,14 +196,14 @@ local function drawRow(r, row)
     r.sub:SetText(held and ("|cff20ff20" .. L("QUICKJOIN_ASKED") .. "|r") or grey(table.concat(bits, " · ")))
     r:SetAlpha((Live.Blocked(row) and not held) and 0.6 or 1)
     r.picked:SetShown(view.picked ~= nil and view.picked.guid == row.guid)
+    if r.picked:IsShown() then r.hover:Hide() end
     return math.max(#lines, 2) * Panel.LINE + 14
 end
 
 function Panel.Redraw()
     if entry and entry.count then
         local n = Live.On() and Live.Count() or 0
-        entry.count:SetText(tostring(n))
-        entry.count:SetShown(n > 0)
+        PP.SocialTab.Count(entry, n)
     end
     if not (page and page:IsShown()) then return end
     if not Live.On() then return PP.SocialTab.Hide() end
@@ -225,7 +224,7 @@ function Panel.Redraw()
         r:SetPoint("RIGHT", page.content, "RIGHT", 0, 0)
         r:SetHeight(h)
         r:Show()
-        y = y + h
+        y = y + h + Panel.GAP
     end
     for i = #m.rows + 1, #rows do
         rows[i]:Hide()
