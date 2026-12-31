@@ -32,6 +32,25 @@ end
 function AskLive.Core() return core end
 AskLive._frame = frame
 
+-- "!pp info" (#168): the addon's pages, for who doesn't have it or can't find
+-- them (CurseForge's search doesn't list the Armory pack, #84). Every client
+-- can answer; the words after it don't matter, so it's always one question.
+AskLive.URL = "https://www.curseforge.com/wow/addons/parse-partout"
+AskLive.ARMORY_URL = "https://www.curseforge.com/wow/addons/parse-partout-armurerie"
+function AskLive.InfoCommand()
+    return {
+        id = "info",
+        words = { "info", "infos" },
+        listening = function() return PP.db ~= nil and PP.db.infoAnswer ~= false end,
+        enabled = function() return true end,
+        key = function() return "1" end,
+        answer = function(_, maxBytes)
+            local line = PP.LComm("ASK_INFO", AskLive.URL, AskLive.ARMORY_URL)
+            return #line <= maxBytes and line or nil
+        end,
+    }
+end
+
 function AskLive.Start()
     if core then return end
     local Roster = PP.Roster
@@ -54,9 +73,10 @@ function AskLive.Start()
         listen = listen,
     })
     core.Add(PP.CraftersAsk.Command())
+    core.Add(AskLive.InfoCommand())
 end
 
--- A switch changed (craftersAnswer, crafters).
+-- A switch changed (craftersAnswer, crafters, infoAnswer).
 function AskLive.Toggled()
     if core then core.Toggled() end
 end

@@ -173,6 +173,11 @@ plan, which Codex reviewed to consensus (2026-12-02).
   offline main found under "Joueurs en ligne", seen in game). An alt the filters drop never
   reveals itself. An alt match shows its main with that alt open, without changing the saved
   expansion.
+  - **"Mon niveau ±5"** (#170, `.near`): characters **online now** within `Annuaire.NEAR` levels of the
+    one played, up to the cap (`NearRange`), the alt played and not its main. It implies online without
+    ticking that box, works the same at the cap, and follows a level gained (`PLAYER_LEVEL_UP`). In the
+    header counts it is a level filter. With four boxes, the level filter's label gives up its last word
+    (`FILTER_CAP_SHORT`) when the search box would go under `SEARCH_MIN`.
 
 The second view, the Aperçu (#294), has its own rules and checklist: `docs/APERCU.md`. The third, the raid
 progress (#165): `docs/PROGRESS-TAB.md`.

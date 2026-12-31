@@ -83,8 +83,9 @@ autres. Le main s'affiche alors en ligne, et son clic droit vise cet alt. Décoc
 personnage a sa propre ligne.
 
 **Chercher et filtrer.** La recherche trouve un personnage, un alt ou un métier (« alchimie »).
-Les filtres : **Joueurs en ligne**, **Afficher les mains** et **Niveau 60 uniquement** ; les
-en-têtes comptent alors les joueurs en ligne.
+Les filtres : **Joueurs en ligne**, **Afficher les mains**, **Niveau 60 uniquement** (« Niveau 60 » quand la
+place manque) et **Mon niveau ±5** : ceux qui jouent en ce moment un personnage à cinq niveaux du vôtre
+ou moins, alts compris. Les en-têtes comptent alors les joueurs en ligne.
 
 **Le clic droit** sur un joueur ouvre le menu du jeu (chuchoter, inviter, copier le nom...). Il marche
 aussi dans les tiroirs **Équipes** et **Versions**, en haut de la fiche de l'Armurerie, sur les artisans
@@ -302,6 +303,10 @@ avez vous-même l'addon et le pack, la réponse s'affiche dans votre propre disc
 jamais écrit dans la discussion de guilde. Personne ne répond depuis un combat, un donjon ou un
 raid, et la même question posée deux fois en une minute n'a qu'une réponse. L'option **Répondre aux !pp artisan de la
 guilde** (page Artisans et objets, cochée) retire votre addon des répondants.
+
+**Les liens de l'addon : `!pp info`.** De la même façon, un membre qui écrit `!pp info` dans la discussion de guilde
+reçoit en chuchotement les pages de Parse Partout et de Parse Partout Armurerie. L'option **Répondre aux !pp
+info de la guilde** (page Parse Partout, cochée) retire votre addon des répondants.
 
 Avant les composants, le tiroir dit ce que fait la recette (sa description, quand le jeu en a une :
 les enchantements, la fonte) et ce qu'elle **requiert** en plus : le poste (enclume, forge, métier
@@ -647,6 +652,7 @@ une option pour savoir ce qu'elle fait.
 | | **Afficher les nouveautés après une mise à jour** | coché |
 | | **Partager la version de l'addon avec la guilde** | coché |
 | | **Prévenir quand une version plus récente de l'addon est sortie** | coché |
+| | **Répondre aux !pp info de la guilde** | coché |
 | Guilde | **Afficher les mains** (aussi dans l'annuaire) | coché |
 | | **Afficher l'aperçu de la guilde** | coché |
 | | **Ouvrir la fenêtre de guilde sur l'annuaire** | décoché |
@@ -875,8 +881,9 @@ The main then shows online, and right-click on it acts on that alt. Unticked, ev
 its own row.
 
 **Search and filters.** The search finds a character, an alt or a profession ("alchemy"). The
-filters: **Online players**, **Show mains** and **Level 60 only**; the headers then count the
-players online.
+filters: **Online players**, **Show mains**, **Level 60 only** ("Level 60" when room is short) and
+**My level ±5**: whoever is playing a character within five levels of yours right now, alts included.
+The headers then count the players online.
 
 **Right-click** a player for the game's own menu (whisper, invite, copy the name...). It also works in
 the **Teams** and **Versions** drawers, at the top of the Armory sheet, on crafters and in **Raid invites**.
@@ -1080,6 +1087,10 @@ whisper, with the same line as Share; if you have the addon and the pack yoursel
 shows in your own chat. Nothing is ever written in guild chat. Nobody answers from combat, a
 dungeon or a raid, and the same question asked twice in a minute gets one answer. The **Answer the guild's !pp craft**
 option (Crafters and items page, ticked) takes your addon out of the answerers.
+
+**The addon's links: `!pp info`.** In the same way, a guildmate who types `!pp info` in guild chat is whispered the
+pages of Parse Partout and Parse Partout Armurerie. The **Answer the guild's !pp info** option (Parse Partout
+page, ticked) takes your addon out of the answerers.
 
 Before the materials, the drawer says what the recipe does (its description, when the game has
 one: enchantments, smelting) and what else it **requires**: the station (anvil, forge, loom…) and
@@ -1404,6 +1415,7 @@ option to learn what it does.
 | | **Show what's new after an update** | ticked |
 | | **Share the addon's version with the guild** | ticked |
 | | **Tell me when a newer version of the addon is out** | ticked |
+| | **Answer the guild's !pp info** | ticked |
 | Guild | **Show mains** (also in the directory) | ticked |
 | | **Show the guild overview** | ticked |
 | | **Open the guild window on the directory** | unticked |

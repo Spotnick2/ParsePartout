@@ -70,7 +70,7 @@ function Ask.NewCore(d)
     local core = {}
     local commands, byId, byWord = {}, {}, {}
     local entries = {}          -- q -> { expires, asker, name, cmd, key, attempt, window }
-    local gen = 0               -- a loading screen, a switch off, a guild change: attempts end
+    local gen = 0               -- a loading screen, a guild change: every attempt ends
     local answers = {}          -- the times of our answers, the last RATE_SPAN
     local outbox, draining = {}, false
 
@@ -81,6 +81,11 @@ function Ask.NewCore(d)
             if e.expires <= now and not (e.window and not e.window.closed) then entries[q] = nil end
         end
     end
+
+    -- What an attempt and a queued whisper are made under: the session's
+    -- generation and the command's own, so one command's switch never ends
+    -- another's answer, whose claim the others already heard (Codex on #314).
+    local function stamp(cmd) return gen .. ":" .. (cmd.gen or 0) end
 
     local function holdoff(cmd, now) cmd.holdUntil = now + Ask.HOLDOFF end
 
@@ -106,14 +111,14 @@ function Ask.NewCore(d)
     local function drain()
         local job = table.remove(outbox, 1)
         if not job then draining = false; return end
-        if job.gen ~= gen or not able(job.cmd) then return drain() end
+        if job.gen ~= stamp(job.cmd) or not able(job.cmd) then return drain() end
         d.whisper(job.text, job.name)
         d.after(Ask.PACE, drain)
     end
 
     local function output(e, myGen)
         local now = d.now()
-        if myGen ~= gen or not able(e.cmd) then return end
+        if myGen ~= stamp(e.cmd) or not able(e.cmd) then return end
         local suffix = d.suffix() or ""
         local text = e.cmd.answer(e.key, Ask.MAX_BYTES - #suffix)
         if type(text) ~= "string" or text == "" or #text + #suffix > Ask.MAX_BYTES then return end
@@ -135,7 +140,7 @@ function Ask.NewCore(d)
         local a = e.attempt
         -- We are among the claimants only through our own echo (Comm's KEEP_ECHO):
         -- a claim of ours that never came back can't win (Codex F2).
-        if not a or a.gen ~= gen or a.dead or w.yield then return end
+        if not a or a.gen ~= stamp(e.cmd) or a.dead or w.yield then return end
         local winner
         if w.claimants[e.asker] then
             winner = e.asker
@@ -150,7 +155,7 @@ function Ask.NewCore(d)
     -- heard, the attempt ended, no longer able), now or from the queue (Codex F3).
     local function fire(e, a)
         local function still()
-            return a.gen == gen and not a.dead and not e.claimed and able(e.cmd)
+            return a.gen == stamp(e.cmd) and not a.dead and not e.claimed and able(e.cmd)
         end
         local text = PP.Wire.Encode(Ask.KIND, Ask.PROTOCOL, e.q)
         if not text then a.dead = true; return end
@@ -183,7 +188,7 @@ function Ask.NewCore(d)
         if not able(cmd) then return end
         local me = d.self()
         if not me then return end
-        local a = { gen = gen }
+        local a = { gen = stamp(cmd) }
         e.attempt = a
         d.after(guid == me and 0 or Ask.Delay(q, me), function() fire(e, a) end)
     end
@@ -231,7 +236,7 @@ function Ask.NewCore(d)
             local on = listening(cmd)
             if on and not cmd.wasListening then holdoff(cmd, now) end
             if not on and cmd.wasListening then
-                endAll()
+                cmd.gen = (cmd.gen or 0) + 1
                 for q, e in pairs(entries) do if e.cmd == cmd then entries[q] = nil end end
             end
             cmd.wasListening = on

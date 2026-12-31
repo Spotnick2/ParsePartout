@@ -7,10 +7,14 @@ ParsePartout.RELEASES = {
     {
         version = "1.17.0",
         fr = {
+            "• |cffe8b03aDes joueurs de votre niveau :|r dans l'annuaire, cochez |cffe8b03aMon niveau ±5|r pour voir qui joue en ce moment un personnage proche du vôtre, alts compris. Pratique pour une quête ou un donjon en montant de niveau.",
             "• |cffe8b03aLe clic droit sur un joueur, partout :|r le menu du jeu (chuchoter, inviter, copier le nom...) s'ouvre aussi dans le panneau |cffe8b03aÉquipes|r, sur la fiche de l'|cffe8b03aArmurerie|r, sur les |cffe8b03aartisans|r d'un objet et dans les |cffe8b03aInvitations de raid|r. Si le joueur est sur un alt, le menu vise cet alt.",
+            "• |cffe8b03a|cffa8d8f0!pp info|r :|r écrivez-le dans la discussion de guilde, et un utilisateur de Parse Partout vous chuchote les liens de l'addon et de l'Armurerie. Pratique pour qui ne l'a pas encore. Pour ne pas répondre : Options > |cffe8b03aParse Partout|r.",
         },
         en = {
+            "• |cffe8b03aPlayers around your level:|r in the directory, tick |cffe8b03aMy level ±5|r to see who is playing a character close to yours right now, alts included. Handy for a quest or a dungeon while levelling.",
             "• |cffe8b03aRight-click a player, everywhere:|r the game's menu (whisper, invite, copy the name...) now also opens in the |cffe8b03aTeams|r panel, on the |cffe8b03aArmory|r sheet, on an item's |cffe8b03acrafters|r and in |cffe8b03aRaid invites|r. If the player is on an alt, the menu acts on that alt.",
+            "• |cffe8b03a|cffa8d8f0!pp info|r:|r type it in guild chat, and one Parse Partout user whispers you the links to the addon and the Armory pack. Handy for anyone who doesn't have it yet. Not to answer: Options > |cffe8b03aParse Partout|r.",
         },
     },
     {

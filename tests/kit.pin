@@ -1,6 +1,6 @@
 # WowTestKit for these tests: the commit, and the client build to test against.
 # build: the client build whose API data the tests check against. It moves at an
 # Interface bump, or when a name a new build's diff changed needs its data.
-sha=3feed44db3befa87aae80613bf3f36d215d1d9a9
+sha=8ee68d72b0db3d7d992354cc4dafbfcf226546c1
 build=70790
 api=2

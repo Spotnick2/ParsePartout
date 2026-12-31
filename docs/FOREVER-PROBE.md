@@ -84,6 +84,8 @@ timeout records a FAIL).
 | **M13**, what run #844 left open (the rest: Measured, below): a plain member's clicks **out of combat** (run #844's "member" was still assistant: handing the lead keeps it); the bar shown again when invited back and the group converted to a raid (step 53 read it while still a party); `DoReadyCheck` and `DoCountdown` from an assistant **in combat** | The raid tools bar (#206): its tooltips and greying, its re-show, « Appel » and « Pull » in a fight. | the bar's own in-game check (RAID-HELPERS.md 8.6) |
 | **M16b**, what the raid night left open: the report works in the raid (the owner, 2026-12-20) and at a dungeon's ready check (the owner, 2026-12-20); a member in another zone, and the automatic `READY_CHECK` path (a check from the raid frame or `/readycheck`, not « Appel » or « Buffs »), weren't noted | The report's « unknown » rule across a zone, and its automatic post in an instance (#205). | the report's next raid nights |
 | **M2b**, what the second raid night left open (the rest: Measured, below): `preempted` true, and the order of the events when a second ready check starts during the first | Nothing waits for it: the leader's panel (#205, RAID-HELPERS.md 13) doesn't read `preempted`. | two clients in a group, if a feature needs it |
+| **M17** A guildmate in the game's own group finder. In a search's results: is `numGuildMates` filled, does it count the leader, do the leader's and members' names match the roster, is any of it secret. Through Quick Join (`C_SocialQueue`): is the system on, is its tab ruled out (`DisableQuickJoin`), and does it list a guildmate's group without a search. Names of non-leaders are readable in results (GlassPearls' LFGWhoProbe, 71139). | #171: mark Blizzard's rows, or rebuild Quick Join's list for the guild. Neither: closed. | chercheur procedure |
+| **M18** Our own "Request to Join" for a finder listing. Blizzard's Quick Join opens `LFGListApplicationDialog`, whose addon Forever leaves out (`ExcludeLoadGameType: camelot`). Do `C_SocialQueue.RequestToJoin` or `C_PartyInfo.RequestInviteFromUnit` reach the group's leader, and is the listing's dungeon readable without a search? | #171: Retail's Quick Join, friends and guildmates both (the owner, 2026-12-30). | rejoindre procedure |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -303,8 +305,7 @@ actions on two buttons.
 It asks: the skull on, then off, the targeting circle and the marker where clicked, the
 removal, Esc cancelling, Shift + key, « Effacer »'s clicks, and all of it in combat.
 
-Its tests: `tests/test_probe_marqueurs.lua`. The kit has no global override-binding functions
-yet (WowTestKit #157): the test file stubs them.
+Its tests: `tests/test_probe_marqueurs.lua`.
 
 **appel** (#205, M16, 14 steps; the owner's two clients in a party, this one the leader, out of
 an instance and of combat) measures what the ready check's report in raid chat needs. The
@@ -599,7 +600,50 @@ as its step is left. Its tests, `tests/test_probe_fiche.lua`.
 line longer than the blank name and "Passive"; 30 s at most), then compares them and saves the
 lines in `PartoutProbeDB.fiche.ranks2`.
 
+**chercheur** (#171, M17, 9 steps; the owner's other account's character listed in the finder, then a
+guildmate who isn't a group's leader if one can be had). The owner searches, the probe only reads:
+`C_LFGList`'s results on hand, and `C_SocialQueue`'s groups before any search, after the other
+character lists itself (polled for a minute) and in combat. Counts only: never a name, a GUID, a title
+or a comment. It never searches, applies, asks to join, invites or writes in chat. `/fp partout
+chercheur` reads both now. Its tests: `tests/test_probe_chercheur.lua`.
+
+**rejoindre** (#171, M18, 10 steps; the owner's other character alone and listed). It reads that listing
+without a search, then sends the two candidate requests, one per click, and asks what the other client
+showed. **A request only ever goes to a group whose every member and leader is the player's own
+character**, by this account's records or the addon's own evidence, never a guild note's link; checked again at the click; never while grouped or in combat.
+
 ## Measured
+
+### Our own "Request to Join" (#171): rejoindre, M18 (2026-12-30, 71619)
+
+Run #1373, the owner's two clients, the other character alone and listed. **Both ways reach the leader.**
+
+- **The listing reads without a search:** `HasSearchResultInfo` true for the queue's `lfgListID`,
+  `GetSearchResultInfo` gives its one activity, and `GetActivityFullName` its name. The queue's own `activityID` is nil.
+- **`C_SocialQueue.RequestToJoin(group, tank, healer, damage)`** returned true, from an addon's click. The leader's
+  client showed that the asker "has requested to join your group through Quick Join", under the asker's
+  **Battle.net name** (the two accounts are Battle.net friends). Left alone, it timed out.
+- **`C_PartyInfo.RequestInviteFromUnit(name, tank, healer, damage)`**: the leader saw "has requested to join your group"
+  under the asker's **character name**. Accepted, the asker was in the group.
+- Not measured: the first way accepted, the name a guildmate who is no Battle.net friend sees through it, a listed
+  group of several, a leader who isn't the listed player's own character, `autoAcceptQuickJoinRequests`.
+
+### A guildmate in the group finder, and Quick Join (#171): chercheur, M17 (2026-12-30, 71619)
+
+Run #1370, one client, the owner's other character listed alone in the finder. Counts only.
+
+- **Quick Join works though it says it is off.** `IsSystemSupported` and `IsSystemEnabled` false, the rule
+  `DisableQuickJoin` active, the guild club's box (`socialQueueingEnabled`) false; yet `GetAllGroups()` gave 1 group
+  before that character listed itself and 2 after, with no search from this client, and `GetAllGroups(true, true)` 5
+  groups, 7 members, every one in the roster. `SOCIAL_QUEUE_UPDATE` fires. Nothing was secret, out of combat.
+  A switched-off system may stop any day.
+- **Not known yet: the guild, or friends?** Quick Join also lists friends, and that run didn't tell them apart. A
+  member's `clubId` was always nil, which says nothing: Blizzard's own code knows a guildmate by `IsGuildMember`.
+  `/fp partout chercheur` now counts the guildmates who are no friend, and the listings readable without a search.
+- **The finder's results name guildmates.** `numGuildMates` filled and never secret: 1 on the guildmate's listing (so
+  it counts the leader), 0 on 24 others, the same as the names matched with the roster on all 25. Every leader (25)
+  and member (28) had a readable name.
+- Not measured: a guildmate who isn't the leader, combat.
 
 ### The second raid night (#194): raidsoir, M2b M8b M10b (2026-12-22, 71619)
 
