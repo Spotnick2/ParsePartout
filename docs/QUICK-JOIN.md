@@ -58,7 +58,7 @@ In the main addon, not a plugin: it is small, and sends nothing until a click.
 | `QuickJoinDemo.lua` | `/pp demo rejoindre` (dev builds): invented groups, nothing sent |
 
 **`SocialTab.lua`:** `CoreInviteTab.lua` places its tab in the slot under Blizzard's last pooled tab. A second tab of ours
-needs that same slot, so one file owns the slots: `SocialTab.Add{ order, build, shown }`. Quick Join first, raid
+needs that same slot, so one file owns the slots: `SocialTab.Add{ key, order, icon, tip, build, shown, draw }`. Quick Join first, raid
 invites under it. One page of ours at a time. The rules are unchanged: no field of Blizzard's written, no method
 hooked, the pool recounted a frame after each rebuild. The raid invites' plugin loads later than the main addon, and
 adds its tab when it does: placed at once if the window is open, and `CoreLead.Refresh()` still places it again when
@@ -148,7 +148,6 @@ The toast's rules:
 - **Posted while we listen:** a new group is told only if its listing's `age` is under 120 s **and** no greater than the time
   since the login, the last loading screen or the option's turning on. So a listing older than a `/reload` stays silent
   however late the client learns of it.
-  The age's precision is measured with M19.
 - **Details that come late:** the client can give a group's GUID before its listing or its members' names (section 4). Such
   a group is **pending**, not seen: each later read (`LFG_LIST_SEARCH_RESULT_UPDATED` asks for one) tries again, and it is
   judged by the rule above once its age and a person we know can both be read. Told or refused, it is then seen. Still
@@ -190,11 +189,13 @@ It works outside Parse Partout too, for friends. Nothing is saved but the settin
 
 ## 9. Delivery
 
-Before PR B, one more probe run on the owner's two clients (M19): a request sent through a member who isn't the leader,
-in a listed group of two (three characters, so a third player's help: the asker, the member, the leader); and whether relisting keeps the group's GUID and resets `age`. **If the first fails, a group
-whose leader we don't know keeps its row, without the button**, and « Chuchoter » stays.
+**No probe run before PR B** (the owner, 2026-12-30: tested live, and fixed as we go; the addon's audience is small enough).
+So « S'inscrire » is offered on every listed group, whoever leads it. What only live use will tell: whether a request sent
+through a member who isn't the leader reaches the leader, whether a relist keeps the group's GUID and resets `age`, and
+how precise `age` is. If the first turns out not to work, a group whose leader we don't know loses the button and keeps
+its row and « Chuchoter ».
 
-1. **PR A**, `SocialTab.lua` and the three `PLUGIN_API` numbers: a pure refactor; the raid invites tab behaves as before.
+1. **PR A** (built 2026-12-30), `SocialTab.lua` and the three `PLUGIN_API` numbers: a pure refactor; the raid invites tab behaves as before.
 2. **PR B**: the core, the live side, the page, the request, the settings, the demo.
 3. **PR C**: the toast and its question, together: the question never ships before what it turns on.
 

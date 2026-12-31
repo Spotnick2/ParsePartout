@@ -1,25 +1,6 @@
--- CoreInviteTab.lua: the core invites' side tab and page on Blizzard's Social
--- window, SocialUIFrame (#107, docs/CORE-INVITE.md sections 5 and 13).
--- Measured on 71309 (docs/FOREVER-PROBE.md, the social procedure, M5):
---   - the side tabs are a pool rebuilt at every Reset() (the window's show,
---     SOCIAL_UI_SYSTEM_STATUS_UPDATED, the FeatureAvailabilityChanged
---     callback); the first hangs at the window's TOPRIGHT (0, -122), each next
---     one 3 px under the previous. Ours is our own LargeSideTabButtonTemplate
---     in the slot under the last pooled tab, placed again a frame after each
---     rebuild;
---   - the page is ours, over the content frames' rect (BattleNetBar's
---     bottom-left (0, 5) to the window's bottom-right (-2, 2)), one level
---     above the highest content frame; the window's tabs stay clickable;
---   - it closes on any pooled tab's click (the selected one included, which
---     Blizzard's SelectTab ignores: a HookScript on each pooled button, once
---     per button), on OpenToTabRequested and OpenToTabAndSideWindowRequested
---     (the Raid key, /raidinfo), on the window's hide, and when the plugin
---     loses its mode;
---   - nothing written in the taint log while Blizzard's Raid page was used
---     under ours.
--- Never a field of Blizzard's frames, never a hook on their methods:
--- HookScript, the window's callback registry (RegisterCallback, as
--- EventRegistry) and our own frames.
+-- CoreInviteTab.lua: the core invites' page on Blizzard's Social window
+-- (#107, docs/CORE-INVITE.md sections 5 and 13). Its side tab, the page's
+-- place, its level and what closes it are SocialTab.lua's, in the main addon.
 
 local _, ns = ...
 if not ns.ok then return end
@@ -33,12 +14,6 @@ local Tab = {}
 PP.CoreInviteTab = Tab
 
 Tab.ICON = "Interface\\AddOns\\ParsePartout\\Media\\Logo"
-Tab.TEMPLATE = "LargeSideTabButtonTemplate"
-Tab.SLOT_Y, Tab.SLOT_GAP = -122, 3          -- SocialUI.lua's SetUpNewTab (71309)
-Tab.CONTENT = { "FriendsList", "RecentAlliesList", "QuickJoinFrame", "FriendRequestsList", "RecruitAFriendFrame",
-                "RaidFrame" }
-Tab.MAX_LEVEL = 9000
-Tab.WALK_DEPTH = 8
 Tab.ROW_H = 24              -- an online row (the UX pass, section 3)
 Tab.ROW_TWO = 38            -- ...with a second line (an alt's main, a result)
 Tab.ROW_OFF = 20            -- an offline row
@@ -53,22 +28,14 @@ Tab.PICK_W = 150            -- the team dropdown
 Tab.CONTENT_W = 300         -- the list's width until the scroll frame has its own
 Tab.SENT_FOR = 120          -- s a row says "invité" or "suggéré" after its button (section 13)
 Tab.TICK = 0.25             -- s between two redraws while something counts down
-Tab.BG = { 0.06, 0.05, 0.04, 1 }
 
-local tab, page
-local attached = false
-local hooked = setmetatable({}, { __mode = "k" })
+local page, entry      -- the page once built; what SocialTab holds of ours
 local rows = {}             -- the list's row widgets, reused
 -- The page's own state: ticks the player changed ({ [guid] = bool }), the
 -- rows' own sends ({ [guid] = { at, what } }), the last refusal, the mode
 -- and team the page was drawn for (checked again at a click), the ended run
 -- the boxes were set from (seeded) and whether the player changed one since.
 local view = { ticked = {}, sent = {}, message = nil, drawn = nil, seeded = nil, touched = false }
-
-local function social()
-    local f = rawget(_G, "SocialUIFrame")
-    return type(f) == "table" and f or nil
-end
 
 local function mode()
     local CoreLead = rawget(PP, "CoreLead")
@@ -78,70 +45,7 @@ end
 
 function Tab.IsShown() return page ~= nil and page:IsVisible() end
 function Tab.Page() return page end
-function Tab.Button() return tab end
-
---------------------------------------------------------------------------------
--- The tab's slot and the page's level
---------------------------------------------------------------------------------
-
-local function pooled(f)
-    local list = {}
-    pcall(function() for t in f:EnumerateTabs() do list[#list + 1] = t end end)
-    return list
-end
-
--- The offset of the slot under n pooled tabs `h` high.
-function Tab.SlotY(n, h) return Tab.SLOT_Y - n * (h + Tab.SLOT_GAP) end
-
-local function topLevel(f)
-    local best = 0
-    local function walk(fr, depth)
-        local lvl = fr:GetFrameLevel()
-        if type(lvl) == "number" and lvl > best then best = lvl end
-        if depth < Tab.WALK_DEPTH then for _, c in ipairs({ fr:GetChildren() }) do walk(c, depth + 1) end end
-    end
-    for _, key in ipairs(Tab.CONTENT) do
-        local c = f[key]
-        if type(c) == "table" and c.GetFrameLevel then walk(c, 0) end
-    end
-    return best
-end
-
-function Tab.Hide()
-    if page and page:IsShown() then page:Hide() end
-    if tab then tab:SetChecked(false) end
-end
-
-local function hookPooled(list)
-    for _, t in ipairs(list) do
-        if not hooked[t] then
-            hooked[t] = true
-            t:HookScript("OnClick", function() Tab.Hide() end)
-        end
-    end
-end
-
--- Our tab under the last pooled one while the plugin has a mode; else gone,
--- and the page with it.
-function Tab.Place()
-    local f = social()
-    if not (f and tab) then return end
-    if not mode() then
-        tab:Hide()
-        Tab.Hide()
-        return
-    end
-    local list = pooled(f)
-    hookPooled(list)
-    local h = (list[1] and list[1]:GetHeight()) or tab:GetHeight() or 0
-    tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, Tab.SlotY(#list, h))
-    tab:Show()
-end
-
---------------------------------------------------------------------------------
--- What the page lists
---------------------------------------------------------------------------------
+function Tab.Button() return entry.tab end
 
 local function plain(v)
     if API.IsSecret(v) then return nil end
@@ -828,7 +732,7 @@ end
 function Tab.Redraw()
     if not (page and page:IsShown()) then return end
     local m, t = mode()
-    if not m then return Tab.Hide() end
+    if not m then return PP.SocialTab.Hide() end
     local team, fromNote = teamFor(m, t)
     view.drawn = { mode = m, team = team }
     local c = Live.Core()
@@ -971,40 +875,8 @@ end
 -- Building, showing, opening
 --------------------------------------------------------------------------------
 
-local function build(f)
-    local t, templated = API.SafeFrame("Frame", f, Tab.TEMPLATE, "Icon")
-    if not templated then
-        API.Fail("corelead tab", API.Text("COREINV_TAB_TEMPLATE"))
-        return false
-    end
-    tab = t
-    tab.Icon:SetTexture(Tab.ICON)
-    tab.Icon:SetSize(30, 30)
-    tab.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
-    tab:SetCustomOnMouseUpHandler(function(_, b, upInside)
-        if b == "LeftButton" and upInside then Tab.Show() end
-    end)
-    tab:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(L("COREINV_TAB_TIP"))
-        GameTooltip:Show()
-    end)
-    tab:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    tab:Hide()
-
-    page = CreateFrame("Frame", nil, f)
-    local bar = f.BattleNetBar
-    if type(bar) == "table" then
-        page:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 5)
-    else
-        page:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -60)
-    end
-    page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
-    page:EnableMouse(true)
-    page:Hide()
-    page.bg = page:CreateTexture(nil, "BACKGROUND", nil, -8)
-    page.bg:SetAllPoints(page)
-    page.bg:SetColorTexture(unpack(Tab.BG))
+local function build(p)
+    page = p
 
     -- The header (section 2): the title, the team on its right, the counts.
     page.title = font(page, "GameFontNormalLarge", "LEFT")
@@ -1107,66 +979,14 @@ local function build(f)
         elapsed = 0
         Tab.Redraw()
     end)
-    return true
 end
 
--- Attach to the Social window once (the plugin's load, or Blizzard_SocialUI's).
-function Tab.Attach()
-    if attached then return true end
-    local f = social()
-    if not f then return false end
-    if not build(f) then return false end
-    attached = true
-    f:HookScript("OnShow", function() C_Timer.After(0, Tab.Place) end)
-    f:HookScript("OnHide", function() Tab.Hide() end)
-    local ev = type(f.Event) == "table" and f.Event or {}
-    local function on(name, fn)
-        local ok, err = pcall(f.RegisterCallback, f, ev[name] or name, fn, Tab)
-        if not ok then API.Fail("corelead " .. name, err) end
-    end
-    on("FeatureAvailabilityChanged", function() C_Timer.After(0, Tab.Place) end)
-    on("OpenToTabRequested", function() Tab.Hide() end)
-    on("OpenToTabAndSideWindowRequested", function() Tab.Hide() end)
-    if f:IsShown() then Tab.Place() end
-    return true
-end
-
--- Our page, over Blizzard's content; false when it can't show now.
-function Tab.Show()
-    local f = social()
-    if not (f and page and f:IsShown() and mode()) then return false end
-    local ok, top = pcall(topLevel, f)
-    page:SetFrameLevel(math.min((ok and top or 500) + 1, Tab.MAX_LEVEL))
-    page:Show()
-    tab:SetChecked(true)
-    Tab.Redraw()
-    return true
-end
-
--- /pp meneur: the Social window (opened when shut, out of combat), then our
--- page a frame later, once Blizzard's own OnShow selected its tab. Prints why
--- not; true when on its way.
-function Tab.Open()
-    if not mode() then return false end
-    if not Tab.Attach() then API.Print(L("COREINV_NO_WINDOW")); return false end
-    local f = social()
-    if f:IsShown() then return Tab.Show() end
-    if API.InCombat() then API.Print(L("COREINV_NO_COMBAT")); return false end
-    local toggle = rawget(_G, "ToggleSocialUI")
-    local ok, err = pcall(toggle)
-    if not ok then
-        API.Fail("corelead open", err)
-        API.Print(L("COREINV_NO_WINDOW"))
-        return false
-    end
-    C_Timer.After(0, function() Tab.Show() end)
-    return true
-end
+-- /pp meneur: the Social window, then our page.
+function Tab.Open() return PP.SocialTab.Open(entry) end
 
 -- The plugin's mode or inputs changed: the tab placed or gone, the page redrawn.
 function Tab.Refresh()
-    if not attached then Tab.Attach() end
-    Tab.Place()
+    PP.SocialTab.Place()
     Tab.Redraw()
 end
 
@@ -1178,18 +998,12 @@ end
 Live.OnChange(function() Tab.Redraw() end)
 
 local frame = CreateFrame("Frame")
-frame:SetScript("OnEvent", function(_, event, name)
-    if event == "SOCIAL_UI_SYSTEM_STATUS_UPDATED" then
-        if attached then C_Timer.After(0, Tab.Place) end
-    elseif event == "ADDON_LOADED" and name == "Blizzard_SocialUI" then
-        Tab.Refresh()
-    elseif event == "GROUP_ROSTER_UPDATE" or event == "PARTY_LEADER_CHANGED" or event == "PLAYER_REGEN_DISABLED"
-        or event == "PLAYER_REGEN_ENABLED" then
-        Tab.Redraw()
-    end
-end)
-API.RegisterEvents(frame, { "SOCIAL_UI_SYSTEM_STATUS_UPDATED", "ADDON_LOADED", "GROUP_ROSTER_UPDATE",
-                            "PARTY_LEADER_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" })
+frame:SetScript("OnEvent", function() Tab.Redraw() end)
+API.RegisterEvents(frame, { "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "PLAYER_REGEN_DISABLED",
+                            "PLAYER_REGEN_ENABLED" })
+
+entry = PP.SocialTab.Add({ key = "corelead", order = 2, icon = Tab.ICON, tip = "COREINV_TAB_TIP", build = build,
+                           shown = function() return mode() ~= nil end, draw = function() Tab.Redraw() end })
 
 Tab._test = { view = view, rows = rows, reset = function()
     Tab.Reset()

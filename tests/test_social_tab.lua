@@ -1,0 +1,108 @@
+-- The host of our side tabs on the Social window (SocialTab.lua, #171,
+-- docs/QUICK-JOIN.md section 3): two tabs in the slots under Blizzard's, one
+-- page of ours at a time, a tab added late, inert until one is added. The raid
+-- invites' own tab through it: test_core_invite_ui.
+dofile("tests/wow_stubs.lua")
+dofile("tests/harness.lua")
+
+local social, sx = newSocialUIFrame()
+local PP = loadAddon()
+local Social = PP.SocialTab
+
+local function y(w) return select(5, w:GetPoint(1)) end
+local want, drawn = { a = true, b = true }, {}
+local function spec(key, order)
+    return { key = key, order = order, icon = "Interface\\Icons\\INV_Misc_QuestionMark", tip = "COREINV_TAB_TIP",
+             build = function(p) p.built = key end, shown = function() return want[key] end,
+             draw = function() drawn[#drawn + 1] = key end }
+end
+
+-- Nothing of ours until a feature adds a tab.
+local callbacks = 0
+local register = social.RegisterCallback
+rawset(social, "RegisterCallback", function(...) callbacks = callbacks + 1; return register(...) end)
+ShowUIPanel(social)
+WoW.advance(0)
+Social.Place()
+eq(callbacks, 0, "no tab added: nothing registered on the window")
+
+-- The second tab first (the raid invites' plugin can load before): placed at
+-- once in the open window, in the first slot; then the other takes that slot.
+local b = Social.Add(spec("b", 2))
+eq(callbacks, 3, "the first tab: the window's three callbacks, once")
+check(b.tab:IsShown(), "added with the window open: placed at once")
+eq(b.page.built, "b", "  its page built by the feature")
+eq(y(b.tab), Social.SlotY(4, 55), "  alone: the slot under Blizzard's 4")
+local a = Social.Add(spec("a", 1))
+eq(callbacks, 3, "a second tab: no second registration")
+eq(y(a.tab), Social.SlotY(4, 55), "a lower order: the first slot")
+eq(y(b.tab), Social.SlotY(5, 55), "  the other one moved a slot down")
+sx.setCount(6)
+sx.feature()
+WoW.advance(0)
+eq(y(a.tab) .. "/" .. y(b.tab), Social.SlotY(6, 55) .. "/" .. Social.SlotY(7, 55), "Blizzard's tabs rebuilt: both follow")
+
+-- One page at a time.
+WoW.tabUp(a.tab, "LeftButton", true)
+check(a.page:IsShown() and a.tab.SelectedTexture:IsShown(), "a's click: its page, its tab checked")
+eq(table.concat(drawn, " "), "a", "  drawn by its feature")
+WoW.tabUp(b.tab, "LeftButton", true)
+check(b.page:IsShown() and not a.page:IsShown(), "b's click: its page instead of a's")
+check(b.tab.SelectedTexture:IsShown() and not a.tab.SelectedTexture:IsShown(), "  one tab checked")
+sx.click(1)
+check(not b.page:IsShown() and not b.tab.SelectedTexture:IsShown(), "one of Blizzard's tabs: closed")
+WoW.tabUp(a.tab, "LeftButton", true)
+a.tab._scripts.OnEnter(a.tab)
+eq(GameTooltip._lines[1], PP.L("COREINV_TAB_TIP"), "the tab's tooltip: its own text")
+
+-- A feature that no longer wants its tab: gone, its page too, no hole left;
+-- the other's page untouched.
+want.a = false
+Social.Place()
+check(not a.tab:IsShown() and not a.page:IsShown(), "a no longer wanted: its tab and page gone")
+eq(y(b.tab), Social.SlotY(6, 55), "  b moves up")
+check(not Social.Show(a) and not Social.Open(a), "  and it can't be shown or opened")
+WoW.tabUp(b.tab, "LeftButton", true)
+Social.Place()
+check(b.page:IsShown(), "another placement leaves b's page open")
+HideUIPanel(social)
+check(not b.page:IsShown(), "the window's hide: closed")
+
+-- Open, from a slash command.
+want.a = true
+check(Social.Open(a), "Open with the window shut: on its way")
+WoW.advance(0)
+check(social:IsShown() and a.page:IsShown(), "  the window, then the page")
+check(Social.Open(b) and b.page:IsShown() and not a.page:IsShown(), "Open with the window shown: at once, a's page closed")
+HideUIPanel(social)
+WoW.combat = true
+newChat()
+check(not Social.Open(a) and not social:IsShown(), "Open in combat: the window stays shut")
+check(chatHas("Pas pendant un combat"), "  and says why")
+WoW.combat = false
+
+-- A client without the tab template: recorded once, never offered, the other
+-- tabs unaffected.
+local safe = PP.API.SafeFrame
+local tries = 0
+PP.API.SafeFrame = function(...) tries = tries + 1; return (safe(...)), false end
+local c = Social.Add(spec("c", 3))
+Social.Place()
+eq(tries, 1, "no template: one try")
+check(c.tab == nil and c.page == nil, "  no tab, no page")
+newChat()
+want.c = true
+check(not Social.Open(c), "  Open refuses")
+check(chatHas("n'est pas disponible"), "  and says so")
+PP.API.SafeFrame = safe
+
+-- The Social window loaded after us: the tab waits for it.
+SocialUIFrame = nil
+local PP2 = loadAddon()
+local d = PP2.SocialTab.Add(spec("a", 1))
+check(d.tab == nil, "no Social window yet: nothing built")
+newSocialUIFrame()
+WoW.fire("ADDON_LOADED", "Blizzard_SocialUI")
+check(d.tab ~= nil and d.page ~= nil, "  its addon loaded: built")
+
+done("test_social_tab")
