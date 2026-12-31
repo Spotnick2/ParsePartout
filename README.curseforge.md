@@ -196,9 +196,19 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.16.0
+## New in 1.17.0
 
-**The guild's raid progress**, from Warcraft Logs: the directory's new view (see above). It needs an up-to-date Parse
+**Right-click a player, everywhere.** The game's own menu (whisper, invite, copy the name) now also opens in
+the **Teams** panel, on the Armory sheet, on an item's crafters and in the raid invitations. If the player
+is on an alt, the menu acts on that alt.
+
+**Players around your level.** Tick **My level ±5** in the directory to see who is playing a character close to
+yours right now, alts included.
+
+**`!pp info` in guild chat.** One Parse Partout user whispers back the links to the addon and the Armory pack,
+for a guildmate who doesn't have them yet.
+
+1.16.0 brought these. **The guild's raid progress**, from Warcraft Logs: the directory's third view (see above). It needs an up-to-date Parse
 Partout Armurerie pack. **The raid bosses' loot**, shown to everyone who turned on the raid and dungeon
 helpers. **`!pp craft` without a link:** the item's full name is enough, in French or English. And after the question about sharing a
 core's bank, Exit Game is no longer blocked.
@@ -483,9 +493,19 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.16.0
+## Nouveau dans la 1.17.0
 
-**La progression de la guilde en raid**, d'après Warcraft Logs : la nouvelle vue de l'annuaire (voir plus haut). Elle demande
+**Le clic droit sur un joueur, partout.** Le menu du jeu (chuchoter, inviter, copier le nom) s'ouvre aussi dans
+le panneau **Équipes**, sur la fiche de l'Armurerie, sur les artisans d'un objet et dans les invitations de
+raid. Si le joueur est sur un alt, le menu vise cet alt.
+
+**Des joueurs de votre niveau.** Cochez **Mon niveau ±5** dans l'annuaire pour voir qui joue en ce moment un
+personnage proche du vôtre, alts compris.
+
+**`!pp info` dans la discussion de guilde.** Un utilisateur de Parse Partout chuchote en retour les liens de l'addon et de
+l'Armurerie, pour un membre de la guilde qui ne les a pas encore.
+
+La 1.16.0 a apporté ce qui suit. **La progression de la guilde en raid**, d'après Warcraft Logs : la troisième vue de l'annuaire (voir plus haut). Elle demande
 un pack Parse Partout Armurerie à jour. **Le butin des boss de raid**, montré à tous ceux qui ont activé les aides de
 raid et de donjon. **`!pp artisan` sans lien :** le nom complet de l'objet suffit, en français ou en anglais. Et après la
 question sur le partage de la banque d'un core, Quitter le jeu n'est plus bloqué.
