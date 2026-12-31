@@ -125,7 +125,8 @@ confirmation, it asks itself.
 unknown, none is passed. Retail asks in a dialog;
 Forever has none, and nobody has seen whether the leader is shown them.
 
-The call returns nothing, so the row only says « Demandé ». The client has no event for a refusal: after `HOLD`, a timer
+The call returns nothing, so the row only says « 4 joueurs · Demandé », the footer « Invitation demandée via Armel
+Corbeau. » and the tooltip counts the seconds down (« Vous pourrez refaire une demande dans 38 s. »). The client has no event for a refusal: after `HOLD`, a timer
 redraws and the row is selectable again. `HOLD` outlives a redraw or a closed page. Joining any group clears it all. The
 invitation that comes back is the game's own window.
 

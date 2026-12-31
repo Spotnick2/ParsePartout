@@ -31,7 +31,7 @@ Panel.REASONS = { held = "QUICKJOIN_WHY_HELD", closed = "QUICKJOIN_WHY_CLOSED", 
 
 local page, entry
 local rows = {}
-local view = {}        -- picked (the group, as it was drawn), message (the last refusal), focus (a group to pick and
+local view = {}        -- picked (the group, as it was drawn), message (the last refusal), asked (the last request: guid, who), focus (a group to pick and
                        -- bring in sight, from the toast), answered (the demo's question)
 
 local font = PP.Annuaire.Font
@@ -84,6 +84,12 @@ local function roleText(k, level)
     local icon = there and "|A:" .. ICONS[k] .. ":14:14|a"
     if level then return L("QUICKJOIN_LEVEL", level) .. " " .. (icon or L("GROUPS_ROLE_" .. k)) end
     return (icon and icon .. " " or "") .. L("GROUPS_ROLE_" .. k)
+end
+
+-- Why a group ({ guid }) can't be asked.
+local function reason(why, g)
+    if why == "held" then return L("QUICKJOIN_WHY_HELD", Live.Left(g)) end
+    return L(Panel.REASONS[why])
 end
 
 -- `r`: a frame with its `row` (a card, or the toast), and `hint`, what a click does.
@@ -139,7 +145,10 @@ local function tooltip(r)
         end
     end
     local why = Live.Blocked(row)
-    if why then GameTooltip:AddLine(L(Panel.REASONS[why]), 1, 0.6, 0.2, true) end
+    if why then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(reason(why, row), 1, 0.6, 0.2, true)
+    end
     if r.hint then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(L(r.hint), 0.1, 1, 0.1)
@@ -180,9 +189,14 @@ end
 
 function Panel.Ask()
     if not view.picked then return end
-    local ok, why = Live.Ask(view.picked)
+    local g = view.picked
+    local ok, why = Live.Ask(g)
     view.picked = nil
-    view.message = ok and "QUICKJOIN_ASKED_LINE" or Panel.REASONS[why]
+    if ok then          -- checked on this very read: they are in it
+        view.asked = { guid = g.guid, who = personText(QJ.Person(QJ.Find(Live.Model(), g.guid), g.person)) }
+    else
+        view.message = reason(why, g)
+    end
     Panel.Redraw()
 end
 
@@ -225,7 +239,17 @@ local function rowFrame(i)
     r.sub:SetPoint("RIGHT", r, "RIGHT", -8, 0)
     r:SetScript("OnEnter", function(self)
         self.hover:SetShown(self.row ~= nil and not Live.Blocked(self.row) and not self.picked:IsShown())
+        self.since = 0
         tooltip(self)
+    end)
+    -- The seconds left before asking again, counted down under the pointer.
+    r:SetScript("OnUpdate", function(self, dt)
+        if not (self.row and GameTooltip:IsShown() and GameTooltip:GetOwner() == self and Live.Held(self.row)) then return end
+        self.since = (self.since or 0) + dt
+        if self.since >= 1 then
+            self.since = 0
+            tooltip(self)
+        end
     end)
     r:SetScript("OnLeave", function(self)
         self.hover:Hide()
@@ -256,8 +280,8 @@ local function drawRow(r, row)
     local held = Live.Held(row)
     -- Without the details, the size is only the people we know: not said. Lighter, as the whole row is dimmed.
     local bits = { row.listed and Panel.Size(row) or "|cffd9d9d9" .. L("QUICKJOIN_WAITING") .. "|r" }
-    if agoText(row) then bits[#bits + 1] = agoText(row) end
-    r.sub:SetText(held and ("|cff20ff20" .. L("QUICKJOIN_ASKED") .. "|r") or grey(table.concat(bits, " · ")))
+    if held then bits[#bits + 1] = "|r|cff20ff20" .. L("QUICKJOIN_ASKED") elseif agoText(row) then bits[#bits + 1] = agoText(row) end
+    r.sub:SetText(grey(table.concat(bits, " · ")))
     r:SetAlpha((Live.Blocked(row) and not held) and 0.6 or 1)
     r.picked:SetShown(view.picked ~= nil and view.picked.guid == row.guid)
     if r.picked:IsShown() then r.hover:Hide() end
@@ -350,11 +374,13 @@ function Panel.Redraw()
     local bar = Live.Barred()
     page.join:SetText(L("QUICKJOIN_JOIN"))
     page.join:SetEnabled(view.picked ~= nil and bar == nil)
-    local say = ""
+    -- What was asked is said until it can be asked again; never a refusal, the client tells none.
+    local asked = view.asked and Live.Held(view.asked) and L("QUICKJOIN_ASKED_LINE", view.asked.who)
+    local say = view.message or asked or ""
     if #m.rows > 0 then
-        say = L(bar and Panel.REASONS[bar] or view.message or (through and "QUICKJOIN_THROUGH" or "QUICKJOIN_PICK"),
-            through and not bar and not view.message and personText(through) or nil)
-    elseif view.message then say = L(view.message) end
+        say = bar and L(Panel.REASONS[bar]) or view.message or through and L("QUICKJOIN_THROUGH", personText(through))
+            or asked or L("QUICKJOIN_PICK")
+    end
     page.foot.text:SetText(say)
 end
 
@@ -438,7 +464,7 @@ local function build(p)
         elapsed = 0
         Panel.Redraw()
     end)
-    page:HookScript("OnHide", function() view.picked, view.message, view.focus, view.answered = nil, nil, nil, nil end)
+    page:HookScript("OnHide", function() view.picked, view.message, view.asked, view.focus, view.answered = nil, nil, nil, nil, nil end)
 end
 
 -- guid: a group to pick and bring in sight.

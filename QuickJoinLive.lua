@@ -131,6 +131,8 @@ function Live.IsDemo() return demo ~= nil end
 function Live.Count() return #Live.Model().rows end
 function Live.Blocked(row) return QJ.Blocked(row, sent, GetTime()) end
 function Live.Held(row) return QJ.Held(sent, row.guid, GetTime()) end
+-- Seconds before that group can be asked again.
+function Live.Left(row) return math.max(1, math.ceil(QJ.HOLD - (GetTime() - (sent[row.guid] or 0)))) end
 function Live.Details(row) return row.details or QJ.Details(deps(), row) end
 -- What keeps the player from asking anyone now.
 function Live.Barred()
