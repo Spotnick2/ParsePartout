@@ -645,6 +645,22 @@ Run #1370, one client, the owner's other character listed alone in the finder. C
   and member (28) had a readable name.
 - Not measured: a guildmate who isn't the leader, combat.
 
+### The third raid night (#194): raidsoir, M2b M8b M10b again (2026-12-30, 71619)
+
+One of the owner's clients, a 20-player raid under master loot, 20:18 to 21:36: three bosses killed (3347, 3348, 3349)
+and five wipes, eight ends in all. The other client recorded nothing. Everything measured is as on 2026-12-22:
+
+- **M10b, `encounterUnitStatus`: empty again**, a plain table with no entry at all 8 ends (27 of 27 over the two nights).
+- **M8b:** the 8 RAID messages sent 10 s into a fight returned **11**, the lockdown true, no echo; the 8 sent 5 s after
+  the end returned **0**, each with its echo. **Still not measured:** another client's receipt.
+- **M2b:** `preempted` false at all 10 ends read (one check had begun before a `/reload` and the watcher armed again,
+  so its start is missing).
+- **A check's end past its time isn't rare:** of the 9 checks seen whole, three ended after their 35 s, at 35.4, 35.9 and
+  **37.4 s** (one of 19 on 2026-12-22, at 38.5 s).
+- **The auras:** plain at the ready checks, the first index raised in the boss snapshots kept.
+
+Beside the probe, the owner on #213's first real raid: the loot window showed at the kills.
+
 ### The second raid night (#194): raidsoir, M2b M8b M10b (2026-12-22, 71619)
 
 One of the owner's clients, a member without the lead, a 20-player raid, 19:28 to 23:08: eleven
