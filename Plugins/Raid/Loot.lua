@@ -78,6 +78,7 @@ function Loot.New(d)
     local C = {}
     local lists = {}                  -- the oldest first; one dropped is `gone`
     local home, before = {}, {}       -- [encounter]: homeOf; the kill before it, once over
+    local latest                      -- the last kill's homeOf, past the pull too
     local names, killed = {}, {}      -- [encounter]: its name as the client gave it; its kill { enc, at, time, wait, home }
     local owner = {}                  -- [source GUID]: whose it is, { enc, time, list }
     local current                     -- the last kill, until the next pull
@@ -133,13 +134,13 @@ function Loot.New(d)
         if not enc or success ~= 1 then return end
         if home[enc] and home[enc].time then over(enc) end
         local h = homeOf(enc)
-        h.time = d.time()
+        h.time, latest = d.time(), h
         current, pulled = { enc = enc, at = d.now(), time = d.time(), wait = {}, home = h }, false
         killed[enc], names[enc] = current, plain(name, "string")
         if h.list and #h.list.items > 0 then d.changed(h.list, true) end          -- a member told of it first
     end
     function C.Clear()
-        lists, home, before, killed, owner, current, pulled = {}, {}, {}, {}, {}, nil, false
+        lists, home, before, killed, owner, current, latest, pulled = {}, {}, {}, {}, {}, nil, nil, false
     end
 
     -- Whose loot a source is: its encounter and since when, or nil (section
@@ -181,7 +182,13 @@ function Loot.New(d)
         list = { enc = h.enc, zone = zone, sources = {}, size = 0, items = {}, said = {},
             chat = apart and {} or h.chat, got = apart and {} or h.got }
         if not apart then h.list = list end
-        lists[#lists + 1] = list
+        -- An earlier kill's, heard of only now: behind the last kill's, and never opened over it (merge).
+        list.late = h.time and h ~= latest or false
+        local at = #lists + 1
+        for i = list.late and #lists or 0, 1, -1 do
+            if lists[i] == latest.list then at = i end
+        end
+        table.insert(lists, at, list)
         if #lists > Loot.LISTS then table.remove(lists, 1).gone = true end
         return list
     end
@@ -245,7 +252,8 @@ function Loot.New(d)
             end
         end
         if old then d.changed(old, false) end
-        if changed then d.changed(list, fresh and (side == "mine" or not pulled)) end
+        local behind = list.late and latest.list and #latest.list.items > 0
+        if changed then d.changed(list, fresh and (side == "mine" or not pulled and not behind)) end
         return changed
     end
 

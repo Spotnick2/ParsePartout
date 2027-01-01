@@ -1660,7 +1660,8 @@ le butin : [objet] » (`CHAT_MSG_LOOT`, `LOOT_ITEM` and `LOOT_ITEM_SELF` up to t
 - **A list begun this way** has no zone UID yet (`?`); the first corpse of that kill gives it. A list is
   a kill's: the pull of the same boss ends it, and an old corpse stays with its own. What a member tells between that pull and
   this client's own kill event begins the new list, which the kill then takes, and opens. A message late by a pull goes to
-  the kill it dates itself from (a chest's or a shared add's carries the time), within 15 s.
+  the kill it dates itself from (a chest's or a shared add's carries the time), within 15 s;
+  a list it begins there is put behind the last kill's and opens nothing.
 - **Accepted:** a rare from trash looted in that time is listed under the boss; so is an item left on an earlier
   boss's corpse and taken after the next kill, which stays in its own list too. A boss's own corpse
   carries no time: first heard of after the next pull of that same boss, it joins the new list.

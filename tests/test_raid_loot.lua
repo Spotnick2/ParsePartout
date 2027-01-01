@@ -210,7 +210,7 @@ do  -- a pull
     z.core.Read()
     eq(z.changes[3].fresh, true, "  what the player opens is, a pull or not")
     z.core.Receive(Wire.Decode(Wire.Encode("BL", "1", ENC2 .. "@9000", guid(BOSS, "AA", 9), "101*1")))
-    eq(show(z), ENC .. "/9 100x1 101x1", "a corpse is one encounter's, whatever a message says")
+    eq(show(z, z.changes[3].list), ENC .. "/9 100x1 101x1", "a corpse is one encounter's, whatever a message says")
 end
 do  -- one chest, two kills: the same list everywhere, in any order
     local CHEST = guid(5, "AA", 7, "GameObject")
@@ -270,7 +270,7 @@ do  -- one chest, two kills: the same list everywhere, in any order
     eq(left(a), "", "  posted, for who had it right")
     eq(show(b, wrong), ENC2 .. "/7 100x1 102x1", "the other corpse stays where it was")
     eq(left(b, wrong), "102x1", "  its own copy posted, the rest to post")
-    eq(left(b), "", "  the chest's too, in its new list")
+    eq(left(b, b.changes[#b.changes].list), "", "  the chest's too, in its new list")
     a.core.Receive(Wire.Decode(Wire.Encode("BL", "1", ENC2 .. "@9999999", CHEST, "100*1")))
     a.core.Pull()
     eq(#a.core.Outgoing(), 0, "a pull: nothing said again")
@@ -646,6 +646,23 @@ do  -- what someone received, in the client's own words (#324)
         check(show(c, old):find("106x1", 1, true), "  late by a whole kill: still the old one's")
         c.core.Receive("BL", { "1", ENC .. "@" .. 5001 + clock, guid(6, "C5", 7, "GameObject"), "107*1" })
         eq(show(c, c.core.Newest()), ENC .. "/7 105x1 107x1", "  dated from this one: this one's")
+        clock = clock - 300
+    end
+
+    -- the first word of an earlier kill, once the next one's loot is listed: the same boss, or another
+    for _, enc in ipairs({ ENC, ENC2 }) do
+        c = client()
+        c.core.Kill(enc, "A", 1)
+        local a = 5000 + clock
+        c.core.Pull(ENC)
+        clock = clock + 300
+        c.core.Kill(ENC, "B", 1)
+        took(c, 105)
+        local said = #c.changes
+        c.core.Receive("BP", { "1", enc .. "@" .. a, guid(5, "C6", 7, "GameObject"), "105*1" })
+        eq(#c.changes, said + 1, "an earlier kill's first word, late: listed")
+        check(not c.changes[said + 1].fresh, "  opens nothing")
+        eq(show(c) .. " " .. left(c), ENC .. "/? 105x1 105x1", "  the last kill's still the newest, its loot not posted")
         clock = clock - 300
     end
 
@@ -1050,10 +1067,20 @@ do
     check(not up(), "told in the next fight: not opened")
     WoW.fire("ENCOUNTER_END", ENC, "Un", 1, 20, 1)
     eq(rows(), "|cffffffff|Hitem:104|hObjet 104|h|r", "  the kill opens it, its loot alone")
+    local killedAt = GetServerTime()
+    WoW.advance(300)
     WoW.fire("ENCOUNTER_START", ENC, "Un", 1, 20)
     WoW.fire("ENCOUNTER_END", ENC, "Un", 1, 20, 1)
     WoW.fire("CHAT_MSG_LOOT", "Bastien Roy reçoit le butin : " .. link(103) .. ".", "Bastien Roy")
     WoW.fire("CHAT_MSG_LOOT", "Vous recevez le butin : " .. link(112), "Aline Dubois")
+    -- the first word of the kill before, dated, with the same item: the window stays on this one
+    local before = rows()
+    receive(Wire.Encode("BP", "1", ENC .. "@" .. killedAt, guid(5, "C7", 7, "GameObject"), "103*1"), "RAID", "Bastien Roy")
+    eq(rows(), before, "the kill before, heard of late: the window stays")
+    SlashCmdList.PARSEPARTOUT("butin")
+    SlashCmdList.PARSEPARTOUT("butin")
+    eq(rows(), before, "  closed and opened again: the same")
+    check(panel().button:IsEnabled(), "  still to post")
     local n, bp = #WoW.sentChat, #sent("BP")
     press()
     eq(#WoW.sentChat, n + 1, "posted")
