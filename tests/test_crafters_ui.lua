@@ -1587,6 +1587,18 @@ do
     check(revision ~= nil and Panel._du().share:IsShown(), "  back")
 end
 
+-- A row's tooltip builds the people online alone.
+do
+    local C, built = PP.Crafters, 0
+    local real = C.People
+    C.People = function(list, d) built = built + #list return real(list, d) end
+    local row = Live.Catalogue().byKey.i7001
+    local c, names = Live.Counts(row), Live.OnlineNames(row)
+    C.People = real
+    check(c.online > 0 and #names > 0 and #C.CraftersOf(row, (Live.Index())) > built,
+        "the tooltip's names: " .. #names .. ", from " .. built .. " crafters, not all of them")
+end
+
 -- The kill switch: off is inert.
 local _, listRows = WoW.drawList(ui.list)
 Live.Counts(Live.Catalogue().byKey.i7001)

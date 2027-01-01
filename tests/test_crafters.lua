@@ -224,7 +224,15 @@ d.mine = nil
 -- guessed or not, some characters mine; recipes sharing crafters.
 math.randomseed(42)
 local function some(p) return math.random() < p end
-local differ, compared, litUp = 0, 0, 0
+local differ, compared, litUp, misnamed = 0, 0, 0, 0
+-- The names a row's tooltip takes (Live.OnlineNames).
+local function onlineNames(list)
+    local out = {}
+    for _, e in ipairs(list) do
+        if e.state == "online" or e.state == "alt" then out[#out + 1] = e.target and e.target.name or e.chars[1].name end
+    end
+    return table.concat(out, ",")
+end
 for _ = 1, 300 do
     local chars, mineSet, personsOf, latestOf, byArmory = {}, {}, {}, {}, {}
     for i = 1, 12 do
@@ -270,17 +278,19 @@ for _ = 1, 300 do
         mine = some(0.8) and function(guid) return mineSet[guid] end or nil,
         self = some(0.8) and function() return me end or nil,
     }
-    local count = C.Counter(ix2, d2)
+    local count, lit = C.Counter(ix2, d2)
     for _, spells in ipairs({ { 1 }, { 2 }, { 1, 2, 3 }, { 4, 5, 6 }, { 1 }, { 6, 1 } }) do
         local row = { spells = spells }
-        local _, want = C.People(C.CraftersOf(row, ix2), d2)
+        local all, want = C.People(C.CraftersOf(row, ix2), d2)
         local got = count(row)
         compared, litUp = compared + 1, litUp + want.online
         if got.online ~= want.online or got.total ~= want.total then differ = differ + 1 end
+        if onlineNames(C.People(C.CraftersOf(row, ix2, lit), d2)) ~= onlineNames(all) then misnamed = misnamed + 1 end
     end
 end
 eq(differ, 0, "the counter's numbers are People's, over " .. compared .. " rows")
 check(litUp > 1000, "  with people online among them")
+eq(misnamed, 0, "  the online ones alone: the same names, in the same order")
 
 -- A pack refused: the index freed, not only withheld.
 do
@@ -399,6 +409,16 @@ eq(keys(C.List(cat, { by = "level", desc = true }, ld)), "i5001,i5002,e40,i5003"
 eq(keys(C.List(cat, { by = "skill" }, ld)), "i5002,e40,i5001,i5003", "by the skill it's learned at, none last")
 eq(keys(C.List(cat, { by = "crafters", desc = true }, ld)), "e40,i5001,i5002,i5003", "by crafters, most first")
 eq(keys(C.List(cat, { by = "online", desc = true }, ld)), "e40,i5001,i5002,i5003", "by online, ties by name")
+do
+    local real, reads = ld.counts, 0
+    ld.counts = function(row) reads = reads + 1 return real(row) end
+    C.List(cat, { by = "crafters" }, ld)
+    ld.counts = function(row) return row.key == "i5002" and { online = 9, total = 9 } or { online = 0, total = 99 } end
+    eq(C.List(cat, { by = "online", desc = true }, ld)[1].key, "i5002", "by online: those online")
+    check(C.List(cat, { by = "crafters", desc = true }, ld)[1].key ~= "i5002", "  by crafters: everyone")
+    ld.counts = real
+    eq(reads, #cat.rows, "  each row's counts read once, not at each comparison")
+end
 eq(keys(C.List(cat, { desc = true }, ld)), "e40,i5002,i5001,i5003", "by name descending, a name still loading still last")
 eq(keys(C.List(cat, { by = "nonsense" }, ld)), "i5001,i5002,e40,i5003", "an unknown column sorts by name")
 ld.counts = function() return nil end

@@ -93,8 +93,8 @@ end
 
 -- The characters who know one of the row's recipes, each once, with their
 -- best skill among those recipes and the spells they know of it:
--- { { id, skill, spells = { ... } } }, in Armory-id order.
-function Crafters.CraftersOf(row, index)
+-- { { id, skill, spells = { ... } } }, in Armory-id order. keep(id): only those.
+function Crafters.CraftersOf(row, index, keep)
     local byId, out = {}, {}
     for _, spell in ipairs(row.spells) do
         local list = index and index[spell]
@@ -102,14 +102,14 @@ function Crafters.CraftersOf(row, index)
             for i = 1, #list, 2 do
                 local id, skill = list[i], list[i + 1]
                 local c = byId[id]
-                if not c then
+                if not c and (not keep or keep(id)) then
                     c = { id = id, skill = skill, spells = {} }
                     byId[id] = c
                     out[#out + 1] = c
-                elseif skill > c.skill then
+                elseif c and skill > c.skill then
                     c.skill = skill
                 end
-                c.spells[#c.spells + 1] = spell
+                if c then c.spells[#c.spells + 1] = spell end
             end
         end
     end
@@ -264,6 +264,7 @@ end
 -- The list's counts of the whole catalogue were 36 MB of garbage through
 -- People (docs/MEMORY-AUDIT.md). Who a character is and who is online is
 -- read once: a counter is for one index and one roster read, never kept longer.
+-- Second return: whether that Armory id's person counts as online.
 function Crafters.Counter(index, d)
     local OWN = {}                              -- the group of the player's own characters
     local groupOf, charOn, groupOn = {}, {}, {} -- by Armory id (group: false, not in the roster); by group
@@ -307,6 +308,10 @@ function Crafters.Counter(index, d)
             end
         end
         return { online = online, total = total }
+    end, function(id)
+        local group = groupOf[id]
+        if group == nil then group = resolve(id) end
+        return group and (groupOn[group] or charOn[id]) or false
     end
 end
 
@@ -425,13 +430,19 @@ function Crafters.List(cat, opts, d)
         end
         return k
     end
+    -- The counts read once a row, not at each comparison: 769,000 reads in one
+    -- step of the memoire run #1082.
+    local counted = {}
+    if by == "online" or by == "crafters" then
+        for _, row in ipairs(out) do
+            local c = d.counts(row)
+            counted[row] = c and (by == "online" and c.online or c.total) or nil
+        end
+    end
     local function value(row)
         if by == "level" then return row.level end
         if by == "skill" then return row.learn end
-        if by == "online" or by == "crafters" then
-            local c = d.counts(row)
-            return c and (by == "online" and c.online or c.total) or nil
-        end
+        return counted[row]
     end
     -- A name still loading sorts last in either direction.
     local function byName(a, b, desc)

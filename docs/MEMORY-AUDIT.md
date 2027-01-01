@@ -8,11 +8,11 @@
 > | 1. Category paths | One path per placement, copied only for a better match |
 > | 2. Guild chat | `CraftersLive.Unplaced`: a question places nothing |
 > | 3. List counts | `Crafters.Counter`, checked against `Crafters.People` on random guilds |
-> | 4. Idle club scan (#93) | `Roster.CLUB_GAP`: about once a minute, and at once for someone new or after a scan that failed. A profession learned or dropped usually shows after about a minute, longer with no roster event. The idle gain is expected, not measured |
+> | 4. Idle club scan (#93) | `Roster.CLUB_GAP`: about once a minute, and at once for someone new or after a scan that failed. A profession learned or dropped usually shows after about a minute, longer with no roster event. Measured: idle garbage 39.6 to 6.1 MB in 2 minutes |
 > | 5. Drawer and references | A pick draws the drawer once and keeps the list; the index, the counts and the drawer's rows are let go |
 > | Lower: bank, settings, directory, timers, board count | Done: the bank's fit once per snapshot, settings refreshed only on screen, the directory's list kept on an unchanged read, one expiry timer per deadline, one model per board redraw and recount, no buffs read for a closed leader's panel |
 > | Lower: Quick Join's read, the open ready check panels, the board's redraw each second | **Not changed**: the audit asks for a measure first |
-> | Measurement pass | The `memoire` procedure extended (rev 3). **Not run in game yet**, so no figure below is a client's after the fixes |
+> | Measurement pass | The `memoire` procedure extended (rev 3). Run in game before (rev 2) and after (rev 3): [FOREVER-PROBE.md](FOREVER-PROBE.md). It found two more costs, fixed: the list's tooltips, and the counts read at each comparison of a sort |
 >
 > Reviewed by Claude Fable 5.2 (design and code) and by gpt-6.3-astra (code).
 >

@@ -155,7 +155,7 @@ plan, which Codex reviewed to consensus (2026-12-02).
   which type hides the club isn't measured) queues one read (Codex, #47). The right-click menu's club data
   (`clubMemberData`) is nil there too: the chat name's menu opens instead.
   **The club is scanned about once a minute, not at every roster read** (#93: a whole read threw
-  away ~1.2 MB in a guild of 443, every ~7 s, the club's table per member in it; its own share isn't measured): `Roster.CLUB_GAP` s after the last one, at once for a
+  away ~1.2 MB in a guild of 443, every ~7 s; the scan alone is 1.6 MB in a guild of 577): `Roster.CLUB_GAP` s after the last one, at once for a
   member the last scan didn't have (a join, or the club listing fewer than the roster), and at the
   next read after a scan that was secret, in part too, or didn't read everyone (a login). Between two
   scans the last professions and races stand, so a profession learned or dropped shows at the first

@@ -27,7 +27,7 @@ local names, retired = {}, {}
 local pending, queue, queued, nPending = {}, {}, {}, 0
 -- Read again once the roster or the pack changed (dropCounts):
 local counts, countsFor = {}, nil           -- a row's counts, by the row; the index they're from
-local counter               -- Crafters.Counter for that index
+local counter, isOnline     -- Crafters.Counter for that index, its two functions
 local people                -- the core's people dependencies
 local redrawToken, redrawQueued = 0, false
 local expiryAt              -- the deadline a timer is waiting for
@@ -37,7 +37,7 @@ local textToken, textQueued = 0, false
 local events = CreateFrame("Frame")
 
 local function plain(v) if not API.IsSecret(v) then return v end end
-local function dropCounts() people, counts, countsFor, counter = nil, {}, nil, nil end
+local function dropCounts() people, counts, countsFor, counter, isOnline = nil, {}, nil, nil, nil end
 
 function Live.On() return PP.db ~= nil and PP.db.crafters ~= false end
 function Live.HideOffline() return PP.db ~= nil and PP.db.craftersHideOffline == true end
@@ -445,7 +445,10 @@ end
 function Live.Counts(row)
     local index = Live.Index()
     if not index then return nil end
-    if countsFor ~= index then counts, countsFor, counter = {}, index, C.Counter(index, peopleDeps()) end
+    if countsFor ~= index then
+        counts, countsFor = {}, index
+        counter, isOnline = C.Counter(index, peopleDeps())
+    end
     local c = counts[row]
     if not c then
         c = counter(row)
@@ -479,11 +482,12 @@ function Live.ShareLine(row, maxBytes)
     return C.Line(head, list, n, PP.LComm, maxBytes)
 end
 
--- The first few crafters online for a row's tooltip, by name.
+-- The first few crafters online for a row's tooltip, by name. Only they are
+-- built: scrolling drags the pointer over every row, 31 KB of people each.
 function Live.OnlineNames(row)
-    local list = Live.People(row)
-    if not list then return {} end
-    local out = {}
+    local out, c = {}, Live.Counts(row)
+    if not c or c.online == 0 then return out end
+    local list = C.People(C.CraftersOf(row, countsFor, isOnline), peopleDeps())
     for _, e in ipairs(list) do
         if (e.state == "online" or e.state == "alt") and #out < Live.TIP_NAMES then
             out[#out + 1] = e.target and e.target.name or e.chars[1].name
