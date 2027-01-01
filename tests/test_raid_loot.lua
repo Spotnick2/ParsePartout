@@ -626,6 +626,29 @@ do  -- what someone received, in the client's own words (#324)
     eq(show(c), ENC .. "/? 101x1", "its list forgotten: a new one")
     eq(left(c), "101x1", "  with nothing of the old one's")
 
+    -- a chest's message late by a pull, or by a kill: dated, it goes to the kill it says
+    for _, known in ipairs({ true, false }) do
+        c = client()
+        c.core.Kill(ENC, "B", 1)
+        local a = 5000 + clock
+        if known then took(c, 100) end
+        c.core.Pull(ENC)
+        c.core.Pull(ENC)                 -- a wipe between
+        c.core.Receive("BP", { "1", ENC .. "@" .. a + 2, guid(5, "C3", 7, "GameObject"), "105*1" })
+        local old = c.core.Newest()
+        eq(show(c, old), ENC .. "/7 " .. (known and "100x1 " or "") .. "105x1", "dated from the last kill: its list" .. (known and "" or ", begun by it"))
+        clock = clock + 300
+        c.core.Kill(ENC, "B", 1)
+        took(c, 105)
+        eq(show(c), ENC .. "/? 105x1", "  the next kill's own")
+        eq(left(c), "105x1", "  not posted by the old one")
+        c.core.Receive("BL", { "1", ENC .. "@" .. a, guid(6, "C4", 7, "GameObject"), "106*1" })
+        check(show(c, old):find("106x1", 1, true), "  late by a whole kill: still the old one's")
+        c.core.Receive("BL", { "1", ENC .. "@" .. 5001 + clock, guid(6, "C5", 7, "GameObject"), "107*1" })
+        eq(show(c, c.core.Newest()), ENC .. "/7 105x1 107x1", "  dated from this one: this one's")
+        clock = clock - 300
+    end
+
     c = client()                         -- never a corpse
     for i = 1, Loot.LISTS + 2 do c.core.Kill(ENC, "B", 1); took(c, 100 + i) end
     eq(#c.core.Outgoing(), 0, "one boss killed over and over, no corpse seen: nothing to say, no error")

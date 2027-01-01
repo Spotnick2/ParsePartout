@@ -28,6 +28,7 @@ ns.Loot = Loot
 Loot.PROTOCOL = "1"
 Loot.QUALITY = 3        -- rare: the least an item must be
 Loot.OPEN = 300         -- s after a kill during which a chest or an add's corpse is its loot
+Loot.SAME = 15               -- seconds between two clients' times of one kill
 Loot.ITEMS = 40         -- different items on a source, at most (a message's are bounded)
 Loot.COUNT = 99         -- copies of one on a source, at most
 Loot.TOTAL = 999        -- ...and in a list
@@ -76,7 +77,7 @@ end
 function Loot.New(d)
     local C = {}
     local lists = {}                  -- the oldest first; one dropped is `gone`
-    local home = {}                   -- [encounter]: homeOf
+    local home, before = {}, {}       -- [encounter]: homeOf; the kill before it, once over
     local names, killed = {}, {}      -- [encounter]: its name as the client gave it; its kill { enc, at, time, wait, home }
     local owner = {}                  -- [source GUID]: whose it is, { enc, time, list }
     local current                     -- the last kill, until the next pull
@@ -99,10 +100,19 @@ function Loot.New(d)
     end
 
     -- Where what's new of an encounter goes: made at its kill, or before it by a
-    -- member's message. The next pull of that boss ends it.
-    local function homeOf(enc)
+    -- member's message. The next pull of that boss ends it, but for what a
+    -- message late by a pull dates from that kill (`time`, 0 when it says none).
+    local function homeOf(enc, time)
+        local last, h = before[enc], home[enc]
+        local off = last and time and math.abs(time - last.time) or math.huge
+        if off <= Loot.SAME and not (h and h.time and math.abs(time - h.time) <= off) then return last end
         home[enc] = home[enc] or { enc = enc, chat = {}, got = {} }
         return home[enc]
+    end
+
+    local function over(enc)
+        if home[enc] and home[enc].time then before[enc] = home[enc] end
+        home[enc] = nil
     end
 
     -- A pull: the kill before it is over, what wasn't sent of it never will be,
@@ -110,7 +120,7 @@ function Loot.New(d)
     function C.Pull(enc)
         current, pulled = nil, true
         enc = plain(enc, "number")
-        if enc then home[enc] = nil end
+        if enc then over(enc) end
         for _, list in ipairs(lists) do
             for _, s in pairs(list.sources) do
                 for item, n in pairs(s.mine) do s.heard[item] = math.max(s.heard[item] or 0, n) end
@@ -121,15 +131,15 @@ function Loot.New(d)
     function C.Kill(enc, name, success)
         enc, success = plain(enc, "number"), plain(success, "number")
         if not enc or success ~= 1 then return end
-        if home[enc] and home[enc].killed then home[enc] = nil end
+        if home[enc] and home[enc].time then over(enc) end
         local h = homeOf(enc)
-        h.killed = true
+        h.time = d.time()
         current, pulled = { enc = enc, at = d.now(), time = d.time(), wait = {}, home = h }, false
         killed[enc], names[enc] = current, plain(name, "string")
         if h.list and #h.list.items > 0 then d.changed(h.list, true) end          -- a member told of it first
     end
     function C.Clear()
-        lists, home, killed, owner, current, pulled = {}, {}, {}, {}, nil, false
+        lists, home, before, killed, owner, current, pulled = {}, {}, {}, {}, {}, nil, false
     end
 
     -- Whose loot a source is: its encounter and since when, or nil (section
@@ -193,7 +203,7 @@ function Loot.New(d)
         local own = owner[guid]
         if own and (own.time < time or own.time == time and own.enc < enc) then enc, time = own.enc, own.time end
         local from = own and not own.list.gone and own.list or nil
-        local list = from and own.enc == enc and from or listOf(homeOf(enc), zone)
+        local list = from and own.enc == enc and from or listOf(homeOf(enc, time), zone)
         local s, old, fresh = list.sources[guid], nil, #list.items == 0
         if not s then
             if list.size >= Loot.SOURCES then return nil end

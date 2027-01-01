@@ -1659,9 +1659,11 @@ le butin : [objet] » (`CHAT_MSG_LOOT`, `LOOT_ITEM` and `LOOT_ITEM_SELF` up to t
 - **Not sent:** each client reads its own chat. Posted copies no corpse showed are told by the chat line alone, which the others read (14.4).
 - **A list begun this way** has no zone UID yet (`?`); the first corpse of that kill gives it. A list is
   a kill's: the pull of the same boss ends it, and an old corpse stays with its own. What a member tells between that pull and
-  this client's own kill event begins the new list, which the kill then takes, and opens.
+  this client's own kill event begins the new list, which the kill then takes, and opens. A message late by a pull goes to
+  the kill it dates itself from (a chest's or a shared add's carries the time), within 15 s.
 - **Accepted:** a rare from trash looted in that time is listed under the boss; so is an item left on an earlier
-  boss's corpse and taken after the next kill, which stays in its own list too.
+  boss's corpse and taken after the next kill, which stays in its own list too. A boss's own corpse
+  carries no time: first heard of after the next pull of that same boss, it joins the new list.
 - **`/loot` (`C_LootHistory`) isn't used:** MRT, which saves it and `ENCOUNTER_LOOT_RECEIVED`, has nothing from three master-loot raid
   nights (2026-12-20, 12-22, 12-30), and group loot's drops in dungeons.
 - **Unmeasured:** that every member gets those lines, how far away, and that they are plain after a kill.
