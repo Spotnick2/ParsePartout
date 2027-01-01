@@ -86,6 +86,7 @@ timeout records a FAIL).
 | **M2b**, what the second raid night left open (the rest: Measured, below): `preempted` true, and the order of the events when a second ready check starts during the first | Nothing waits for it: the leader's panel (#205, RAID-HELPERS.md 13) doesn't read `preempted`. | two clients in a group, if a feature needs it |
 | **M17** A guildmate in the game's own group finder. In a search's results: is `numGuildMates` filled, does it count the leader, do the leader's and members' names match the roster, is any of it secret. Through Quick Join (`C_SocialQueue`): is the system on, is its tab ruled out (`DisableQuickJoin`), and does it list a guildmate's group without a search. Names of non-leaders are readable in results (GlassPearls' LFGWhoProbe, 71139). | #171: mark Blizzard's rows, or rebuild Quick Join's list for the guild. Neither: closed. | chercheur procedure |
 | **M18** Our own "Request to Join" for a finder listing. Blizzard's Quick Join opens `LFGListApplicationDialog`, whose addon Forever leaves out (`ExcludeLoadGameType: camelot`). Do `C_SocialQueue.RequestToJoin` or `C_PartyInfo.RequestInviteFromUnit` reach the group's leader, and is the listing's dungeon readable without a search? | #171: Retail's Quick Join, friends and guildmates both (the owner, 2026-12-30). | rejoindre procedure |
+| **M19** `CHAT_MSG_LOOT` in a raid under master loot: does every client get the line for what the master looter takes, from how far, in which of the client's words, plain, and how long after the kill. | #324: the boss loot window lists what was taken before anyone with the addon opened the corpse. | Butin.lua, by itself in a raid instance |
 | **B9** A 40-line addon whisper of 250 bytes between the owner's two clients, through ChatThrottleLib at BULK and through a raw pacer (one line per 0.5 s): lines arrived, duplicates, order, how long | The `BD` answer (F9). | murmure procedure (A sends), `/fp partout recu` (B) |
 
 ## The procedures
@@ -318,6 +319,13 @@ one from `READY_CHECK_FINISHED`. Its own lines heard back are counted (a secret 
 never read), and the other client says which it saw. Four rounds: side by side; the other Well
 Fed and buffed; 200 yards away or in the next zone; converted to a raid. A Stop hides the
 button. Its tests: `tests/test_probe_appel.lua`.
+
+**Butin.lua** (#324, M19; both of the owner's accounts in the raid if possible). No procedure and nothing to arm: it sends
+nothing, so in a raid instance each client records by itself, a `/reload` included. Kept: each line about a rare item or
+better (its id, count, which family of client formats, one item and a stack sharing their words, whether its receiver is the player, in sight, in range, the seconds since the
+last kill), the others counted; each loot window's rare items with their creature GUIDs; the pulls and ends, with the addon's
+version. Never a player's name or GUID. `/fp partout butin` lists it. The two clients' records, compared, say
+whether the one that never opened the corpse was told everything. Its tests: `tests/test_probe_butin.lua`.
 
 **raidsoir** (#194, M2, M3, M5, M8 to M12; a raid night, both of the owner's accounts in the
 raid). **Passive**: nothing to run during the night. Entering a raid instance unarmed (never a
