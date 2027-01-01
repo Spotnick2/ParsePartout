@@ -4,6 +4,7 @@
 -- button, the group's messages, the demo. Off, nothing loads or listens.
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
+LOOT_ITEM, LOOT_ITEM_SELF = "%s reçoit le butin : %s.", "Vous recevez le butin : %s"        -- the frFR client's, 71542
 
 local PLUGIN, DIR = "ParsePartout_Raid", "Plugins/Raid/"
 local SECRET = 77777
@@ -34,12 +35,13 @@ end
 
 local clock = 1000
 local function client()
-    local c = { loot = {}, changes = {}, dungeon = {} }
+    local c = { loot = {}, changes = {}, dungeon = {}, quality = {}, known = 4 }
     local function at(slot) return c.loot[slot] end
     c.core = Loot.New({
         bosses = pure.BossData, dungeonBoss = function(npc) return c.dungeon[npc] == true end,
         isSecret = function(v) return v == SECRET end, now = function() return clock end, time = function() return 5000 + clock + (c.skew or 0) end,
         itemKey = Bank.ItemKey, encode = Wire.Encode,
+        quality = function(l) return c.quality[tonumber(l:match("item:(%d+)"))] or c.known end, markers = Loot.Markers(LOOT_ITEM, LOOT_ITEM_SELF),
         changed = function(list, fresh) c.changes[#c.changes + 1] = { list = list, fresh = fresh } end,
         loot = {
             count = function() return #c.loot end,
@@ -57,7 +59,7 @@ local function show(c, list)
     local t = {}
     for _, item in ipairs(list.items) do t[#t + 1] = item .. "x" .. c.core.Total(list, item) end
     table.sort(t)
-    return list.enc .. "/" .. list.zone .. " " .. table.concat(t, " ")
+    return list.enc .. "/" .. (list.zone or "?") .. " " .. table.concat(t, " ")
 end
 local function hand(from, ...)       -- from's messages, to each other client; how many
     local out = from.core.Outgoing()
@@ -208,7 +210,7 @@ do  -- a pull
     z.core.Read()
     eq(z.changes[3].fresh, true, "  what the player opens is, a pull or not")
     z.core.Receive(Wire.Decode(Wire.Encode("BL", "1", ENC2 .. "@9000", guid(BOSS, "AA", 9), "101*1")))
-    eq(show(z), ENC .. "/9 100x1 101x1", "a corpse is one encounter's, whatever a message says")
+    eq(show(z, z.changes[3].list), ENC .. "/9 100x1 101x1", "a corpse is one encounter's, whatever a message says")
 end
 do  -- one chest, two kills: the same list everywhere, in any order
     local CHEST = guid(5, "AA", 7, "GameObject")
@@ -268,7 +270,7 @@ do  -- one chest, two kills: the same list everywhere, in any order
     eq(left(a), "", "  posted, for who had it right")
     eq(show(b, wrong), ENC2 .. "/7 100x1 102x1", "the other corpse stays where it was")
     eq(left(b, wrong), "102x1", "  its own copy posted, the rest to post")
-    eq(left(b), "", "  the chest's too, in its new list")
+    eq(left(b, b.changes[#b.changes].list), "", "  the chest's too, in its new list")
     a.core.Receive(Wire.Decode(Wire.Encode("BL", "1", ENC2 .. "@9999999", CHEST, "100*1")))
     a.core.Pull()
     eq(#a.core.Outgoing(), 0, "a pull: nothing said again")
@@ -445,6 +447,234 @@ do  -- links another addon, or anyone, wrote in the group's chat
     eq(left(), "100x1", "no kill seen, no list: a link says nothing")
     c.core.Chat(link(100))
     eq(left(), "", "  with a list: the newest one's")
+end
+do  -- what someone received, in the client's own words (#324)
+    local en = Loot.Markers("%s receives loot: %s.", "You receive loot: %s")
+    local function got(text, m)
+        local l, n = Loot.Received(text, m or en)
+        return l and Bank.ItemKey(l) .. "x" .. n or ""
+    end
+    eq(got("Bastien Roy receives loot: " .. link(100) .. "."), "100x1", "someone's loot")
+    eq(got("Bastien Roy receives loot: " .. link(100) .. "x3."), "100x3", "  three")
+    eq(got("You receive loot: " .. link(100, 7) .. "x2"), "100:7x2", "one's own, its suffix kept")
+    eq(got("Bastien Roy receives loot: |TIcon:13|t|cnIQ4:|Hitem:100::::::::20:257::::::|h[A]|h|r"), "100x1", "  an icon before it, a named colour")
+    eq(got("Bastien Roy receives item: " .. link(100) .. "."), "", "an item given: not loot")
+    eq(got("You create: " .. link(100) .. "."), "", "  nor one made")
+    eq(got(link(100) .. " receives loot: rien"), "", "  nor a link before the words")
+    local fr = Loot.Markers(LOOT_ITEM, LOOT_ITEM_SELF)
+    eq(got("Bastien Roy reçoit le butin : " .. link(100) .. ".", fr) .. got("Vous recevez le butin : " .. link(101) .. " x2", fr),
+        "100x1101x2", "in French")
+    eq(got("Bastien Roy reçoit l’objet : " .. link(100) .. ".", fr), "", "  an item given")
+    eq(#Loot.Markers(nil, "%s"), 0, "formats that say nothing: no marker, not one that is everywhere")
+
+    local function took(c, id, n) c.core.Received("Bastien Roy reçoit le butin : " .. link(id) .. (n and "x" .. n or "") .. ".") end
+    local function left(c)
+        local t = {}
+        for _, it in ipairs(c.core.Unposted(c.core.Newest())) do t[#t + 1] = it.item .. "x" .. it.count end
+        return table.concat(t, " ")
+    end
+    local c = client()
+    took(c, 100)
+    eq(show(c), "", "before a kill: nothing")
+    c.core.Kill(ENC, "B", 1)
+    c.core.Received(SECRET)
+    c.quality[102] = 2
+    took(c, 102)
+    eq(#c.changes, 0, "a common item, a secret text: nothing")
+    took(c, 100)
+    eq(show(c), ENC .. "/? 100x1", "taken before anyone looked: listed")
+    eq(#c.changes, 1, "  drawn once")
+    eq(c.changes[1].fresh, true, "  and it opens the window")
+    eq(#c.core.Outgoing(), 0, "  nothing to say of a corpse nobody saw")
+    c.loot = { row(100, { guid(BOSS), 1 }), row(101, { guid(BOSS), 1 }) }
+    c.core.Read()
+    eq(show(c), ENC .. "/7 100x1 101x1", "then the corpse: one list, the item once")
+    eq(c.changes[#c.changes].fresh, false, "  which opens nothing more")
+    took(c, 101)
+    eq(show(c), ENC .. "/7 100x1 101x1", "seen, then received: once")
+    took(c, 101)
+    eq(show(c), ENC .. "/7 100x1 101x2", "  received twice: two copies")
+    eq(left(c), "100x1 101x2", "  to post, both")
+    c.core.Post(c.core.Newest(), { { item = "101" } })
+    eq(left(c), "100x1", "  posted, those no corpse showed too")
+    took(c, 101)
+    eq(left(c), "100x1 101x1", "    a third: that one alone")
+    c.core.Chat(link(100))
+    eq(left(c), "101x1", "  linked by another addon: posted")
+
+    c.known = nil                        -- the client hasn't the item yet
+    took(c, 104)
+    check(not show(c):find("104", 1, true), "its quality unknown: waits")
+    c.quality[104] = 3
+    c.core.Settle()
+    check(show(c):find("104x1", 1, true), "  known: listed")
+    c.core.Settle()
+    check(show(c):find("104x1", 1, true), "  once")
+    took(c, 105)
+    c.core.Pull()
+    c.known = 4
+    c.core.Settle()
+    took(c, 106)
+    check(not show(c):find("105", 1, true) and not show(c):find("106", 1, true), "the next pull: over")
+    c.core.Kill(ENC2, "C", 1)
+    took(c, 107)
+    eq(show(c), ENC2 .. "/? 107x1", "the next kill: its own list")
+    clock = clock + Loot.OPEN + 1
+    took(c, 108)
+    eq(show(c), ENC2 .. "/? 107x1", "too long after: not its loot")
+    clock = clock - Loot.OPEN - 1
+
+    c.core.Kill(ENC2, "C", 1)
+    took(c, 109)
+    eq(show(c), ENC2 .. "/? 109x1", "the same boss again, its first corpse never seen: a new list")
+    c.core.Receive("BL", { "1", tostring(ENC2), guid(BOSS2, "AA", 8), "110*1" })
+    eq(show(c), ENC2 .. "/8 109x1 110x1", "  which its corpse joins")
+
+    -- the same boss twice in the same instance, the first kill's corpse known
+    c = client()
+    c.core.Kill(ENC, "B", 1)
+    c.loot = { row(100, { guid(BOSS), 1 }) }
+    c.core.Read()
+    local first = c.core.Newest()
+    c.core.Pull()
+    c.core.Kill(ENC, "B", 1)
+    took(c, 101)
+    c.loot = { row(102, { guid(BOSS, "BC"), 1 }) }
+    c.core.Read()
+    eq(show(c), ENC .. "/7 101x1 102x1", "killed again: what was received and its corpse, one list")
+    eq(show(c, first), ENC .. "/7 100x1", "  the first kill's as it was")
+    c.core.Receive("BL", { "1", tostring(ENC), guid(BOSS), "100*2" })
+    eq(show(c, first), ENC .. "/7 100x2", "  its corpse still its own")
+    eq(show(c), ENC .. "/7 101x1 102x1", "    not the second's")
+    c.core.Kill(ENC, "B", 1)
+    c.core.Receive("BL", { "1", tostring(ENC), guid(BOSS, "BD"), "103*1" })
+    took(c, 104)
+    eq(show(c), ENC .. "/7 103x1 104x1", "a third time, the corpse first: one list too")
+    local third = c.core.Newest()
+    took(c, 104)
+    c.core.Receive("BL", { "1", tostring(ENC), guid(BOSS, "BE", 9), "104*1" })
+    eq(show(c), ENC .. "/9 104x1", "  another instance's copy: its own list, without what was received here")
+    took(c, 105)
+    eq(show(c, third), ENC .. "/7 103x1 104x2 105x1", "    where what comes next still goes")
+
+    c = client()
+    c.core.Receive("BL", { "1", tostring(ENC), guid(BOSS), "100*1" })
+    c.core.Kill(ENC, "B", 1)
+    c.core.Receive("BL", { "1", tostring(ENC), guid(BOSS, "BF"), "101*1" })
+    took(c, 102)
+    eq(show(c), ENC .. "/7 100x1 101x1 102x1", "a corpse told before this client saw the kill: still one list")
+
+    -- told by a member before this client saw the kill: every order, the first kill and the next
+    for _, order in ipairs({ "BKG", "BKGB", "KGB", "KBG", "BKNG", "BKGN" }) do
+        c = client()
+        local before
+        for round = 1, 2 do
+            c.core.Pull(ENC)
+            local src = guid(BOSS, "A" .. round)
+            for step in order:gmatch(".") do
+                if step == "K" then c.core.Kill(ENC, "B", 1)
+                elseif step == "G" then took(c, 101)
+                else c.core.Receive("BL", { "1", tostring(ENC), step == "B" and src or guid(ADD, "B" .. round), (step == "B" and 100 or 102) .. "*1" }) end
+            end
+            eq(show(c), ENC .. "/7 100x1 101x1" .. (order:find("N") and " 102x1" or ""), order .. ", kill " .. round .. ": one list, whole")
+            if round == 1 then before = c.core.Newest() end
+        end
+        check(before ~= c.core.Newest(), "  a list a kill")
+        c.core.Receive("BL", { "1", tostring(ENC), guid(BOSS, "A1"), "100*2" })
+        check(show(c, before):find("100x2", 1, true) and show(c):find("100x1", 1, true), "  an old corpse told again: its own list")
+    end
+    c = client()
+    c.core.Pull(ENC)
+    c.core.Receive("BL", { "1", tostring(ENC), guid(BOSS), "100*1" })
+    eq(c.changes[#c.changes].fresh, false, "told in the fight: opens nothing")
+    c.core.Chat(link(100))
+    c.core.Kill(ENC, "B", 1)
+    eq(c.changes[#c.changes].fresh, true, "  the kill does")
+    eq(left(c), "", "  what was linked meanwhile stays posted")
+    c.core.Pull(ENC2)
+    c.core.Receive("BL", { "1", tostring(ENC), guid(ADD), "101*1" })
+    eq(show(c), ENC .. "/7 100x1 101x1", "another boss pulled: a corpse opened late joins its kill")
+
+    -- another boss's old corpse, first heard of between the early report and the kill
+    c = client()
+    c.core.Pull(ENC)
+    c.core.Receive("BL", { "1", tostring(ENC), guid(BOSS), "100*1" })
+    local early = c.core.Newest()
+    c.core.Receive("BL", { "1", tostring(ENC2), guid(BOSS2), "101*1" })
+    c.core.Kill(ENC, "B", 1)
+    local n = #c.changes
+    c.core.Chat(link(100))
+    eq(#c.core.Unposted(early), 0, "a link after the kill: the kill's list, though not the newest")
+    check(#c.changes == n + 1 and c.changes[n + 1].list == early, "  the one drawn again")
+
+    -- two bosses in another instance, their first corpses in this one
+    c = client()
+    for _, b in ipairs({ { ENC, BOSS }, { ENC2, BOSS2 } }) do
+        c.core.Receive("BL", { "1", tostring(b[1]), guid(b[2]), "100*1" })
+        c.core.Receive("BL", { "1", tostring(b[1]), guid(b[2], "B1", 9), "101*1" })
+        c.core.Receive("BL", { "1", tostring(b[1]), guid(b[2], "B2", 9), "102*1" })
+        eq(show(c), b[1] .. "/9 101x1 102x1", "another instance's corpses: together, by boss")
+    end
+
+    -- a list pushed out while its kill still takes loot
+    c = client()
+    c.core.Kill(ENC, "B", 1)
+    took(c, 100)
+    c.core.Chat(link(101))
+    for i = 1, Loot.LISTS do c.core.Receive("BL", { "1", tostring(200000 + i), guid(BOSS2, "D" .. string.format("%02X", i)), "5*1" }) end
+    took(c, 101)
+    eq(show(c), ENC .. "/? 101x1", "its list forgotten: a new one")
+    eq(left(c), "101x1", "  with nothing of the old one's")
+
+    -- a chest's message late by a pull, or by a kill: dated, it goes to the kill it says
+    for _, known in ipairs({ true, false }) do
+        c = client()
+        c.core.Kill(ENC, "B", 1)
+        local a = 5000 + clock
+        if known then took(c, 100) end
+        c.core.Pull(ENC)
+        c.core.Pull(ENC)                 -- a wipe between
+        c.core.Receive("BP", { "1", ENC .. "@" .. a + 2, guid(5, "C3", 7, "GameObject"), "105*1" })
+        local old = c.core.Newest()
+        eq(show(c, old), ENC .. "/7 " .. (known and "100x1 " or "") .. "105x1", "dated from the last kill: its list" .. (known and "" or ", begun by it"))
+        clock = clock + 300
+        c.core.Kill(ENC, "B", 1)
+        took(c, 105)
+        eq(show(c), ENC .. "/? 105x1", "  the next kill's own")
+        eq(left(c), "105x1", "  not posted by the old one")
+        c.core.Receive("BL", { "1", ENC .. "@" .. a, guid(6, "C4", 7, "GameObject"), "106*1" })
+        check(show(c, old):find("106x1", 1, true), "  late by a whole kill: still the old one's")
+        c.core.Receive("BL", { "1", ENC .. "@" .. 5001 + clock, guid(6, "C5", 7, "GameObject"), "107*1" })
+        eq(show(c, c.core.Newest()), ENC .. "/7 105x1 107x1", "  dated from this one: this one's")
+        clock = clock - 300
+    end
+
+    -- the first word of an earlier kill, once the next one's loot is listed: the same boss, or another
+    for _, enc in ipairs({ ENC, ENC2 }) do
+        c = client()
+        c.core.Kill(enc, "A", 1)
+        local a = 5000 + clock
+        c.core.Pull(ENC)
+        clock = clock + 300
+        c.core.Kill(ENC, "B", 1)
+        took(c, 105)
+        local said = #c.changes
+        c.core.Receive("BP", { "1", enc .. "@" .. a, guid(5, "C6", 7, "GameObject"), "105*1" })
+        eq(#c.changes, said + 1, "an earlier kill's first word, late: listed")
+        check(not c.changes[said + 1].fresh, "  opens nothing")
+        eq(show(c) .. " " .. left(c), ENC .. "/? 105x1 105x1", "  the last kill's still the newest, its loot not posted")
+        clock = clock - 300
+    end
+
+    c = client()                         -- never a corpse
+    for i = 1, Loot.LISTS + 2 do c.core.Kill(ENC, "B", 1); took(c, 100 + i) end
+    eq(#c.core.Outgoing(), 0, "one boss killed over and over, no corpse seen: nothing to say, no error")
+    eq(show(c), ENC .. "/? " .. (102 + Loot.LISTS) .. "x1", "  the last kill's own list")
+
+    c = client()
+    for i = 1, Loot.LISTS + 2 do c.core.Kill(100000 + i, "X", 1); took(c, 100) end
+    c.core.Receive("BL", { "1", tostring(100000 + Loot.LISTS + 2), guid(BOSS), "101*1" })
+    eq(show(c), (100000 + Loot.LISTS + 2) .. "/7 100x1 101x1", "many kills: the last one's corpse joins its list")
 end
 do  -- the chat's lines
     local items = {}
@@ -814,6 +1044,52 @@ receive(bl(ENC, guid(BOSS), "100*1"), "RAID", "Bastien Roy")
 eq(PP.Raid.LootToggle(), false, "  a member's message: ignored")
 S.SetRaidLoot(true)
 
+-- received, the corpse never seen (#324)
+do
+    WoW.fire("ENCOUNTER_START", ENC, "Un", 1, 20)
+    WoW.fire("ENCOUNTER_END", ENC, "Un", 1, 20, 1)
+    WoW.advance(5)
+    WoW.items[111] = { name = "Commun", icon = 1, quality = 2 }
+    WoW.items[112] = { name = "Tardif", icon = 1, quality = 4, cold = true }
+    WoW.fire("CHAT_MSG_LOOT", "Bastien Roy reçoit le butin : " .. link(111) .. ".", "Bastien Roy")
+    check(not up(), "a common item received: nothing")
+    WoW.fire("CHAT_MSG_LOOT", "Bastien Roy reçoit le butin : " .. link(103) .. ".", "Bastien Roy")
+    check(up(), "a rare one: opened")
+    eq(rows(), "|cffffffff|Hitem:103|hObjet 103|h|r", "  its line")
+    WoW.fire("CHAT_MSG_LOOT", "Vous recevez le butin : " .. link(112), "Aline Dubois")
+    check(not rows():find("Tardif", 1, true), "one the client hasn't loaded: waits")
+    WoW.answerItems()
+    WoW.advance(0.1)
+    check(rows():find("Tardif", 1, true), "  then there")
+    -- the same boss again, a member's message before this client sees the kill
+    WoW.fire("ENCOUNTER_START", ENC, "Un", 1, 20)
+    receive(bl(ENC, guid(BOSS, "F1"), "104*1"), "RAID", "Bastien Roy")
+    check(not up(), "told in the next fight: not opened")
+    WoW.fire("ENCOUNTER_END", ENC, "Un", 1, 20, 1)
+    eq(rows(), "|cffffffff|Hitem:104|hObjet 104|h|r", "  the kill opens it, its loot alone")
+    local killedAt = GetServerTime()
+    WoW.advance(300)
+    WoW.fire("ENCOUNTER_START", ENC, "Un", 1, 20)
+    WoW.fire("ENCOUNTER_END", ENC, "Un", 1, 20, 1)
+    WoW.fire("CHAT_MSG_LOOT", "Bastien Roy reçoit le butin : " .. link(103) .. ".", "Bastien Roy")
+    WoW.fire("CHAT_MSG_LOOT", "Vous recevez le butin : " .. link(112), "Aline Dubois")
+    -- the first word of the kill before, dated, with the same item: the window stays on this one
+    local before = rows()
+    receive(Wire.Encode("BP", "1", ENC .. "@" .. killedAt, guid(5, "C7", 7, "GameObject"), "103*1"), "RAID", "Bastien Roy")
+    eq(rows(), before, "the kill before, heard of late: the window stays")
+    SlashCmdList.PARSEPARTOUT("butin")
+    SlashCmdList.PARSEPARTOUT("butin")
+    eq(rows(), before, "  closed and opened again: the same")
+    check(panel().button:IsEnabled(), "  still to post")
+    local n, bp = #WoW.sentChat, #sent("BP")
+    press()
+    eq(#WoW.sentChat, n + 1, "posted")
+    check(WoW.sentChat[n + 1].text:find("item:103", 1, true) and WoW.sentChat[n + 1].text:find("item:112", 1, true), "  both")
+    eq(#sent("BP"), bp, "  no corpse to tell of: the others read the chat")
+    check(not panel().button:IsEnabled(), "  greyed")
+    WoW.fire("CHAT_MSG_LOOT", "Bastien Roy reçoit le butin : |cnIQ4:" .. link(999):sub(11) .. ".", "Bastien Roy")
+    check(rows():find(PP.L("LOOT_LOADING"), 1, true), "  a link in its quality's named colour: listed before the client has it")
+end
 
 -- dungeons, the test mode
 enter("none")

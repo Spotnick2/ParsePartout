@@ -5,6 +5,15 @@
 ParsePartout = ParsePartout or {}
 ParsePartout.RELEASES = {
     {
+        version = "1.18.1",
+        fr = {
+            "• |cffe8b03aLe butin des boss :|r ce que le maître du butin ramasse avant que quelqu'un d'autre ouvre le corps est maintenant dans la liste, et dans ce que |cffe8b03aPublier dans le raid|r écrit.",
+        },
+        en = {
+            "• |cffe8b03aBoss loot:|r what the master looter picks up before anyone else opens the corpse is now in the list, and in what |cffe8b03aPost to raid|r writes.",
+        },
+    },
+    {
         version = "1.18.0",
         fr = {
             "• |cffe8b03aRejoindre un ami ou un membre de la guilde :|r un nouvel onglet dans la fenêtre |cffe8b03aSocial|r montre ceux qui sont inscrits en ce moment dans la recherche de groupe du jeu, qu'ils aient l'addon ou non. Choisissez un groupe, puis |cffe8b03aS'inscrire|r pour demander à le rejoindre. Aussi avec |cffa8d8f0/pp rejoindre|r. Pour le retirer : Options > |cffe8b03aGroupes|r.",
