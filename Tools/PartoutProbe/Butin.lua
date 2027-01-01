@@ -8,8 +8,8 @@
 --
 --   /fp partout butin     what this client recorded
 --
--- Saved: each line about a rare item or better (the item's id, its count, which of
--- the client's formats, whether the receiver is the player, in sight and in
+-- Saved: each line about a rare item or better (the item's id, its count, which
+-- family of the client's formats, whether the receiver is the player, in sight and in
 -- range, the seconds since the last kill), the rest counted only; each loot
 -- window's items with their corpses (creature GUIDs); each kill and pull.
 -- Never a player's name or GUID, nor a line's text.
@@ -52,11 +52,11 @@ local function inRaid()
     return ok and not secret(inside) and not secret(kind) and inside and kind == "raid" or false
 end
 
--- The client's own formats, the longest words first: a line is the first one
--- whose words before the link it has.
-local FORMATS = { "LOOT_ITEM_WHILE_PLAYER_INELIGIBLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF",
-    "LOOT_ITEM_PUSHED_MULTIPLE", "LOOT_ITEM_PUSHED", "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED",
-    "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_MULTIPLE", "LOOT_ITEM" }
+-- The client's own formats, the longest words first: a line is of the first one
+-- whose words before the link it has. A stack's (_MULTIPLE) are the same words
+-- in French and English, so this names the family; `count` says the stack.
+local FORMATS = { "LOOT_ITEM_WHILE_PLAYER_INELIGIBLE", "LOOT_ITEM_PUSHED_SELF", "LOOT_ITEM_PUSHED",
+    "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED", "LOOT_ITEM_SELF", "LOOT_ITEM" }
 local function formatOf(text)
     for _, name in ipairs(FORMATS) do
         local f = rawget(_G, name)
@@ -157,7 +157,7 @@ end
 
 local function fight(what, id, success)
     local e = stamp({ what = what, id = val(true, id), success = val(true, success) })
-    e.addon = ParsePartout and ParsePartout.API and ParsePartout.API.AddOnVersion and val(pcall(ParsePartout.API.AddOnVersion)) or "absent"
+    e.addon = ParsePartout and ParsePartout.API and ParsePartout.API.AddOnVersion and val(pcall(ParsePartout.API.AddOnVersion, "ParsePartout")) or "absent"
     keep(db().fights, e, FIGHTS)
 end
 

@@ -322,7 +322,7 @@ button. Its tests: `tests/test_probe_appel.lua`.
 
 **Butin.lua** (#324, M19; both of the owner's accounts in the raid if possible). No procedure and nothing to arm: it sends
 nothing, so in a raid instance each client records by itself, a `/reload` included. Kept: each line about a rare item or
-better (its id, count, which client format, whether its receiver is the player, in sight, in range, the seconds since the
+better (its id, count, which family of client formats, one item and a stack sharing their words, whether its receiver is the player, in sight, in range, the seconds since the
 last kill), the others counted; each loot window's rare items with their creature GUIDs; the pulls and ends, with the addon's
 version. Never a player's name or GUID. `/fp partout butin` lists it. The two clients' records, compared, say
 whether the one that never opened the corpse was told everything. Its tests: `tests/test_probe_butin.lua`.

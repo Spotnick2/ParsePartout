@@ -24,6 +24,7 @@ C_PartyInfo.GetLootMethod = function() return 2 end
 local function link(id) return "|cffa335ee|Hitem:" .. id .. "::::::::60:::::|h[Lame inventée]|h|r" end
 
 loadAddon()
+ParsePartout.API.AddOnVersion = function(name) return name == "ParsePartout" and "v9.9.9" or nil end
 loadForeverProbe()
 local P = loadPartoutProbe()
 newChat()
@@ -40,6 +41,7 @@ KIND = "raid"
 WoW.fire("ENCOUNTER_START", 7, "Un", 1, 20)
 WoW.fire("ENCOUNTER_END", 7, "Un", 1, 20, 1)
 eq(#d.fights, 2, "a raid, nothing armed: the pull and the kill")
+eq(d.fights[2].addon, '"v9.9.9"', "  with the addon's version")
 WoW.advance(12)
 told("Aline Dubois reçoit le butin : " .. link(101) .. "x2.", GUIDS.raid2)
 local e = d.lines[1]
@@ -47,10 +49,10 @@ eq(table.concat({ e.item, e.count, e.who, e.visible, e.range, e.kill, e.since },
     "another's item: id, count, in sight, a secret range said, since the kill")
 told("Vous recevez le butin : " .. link(103) .. " x3", GUIDS.player)
 e = d.lines[2]
-eq(e.who .. " " .. e.count .. " " .. e.format, "self 3 LOOT_ITEM_SELF_MULTIPLE", "one's own (a stack's words, the same as one item's)")
+eq(e.who .. " " .. e.count .. " " .. e.format, "self 3 LOOT_ITEM_SELF", "one's own stack")
 told("Aline Dubois reçoit le butin : " .. link(102) .. ".", GUIDS.raid2)
 eq(#d.lines, 2, "a green: not kept")
-eq(d.low.LOOT_ITEM_MULTIPLE, 1, "  counted")
+eq(d.low.LOOT_ITEM, 1, "  counted")
 told("Aline Dubois reçoit le butin : " .. link(199) .. ".", GUIDS.raid2)
 eq(#d.lines, 3, "a quality unknown: kept")
 told(WoW.Secret("text"), GUIDS.raid2)
@@ -78,6 +80,11 @@ local function walk(t) for k, v in pairs(t) do all[#all + 1] = tostring(k); if t
 walk(d)
 all = table.concat(all, " ")
 check(not all:find("Aline", 1, true) and not all:find("Player-", 1, true) and not all:find("|h", 1, true), "never a name, a player's GUID or a link")
+for _, c in ipairs({ { "Aline Dubois reçoit le butin : " .. link(101) .. ".", "LOOT_ITEM 1" }, { "Aline Dubois reçoit le butin : " .. link(101) .. "x4.", "LOOT_ITEM 4" },
+                     { "Vous recevez le butin : " .. link(101), "LOOT_ITEM_SELF 1" }, { "Vous recevez le butin : " .. link(101) .. " x4", "LOOT_ITEM_SELF 4" } }) do
+    told(c[1], GUIDS.raid2)
+    eq(d.lines[#d.lines].format .. " " .. d.lines[#d.lines].count, c[2], "one or a stack, to another or to oneself: the family and the count")
+end
 SlashCmdList.FOREVERPROBE("partout butin")
 check(not chatHas("butin"), "its report: never in chat")
 done("test_probe_butin")
