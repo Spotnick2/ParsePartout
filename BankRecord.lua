@@ -143,7 +143,7 @@ local function resolveSoon()
     C_Timer.After(Rec.COALESCE, function()
         resolveQueued = false
         Rec.Resolve()
-        if PP.Options then PP.Options.Refresh() end
+        if PP.Options then PP.Options.RefreshShown() end
     end)
 end
 

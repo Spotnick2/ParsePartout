@@ -540,6 +540,7 @@ eq(p.info:GetText(), "Niveau 60 Prêtre", "no race in the club yet: level and cl
 WoW.guild.members[5].race = 8
 WoW.guild.members[5].rank = 2
 WoW.guild.members[5].note = "Parse Bleu"
+WoW.advance(PP.Roster.CLUB_GAP)         -- the club's next scan (#93)
 WoW.fire("GUILD_ROSTER_UPDATE")
 WoW.advance(1)
 eq(p.info:GetText(), "Niveau 60 Troll Prêtre", "a read that learns it: the open header shows it")
@@ -611,6 +612,18 @@ WoW.advance(1)
 check(not Dr.IsShown(), "the inspected member leaving closes it")
 
 WoW.pack.built = WoW.epoch - PP.Armory.TTL + 10      -- expiring in 10 s
+-- One timer for that second, however many characters are looked at.
+local after, late = C_Timer.After, 0
+C_Timer.After = function(s, fn)
+    if s > 5 then late = late + 1 end
+    return after(s, fn)
+end
+for _ = 1, 20 do
+    click(rowOf("Lune Verger"))
+    click(rowOf("Tom Sureau"))
+end
+eq(late, 1, "twenty switches: one timer for the pack's deadline")
+C_Timer.After = after
 click(rowOf("Lune Verger"))
 check(Dr.IsShown(), "open again")
 WoW.advance(12)

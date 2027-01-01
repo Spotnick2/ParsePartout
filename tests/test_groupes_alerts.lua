@@ -75,6 +75,15 @@ local function mapCount()
     return fs:IsShown() and fs:GetText() or ""
 end
 local function T() return PP.GroupesPanel._test end
+-- How often the live model is built by fn.
+local function models(fn)
+    local c, n = core(), 0
+    local real = c.Model
+    c.Model = function(...) n = n + 1 return real(...) end
+    fn()
+    c.Model = real
+    return n
+end
 local function setHeight(h) T().panel().scroll:SetHeight(h) end
 local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")) end
 local function tip()
@@ -196,6 +205,9 @@ mapClick()
 WoW.advance(1)
 WoW.shift = false
 check(PP.FinderTab.IsShown(), "Shift-left-click: Groupes de la guilde")
+-- A recount reads the board's model once; a redraw and its recount share one.
+eq(models(function() PP.GroupesLive.Recount() end), 1, "a recount: one model")
+eq(models(function() PP.GroupesPanel.Redraw(false) end), 1, "  a redraw with its recount: one too")
 check(not PP.Window.IsShown(), "  not the directory")
 finder:Hide()
 

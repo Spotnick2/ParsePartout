@@ -216,6 +216,85 @@ eq(people[1].state, "offline", "  without the dependency: offline, as before")
 d.mine = nil
 
 --------------------------------------------------------------------------------
+-- The counts alone (Crafters.Counter, docs/MEMORY-AUDIT.md): always People's
+--------------------------------------------------------------------------------
+
+-- 300 invented guilds, each with people of one to four characters, some
+-- missing from the roster or from the newest read, secret presences, links
+-- guessed or not, some characters mine; recipes sharing crafters.
+math.randomseed(42)
+local function some(p) return math.random() < p end
+local differ, compared, litUp = 0, 0, 0
+for _ = 1, 300 do
+    local chars, mineSet, personsOf, latestOf, byArmory = {}, {}, {}, {}, {}
+    for i = 1, 12 do
+        local r = { name = "N" .. i, guid = "G" .. i }
+        chars[i] = r
+        if some(0.85) then byArmory[i] = r end
+        if some(0.9) then
+            local state = math.random(3)
+            latestOf[r.guid] = { name = r.name, guid = r.guid, online = state == 1, offline = state == 2 }
+        end
+        mineSet[r.guid] = some(0.2)
+    end
+    local i = 1
+    while i <= 12 do
+        local p = { main = { guid = "G" .. i, name = "N" .. i }, alts = {} }
+        for j = i + 1, math.min(12, i + math.random(0, 3)) do
+            p.alts[#p.alts + 1] = { guid = "G" .. j, name = "N" .. j, linkGuess = some(0.5) }
+        end
+        if some(0.9) then
+            personsOf[p.main.guid] = p
+            for _, a in ipairs(p.alts) do personsOf[a.guid] = p end
+        end
+        i = i + 1 + #p.alts
+    end
+    local ix2 = {}
+    for spell = 1, 6 do
+        if some(0.9) then
+            ix2[spell] = {}
+            for id = 1, 12 do
+                if some(0.3) then
+                    table.insert(ix2[spell], id)
+                    table.insert(ix2[spell], math.random(300))
+                end
+            end
+        end
+    end
+    local me = some(0.8) and "G" .. math.random(12) or nil
+    local d2 = {
+        rowOf = function(id) return byArmory[id] end,
+        personOf = function(guid) return personsOf[guid] end,
+        latest = function(guid) return latestOf[guid] end,
+        key = Directory.Key,
+        mine = some(0.8) and function(guid) return mineSet[guid] end or nil,
+        self = some(0.8) and function() return me end or nil,
+    }
+    local count = C.Counter(ix2, d2)
+    for _, spells in ipairs({ { 1 }, { 2 }, { 1, 2, 3 }, { 4, 5, 6 }, { 1 }, { 6, 1 } }) do
+        local row = { spells = spells }
+        local _, want = C.People(C.CraftersOf(row, ix2), d2)
+        local got = count(row)
+        compared, litUp = compared + 1, litUp + want.online
+        if got.online ~= want.online or got.total ~= want.total then differ = differ + 1 end
+    end
+end
+eq(differ, 0, "the counter's numbers are People's, over " .. compared .. " rows")
+check(litUp > 1000, "  with people online among them")
+
+-- A pack refused: the index freed, not only withheld.
+do
+    local cache = C.NewCache()
+    local data = setmetatable({ chars = { [1] = { p = { { 164, 300, 300, { 11 } } } } } }, { __mode = "k" })
+    local held = setmetatable({ cache.index(data), data }, { __mode = "v" })
+    data = nil
+    eq(cache.index(nil), nil, "no accepted pack: no index")
+    collectgarbage("collect")
+    collectgarbage("collect")
+    check(held[1] == nil and held[2] == nil, "  the index and the pack let go")
+end
+
+--------------------------------------------------------------------------------
 -- The line for the chat (#136, docs/CRAFTERS-CHAT.md section 2)
 --------------------------------------------------------------------------------
 

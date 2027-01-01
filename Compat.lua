@@ -339,6 +339,8 @@ end
 -- keeps what it had. A secret profession only drops that profession.
 -- Second return: each member's race id, by GUID (`race`, #73), read the same
 -- way; a secret or missing one is left out.
+-- Third return: the GUIDs read with nothing secret left out, { [guid] = true };
+-- fourth, true when a secret was left out of someone.
 function API.ClubProfessions()
     local out, races = {}, {}
     local club = rawget(_G, "C_Club")
@@ -348,6 +350,7 @@ function API.ClubProfessions()
     local okIds, ids = pcall(club.GetClubMembers, clubId)
     if okIds and API.IsSecret(ids) then return nil end
     if not okIds or type(ids) ~= "table" then return out, races end
+    local members, hidden = {}, false
     for _, memberId in ipairs(ids) do
         local okInfo, m = pcall(club.GetMemberInfo, clubId, memberId)
         if okInfo and API.IsSecret(m) then return nil end
@@ -355,10 +358,12 @@ function API.ClubProfessions()
         if okInfo and type(m) == "table" then guid = m.guid end
         if API.IsSecret(guid) then return nil end
         if type(guid) == "string" then
-            local list, seen = {}, {}
+            local list, seen, clear = {}, {}, true
             for slot = 1, 2 do
                 local id, name = m["profession" .. slot .. "ID"], m["profession" .. slot .. "Name"]
-                if not API.IsSecret(id) and not API.IsSecret(name) and type(id) == "number"
+                if API.IsSecret(id) or API.IsSecret(name) then
+                    clear = false
+                elseif type(id) == "number"
                     and type(name) == "string" and name ~= "" and not seen[id] then
                     seen[id] = true
                     list[#list + 1] = { id = id, name = name }
@@ -366,10 +371,11 @@ function API.ClubProfessions()
             end
             if #list > 0 then out[guid] = list end
             local race = m.race
-            if not API.IsSecret(race) and type(race) == "number" then races[guid] = race end
+            if API.IsSecret(race) then clear = false elseif type(race) == "number" then races[guid] = race end
+            if clear then members[guid] = true else hidden = true end
         end
     end
-    return out, races
+    return out, races, members, hidden
 end
 
 -- A race id's name in the client's language (C_CreatureInfo.GetRaceInfo's

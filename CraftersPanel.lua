@@ -226,10 +226,11 @@ function Panel.SelectNode(id)
     end
 end
 
+local made = setmetatable({}, { __mode = "k" })     -- the two lists' buttons
 local function initNode(b, el)
     b.el = el
     if not b.built then
-        b.built = true
+        b.built, made[b] = true, true
         b.normal = b:CreateTexture(nil, "BACKGROUND")
         b.lines = b:CreateTexture(nil, "BACKGROUND")
         b.hl = b:CreateTexture(nil, "BORDER")
@@ -331,16 +332,20 @@ function Panel.Modified(row)
     return false
 end
 
+-- A pick changes no row but its highlight, and opening the drawer draws it:
+-- the list isn't built again (Annuaire.MarkSelection).
 function Panel.Select(row)
     view.selected = row and row.key or nil
-    Panel.Redraw()
-    if row then PP.CraftersTab.OpenDrawer() end
+    for b in pairs(made) do
+        if b.el and b.el.row then b.sel:SetShown(b.el.row.key == view.selected) end
+    end
+    if row then PP.CraftersTab.OpenDrawer() else Panel.DrawDrawer() end
 end
 
 local function initRow(b, el)
     b.el = el
     if not b.built then
-        b.built = true
+        b.built, made[b] = true, true
         b.stripe = b:CreateTexture(nil, "BACKGROUND")
         b.stripe:SetAllPoints(b)
         b.hl = b:CreateTexture(nil, "BORDER")
@@ -751,6 +756,7 @@ function BUILD.reagent(f)
     -- The material's own tooltip.
     f:EnableMouse(true)
     f:SetScript("OnEnter", function(self)
+        if not self.el then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetItemByID(self.el.item)
         GameTooltip:Show()
@@ -859,9 +865,12 @@ local function take(kind)
     return f
 end
 
+-- Back to the pools, holding nobody: a pooled row keeps no person, no name.
 local function releaseAll()
     for _, f in ipairs(used) do
         f:Hide()
+        f.el = nil
+        if f.whisper then f.whisper.target = nil end
         pools[f.kind] = pools[f.kind] or {}
         table.insert(pools[f.kind], f)
     end
@@ -1305,7 +1314,14 @@ end
 
 function Panel.DrawDrawer()
     local drawer = PP.CraftersTab.Drawer()
-    if not (drawer and PP.CraftersTab.DrawerShown()) then return end
+    if not (drawer and PP.CraftersTab.DrawerShown()) then
+        -- Shut: its rows released. Still sliding in, they're on screen.
+        if du and not drawer:IsVisible() then
+            releaseAll()
+            du.frames = {}
+        end
+        return
+    end
     if not du then buildDrawer(drawer) end
     du.title:SetText(L("CRAFTERS_DETAILS"))
     releaseAll()
@@ -1317,9 +1333,10 @@ function Panel.DrawDrawer()
     du.inset:SetShown(row ~= nil)
     du.pick:SetShown(row == nil)
     -- Partager: with the pack, when someone in the guild (or one of mine) has it.
-    local _, guildCounts = nil, nil
-    if row then _, guildCounts = Live.People(row) end
-    local share = guildCounts ~= nil and guildCounts.total > 0
+    local detail, share = row and Live.Detail(row), false
+    if detail and detail.pack then
+        for _, r in ipairs(detail.recipes) do share = share or r.counts.total > 0 end
+    end
     du.share:SetShown(share)
     du.share:SetText(L("CRAFTERS_SHARE"))
     if share then du.prof:SetPoint("RIGHT", du.share, "LEFT", -6, 0)
@@ -1352,7 +1369,7 @@ function Panel.DrawDrawer()
     local keep = du.key == row.key and du.scroll:GetVerticalScroll() or 0
     du.key = row.key
     du.tops, du.offset, du.heights, du.kinds, du.frames = {}, 0, {}, {}, {}
-    for _, el in ipairs(Panel.DetailElements(row, Live.Detail(row))) do
+    for _, el in ipairs(Panel.DetailElements(row, detail)) do
         local f = take(el.kind)
         local h = Panel.H[el.kind] or 20
         f:ClearAllPoints()
@@ -1382,10 +1399,11 @@ end
 -- What the drawer shows whole: a row its bottom edge would cut waits for the
 -- scroll, and so does a heading with no row fitting under it (#82's fourth
 -- review: "Hors ligne (32)" cut in half at the bottom). Read from the end, a
--- section or summary shows only when what follows it does.
+-- section or summary shows only when what follows it does. `out`, the table to
+-- fill: the thumb held asks every frame.
 Panel.HEADINGS = { section = true, summary = true }
-function Panel.WholeRows(tops, heights, kinds, offset, view)
-    local shown, n = {}, #tops
+function Panel.WholeRows(tops, heights, kinds, offset, view, out)
+    local shown, n = out or {}, #tops
     for i = n, 1, -1 do
         local fits = view <= 0 or tops[i] + heights[i] <= offset + view + 0.5
         if fits and Panel.HEADINGS[kinds[i]] and i < n and not shown[i + 1] then fits = false end
@@ -1394,10 +1412,11 @@ function Panel.WholeRows(tops, heights, kinds, offset, view)
     return shown
 end
 
+local whole = {}
 function Panel.ClipDrawer()
     if not (du and du.frames and du.scroll) then return end
     local shown = Panel.WholeRows(du.tops, du.heights, du.kinds,
-        du.scroll:GetVerticalScroll() or 0, du.scroll:GetHeight() or 0)
+        du.scroll:GetVerticalScroll() or 0, du.scroll:GetHeight() or 0, whole)
     for i, f in ipairs(du.frames) do f:SetShown(shown[i]) end
 end
 
@@ -1548,7 +1567,17 @@ end)
 
 Live.OnChange(function(what)
     if what == "toggle" then
-        if not Live.On() then view.selected = nil end
+        if not Live.On() then
+            view.selected = nil
+            Panel.DrawDrawer()                  -- shut by now: its rows released
+            -- The lists hold the catalogue's rows: emptied, the switch frees them.
+            if ui then
+                setItems(ui.list, {}, true)
+                setItems(ui.nodes, {}, true)
+                ui.listQuery = nil
+            end
+            for b in pairs(made) do b.el = nil end
+        end
         return
     end
     -- A recipe's description came (#112): the drawer alone.

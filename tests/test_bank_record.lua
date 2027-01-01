@@ -483,4 +483,20 @@ WoW.closeBank()
 -- Outside Parse Partout nothing of the guild's is read: bankSources stands.
 eq(sources()["Banque Agrume"] and sources()["Banque Agrume"].team, "bleu", "away from home, the table isn't rewritten")
 
+-- A resolution refreshes the settings only where the player sees them.
+do
+    local O, all, seen = PP.Options, 0, 0
+    local refresh, shown, resolve = O.Refresh, O.RefreshShown, Rec.Resolve
+    O.Refresh, O.RefreshShown = function() all = all + 1 end, function() seen = seen + 1 end
+    Rec.Resolve = function() end
+    WoW.guild.name = "Parse Partout"
+    PP.Roster.Update()
+    all, seen = 0, 0
+    WoW.guild.members[1].level = 59
+    PP.Roster.Update()
+    WoW.advance(Rec.COALESCE + 0.1)
+    check(seen > 0 and all == 0, "a resolution asks for a refresh of what is on screen alone (" .. seen .. "/" .. all .. ")")
+    O.Refresh, O.RefreshShown, Rec.Resolve = refresh, shown, resolve
+end
+
 done("test_bank_record")

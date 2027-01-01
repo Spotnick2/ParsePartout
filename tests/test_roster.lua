@@ -117,7 +117,10 @@ local fresh, ok = Roster.Model()
 check(fresh ~= before and ok == nil, "complete again: a new model")
 
 -- Professions: the guild club's, by GUID, on each row. A secret, the same
--- one twice or no club leaves them out; the roster still reads.
+-- one twice or no club leaves them out; the roster still reads. The club is
+-- scanned at each read here; how often it really is: #93, below.
+local CLUB_GAP = Roster.CLUB_GAP
+Roster.CLUB_GAP = 0
 WoW.guild.members[3].prof1 = { 171, "Alchimie" }
 WoW.guild.members[3].prof2 = { 182, "Herboristerie" }
 WoW.guild.members[4].prof1 = { 202, "Ingénierie" }
@@ -173,6 +176,8 @@ WoW.clubSecret = nil
 WoW.fire("PLAYER_REGEN_ENABLED")
 WoW.advance(1)
 eq(kiraProf(), "Forge", "  the end of combat: read again")
+WoW.guild.members[2].prof1 = nil            -- its secret name
+Roster.Update()
 WoW.guild.members[3].prof1 = { 165, "Travail du cuir" }
 WoW.fire("PLAYER_REGEN_ENABLED")
 WoW.fire("ADDON_RESTRICTION_STATE_CHANGED", R.Chat, S.Inactive)
@@ -271,6 +276,112 @@ Roster.Update()
 check(Roster.Home(), "its name known: ours")
 eq(requests, asked + 1, "  and a fresh roster is asked for")
 check(Roster.Model() ~= nil, "  and read")
+
+-- #93: how often the guild club is scanned: not at every read, but at once
+-- for someone new, after a scan that was secret or couldn't read everyone,
+-- and in another guild.
+do
+    Roster.CLUB_GAP = CLUB_GAP
+    WoW.loadedAddOns.GuildSpy = true             -- no poll of ours: only the reads below
+    local scans, ids = 0, C_Club.GetClubMembers
+    C_Club.GetClubMembers = function(...) scans = scans + 1 return ids(...) end
+    local function reads(n) scans = 0 for _ = 1, n do Roster.Update() end return scans end
+    local members = WoW.guild.members
+    local function prof(name) local r = Roster.Lookup(name) return r and r.profs and r.profs[1].name end
+    WoW.advance(CLUB_GAP + 1)
+    members[3].prof1 = { 171, "Alchimie" }
+    eq(reads(5), 1, "five reads in a row: one scan of the club")
+    eq(prof("Kira Orage"), "Alchimie", "  the professions on the rows")
+    local kept = Roster.Lookup("Kira Orage").profs
+    members[3].prof1 = { 164, "Forge" }
+    eq(reads(3), 0, "  none before the gap")
+    eq(prof("Kira Orage"), "Alchimie", "  the last ones kept")
+    members[3].level = 59
+    Roster.Update()
+    check(Roster.Lookup("Kira Orage").profs == kept, "  on a row that changed too")
+    WoW.advance(CLUB_GAP + 1)
+    eq(reads(2), 1, "  one after it")
+    eq(prof("Kira Orage"), "Forge", "  and the new profession shows")
+    members[3].prof1 = nil
+    WoW.advance(CLUB_GAP + 1)
+    Roster.Update()
+    eq(prof("Kira Orage"), nil, "  dropped: none")
+
+    -- Someone joins as someone leaves: as many members, scanned at once.
+    local gone = members[4]
+    members[4] = member("Nils Corbeau", 5, "Player-1-00000077")
+    members[4].prof1 = { 197, "Couture" }
+    eq(reads(3), 1, "a member replaced by another, the count the same: one scan at once")
+    eq(prof("Nils Corbeau"), "Couture", "  with the new one's professions")
+    members[4] = gone
+    eq(reads(3), 1, "  and one for someone who comes back")
+    members[1], members[4] = members[4], members[1]
+    eq(reads(2), 0, "  none for another order")
+    members[1], members[4] = members[4], members[1]
+
+    -- A login before the club is there, or a member it can't read yet.
+    WoW.noClub = true
+    WoW.advance(CLUB_GAP + 1)
+    Roster.Update()
+    WoW.noClub = nil
+    eq(reads(3), 1, "no club at the last scan: scanned at the next read, then the gap")
+    local info, hole = C_Club.GetMemberInfo, true
+    C_Club.GetMemberInfo = function(id, i) if not (hole and i == 2) then return info(id, i) end end
+    WoW.advance(CLUB_GAP + 1)
+    eq(reads(3), 3, "a member the club can't read: scanned at each read")
+    hole = false
+    eq(reads(3), 1, "  until everyone is read")
+    C_Club.GetMemberInfo = info
+    -- The club shorter than the roster: still filling, or a join it lists late.
+    local short = true
+    local counted = C_Club.GetClubMembers
+    C_Club.GetClubMembers = function(...)
+        local list = counted(...)
+        if short then table.remove(list) end
+        return list
+    end
+    WoW.advance(CLUB_GAP + 1)
+    eq(reads(3), 3, "a member the club doesn't list: scanned at each read")
+    short = false
+    eq(reads(3), 1, "  until it does")
+    C_Club.GetClubMembers = counted
+    -- One secret field: that profession is missing, so the scan isn't whole.
+    members[3].prof1 = { 171, WoW.MarkSecret("Alchimie (cachée)") }
+    WoW.advance(CLUB_GAP + 1)
+    eq(reads(3), 3, "a secret profession: scanned at each read")
+    members[3].prof1 = { 171, "Alchimie" }
+    eq(reads(3), 1, "  until it reads")
+    eq(prof("Kira Orage"), "Alchimie", "  and shows at once")
+    -- Nothing else reads with GuildSpy loaded: the end of combat does (Astra's F1).
+    members[3].prof1 = { 171, WoW.MarkSecret("Alchimie (encore cachée)") }
+    WoW.advance(CLUB_GAP + 1)
+    Roster.Update()
+    eq(prof("Kira Orage"), nil, "a secret profession in a fight")
+    members[3].prof1 = { 171, "Alchimie" }
+    WoW.fire("PLAYER_REGEN_ENABLED")
+    WoW.advance(1)
+    eq(prof("Kira Orage"), "Alchimie", "  read again as it ends, with no roster event")
+    members[3].race = WoW.MarkSecret(4343, "race")
+    WoW.advance(CLUB_GAP + 1)
+    eq(reads(2), 2, "  a secret race too")
+    members[3].race, members[3].prof1 = nil, nil
+    Roster.Update()
+    WoW.advance(CLUB_GAP + 1)
+    WoW.clubSecret = "list"
+    eq(reads(3), 3, "secret: tried at each read")
+    WoW.clubSecret = nil
+    eq(reads(3), 1, "  until it isn't")
+
+    local home = WoW.guild.name
+    WoW.guild.name = "Autre Guilde"
+    eq(reads(2), 0, "another guild: never")
+    WoW.guild.name = home
+    eq(reads(2), 1, "  back: at once")
+    C_Club.GetClubMembers, members[3].level = ids, 60
+    Roster.CLUB_GAP = 0
+    WoW.loadedAddOns.GuildSpy = nil
+    Roster.Update()
+end
 
 -- #89: a read that changed nothing says "same": the rows (their very tables)
 -- and the model are the last read's, and its time moves on. In a big guild

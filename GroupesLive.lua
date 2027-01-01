@@ -247,10 +247,12 @@ end
 -- changed.
 function GroupesLive.OnCount(fn) countListeners[#countListeners + 1] = fn end
 function GroupesLive.Count() return count end
-function GroupesLive.Recount()
+-- m: the live core's Model() just read, when the caller has it.
+function GroupesLive.Recount(m)
     local new = NONE
     if core then
-        new = core.Unseen(PP.GroupesPanel.CountFilter(GroupesLive.LiveSource, core.Model()))
+        m = m or core.Model()
+        new = core.Unseen(PP.GroupesPanel.CountFilter(GroupesLive.LiveSource, m), m)
     end
     local was = count.n
     count = new

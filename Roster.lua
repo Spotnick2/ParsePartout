@@ -17,6 +17,10 @@ PP.Roster = Roster
 
 Roster.REQUEST_GAP = 30   -- s between two roster requests to the server
 Roster.COALESCE = 1       -- s: a burst of GUILD_ROSTER_UPDATE is one read
+-- s between two scans of the guild club (professions, races): a table per
+-- member, in the 1.2 MB each read threw away in a guild of 443 (#93). Under Levels' 60 s poll, so an idle
+-- client scans at each of its reads and not at every other one.
+Roster.CLUB_GAP = 55
 
 local guild               -- the guild key of what is held
 local rows, byKey, byGuid = {}, {}, {}
@@ -28,6 +32,8 @@ local applied             -- the households the newest model was built with (a r
 local profs               -- the last professions read, kept while the club is secret (#46)
 local profsDeferred       -- the newest read found the club secret: read again once it lifts
 local races               -- the last race ids read, by GUID, kept as profs are (#73)
+local clubAt              -- GetTime() of the last scan of the club
+local covered = {}        -- the GUIDs that scan read whole: anyone else in the roster scans again
 local listeners = {}
 
 -- fn(what): "guild" (the guild changed: drop everything about the old one),
@@ -71,6 +77,21 @@ local function sameProfs(a, b)
     return true
 end
 
+-- Whether this read scans the guild club too (#93). A profession or a race
+-- changes rarely, so not at every read: with nothing held, CLUB_GAP s after the
+-- last scan, or for a member it didn't read whole (a join, a login before the
+-- club is filled, a secret: #46). A profession learned or dropped then shows at the
+-- first read after the gap: the roster's events, or Levels' poll (GuildSpy's
+-- own when it is loaded).
+local function clubDue(total)
+    if not profs or GetTime() - clubAt >= Roster.CLUB_GAP then return true end
+    for i = 1, total do
+        local guid = str((select(17, GetGuildRosterInfo(i))))
+        if guid and not covered[guid] then return true end
+    end
+    return false
+end
+
 -- One read of the client's roster: its valid rows, why it isn't complete
 -- (nil when it is: a positive total, that many valid rows, distinct GUIDs),
 -- and what changed since the newest read (#89): nil (nothing), "presence"
@@ -89,10 +110,13 @@ function Roster.ReadClient()
     -- Unreadable in combat in an instance (#46): the last read's professions,
     -- so the icons don't vanish for the fight, and a read again once it lifts.
     -- Read first, so each member is compared whole.
-    local read, readRaces = API.ClubProfessions()
-    profsDeferred = read == nil
-    profs = read or profs or {}
-    races = readRaces or races or {}                 -- the same rule for the races (#73)
+    if clubDue(total) then
+        local read, readRaces, members, hidden = API.ClubProfessions()
+        profsDeferred = read == nil or hidden    -- read again once it lifts
+        profs = read or profs or {}
+        races = readRaces or races or {}             -- the same rule for the races (#73)
+        clubAt, covered = GetTime(), members or {}
+    end
     local seen, kind, moved = {}, nil, nil
     for i = 1, total do
         local name, rank, rankIndex, level, class, zone, note, _, online, _, token,
@@ -151,6 +175,7 @@ function Roster.Update()
         guild, complete, lastRequest = g, nil, nil   -- a new guild's roster isn't held back by the gap
         applied, relinkDeferred = nil, nil
         profs, races = nil, nil                       -- nor its professions and races the old guild's
+        covered, profsDeferred = {}, nil
         notify("guild")
         if Roster.Home() then Roster.Request() end
     end

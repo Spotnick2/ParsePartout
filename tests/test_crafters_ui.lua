@@ -698,6 +698,23 @@ Panel.Redraw = function(...) redraws = redraws + 1; return realRedraw(...) end
 Panel.DrawDrawer = function(...) drawers = drawers + 1; return realDrawer(...) end
 Panel.Select(enchant)
 check(PP.CraftersTab.Page():IsVisible() and drawers > 0, "the page shown, a pick in the drawer")
+-- Another pick: the list kept, the highlight moved, the drawer worked out once.
+do
+    local details, people, realDetail, realPeople = 0, 0, Live.Detail, Live.People
+    Live.Detail = function(...) details = details + 1 return realDetail(...) end
+    Live.People = function(...) people = people + 1 return realPeople(...) end
+    local _, drawnRows = WoW.drawList(ui.list)
+    local provider = ui.list._dataProvider
+    redraws, drawers = 0, 0
+    Panel.Select(potion)
+    eq(redraws .. "/" .. drawers .. "/" .. details .. "/" .. people, "0/1/1/0", "a pick: the drawer drawn once, its people once, the list kept")
+    check(ui.list._dataProvider == provider, "  the same list")
+    local lit = {}
+    for _, b in ipairs(drawnRows) do if b.sel:IsShown() then lit[#lit + 1] = b.el.row.key end end
+    eq(table.concat(lit, ","), potion.key, "  that row alone lit")
+    Panel.Select(enchant)
+    Live.Detail, Live.People = realDetail, realPeople
+end
 redraws, drawers = 0, 0
 WoW.fire("GUILD_ROSTER_UPDATE")
 WoW.advance(1)
@@ -1494,8 +1511,94 @@ WoW.advance(6)
 eq(packs - before, 1, "  its timer redraws at the first refused second")
 check(ui.pack:GetText():find("trop ancien", 1, true), "  the header says why: " .. ui.pack:GetText())
 
+-- One timer per deadline, however often the page shows.
+do
+    local after, late = C_Timer.After, 0
+    Live._test.reset()
+    PP.Armory._test.reset()
+    WoW.pack = pack({ built = time() - PP.Armory.TTL + 500 })
+    C_Timer.After = function(s, fn)
+        if s > 400 then late = late + 1 end
+        return after(s, fn)
+    end
+    for _ = 1, 10 do
+        Tab.Hide()
+        WoW.tabUp(tab, "LeftButton", true)
+    end
+    eq(late, 1, "the page shown ten times: one timer for the pack's deadline")
+    C_Timer.After = after
+end
+
+-- A pack read with the page never shown (a question in chat): freed at its
+-- deadline, with no other access.
+do
+    Tab.Hide()
+    Live._test.reset()
+    PP.Armory._test.reset()
+    WoW.pack = pack({ built = time() - PP.Armory.TTL + 5 })
+    PP.Armory.Shown(Live._surface)
+    local held = setmetatable({ Live.Index() }, { __mode = "v" })
+    check(held[1] ~= nil, "the pack read, the page shut")
+    WoW.advance(7)
+    collectgarbage("collect")
+    collectgarbage("collect")
+    eq(held[1], nil, "  its index freed at the first refused second")
+    PP.Armory._test.reset()
+    WoW.pack = pack({ built = time() - 100 })
+    WoW.tabUp(tab, "LeftButton", true)
+end
+
+-- The drawer shut: its rows hold nobody any more.
+Panel.Select(potion2)
+local shownRows = {}
+for _, f in ipairs(Panel._used()) do shownRows[#shownRows + 1] = f end
+check(#shownRows > 0, "the drawer drawn")
+Tab.ShutDrawer()
+local holding = 0
+for _, f in ipairs(shownRows) do
+    if f.el or (f.whisper and f.whisper.target) then holding = holding + 1 end
+end
+eq(holding .. "/" .. #Panel._used(), "0/0", "  shut: its rows released, with no person or name in them")
+Panel.Select(potion2)
+check(#Panel._used() == #shownRows, "  opened again: drawn again")
+-- Sliding in, it is still on screen: its rows stay, whatever is redrawn.
+WoW.tick(PP.Dock.SLIDE)
+Tab.ShutDrawer(true)
+check(Tab.Drawer():IsVisible() and not Tab.DrawerShown(), "  sliding shut")
+Panel.Redraw()
+eq(#Panel._used(), #shownRows, "  its rows kept through the slide")
+WoW.tick(PP.Dock.SLIDE)
+eq(#Panel._used(), 0, "  released at its end")
+
+-- Another library revision: the same item, other recipes, its counts read again.
+-- Nobody makes it now: nothing to share.
+do
+    Panel.Select(Live.Catalogue().byKey.i7001)
+    check(Live.Counts(Live.Catalogue().byKey.i7001).total > 0 and Panel._du().share:IsShown(), "the potion, made by someone: Partager")
+    local a, b, revision = RECIPES[5001], RECIPES[5002], lib.Revision
+    RECIPES[5001], RECIPES[5002] = nil, nil
+    RECIPES[5999] = { spell = 5999, line = 171, makes = 7001, reagents = {} }
+    function lib:Revision() return 2 end
+    eq(Live.Counts(Live.Catalogue().byKey.i7001).total, 0, "another revision, its recipe unknown to all: counted again")
+    Panel.Redraw()
+    check(not Panel._du().share:IsShown(), "  nobody makes it: no Partager")
+    RECIPES[5001], RECIPES[5002], RECIPES[5999], lib.Revision = a, b, nil, function() return 3 end
+    Panel.Redraw()
+    check(revision ~= nil and Panel._du().share:IsShown(), "  back")
+end
+
 -- The kill switch: off is inert.
+local _, listRows = WoW.drawList(ui.list)
+Live.Counts(Live.Catalogue().byKey.i7001)
+local heldIndex = setmetatable({ (Live.Index()) }, { __mode = "v" })
 PP.Settings.SetCrafters(false)
+local holders = 0
+for _, b in ipairs(listRows) do if b.el then holders = holders + 1 end end
+check(#listRows > 0 and holders == 0, "off: no list button holds a row")
+collectgarbage("collect")
+collectgarbage("collect")
+eq(heldIndex[1], nil, "  the index, its counts and people let go")
+eq(ui.list._dataProvider:GetSize() + ui.nodes._dataProvider:GetSize(), 0, "off: both lists emptied")
 check(not tab:IsShown() and not page:IsShown() and not Tab.DrawerShown(), "off: the tab, the page and the drawer go")
 check(not T.events:IsEventRegistered("TRADE_SKILL_SHOW"), "  no event")
 check(not Live._test.events:IsEventRegistered("ITEM_DATA_LOAD_RESULT"), "  no name asked for")

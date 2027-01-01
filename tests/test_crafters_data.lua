@@ -66,6 +66,29 @@ local function placement(enum, tree)
     eq(CD.Place(tree, -1, 0, nil), nil, "a class the tree hasn't: nowhere (the UI's Miscellaneous)")
 end
 
+-- The path is the node's own ancestors, whatever the walk went through before
+-- (a deeper, weaker match) or after it; the first of equal matches wins.
+do
+    local function node(id, filters, kids) return { id = id, filters = filters or {}, kids = kids or {} } end
+    local t = {
+        node("a", { { 1 } }, { node("a1", nil, { node("a11", { { 1, 2 } }) }), node("a2") }),
+        node("b", nil, { node("b1", { { 1, 2, 3 } }), node("b2", { { 1, 2, 3 } }) }),
+        node("c", nil, { node("c1", nil, { node("c11", nil, { node("c111") }) }) }),
+    }
+    local function at(...)
+        local n, path = CD.Place(t, ...)
+        local ids = {}
+        for i, p in ipairs(path or {}) do ids[i] = p.id end
+        return (n and n.id or "-") .. ":" .. table.concat(ids, "/"), path
+    end
+    local first, kept = at(1, 2, 3)
+    eq(first, "b1:b/b1", "a deep weak match, then a shallower better one; the first of two equals")
+    eq(at(1, 2, 9), "a11:a/a1/a11", "  the deeper one when it is the best")
+    eq(at(1, 9, 9), "a:a", "  the class alone: the top node")
+    eq(at(7), "-:", "  none: no path")
+    eq(#kept .. kept[1].id .. kept[2].id, "2bb1", "  a path already given never changes")
+end
+
 local stub = stubEnum()
 local tree = assert(CD.Resolve(stub))
 placement(stub, tree)

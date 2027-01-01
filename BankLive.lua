@@ -128,7 +128,7 @@ local function holdings()
     for _, snap in pairs(banks()) do
         local id = Bank.Identity(snap)
         if id and assigned(id) and (id.bank ~= Bank.GUILD or snap.src == PP.Directory.GUILD_NAME)
-            and Bank.Chunks(id.hash, id.payload) then
+            and Bank.Fits(id) then
             out[#out + 1] = id
         end
     end

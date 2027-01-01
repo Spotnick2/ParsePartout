@@ -488,6 +488,20 @@ eq(bq("Hugo Petit"), Bank.Identity(B).text, "  Gaspard's own first-line timer: H
 answer("Hugo Petit", B)
 Live.COOLDOWN, Live.DELAY_MIN, Live.DELAY_MAX = cool, dmin2, dmax2
 
+-- Whether a bank can be sent whole is worked out once per snapshot, a refusal too.
+do
+    local chunked, realChunks = 0, Bank.Chunks
+    Bank.Chunks = function(...) chunked = chunked + 1 return realChunks(...) end
+    local small = snapOf("core:orange", "Parse Orange", T + 1, BANKALT, 3, { ["2589"] = 1 })
+    check(Bank.Fits(Bank.Identity(small)) and Bank.Fits(Bank.Identity(small)), "a small bank fits")
+    eq(chunked, 1, "  worked out once")
+    Bank.Chunks = function() chunked = chunked + 1 return nil end
+    small.at = T + 2
+    check(not Bank.Fits(Bank.Identity(small)) and not Bank.Fits(Bank.Identity(small)), "a new stamp: asked again, one that doesn't fit")
+    eq(chunked, 2, "  once too")
+    Bank.Chunks = realChunks
+end
+
 -- The switch off: inert.
 fresh()
 PP.Settings.SetBank(false)

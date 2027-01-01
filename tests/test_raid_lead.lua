@@ -336,9 +336,13 @@ eq(heard(), 0, "    nothing listened to")
 -- Closed during a check: stays closed, its end too.
 start()
 panel().close:GetScript("OnClick")()
+local buffsRead, realReads = 0, ns.ReportLive.Reads
+ns.ReportLive.Reads = function(...) buffsRead = buffsRead + 1 return realReads(...) end
 answer("raid2", "ready")
 WoW.advance(1)
 check(not up(), "closed during a check: a refresh doesn't open it")
+eq(buffsRead, 0, "  nor reads anyone's buffs")
+ns.ReportLive.Reads = realReads
 answer("raid3", "ready")
 finish(false)
 check(not up(), "  nor its end")

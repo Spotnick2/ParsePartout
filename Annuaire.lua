@@ -1207,13 +1207,20 @@ local function drawViewsButton(shown)
 end
 
 -- Redraws every text and the list. Cheap enough to run on each roster read
--- (one a second at most, Roster.lua) while the panel is shown.
-function Annuaire.Refresh()
+-- (one a second at most, Roster.lua) while the panel is shown. `same`: a read
+-- that changed nothing (#89), so the list, and the tooltip of the row under the
+-- pointer, are kept; the ages, the buttons and the drawers are read again.
+-- Any other refresh owes the list, one while the panel is hidden too.
+local owed, drawnPack = true, nil
+function Annuaire.Refresh(same)
+    if same ~= true then owed = true end
     syncViews()
     if not panel or not panel:IsVisible() then return end
-    if tipOwner then hideTip() end
     PP.Armory.Shown()   -- the first time: the Armory pack (#36), with its setting on
     syncViews()         -- the raid progress comes with it (#165)
+    local pack = PP.Armory.Data()
+    local keep = not owed and pack == drawnPack      -- another view always owes it
+    if tipOwner and not keep then hideTip() end
     local Roster = PP.Roster
     local guild = Roster.Guild()
     panel.title:SetText(hostKind == "guild" and L("ANNUAIRE_TITLE") or esc(guild or L("ANNUAIRE_TITLE")))
@@ -1283,15 +1290,17 @@ function Annuaire.Refresh()
         PP.OverviewPanel.Hide()
     end
     if shown == "progress" then PP.ProgressPanel.Show(panel) else PP.ProgressPanel.Hide() end
-    if not other then layOut() end
-    if model and not other then
+    -- Kept, the rows drawn follow a width that changed.
+    if keep then Annuaire.Reflow() elseif not other then layOut() end
+    if model and not other and not keep then
         items = Directory.Flatten(model, st, levelCap)
         local odd = false
         for _, it in ipairs(items) do
             if it.kind == "header" then odd = false else odd = not odd; it.odd = odd end
         end
     end
-    if not other then
+    if not other and not keep then
+        owed, drawnPack = false, pack
         panel.items = items
         setItems(items)
         panel.colbar:SetShown(#items > 0)
@@ -1317,7 +1326,7 @@ end
 
 PP.Roster.OnChange(function(what)
     if what == "guild" then endWho() end        -- another guild's: nobody clicked there (#294)
-    Annuaire.Refresh()
+    Annuaire.Refresh(what == "same")
 end)
 
 -- A level gained: the "Mon niveau" filter follows it.
@@ -1331,5 +1340,5 @@ API.RegisterEvents(levels, { "PLAYER_LEVEL_UP" })
 Annuaire._test = {
     panel = function() return panel end,
     view = function() return view end,
-    reset = function() panel, hostKind, view = nil, nil, { search = "" } end,
+    reset = function() panel, hostKind, view, owed = nil, nil, { search = "" }, true end,
 }

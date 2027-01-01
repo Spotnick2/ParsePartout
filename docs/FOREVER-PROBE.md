@@ -1557,6 +1557,11 @@ logged and screenshotted (25 shots, read and then deleted).
 
 ### `memoire`: Parse Partout's memory (PR #82, 2026-12-05, build 71309)
 
+**Rev 3 (docs/MEMORY-AUDIT.md), not run yet:** each phase also counts the club's scans, the items
+placed, the people built and the redraws; each of our other addons has its own figure; and it adds
+the local part of a chat question, the filtered and sorted list for a minute, and the same open,
+pick and close cycle twice. Run it on the build before the audit's fixes and on the one after.
+
 The owner's memory display read 94.7 MB, then 111.6 MB, for Parse Partout. Measured with each
 module function wrapped (inclusive allocation per call, the collector stopped for the call) and
 the client's figure read before and after a full collection:

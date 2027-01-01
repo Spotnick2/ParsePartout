@@ -47,6 +47,17 @@ local g = Me.stats()["Levels.Getter"]
 eq(g.calls, 200, "a getter's calls counted")
 check(g.kb < 0.5, "  and nothing allocated: the wrapper's own isn't counted (" .. g.kb .. " KB)")
 
+-- The counts asked for in every phase (docs/MEMORY-AUDIT.md), and of Compat
+-- the club's scan alone.
+Me.resetStats()
+PP.API.ClubProfessions()
+check(Me.topText():find("API.ClubProfessions 1,", 1, true) ~= nil, "the club's scans counted: " .. Me.topText())
+check(Me.topText():find("CraftersData.Place 0,", 1, true) ~= nil, "  and the items placed, none yet")
+check(Me.stats()["API.IsSecret"] == nil, "  the secret checks not wrapped")
+
+check(Me.clubText():find("^club: %d+ in the club, 0 unread; %d+ in the roster, 0 of them not in the club$") ~= nil,
+    "the club against the roster, numbers only: " .. Me.clubText())
+
 -- A raise still raises.
 local ok, err = pcall(PP.Levels.Boom)
 check(not ok and err == "boom", "a raise still raises, its message kept: " .. tostring(err))

@@ -109,6 +109,9 @@ WoW.fire("GUILD_ROSTER_UPDATE")
 WoW.advance(1)
 check(PP.Roster.Home(), "  in Parse Partout")
 
+-- A question puts no item in a category, the page's work (docs/MEMORY-AUDIT.md).
+local placed, realPlace = 0, PP.CraftersData.Place
+PP.CraftersData.Place = function(...) placed = placed + 1 return realPlace(...) end
 local ZOE = guidOf(910009)
 -- A line of guild chat, as the client gives it: the 12th argument the GUID.
 local function guildSays(text, name, guid)
@@ -308,5 +311,22 @@ eq(#heard, 1, "  a kind in KEEP_ECHO: handed over")
 PP.Comm.KEEP_ECHO.ZZ = nil
 eq(PP.Comm.KEEP_ECHO.PA, true, "  PA is one")
 eq(PP.Comm.KEEP_ECHO.HI, nil, "  the hello isn't")
+
+-- Every question above, and not one placement; the page's first use does it, once.
+local before = placed
+PP.CraftersLive._test.reset()
+local cmd = PP.CraftersAsk.Command()
+for _, key in ipairs({ "i7001", "i7002", "nironwoodblade", "nnothinglikeit" }) do
+    cmd.prepare(key)
+    cmd.enabled()
+    cmd.answer(key, 255)
+end
+eq(placed, 0, "linked, typed or unknown: no item placed by a question")
+eq(before, 0, "  nor in all of the above")
+check(PP.CraftersLive.Tree() ~= nil and placed > 0, "the page then places them")
+before = placed
+PP.CraftersLive.Tree()
+cmd.prepare("i7001")
+eq(placed, before, "  once")
 
 done("test_crafters_ask")

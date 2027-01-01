@@ -10,6 +10,7 @@
 --   CraftersOf(row, ix)   the characters who can make a row, each once
 --   ByRecipe(row, ix)     the same, grouped by recipe (the drawer)
 --   People(chars, d)      those characters as people, with their presence
+--   Counter(index, d)     fn(row): People's counts alone, for a whole list
 --   List(cat, opts, d)    the rows a search, a profession and the filters keep, sorted
 --   NewCache()            the index and the catalogue, rebuilt only when their source changes
 
@@ -258,6 +259,57 @@ function Crafters.People(crafters, d)
     return entries, counts
 end
 
+-- People's counts without its people: a function of a row, { online, total },
+-- always what the second return of People(CraftersOf(row, index), d) says.
+-- The list's counts of the whole catalogue were 36 MB of garbage through
+-- People (docs/MEMORY-AUDIT.md). Who a character is and who is online is
+-- read once: a counter is for one index and one roster read, never kept longer.
+function Crafters.Counter(index, d)
+    local OWN = {}                              -- the group of the player's own characters
+    local groupOf, charOn, groupOn = {}, {}, {} -- by Armory id (group: false, not in the roster); by group
+    local seen, lit, n = {}, {}, 0              -- by group: the last row it was counted in, and counted online in
+    local function on(guid) return guid ~= nil and presence(d.latest(guid)) == "online" end
+    local function resolve(id)
+        local row = d.rowOf(id)
+        if not row then
+            groupOf[id] = false
+            return false
+        end
+        local own = d.mine and d.mine(row.guid)
+        local person = not own and d.personOf(row.guid) or nil
+        local group = own and OWN or person or row
+        if groupOn[group] == nil then
+            local any = false
+            if own then
+                any = d.self ~= nil and on(d.self())
+            elseif person then
+                any = on(person.main.guid)
+                for _, a in ipairs(person.alts or {}) do any = any or on(a.guid) end
+            end
+            groupOn[group] = any
+        end
+        groupOf[id], charOn[id] = group, on(row.guid)
+        return group
+    end
+    return function(row)
+        n = n + 1
+        local online, total = 0, 0
+        for _, spell in ipairs(row.spells) do
+            local list = index[spell]
+            for i = 1, list and #list or 0, 2 do
+                local id = list[i]
+                local group = groupOf[id]
+                if group == nil then group = resolve(id) end
+                if group then
+                    if seen[group] ~= n then seen[group], total = n, total + 1 end
+                    if lit[group] ~= n and (groupOn[group] or charOn[id]) then lit[group], online = n, online + 1 end
+                end
+            end
+        end
+        return { online = online, total = total }
+    end
+end
+
 --------------------------------------------------------------------------------
 -- The line: who can make it, for the chat (#136, docs/CRAFTERS-CHAT.md section 2)
 --------------------------------------------------------------------------------
@@ -415,8 +467,8 @@ end
 
 -- index(data): the index of an accepted pack, or nil for nil (the switch
 -- off, the pack refused or past 30 days: every read goes through
--- Armory.Data, so a refused pack takes its index with it). Keyed to the pack
--- table it came from.
+-- Armory.Data, so a refused pack takes its index with it, freed here). Keyed
+-- to the pack table it came from.
 -- catalogue(lib): the catalogue of the library's active revision (results
 -- are valid for one revision: rebuilt when Revision() changes).
 -- release(): drops both (the kill switch).
@@ -425,7 +477,10 @@ function Crafters.NewCache()
     local packData, index, pairsN
     local libRev, catalogue
     function cache.index(data)
-        if data == nil then return nil end
+        if data == nil then
+            packData, index, pairsN = nil, nil, nil
+            return nil
+        end
         if data ~= packData then
             index, pairsN = Crafters.Index(data.chars)
             packData = data

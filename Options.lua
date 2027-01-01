@@ -338,15 +338,16 @@ page("OPTIONS_GROUPS", function(f)
 end)
 
 -- The guild's ranks change with the roster, the alts with their claims: the
--- boxes follow while a page shows.
-local function refreshShown()
+-- boxes follow while the player sees a page (one can stay shown inside a closed
+-- Settings window: Relayout). Any page reads everything again on its show.
+function Options.RefreshShown()
     if not Options.built then return end
     for _, p in ipairs(PAGES) do
-        if p.frame:IsShown() then return Options.Refresh() end
+        if p.frame:IsVisible() then return Options.Refresh() end
     end
 end
-PP.Roster.OnChange(refreshShown)
-PP.AltsLive.OnChange(refreshShown)
+PP.Roster.OnChange(Options.RefreshShown)
+PP.AltsLive.OnChange(Options.RefreshShown)
 
 -- The raid invites (#107, docs/CORE-INVITE.md section 3; the UX pass's three
 -- sections, section 15): Général (the switch), Avant les invitations and
