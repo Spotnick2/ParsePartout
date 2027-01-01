@@ -18,8 +18,8 @@ PP.Roster = Roster
 Roster.REQUEST_GAP = 30   -- s between two roster requests to the server
 Roster.COALESCE = 1       -- s: a burst of GUILD_ROSTER_UPDATE is one read
 -- s between two scans of the guild club (professions, races): a table per
--- member, in the 1.2 MB each read threw away in a guild of 443 (#93). Under Levels' 60 s poll, so an idle
--- client scans at each of its reads and not at every other one.
+-- member, in the 1.2 MB each read threw away in a guild of 443 (#93). Under
+-- Levels' 60 s poll, so a client with no other read scans at each poll.
 Roster.CLUB_GAP = 55
 
 local guild               -- the guild key of what is held
@@ -77,19 +77,15 @@ local function sameProfs(a, b)
     return true
 end
 
--- Whether this read scans the guild club too (#93). A profession or a race
--- changes rarely, so not at every read: with nothing held, CLUB_GAP s after the
--- last scan, or for a member it didn't read whole (a join, a login before the
--- club is filled, a secret: #46). A profession learned or dropped then shows at the
--- first read after the gap: the roster's events, or Levels' poll (GuildSpy's
--- own when it is loaded).
-local function clubDue(total)
-    if not profs or GetTime() - clubAt >= Roster.CLUB_GAP then return true end
-    for i = 1, total do
-        local guid = str((select(17, GetGuildRosterInfo(i))))
-        if guid and not covered[guid] then return true end
-    end
-    return false
+-- Whether a read scans the guild club too (#93); ReadClient adds the members it
+-- meets that the last scan didn't read whole. A profession or a race changes
+-- rarely, so not at every read: with nothing held, CLUB_GAP s after the last
+-- scan, or for such a member (a join, a login before the club is filled, a
+-- secret: #46). A profession learned or dropped then shows at the first read
+-- after the gap: the roster's events, or Levels' poll (GuildSpy's own when it
+-- is loaded).
+local function clubDue()
+    return not profs or GetTime() - clubAt >= Roster.CLUB_GAP
 end
 
 -- One read of the client's roster: its valid rows, why it isn't complete
@@ -107,16 +103,9 @@ function Roster.ReadClient()
     local out, reason = {}, nil
     local total = num((GetNumGuildMembers()))
     if not total or total <= 0 then return out, "empty" end
-    -- Unreadable in combat in an instance (#46): the last read's professions,
-    -- so the icons don't vanish for the fight, and a read again once it lifts.
-    -- Read first, so each member is compared whole.
-    if clubDue(total) then
-        local read, readRaces, members, hidden = API.ClubProfessions()
-        profsDeferred = read == nil or hidden    -- read again once it lifts
-        profs = read or profs or {}
-        races = readRaces or races or {}             -- the same rule for the races (#73)
-        clubAt, covered = GetTime(), members or {}
-    end
+    -- The roster once, all but the professions and races; then those, from the
+    -- club's scan when one is due.
+    local due = clubDue()
     local seen, kind, moved = {}, nil, nil
     for i = 1, total do
         local name, rank, rankIndex, level, class, zone, note, _, online, _, token,
@@ -124,24 +113,23 @@ function Roster.ReadClient()
         name, rank, rankIndex, guid = str(name), str(rank), num(rankIndex), str(guid)
         if name and name ~= "" and rank and rankIndex and guid and guid:find("^Player%-") and not seen[guid] then
             seen[guid] = true
+            due = due or not covered[guid]
             level, class, token = num(level), str(class) or "", str(token)
             zone, note = str(zone) or "", str(note) or ""
             -- Read as a plain false: proof of a logoff. A secret flag reads
             -- neither online nor offline (the group board's hiding rule, #6).
             local on = not API.IsSecret(online) and online == true
             local off = not API.IsSecret(online) and online == false
-            local pr, race = profs[guid], API.RaceName(races[guid])
             local was = byGuid[guid]
             local same = was and was.name == name and was.rank == rank and was.rankIndex == rankIndex
                 and was.level == level and was.class == class and was.classToken == token
-                and was.note == note and was.race == race and sameProfs(was.profs, pr)
+                and was.note == note
             if same and was.online == on and was.offline == off and was.zone == zone then
                 out[#out + 1] = was
             else
-                if same then pr = was.profs end
                 local r = { name = name, guid = guid, rank = rank, rankIndex = rankIndex, level = level,
                             class = class, classToken = token, zone = zone, note = note,
-                            online = on, offline = off, profs = pr, race = race }
+                            online = on, offline = off }
                 out[#out + 1] = r
                 if same then
                     kind = kind or "presence"
@@ -153,6 +141,28 @@ function Roster.ReadClient()
             end
         else
             reason = "rows"
+        end
+    end
+    if due then
+        -- Unreadable in combat in an instance (#46): the last read's professions,
+        -- so the icons don't vanish for the fight, and a read again once it lifts.
+        local read, readRaces, members, hidden = API.ClubProfessions()
+        profsDeferred = read == nil or hidden
+        profs = read or profs or {}
+        races = readRaces or races or {}             -- the same rule for the races (#73)
+        clubAt, covered = GetTime(), members or {}
+    end
+    for i, r in ipairs(out) do
+        local was, pr, race = byGuid[r.guid], profs[r.guid], API.RaceName(races[r.guid])
+        if was and was.race == race and sameProfs(was.profs, pr) then
+            r.profs, r.race = was.profs, race
+        else
+            if r == was then
+                r = {}
+                for k, v in pairs(was) do r[k] = v end
+                out[i] = r
+            end
+            r.profs, r.race, kind = pr, race, "rows"
         end
     end
     -- Distinct GUIDs, each one the newest read's: the same members if as many.

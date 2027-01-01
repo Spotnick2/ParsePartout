@@ -342,8 +342,32 @@ do
     end
     WoW.advance(CLUB_GAP + 1)
     eq(reads(3), 3, "a member the club doesn't list: scanned at each read")
+    -- The roster itself is read once a member, a scan or not (Codex on #328).
+    local function infos()
+        local n, real = 0, GetGuildRosterInfo
+        GetGuildRosterInfo = function(...) n = n + 1 return real(...) end
+        Roster.Update()
+        GetGuildRosterInfo = real
+        return n
+    end
+    eq(infos(), (GetNumGuildMembers()), "  each member read once, a scan with it")
     short = false
     eq(reads(3), 1, "  until it does")
+    eq(infos(), (GetNumGuildMembers()), "  and once without a scan")
+    -- A scan that changes only a profession: a new row, never the old one written.
+    do
+        local old = Roster.Lookup("Kira Orage")
+        local had = members[3].prof1
+        members[3].prof1 = { 164, "Forge" }
+        WoW.advance(CLUB_GAP + 1)
+        Roster.Update()
+        eq(prof("Kira Orage"), "Forge", "a profession alone: shown")
+        check(Roster.Lookup("Kira Orage") ~= old and (old.profs == nil or old.profs[1].name ~= "Forge"),
+            "  in a new row, the old one untouched")
+        members[3].prof1 = had
+        WoW.advance(CLUB_GAP + 1)
+        Roster.Update()
+    end
     C_Club.GetClubMembers = counted
     -- One secret field: that profession is missing, so the scan isn't whole.
     members[3].prof1 = { 171, WoW.MarkSecret("Alchimie (cachée)") }
