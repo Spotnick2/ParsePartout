@@ -10,7 +10,9 @@ and uses the same stack and conventions as the sibling Forever addons, above all
 (the template for this repo's tooling, tests and CI) and `..\GuildSpy` (guild roster work). When
 this file doesn't cover something, check how those handle it before you invent a new idiom.
 
-**Status: v1.18.0** (2026-12-31: Quick Join, the friends and guildmates in the game's group finder, its sign-up and its
+**Status: v1.18.1** (2027-01-01: what the master looter took first, in the boss's loot, #324, PR #325, not tried in a
+raid before the release; the memory audit's fixes, `docs/MEMORY-AUDIT.md`, #327, and the guild club scanned only when due, #93, PR #328).
+v1.18.0 (2026-12-31: Quick Join, the friends and guildmates in the game's group finder, its sign-up and its
 toast, #171, PRs #318, #319, #320, #321; a real sign-up not tried before the release).
 v1.17.0 (2026-12-30: the game's player menu on right-click wherever a guildmate is listed,
 `Annuaire.Menu`, #311, PR #312; the directory's « Mon niveau ±5 » filter, #170, PR #313; `!pp info`, #168, PR #314).
@@ -94,8 +96,6 @@ r8 and r9 the reagents a server hotfix changed on 217 recipes, 71427's six new r
 crafted items' required level; r10 four optional fields Parse Partout doesn't read yet (`items`,
 `ilearn`, `favor`, `cd`); r11 drops seven spells no profession window lists, the old Basic
 Campfire 818 among them).
-Open follow-up: #93 (the
-guild club's per-member read on every roster read, the owner's call).
 Guild invite requests (#9) are shelved.
 Core invites (#107: a core lead warns, then invites the core's online raiders; raiders invite
 or suggest theirs) are a load-on-demand plugin, `ParsePartout_CoreLead`, in the same zip:

@@ -207,9 +207,15 @@ The directory reads what the guild already has: its ranks, the public notes memb
 (`Parse Orange`, `Main: First Surname`, `Alt de …`), and the server's own count of the guild's
 accounts, for its mains. French first, English too: it follows your game's language.
 
-## New in 1.18.0
+## New in 1.18.1
 
-**Join a friend or a guildmate.** A new tab in the **Social** window shows who is listed in the game's group
+**The boss's loot, even what was already taken.** What the master looter picks up before anyone else opens the corpse is now in the
+list too, and in what **Post to raid** writes.
+
+**Less memory.** The addon wastes much less of it, above all on the crafters' page, and reads the guild's list
+less often.
+
+1.18.0 brought these. **Join a friend or a guildmate.** A new tab in the **Social** window shows who is listed in the game's group
 finder right now, with **Sign Up** to ask to join them, and a banner over the chat if you want to be told (see above).
 
 **Clearer tabs.** The addon's tabs no longer look selected before your first click, only one tab at a time does in
@@ -522,9 +528,15 @@ L'annuaire lit ce que la guilde a déjà : ses rangs, les notes publiques que le
 déjà (`Parse Orange`, `Main: Prénom Nom`, `Alt de …`), et le nombre de comptes de la guilde que
 donne le serveur, pour ses mains. En français d'abord, en anglais aussi : il suit la langue du jeu.
 
-## Nouveau dans la 1.18.0
+## Nouveau dans la 1.18.1
 
-**Rejoindre un ami ou un membre de la guilde.** Un nouvel onglet de la fenêtre **Social** montre qui est inscrit en
+**Le butin du boss, même ce qui est déjà ramassé.** Ce que le maître du butin ramasse avant que quelqu'un d'autre ouvre le corps est
+maintenant dans la liste aussi, et dans ce que **Publier dans le raid** écrit.
+
+**Moins de mémoire.** L'addon en gaspille beaucoup moins, surtout dans la page des artisans, et relit moins souvent
+la liste de la guilde.
+
+La 1.18.0 a apporté ce qui suit. **Rejoindre un ami ou un membre de la guilde.** Un nouvel onglet de la fenêtre **Social** montre qui est inscrit en
 ce moment dans la recherche de groupe du jeu, avec **S'inscrire** pour demander à le rejoindre, et une bannière
 au-dessus de la discussion si vous voulez être averti (voir plus haut).
 
