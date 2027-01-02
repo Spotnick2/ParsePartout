@@ -115,7 +115,7 @@ end
 local function refresh(mine)
     if run ~= mine then return end
     mine.pending, mine.at = false, GetTime()
-    show(data(false, mine, Live.Members()))
+    if open then show(data(false, mine, Live.Members())) end     -- closed: nobody's buffs read until it opens
 end
 
 local function ask()

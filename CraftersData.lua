@@ -166,13 +166,14 @@ end
 
 -- The node an item goes to in a resolved tree, and its path (the nodes from
 -- the top), or nil: the most specific filter wins; the first of equals.
+-- One path for the whole walk, copied only for a better match: one per node
+-- was 274,000 tables for the catalogue (docs/MEMORY-AUDIT.md).
 function CraftersData.Place(tree, class, s, inv)
     local best, bestScore, bestPath
-    local function walk(nodes, path)
+    local path = {}
+    local function walk(nodes, depth)
         for _, node in ipairs(nodes) do
-            local here = {}
-            for i, p in ipairs(path) do here[i] = p end
-            here[#here + 1] = node
+            path[depth] = node
             for _, f in ipairs(node.filters) do
                 local score
                 if f[1] == class then
@@ -180,12 +181,13 @@ function CraftersData.Place(tree, class, s, inv)
                     elseif f[2] == s then score = f[3] == nil and 2 or (f[3] == inv and 3 or nil) end
                 end
                 if score and (bestScore == nil or score > bestScore) then
-                    best, bestScore, bestPath = node, score, here
+                    best, bestScore, bestPath = node, score, {}
+                    for i = 1, depth do bestPath[i] = path[i] end
                 end
             end
-            walk(node.kids, here)
+            walk(node.kids, depth + 1)
         end
     end
-    walk(tree, {})
+    walk(tree, 1)
     return best, bestPath
 end

@@ -10,6 +10,7 @@
 --   CraftersOf(row, ix)   the characters who can make a row, each once
 --   ByRecipe(row, ix)     the same, grouped by recipe (the drawer)
 --   People(chars, d)      those characters as people, with their presence
+--   Counter(index, d)     fn(row): People's counts alone, for a whole list
 --   List(cat, opts, d)    the rows a search, a profession and the filters keep, sorted
 --   NewCache()            the index and the catalogue, rebuilt only when their source changes
 
@@ -92,8 +93,8 @@ end
 
 -- The characters who know one of the row's recipes, each once, with their
 -- best skill among those recipes and the spells they know of it:
--- { { id, skill, spells = { ... } } }, in Armory-id order.
-function Crafters.CraftersOf(row, index)
+-- { { id, skill, spells = { ... } } }, in Armory-id order. keep(id): only those.
+function Crafters.CraftersOf(row, index, keep)
     local byId, out = {}, {}
     for _, spell in ipairs(row.spells) do
         local list = index and index[spell]
@@ -101,14 +102,14 @@ function Crafters.CraftersOf(row, index)
             for i = 1, #list, 2 do
                 local id, skill = list[i], list[i + 1]
                 local c = byId[id]
-                if not c then
+                if not c and (not keep or keep(id)) then
                     c = { id = id, skill = skill, spells = {} }
                     byId[id] = c
                     out[#out + 1] = c
-                elseif skill > c.skill then
+                elseif c and skill > c.skill then
                     c.skill = skill
                 end
-                c.spells[#c.spells + 1] = spell
+                if c then c.spells[#c.spells + 1] = spell end
             end
         end
     end
@@ -258,6 +259,62 @@ function Crafters.People(crafters, d)
     return entries, counts
 end
 
+-- People's counts without its people: a function of a row, { online, total },
+-- always what the second return of People(CraftersOf(row, index), d) says.
+-- The list's counts of the whole catalogue were 36 MB of garbage through
+-- People (docs/MEMORY-AUDIT.md). Who a character is and who is online is
+-- read once: a counter is for one index and one roster read, never kept longer.
+-- Second return: whether that Armory id's person counts as online.
+function Crafters.Counter(index, d)
+    local OWN = {}                              -- the group of the player's own characters
+    local groupOf, charOn, groupOn = {}, {}, {} -- by Armory id (group: false, not in the roster); by group
+    local seen, lit, n = {}, {}, 0              -- by group: the last row it was counted in, and counted online in
+    local function on(guid) return guid ~= nil and presence(d.latest(guid)) == "online" end
+    local function resolve(id)
+        local row = d.rowOf(id)
+        if not row then
+            groupOf[id] = false
+            return false
+        end
+        local own = d.mine and d.mine(row.guid)
+        local person = not own and d.personOf(row.guid) or nil
+        local group = own and OWN or person or row
+        if groupOn[group] == nil then
+            local any = false
+            if own then
+                any = d.self ~= nil and on(d.self())
+            elseif person then
+                any = on(person.main.guid)
+                for _, a in ipairs(person.alts or {}) do any = any or on(a.guid) end
+            end
+            groupOn[group] = any
+        end
+        groupOf[id], charOn[id] = group, on(row.guid)
+        return group
+    end
+    return function(row)
+        n = n + 1
+        local online, total = 0, 0
+        for _, spell in ipairs(row.spells) do
+            local list = index[spell]
+            for i = 1, list and #list or 0, 2 do
+                local id = list[i]
+                local group = groupOf[id]
+                if group == nil then group = resolve(id) end
+                if group then
+                    if seen[group] ~= n then seen[group], total = n, total + 1 end
+                    if lit[group] ~= n and (groupOn[group] or charOn[id]) then lit[group], online = n, online + 1 end
+                end
+            end
+        end
+        return { online = online, total = total }
+    end, function(id)
+        local group = groupOf[id]
+        if group == nil then group = resolve(id) end
+        return group and (groupOn[group] or charOn[id]) or false
+    end
+end
+
 --------------------------------------------------------------------------------
 -- The line: who can make it, for the chat (#136, docs/CRAFTERS-CHAT.md section 2)
 --------------------------------------------------------------------------------
@@ -373,13 +430,19 @@ function Crafters.List(cat, opts, d)
         end
         return k
     end
+    -- The counts read once a row, not at each comparison: 769,000 reads in one
+    -- step of the memoire run #1082.
+    local counted = {}
+    if by == "online" or by == "crafters" then
+        for _, row in ipairs(out) do
+            local c = d.counts(row)
+            counted[row] = c and (by == "online" and c.online or c.total) or nil
+        end
+    end
     local function value(row)
         if by == "level" then return row.level end
         if by == "skill" then return row.learn end
-        if by == "online" or by == "crafters" then
-            local c = d.counts(row)
-            return c and (by == "online" and c.online or c.total) or nil
-        end
+        return counted[row]
     end
     -- A name still loading sorts last in either direction.
     local function byName(a, b, desc)
@@ -415,8 +478,8 @@ end
 
 -- index(data): the index of an accepted pack, or nil for nil (the switch
 -- off, the pack refused or past 30 days: every read goes through
--- Armory.Data, so a refused pack takes its index with it). Keyed to the pack
--- table it came from.
+-- Armory.Data, so a refused pack takes its index with it, freed here). Keyed
+-- to the pack table it came from.
 -- catalogue(lib): the catalogue of the library's active revision (results
 -- are valid for one revision: rebuilt when Revision() changes).
 -- release(): drops both (the kill switch).
@@ -425,7 +488,10 @@ function Crafters.NewCache()
     local packData, index, pairsN
     local libRev, catalogue
     function cache.index(data)
-        if data == nil then return nil end
+        if data == nil then
+            packData, index, pairsN = nil, nil, nil
+            return nil
+        end
         if data ~= packData then
             index, pairsN = Crafters.Index(data.chars)
             packData = data

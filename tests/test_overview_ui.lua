@@ -74,6 +74,55 @@ check(closed > 0, "  the Armory sheet closes")
 flattened = 0
 A.Refresh()
 eq(flattened, 0, "  the list isn't rebuilt behind it")
+-- On the list, a roster read that changed nothing keeps it (docs/MEMORY-AUDIT.md);
+-- what goes by the clock is read again, and a change, a filter or another pack draws it.
+click(tabs[1])
+do
+    local function read() WoW.fire("GUILD_ROSTER_UPDATE"); WoW.advance(2) end
+    read()
+    flattened = 0
+    local list = panel.box._dataProvider
+    read()
+    eq(flattened, 0, "a read that changed nothing: the list isn't built again")
+    check(panel.box._dataProvider == list, "  nor given to the client again")
+    -- The pointer on a row: its tooltip stays through such a read, not through a change.
+    local _, drawn = WoW.drawList(panel.box)
+    local over
+    for _, r in ipairs(drawn) do if not over and r.el and r.el.kind == "person" then over = r end end
+    over:GetScript("OnEnter")(over)
+    check(GameTooltip:IsShown(), "a tooltip on a row")
+    read()
+    check(GameTooltip:IsShown(), "  kept by a read that changed nothing")
+    WoW.guild.members[4].online = true
+    read()
+    check(not GameTooltip:IsShown(), "  closed by one that redraws the list")
+    check(flattened == 1 and panel.box._dataProvider ~= list, "someone logs in: built again")
+    WoW.guild.members[4].online = false
+    read()
+    flattened = 0
+    A.Refresh()
+    eq(flattened, 1, "  and at any other refresh")
+    -- Hidden with the interface while someone logs in (the model is patched in
+    -- place, the same table): the next read draws what was missed.
+    local visible = panel.IsVisible
+    panel.IsVisible = function() return false end
+    WoW.guild.members[4].online = true
+    read()
+    eq(flattened, 1, "the panel hidden: a change draws nothing")
+    panel.IsVisible = visible
+    read()
+    eq(flattened, 2, "  back, a read that changed nothing draws it")
+    WoW.guild.members[4].online = false
+    read()
+    flattened = 1
+    local realData = PP.Armory.Data
+    PP.Armory.Data = function() return { built = WoW.epoch, chars = {} } end
+    read()
+    eq(flattened, 2, "  and when the pack shown is another")
+    PP.Armory.Data = realData
+    read()
+end
+click(tabs[2])
 D.Close(true)
 
 -- The numbers.

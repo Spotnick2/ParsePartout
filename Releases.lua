@@ -8,9 +8,11 @@ ParsePartout.RELEASES = {
         version = "1.18.1",
         fr = {
             "• |cffe8b03aLe butin des boss :|r ce que le maître du butin ramasse avant que quelqu'un d'autre ouvre le corps est maintenant dans la liste, et dans ce que |cffe8b03aPublier dans le raid|r écrit.",
+            "• |cffe8b03aMoins de mémoire :|r l'addon en gaspille beaucoup moins dans la page des artisans, et relit moins souvent la liste de la guilde. Un métier appris ou abandonné apparaît dans l'annuaire après environ une minute, parfois un peu plus.",
         },
         en = {
             "• |cffe8b03aBoss loot:|r what the master looter picks up before anyone else opens the corpse is now in the list, and in what |cffe8b03aPost to raid|r writes.",
+            "• |cffe8b03aLess memory:|r the addon wastes much less of it on the crafters' page, and reads the guild's list less often. A profession learned or dropped shows in the directory after about a minute, sometimes a little more.",
         },
     },
     {

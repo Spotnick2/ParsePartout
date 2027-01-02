@@ -154,6 +154,14 @@ plan, which Codex reviewed to consensus (2026-12-02).
   (`PLAYER_REGEN_ENABLED`) or any restriction going `Inactive` (`ADDON_RESTRICTION_STATE_CHANGED`;
   which type hides the club isn't measured) queues one read (Codex, #47). The right-click menu's club data
   (`clubMemberData`) is nil there too: the chat name's menu opens instead.
+  **The club is scanned about once a minute, not at every roster read** (#93: a whole read threw
+  away ~1.2 MB in a guild of 443, every ~7 s; the scan alone is 1.6 MB in a guild of 577): `Roster.CLUB_GAP` s after the last one, at once for a
+  member the last scan didn't have (a join, or the club listing fewer than the roster), and at the
+  next read after a scan that was secret, in part too, or didn't read everyone (a login). Between two
+  scans the last professions and races stand, so a profession learned or dropped shows at the first
+  roster read after the gap: usually about a minute, as reads come every few seconds in a big guild;
+  up to two with no roster event, and longer with GuildSpy loaded and none (its poll replaces ours).
+  A secret field counts as a secret scan: the end of combat reads it again.
 - **Open sections** are saved as the player leaves them, open or closed
   (`ParsePartoutDB.annuaire.expanded`), and win over the first-open default: only the player's own
   team open (their main's when they play an alt, a leader's team note too). Persons opened are

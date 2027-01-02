@@ -1557,6 +1557,35 @@ logged and screenshotted (25 shots, read and then deleted).
 
 ### `memoire`: Parse Partout's memory (PR #82, 2026-12-05, build 71309)
 
+**Run #1079 (2027-01-01, rev 2, main at 19f1088, before the audit's fixes), before collecting / kept:**
+start 10.8 / 10.7 MB; idle 2 min 50.3 / 10.7 MB (23 roster reads, `Roster.ReadClient` 36.3 MB);
+crafters' page used 42.4 / 18.6 MB; open 1 min 45.6 / 18.6 MB; Annuaire used 46.1 / 18.6 MB.
+
+**Run #1082 (2027-01-01, rev 3, the audit's fixes at bc2afc3), before collecting / kept.** 577 in the
+club and in the roster, none missing from either:
+
+| Stage | #1079, before | #1082, after |
+|---|---|---|
+| Idle 2 min, no window | 50.3 / 10.7 MB, garbage 39.6 | 16.9 / 10.8 MB, garbage 6.1 |
+| - roster reads, their allocation | 23, 36.3 MB | 16, 4.4 MB; the club scanned twice, 3.1 MB |
+| Chat question, page never opened | (rev 2: no such step) | 16.0 / 12.7 MB, nothing placed |
+| Crafters' page open 1 min | 45.6 / 18.6 MB, garbage 27.1 | 28.0 / 18.8 MB, garbage 9.2 |
+| Filtered and sorted, 1 min | - | 68.6 / 19.2 MB |
+| Pick, close and open again, twice | - | kept 18.9, then 18.6 MB: no growth |
+
+The steps that depend on what the player does (the crafters' page used, the Annuaire) don't compare
+between runs. Two costs the audit had not listed showed: each row's tooltip built all its crafters to
+name those online (36 MB over 1,174 rows scrolled past), and a sort by crafters read the counts at
+each comparison (769,086 reads in a step). Both fixed after the run, neither measured in game since.
+
+**Rev 3 (docs/MEMORY-AUDIT.md):** each phase also counts the club's scans, the items
+placed, the people built and the redraws; each of our other addons has its own figure; and it adds
+the local part of a chat question, the filtered and sorted list for a minute, and the same open,
+pick and close cycle twice. Run **rev 3 on both builds**, the one before the audit's fixes (19f1088) and the one after: rev 2
+counts neither the club's scans nor the new steps. Install it once, `pwsh Tools\deploy.ps1
+-ProbeOnly` from the newer checkout, then swap only the addon, `pwsh Tools\deploy.ps1` without
+`-Probe` from a worktree of each commit, with a `/reload` after each.
+
 The owner's memory display read 94.7 MB, then 111.6 MB, for Parse Partout. Measured with each
 module function wrapped (inclusive allocation per call, the collector stopped for the call) and
 the client's figure read before and after a full collection:

@@ -71,8 +71,10 @@ end
 -- The command Ask's core runs (AskLive registers it).
 function CA.Command()
     local Live, API = PP.CraftersLive, PP.API
+    -- The catalogue without its categories: placing its items is the page's
+    -- work, and this runs on every client that hears a question.
     local function row(key)
-        local cat = Live.Catalogue()
+        local cat = Live.Unplaced()
         return cat and cat.byKey[key] or nil
     end
     -- The catalogue key a question is about: a typed name's, looked up (the
@@ -109,7 +111,7 @@ function CA.Command()
                 Live.Link(r)
             end
         end,
-        enabled = function() return Live.Index() ~= nil and Live.Catalogue() ~= nil end,
+        enabled = function() return Live.Index() ~= nil and Live.Unplaced() ~= nil end,
         key = function(rest) return CA.Key(rest) or CA.Typed(rest) end,
         answer = function(asked, maxBytes)
             local key = resolve(asked)

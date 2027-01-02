@@ -561,7 +561,7 @@ Two addons saving and restoring the same anchor would put a stale point back, so
   `Versions.lua`, so it's testable alone.
 - **`CraftersLive.lua`:** the core on the client: the library (`Live.LIB`), the catalogue placed
   in the tree (`GetItemInfoInstant`, `CraftersData.EQUIP`), the names in bounded batches, the
-  pack's index through `Armory.Data`, the people from the roster, the counts per generation, the
+  pack's index through `Armory.Data`, the people from the roster, the counts (`Crafters.Counter`, kept until the roster or the pack changes), the
   rows for a category, a search, a profession and the filters, the kill switch.
 - **`CraftersTab.lua`:** the tab, the page and the drawer in `ProfessionsFrame`, after
   `Blizzard_Professions` loads (`ADDON_LOADED`, or already loaded at login).

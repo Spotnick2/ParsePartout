@@ -1262,8 +1262,9 @@ function Groupes.NewCore(d, carry)
     -- those the player can join: Eligible; one applied to is seen by Apply);
     -- never availabilities. Each until Seen. targets: what a click opens, in that
     -- order (applicants and answers oldest first, listings newest first).
-    function core.Unseen(wanted)
-        local m = core.Model()
+    -- m: core.Model() just read, when the caller has it.
+    function core.Unseen(wanted, m)
+        m = m or core.Model()
         if not wanted then
             local me = meInfo()
             wanted = function(l) return (G.Eligible(l, me)) end

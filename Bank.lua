@@ -381,6 +381,13 @@ function Bank.Chunks(hash, payload)
     return out
 end
 
+-- Whether an identity's payload can be sent whole: worked out once, as an
+-- identity never changes (an announcement asks at every roster change).
+function Bank.Fits(id)
+    if id.fits == nil then id.fits = Bank.Chunks(id.hash, id.payload) ~= nil end
+    return id.fits
+end
+
 -- A snapshot's identity: { key, bank, rank, team, at, by, hash, tag, text,
 -- payload }, or nil when it can't be carried. Memoised per snapshot table
 -- and its stamp and gold (the recorder updates those in place).

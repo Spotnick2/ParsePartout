@@ -678,4 +678,22 @@ group[1]:GetScript("OnClick")(group[1])
 check(value == 1 and group[1]:GetChecked() and not group[2]:GetChecked(), "  a click picks one")
 eq(group[1].label:GetText(), "sous 25 %", "  each with its label")
 
+-- A roster read refreshes a page the player sees, not one left shown inside a
+-- closed Settings window; its next show reads everything.
+do
+    local seenRefresh, realRefresh = 0, PP.Options.Refresh
+    PP.Options.Refresh = function(...) seenRefresh = seenRefresh + 1 return realRefresh(...) end
+    local host = CreateFrame("Frame")
+    for _, p in ipairs(T.pages) do p.frame:SetParent(host) p.frame:Hide() end
+    raid:Show()
+    seenRefresh = 0
+    PP.Options.RefreshShown()
+    eq(seenRefresh, 1, "a page on screen: refreshed in the background")
+    host:Hide()
+    check(raid:IsShown() and not raid:IsVisible(), "the window closed on it: shown, not visible")
+    PP.Options.RefreshShown()
+    eq(seenRefresh, 1, "  left alone")
+    PP.Options.Refresh = realRefresh
+end
+
 done("test_options")

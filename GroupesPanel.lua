@@ -2475,7 +2475,7 @@ function GroupesPanel.Redraw(structural, force)
         view.target = nil
     end
     markSeen(c)
-    if src.live then PP.GroupesLive.Recount() end
+    if src.live then PP.GroupesLive.Recount(m) end
 end
 
 -- A held rebuild happens once the pointer leaves the list.

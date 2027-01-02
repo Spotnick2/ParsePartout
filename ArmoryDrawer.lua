@@ -42,6 +42,7 @@ local tip                             -- { owner, node } a talent's tooltip wait
 local rows, sections, treeButtons = {}, {}, {}
 local pendingItems, pendingSpells = {}, {}
 local redrawQueued, token = false, 0
+local expiryAt          -- the pack's deadline a timer is waiting for
 local events = CreateFrame("Frame")
 
 -- Whether a pack carries the sheet: its trees, or a character's equipment
@@ -865,11 +866,16 @@ function Drawer.ShowCharacter(el, demo)
     token = token + 1
     redrawQueued = false
     listen(true)
-    -- The pack expiring while it is open closes it (30 days, Armory.TTL).
-    local d, t = PP.Armory.Data(), token
-    if d and type(d.built) == "number" then
-        C_Timer.After(math.max(1, d.built + PP.Armory.TTL + 1 - time()), function()
-            if t == token then Drawer.Refresh() end
+    -- The pack expiring while it is open closes it (30 days, Armory.TTL). A
+    -- timer can't be taken back: one per deadline, not one per character shown.
+    local d = PP.Armory.Data()
+    local at = d and type(d.built) == "number" and d.built + PP.Armory.TTL + 1 or nil
+    if at and at ~= expiryAt then
+        expiryAt = at
+        C_Timer.After(math.max(1, at - time()), function()
+            if expiryAt ~= at then return end
+            expiryAt = nil
+            Drawer.Refresh()                    -- nothing when it is shut
         end)
     end
     anchor()
@@ -994,7 +1000,7 @@ Drawer._test = {
         view, treeIndex, talentView, tip = "gear", nil, nil, nil
         carried, tabsWide = nil, 0
         rows, sections, treeButtons, pendingItems, pendingSpells = {}, {}, {}, {}, {}
-        redrawQueued, token = false, 0
+        redrawQueued, token, expiryAt = false, 0, nil
         events:UnregisterAllEvents()
     end,
 }

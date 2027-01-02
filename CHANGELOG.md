@@ -7,11 +7,15 @@ Release notes are in French first, then English.
 
 - **Le butin des boss :** ce que le maître du butin ramasse avant que quelqu'un d'autre ouvre le corps est maintenant dans la
   liste, et dans ce que **Publier dans le raid** écrit.
+- **Moins de mémoire :** l'addon en gaspille beaucoup moins dans la page des artisans, et relit moins souvent la liste de la
+  guilde. Un métier appris ou abandonné apparaît dans l'annuaire après environ une minute, parfois un peu plus.
 
 ---
 
 - **Boss loot:** what the master looter picks up before anyone else opens the corpse is now in the list, and in what
   **Post to raid** writes.
+- **Less memory:** the addon wastes much less of it on the crafters' page, and reads the guild's list less often. A
+  profession learned or dropped shows in the directory after about a minute, sometimes a little more.
 
 ## v1.18.0
 

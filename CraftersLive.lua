@@ -22,20 +22,22 @@ Live.TIP_NAMES = 3          -- the online crafters a row's tooltip names
 
 local cache = C.NewCache()
 local listeners = {}
-local generation = 0        -- the roster or the pack changed: counts and people are read again
 local placed                -- the catalogue's categories: { cat, roots, nodes }
 local names, retired = {}, {}
 local pending, queue, queued, nPending = {}, {}, {}, 0
-local counts, countsFor = {}, nil
-local people                -- { gen, byId, model }
+-- Read again once the roster or the pack changed (dropCounts):
+local counts, countsFor = {}, nil           -- a row's counts, by the row; the index they're from
+local counter, isOnline     -- Crafters.Counter for that index, its two functions
+local people                -- the core's people dependencies
 local redrawToken, redrawQueued = 0, false
-local expiryToken = 0
+local expiryAt              -- the deadline a timer is waiting for
 local armExpiry             -- set with Live.Shown
 local described = {}        -- spell -> true: its data asked for, for its description (#112)
 local textToken, textQueued = 0, false
 local events = CreateFrame("Frame")
 
 local function plain(v) if not API.IsSecret(v) then return v end end
+local function dropCounts() people, counts, countsFor, counter, isOnline = nil, {}, nil, nil, nil end
 
 function Live.On() return PP.db ~= nil and PP.db.crafters ~= false end
 function Live.HideOffline() return PP.db ~= nil and PP.db.craftersHideOffline == true end
@@ -88,9 +90,11 @@ end
 
 -- Something the lists depend on changed: the roster, the pack and which
 -- characters are the player's own ("own", AltStable's word) invalidate the
--- counts and the people.
+-- counts and the people, dropped at once, the page hidden too; so is the
+-- index of a pack that may no longer be shown.
 function Live.Changed(what)
-    if what == "roster" or what == "pack" or what == "own" then generation = generation + 1 end
+    if what == "roster" or what == "pack" or what == "own" then dropCounts() end
+    if what == "pack" and PP.Armory.Data() == nil then cache.index(nil) end
     -- The Armory switch turned on with the page open: the pack is read now
     -- (or after combat), as on the page's show.
     if what == "pack" and Live.On() and PP.CraftersTab.IsShown() then
@@ -172,9 +176,10 @@ local function place(cat)
     return { cat = cat, roots = roots, nodes = nodes }
 end
 
--- The catalogue of the library's active revision, its rows placed; nil
--- without the library or with the switch off.
-function Live.Catalogue()
+-- The catalogue of the library's active revision, or nil without the library
+-- or with the switch off. Its rows are in no category yet: enough for a
+-- question in guild chat, which every client hears (CraftersAsk.lua).
+function Live.Unplaced()
     if not Live.On() then return nil end
     local lib = Live.Lib()
     if not lib then return nil end
@@ -183,7 +188,13 @@ function Live.Catalogue()
         API.Fail("crafters catalogue", cat)
         return nil
     end
-    if not placed or placed.cat ~= cat then placed = place(cat) end
+    return cat
+end
+
+-- The same one, its rows placed: what the page shows.
+function Live.Catalogue()
+    local cat = Live.Unplaced()
+    if cat and (not placed or placed.cat ~= cat) then placed = place(cat) end
     return cat
 end
 
@@ -369,14 +380,21 @@ Live._surface = surface
 -- The index of the pack that may be shown now, or nil (section 5).
 function Live.Index()
     if not Live.On() then return nil end
-    return cache.index(PP.Armory.Data())
+    local index, n = cache.index(PP.Armory.Data())
+    if index then
+        -- A question in chat can read it with the page never opened: its timer too.
+        if not expiryAt then armExpiry() end
+    elseif people or countsFor then
+        dropCounts()
+    end
+    return index, n
 end
 
--- The core's people dependencies, built once per generation: a character by
+-- The core's people dependencies, built once per roster or pack change: a character by
 -- Armory id from the last complete model (never added: a pack character not
 -- in it isn't shown), its person, the newest roster row for presence.
 local function peopleDeps()
-    if people and people.gen == generation then return people.d end
+    if people then return people end
     local model = PP.Roster.Model()
     local byId = {}
     if model then
@@ -389,7 +407,7 @@ local function peopleDeps()
             if id and c then byId[id] = c end
         end
     end
-    local d = {
+    people = {
         rowOf = function(id) return byId[id] end,
         personOf = function(guid) return model and model.personOf[guid] or nil end,
         latest = function(guid) return PP.Roster.ByGuid(guid) end,
@@ -397,8 +415,7 @@ local function peopleDeps()
         mine = function(guid) return Live.MineChar(guid, model) end,
         self = API.PlayerGuid,
     }
-    people = { gen = generation, d = d }
-    return d
+    return people
 end
 
 -- Whether a character is proven the player's own, on its own evidence
@@ -423,16 +440,21 @@ function Live.MineChar(guid, model)
 end
 
 -- A row's crafters in numbers, { online (one on an alt counts), total }, or
--- nil without the pack.
+-- nil without the pack. Kept by the row itself: another library revision
+-- makes new rows, whose recipes may differ.
 function Live.Counts(row)
     local index = Live.Index()
     if not index then return nil end
-    if countsFor ~= index or counts.gen ~= generation then counts, countsFor = { gen = generation }, index end
-    local c = counts[row.key]
-    if c then return c end
-    local _, n = C.People(C.CraftersOf(row, index), peopleDeps())
-    counts[row.key] = n
-    return n
+    if countsFor ~= index then
+        counts, countsFor = {}, index
+        counter, isOnline = C.Counter(index, peopleDeps())
+    end
+    local c = counts[row]
+    if not c then
+        c = counter(row)
+        counts[row] = c
+    end
+    return c
 end
 
 -- A row's crafters as people and their counts, merged across every recipe
@@ -460,11 +482,12 @@ function Live.ShareLine(row, maxBytes)
     return C.Line(head, list, n, PP.LComm, maxBytes)
 end
 
--- The first few crafters online for a row's tooltip, by name.
+-- The first few crafters online for a row's tooltip, by name. Only they are
+-- built: scrolling drags the pointer over every row, 31 KB of people each.
 function Live.OnlineNames(row)
-    local list = Live.People(row)
-    if not list then return {} end
-    local out = {}
+    local out, c = {}, Live.Counts(row)
+    if not c or c.online == 0 then return out end
+    local list = C.People(C.CraftersOf(row, countsFor, isOnline), peopleDeps())
     for _, e in ipairs(list) do
         if (e.state == "online" or e.state == "alt") and #out < Live.TIP_NAMES then
             out[#out + 1] = e.target and e.target.name or e.chars[1].name
@@ -560,7 +583,7 @@ end
 --   reagents, people, counts, alt } } }.
 function Live.Detail(row)
     local index = Live.Index()
-    local d = peopleDeps()
+    local d = index and peopleDeps()
     local out = { pack = index ~= nil, recipes = {} }
     for _, spell in ipairs(row.spells) do
         local list, n = {}, { online = 0, total = 0 }
@@ -606,19 +629,19 @@ end
 -- (Armory.Data accepts built + TTL, so built + TTL + 1: section 5).
 -- Armed again on every pack change while the page shows (Codex, #82): a pack
 -- loaded after the show (after combat, the Armory switch turned on) gets its
--- timer too; a newer arming drops the older timer.
+-- timer too. A timer can't be taken back, so there is one per deadline,
+-- however often the page shows; it fires with the page hidden too, and the
+-- pack's index is freed.
 armExpiry = function()
-    expiryToken = expiryToken + 1
-    local token = expiryToken
     local d = PP.Armory.Data()
-    if d then
-        local wait = d.built + PP.Armory.TTL + 1 - time()
-        if wait > 0 then
-            C_Timer.After(wait, function()
-                if token == expiryToken and Live.On() then Live.Changed("pack") end
-            end)
-        end
-    end
+    local at = d and d.built + PP.Armory.TTL + 1
+    if not at or at == expiryAt then return end
+    expiryAt = at
+    C_Timer.After(math.max(1, at - time()), function()
+        if expiryAt ~= at then return end
+        expiryAt = nil
+        if Live.On() then Live.Changed("pack") end
+    end)
 end
 
 function Live.Shown()
@@ -635,10 +658,8 @@ function Live.Shown()
     armExpiry()
 end
 
--- The tab hidden: the expiry timer dropped (the next show sets it again), the
--- bags and the descriptions no longer followed.
+-- The tab hidden: the bags and the descriptions no longer followed.
 function Live.Hidden()
-    expiryToken = expiryToken + 1
     events:UnregisterEvent("BAG_UPDATE_DELAYED")
     events:UnregisterEvent("SPELL_TEXT_UPDATE")
 end
@@ -647,16 +668,15 @@ end
 -- the events are unregistered, a wait for the pack dropped, the names and
 -- any queued redraw stopped, the index and the catalogue released.
 function Live.Toggled()
+    dropCounts()
     if not Live.On() then
         events:UnregisterAllEvents()
         PP.Armory.Drop(surface)
         cache.release()
-        placed, people, counts, countsFor = nil, nil, {}, nil
+        placed = nil
         names, retired, pending, queue, queued, nPending, draining = {}, {}, {}, {}, {}, 0, false
         described, textToken, textQueued = {}, textToken + 1, false
         redrawToken, redrawQueued = redrawToken + 1, false
-        expiryToken = expiryToken + 1
-        generation = generation + 1
     end
     PP.CraftersTab.Toggled()
     notify("toggle")
@@ -686,11 +706,11 @@ Live._test = {
     reset = function()
         events:UnregisterAllEvents()
         cache.release()
-        placed, people, counts, countsFor = nil, nil, {}, nil
+        dropCounts()
+        placed, expiryAt = nil, nil
         names, retired, pending, queue, queued, nPending, draining = {}, {}, {}, {}, {}, 0, false
         described, textToken, textQueued = {}, textToken + 1, false
         redrawToken, redrawQueued = redrawToken + 1, false
-        expiryToken, generation = expiryToken + 1, generation + 1
     end,
     pending = function() return pending end,
     queue = function() return queue end,

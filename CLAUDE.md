@@ -269,7 +269,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\ChatThrottleLib\C
   **`CraftersLive.lua`** (the core fed: the library as `Live.LIB`, each item placed in the tree by
   `GetItemInfoInstant` and `CraftersData.EQUIP`, names asked for in batches of `MAX_PENDING`, a
   timeout retiring one; every pack read through `Armory.Data`, an expiry timer at built + TTL + 1;
-  presence from `Roster.ByGuid`, links from the model; counts per roster/pack generation; the kill
+  presence from `Roster.ByGuid`, links from the model; counts kept until the roster or the pack changes, by `Crafters.Counter`, never `People` for a list; the kill
   switch `crafters`, which releases everything), **`CraftersTab.lua`** (our side tab, page and
   drawer on `ProfessionsFrame`, FinderTab's rule: no field of Blizzard's frame written; the page
   one level above Blizzard's pages and another addon's (WhatsTraining's), under the
